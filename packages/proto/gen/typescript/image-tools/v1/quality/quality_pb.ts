@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file image-tools/v1/quality/quality.proto.
  */
 export const file_image_tools_v1_quality_quality: GenFile = /*@__PURE__*/
-  fileDesc("CiRpbWFnZS10b29scy92MS9xdWFsaXR5L3F1YWxpdHkucHJvdG8SHXZyb29saS5pbWFnZV90b29scy52MS5xdWFsaXR5IhwKGkxpc3RRdWFsaXR5UHJvZmlsZXNSZXF1ZXN0IioKGFN1Ym1pdEV2YWx1YXRpb25SZXNwb25zZRIOCgZqb2JfaWQYASABKAkijQEKG0xpc3RRdWFsaXR5UHJvZmlsZXNSZXNwb25zZRIZChFldmFsdWF0b3JfdmVyc2lvbhgBIAEoCRI/Cghwcm9maWxlcxgCIAMoCzItLnZyb29saS5pbWFnZV90b29scy52MS5xdWFsaXR5LlF1YWxpdHlQcm9maWxlEhIKCm9wZXJhdGlvbnMYAyADKAkiUgoOUXVhbGl0eVByb2ZpbGUSCgoCaWQYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSDwoHbWV0cmljcxgDIAMoCRIOCgZydWJyaWMYBCABKAki4QIKDkV2YWx1YXRpb25DYXNlEgoKAmlkGAEgASgJEg0KBWlucHV0GAIgASgJEhEKCXJlZmVyZW5jZRgDIAEoCRIOCgZvdXRwdXQYBCABKAkSFgoOcmVmZXJlbmNlX3RleHQYBSABKAkSEwoLb3V0cHV0X3RleHQYBiABKAkSEwoLaW5zdHJ1Y3Rpb24YByABKAkSDgoGY29ob3J0GAggASgJEhQKDGlucHV0X3NoYTI1NhgJIAEoCRIYChByZWZlcmVuY2Vfc2hhMjU2GAogASgJEhUKDW91dHB1dF9zaGEyNTYYCyABKAkSSQoGbGFiZWxzGAwgAygLMjkudnJvb2xpLmltYWdlX3Rvb2xzLnYxLnF1YWxpdHkuRXZhbHVhdGlvbkNhc2UuTGFiZWxzRW50cnkaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASLTAQoMTWV0cmljQnVkZ2V0Eg4KBm1ldHJpYxgBIAEoCRINCgVzY29wZRgCIAEoCRIUCgdtaW5pbXVtGAMgASgBSACIAQESFAoHbWF4aW11bRgEIAEoAUgBiAEBEhsKDm1heF9yZWdyZXNzaW9uGAUgASgBSAKIAQESHAoPbWluX2ltcHJvdmVtZW50GAYgASgBSAOIAQFCCgoIX21pbmltdW1CCgoIX21heGltdW1CEQoPX21heF9yZWdyZXNzaW9uQhIKEF9taW5faW1wcm92ZW1lbnQi1wIKEkV2YWx1YXRpb25NYW5pZmVzdBIWCg5zY2hlbWFfdmVyc2lvbhgBIAEoDRIMCgRuYW1lGAIgASgJEhEKCW9wZXJhdGlvbhgDIAEoCRIPCgdwcm9maWxlGAQgASgJEhIKCmRhdGFzZXRfaWQYBSABKAkSFwoPY2FuZGlkYXRlX21vZGVsGAYgASgJEhoKEmNhbmRpZGF0ZV9yZXZpc2lvbhgHIAEoCRI8CgVjYXNlcxgIIAMoCzItLnZyb29saS5pbWFnZV90b29scy52MS5xdWFsaXR5LkV2YWx1YXRpb25DYXNlEjwKB2J1ZGdldHMYCSADKAsyKy52cm9vbGkuaW1hZ2VfdG9vbHMudjEucXVhbGl0eS5NZXRyaWNCdWRnZXQSDQoFanVkZ2UYCiABKAkSDgoGcnVicmljGAsgASgJEhMKC2p1ZGdlX21vZGVsGAwgASgJIokCCgtKdWRnZVJlc3VsdBIQCghwcm92aWRlchgBIAEoCRINCgVtb2RlbBgCIAEoCRIQCghmaWRlbGl0eRgDIAEoARITCgtpbnN0cnVjdGlvbhgEIAEoARIRCglhcnRpZmFjdHMYBSABKAESEQoJcmF0aW9uYWxlGAYgASgJEhMKC2R1cmF0aW9uX21zGAcgASgDEhUKDXJ1YnJpY19zaGEyNTYYCCABKAkSEQoJdmFsaWRhdGVkGAkgASgIEhYKDnJvdXRlX2V2ZW50X2lkGAogASgJEhkKEWNhcGFjaXR5X2NsYWltX2lkGAsgASgJEhoKEmNhcGFjaXR5X293bmVyc2hpcBgMIAEoCSLtAgoJQ2FzZVNjb3JlEgoKAmlkGAEgASgJEg4KBmNvaG9ydBgCIAEoCRIUCgxpbnB1dF9zaGEyNTYYAyABKAkSGAoQcmVmZXJlbmNlX3NoYTI1NhgEIAEoCRIVCg1vdXRwdXRfc2hhMjU2GAUgASgJEkYKB21ldHJpY3MYBiADKAsyNS52cm9vbGkuaW1hZ2VfdG9vbHMudjEucXVhbGl0eS5DYXNlU2NvcmUuTWV0cmljc0VudHJ5EjkKBWp1ZGdlGAcgASgLMioudnJvb2xpLmltYWdlX3Rvb2xzLnYxLnF1YWxpdHkuSnVkZ2VSZXN1bHQSDgoGZXJyb3JzGAggAygJEhAKCHdhcm5pbmdzGAkgAygJEhMKC2R1cmF0aW9uX21zGAogASgDEhMKC2Nhc2Vfc2hhMjU2GAsgASgJGi4KDE1ldHJpY3NFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAE6AjgBIoIBCg1HYXRlVmlvbGF0aW9uEg8KB2Nhc2VfaWQYASABKAkSDgoGbWV0cmljGAIgASgJEg4KBnJlYXNvbhgDIAEoCRIVCghvYnNlcnZlZBgEIAEoAUgAiAEBEhIKBWxpbWl0GAUgASgBSAGIAQFCCwoJX29ic2VydmVkQggKBl9saW1pdCL/BQoQRXZhbHVhdGlvblJlcG9ydBIWCg5zY2hlbWFfdmVyc2lvbhgBIAEoDRIZChFldmFsdWF0b3JfdmVyc2lvbhgCIAEoCRIOCgZqb2JfaWQYAyABKAkSEgoKcmVzdWx0X3JlZhgEIAEoCRIMCgRuYW1lGAUgASgJEhEKCW9wZXJhdGlvbhgGIAEoCRIPCgdwcm9maWxlGAcgASgJEhIKCmRhdGFzZXRfaWQYCCABKAkSFwoPY2FuZGlkYXRlX21vZGVsGAkgASgJEhoKEmNhbmRpZGF0ZV9yZXZpc2lvbhgKIAEoCRIUCgxzdWl0ZV9zaGEyNTYYCyABKAkSFQoNcG9saWN5X3NoYTI1NhgMIAEoCRIVCg1yZXBvcnRfc2hhMjU2GA0gASgJEhcKD2Jhc2VsaW5lX3NoYTI1NhgOIAEoCRI3CgVjYXNlcxgPIAMoCzIoLnZyb29saS5pbWFnZV90b29scy52MS5xdWFsaXR5LkNhc2VTY29yZRJJCgVtZWFucxgQIAMoCzI6LnZyb29saS5pbWFnZV90b29scy52MS5xdWFsaXR5LkV2YWx1YXRpb25SZXBvcnQuTWVhbnNFbnRyeRJACgp2aW9sYXRpb25zGBEgAygLMiwudnJvb2xpLmltYWdlX3Rvb2xzLnYxLnF1YWxpdHkuR2F0ZVZpb2xhdGlvbhIOCgZwYXNzZWQYEiABKAgSEAoIY29tcGxldGUYEyABKAgSGgoScHJvbW90aW9uX2VsaWdpYmxlGBQgASgIEhMKC2p1ZGdlX21vZGVsGBUgASgJEhIKCnN0YXJ0ZWRfYXQYFiABKAkSEwoLZHVyYXRpb25fbXMYFyABKAMSDgoGbGltaXRzGBggAygJEjwKB2J1ZGdldHMYGSADKAsyKy52cm9vbGkuaW1hZ2VfdG9vbHMudjEucXVhbGl0eS5NZXRyaWNCdWRnZXQaLAoKTWVhbnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAE6AjgBMp8BCg5RdWFsaXR5U2VydmljZRKMAQoTTGlzdFF1YWxpdHlQcm9maWxlcxI5LnZyb29saS5pbWFnZV90b29scy52MS5xdWFsaXR5Lkxpc3RRdWFsaXR5UHJvZmlsZXNSZXF1ZXN0GjoudnJvb2xpLmltYWdlX3Rvb2xzLnYxLnF1YWxpdHkuTGlzdFF1YWxpdHlQcm9maWxlc1Jlc3BvbnNlQlJaUGdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vaW1hZ2UtdG9vbHMvdjEvcXVhbGl0eTtxdWFsaXR5X3YxYgZwcm90bzM");
+  fileDesc("CiRpbWFnZS10b29scy92MS9xdWFsaXR5L3F1YWxpdHkucHJvdG8SHXZyb29saS5pbWFnZV90b29scy52MS5xdWFsaXR5IhwKGkxpc3RRdWFsaXR5UHJvZmlsZXNSZXF1ZXN0IiwKGkdldEV2YWx1YXRpb25SZXBvcnRSZXF1ZXN0Eg4KBmpvYl9pZBgBIAEoCSIqChhTdWJtaXRFdmFsdWF0aW9uUmVzcG9uc2USDgoGam9iX2lkGAEgASgJIo0BChtMaXN0UXVhbGl0eVByb2ZpbGVzUmVzcG9uc2USGQoRZXZhbHVhdG9yX3ZlcnNpb24YASABKAkSPwoIcHJvZmlsZXMYAiADKAsyLS52cm9vbGkuaW1hZ2VfdG9vbHMudjEucXVhbGl0eS5RdWFsaXR5UHJvZmlsZRISCgpvcGVyYXRpb25zGAMgAygJIlIKDlF1YWxpdHlQcm9maWxlEgoKAmlkGAEgASgJEhMKC2Rlc2NyaXB0aW9uGAIgASgJEg8KB21ldHJpY3MYAyADKAkSDgoGcnVicmljGAQgASgJIuECCg5FdmFsdWF0aW9uQ2FzZRIKCgJpZBgBIAEoCRINCgVpbnB1dBgCIAEoCRIRCglyZWZlcmVuY2UYAyABKAkSDgoGb3V0cHV0GAQgASgJEhYKDnJlZmVyZW5jZV90ZXh0GAUgASgJEhMKC291dHB1dF90ZXh0GAYgASgJEhMKC2luc3RydWN0aW9uGAcgASgJEg4KBmNvaG9ydBgIIAEoCRIUCgxpbnB1dF9zaGEyNTYYCSABKAkSGAoQcmVmZXJlbmNlX3NoYTI1NhgKIAEoCRIVCg1vdXRwdXRfc2hhMjU2GAsgASgJEkkKBmxhYmVscxgMIAMoCzI5LnZyb29saS5pbWFnZV90b29scy52MS5xdWFsaXR5LkV2YWx1YXRpb25DYXNlLkxhYmVsc0VudHJ5Gi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEi0wEKDE1ldHJpY0J1ZGdldBIOCgZtZXRyaWMYASABKAkSDQoFc2NvcGUYAiABKAkSFAoHbWluaW11bRgDIAEoAUgAiAEBEhQKB21heGltdW0YBCABKAFIAYgBARIbCg5tYXhfcmVncmVzc2lvbhgFIAEoAUgCiAEBEhwKD21pbl9pbXByb3ZlbWVudBgGIAEoAUgDiAEBQgoKCF9taW5pbXVtQgoKCF9tYXhpbXVtQhEKD19tYXhfcmVncmVzc2lvbkISChBfbWluX2ltcHJvdmVtZW50ItcCChJFdmFsdWF0aW9uTWFuaWZlc3QSFgoOc2NoZW1hX3ZlcnNpb24YASABKA0SDAoEbmFtZRgCIAEoCRIRCglvcGVyYXRpb24YAyABKAkSDwoHcHJvZmlsZRgEIAEoCRISCgpkYXRhc2V0X2lkGAUgASgJEhcKD2NhbmRpZGF0ZV9tb2RlbBgGIAEoCRIaChJjYW5kaWRhdGVfcmV2aXNpb24YByABKAkSPAoFY2FzZXMYCCADKAsyLS52cm9vbGkuaW1hZ2VfdG9vbHMudjEucXVhbGl0eS5FdmFsdWF0aW9uQ2FzZRI8CgdidWRnZXRzGAkgAygLMisudnJvb2xpLmltYWdlX3Rvb2xzLnYxLnF1YWxpdHkuTWV0cmljQnVkZ2V0Eg0KBWp1ZGdlGAogASgJEg4KBnJ1YnJpYxgLIAEoCRITCgtqdWRnZV9tb2RlbBgMIAEoCSKJAgoLSnVkZ2VSZXN1bHQSEAoIcHJvdmlkZXIYASABKAkSDQoFbW9kZWwYAiABKAkSEAoIZmlkZWxpdHkYAyABKAESEwoLaW5zdHJ1Y3Rpb24YBCABKAESEQoJYXJ0aWZhY3RzGAUgASgBEhEKCXJhdGlvbmFsZRgGIAEoCRITCgtkdXJhdGlvbl9tcxgHIAEoAxIVCg1ydWJyaWNfc2hhMjU2GAggASgJEhEKCXZhbGlkYXRlZBgJIAEoCBIWCg5yb3V0ZV9ldmVudF9pZBgKIAEoCRIZChFjYXBhY2l0eV9jbGFpbV9pZBgLIAEoCRIaChJjYXBhY2l0eV9vd25lcnNoaXAYDCABKAki7QIKCUNhc2VTY29yZRIKCgJpZBgBIAEoCRIOCgZjb2hvcnQYAiABKAkSFAoMaW5wdXRfc2hhMjU2GAMgASgJEhgKEHJlZmVyZW5jZV9zaGEyNTYYBCABKAkSFQoNb3V0cHV0X3NoYTI1NhgFIAEoCRJGCgdtZXRyaWNzGAYgAygLMjUudnJvb2xpLmltYWdlX3Rvb2xzLnYxLnF1YWxpdHkuQ2FzZVNjb3JlLk1ldHJpY3NFbnRyeRI5CgVqdWRnZRgHIAEoCzIqLnZyb29saS5pbWFnZV90b29scy52MS5xdWFsaXR5Lkp1ZGdlUmVzdWx0Eg4KBmVycm9ycxgIIAMoCRIQCgh3YXJuaW5ncxgJIAMoCRITCgtkdXJhdGlvbl9tcxgKIAEoAxITCgtjYXNlX3NoYTI1NhgLIAEoCRouCgxNZXRyaWNzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgBOgI4ASKCAQoNR2F0ZVZpb2xhdGlvbhIPCgdjYXNlX2lkGAEgASgJEg4KBm1ldHJpYxgCIAEoCRIOCgZyZWFzb24YAyABKAkSFQoIb2JzZXJ2ZWQYBCABKAFIAIgBARISCgVsaW1pdBgFIAEoAUgBiAEBQgsKCV9vYnNlcnZlZEIICgZfbGltaXQi/wUKEEV2YWx1YXRpb25SZXBvcnQSFgoOc2NoZW1hX3ZlcnNpb24YASABKA0SGQoRZXZhbHVhdG9yX3ZlcnNpb24YAiABKAkSDgoGam9iX2lkGAMgASgJEhIKCnJlc3VsdF9yZWYYBCABKAkSDAoEbmFtZRgFIAEoCRIRCglvcGVyYXRpb24YBiABKAkSDwoHcHJvZmlsZRgHIAEoCRISCgpkYXRhc2V0X2lkGAggASgJEhcKD2NhbmRpZGF0ZV9tb2RlbBgJIAEoCRIaChJjYW5kaWRhdGVfcmV2aXNpb24YCiABKAkSFAoMc3VpdGVfc2hhMjU2GAsgASgJEhUKDXBvbGljeV9zaGEyNTYYDCABKAkSFQoNcmVwb3J0X3NoYTI1NhgNIAEoCRIXCg9iYXNlbGluZV9zaGEyNTYYDiABKAkSNwoFY2FzZXMYDyADKAsyKC52cm9vbGkuaW1hZ2VfdG9vbHMudjEucXVhbGl0eS5DYXNlU2NvcmUSSQoFbWVhbnMYECADKAsyOi52cm9vbGkuaW1hZ2VfdG9vbHMudjEucXVhbGl0eS5FdmFsdWF0aW9uUmVwb3J0Lk1lYW5zRW50cnkSQAoKdmlvbGF0aW9ucxgRIAMoCzIsLnZyb29saS5pbWFnZV90b29scy52MS5xdWFsaXR5LkdhdGVWaW9sYXRpb24SDgoGcGFzc2VkGBIgASgIEhAKCGNvbXBsZXRlGBMgASgIEhoKEnByb21vdGlvbl9lbGlnaWJsZRgUIAEoCBITCgtqdWRnZV9tb2RlbBgVIAEoCRISCgpzdGFydGVkX2F0GBYgASgJEhMKC2R1cmF0aW9uX21zGBcgASgDEg4KBmxpbWl0cxgYIAMoCRI8CgdidWRnZXRzGBkgAygLMisudnJvb2xpLmltYWdlX3Rvb2xzLnYxLnF1YWxpdHkuTWV0cmljQnVkZ2V0GiwKCk1lYW5zRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgBOgI4ATKjAgoOUXVhbGl0eVNlcnZpY2USjAEKE0xpc3RRdWFsaXR5UHJvZmlsZXMSOS52cm9vbGkuaW1hZ2VfdG9vbHMudjEucXVhbGl0eS5MaXN0UXVhbGl0eVByb2ZpbGVzUmVxdWVzdBo6LnZyb29saS5pbWFnZV90b29scy52MS5xdWFsaXR5Lkxpc3RRdWFsaXR5UHJvZmlsZXNSZXNwb25zZRKBAQoTR2V0RXZhbHVhdGlvblJlcG9ydBI5LnZyb29saS5pbWFnZV90b29scy52MS5xdWFsaXR5LkdldEV2YWx1YXRpb25SZXBvcnRSZXF1ZXN0Gi8udnJvb2xpLmltYWdlX3Rvb2xzLnYxLnF1YWxpdHkuRXZhbHVhdGlvblJlcG9ydEJSWlBnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL2ltYWdlLXRvb2xzL3YxL3F1YWxpdHk7cXVhbGl0eV92MWIGcHJvdG8z");
 
 /**
  * @generated from message vrooli.image_tools.v1.quality.ListQualityProfilesRequest
@@ -24,6 +24,25 @@ export type ListQualityProfilesRequest = Message<"vrooli.image_tools.v1.quality.
  */
 export const ListQualityProfilesRequestSchema: GenMessage<ListQualityProfilesRequest> = /*@__PURE__*/
   messageDesc(file_image_tools_v1_quality_quality, 0);
+
+/**
+ * @generated from message vrooli.image_tools.v1.quality.GetEvaluationReportRequest
+ */
+export type GetEvaluationReportRequest = Message<"vrooli.image_tools.v1.quality.GetEvaluationReportRequest"> & {
+  /**
+   * Stable ID returned by the durable quality evaluation job.
+   *
+   * @generated from field: string job_id = 1;
+   */
+  jobId: string;
+};
+
+/**
+ * Describes the message vrooli.image_tools.v1.quality.GetEvaluationReportRequest.
+ * Use `create(GetEvaluationReportRequestSchema)` to create a new message.
+ */
+export const GetEvaluationReportRequestSchema: GenMessage<GetEvaluationReportRequest> = /*@__PURE__*/
+  messageDesc(file_image_tools_v1_quality_quality, 1);
 
 /**
  * @generated from message vrooli.image_tools.v1.quality.SubmitEvaluationResponse
@@ -40,7 +59,7 @@ export type SubmitEvaluationResponse = Message<"vrooli.image_tools.v1.quality.Su
  * Use `create(SubmitEvaluationResponseSchema)` to create a new message.
  */
 export const SubmitEvaluationResponseSchema: GenMessage<SubmitEvaluationResponse> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_quality_quality, 1);
+  messageDesc(file_image_tools_v1_quality_quality, 2);
 
 /**
  * @generated from message vrooli.image_tools.v1.quality.ListQualityProfilesResponse
@@ -67,7 +86,7 @@ export type ListQualityProfilesResponse = Message<"vrooli.image_tools.v1.quality
  * Use `create(ListQualityProfilesResponseSchema)` to create a new message.
  */
 export const ListQualityProfilesResponseSchema: GenMessage<ListQualityProfilesResponse> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_quality_quality, 2);
+  messageDesc(file_image_tools_v1_quality_quality, 3);
 
 /**
  * @generated from message vrooli.image_tools.v1.quality.QualityProfile
@@ -99,7 +118,7 @@ export type QualityProfile = Message<"vrooli.image_tools.v1.quality.QualityProfi
  * Use `create(QualityProfileSchema)` to create a new message.
  */
 export const QualityProfileSchema: GenMessage<QualityProfile> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_quality_quality, 3);
+  messageDesc(file_image_tools_v1_quality_quality, 4);
 
 /**
  * Paths are relative to the manifest on the CLI and multipart field names at
@@ -179,7 +198,7 @@ export type EvaluationCase = Message<"vrooli.image_tools.v1.quality.EvaluationCa
  * Use `create(EvaluationCaseSchema)` to create a new message.
  */
 export const EvaluationCaseSchema: GenMessage<EvaluationCase> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_quality_quality, 4);
+  messageDesc(file_image_tools_v1_quality_quality, 5);
 
 /**
  * @generated from message vrooli.image_tools.v1.quality.MetricBudget
@@ -229,7 +248,7 @@ export type MetricBudget = Message<"vrooli.image_tools.v1.quality.MetricBudget">
  * Use `create(MetricBudgetSchema)` to create a new message.
  */
 export const MetricBudgetSchema: GenMessage<MetricBudget> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_quality_quality, 5);
+  messageDesc(file_image_tools_v1_quality_quality, 6);
 
 /**
  * @generated from message vrooli.image_tools.v1.quality.EvaluationManifest
@@ -306,7 +325,7 @@ export type EvaluationManifest = Message<"vrooli.image_tools.v1.quality.Evaluati
  * Use `create(EvaluationManifestSchema)` to create a new message.
  */
 export const EvaluationManifestSchema: GenMessage<EvaluationManifest> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_quality_quality, 6);
+  messageDesc(file_image_tools_v1_quality_quality, 7);
 
 /**
  * @generated from message vrooli.image_tools.v1.quality.JudgeResult
@@ -378,7 +397,7 @@ export type JudgeResult = Message<"vrooli.image_tools.v1.quality.JudgeResult"> &
  * Use `create(JudgeResultSchema)` to create a new message.
  */
 export const JudgeResultSchema: GenMessage<JudgeResult> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_quality_quality, 7);
+  messageDesc(file_image_tools_v1_quality_quality, 8);
 
 /**
  * @generated from message vrooli.image_tools.v1.quality.CaseScore
@@ -445,7 +464,7 @@ export type CaseScore = Message<"vrooli.image_tools.v1.quality.CaseScore"> & {
  * Use `create(CaseScoreSchema)` to create a new message.
  */
 export const CaseScoreSchema: GenMessage<CaseScore> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_quality_quality, 8);
+  messageDesc(file_image_tools_v1_quality_quality, 9);
 
 /**
  * @generated from message vrooli.image_tools.v1.quality.GateViolation
@@ -482,7 +501,7 @@ export type GateViolation = Message<"vrooli.image_tools.v1.quality.GateViolation
  * Use `create(GateViolationSchema)` to create a new message.
  */
 export const GateViolationSchema: GenMessage<GateViolation> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_quality_quality, 9);
+  messageDesc(file_image_tools_v1_quality_quality, 10);
 
 /**
  * @generated from message vrooli.image_tools.v1.quality.EvaluationReport
@@ -622,7 +641,7 @@ export type EvaluationReport = Message<"vrooli.image_tools.v1.quality.Evaluation
  * Use `create(EvaluationReportSchema)` to create a new message.
  */
 export const EvaluationReportSchema: GenMessage<EvaluationReport> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_quality_quality, 10);
+  messageDesc(file_image_tools_v1_quality_quality, 11);
 
 /**
  * QualityService describes the reusable evaluator. Image bytes use the
@@ -638,6 +657,14 @@ export const QualityService: GenService<{
     methodKind: "unary";
     input: typeof ListQualityProfilesRequestSchema;
     output: typeof ListQualityProfilesResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.image_tools.v1.quality.QualityService.GetEvaluationReport
+   */
+  getEvaluationReport: {
+    methodKind: "unary";
+    input: typeof GetEvaluationReportRequestSchema;
+    output: typeof EvaluationReportSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_image_tools_v1_quality_quality, 0);

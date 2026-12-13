@@ -19,6 +19,7 @@ import (
 	"github.com/vrooli/vrooli/internal/artifactlock"
 	"github.com/vrooli/vrooli/internal/cliinstall"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
+	"github.com/vrooli/vrooli/internal/tuning"
 )
 
 // Profile shares native release mechanics. Tool owners retain their
@@ -153,7 +154,7 @@ func (p Profile) SelectAt(ctx context.Context, root, home string) (string, Recei
 	}
 	entry := filepath.Join(tree, t.BinPath)
 	st, err := os.Lstat(entry)
-	if err != nil || !st.Mode().IsRegular() || st.Mode().Perm()&0o111 == 0 {
+	if err != nil || !st.Mode().IsRegular() || st.Mode().Perm()&tuning.PermExecuteMask == 0 {
 		return "", r, fmt.Errorf("%s selected executable is missing, linked or not executable", p.Name)
 	}
 	return entry, r, nil
@@ -205,7 +206,7 @@ func (p Profile) ProvisionAt(ctx context.Context, root, home string, target bina
 		return "", err
 	}
 	parent := filepath.Dir(root)
-	if err := os.MkdirAll(parent, 0o755); err != nil {
+	if err := os.MkdirAll(parent, tuning.PermDir); err != nil {
 		return "", err
 	}
 	candidate, err := os.MkdirTemp(parent, "."+p.Name+"-release-")
@@ -251,7 +252,7 @@ func (p Profile) ProvisionAt(ctx context.Context, root, home string, target bina
 	if err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(filepath.Join(candidate, "release.json"), append(b, '\n'), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(candidate, "release.json"), append(b, '\n'), tuning.PermSecret); err != nil {
 		return "", err
 	}
 	if err := ctx.Err(); err != nil {

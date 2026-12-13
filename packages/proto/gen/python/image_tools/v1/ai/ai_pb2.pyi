@@ -1,6 +1,5 @@
 from google.protobuf import struct_pb2 as _struct_pb2
 from image_tools.v1.models import models_pb2 as _models_pb2
-from image_tools.v1.selection import selection_pb2 as _selection_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
@@ -106,18 +105,6 @@ class AIParams(_message.Message):
     preserve_identity: bool
     edit_style: str
     def __init__(self, prompt: _Optional[str] = ..., negative_prompt: _Optional[str] = ..., seed: _Optional[int] = ..., width: _Optional[int] = ..., height: _Optional[int] = ..., steps: _Optional[int] = ..., cfg_scale: _Optional[float] = ..., variations: _Optional[int] = ..., strength: _Optional[float] = ..., scale: _Optional[int] = ..., model_override: _Optional[str] = ..., allow_byok: _Optional[bool] = ..., auto_scan_nsfw: _Optional[bool] = ..., realism: _Optional[float] = ..., face_aware: _Optional[bool] = ..., consent_affirmed: _Optional[bool] = ..., adapters: _Optional[_Iterable[_Union[AdapterRef, _Mapping]]] = ..., quality_policy: _Optional[str] = ..., fallback_policy: _Optional[str] = ..., priority: _Optional[str] = ..., allow_reclaim: _Optional[bool] = ..., openrouter_role: _Optional[str] = ..., require_gpu: _Optional[bool] = ..., force_cpu: _Optional[bool] = ..., op_params: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., auto_acquire: _Optional[bool] = ..., max_wait_seconds: _Optional[int] = ..., max_cost_usd: _Optional[float] = ..., preserve_identity: _Optional[bool] = ..., edit_style: _Optional[str] = ...) -> None: ...
-
-class InpaintParams(_message.Message):
-    __slots__ = ("crop_to_mask", "context_pixels", "max_edge_px", "neutralize_masked_pixels")
-    CROP_TO_MASK_FIELD_NUMBER: _ClassVar[int]
-    CONTEXT_PIXELS_FIELD_NUMBER: _ClassVar[int]
-    MAX_EDGE_PX_FIELD_NUMBER: _ClassVar[int]
-    NEUTRALIZE_MASKED_PIXELS_FIELD_NUMBER: _ClassVar[int]
-    crop_to_mask: bool
-    context_pixels: int
-    max_edge_px: int
-    neutralize_masked_pixels: bool
-    def __init__(self, crop_to_mask: _Optional[bool] = ..., context_pixels: _Optional[int] = ..., max_edge_px: _Optional[int] = ..., neutralize_masked_pixels: _Optional[bool] = ...) -> None: ...
 
 class AdapterRef(_message.Message):
     __slots__ = ("adapter_id", "scale", "conditioning_image_key", "preprocessor_override", "license_terms_accepted")

@@ -23,6 +23,146 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type ListExecutionsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Maximum number of records to return. Required range is 1..100.
+	Limit uint32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Zero-based offset into the owner-defined deterministic order.
+	Offset        uint64 `protobuf:"varint,2,opt,name=offset,proto3" json:"offset,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListExecutionsRequest) Reset() {
+	*x = ListExecutionsRequest{}
+	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListExecutionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListExecutionsRequest) ProtoMessage() {}
+
+func (x *ListExecutionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListExecutionsRequest.ProtoReflect.Descriptor instead.
+func (*ListExecutionsRequest) Descriptor() ([]byte, []int) {
+	return file_swarm_manager_v1_api_execution_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ListExecutionsRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ListExecutionsRequest) GetOffset() uint64 {
+	if x != nil {
+		return x.Offset
+	}
+	return 0
+}
+
+type ListExecutionsResponse struct {
+	state protoimpl.MessageState    `protogen:"open.v1"`
+	Items []*domain.ExecutionRecord `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// Number of records in the snapshot before pagination.
+	TotalCount uint64 `protobuf:"varint,2,opt,name=total_count,json=totalCount,proto3" json:"total_count,omitempty"`
+	Limit      uint32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	Offset     uint64 `protobuf:"varint,4,opt,name=offset,proto3" json:"offset,omitempty"`
+	HasMore    bool   `protobuf:"varint,5,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
+	// UTC time at which this response snapshot was observed.
+	ObservedAt    string `protobuf:"bytes,6,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListExecutionsResponse) Reset() {
+	*x = ListExecutionsResponse{}
+	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListExecutionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListExecutionsResponse) ProtoMessage() {}
+
+func (x *ListExecutionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListExecutionsResponse.ProtoReflect.Descriptor instead.
+func (*ListExecutionsResponse) Descriptor() ([]byte, []int) {
+	return file_swarm_manager_v1_api_execution_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ListExecutionsResponse) GetItems() []*domain.ExecutionRecord {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListExecutionsResponse) GetTotalCount() uint64 {
+	if x != nil {
+		return x.TotalCount
+	}
+	return 0
+}
+
+func (x *ListExecutionsResponse) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ListExecutionsResponse) GetOffset() uint64 {
+	if x != nil {
+		return x.Offset
+	}
+	return 0
+}
+
+func (x *ListExecutionsResponse) GetHasMore() bool {
+	if x != nil {
+		return x.HasMore
+	}
+	return false
+}
+
+func (x *ListExecutionsResponse) GetObservedAt() string {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return ""
+}
+
 type ListExecutionResponse struct {
 	state         protoimpl.MessageState    `protogen:"open.v1"`
 	Items         []*domain.ExecutionRecord `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
@@ -32,7 +172,7 @@ type ListExecutionResponse struct {
 
 func (x *ListExecutionResponse) Reset() {
 	*x = ListExecutionResponse{}
-	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[0]
+	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -44,7 +184,7 @@ func (x *ListExecutionResponse) String() string {
 func (*ListExecutionResponse) ProtoMessage() {}
 
 func (x *ListExecutionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[0]
+	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -57,7 +197,7 @@ func (x *ListExecutionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListExecutionResponse.ProtoReflect.Descriptor instead.
 func (*ListExecutionResponse) Descriptor() ([]byte, []int) {
-	return file_swarm_manager_v1_api_execution_proto_rawDescGZIP(), []int{0}
+	return file_swarm_manager_v1_api_execution_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ListExecutionResponse) GetItems() []*domain.ExecutionRecord {
@@ -76,7 +216,7 @@ type ExecutionResponse struct {
 
 func (x *ExecutionResponse) Reset() {
 	*x = ExecutionResponse{}
-	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[1]
+	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -88,7 +228,7 @@ func (x *ExecutionResponse) String() string {
 func (*ExecutionResponse) ProtoMessage() {}
 
 func (x *ExecutionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[1]
+	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -101,7 +241,7 @@ func (x *ExecutionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecutionResponse.ProtoReflect.Descriptor instead.
 func (*ExecutionResponse) Descriptor() ([]byte, []int) {
-	return file_swarm_manager_v1_api_execution_proto_rawDescGZIP(), []int{1}
+	return file_swarm_manager_v1_api_execution_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ExecutionResponse) GetExecution() *domain.ExecutionRecord {
@@ -120,7 +260,7 @@ type ExecutionPolicyResponse struct {
 
 func (x *ExecutionPolicyResponse) Reset() {
 	*x = ExecutionPolicyResponse{}
-	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[2]
+	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -132,7 +272,7 @@ func (x *ExecutionPolicyResponse) String() string {
 func (*ExecutionPolicyResponse) ProtoMessage() {}
 
 func (x *ExecutionPolicyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[2]
+	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -145,7 +285,7 @@ func (x *ExecutionPolicyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecutionPolicyResponse.ProtoReflect.Descriptor instead.
 func (*ExecutionPolicyResponse) Descriptor() ([]byte, []int) {
-	return file_swarm_manager_v1_api_execution_proto_rawDescGZIP(), []int{2}
+	return file_swarm_manager_v1_api_execution_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ExecutionPolicyResponse) GetPolicy() *domain.ExecutionPolicy {
@@ -172,7 +312,7 @@ type CreateExecutionRequest struct {
 
 func (x *CreateExecutionRequest) Reset() {
 	*x = CreateExecutionRequest{}
-	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[3]
+	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -184,7 +324,7 @@ func (x *CreateExecutionRequest) String() string {
 func (*CreateExecutionRequest) ProtoMessage() {}
 
 func (x *CreateExecutionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[3]
+	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -197,7 +337,7 @@ func (x *CreateExecutionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateExecutionRequest.ProtoReflect.Descriptor instead.
 func (*CreateExecutionRequest) Descriptor() ([]byte, []int) {
-	return file_swarm_manager_v1_api_execution_proto_rawDescGZIP(), []int{3}
+	return file_swarm_manager_v1_api_execution_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CreateExecutionRequest) GetBacklogKind() string {
@@ -279,7 +419,7 @@ type FollowUpExecutionRequest struct {
 
 func (x *FollowUpExecutionRequest) Reset() {
 	*x = FollowUpExecutionRequest{}
-	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[4]
+	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -291,7 +431,7 @@ func (x *FollowUpExecutionRequest) String() string {
 func (*FollowUpExecutionRequest) ProtoMessage() {}
 
 func (x *FollowUpExecutionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[4]
+	mi := &file_swarm_manager_v1_api_execution_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -304,7 +444,7 @@ func (x *FollowUpExecutionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FollowUpExecutionRequest.ProtoReflect.Descriptor instead.
 func (*FollowUpExecutionRequest) Descriptor() ([]byte, []int) {
-	return file_swarm_manager_v1_api_execution_proto_rawDescGZIP(), []int{4}
+	return file_swarm_manager_v1_api_execution_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *FollowUpExecutionRequest) GetExecutionId() string {
@@ -339,7 +479,19 @@ var File_swarm_manager_v1_api_execution_proto protoreflect.FileDescriptor
 
 const file_swarm_manager_v1_api_execution_proto_rawDesc = "" +
 	"\n" +
-	"$swarm-manager/v1/api/execution.proto\x12\x1bvrooli.swarm_manager.v1.api\x1a\x1bbuf/validate/validate.proto\x1a%swarm-manager/v1/domain/backlog.proto\x1a'swarm-manager/v1/domain/execution.proto\"^\n" +
+	"$swarm-manager/v1/api/execution.proto\x12\x1bvrooli.swarm_manager.v1.api\x1a\x1bbuf/validate/validate.proto\x1a%swarm-manager/v1/domain/backlog.proto\x1a'swarm-manager/v1/domain/execution.proto\"P\n" +
+	"\x15ListExecutionsRequest\x12\x1f\n" +
+	"\x05limit\x18\x01 \x01(\rB\t\xbaH\x06*\x04\x18d(\x01R\x05limit\x12\x16\n" +
+	"\x06offset\x18\x02 \x01(\x04R\x06offset\"\xf3\x01\n" +
+	"\x16ListExecutionsResponse\x12E\n" +
+	"\x05items\x18\x01 \x03(\v2/.vrooli.swarm_manager.v1.domain.ExecutionRecordR\x05items\x12\x1f\n" +
+	"\vtotal_count\x18\x02 \x01(\x04R\n" +
+	"totalCount\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\x12\x16\n" +
+	"\x06offset\x18\x04 \x01(\x04R\x06offset\x12\x19\n" +
+	"\bhas_more\x18\x05 \x01(\bR\ahasMore\x12(\n" +
+	"\vobserved_at\x18\x06 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\n" +
+	"observedAt\"^\n" +
 	"\x15ListExecutionResponse\x12E\n" +
 	"\x05items\x18\x01 \x03(\v2/.vrooli.swarm_manager.v1.domain.ExecutionRecordR\x05items\"b\n" +
 	"\x11ExecutionResponse\x12M\n" +
@@ -373,7 +525,9 @@ const file_swarm_manager_v1_api_execution_proto_rawDesc = "" +
 	"\acontext\x18\x03 \x01(\tH\x00R\acontext\x88\x01\x01\x12/\n" +
 	"\brun_mode\x18\x04 \x01(\tB\x14\xbaH\x11r\x0fR\bcontinueR\x03newR\arunModeB\n" +
 	"\n" +
-	"\b_contextBIZGgithub.com/vrooli/vrooli/packages/proto/gen/go/swarm-manager/v1/api;apib\x06proto3"
+	"\b_context2\x8d\x01\n" +
+	"\x10ExecutionService\x12y\n" +
+	"\x0eListExecutions\x122.vrooli.swarm_manager.v1.api.ListExecutionsRequest\x1a3.vrooli.swarm_manager.v1.api.ListExecutionsResponseBIZGgithub.com/vrooli/vrooli/packages/proto/gen/go/swarm-manager/v1/api;apib\x06proto3"
 
 var (
 	file_swarm_manager_v1_api_execution_proto_rawDescOnce sync.Once
@@ -387,27 +541,32 @@ func file_swarm_manager_v1_api_execution_proto_rawDescGZIP() []byte {
 	return file_swarm_manager_v1_api_execution_proto_rawDescData
 }
 
-var file_swarm_manager_v1_api_execution_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_swarm_manager_v1_api_execution_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_swarm_manager_v1_api_execution_proto_goTypes = []any{
-	(*ListExecutionResponse)(nil),       // 0: vrooli.swarm_manager.v1.api.ListExecutionResponse
-	(*ExecutionResponse)(nil),           // 1: vrooli.swarm_manager.v1.api.ExecutionResponse
-	(*ExecutionPolicyResponse)(nil),     // 2: vrooli.swarm_manager.v1.api.ExecutionPolicyResponse
-	(*CreateExecutionRequest)(nil),      // 3: vrooli.swarm_manager.v1.api.CreateExecutionRequest
-	(*FollowUpExecutionRequest)(nil),    // 4: vrooli.swarm_manager.v1.api.FollowUpExecutionRequest
-	(*domain.ExecutionRecord)(nil),      // 5: vrooli.swarm_manager.v1.domain.ExecutionRecord
-	(*domain.ExecutionPolicy)(nil),      // 6: vrooli.swarm_manager.v1.domain.ExecutionPolicy
-	(*domain.ExecutionPreferences)(nil), // 7: vrooli.swarm_manager.v1.domain.ExecutionPreferences
+	(*ListExecutionsRequest)(nil),       // 0: vrooli.swarm_manager.v1.api.ListExecutionsRequest
+	(*ListExecutionsResponse)(nil),      // 1: vrooli.swarm_manager.v1.api.ListExecutionsResponse
+	(*ListExecutionResponse)(nil),       // 2: vrooli.swarm_manager.v1.api.ListExecutionResponse
+	(*ExecutionResponse)(nil),           // 3: vrooli.swarm_manager.v1.api.ExecutionResponse
+	(*ExecutionPolicyResponse)(nil),     // 4: vrooli.swarm_manager.v1.api.ExecutionPolicyResponse
+	(*CreateExecutionRequest)(nil),      // 5: vrooli.swarm_manager.v1.api.CreateExecutionRequest
+	(*FollowUpExecutionRequest)(nil),    // 6: vrooli.swarm_manager.v1.api.FollowUpExecutionRequest
+	(*domain.ExecutionRecord)(nil),      // 7: vrooli.swarm_manager.v1.domain.ExecutionRecord
+	(*domain.ExecutionPolicy)(nil),      // 8: vrooli.swarm_manager.v1.domain.ExecutionPolicy
+	(*domain.ExecutionPreferences)(nil), // 9: vrooli.swarm_manager.v1.domain.ExecutionPreferences
 }
 var file_swarm_manager_v1_api_execution_proto_depIdxs = []int32{
-	5, // 0: vrooli.swarm_manager.v1.api.ListExecutionResponse.items:type_name -> vrooli.swarm_manager.v1.domain.ExecutionRecord
-	5, // 1: vrooli.swarm_manager.v1.api.ExecutionResponse.execution:type_name -> vrooli.swarm_manager.v1.domain.ExecutionRecord
-	6, // 2: vrooli.swarm_manager.v1.api.ExecutionPolicyResponse.policy:type_name -> vrooli.swarm_manager.v1.domain.ExecutionPolicy
-	7, // 3: vrooli.swarm_manager.v1.api.CreateExecutionRequest.execution_preferences:type_name -> vrooli.swarm_manager.v1.domain.ExecutionPreferences
-	4, // [4:4] is the sub-list for method output_type
-	4, // [4:4] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	7, // 0: vrooli.swarm_manager.v1.api.ListExecutionsResponse.items:type_name -> vrooli.swarm_manager.v1.domain.ExecutionRecord
+	7, // 1: vrooli.swarm_manager.v1.api.ListExecutionResponse.items:type_name -> vrooli.swarm_manager.v1.domain.ExecutionRecord
+	7, // 2: vrooli.swarm_manager.v1.api.ExecutionResponse.execution:type_name -> vrooli.swarm_manager.v1.domain.ExecutionRecord
+	8, // 3: vrooli.swarm_manager.v1.api.ExecutionPolicyResponse.policy:type_name -> vrooli.swarm_manager.v1.domain.ExecutionPolicy
+	9, // 4: vrooli.swarm_manager.v1.api.CreateExecutionRequest.execution_preferences:type_name -> vrooli.swarm_manager.v1.domain.ExecutionPreferences
+	0, // 5: vrooli.swarm_manager.v1.api.ExecutionService.ListExecutions:input_type -> vrooli.swarm_manager.v1.api.ListExecutionsRequest
+	1, // 6: vrooli.swarm_manager.v1.api.ExecutionService.ListExecutions:output_type -> vrooli.swarm_manager.v1.api.ListExecutionsResponse
+	6, // [6:7] is the sub-list for method output_type
+	5, // [5:6] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_swarm_manager_v1_api_execution_proto_init() }
@@ -415,17 +574,17 @@ func file_swarm_manager_v1_api_execution_proto_init() {
 	if File_swarm_manager_v1_api_execution_proto != nil {
 		return
 	}
-	file_swarm_manager_v1_api_execution_proto_msgTypes[3].OneofWrappers = []any{}
-	file_swarm_manager_v1_api_execution_proto_msgTypes[4].OneofWrappers = []any{}
+	file_swarm_manager_v1_api_execution_proto_msgTypes[5].OneofWrappers = []any{}
+	file_swarm_manager_v1_api_execution_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_swarm_manager_v1_api_execution_proto_rawDesc), len(file_swarm_manager_v1_api_execution_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   7,
 			NumExtensions: 0,
-			NumServices:   0,
+			NumServices:   1,
 		},
 		GoTypes:           file_swarm_manager_v1_api_execution_proto_goTypes,
 		DependencyIndexes: file_swarm_manager_v1_api_execution_proto_depIdxs,

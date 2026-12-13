@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -580,6 +581,9 @@ func (r *recordingRunner) LookPath(name string) (string, error) { return name, n
 
 func (r *recordingRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {
 	r.calls = append(r.calls, append([]string{name}, args...))
+	if len(args) >= 3 && args[0] == "scenario" && args[1] == "start" {
+		return []byte(fmt.Sprintf(`{"success":true,"scenarios":[{"name":%q,"status":"started"}]}`, args[2])), nil
+	}
 	return nil, nil
 }
 
@@ -605,11 +609,11 @@ func TestScenarioActivatorUsesLifecycleArgv(t *testing.T) {
 type failedReadinessRunner struct{ recordingRunner }
 
 func (r *failedReadinessRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
-	r.recordingRunner.Run(ctx, name, args...)
+	out, err := r.recordingRunner.Run(ctx, name, args...)
 	if len(args) > 1 && args[1] == "wait" {
 		return []byte(`{"status":"failed","error":"API could not start"}`), errors.New("lifecycle readiness failed")
 	}
-	return nil, nil
+	return out, err
 }
 
 // Start admission is not runtime readiness. A later lifecycle failure must
@@ -755,4 +759,63 @@ func TestHostRepairDelegatesOnlyBrokerActions(t *testing.T) {
 			t.Fatalf("broker=%d runner=%q", len(broker.requests), runner.calls)
 		}
 	})
+}
+
+type reusedScenarioRunner struct{ recordingRunner }
+
+func (r *reusedScenarioRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
+	out, err := r.recordingRunner.Run(ctx, name, args...)
+	if len(args) > 1 && args[1] == "start" {
+		return []byte(`{"success":true,"scenarios":[{"name":"landing-app","status":"already_running","operation":{"steps":[{"name":"runtime_identity","status":"done","evidence":{"action":"reuse","freshness":"current"}}]}}]}`), nil
+	}
+	return out, err
+}
+
+func TestScenarioActivationRefusesUnprovenReuse(t *testing.T) {
+	first := newFixture(t, defaultBundleEntries(), nil)
+	second := newFixture(t, append(defaultBundleEntries(), bundleEntry{name: "scenarios/" + testScenario + "/CHANGELOG", body: "v2"}), nil)
+	second.store = first.store
+	stageFixture(t, first, "op-1", 1)
+	ctx := context.Background()
+	if _, err := first.store.Activate(ctx, ActivateRequest{Effect: first.effect("op-1", "activate", 1), Release: first.manifest.ReleaseDigest, Activator: &recordingActivator{}}); err != nil {
+		t.Fatal(err)
+	}
+	runner := &reusedScenarioRunner{}
+	activator := ScenarioRestartActivator{Runner: runner}
+	if _, err := first.store.Activate(ctx, ActivateRequest{Effect: first.effect("op-2", "activate", 2), Release: first.manifest.ReleaseDigest, RestartIfActive: true, Activator: activator}); err != nil {
+		t.Fatalf("resume current release: %v", err)
+	}
+	if len(runner.calls) != 2 || runner.calls[1][2] != "wait" {
+		t.Fatalf("resume skipped readiness: %q", runner.calls)
+	}
+	runner.calls = nil
+	stageFixture(t, second, "op-3", 3)
+	result, err := second.store.Activate(ctx, ActivateRequest{Effect: second.effect("op-3", "activate", 3), Release: second.manifest.ReleaseDigest, RestartIfActive: true, Activator: activator})
+	if err == nil || result.Receipt.Outcome != OutcomeFailed || !strings.Contains(err.Error(), "without proof of candidate activation") {
+		t.Fatalf("candidate reuse result=%+v err=%v", result, err)
+	}
+	if len(runner.calls) != 1 || runner.calls[0][2] != "start" {
+		t.Fatalf("unapproved replacement or readiness check: %q", runner.calls)
+	}
+	active, err := first.store.ReadActive(testDeployment)
+	if err != nil || active == nil || active.ActiveRelease != first.manifest.ReleaseDigest || active.OperationID != "op-2" {
+		t.Fatalf("prior release lost: active=%+v err=%v", active, err)
+	}
+}
+
+func TestScenarioActivationRejectsAmbiguousStartReceipts(t *testing.T) {
+	activation := Activation{ResumeActive: true, Strategy: StrategySideBySide}
+	for _, reply := range []string{
+		"",
+		`{"success":true,"scenarios":[]}`,
+		`{"success":false,"scenarios":[{"name":"demo","status":"started"}]}`,
+		`{"success":true,"scenarios":[{"name":"other","status":"started"}]}`,
+		`{"success":true,"scenarios":[{"name":"demo","status":"already_running"}]}`,
+		`{"success":true,"scenarios":[{"name":"demo","status":"started","operation":{"steps":[{"name":"runtime_identity","status":"done","evidence":{"action":"reuse","freshness":"stale"}}]}}]}`,
+		`{"success":true,"scenarios":[{"name":"demo","status":"already_running","operation":{"steps":[{"name":"runtime_identity","status":"done","evidence":{"action":"reuse","freshness":"stale"}}]}}]}`,
+	} {
+		if err := activation.verifyStart("demo", []byte(reply)); err == nil {
+			t.Errorf("accepted %q", reply)
+		}
+	}
 }

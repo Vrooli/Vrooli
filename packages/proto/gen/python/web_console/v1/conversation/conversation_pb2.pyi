@@ -435,7 +435,7 @@ class GetRequest(_message.Message):
     def __init__(self, session_id: _Optional[str] = ..., since_sequence: _Optional[int] = ..., limit: _Optional[int] = ..., before_sequence: _Optional[int] = ..., projection: _Optional[_Union[ConversationProjection, str]] = ..., thread_id: _Optional[str] = ...) -> None: ...
 
 class GetResponse(_message.Message):
-    __slots__ = ("session_id", "events", "cursor", "has_more", "oldest_sequence", "newest_sequence", "total_count", "capture", "threads")
+    __slots__ = ("session_id", "events", "cursor", "has_more", "oldest_sequence", "newest_sequence", "total_count", "capture", "threads", "unread_replies")
     SESSION_ID_FIELD_NUMBER: _ClassVar[int]
     EVENTS_FIELD_NUMBER: _ClassVar[int]
     CURSOR_FIELD_NUMBER: _ClassVar[int]
@@ -445,6 +445,7 @@ class GetResponse(_message.Message):
     TOTAL_COUNT_FIELD_NUMBER: _ClassVar[int]
     CAPTURE_FIELD_NUMBER: _ClassVar[int]
     THREADS_FIELD_NUMBER: _ClassVar[int]
+    UNREAD_REPLIES_FIELD_NUMBER: _ClassVar[int]
     session_id: str
     events: _containers.RepeatedCompositeFieldContainer[ConversationEvent]
     cursor: ConversationCursor
@@ -454,7 +455,20 @@ class GetResponse(_message.Message):
     total_count: int
     capture: MessageCaptureStatus
     threads: _containers.RepeatedCompositeFieldContainer[ConversationThread]
-    def __init__(self, session_id: _Optional[str] = ..., events: _Optional[_Iterable[_Union[ConversationEvent, _Mapping]]] = ..., cursor: _Optional[_Union[ConversationCursor, _Mapping]] = ..., has_more: _Optional[bool] = ..., oldest_sequence: _Optional[int] = ..., newest_sequence: _Optional[int] = ..., total_count: _Optional[int] = ..., capture: _Optional[_Union[MessageCaptureStatus, _Mapping]] = ..., threads: _Optional[_Iterable[_Union[ConversationThread, _Mapping]]] = ...) -> None: ...
+    unread_replies: ConversationUnreadReplies
+    def __init__(self, session_id: _Optional[str] = ..., events: _Optional[_Iterable[_Union[ConversationEvent, _Mapping]]] = ..., cursor: _Optional[_Union[ConversationCursor, _Mapping]] = ..., has_more: _Optional[bool] = ..., oldest_sequence: _Optional[int] = ..., newest_sequence: _Optional[int] = ..., total_count: _Optional[int] = ..., capture: _Optional[_Union[MessageCaptureStatus, _Mapping]] = ..., threads: _Optional[_Iterable[_Union[ConversationThread, _Mapping]]] = ..., unread_replies: _Optional[_Union[ConversationUnreadReplies, _Mapping]] = ...) -> None: ...
+
+class ConversationUnreadReplies(_message.Message):
+    __slots__ = ("count", "first_sequence", "first_event_id", "through_sequence")
+    COUNT_FIELD_NUMBER: _ClassVar[int]
+    FIRST_SEQUENCE_FIELD_NUMBER: _ClassVar[int]
+    FIRST_EVENT_ID_FIELD_NUMBER: _ClassVar[int]
+    THROUGH_SEQUENCE_FIELD_NUMBER: _ClassVar[int]
+    count: int
+    first_sequence: int
+    first_event_id: str
+    through_sequence: int
+    def __init__(self, count: _Optional[int] = ..., first_sequence: _Optional[int] = ..., first_event_id: _Optional[str] = ..., through_sequence: _Optional[int] = ...) -> None: ...
 
 class MessageCaptureStatus(_message.Message):
     __slots__ = ("state", "reason_code", "summary", "detail", "remediation", "transcript_path", "last_captured_at")

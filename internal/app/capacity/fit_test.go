@@ -28,7 +28,7 @@ func TestFitRunsWhenBrokerStoreIsUnavailable(t *testing.T) {
 	}
 	service := Service{
 		SourceRoot: root,
-		Source:     engine.StaticSource{Inventory: hostinventory.Snapshot{GPUs: []hostinventory.GPU{{Name: "fixture", Source: "nvidia-smi", VRAMBytes: 2 * 1024 * 1024 * 1024}}}},
+		Source:     engine.StaticSource{Inventory: hostinventory.Snapshot{GPUs: []hostinventory.GPU{{Name: "fixture", Source: "nvidia-smi", VRAMBytes: 2 * 1024 * 1024 * 1024, VRAMTotalStatus: "measured", VRAMUsedStatus: "measured"}}}},
 		OpenStore:  func(context.Context) (Store, error) { return nil, errors.New("broker stopped") },
 		LoadOperatorState: func(context.Context, string) (operatorstate.Document, error) {
 			doc := operatorstate.Default()

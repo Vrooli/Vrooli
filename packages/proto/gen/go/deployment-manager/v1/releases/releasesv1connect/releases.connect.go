@@ -73,6 +73,24 @@ const (
 	// ReleasesServiceRegisterCandidateProcedure is the fully-qualified name of the ReleasesService's
 	// RegisterCandidate RPC.
 	ReleasesServiceRegisterCandidateProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/RegisterCandidate"
+	// ReleasesServiceCreateCandidateIntentProcedure is the fully-qualified name of the
+	// ReleasesService's CreateCandidateIntent RPC.
+	ReleasesServiceCreateCandidateIntentProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/CreateCandidateIntent"
+	// ReleasesServiceGetCandidateIntentProcedure is the fully-qualified name of the ReleasesService's
+	// GetCandidateIntent RPC.
+	ReleasesServiceGetCandidateIntentProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/GetCandidateIntent"
+	// ReleasesServiceGetCandidatePreparationContextProcedure is the fully-qualified name of the
+	// ReleasesService's GetCandidatePreparationContext RPC.
+	ReleasesServiceGetCandidatePreparationContextProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/GetCandidatePreparationContext"
+	// ReleasesServiceStartCandidateQualificationProcedure is the fully-qualified name of the
+	// ReleasesService's StartCandidateQualification RPC.
+	ReleasesServiceStartCandidateQualificationProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/StartCandidateQualification"
+	// ReleasesServiceGetCandidateQualificationProcedure is the fully-qualified name of the
+	// ReleasesService's GetCandidateQualification RPC.
+	ReleasesServiceGetCandidateQualificationProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/GetCandidateQualification"
+	// ReleasesServiceWaitCandidateQualificationProcedure is the fully-qualified name of the
+	// ReleasesService's WaitCandidateQualification RPC.
+	ReleasesServiceWaitCandidateQualificationProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/WaitCandidateQualification"
 	// ReleasesServiceRegisterDestinationRevisionProcedure is the fully-qualified name of the
 	// ReleasesService's RegisterDestinationRevision RPC.
 	ReleasesServiceRegisterDestinationRevisionProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/RegisterDestinationRevision"
@@ -107,6 +125,14 @@ type ReleasesServiceClient interface {
 	Recover(context.Context, *connect.Request[releases.RecoverReleaseRequest]) (*connect.Response[releases.RecoverReleaseResponse], error)
 	Start(context.Context, *connect.Request[releases.StartReleaseRequest]) (*connect.Response[releases.StartReleaseResponse], error)
 	RegisterCandidate(context.Context, *connect.Request[releases.RegisterCandidateRequest]) (*connect.Response[releases.RegisterCandidateResponse], error)
+	CreateCandidateIntent(context.Context, *connect.Request[releases.CreateCandidateIntentRequest]) (*connect.Response[releases.CreateCandidateIntentResponse], error)
+	GetCandidateIntent(context.Context, *connect.Request[releases.GetCandidateIntentRequest]) (*connect.Response[releases.GetCandidateIntentResponse], error)
+	GetCandidatePreparationContext(context.Context, *connect.Request[releases.GetCandidatePreparationContextRequest]) (*connect.Response[releases.GetCandidatePreparationContextResponse], error)
+	// Starts or reattaches to durable pre-review evidence production for this exact finalized candidate.
+	StartCandidateQualification(context.Context, *connect.Request[releases.StartCandidateQualificationRequest]) (*connect.Response[releases.StartCandidateQualificationResponse], error)
+	// Reads the canonical durable Test Genie receipt by its owner-issued ID.
+	GetCandidateQualification(context.Context, *connect.Request[releases.GetCandidateQualificationRequest]) (*connect.Response[releases.GetCandidateQualificationResponse], error)
+	WaitCandidateQualification(context.Context, *connect.Request[releases.WaitCandidateQualificationRequest]) (*connect.Response[releases.WaitCandidateQualificationResponse], error)
 	RegisterDestinationRevision(context.Context, *connect.Request[releases.RegisterDestinationRevisionRequest]) (*connect.Response[releases.RegisterDestinationRevisionResponse], error)
 	RecordClientUpdateReceipt(context.Context, *connect.Request[releases.RecordClientUpdateReceiptRequest]) (*connect.Response[releases.RecordClientUpdateReceiptResponse], error)
 }
@@ -213,6 +239,42 @@ func NewReleasesServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(releasesServiceMethods.ByName("RegisterCandidate")),
 			connect.WithClientOptions(opts...),
 		),
+		createCandidateIntent: connect.NewClient[releases.CreateCandidateIntentRequest, releases.CreateCandidateIntentResponse](
+			httpClient,
+			baseURL+ReleasesServiceCreateCandidateIntentProcedure,
+			connect.WithSchema(releasesServiceMethods.ByName("CreateCandidateIntent")),
+			connect.WithClientOptions(opts...),
+		),
+		getCandidateIntent: connect.NewClient[releases.GetCandidateIntentRequest, releases.GetCandidateIntentResponse](
+			httpClient,
+			baseURL+ReleasesServiceGetCandidateIntentProcedure,
+			connect.WithSchema(releasesServiceMethods.ByName("GetCandidateIntent")),
+			connect.WithClientOptions(opts...),
+		),
+		getCandidatePreparationContext: connect.NewClient[releases.GetCandidatePreparationContextRequest, releases.GetCandidatePreparationContextResponse](
+			httpClient,
+			baseURL+ReleasesServiceGetCandidatePreparationContextProcedure,
+			connect.WithSchema(releasesServiceMethods.ByName("GetCandidatePreparationContext")),
+			connect.WithClientOptions(opts...),
+		),
+		startCandidateQualification: connect.NewClient[releases.StartCandidateQualificationRequest, releases.StartCandidateQualificationResponse](
+			httpClient,
+			baseURL+ReleasesServiceStartCandidateQualificationProcedure,
+			connect.WithSchema(releasesServiceMethods.ByName("StartCandidateQualification")),
+			connect.WithClientOptions(opts...),
+		),
+		getCandidateQualification: connect.NewClient[releases.GetCandidateQualificationRequest, releases.GetCandidateQualificationResponse](
+			httpClient,
+			baseURL+ReleasesServiceGetCandidateQualificationProcedure,
+			connect.WithSchema(releasesServiceMethods.ByName("GetCandidateQualification")),
+			connect.WithClientOptions(opts...),
+		),
+		waitCandidateQualification: connect.NewClient[releases.WaitCandidateQualificationRequest, releases.WaitCandidateQualificationResponse](
+			httpClient,
+			baseURL+ReleasesServiceWaitCandidateQualificationProcedure,
+			connect.WithSchema(releasesServiceMethods.ByName("WaitCandidateQualification")),
+			connect.WithClientOptions(opts...),
+		),
 		registerDestinationRevision: connect.NewClient[releases.RegisterDestinationRevisionRequest, releases.RegisterDestinationRevisionResponse](
 			httpClient,
 			baseURL+ReleasesServiceRegisterDestinationRevisionProcedure,
@@ -245,6 +307,12 @@ type releasesServiceClient struct {
 	recover                         *connect.Client[releases.RecoverReleaseRequest, releases.RecoverReleaseResponse]
 	start                           *connect.Client[releases.StartReleaseRequest, releases.StartReleaseResponse]
 	registerCandidate               *connect.Client[releases.RegisterCandidateRequest, releases.RegisterCandidateResponse]
+	createCandidateIntent           *connect.Client[releases.CreateCandidateIntentRequest, releases.CreateCandidateIntentResponse]
+	getCandidateIntent              *connect.Client[releases.GetCandidateIntentRequest, releases.GetCandidateIntentResponse]
+	getCandidatePreparationContext  *connect.Client[releases.GetCandidatePreparationContextRequest, releases.GetCandidatePreparationContextResponse]
+	startCandidateQualification     *connect.Client[releases.StartCandidateQualificationRequest, releases.StartCandidateQualificationResponse]
+	getCandidateQualification       *connect.Client[releases.GetCandidateQualificationRequest, releases.GetCandidateQualificationResponse]
+	waitCandidateQualification      *connect.Client[releases.WaitCandidateQualificationRequest, releases.WaitCandidateQualificationResponse]
 	registerDestinationRevision     *connect.Client[releases.RegisterDestinationRevisionRequest, releases.RegisterDestinationRevisionResponse]
 	recordClientUpdateReceipt       *connect.Client[releases.RecordClientUpdateReceiptRequest, releases.RecordClientUpdateReceiptResponse]
 }
@@ -330,6 +398,42 @@ func (c *releasesServiceClient) RegisterCandidate(ctx context.Context, req *conn
 	return c.registerCandidate.CallUnary(ctx, req)
 }
 
+// CreateCandidateIntent calls
+// vrooli.deployment_manager.v1.releases.ReleasesService.CreateCandidateIntent.
+func (c *releasesServiceClient) CreateCandidateIntent(ctx context.Context, req *connect.Request[releases.CreateCandidateIntentRequest]) (*connect.Response[releases.CreateCandidateIntentResponse], error) {
+	return c.createCandidateIntent.CallUnary(ctx, req)
+}
+
+// GetCandidateIntent calls
+// vrooli.deployment_manager.v1.releases.ReleasesService.GetCandidateIntent.
+func (c *releasesServiceClient) GetCandidateIntent(ctx context.Context, req *connect.Request[releases.GetCandidateIntentRequest]) (*connect.Response[releases.GetCandidateIntentResponse], error) {
+	return c.getCandidateIntent.CallUnary(ctx, req)
+}
+
+// GetCandidatePreparationContext calls
+// vrooli.deployment_manager.v1.releases.ReleasesService.GetCandidatePreparationContext.
+func (c *releasesServiceClient) GetCandidatePreparationContext(ctx context.Context, req *connect.Request[releases.GetCandidatePreparationContextRequest]) (*connect.Response[releases.GetCandidatePreparationContextResponse], error) {
+	return c.getCandidatePreparationContext.CallUnary(ctx, req)
+}
+
+// StartCandidateQualification calls
+// vrooli.deployment_manager.v1.releases.ReleasesService.StartCandidateQualification.
+func (c *releasesServiceClient) StartCandidateQualification(ctx context.Context, req *connect.Request[releases.StartCandidateQualificationRequest]) (*connect.Response[releases.StartCandidateQualificationResponse], error) {
+	return c.startCandidateQualification.CallUnary(ctx, req)
+}
+
+// GetCandidateQualification calls
+// vrooli.deployment_manager.v1.releases.ReleasesService.GetCandidateQualification.
+func (c *releasesServiceClient) GetCandidateQualification(ctx context.Context, req *connect.Request[releases.GetCandidateQualificationRequest]) (*connect.Response[releases.GetCandidateQualificationResponse], error) {
+	return c.getCandidateQualification.CallUnary(ctx, req)
+}
+
+// WaitCandidateQualification calls
+// vrooli.deployment_manager.v1.releases.ReleasesService.WaitCandidateQualification.
+func (c *releasesServiceClient) WaitCandidateQualification(ctx context.Context, req *connect.Request[releases.WaitCandidateQualificationRequest]) (*connect.Response[releases.WaitCandidateQualificationResponse], error) {
+	return c.waitCandidateQualification.CallUnary(ctx, req)
+}
+
 // RegisterDestinationRevision calls
 // vrooli.deployment_manager.v1.releases.ReleasesService.RegisterDestinationRevision.
 func (c *releasesServiceClient) RegisterDestinationRevision(ctx context.Context, req *connect.Request[releases.RegisterDestinationRevisionRequest]) (*connect.Response[releases.RegisterDestinationRevisionResponse], error) {
@@ -368,6 +472,14 @@ type ReleasesServiceHandler interface {
 	Recover(context.Context, *connect.Request[releases.RecoverReleaseRequest]) (*connect.Response[releases.RecoverReleaseResponse], error)
 	Start(context.Context, *connect.Request[releases.StartReleaseRequest]) (*connect.Response[releases.StartReleaseResponse], error)
 	RegisterCandidate(context.Context, *connect.Request[releases.RegisterCandidateRequest]) (*connect.Response[releases.RegisterCandidateResponse], error)
+	CreateCandidateIntent(context.Context, *connect.Request[releases.CreateCandidateIntentRequest]) (*connect.Response[releases.CreateCandidateIntentResponse], error)
+	GetCandidateIntent(context.Context, *connect.Request[releases.GetCandidateIntentRequest]) (*connect.Response[releases.GetCandidateIntentResponse], error)
+	GetCandidatePreparationContext(context.Context, *connect.Request[releases.GetCandidatePreparationContextRequest]) (*connect.Response[releases.GetCandidatePreparationContextResponse], error)
+	// Starts or reattaches to durable pre-review evidence production for this exact finalized candidate.
+	StartCandidateQualification(context.Context, *connect.Request[releases.StartCandidateQualificationRequest]) (*connect.Response[releases.StartCandidateQualificationResponse], error)
+	// Reads the canonical durable Test Genie receipt by its owner-issued ID.
+	GetCandidateQualification(context.Context, *connect.Request[releases.GetCandidateQualificationRequest]) (*connect.Response[releases.GetCandidateQualificationResponse], error)
+	WaitCandidateQualification(context.Context, *connect.Request[releases.WaitCandidateQualificationRequest]) (*connect.Response[releases.WaitCandidateQualificationResponse], error)
 	RegisterDestinationRevision(context.Context, *connect.Request[releases.RegisterDestinationRevisionRequest]) (*connect.Response[releases.RegisterDestinationRevisionResponse], error)
 	RecordClientUpdateReceipt(context.Context, *connect.Request[releases.RecordClientUpdateReceiptRequest]) (*connect.Response[releases.RecordClientUpdateReceiptResponse], error)
 }
@@ -469,6 +581,42 @@ func NewReleasesServiceHandler(svc ReleasesServiceHandler, opts ...connect.Handl
 		connect.WithSchema(releasesServiceMethods.ByName("RegisterCandidate")),
 		connect.WithHandlerOptions(opts...),
 	)
+	releasesServiceCreateCandidateIntentHandler := connect.NewUnaryHandler(
+		ReleasesServiceCreateCandidateIntentProcedure,
+		svc.CreateCandidateIntent,
+		connect.WithSchema(releasesServiceMethods.ByName("CreateCandidateIntent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	releasesServiceGetCandidateIntentHandler := connect.NewUnaryHandler(
+		ReleasesServiceGetCandidateIntentProcedure,
+		svc.GetCandidateIntent,
+		connect.WithSchema(releasesServiceMethods.ByName("GetCandidateIntent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	releasesServiceGetCandidatePreparationContextHandler := connect.NewUnaryHandler(
+		ReleasesServiceGetCandidatePreparationContextProcedure,
+		svc.GetCandidatePreparationContext,
+		connect.WithSchema(releasesServiceMethods.ByName("GetCandidatePreparationContext")),
+		connect.WithHandlerOptions(opts...),
+	)
+	releasesServiceStartCandidateQualificationHandler := connect.NewUnaryHandler(
+		ReleasesServiceStartCandidateQualificationProcedure,
+		svc.StartCandidateQualification,
+		connect.WithSchema(releasesServiceMethods.ByName("StartCandidateQualification")),
+		connect.WithHandlerOptions(opts...),
+	)
+	releasesServiceGetCandidateQualificationHandler := connect.NewUnaryHandler(
+		ReleasesServiceGetCandidateQualificationProcedure,
+		svc.GetCandidateQualification,
+		connect.WithSchema(releasesServiceMethods.ByName("GetCandidateQualification")),
+		connect.WithHandlerOptions(opts...),
+	)
+	releasesServiceWaitCandidateQualificationHandler := connect.NewUnaryHandler(
+		ReleasesServiceWaitCandidateQualificationProcedure,
+		svc.WaitCandidateQualification,
+		connect.WithSchema(releasesServiceMethods.ByName("WaitCandidateQualification")),
+		connect.WithHandlerOptions(opts...),
+	)
 	releasesServiceRegisterDestinationRevisionHandler := connect.NewUnaryHandler(
 		ReleasesServiceRegisterDestinationRevisionProcedure,
 		svc.RegisterDestinationRevision,
@@ -513,6 +661,18 @@ func NewReleasesServiceHandler(svc ReleasesServiceHandler, opts ...connect.Handl
 			releasesServiceStartHandler.ServeHTTP(w, r)
 		case ReleasesServiceRegisterCandidateProcedure:
 			releasesServiceRegisterCandidateHandler.ServeHTTP(w, r)
+		case ReleasesServiceCreateCandidateIntentProcedure:
+			releasesServiceCreateCandidateIntentHandler.ServeHTTP(w, r)
+		case ReleasesServiceGetCandidateIntentProcedure:
+			releasesServiceGetCandidateIntentHandler.ServeHTTP(w, r)
+		case ReleasesServiceGetCandidatePreparationContextProcedure:
+			releasesServiceGetCandidatePreparationContextHandler.ServeHTTP(w, r)
+		case ReleasesServiceStartCandidateQualificationProcedure:
+			releasesServiceStartCandidateQualificationHandler.ServeHTTP(w, r)
+		case ReleasesServiceGetCandidateQualificationProcedure:
+			releasesServiceGetCandidateQualificationHandler.ServeHTTP(w, r)
+		case ReleasesServiceWaitCandidateQualificationProcedure:
+			releasesServiceWaitCandidateQualificationHandler.ServeHTTP(w, r)
 		case ReleasesServiceRegisterDestinationRevisionProcedure:
 			releasesServiceRegisterDestinationRevisionHandler.ServeHTTP(w, r)
 		case ReleasesServiceRecordClientUpdateReceiptProcedure:
@@ -584,6 +744,30 @@ func (UnimplementedReleasesServiceHandler) Start(context.Context, *connect.Reque
 
 func (UnimplementedReleasesServiceHandler) RegisterCandidate(context.Context, *connect.Request[releases.RegisterCandidateRequest]) (*connect.Response[releases.RegisterCandidateResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.RegisterCandidate is not implemented"))
+}
+
+func (UnimplementedReleasesServiceHandler) CreateCandidateIntent(context.Context, *connect.Request[releases.CreateCandidateIntentRequest]) (*connect.Response[releases.CreateCandidateIntentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.CreateCandidateIntent is not implemented"))
+}
+
+func (UnimplementedReleasesServiceHandler) GetCandidateIntent(context.Context, *connect.Request[releases.GetCandidateIntentRequest]) (*connect.Response[releases.GetCandidateIntentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.GetCandidateIntent is not implemented"))
+}
+
+func (UnimplementedReleasesServiceHandler) GetCandidatePreparationContext(context.Context, *connect.Request[releases.GetCandidatePreparationContextRequest]) (*connect.Response[releases.GetCandidatePreparationContextResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.GetCandidatePreparationContext is not implemented"))
+}
+
+func (UnimplementedReleasesServiceHandler) StartCandidateQualification(context.Context, *connect.Request[releases.StartCandidateQualificationRequest]) (*connect.Response[releases.StartCandidateQualificationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.StartCandidateQualification is not implemented"))
+}
+
+func (UnimplementedReleasesServiceHandler) GetCandidateQualification(context.Context, *connect.Request[releases.GetCandidateQualificationRequest]) (*connect.Response[releases.GetCandidateQualificationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.GetCandidateQualification is not implemented"))
+}
+
+func (UnimplementedReleasesServiceHandler) WaitCandidateQualification(context.Context, *connect.Request[releases.WaitCandidateQualificationRequest]) (*connect.Response[releases.WaitCandidateQualificationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.WaitCandidateQualification is not implemented"))
 }
 
 func (UnimplementedReleasesServiceHandler) RegisterDestinationRevision(context.Context, *connect.Request[releases.RegisterDestinationRevisionRequest]) (*connect.Response[releases.RegisterDestinationRevisionResponse], error) {

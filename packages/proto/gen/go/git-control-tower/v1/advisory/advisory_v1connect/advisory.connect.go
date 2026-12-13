@@ -80,6 +80,9 @@ const (
 	// AdvisoryServiceListWorktreeSuggestionQueueProcedure is the fully-qualified name of the
 	// AdvisoryService's ListWorktreeSuggestionQueue RPC.
 	AdvisoryServiceListWorktreeSuggestionQueueProcedure = "/vrooli.git_control_tower.v1.advisory.AdvisoryService/ListWorktreeSuggestionQueue"
+	// AdvisoryServiceGetWorktreeSelectionTimelineProcedure is the fully-qualified name of the
+	// AdvisoryService's GetWorktreeSelectionTimeline RPC.
+	AdvisoryServiceGetWorktreeSelectionTimelineProcedure = "/vrooli.git_control_tower.v1.advisory.AdvisoryService/GetWorktreeSelectionTimeline"
 	// AdvisoryServiceEnqueueWorktreeSuggestionProcedure is the fully-qualified name of the
 	// AdvisoryService's EnqueueWorktreeSuggestion RPC.
 	AdvisoryServiceEnqueueWorktreeSuggestionProcedure = "/vrooli.git_control_tower.v1.advisory.AdvisoryService/EnqueueWorktreeSuggestion"
@@ -116,6 +119,7 @@ type AdvisoryServiceClient interface {
 	CancelStagedMessageJob(context.Context, *connect.Request[advisory.StagedMessageJobRequest]) (*connect.Response[advisory.StagedMessageJob], error)
 	ReadStagedMessageEvidence(context.Context, *connect.Request[advisory.ReadStagedMessageEvidenceRequest]) (*connect.Response[advisory.ReadStagedMessageEvidenceResponse], error)
 	ListWorktreeSuggestionQueue(context.Context, *connect.Request[advisory.ListWorktreeSuggestionQueueRequest]) (*connect.Response[advisory.WorktreeSuggestionQueue], error)
+	GetWorktreeSelectionTimeline(context.Context, *connect.Request[advisory.GetWorktreeSelectionTimelineRequest]) (*connect.Response[advisory.WorktreeSelectionTimeline], error)
 	EnqueueWorktreeSuggestion(context.Context, *connect.Request[advisory.EnqueueWorktreeSuggestionRequest]) (*connect.Response[advisory.WorktreeSuggestionQueueEntry], error)
 	UpdateWorktreeSuggestionQueueEntry(context.Context, *connect.Request[advisory.UpdateWorktreeSuggestionQueueEntryRequest]) (*connect.Response[advisory.WorktreeSuggestionQueueMutationResponse], error)
 	RetireWorktreeSuggestionQueueHead(context.Context, *connect.Request[advisory.RetireWorktreeSuggestionQueueHeadRequest]) (*connect.Response[advisory.WorktreeSuggestionQueueMutationResponse], error)
@@ -231,6 +235,12 @@ func NewAdvisoryServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(advisoryServiceMethods.ByName("ListWorktreeSuggestionQueue")),
 			connect.WithClientOptions(opts...),
 		),
+		getWorktreeSelectionTimeline: connect.NewClient[advisory.GetWorktreeSelectionTimelineRequest, advisory.WorktreeSelectionTimeline](
+			httpClient,
+			baseURL+AdvisoryServiceGetWorktreeSelectionTimelineProcedure,
+			connect.WithSchema(advisoryServiceMethods.ByName("GetWorktreeSelectionTimeline")),
+			connect.WithClientOptions(opts...),
+		),
 		enqueueWorktreeSuggestion: connect.NewClient[advisory.EnqueueWorktreeSuggestionRequest, advisory.WorktreeSuggestionQueueEntry](
 			httpClient,
 			baseURL+AdvisoryServiceEnqueueWorktreeSuggestionProcedure,
@@ -282,6 +292,7 @@ type advisoryServiceClient struct {
 	cancelStagedMessageJob             *connect.Client[advisory.StagedMessageJobRequest, advisory.StagedMessageJob]
 	readStagedMessageEvidence          *connect.Client[advisory.ReadStagedMessageEvidenceRequest, advisory.ReadStagedMessageEvidenceResponse]
 	listWorktreeSuggestionQueue        *connect.Client[advisory.ListWorktreeSuggestionQueueRequest, advisory.WorktreeSuggestionQueue]
+	getWorktreeSelectionTimeline       *connect.Client[advisory.GetWorktreeSelectionTimelineRequest, advisory.WorktreeSelectionTimeline]
 	enqueueWorktreeSuggestion          *connect.Client[advisory.EnqueueWorktreeSuggestionRequest, advisory.WorktreeSuggestionQueueEntry]
 	updateWorktreeSuggestionQueueEntry *connect.Client[advisory.UpdateWorktreeSuggestionQueueEntryRequest, advisory.WorktreeSuggestionQueueMutationResponse]
 	retireWorktreeSuggestionQueueHead  *connect.Client[advisory.RetireWorktreeSuggestionQueueHeadRequest, advisory.WorktreeSuggestionQueueMutationResponse]
@@ -381,6 +392,12 @@ func (c *advisoryServiceClient) ListWorktreeSuggestionQueue(ctx context.Context,
 	return c.listWorktreeSuggestionQueue.CallUnary(ctx, req)
 }
 
+// GetWorktreeSelectionTimeline calls
+// vrooli.git_control_tower.v1.advisory.AdvisoryService.GetWorktreeSelectionTimeline.
+func (c *advisoryServiceClient) GetWorktreeSelectionTimeline(ctx context.Context, req *connect.Request[advisory.GetWorktreeSelectionTimelineRequest]) (*connect.Response[advisory.WorktreeSelectionTimeline], error) {
+	return c.getWorktreeSelectionTimeline.CallUnary(ctx, req)
+}
+
 // EnqueueWorktreeSuggestion calls
 // vrooli.git_control_tower.v1.advisory.AdvisoryService.EnqueueWorktreeSuggestion.
 func (c *advisoryServiceClient) EnqueueWorktreeSuggestion(ctx context.Context, req *connect.Request[advisory.EnqueueWorktreeSuggestionRequest]) (*connect.Response[advisory.WorktreeSuggestionQueueEntry], error) {
@@ -430,6 +447,7 @@ type AdvisoryServiceHandler interface {
 	CancelStagedMessageJob(context.Context, *connect.Request[advisory.StagedMessageJobRequest]) (*connect.Response[advisory.StagedMessageJob], error)
 	ReadStagedMessageEvidence(context.Context, *connect.Request[advisory.ReadStagedMessageEvidenceRequest]) (*connect.Response[advisory.ReadStagedMessageEvidenceResponse], error)
 	ListWorktreeSuggestionQueue(context.Context, *connect.Request[advisory.ListWorktreeSuggestionQueueRequest]) (*connect.Response[advisory.WorktreeSuggestionQueue], error)
+	GetWorktreeSelectionTimeline(context.Context, *connect.Request[advisory.GetWorktreeSelectionTimelineRequest]) (*connect.Response[advisory.WorktreeSelectionTimeline], error)
 	EnqueueWorktreeSuggestion(context.Context, *connect.Request[advisory.EnqueueWorktreeSuggestionRequest]) (*connect.Response[advisory.WorktreeSuggestionQueueEntry], error)
 	UpdateWorktreeSuggestionQueueEntry(context.Context, *connect.Request[advisory.UpdateWorktreeSuggestionQueueEntryRequest]) (*connect.Response[advisory.WorktreeSuggestionQueueMutationResponse], error)
 	RetireWorktreeSuggestionQueueHead(context.Context, *connect.Request[advisory.RetireWorktreeSuggestionQueueHeadRequest]) (*connect.Response[advisory.WorktreeSuggestionQueueMutationResponse], error)
@@ -540,6 +558,12 @@ func NewAdvisoryServiceHandler(svc AdvisoryServiceHandler, opts ...connect.Handl
 		connect.WithSchema(advisoryServiceMethods.ByName("ListWorktreeSuggestionQueue")),
 		connect.WithHandlerOptions(opts...),
 	)
+	advisoryServiceGetWorktreeSelectionTimelineHandler := connect.NewUnaryHandler(
+		AdvisoryServiceGetWorktreeSelectionTimelineProcedure,
+		svc.GetWorktreeSelectionTimeline,
+		connect.WithSchema(advisoryServiceMethods.ByName("GetWorktreeSelectionTimeline")),
+		connect.WithHandlerOptions(opts...),
+	)
 	advisoryServiceEnqueueWorktreeSuggestionHandler := connect.NewUnaryHandler(
 		AdvisoryServiceEnqueueWorktreeSuggestionProcedure,
 		svc.EnqueueWorktreeSuggestion,
@@ -604,6 +628,8 @@ func NewAdvisoryServiceHandler(svc AdvisoryServiceHandler, opts ...connect.Handl
 			advisoryServiceReadStagedMessageEvidenceHandler.ServeHTTP(w, r)
 		case AdvisoryServiceListWorktreeSuggestionQueueProcedure:
 			advisoryServiceListWorktreeSuggestionQueueHandler.ServeHTTP(w, r)
+		case AdvisoryServiceGetWorktreeSelectionTimelineProcedure:
+			advisoryServiceGetWorktreeSelectionTimelineHandler.ServeHTTP(w, r)
 		case AdvisoryServiceEnqueueWorktreeSuggestionProcedure:
 			advisoryServiceEnqueueWorktreeSuggestionHandler.ServeHTTP(w, r)
 		case AdvisoryServiceUpdateWorktreeSuggestionQueueEntryProcedure:
@@ -685,6 +711,10 @@ func (UnimplementedAdvisoryServiceHandler) ReadStagedMessageEvidence(context.Con
 
 func (UnimplementedAdvisoryServiceHandler) ListWorktreeSuggestionQueue(context.Context, *connect.Request[advisory.ListWorktreeSuggestionQueueRequest]) (*connect.Response[advisory.WorktreeSuggestionQueue], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.git_control_tower.v1.advisory.AdvisoryService.ListWorktreeSuggestionQueue is not implemented"))
+}
+
+func (UnimplementedAdvisoryServiceHandler) GetWorktreeSelectionTimeline(context.Context, *connect.Request[advisory.GetWorktreeSelectionTimelineRequest]) (*connect.Response[advisory.WorktreeSelectionTimeline], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.git_control_tower.v1.advisory.AdvisoryService.GetWorktreeSelectionTimeline is not implemented"))
 }
 
 func (UnimplementedAdvisoryServiceHandler) EnqueueWorktreeSuggestion(context.Context, *connect.Request[advisory.EnqueueWorktreeSuggestionRequest]) (*connect.Response[advisory.WorktreeSuggestionQueueEntry], error) {

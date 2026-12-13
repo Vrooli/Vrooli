@@ -38,8 +38,18 @@ const (
 	defaultListenerEnrichmentTimeout  = 3 * time.Second
 	defaultCredentialUnitProbeTimeout = 3 * time.Second
 	// ServiceHealthTimeout bounds service health and reachability checks.
-	defaultServiceHealthTimeout                = 5 * time.Second
-	defaultFreshnessCheckBudget                = 5 * time.Second
+	defaultServiceHealthTimeout = 5 * time.Second
+	// Freshness aggregation can wait for several scenario-owned operations on
+	// cold CLI caches; five seconds reported the check as unavailable too soon.
+	defaultFreshnessCheckBudget = 60 * time.Second
+	// Hygiene's shared cap must leave room for the slowest declared provider;
+	// individual provider budgets keep faster checks bounded.
+	defaultHygieneProviderExecutionBudget = 10 * time.Minute
+	// HygienePlanReconcileTimeout bounds the canonical Plan Manager request.
+	defaultHygienePlanReconcileTimeout = 45 * time.Second
+	// HygienePlanProviderBudget includes URL discovery, demand lease acquisition,
+	// reconciliation, and best-effort lease release.
+	defaultHygienePlanProviderBudget           = 90 * time.Second
 	defaultRemoteDesktopProbeTimeout           = 5 * time.Second
 	defaultScenarioRequirementsSnapshotTimeout = 5 * time.Second
 	// IntegrityCollectionTimeout bounds integrity inventory collection.
@@ -51,20 +61,26 @@ const (
 	defaultDependencyBestEffortStartTimeout = 15 * time.Second
 	defaultSecretToolTimeout                = 15 * time.Second
 	// ReloadFallbackGracePeriod bounds credential reload fallback handling.
-	defaultReloadFallbackGracePeriod        = 20 * time.Second
-	defaultLifecycleOperationTimeout        = 30 * time.Second
-	defaultHostRequirementCommandTimeout    = 30 * time.Second
-	defaultScenarioHeartbeatTTL             = 30 * time.Second
-	defaultCapacityHeartbeatTTL             = 30 * time.Second
-	defaultSetupOperationTimeout            = 30 * time.Second
+	defaultReloadFallbackGracePeriod     = 20 * time.Second
+	defaultLifecycleOperationTimeout     = 30 * time.Second
+	defaultHostRequirementCommandTimeout = 30 * time.Second
+	defaultScenarioHeartbeatTTL          = 30 * time.Second
+	defaultCapacityHeartbeatTTL          = 30 * time.Second
+	defaultSetupOperationTimeout         = 30 * time.Second
+	// ProjectAPIStartupTimeout includes the measured cold process-inventory
+	// readiness window while still bounding a genuinely unhealthy API.
+	defaultProjectAPIStartupTimeout         = 60 * time.Second
 	defaultSetupProgressObservationInterval = 30 * time.Second
 	defaultResourceControlTimeout           = 30 * time.Second
 	defaultPlatformSupportRequestTimeout    = 30 * time.Second
 	defaultCapacityDegradeDebounce          = 30 * time.Second
 	defaultCapabilityRequestTimeout         = 30 * time.Second
 	defaultEagerScenarioWaitWindow          = 30 * time.Second
-	defaultStructureProviderBudget          = 30 * time.Second
-	defaultHostInventoryTTL                 = 30 * time.Second
+	defaultStructureProviderBudget          = 2 * time.Minute
+	// A cold cache may require a fleet pass with one expensive root module;
+	// warm runs stay subsecond through SDA's content-addressed result cache.
+	defaultDependencyFreshnessProviderBudget = 60 * time.Second
+	defaultHostInventoryTTL                  = 30 * time.Second
 	// SupervisorHealthInterval controls supervisor health observation cadence.
 	defaultSupervisorHealthInterval = 45 * time.Second
 	// AgentSessionIdleAfter is how long a live agent session may show no
@@ -76,8 +92,10 @@ const (
 	// ReachabilityTimeout bounds a service reachability probe.
 	defaultReachabilityTimeout = 60 * time.Second
 	// CredentialRepairTimeout bounds credential repair attempts.
-	defaultCredentialRepairTimeout           = 90 * time.Second
-	defaultTidinessProviderBudget            = 2 * time.Minute
+	defaultCredentialRepairTimeout = 90 * time.Second
+	// Tidiness Manager scans the full source corpus; a measured cold run
+	// exceeded two minutes before provider-side scan reductions were active.
+	defaultTidinessProviderBudget            = 10 * time.Minute
 	defaultLifecycleExtendedOperationTimeout = 2 * time.Minute
 	defaultSupervisorRecoveryQuietPeriod     = 2 * time.Minute
 	defaultCredentialReloadFallbackDelay     = 2 * time.Minute
@@ -327,6 +345,13 @@ func SetupOperationTimeout() time.Duration {
 	return Duration("SetupOperationTimeout", defaultSetupOperationTimeout)
 }
 
+// ProjectAPIStartupTimeout controls the bounded health wait after starting the
+// managed project API. Its host process-health inventory can take longer than
+// the generic setup operation budget during a cold startup.
+func ProjectAPIStartupTimeout() time.Duration {
+	return Duration("ProjectAPIStartupTimeout", defaultProjectAPIStartupTimeout)
+}
+
 // SetupProgressObservationInterval controls setup progress observation interval.
 func SetupProgressObservationInterval() time.Duration {
 	return Duration("SetupProgressObservationInterval", defaultSetupProgressObservationInterval)
@@ -360,6 +385,11 @@ func EagerScenarioWaitWindow() time.Duration {
 // StructureProviderBudget controls structure provider budget.
 func StructureProviderBudget() time.Duration {
 	return Duration("StructureProviderBudget", defaultStructureProviderBudget)
+}
+
+// DependencyFreshnessProviderBudget bounds SDA's bounded hygiene projection.
+func DependencyFreshnessProviderBudget() time.Duration {
+	return Duration("DependencyFreshnessProviderBudget", defaultDependencyFreshnessProviderBudget)
 }
 
 // HostInventoryTTL controls host inventory ttl.

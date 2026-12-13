@@ -257,8 +257,8 @@ type ScenarioFreshnessDependency struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Dependency scenario name.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// Normalized freshness_policy: "restart_when_stale" (default),
-	// "reuse_running", or "rebuild_only".
+	// Normalized freshness_policy: "reuse_running" (default),
+	// "restart_when_stale", or "rebuild_only".
 	Policy        string `protobuf:"bytes,2,opt,name=policy,proto3" json:"policy,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

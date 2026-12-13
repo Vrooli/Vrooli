@@ -6,7 +6,6 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/
 
 import "google/protobuf/struct.proto";
 import "image-tools/v1/models/models.proto";
-import "image-tools/v1/selection/selection.proto";
 
 // =============================================================================
 // AI DOMAIN — generation & enhancement operations (model-backed, async)
@@ -239,27 +238,6 @@ message AIParams {
   reserved 23, 24, 25, 26, 27;
   reserved "segmentation", "scene_geometry", "image_to_object", "background_repair", "inpaint";
 }
-
-
-// InpaintParams is the mask-aware crop contract shared with the preparation
-// domain (preparation.AssessRepairRequest.inpaint). AI submissions carry these
-// knobs through AIParams.op_params and validate them against the inpaint
-// capability params_schema; the message remains for preparation's typed use.
-message InpaintParams {
-  // Unset/false preserves the existing full-source inpaint path.
-  bool crop_to_mask = 1;
-  // Context around the source mask bounding box, in oriented source pixels.
-  // Zero uses the backend's documented default; API maximum is 512.
-  uint32 context_pixels = 2;
-  // Native working-crop maximum edge: 512 or 1024. Zero uses model default.
-  uint32 max_edge_px = 3;
-  // Explicitly neutralize masked conditioning pixels before generation; false
-  // preserves source conditioning. Retain the choice in repair provenance.
-  bool neutralize_masked_pixels = 4;
-}
-
-
-
 
 
 // AdapterRef is one requested conditioning modifier on a generation.

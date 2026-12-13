@@ -72,60 +72,6 @@ func TestReclaimSameInstanceListenerOnlySignalsExactInstance(t *testing.T) {
 	}
 }
 
-func TestKillClaimedPortOrphansUsesClaimEvidenceWithoutCrossingScenarios(t *testing.T) {
-	signaled := make([]int, 0)
-	runner := &Runner{deps: lifecycleDeps{
-		inspectPort: func(port int) network.PortInspection {
-			if port != 18196 {
-				t.Fatalf("inspectPort(%d), want 18196", port)
-			}
-			return listenerInspection(101, 202, 303, 404)
-		},
-		readProcessEnv: func(pid int) (map[string]string, error) {
-			switch pid {
-			case 101:
-				// The claim observed this PID on the port, but it lost the
-				// managed environment (for example a hand-started child).
-				return map[string]string{}, nil
-			case 202:
-				return managedListenerEnv("beta", "live"), nil
-			case 303:
-				return managedListenerEnv("alpha", "live"), nil
-			case 404:
-				return map[string]string{}, nil
-			default:
-				return nil, fmt.Errorf("unexpected pid %d", pid)
-			}
-		},
-		signalPID: func(pid int, force bool) error {
-			signaled = append(signaled, pid)
-			return nil
-		},
-		isPIDRunning: func(int) bool { return false },
-		sleep:        func(time.Duration) {},
-	}}
-
-	ports := map[int]struct{}{18196: {}}
-	claimListeners := map[int][]int{18196: {101}}
-	key := scenarioruntime.InstanceKey{Scenario: "alpha", Variant: "live"}
-	if err := runner.killClaimedPortOrphansContext(context.Background(), ports, claimListeners, key); err != nil {
-		t.Fatalf("killClaimedPortOrphansContext: %v", err)
-	}
-	if len(signaled) != 2 {
-		t.Fatalf("signaled = %v, want claim-observed 101 and same-instance 303", signaled)
-	}
-	seen := map[int]bool{}
-	for _, pid := range signaled {
-		seen[pid] = true
-	}
-	if !seen[101] || !seen[303] {
-		t.Fatalf("signaled = %v, want both 101 (claim evidence) and 303 (env match)", signaled)
-	}
-	if seen[202] || seen[404] {
-		t.Fatalf("signaled = %v; beta-owned 202 and unknown 404 must not be killed", signaled)
-	}
-}
-
 func TestBeginRuntimeRegistryStopCapturesDynamicPortClaimEvidence(t *testing.T) {
 	root := t.TempDir()
 	home := t.TempDir()
@@ -177,10 +123,7 @@ func TestBeginRuntimeRegistryStopCapturesDynamicPortClaimEvidence(t *testing.T) 
 	if _, ok := stop.claimedPorts[18196]; !ok {
 		t.Fatalf("claimedPorts = %v, want 18196", stop.claimedPorts)
 	}
-	pids := stop.claimListenerPIDs[18196]
-	if len(pids) != 1 || pids[0] != listenerPID {
-		t.Fatalf("claimListenerPIDs[18196] = %v, want [%d]", pids, listenerPID)
-	}
+
 }
 
 // TestCleanupReclaimsDynamicClaimedPortOrphan reproduces the web-console

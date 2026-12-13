@@ -92,13 +92,21 @@ func TestStructureProviderUnavailableStillRunsLaterProviders(t *testing.T) {
 }
 
 func TestServiceDoesNotConvertUnavailableProviderToPass(t *testing.T) {
+	root := t.TempDir()
+	runGit(t, root, "init")
 	fake := &fakeStructureProvider{err: errors.Join(structureprovider.ErrUnavailable, errors.New("offline"))}
-	_, err := (Service{Root: "/repo", StructureProvider: fake, PathAuthorityProvider: passingPathAuthorityProvider{}}).Run(Request{
+	report, err := (Service{Root: root, StructureProvider: fake, PathAuthorityProvider: passingPathAuthorityProvider{}}).Run(Request{
 		IncludeContract: true,
 		FailOn:          SeverityError,
 	})
-	if !errors.Is(err, structureprovider.ErrUnavailable) {
-		t.Fatalf("error = %v, want unavailable error", err)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if report.Success || report.BlockingFailures == 0 {
+		t.Fatalf("report = %+v, want failed report for unavailable provider", report)
+	}
+	if !hasFinding(report.Findings, "hygiene_provider_failed", FixabilityGuided) {
+		t.Fatalf("findings = %#v, want explicit provider failure", report.Findings)
 	}
 }
 

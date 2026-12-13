@@ -236,7 +236,7 @@ func (r *Runner) withSourceLayout(item scenario.Scenario) (scenario.Scenario, er
 // self-contained app, but cannot silently pair frozen app code with moving
 // repository dependencies. New explicit --allow-unfrozen captures retain their
 // recorded opt-in; they do not acquire a frozen/coherent qualification here.
-func (r *Runner) servingBuildSources(ctx context.Context, item scenario.Scenario) (EngagementInfo, bool, error) {
+func (r *Runner) servingBuildSources(ctx context.Context, item scenario.Scenario, buildEnv map[string]string) (EngagementInfo, bool, error) {
 	if r.Engagements == nil || item.SourceDir == "" || item.SourceDir == item.Path {
 		return EngagementInfo{}, false, nil
 	}
@@ -248,7 +248,13 @@ func (r *Runner) servingBuildSources(ctx context.Context, item scenario.Scenario
 		return EngagementInfo{}, false, nil
 	}
 	if !info.SharedSourcesFrozen && info.CaptureID == "" {
-		roots, resolveErr := SharedSourceRoots(ctx, r.Root, item)
+		// This check decides whether the working-tree build has dependencies
+		// outside the restore point. Inspect the manifest's source tree; using
+		// SourceDir here would ask SharedSourceRoots to treat the restore point
+		// itself as a repository source root.
+		workingTreeItem := item
+		workingTreeItem.SourceDir = ""
+		roots, resolveErr := SharedSourceRootsWithBuildEnvironment(ctx, r.Root, workingTreeItem, buildEnv)
 		if resolveErr != nil || len(roots) != 0 {
 			detail := fmt.Sprintf("%d shared source root(s)", len(roots))
 			if resolveErr != nil {

@@ -85,15 +85,41 @@ func RenderList(w io.Writer, format cliout.Format, resp capacityapp.ListOutput) 
 	return cliout.RenderJSONOr(w, format, func(w io.Writer) error { return cliout.WriteJSON(w, resp) }, func(w io.Writer) error {
 		rows := make([][]string, 0, len(resp.Claims))
 		for _, c := range resp.Claims {
-			rows = append(rows, []string{
+			row := []string{
 				c.ClaimID, c.OwnerKind + "/" + c.OwnerID, c.ResourceKind, c.Status,
 				"prio=" + c.PriorityTier, fmt.Sprintf("protected=%t", c.Protected), "idle=" + c.IdleReclaimState,
-				"granted=" + humanAmount(c.ResourceKind, c.AmountBytes), "observed=" + humanAmount(c.ResourceKind, c.ObservedBytes), "peak=" + humanAmount(c.ResourceKind, c.ObservedPeakBytes),
-				"created=" + c.CreatedAt, "updated=" + c.UpdatedAt,
-			})
+				"granted=" + humanAmount(c.ResourceKind, c.AmountBytes),
+			}
+			row = append(row, sizingColumns(c)...)
+			row = append(row,
+				"observed="+humanAmount(c.ResourceKind, c.ObservedBytes), "peak="+humanAmount(c.ResourceKind, c.ObservedPeakBytes),
+				"created="+c.CreatedAt, "updated="+c.UpdatedAt,
+			)
+			rows = append(rows, row)
 		}
 		return cliout.WriteSection(w, cliout.Section{Empty: cliout.EmptyLabel("capacity claims"), Rows: rows})
 	})
+}
+
+// sizingColumns shows how a resource claim's amount is sized: its basis, the
+// rung's declared amount and, when the evidence now sizes it differently, the
+// sized amount.
+func sizingColumns(c capacityapp.ClaimView) []string {
+	if c.Basis == "" {
+		return nil
+	}
+	basis := "basis=" + c.Basis
+	if c.BasisPartial {
+		basis += "; measured (partial): raises only"
+	}
+	columns := []string{basis, "rung=" + c.Rung}
+	if c.DeclaredBytes != nil {
+		columns = append(columns, "declared="+humanAmount(c.ResourceKind, *c.DeclaredBytes))
+	}
+	if c.SizedBytes != nil && *c.SizedBytes != c.AmountBytes {
+		columns = append(columns, "sized="+humanAmount(c.ResourceKind, *c.SizedBytes))
+	}
+	return columns
 }
 
 func RenderPlacementTable(w io.Writer, format cliout.Format, resp capacityapp.PlacementTableOutput) error {
@@ -200,26 +226,26 @@ func RenderGC(w io.Writer, format cliout.Format, resp capacityapp.GCOutput) erro
 	})
 }
 
-// RenderRecommend renders advisory right-sizing suggestions.
-func RenderRecommend(w io.Writer, format cliout.Format, resp capacityapp.RecommendOutput) error {
-	return cliout.RenderJSONOr(w, format, func(w io.Writer) error { return cliout.WriteJSON(w, resp) }, func(w io.Writer) error {
-		rows := make([][]string, 0, len(resp.Recommendations))
-		for _, r := range resp.Recommendations {
-			rows = append(rows, []string{r.OwnerID, r.ClaimID, "reserve=" + humanBytes(r.PreferredBytes), "peak=" + humanBytes(r.ObservedPeakBytes), "suggest=" + humanBytes(r.SuggestedBytes), "saves=" + humanBytes(r.SavingsBytes)})
-		}
-		return cliout.WriteSection(w, cliout.Section{Empty: "no right-sizing recommendations (claims are right-sized, or lack observed-peak data)", Rows: rows})
-	})
-}
-
 func RenderFootprint(w io.Writer, format cliout.Format, resp capacityapp.FootprintOutput) error {
 	return cliout.RenderJSONOr(w, format, func(w io.Writer) error { return cliout.WriteJSON(w, resp) }, func(w io.Writer) error {
 		if resp.Action == "reset" {
+			if resp.Rung != "" {
+				_, _ = fmt.Fprintf(w, "reset %d capacity footprint row(s) for %q rung %q\n", resp.Reset, resp.Resource, resp.Rung)
+				return nil
+			}
 			_, _ = fmt.Fprintf(w, "reset %d capacity footprint row(s) for %q\n", resp.Reset, resp.Resource)
 			return nil
 		}
 		rows := make([][]string, 0, len(resp.Footprints))
 		for _, footprint := range resp.Footprints {
-			rows = append(rows, []string{footprint.Resource, footprint.Rung, footprint.TunablesKey, fmt.Sprintf("gpu=%d", footprint.GPUIndex), "peak=" + humanBytes(footprint.PeakBytes), fmt.Sprintf("samples=%d", footprint.Samples), "source=" + footprint.Source})
+			row := []string{footprint.Resource, footprint.Rung, footprint.TunablesKey, fmt.Sprintf("gpu=%d", footprint.GPUIndex), "peak=" + humanBytes(footprint.PeakBytes), fmt.Sprintf("samples=%d", footprint.Samples), "source=" + footprint.Source}
+			if footprint.SeedEqual {
+				row = append(row, "seed-equal (peak is the declared amount; not counted)")
+			}
+			if footprint.Partial {
+				row = append(row, "measured (partial): raises only")
+			}
+			rows = append(rows, row)
 		}
 		return cliout.WriteSection(w, cliout.Section{Empty: "no capacity footprints recorded", Rows: rows})
 	})

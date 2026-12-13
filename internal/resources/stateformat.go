@@ -9,18 +9,20 @@ import (
 	"github.com/vrooli/vrooli/internal/stateformat"
 )
 
-// resourcesSchemaDigest pins the v3 stored shape of the resource control plane's
+// resourcesSchemaDigestV3 freezes the v3 stored shape of the resource control plane's
 // records: the managed-update ledger, journal, fences, credential snapshots and
 // input cleanup receipts; managed-service state, install facts and compose
 // provenance; broker, model-cache, liveness and qualification state; and the
 // operator archive lists. It is the compiled shape plus the format facts that
 // select how those bytes are interpreted (schema versions, the native launcher
-// profile and the credential-snapshot MAC derivation). v1 remains readable
-// with its original digest because resource manifests and external state outlive
-// this binary.
+// profile and the credential-snapshot MAC derivation). v1-v3 remain readable
+// with their original digests because resource manifests and external state
+// outlive this binary. v4's module-only and exact-wheel controls change runtime
+// behavior, so older readers that ignore them are not rollback-compatible.
 const resourcesSchemaDigestV1 = "34a6755d7894c616c6db8f49eaa0232d3d3f961610a7a9944cdca74b8c5444d6"
 const resourcesSchemaDigestV2 = "5bbd14a7569a0e0538cc6b76e2f138aa8105b456bf08f9fa91be90cda9735443"
-const resourcesSchemaDigest = "3a4b3926367285bdcb189f05defa307fc72931db7aeecab2e9363edeb442fcf9"
+const resourcesSchemaDigestV3 = "3a4b3926367285bdcb189f05defa307fc72931db7aeecab2e9363edeb442fcf9"
+const resourcesSchemaDigestV4 = "ef28b3b3ba18cd4d7a790f5ed3aebd65f7caa57fc7ff84f24a51824f99cbf95a"
 
 // StateFormat describes the resource control plane's durable records.
 //
@@ -73,12 +75,13 @@ func StateFormat() (stateformat.Store, error) {
 	}
 	return stateformat.Store{
 		Name:  "resources",
-		Write: 3,
-		Reads: []stateformat.Version{1, 2, 3},
+		Write: 4,
+		Reads: []stateformat.Version{1, 2, 3, 4},
 		Schemas: map[stateformat.Version]string{
 			1: resourcesSchemaDigestV1,
 			2: resourcesSchemaDigestV2,
-			3: digest,
+			3: resourcesSchemaDigestV3,
+			4: digest,
 		},
 		Vocabulary: stateformat.CanonicalVocabulary(
 			string(ClosureUnknown),

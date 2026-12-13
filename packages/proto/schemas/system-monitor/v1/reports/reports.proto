@@ -155,6 +155,50 @@ message EnhancedSystemReport {
 
   // Host-wide RAM headroom and swap over the compatible retained memory window.
   HostResourceWindow host_resources = 17;
+
+  // Per-signal availability and source coverage across the report window.
+  repeated ReportSignalCoverage signal_coverage = 18;
+
+  // Alert lifecycle and metric observation witnesses within the report window.
+  repeated ReportAlertEvidence alerts = 19;
+
+  // Number of alert conditions that remain active at report generation time.
+  int32 active_alerts_count = 20;
+
+  // Known data coverage and interpretation limitations for this report.
+  repeated string warnings = 21;
+}
+
+message ReportSignalCoverage {
+  string signal = 1;
+  string units = 2;
+  int32 total_samples = 3;
+  int32 measured_samples = 4;
+  int32 unavailable_samples = 5;
+  int32 invalid_measured_samples = 6;
+  map<string, int32> state_counts = 7;
+  repeated string sources = 8;
+  google.protobuf.Timestamp first_observed_at = 9;
+  google.protobuf.Timestamp last_observed_at = 10;
+  int32 timestamp_fallback_samples = 11;
+}
+
+message ReportAlertEvidence {
+  string id = 1;
+  string type = 2;
+  string severity = 3;
+  string message = 4;
+  string metric_name = 5;
+  double metric_value = 6;
+  google.protobuf.Timestamp timestamp = 7;
+  google.protobuf.Timestamp acked_at = 8;
+  google.protobuf.Timestamp resolved_at = 9;
+  string observation_source = 10;
+  string observation_units = 11;
+  string observation_cycle_id = 12;
+  google.protobuf.Timestamp observation_at = 13;
+  // Original alert details, encoded as JSON to preserve native signal witnesses.
+  string details_json = 14;
 }
 
 // OwnerResourceReport is bounded process telemetry summarized by stable owner.
@@ -343,6 +387,16 @@ message PerformanceAnalysis {
 
 // MetricStats contains statistical values for a metric.
 message MetricStats {
+  // measured, partial, or unavailable; zero-valued statistics are not
+  // evidence of a measured zero when status is unavailable.
+  string status = 8;
+
+  // Valid measured observations included in these statistics.
+  int32 samples = 9;
+
+  // Total observations available in the report window.
+  int32 expected_samples = 10;
+
   // Average value.
   double average = 1;
 

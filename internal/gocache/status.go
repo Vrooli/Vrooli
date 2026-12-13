@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // Activation reports whether new go commands on this host use the protocol:
@@ -31,14 +33,14 @@ func ReadActivation(program string) Activation {
 	if info, err := os.Stat(program); err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0 {
 		activation.ProgramInstalled = true
 	}
-	settings := resolveGoSettings(func(key string) string {
+	settings := corestorage.ResolveGoSettings(func(key string) string {
 		// GOCACHEPROG and GOCACHE in this process's environment do not reach
 		// other go commands; only the env file location does.
 		if key == "GOCACHEPROG" {
 			return ""
 		}
 		return os.Getenv(key)
-	}, ownDirs())
+	}, corestorage.HostGoDirs())
 	activation.EnvFile = settings.EnvFile
 	activation.ConfiguredProgram = settings.Program
 	switch {

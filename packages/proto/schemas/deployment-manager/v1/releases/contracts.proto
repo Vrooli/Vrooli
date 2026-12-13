@@ -61,6 +61,44 @@ message Candidate {
   CapabilityDeclaration capability_declaration = 8;
 }
 
+// Immutable DM-issued identity available before desktop artifact materialization.
+// source_release_digest identifies the exact S2C source bytes and is deliberately
+// separate from the later finalized candidate artifact-manifest digest.
+message CandidateIntent {
+  string scenario = 1 [(buf.validate.field).string.min_len = 1];
+  string profile_id = 2 [(buf.validate.field).string.min_len = 1];
+  string candidate_commit = 3 [(buf.validate.field).string.min_len = 1];
+  string profile_revision = 4 [(buf.validate.field).string.min_len = 1];
+  reserved 5, 6;
+  string policy_digest = 7 [(buf.validate.field).string.min_len = 1];
+  CapabilityDeclaration capability_declaration = 8;
+  repeated TargetIdentity targets = 9 [(buf.validate.field).repeated.min_items = 1];
+  string channel = 10 [(buf.validate.field).string.min_len = 1];
+  int32 policy_version = 11 [(buf.validate.field).int32.gt = 0];
+  string destination_revision_id = 12 [(buf.validate.field).string.min_len = 1];
+  uint64 authorization_epoch = 13 [(buf.validate.field).uint64.gt = 0];
+  string source_release_digest = 14 [(buf.validate.field).string.min_len = 1];
+  string expected_linux_signer_ref = 15 [(buf.validate.field).string.min_len = 1];
+}
+
+message CandidateIntentRecord {
+  string candidate_intent_id = 1 [(buf.validate.field).string.min_len = 1];
+  CandidateIntent intent = 2 [(buf.validate.field).required = true];
+  google.protobuf.Timestamp created_at = 3 [(buf.validate.field).required = true];
+}
+
+// CandidatePreparationContext projects the mutable DM-owned values a caller
+// must freeze into the next CandidateIntent. It contains no secrets.
+message CandidatePreparationContext {
+  string profile_id = 1;
+  string scenario = 2;
+  uint32 profile_version = 3;
+  string profile_revision = 4;
+  int32 policy_version = 5;
+  string policy_digest = 6;
+  string linux_signer_ref = 7;
+}
+
 // Immutable non-secret coordinates for one publication destination revision.
 message DestinationRevision {
   string kind = 1 [(buf.validate.field).string.min_len = 1];
@@ -125,6 +163,7 @@ message RecoveryReceipt {
   google.protobuf.Timestamp observed_at = 9 [(buf.validate.field).required = true];
   bool dry_run = 10;
   string bundle_sha256 = 11;
+  string release_digest = 12;
 }
 
 // Semantic outcome of a release receipt. Unknown and unavailable outcomes
@@ -272,6 +311,19 @@ message ReleaseCloudStep {
   string managed_dns_state = 22;
   string managed_dns_reason = 23;
   string managed_dns_evidence_sha256 = 24;
+  // Test Genie target-aware verification is separate from S2C health proof.
+  string target_verification_receipt_json = 25;
+  string target_verification_key = 26;
+  string target_verification_request_digest = 27;
+  string target_verification_state = 28;
+  google.protobuf.Timestamp target_verification_attempted_at = 29;
+  // Release digest bound by the terminal S2C recovery receipt.
+  string recovery_release_digest = 30;
+  string recovery_target_verification_receipt_json = 31;
+  string recovery_target_verification_key = 32;
+  string recovery_target_verification_request_digest = 33;
+  string recovery_target_verification_state = 34;
+  google.protobuf.Timestamp recovery_target_verification_attempted_at = 35;
 }
 
 message ReconcileCloudRecoveryOperationRequest {
@@ -508,6 +560,12 @@ message StartReleaseRequest {
   // profile's approved compute after persisting this request snapshot.
   bool cloud_acquire_compute = 21;
   string cloud_acquire_region = 22;
+  // Exact S2C candidate update plan digest shown in the approved readiness review.
+  string cloud_reviewed_plan_digest = 23;
+  // Existing Scenario-to-Cloud deployment whose update preview was reviewed.
+  string cloud_existing_deployment_id = 24;
+  string cloud_target_id = 25;
+  string cloud_data_compatibility = 26;
 }
 
 message StartReleaseResponse {

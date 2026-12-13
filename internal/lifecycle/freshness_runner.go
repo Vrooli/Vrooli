@@ -27,6 +27,44 @@ func (r *Runner) stampArtifactFreshness(art artifactFreshness) error {
 	return cliutil.WriteFreshnessManifest(art.ManifestPath, manifest)
 }
 
+func (r *Runner) stagedFreshnessManifest(artifact artifactFreshness, deps hostProbeDeps) ([]byte, error) {
+	var manifest cliutil.FreshnessManifest
+	var err error
+	if deps.computeFreshnessManifest != nil {
+		manifest, err = deps.computeFreshnessManifest(artifact, r.runtimeDeps().now().UnixNano())
+	} else {
+		manifest, err = cliutil.ComputeFreshnessManifest(artifact.Spec, artifact.CheckType, artifact.KeyInputs, r.runtimeDeps().now().UnixNano())
+	}
+	if err != nil {
+		return nil, err
+	}
+	recordEnvSwitches(artifact, &manifest)
+	data, err := json.MarshalIndent(manifest, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
+func writeStagedFreshnessManifest(path string, data []byte, deps hostProbeDeps) error {
+	if deps.writeFreshnessManifest != nil {
+		return deps.writeFreshnessManifest(path, data)
+	}
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := file.Write(data); err != nil {
+		_ = file.Close()
+		return err
+	}
+	if err := file.Sync(); err != nil {
+		_ = file.Close()
+		return err
+	}
+	return file.Close()
+}
+
 func freshnessReason(target string, verdict cliutil.FreshnessVerdict) string {
 	if verdict.File != "" {
 		return fmt.Sprintf("%s stale (%s): %s", target, verdict.Reason, verdict.File)
@@ -37,7 +75,14 @@ func freshnessReason(target string, verdict cliutil.FreshnessVerdict) string {
 // relUnder renders target as a slash path relative to base, falling back to the
 // cleaned absolute target when no relative form exists (e.g. different volume).
 func relUnder(base, target string) string {
-	if rel, err := filepath.Rel(base, target); err == nil {
+	return relUnderWith(base, target, filepath.Rel)
+}
+
+func relUnderWith(base, target string, relativePath func(string, string) (string, error)) string {
+	if relativePath == nil {
+		relativePath = filepath.Rel
+	}
+	if rel, err := relativePath(base, target); err == nil {
 		return filepath.ToSlash(rel)
 	}
 	return filepath.ToSlash(filepath.Clean(target))
@@ -202,7 +247,7 @@ func nodeMajor(raw string) string {
 // linkage; GOFLAGS/GOEXPERIMENT alter codegen toolchain-wide. Volatile/irrelevant
 // vars are deliberately absent — keying them would manufacture false positives.
 var goEnvDeterminants = []string{
-	"GOOS", "GOARCH", "CGO_ENABLED", "GOFLAGS", "GOEXPERIMENT", "GOAMD64", "GOARM",
+	"GOOS", "GOARCH", "CGO_ENABLED", "GOFLAGS", "GOEXPERIMENT", "GOAMD64", "GOARM", "GOARM64", "GO386", "GOMIPS", "GOMIPS64", "GORISCV64", "GOWASM", "GOENV", "GOWORK", "GOTOOLCHAIN", "GO_EXTLINK_ENABLED", "CGO_CFLAGS", "CGO_CPPFLAGS", "CGO_CXXFLAGS", "CGO_FFLAGS", "CGO_LDFLAGS", "CC", "CXX", "PKG_CONFIG", "GOPROXY", "GOPRIVATE", "GONOPROXY", "GONOSUMDB", "GOSUMDB", "GOINSECURE",
 }
 
 // goBuildKeyInputs builds the non-file keyed inputs for a Go binary target: the
@@ -422,12 +467,16 @@ func isRunnableArtifact(checkType, path string, info os.FileInfo, recognize func
 // Owner generation and installation still use their full lifecycle contracts.
 func generatedPackageConsumerDigest(repoRoot, uiDir string, dependency sharedPackageDependency, deps hostProbeDeps) (string, bool) {
 	sourceDir := filepath.Join(uiDir, "src")
-	canonical, ok := generatedPackageFreshnessInputsContext(context.Background(), repoRoot, sourceDir, dependency.Name, dependency.Root, deps)
+	consumerRoot := filepath.Clean(dependency.ConsumerRoot)
+	if strings.TrimSpace(dependency.ConsumerRoot) == "" {
+		return "", false
+	}
+	canonical, ok := generatedPackageFreshnessInputsContext(context.Background(), repoRoot, sourceDir, dependency.Name, consumerRoot, deps)
 	if !ok {
 		return "", false
 	}
 	h := sha256.New()
-	roots := []string{dependency.Root, filepath.Join(uiDir, "node_modules", filepath.FromSlash(dependency.Name))}
+	roots := []string{consumerRoot, filepath.Join(uiDir, "node_modules", filepath.FromSlash(dependency.Name))}
 	for index, root := range roots {
 		inputs := canonical
 		if index == 1 {
@@ -448,7 +497,7 @@ func generatedPackageConsumerDigest(repoRoot, uiDir string, dependency sharedPac
 			if err != nil {
 				return "", false
 			}
-			data, err := deps.readFile(absolute)
+			data, err := deps.read(absolute)
 			if err != nil {
 				fmt.Fprintf(h, "%d:%s:error:%v\n", index, relative, err)
 				continue

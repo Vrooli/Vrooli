@@ -3,6 +3,7 @@ package capacity
 import (
 	"context"
 	"fmt"
+	"github.com/vrooli/vrooli/packages/capacity/kernel"
 	"testing"
 	"time"
 
@@ -104,7 +105,7 @@ func TestMissionResidencyProfilesProduceIdleYieldActions(t *testing.T) {
 		action   string
 	}{
 		{resource: "whisper", toStep: "unloaded", action: ActionRequestResidencyUnload},
-		{resource: "reranker", toStep: "cpu", action: ActionRequestDegrade},
+		{resource: "reranker", toStep: "unloaded", action: ActionRequestDegrade},
 		{resource: "ollama", toStep: "cpu", action: ActionRequestDegrade},
 		{resource: "kyutai-stt", toStep: "cpu", action: ActionRequestDegrade},
 	} {
@@ -259,7 +260,7 @@ func TestIdleDwellStartsWhenWorkEnds(t *testing.T) {
 	ended := clk.Now()
 	p := DefaultPolicy()
 	p.DefaultIdleUnloadTTL = 5 * time.Minute
-	if isReclaimEligible(c, p.IdleGrace, clk.Now()) || IdleUnloadEligible(c, p, clk.Now()) {
+	if kernel.IdleFor(leaseOf(c, p, clk.Now()), clk.Now()) || IdleUnloadEligible(c, p, clk.Now()) {
 		t.Fatal("work ending must begin a fresh idle dwell")
 	}
 	clk.Advance(30 * time.Second)
@@ -275,7 +276,7 @@ func TestIdleDwellStartsWhenWorkEnds(t *testing.T) {
 		t.Fatalf("idle boundary moved or was not recorded: %+v, want %v", c.LastActiveAt, ended)
 	}
 	clk.Advance(30 * time.Second)
-	if !isReclaimEligible(c, p.IdleGrace, clk.Now()) || IdleUnloadEligible(c, p, clk.Now()) {
+	if !kernel.IdleFor(leaseOf(c, p, clk.Now()), clk.Now()) || IdleUnloadEligible(c, p, clk.Now()) {
 		t.Fatal("grace and unload boundaries must remain independent")
 	}
 	clk.Advance(4 * time.Minute)

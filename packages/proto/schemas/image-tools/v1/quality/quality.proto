@@ -8,9 +8,14 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/
 // multipart /api/v1/quality/evaluate edge; manifests and reports are typed here.
 service QualityService {
   rpc ListQualityProfiles(ListQualityProfilesRequest) returns (ListQualityProfilesResponse);
+  rpc GetEvaluationReport(GetEvaluationReportRequest) returns (EvaluationReport);
 }
 
 message ListQualityProfilesRequest {}
+message GetEvaluationReportRequest {
+  // Stable ID returned by the durable quality evaluation job.
+  string job_id = 1;
+}
 message SubmitEvaluationResponse {
   string job_id = 1;
 }

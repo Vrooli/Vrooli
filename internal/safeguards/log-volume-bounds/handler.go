@@ -1,9 +1,11 @@
 package logvolumebounds
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -14,6 +16,7 @@ import (
 
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
+	"github.com/vrooli/vrooli/internal/safeguards"
 )
 
 // The safeguard bounds the flat-file system log store so that no writer, however
@@ -125,40 +128,33 @@ func resolveSettings(config map[string]any) settings {
 		RateLimitInterval:   defaultRateLimitInterval,
 		RateLimitBurst:      defaultRateLimitBurst,
 	}
-	if v, ok := config["max_size"].(string); ok && maxSizePattern.MatchString(strings.TrimSpace(v)) {
-		s.MaxSize = strings.TrimSpace(v)
+	if v, ok := config["max_size"].(string); ok {
+		if _, valid := maxSizeBytes(strings.TrimSpace(v)); valid {
+			s.MaxSize = strings.TrimSpace(v)
+		}
 	}
-	if v, ok := intFromConfig(config["emergency_multiplier"]); ok && v >= 2 {
+	if v, ok := safeguards.IntFromConfig(config["emergency_multiplier"]); ok && v >= 2 {
 		s.EmergencyMultiplier = v
 	}
-	if v, ok := intFromConfig(config["rate_limit_interval_seconds"]); ok && v >= 1 {
+	if v, ok := safeguards.IntFromConfig(config["rate_limit_interval_seconds"]); ok && v >= 1 {
 		s.RateLimitInterval = v
 	}
-	if v, ok := intFromConfig(config["rate_limit_burst"]); ok && v >= 100 {
+	if v, ok := safeguards.IntFromConfig(config["rate_limit_burst"]); ok && v >= 100 {
 		s.RateLimitBurst = v
+	}
+	if !s.emergencyThresholdRepresentable() {
+		s.EmergencyMultiplier = defaultEmergencyMultiplier
+		if !s.emergencyThresholdRepresentable() {
+			s.MaxSize = defaultMaxSize
+		}
 	}
 	return s
 }
 
-func intFromConfig(value any) (int, bool) {
-	switch v := value.(type) {
-	case int:
-		return v, true
-	case int64:
-		return int(v), true
-	case float64:
-		return int(v), true
-	case string:
-		n, err := strconv.Atoi(strings.TrimSpace(v))
-		return n, err == nil
-	}
-	return 0, false
-}
-
 // maxSizeBytes converts a logrotate size token (1G, 512M, 100k, 4096) to bytes.
-func maxSizeBytes(token string) int64 {
-	if token == "" {
-		return 0
+func maxSizeBytes(token string) (int64, bool) {
+	if !maxSizePattern.MatchString(token) {
+		return 0, false
 	}
 	unit := int64(1)
 	switch token[len(token)-1] {
@@ -171,14 +167,23 @@ func maxSizeBytes(token string) int64 {
 	}
 	digits := strings.TrimRight(token, "kMG")
 	n, err := strconv.ParseInt(digits, 10, 64)
-	if err != nil {
-		return 0
+	if err != nil || n <= 0 || n > math.MaxInt64/unit {
+		return 0, false
 	}
-	return n * unit
+	return n * unit, true
 }
 
 func (s settings) emergencyBytes() int64 {
-	return maxSizeBytes(s.MaxSize) * int64(s.EmergencyMultiplier)
+	bytes, ok := maxSizeBytes(s.MaxSize)
+	if !ok || s.EmergencyMultiplier < 1 || bytes > math.MaxInt64/int64(s.EmergencyMultiplier) {
+		return math.MaxInt64
+	}
+	return bytes * int64(s.EmergencyMultiplier)
+}
+
+func (s settings) emergencyThresholdRepresentable() bool {
+	bytes, ok := maxSizeBytes(s.MaxSize)
+	return ok && s.EmergencyMultiplier >= 2 && bytes <= math.MaxInt64/int64(s.EmergencyMultiplier)
 }
 
 type handler struct {
@@ -535,6 +540,19 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 			fmt.Sprintf("dry-run: would bound %s at maxsize %s, run logrotate hourly, rate-limit rsyslog, and truncate any log over %s", stanzaPath, s.MaxSize, gigabytes(s.emergencyBytes())))
 		return status, nil
 	}
+	if session, ok := opts.SetupPrivilegeSession.(hostreqkit.LogVolumeBoundsSetupPrivilegeSession); ok && host.OS == "linux" {
+		settings := hostreqkit.LogVolumeBoundsSettings{
+			MaxSize: s.MaxSize, EmergencyMultiplier: s.EmergencyMultiplier,
+			RateLimitInterval: s.RateLimitInterval, RateLimitBurst: s.RateLimitBurst,
+		}
+		if err := session.ApplyLogVolumeBounds(opts.Context, settings); err != nil {
+			return hostreqkit.FailureStatus(status, err), nil
+		}
+		status.Applied = true
+		status.ExecutionState = hostreqkit.ExecutionApplied
+		status.Notes = append(status.Notes, "flat logs bounded at "+s.MaxSize+" each, rotated hourly, rsyslog rate-limited; verified by the setup privilege worker")
+		return status, nil
+	}
 	currentBytes, err := hostreqkit.ReadFileFn(stanzaPath)
 	if err != nil {
 		status.ExecutionState = hostreqkit.ExecutionNotApplicable
@@ -550,10 +568,21 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 		status.Notes = append(status.Notes, step+": "+err.Error())
 		return status, nil
 	}
+	backupDirEnsured := false
+	ensureBackupDir := func() error {
+		if backupDirEnsured {
+			return nil
+		}
+		if err := hostreqkit.EnsureManagedDir(stanzaBackupDir, opts); err != nil {
+			return err
+		}
+		backupDirEnsured = true
+		return nil
+	}
 
 	// 1. Preserve the distribution stanza once, then install the bounded one.
 	if _, err := hostreqkit.ReadFileFn(stanzaBackupPath); err != nil && !strings.Contains(current, managedMarker) {
-		if err := hostreqkit.EnsureManagedDir(stanzaBackupDir, opts); err != nil {
+		if err := ensureBackupDir(); err != nil {
 			return fail("create backup directory", err)
 		}
 		if err := hostreqkit.RunPrivilegedCommand(opts.SudoMode, "cp", []string{stanzaPath, stanzaBackupPath}, opts); err != nil {
@@ -586,7 +615,7 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 
 	// 3. Cap what any single process can push into the flat logs.
 	if !rateLimitApplied(s) {
-		if err := h.applyRateLimit(s, opts); err != nil {
+		if err := h.applyRateLimit(s, opts, ensureBackupDir); err != nil {
 			return fail(err.Error(), errors.Unwrap(err))
 		}
 		status.Notes = append(status.Notes, fmt.Sprintf("rsyslog rate limit %d msgs / %d s per process", s.RateLimitBurst, s.RateLimitInterval))
@@ -595,10 +624,12 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 	// 4. Emergency reclaim: a log already far past the bound is a disk-full
 	// incident in progress. Keep its last megabyte as evidence, then truncate.
 	// rsyslog opens its files O_APPEND, so writes resume at the new end.
-	for _, o := range over {
+	if len(over) > 0 {
 		if err := hostreqkit.EnsureManagedDir(tailDir, opts); err != nil {
 			return fail("create evidence directory", err)
 		}
+	}
+	for _, o := range over {
 		tail, err := readTailFn(o.Path, tailBytes)
 		if err != nil {
 			return fail("read tail of "+o.Path, err)
@@ -632,6 +663,36 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 	return status, nil
 }
 
+// ApplyForSetupPrivilegeWorker reuses the safeguard owner on the privileged
+// side, then reinspects host state before reporting success to setup.
+func ApplyForSetupPrivilegeWorker(ctx context.Context, host hostreqkit.Host, settings hostreqkit.LogVolumeBoundsSettings) error {
+	status := hostreqkit.ItemStatus{
+		SupportClass: hostreqkit.SupportSupported,
+		Config: map[string]any{
+			"max_size":                    settings.MaxSize,
+			"emergency_multiplier":        settings.EmergencyMultiplier,
+			"rate_limit_interval_seconds": settings.RateLimitInterval,
+			"rate_limit_burst":            settings.RateLimitBurst,
+		},
+	}
+	h := handler{manifest: hostreqkit.SafeguardManifest{Name: "log_volume_bounds", Handler: "log_volume_bounds"}}
+	status, err := h.Apply(host, status, hostreqkit.EnsureOptions{Context: ctx, SudoMode: "skip"})
+	if err != nil {
+		return err
+	}
+	if !status.Applied || status.ExecutionState == hostreqkit.ExecutionFailed {
+		return fmt.Errorf("log-volume bounds apply did not succeed: %s", strings.Join(status.Notes, "; "))
+	}
+	verified := h.Inspect(host, hostreqspec.ResolvedRequirement{
+		Name: "log_volume_bounds", Kind: hostreqspec.KindSafeguard, Required: true,
+		Config: status.Config,
+	})
+	if !verified.Applied || verified.ExecutionState != hostreqkit.ExecutionAlreadyPresent {
+		return fmt.Errorf("log-volume bounds were not verified after apply: %s", strings.Join(verified.Notes, "; "))
+	}
+	return nil
+}
+
 // rateLimitApplied reports whether the host's imuxsock input already carries
 // the wanted per-process ceiling, in whichever form its configuration allows.
 func rateLimitApplied(s settings) bool {
@@ -663,7 +724,7 @@ func (e *stepError) Unwrap() error { return e.cause }
 // the whole configuration with rsyslogd before restarting, and puts the
 // previous content back if validation fails so a typo can never take the log
 // service down.
-func (h handler) applyRateLimit(s settings, opts hostreqkit.EnsureOptions) error {
+func (h handler) applyRateLimit(s settings, opts hostreqkit.EnsureOptions, ensureBackupDir func() error) error {
 	confBytes, err := hostreqkit.ReadFileFn(rsyslogConfPath)
 	if err != nil {
 		return nil
@@ -677,7 +738,7 @@ func (h handler) applyRateLimit(s settings, opts hostreqkit.EnsureOptions) error
 	case rsyslogModeModule:
 		target, desired, previous, hadPrevious = rsyslogConfPath, renderRsyslogConf(baselineRsyslogConf(current), s), current, true
 		if _, err := hostreqkit.ReadFileFn(rsyslogConfBackupPath); err != nil && !strings.Contains(current, managedMarker) {
-			if err := hostreqkit.EnsureManagedDir(stanzaBackupDir, opts); err != nil {
+			if err := ensureBackupDir(); err != nil {
 				return &stepError{"create backup directory", err}
 			}
 			if err := hostreqkit.RunPrivilegedCommand(opts.SudoMode, "cp", []string{rsyslogConfPath, rsyslogConfBackupPath}, opts); err != nil {

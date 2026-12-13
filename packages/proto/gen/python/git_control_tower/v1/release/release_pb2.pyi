@@ -181,7 +181,7 @@ class ReleaseAreaRow(_message.Message):
     def __init__(self, key: _Optional[str] = ..., path: _Optional[str] = ..., label: _Optional[str] = ..., kind: _Optional[str] = ..., change: _Optional[str] = ..., files_changed: _Optional[int] = ..., lines_added: _Optional[int] = ..., lines_removed: _Optional[int] = ..., commits: _Optional[int] = ..., tagline: _Optional[str] = ..., summary_state: _Optional[str] = ..., highlighted: _Optional[bool] = ..., excluded: _Optional[bool] = ..., fingerprint: _Optional[str] = ..., stale: _Optional[bool] = ..., theme_id: _Optional[str] = ..., impact: _Optional[int] = ...) -> None: ...
 
 class ReleaseStage(_message.Message):
-    __slots__ = ("state", "detail", "started_at", "finished_at", "job_id", "error", "retryable")
+    __slots__ = ("state", "detail", "started_at", "finished_at", "job_id", "error", "retryable", "error_code")
     STATE_FIELD_NUMBER: _ClassVar[int]
     DETAIL_FIELD_NUMBER: _ClassVar[int]
     STARTED_AT_FIELD_NUMBER: _ClassVar[int]
@@ -189,6 +189,7 @@ class ReleaseStage(_message.Message):
     JOB_ID_FIELD_NUMBER: _ClassVar[int]
     ERROR_FIELD_NUMBER: _ClassVar[int]
     RETRYABLE_FIELD_NUMBER: _ClassVar[int]
+    ERROR_CODE_FIELD_NUMBER: _ClassVar[int]
     state: str
     detail: str
     started_at: str
@@ -196,7 +197,8 @@ class ReleaseStage(_message.Message):
     job_id: str
     error: str
     retryable: bool
-    def __init__(self, state: _Optional[str] = ..., detail: _Optional[str] = ..., started_at: _Optional[str] = ..., finished_at: _Optional[str] = ..., job_id: _Optional[str] = ..., error: _Optional[str] = ..., retryable: _Optional[bool] = ...) -> None: ...
+    error_code: str
+    def __init__(self, state: _Optional[str] = ..., detail: _Optional[str] = ..., started_at: _Optional[str] = ..., finished_at: _Optional[str] = ..., job_id: _Optional[str] = ..., error: _Optional[str] = ..., retryable: _Optional[bool] = ..., error_code: _Optional[str] = ...) -> None: ...
 
 class AreaRunProgress(_message.Message):
     __slots__ = ("state", "total", "succeeded", "running", "queued", "failed", "cached", "concurrency", "tier", "started_at", "finished_at", "tokens_used", "charge_micro_usd", "charge_known", "cancelled", "eta_seconds", "waiting")

@@ -10,6 +10,7 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-
 // The monorepo remains canonical. No method in this service mutates Git or a
 // remote destination; publication is represented as a human handoff.
 service SourceRepositoryService {
+  rpc ListSourceTargets(ListSourceTargetsRequest) returns (ListSourceTargetsResponse);
   rpc AnalyzeClosure(AnalyzeClosureRequest) returns (ClosureResponse);
   rpc AssembleExport(AssembleExportRequest) returns (ArtifactResponse);
   rpc VerifyExport(VerifyExportRequest) returns (VerificationResponse);
@@ -31,6 +32,23 @@ message AnalyzeClosureRequest {
   string recipe_digest = 4;
   ExportRecipe recipe = 5;
   SourceSnapshot snapshot = 6;
+  string target_kind = 7;
+  string target_id = 8;
+}
+
+message ListSourceTargetsRequest {
+  // Empty means scenario and resource targets. Other values filter to one
+  // canonical kind.
+  string kind = 1;
+  string query = 2;
+  int32 limit = 3;
+}
+
+message ListSourceTargetsResponse {
+  repeated SourceTarget targets = 1;
+  string source_of_truth = 2;
+  google.protobuf.Timestamp observed_at = 3;
+  string freshness = 4;
 }
 
 message ExportRecipe {
@@ -43,6 +61,10 @@ message ExportRecipe {
   string archive_format = 7;
   bool deterministic = 8;
   string recipe_digest = 9;
+  string target_kind = 10;
+  string target_id = 11;
+  // Canonical path-preserving layout selected for the verified artifact.
+  string layout_profile = 12;
 }
 
 message SourceSnapshot {
@@ -79,6 +101,13 @@ message SourceClosure {
   repeated RewriteProposal rewrites = 5;
   repeated string unresolved = 6;
   string closure_digest = 7;
+  repeated SourceTarget source_targets = 8;
+}
+
+message SourceTarget {
+  string kind = 1;
+  string id = 2;
+  string label = 3;
 }
 
 message ClosureResponse { SourceClosure closure = 1; }
@@ -89,6 +118,8 @@ message AssembleExportRequest {
   string source_digest = 3;
   string recipe_yaml = 4;
   string output_path = 5;
+  string target_kind = 6;
+  string target_id = 7;
 }
 
 message ArtifactManifestEntry {
@@ -109,6 +140,7 @@ message Artifact {
   string archive_digest = 7;
   string archive_path = 8;
   string status = 9;
+  string layout_profile = 10;
 }
 
 message ArtifactResponse { Artifact artifact = 1; }
@@ -201,6 +233,9 @@ message Distribution {
   string destination_revision = 21;
   string readback_receipt = 22;
   string workflow_url = 23;
+  string target_kind = 24;
+  string target_id = 25;
+  string layout_profile = 26;
 }
 
 message DistributionResponse { Distribution distribution = 1; }

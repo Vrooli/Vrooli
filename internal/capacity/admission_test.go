@@ -322,7 +322,7 @@ func TestMissionResidencyResourcesDeclareIdleYieldRungs(t *testing.T) {
 		floor    string
 	}{
 		{resource: "whisper", floor: "unloaded"},
-		{resource: "reranker", floor: "cpu"},
+		{resource: "reranker", floor: "unloaded"},
 		{resource: "ollama", floor: "cpu"},
 		{resource: "kyutai-stt", floor: "cpu"},
 	} {
@@ -778,13 +778,13 @@ func TestNoReclaimStartupUsesManifestAndPreservesOtherOwners(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				total := 16
-				used := 8
+				total := int64(16)
 				if free {
 					total = 24
 				}
 				ran := false
-				opts := AdmitOptions{Root: root, ResourceName: "model", NoReclaim: true, OpenStore: open, Clock: clk, EnforceEnv: mode, Source: StaticSource{Inventory: snapshotWith(int64(total), int64(used))}}
+				snapshot, attributor := residentSnapshot(clk(), total, map[string]int64{"shared": 8})
+				opts := AdmitOptions{Root: root, ResourceName: "model", NoReclaim: true, OpenStore: open, Clock: clk, EnforceEnv: mode, Source: StaticSource{Inventory: snapshot}, Attributor: attributor}
 				err = WithResourceAdmission(ctx, opts, func(context.Context) error { ran = true; return nil })
 				if ran != free || (err == nil) != free {
 					t.Fatalf("ran=%v err=%v, want admitted=%v", ran, err, free)
@@ -901,7 +901,8 @@ func TestNoReclaimManifestReplacementKeepsConstraintAndPriorReservation(t *testi
 		t.Fatal(err)
 	}
 	opts.NoReclaim = true
-	opts.Source = StaticSource{Inventory: snapshotWith(16, 8)}
+	full, attributor := residentSnapshot(clk(), 16, map[string]int64{"shared": 8})
+	opts.Source, opts.Attributor = StaticSource{Inventory: full}, attributor
 	refused, err := AdmitResource(ctx, opts)
 	if err == nil || refused.Verdict.Kind != VerdictDeny || len(refused.Verdict.ReclaimTargets) != 0 {
 		t.Fatalf("replacement lost no-reclaim: %+v %v", refused, err)
@@ -910,7 +911,8 @@ func TestNoReclaimManifestReplacementKeepsConstraintAndPriorReservation(t *testi
 	if err != nil || !IsActiveClaimStatus(old.Status) {
 		t.Fatalf("denial erased existing accounting: %+v %v", old, err)
 	}
-	opts.Source = StaticSource{Inventory: snapshotWith(24, 8)}
+	roomy, _ := residentSnapshot(clk(), 24, map[string]int64{"shared": 8})
+	opts.Source = StaticSource{Inventory: roomy}
 	admitted, err := AdmitResource(ctx, opts)
 	if err != nil || !admitted.Verdict.Granted() || admitted.ClaimID == first.ClaimID || admitted.Verdict.ReclaimBytes != 0 {
 		t.Fatalf("fresh manifest admission failed: %+v %v", admitted, err)

@@ -71,6 +71,28 @@ The spec shape is intentionally scenario-local:
 }
 ```
 
+Finding mappings may also declare source-owned triage references:
+
+```json
+{
+  "triage_binding": {
+    "schema_version": "finding-triage/v1",
+    "owner": {
+      "skill_id": "scenario-skill",
+      "member_ref": "scenario/member",
+      "profile_key": "scenario/triage",
+      "role_ref": "code.smart"
+    }
+  }
+}
+```
+
+Omit `triage_binding` when the source has not assessed owner routing; downstream
+views must retain that state as unknown. Set `schema_version` and omit `owner`
+to explicitly declare that the finding has no mapped owner. Owner references are
+candidates, not proof of a valid binding: consumers keep them unknown until an
+authoritative owner catalog validates the complete route.
+
 Providers that need more than one independent local maturity ladder can use the
 additive `capabilities[]` shape. Existing `levels[]` specs stay valid; when
 `capabilities[]` is present, each finding maps to one provider-local capability

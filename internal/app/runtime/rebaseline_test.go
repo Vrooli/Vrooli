@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -100,6 +101,56 @@ func TestRebaselineRefusesPendingOrdinaryBundle(t *testing.T) {
 	}
 	if len(f.calls) != 0 || len(f.confirmed) != 0 {
 		t.Fatalf("rebaseline proceeded past fence: calls=%v confirmations=%v", f.calls, f.confirmed)
+	}
+}
+
+func TestRebaselinePreservesPendingEnrolledRestoreIdentity(t *testing.T) {
+	f := newRebaselineFixture(t)
+	snapshotDir := filepath.Join(filepath.Dir(f.layout.Executable), ".vrooli-prior-bundle-test")
+	if err := os.MkdirAll(snapshotDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	snapshotBinary := filepath.Join(snapshotDir, "vrooli")
+	if err := os.WriteFile(snapshotBinary, []byte("saved serving image"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	prior := buildinfo.RootUpdateResult{ID: "prior-update-identity", CandidateSHA: strings.Repeat("a", 64)}
+	releaseWorkflow, err := buildinfo.AcquireRootBundleWorkflow(context.Background(), f.home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := buildinfo.BeginEnrolledBundleRestoreIntent(
+		context.Background(), f.layout.Executable, snapshotDir,
+		[]string{snapshotBinary, "", ""}, prior,
+	); err != nil {
+		releaseWorkflow()
+		t.Fatal(err)
+	}
+	releaseWorkflow()
+
+	_, err = f.effects().run(context.Background(), f.home, f.request(true))
+	var pending buildinfo.EnrolledBundleRestorePendingError
+	if !errors.As(err, &pending) {
+		t.Fatalf("rebaseline did not fail closed on the pending enrolled restore: %v", err)
+	}
+	if pending.CoordinatorID != prior.ID {
+		t.Fatalf("pending restore identity = %q, want preserved coordinator ID %q", pending.CoordinatorID, prior.ID)
+	}
+	if !strings.Contains(err.Error(), "resume the pending root CLI refresh") {
+		t.Fatalf("pending restore error lacks recovery instruction: %v", err)
+	}
+	if len(f.calls) != 0 || len(f.confirmed) != 0 {
+		t.Fatalf("rebaseline replaced or acted on pending coordinator identity: calls=%v confirmations=%v", f.calls, f.confirmed)
+	}
+	_, err = SubmitRootUpdate(context.Background(), f.home, RootUpdateRequest{Source: "/source", Candidate: "/candidate"})
+	if !errors.As(err, &pending) || pending.CoordinatorID != prior.ID {
+		t.Fatalf("new root update replaced pending coordinator identity %q: %v", prior.ID, err)
+	}
+	if runtime.GOOS == "linux" {
+		_, err = ConfigureRootUpdates(context.Background(), f.home, false)
+		if !errors.As(err, &pending) || pending.CoordinatorID != prior.ID {
+			t.Fatalf("enrollment change bypassed pending coordinator identity %q: %v", prior.ID, err)
+		}
 	}
 }
 
@@ -471,9 +522,6 @@ func TestRebaselineRefusesWhatAutomaticActivationOrNoOneShouldCross(t *testing.T
 		"equal contract": {func(f *rebaselineFixture) {
 			f.identities["candidate image"].PersistentStateContractSha256 = strings.Repeat("c", 64)
 		}, "make install", "guard"},
-		"layout change": {func(f *rebaselineFixture) {
-			f.identities["candidate image"].RuntimeHomeContractSha256 = strings.Repeat("f", 64)
-		}, "runtime-home layout", "guard,build-watchdog,qualify-watchdog"},
 		"unstamped candidate": {func(f *rebaselineFixture) { f.identities["candidate image"].PersistentStateContractSha256 = "" }, "no qualified persistent-state contract", "guard,build-watchdog,qualify-watchdog"},
 		"active operation":    {func(f *rebaselineFixture) { f.failAt = "guard" }, "guard failed", "guard"},
 		"watchdog mismatch":   {func(f *rebaselineFixture) { f.failAt = "qualify-watchdog" }, "does not match the candidate", "guard,build-watchdog,qualify-watchdog"},
@@ -496,6 +544,23 @@ func TestRebaselineRefusesWhatAutomaticActivationOrNoOneShouldCross(t *testing.T
 				t.Fatal("a refused transition changed the serving image or enrollment")
 			}
 		})
+	}
+}
+
+func TestRuntimeHomeChangeRequiresExplicitReviewedApproval(t *testing.T) {
+	f := newRebaselineFixture(t)
+	f.identities["candidate image"].RuntimeHomeContractSha256 = strings.Repeat("f", 64)
+	request := f.request(false)
+	_, err := f.effects().run(context.Background(), f.home, request)
+	if err == nil || !strings.Contains(err.Error(), "cancelled") || len(f.confirmed) != 1 {
+		t.Fatalf("runtime-home change did not reach explicit review: confirmed=%d err=%v", len(f.confirmed), err)
+	}
+	plan := f.confirmed[0]
+	if !plan.RuntimeHomeChanged || plan.ServingRuntimeHomeContract == plan.CandidateRuntimeHomeContract {
+		t.Fatalf("review omitted runtime-home contract evidence: %+v", plan)
+	}
+	if got := strings.Join(f.calls, ","); got != "guard,build-watchdog,qualify-watchdog" {
+		t.Fatalf("declined review changed host state: %s", got)
 	}
 }
 
@@ -583,9 +648,9 @@ func TestCallerWritableFilesGrantNothing(t *testing.T) {
 	servingSHA, _ := fileDigest(f.layout.Executable)
 	receipt, _ := json.Marshal(map[string]any{"schema_version": 1, "id": "forged", "status": "started", "serving_sha256": servingSHA, "candidate_sha256": candidateSHA, "was_enrolled": false})
 	_ = os.WriteFile(filepath.Join(forged, "receipt.json"), receipt, 0o600)
-	_, err := f.effects().run(context.Background(), f.home, f.request(true))
-	if err == nil || !strings.Contains(err.Error(), "runtime-home layout") || len(f.confirmed) != 0 {
-		t.Fatalf("forged transition state bypassed qualification: %v", err)
+	_, err := f.effects().run(context.Background(), f.home, f.request(false))
+	if err == nil || !strings.Contains(err.Error(), "cancelled") || len(f.confirmed) != 1 {
+		t.Fatalf("forged transition state bypassed explicit review: %v", err)
 	}
 	if installed, _ := os.ReadFile(f.layout.Executable); string(installed) != "serving image" || !f.enrolled {
 		t.Fatal("forged transition state changed the host")

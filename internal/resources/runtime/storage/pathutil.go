@@ -47,3 +47,11 @@ func cleanJoin(base, rel string) (string, error) {
 	}
 	return candidate, nil
 }
+
+// withinStorageHome reports whether path is lexically inside home. Keep this
+// platform-neutral because shared storage setup uses it on every OS, while
+// Unix ownership repair also relies on the same boundary check.
+func withinStorageHome(path, home string) bool {
+	contained, err := fsx.Within(home, path)
+	return err == nil && contained
+}

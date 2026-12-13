@@ -56,16 +56,19 @@ var ErrRebaselineNotRequired = errors.New("candidate is compatible with the serv
 
 // RebaselinePlan is what the operator confirms.
 type RebaselinePlan struct {
-	Continuation      bool
-	ServingSHA        string
-	CandidateSHA      string
-	WatchdogSHA       string
-	ServingBuild      string
-	ServingContract   string
-	CandidateBuild    string
-	CandidateContract string
-	Changes           []string
-	RetainedDir       string
+	Continuation                 bool
+	RuntimeHomeChanged           bool
+	ServingSHA                   string
+	CandidateSHA                 string
+	WatchdogSHA                  string
+	ServingBuild                 string
+	ServingContract              string
+	ServingRuntimeHomeContract   string
+	CandidateBuild               string
+	CandidateContract            string
+	CandidateRuntimeHomeContract string
+	Changes                      []string
+	RetainedDir                  string
 }
 
 // RebaselineRequest names an already-built governed candidate image and the
@@ -265,7 +268,7 @@ func (e rebaselineEffects) run(ctx context.Context, home string, request Rebasel
 		return result, err
 	}
 	transitions := statePaths.transitions
-	releaseBundle, err := buildinfo.AcquireRootBundleWorkflow(ctx, home)
+	releaseBundle, err := buildinfo.AcquireRootBundleMutationWorkflow(ctx, home)
 	if err != nil {
 		return result, fmt.Errorf("lock root bundle workflow: %w", err)
 	}

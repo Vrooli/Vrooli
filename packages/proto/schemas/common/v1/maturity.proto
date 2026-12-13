@@ -69,6 +69,25 @@ message FindingMaturity {
   // Provider-local capability ladder that owns this finding, when the provider
   // declares multiple ladders in `.vrooli/maturity.json`.
   string capability_id = 6;
+  // Versioned owner-binding declaration. Absent means the producer did not
+  // record this contract (unknown); a present declaration with no owner means
+  // the source explicitly left the finding unbound.
+  FindingTriageBinding triage_binding = 7;
+}
+
+// FindingTriageBinding records source-declared ownership candidates. Test
+// Genie resolves these references against the corresponding owner catalogs;
+// the declaration itself is not proof that any reference is valid.
+message FindingTriageBinding {
+  string schema_version = 1;
+  FindingTriageOwner owner = 2;
+}
+
+message FindingTriageOwner {
+  string skill_id = 1;
+  string member_ref = 2;
+  string profile_key = 3;
+  string role_ref = 4;
 }
 
 // AssessmentFinding is the shared finding projection used by the assessment.

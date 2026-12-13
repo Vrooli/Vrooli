@@ -122,6 +122,7 @@ func (a *App) GetScenarioStatusNative(w http.ResponseWriter, r *http.Request) {
 		"runtime_release_operation_id": output.Scenario.RuntimeReleaseOperationID,
 		"start_operation_id":           output.Scenario.StartOperationID,
 		"start_operation":              output.Scenario.StartOperation,
+		"next_action":                  output.Scenario.NextAction,
 		"start_failure_reason":         output.Scenario.StartFailureReason,
 		"start_failed_at":              output.Scenario.StartFailedAt,
 	})

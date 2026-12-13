@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file git-control-tower/v1/source_mirror/source_mirror.proto.
  */
 export const file_git_control_tower_v1_source_mirror_source_mirror: GenFile = /*@__PURE__*/
-  fileDesc("CjZnaXQtY29udHJvbC10b3dlci92MS9zb3VyY2VfbWlycm9yL3NvdXJjZV9taXJyb3IucHJvdG8SKXZyb29saS5naXRfY29udHJvbF90b3dlci52MS5zb3VyY2VfbWlycm9yImIKFFByZXBhcmVNaXJyb3JSZXF1ZXN0EhcKD2Rpc3RyaWJ1dGlvbl9pZBgBIAEoCRIVCg1yZXBvc2l0b3J5X2lkGAIgASgJEhoKEmRlc3RpbmF0aW9uX3ByZWZpeBgDIAEoCSIxChlHZXRNaXJyb3JPcGVyYXRpb25SZXF1ZXN0EhQKDG9wZXJhdGlvbl9pZBgBIAEoCSJMChRDb25maXJtTWlycm9yUmVxdWVzdBIUCgxvcGVyYXRpb25faWQYASABKAkSHgoWYWNrbm93bGVkZ2VfdW5yZXNvbHZlZBgCIAEoCCI9ChJBcHBseU1pcnJvclJlcXVlc3QSFAoMb3BlcmF0aW9uX2lkGAEgASgJEhEKCWludGVudF9pZBgCIAEoCSJfCgxNaXJyb3JJbnRlbnQSEQoJaW50ZW50X2lkGAEgASgJEhQKDG9wZXJhdGlvbl9pZBgCIAEoCRISCgpleHBpcmVzX2F0GAMgASgJEhIKCnNpbmdsZV91c2UYBCABKAgijAEKCk1pcnJvckZpbGUSDAoEcGF0aBgBIAEoCRIOCgZjaGFuZ2UYAiABKAkSDgoGc2hhMjU2GAMgASgJEgwKBG1vZGUYBCABKA0SEgoKc2l6ZV9ieXRlcxgFIAEoAxIXCg9wcmVpbWFnZV9zaGEyNTYYBiABKAkSFQoNcHJlaW1hZ2VfbW9kZRgHIAEoDSLxBQoPTWlycm9yT3BlcmF0aW9uEhQKDG9wZXJhdGlvbl9pZBgBIAEoCRINCgVzdGF0ZRgCIAEoCRIXCg9kaXN0cmlidXRpb25faWQYAyABKAkSFQoNcmVwb3NpdG9yeV9pZBgEIAEoCRIXCg90YXJnZXRfaWRlbnRpdHkYBSABKAkSGgoSZGVzdGluYXRpb25fcHJlZml4GAYgASgJEhMKC3BsYW5fZGlnZXN0GAcgASgJEkQKBWZpbGVzGAggAygLMjUudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnNvdXJjZV9taXJyb3IuTWlycm9yRmlsZRIRCglhZGRfY291bnQYCSABKAUSFwoPaWRlbnRpY2FsX2NvdW50GAogASgFEhYKDmNvbmZsaWN0X2NvdW50GAsgASgFEh4KFnVucmVzb2x2ZWRfb2JsaWdhdGlvbnMYDCADKAkSHAoUcnVudGltZV9yZXF1aXJlbWVudHMYDSADKAkSFwoPYXJ0aWZhY3RfZGlnZXN0GA4gASgJEhcKD21hbmlmZXN0X2RpZ2VzdBgPIAEoCRIVCg1hcHBsaWVkX3BhdGhzGBAgAygJEhYKDmVycm9yX2NhdGVnb3J5GBEgASgJEhIKCnNhZmVfZXJyb3IYEiABKAkSLgoKY3JlYXRlZF9hdBgTIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgUIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFwoPc291cmNlX3NjZW5hcmlvGBUgASgJEhUKDXNvdXJjZV9kaWdlc3QYFiABKAkSFgoOY2xvc3VyZV9kaWdlc3QYFyABKAkSFQoNcmVjaXBlX2RpZ2VzdBgYIAEoCRIVCg1wb2xpY3lfZGlnZXN0GBkgASgJEhMKC2FydGlmYWN0X2lkGBogASgJEhcKD2FwcHJvdmFsX2RpZ2VzdBgbIAEoCTLUBAoTU291cmNlTWlycm9yU2VydmljZRKMAQoNUHJlcGFyZU1pcnJvchI/LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5zb3VyY2VfbWlycm9yLlByZXBhcmVNaXJyb3JSZXF1ZXN0GjoudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnNvdXJjZV9taXJyb3IuTWlycm9yT3BlcmF0aW9uEpYBChJHZXRNaXJyb3JPcGVyYXRpb24SRC52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEuc291cmNlX21pcnJvci5HZXRNaXJyb3JPcGVyYXRpb25SZXF1ZXN0GjoudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnNvdXJjZV9taXJyb3IuTWlycm9yT3BlcmF0aW9uEokBCg1Db25maXJtTWlycm9yEj8udnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnNvdXJjZV9taXJyb3IuQ29uZmlybU1pcnJvclJlcXVlc3QaNy52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEuc291cmNlX21pcnJvci5NaXJyb3JJbnRlbnQSiAEKC0FwcGx5TWlycm9yEj0udnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnNvdXJjZV9taXJyb3IuQXBwbHlNaXJyb3JSZXF1ZXN0GjoudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnNvdXJjZV9taXJyb3IuTWlycm9yT3BlcmF0aW9uQmRaYmdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vZ2l0LWNvbnRyb2wtdG93ZXIvdjEvc291cmNlX21pcnJvcjtzb3VyY2VfbWlycm9yX3YxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("CjZnaXQtY29udHJvbC10b3dlci92MS9zb3VyY2VfbWlycm9yL3NvdXJjZV9taXJyb3IucHJvdG8SKXZyb29saS5naXRfY29udHJvbF90b3dlci52MS5zb3VyY2VfbWlycm9yImIKFFByZXBhcmVNaXJyb3JSZXF1ZXN0EhcKD2Rpc3RyaWJ1dGlvbl9pZBgBIAEoCRIVCg1yZXBvc2l0b3J5X2lkGAIgASgJEhoKEmRlc3RpbmF0aW9uX3ByZWZpeBgDIAEoCSIxChlHZXRNaXJyb3JPcGVyYXRpb25SZXF1ZXN0EhQKDG9wZXJhdGlvbl9pZBgBIAEoCSJ0ChtMaXN0TWlycm9yT3BlcmF0aW9uc1JlcXVlc3QSFwoPZGlzdHJpYnV0aW9uX2lkGAEgASgJEhUKDXJlcG9zaXRvcnlfaWQYAiABKAkSEQoJcGFnZV9zaXplGAMgASgNEhIKCnBhZ2VfdG9rZW4YBCABKAki5AIKFk1pcnJvck9wZXJhdGlvblN1bW1hcnkSFAoMb3BlcmF0aW9uX2lkGAEgASgJEg0KBXN0YXRlGAIgASgJEhcKD2Rpc3RyaWJ1dGlvbl9pZBgDIAEoCRIVCg1yZXBvc2l0b3J5X2lkGAQgASgJEhoKEmRlc3RpbmF0aW9uX3ByZWZpeBgFIAEoCRIXCg9hcnRpZmFjdF9kaWdlc3QYBiABKAkSFgoOZXJyb3JfY2F0ZWdvcnkYByABKAkSEgoKc2FmZV9lcnJvchgIIAEoCRIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIaChJzb3VyY2VfdGFyZ2V0X2tpbmQYCyABKAkSGAoQc291cmNlX3RhcmdldF9pZBgMIAEoCSKOAQocTGlzdE1pcnJvck9wZXJhdGlvbnNSZXNwb25zZRJVCgpvcGVyYXRpb25zGAEgAygLMkEudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnNvdXJjZV9taXJyb3IuTWlycm9yT3BlcmF0aW9uU3VtbWFyeRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiTAoUQ29uZmlybU1pcnJvclJlcXVlc3QSFAoMb3BlcmF0aW9uX2lkGAEgASgJEh4KFmFja25vd2xlZGdlX3VucmVzb2x2ZWQYAiABKAgiPQoSQXBwbHlNaXJyb3JSZXF1ZXN0EhQKDG9wZXJhdGlvbl9pZBgBIAEoCRIRCglpbnRlbnRfaWQYAiABKAkiXwoMTWlycm9ySW50ZW50EhEKCWludGVudF9pZBgBIAEoCRIUCgxvcGVyYXRpb25faWQYAiABKAkSEgoKZXhwaXJlc19hdBgDIAEoCRISCgpzaW5nbGVfdXNlGAQgASgIIowBCgpNaXJyb3JGaWxlEgwKBHBhdGgYASABKAkSDgoGY2hhbmdlGAIgASgJEg4KBnNoYTI1NhgDIAEoCRIMCgRtb2RlGAQgASgNEhIKCnNpemVfYnl0ZXMYBSABKAMSFwoPcHJlaW1hZ2Vfc2hhMjU2GAYgASgJEhUKDXByZWltYWdlX21vZGUYByABKA0ipwYKD01pcnJvck9wZXJhdGlvbhIUCgxvcGVyYXRpb25faWQYASABKAkSDQoFc3RhdGUYAiABKAkSFwoPZGlzdHJpYnV0aW9uX2lkGAMgASgJEhUKDXJlcG9zaXRvcnlfaWQYBCABKAkSFwoPdGFyZ2V0X2lkZW50aXR5GAUgASgJEhoKEmRlc3RpbmF0aW9uX3ByZWZpeBgGIAEoCRITCgtwbGFuX2RpZ2VzdBgHIAEoCRJECgVmaWxlcxgIIAMoCzI1LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5zb3VyY2VfbWlycm9yLk1pcnJvckZpbGUSEQoJYWRkX2NvdW50GAkgASgFEhcKD2lkZW50aWNhbF9jb3VudBgKIAEoBRIWCg5jb25mbGljdF9jb3VudBgLIAEoBRIeChZ1bnJlc29sdmVkX29ibGlnYXRpb25zGAwgAygJEhwKFHJ1bnRpbWVfcmVxdWlyZW1lbnRzGA0gAygJEhcKD2FydGlmYWN0X2RpZ2VzdBgOIAEoCRIXCg9tYW5pZmVzdF9kaWdlc3QYDyABKAkSFQoNYXBwbGllZF9wYXRocxgQIAMoCRIWCg5lcnJvcl9jYXRlZ29yeRgRIAEoCRISCgpzYWZlX2Vycm9yGBIgASgJEi4KCmNyZWF0ZWRfYXQYEyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYFCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhcKD3NvdXJjZV9zY2VuYXJpbxgVIAEoCRIVCg1zb3VyY2VfZGlnZXN0GBYgASgJEhYKDmNsb3N1cmVfZGlnZXN0GBcgASgJEhUKDXJlY2lwZV9kaWdlc3QYGCABKAkSFQoNcG9saWN5X2RpZ2VzdBgZIAEoCRITCgthcnRpZmFjdF9pZBgaIAEoCRIXCg9hcHByb3ZhbF9kaWdlc3QYGyABKAkSGgoSc291cmNlX3RhcmdldF9raW5kGBwgASgJEhgKEHNvdXJjZV90YXJnZXRfaWQYHSABKAky/gUKE1NvdXJjZU1pcnJvclNlcnZpY2USjAEKDVByZXBhcmVNaXJyb3ISPy52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEuc291cmNlX21pcnJvci5QcmVwYXJlTWlycm9yUmVxdWVzdBo6LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5zb3VyY2VfbWlycm9yLk1pcnJvck9wZXJhdGlvbhKWAQoSR2V0TWlycm9yT3BlcmF0aW9uEkQudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnNvdXJjZV9taXJyb3IuR2V0TWlycm9yT3BlcmF0aW9uUmVxdWVzdBo6LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5zb3VyY2VfbWlycm9yLk1pcnJvck9wZXJhdGlvbhKnAQoUTGlzdE1pcnJvck9wZXJhdGlvbnMSRi52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEuc291cmNlX21pcnJvci5MaXN0TWlycm9yT3BlcmF0aW9uc1JlcXVlc3QaRy52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEuc291cmNlX21pcnJvci5MaXN0TWlycm9yT3BlcmF0aW9uc1Jlc3BvbnNlEokBCg1Db25maXJtTWlycm9yEj8udnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnNvdXJjZV9taXJyb3IuQ29uZmlybU1pcnJvclJlcXVlc3QaNy52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEuc291cmNlX21pcnJvci5NaXJyb3JJbnRlbnQSiAEKC0FwcGx5TWlycm9yEj0udnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnNvdXJjZV9taXJyb3IuQXBwbHlNaXJyb3JSZXF1ZXN0GjoudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnNvdXJjZV9taXJyb3IuTWlycm9yT3BlcmF0aW9uQmRaYmdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vZ2l0LWNvbnRyb2wtdG93ZXIvdjEvc291cmNlX21pcnJvcjtzb3VyY2VfbWlycm9yX3YxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message vrooli.git_control_tower.v1.source_mirror.PrepareMirrorRequest
@@ -29,6 +29,10 @@ export type PrepareMirrorRequest = Message<"vrooli.git_control_tower.v1.source_m
   repositoryId: string;
 
   /**
+   * Retained for wire compatibility and history. The supported
+   * vrooli_workspace_slice_v1 layout requires an empty prefix so canonical
+   * workspace paths remain rooted correctly.
+   *
    * @generated from field: string destination_prefix = 3;
    */
   destinationPrefix: string;
@@ -59,6 +63,134 @@ export const GetMirrorOperationRequestSchema: GenMessage<GetMirrorOperationReque
   messageDesc(file_git_control_tower_v1_source_mirror_source_mirror, 1);
 
 /**
+ * @generated from message vrooli.git_control_tower.v1.source_mirror.ListMirrorOperationsRequest
+ */
+export type ListMirrorOperationsRequest = Message<"vrooli.git_control_tower.v1.source_mirror.ListMirrorOperationsRequest"> & {
+  /**
+   * Required source distribution; repository_id narrows the destination history.
+   *
+   * @generated from field: string distribution_id = 1;
+   */
+  distributionId: string;
+
+  /**
+   * @generated from field: string repository_id = 2;
+   */
+  repositoryId: string;
+
+  /**
+   * @generated from field: uint32 page_size = 3;
+   */
+  pageSize: number;
+
+  /**
+   * @generated from field: string page_token = 4;
+   */
+  pageToken: string;
+};
+
+/**
+ * Describes the message vrooli.git_control_tower.v1.source_mirror.ListMirrorOperationsRequest.
+ * Use `create(ListMirrorOperationsRequestSchema)` to create a new message.
+ */
+export const ListMirrorOperationsRequestSchema: GenMessage<ListMirrorOperationsRequest> = /*@__PURE__*/
+  messageDesc(file_git_control_tower_v1_source_mirror_source_mirror, 2);
+
+/**
+ * @generated from message vrooli.git_control_tower.v1.source_mirror.MirrorOperationSummary
+ */
+export type MirrorOperationSummary = Message<"vrooli.git_control_tower.v1.source_mirror.MirrorOperationSummary"> & {
+  /**
+   * @generated from field: string operation_id = 1;
+   */
+  operationId: string;
+
+  /**
+   * @generated from field: string state = 2;
+   */
+  state: string;
+
+  /**
+   * @generated from field: string distribution_id = 3;
+   */
+  distributionId: string;
+
+  /**
+   * @generated from field: string repository_id = 4;
+   */
+  repositoryId: string;
+
+  /**
+   * @generated from field: string destination_prefix = 5;
+   */
+  destinationPrefix: string;
+
+  /**
+   * @generated from field: string artifact_digest = 6;
+   */
+  artifactDigest: string;
+
+  /**
+   * @generated from field: string error_category = 7;
+   */
+  errorCategory: string;
+
+  /**
+   * @generated from field: string safe_error = 8;
+   */
+  safeError: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 9;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp updated_at = 10;
+   */
+  updatedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string source_target_kind = 11;
+   */
+  sourceTargetKind: string;
+
+  /**
+   * @generated from field: string source_target_id = 12;
+   */
+  sourceTargetId: string;
+};
+
+/**
+ * Describes the message vrooli.git_control_tower.v1.source_mirror.MirrorOperationSummary.
+ * Use `create(MirrorOperationSummarySchema)` to create a new message.
+ */
+export const MirrorOperationSummarySchema: GenMessage<MirrorOperationSummary> = /*@__PURE__*/
+  messageDesc(file_git_control_tower_v1_source_mirror_source_mirror, 3);
+
+/**
+ * @generated from message vrooli.git_control_tower.v1.source_mirror.ListMirrorOperationsResponse
+ */
+export type ListMirrorOperationsResponse = Message<"vrooli.git_control_tower.v1.source_mirror.ListMirrorOperationsResponse"> & {
+  /**
+   * @generated from field: repeated vrooli.git_control_tower.v1.source_mirror.MirrorOperationSummary operations = 1;
+   */
+  operations: MirrorOperationSummary[];
+
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
+
+/**
+ * Describes the message vrooli.git_control_tower.v1.source_mirror.ListMirrorOperationsResponse.
+ * Use `create(ListMirrorOperationsResponseSchema)` to create a new message.
+ */
+export const ListMirrorOperationsResponseSchema: GenMessage<ListMirrorOperationsResponse> = /*@__PURE__*/
+  messageDesc(file_git_control_tower_v1_source_mirror_source_mirror, 4);
+
+/**
  * @generated from message vrooli.git_control_tower.v1.source_mirror.ConfirmMirrorRequest
  */
 export type ConfirmMirrorRequest = Message<"vrooli.git_control_tower.v1.source_mirror.ConfirmMirrorRequest"> & {
@@ -68,7 +200,8 @@ export type ConfirmMirrorRequest = Message<"vrooli.git_control_tower.v1.source_m
   operationId: string;
 
   /**
-   * The operator reviewed the unresolved obligations included in this plan.
+   * Retained for wire compatibility. Unresolved source-closure obligations
+   * cannot be waived by destination confirmation.
    *
    * @generated from field: bool acknowledge_unresolved = 2;
    */
@@ -80,7 +213,7 @@ export type ConfirmMirrorRequest = Message<"vrooli.git_control_tower.v1.source_m
  * Use `create(ConfirmMirrorRequestSchema)` to create a new message.
  */
 export const ConfirmMirrorRequestSchema: GenMessage<ConfirmMirrorRequest> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_source_mirror_source_mirror, 2);
+  messageDesc(file_git_control_tower_v1_source_mirror_source_mirror, 5);
 
 /**
  * @generated from message vrooli.git_control_tower.v1.source_mirror.ApplyMirrorRequest
@@ -102,7 +235,7 @@ export type ApplyMirrorRequest = Message<"vrooli.git_control_tower.v1.source_mir
  * Use `create(ApplyMirrorRequestSchema)` to create a new message.
  */
 export const ApplyMirrorRequestSchema: GenMessage<ApplyMirrorRequest> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_source_mirror_source_mirror, 3);
+  messageDesc(file_git_control_tower_v1_source_mirror_source_mirror, 6);
 
 /**
  * @generated from message vrooli.git_control_tower.v1.source_mirror.MirrorIntent
@@ -134,7 +267,7 @@ export type MirrorIntent = Message<"vrooli.git_control_tower.v1.source_mirror.Mi
  * Use `create(MirrorIntentSchema)` to create a new message.
  */
 export const MirrorIntentSchema: GenMessage<MirrorIntent> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_source_mirror_source_mirror, 4);
+  messageDesc(file_git_control_tower_v1_source_mirror_source_mirror, 7);
 
 /**
  * @generated from message vrooli.git_control_tower.v1.source_mirror.MirrorFile
@@ -181,7 +314,7 @@ export type MirrorFile = Message<"vrooli.git_control_tower.v1.source_mirror.Mirr
  * Use `create(MirrorFileSchema)` to create a new message.
  */
 export const MirrorFileSchema: GenMessage<MirrorFile> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_source_mirror_source_mirror, 5);
+  messageDesc(file_git_control_tower_v1_source_mirror_source_mirror, 8);
 
 /**
  * @generated from message vrooli.git_control_tower.v1.source_mirror.MirrorOperation
@@ -321,6 +454,16 @@ export type MirrorOperation = Message<"vrooli.git_control_tower.v1.source_mirror
    * @generated from field: string approval_digest = 27;
    */
   approvalDigest: string;
+
+  /**
+   * @generated from field: string source_target_kind = 28;
+   */
+  sourceTargetKind: string;
+
+  /**
+   * @generated from field: string source_target_id = 29;
+   */
+  sourceTargetId: string;
 };
 
 /**
@@ -328,7 +471,7 @@ export type MirrorOperation = Message<"vrooli.git_control_tower.v1.source_mirror
  * Use `create(MirrorOperationSchema)` to create a new message.
  */
 export const MirrorOperationSchema: GenMessage<MirrorOperation> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_source_mirror_source_mirror, 6);
+  messageDesc(file_git_control_tower_v1_source_mirror_source_mirror, 9);
 
 /**
  * SourceMirrorService owns local, human-authorized copies of verified source
@@ -352,6 +495,14 @@ export const SourceMirrorService: GenService<{
     methodKind: "unary";
     input: typeof GetMirrorOperationRequestSchema;
     output: typeof MirrorOperationSchema;
+  },
+  /**
+   * @generated from rpc vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.ListMirrorOperations
+   */
+  listMirrorOperations: {
+    methodKind: "unary";
+    input: typeof ListMirrorOperationsRequestSchema;
+    output: typeof ListMirrorOperationsResponseSchema;
   },
   /**
    * @generated from rpc vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.ConfirmMirror

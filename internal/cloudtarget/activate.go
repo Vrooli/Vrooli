@@ -1,6 +1,7 @@
 package cloudtarget
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -11,6 +12,8 @@ import (
 	"time"
 
 	"github.com/vrooli/vrooli/internal/shell"
+	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
+	"google.golang.org/protobuf/encoding/protojson"
 )
 
 // Activation strategies. side_by_side starts the candidate beside the
@@ -52,6 +55,7 @@ type ActivationIntent struct {
 type Activation struct {
 	DeploymentID  string
 	ReleaseDigest string
+	ResumeActive  bool // The durable pointer already names this exact release.
 	ReleaseDir    string
 	Scenarios     []string
 	Strategy      string
@@ -114,9 +118,18 @@ type PortEnvRunner interface {
 // environment appended to the process environment.
 type OSEnvRunner struct{ shell.OSRunner }
 
-// RunEnv implements PortEnvRunner.
+func (r OSEnvRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
+	return r.RunEnv(ctx, nil, name, args...)
+}
+
+// RunEnv keeps lifecycle diagnostics separate from its JSON receipt.
 func (OSEnvRunner) RunEnv(ctx context.Context, env []string, name string, args ...string) ([]byte, error) {
-	return shell.CombinedOutput(shell.Spec{Context: ctx, Name: name, Args: args, Env: append(os.Environ(), env...)})
+	var diagnostics bytes.Buffer
+	out, err := shell.Output(shell.Spec{Context: ctx, Name: name, Args: args, Env: append(os.Environ(), env...), Stderr: &diagnostics})
+	if err != nil {
+		return append(out, diagnostics.Bytes()...), err
+	}
+	return out, nil
 }
 
 // ScenarioRestartActivator runs the lifecycle owner through argv. Each
@@ -175,14 +188,55 @@ func (a ScenarioRestartActivator) Activate(ctx context.Context, activation Activ
 		// previous interrupted activation may have left dead port reservations
 		// behind; ask the lifecycle owner to reconcile those reservations before
 		// allocating ports so retries do not exhaust an otherwise idle host.
-		if out, err := a.run(ctx, env, executable, "scenario", "start", scenario, "--path", scenarioDir, "--clean-stale", "--json"); err != nil {
+		out, err := a.run(ctx, env, executable, "scenario", "start", scenario, "--path", scenarioDir, "--clean-stale", "--json")
+		if err != nil {
 			return fmt.Errorf("start %s from %s: %v: %s", scenario, scenarioDir, err, strings.TrimSpace(string(out)))
+		}
+		if err := activation.verifyStart(scenario, out); err != nil {
+			return err
 		}
 		if out, err := a.run(ctx, env, executable, "scenario", "wait", scenario, "--json"); err != nil {
 			return fmt.Errorf("wait for %s activation: %v: %s", scenario, err, strings.TrimSpace(string(out)))
 		}
 	}
 	return nil
+}
+
+// An ordinary start can successfully reuse another release. Readiness alone
+// would then promote a candidate which never ran. Only an explicit resume of
+// the already-active digest can reuse an instance, with current identity.
+func (a Activation) verifyStart(scenario string, data []byte) error {
+	var response cliv1.ScenarioLifecycleResponse
+	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(data, &response); err != nil {
+		return fmt.Errorf("decode start receipt for %s: %w", scenario, err)
+	}
+	if !response.Success || len(response.Scenarios) != 1 || response.Scenarios[0].GetName() != scenario {
+		return fmt.Errorf("missing successful start receipt for %s", scenario)
+	}
+	item := response.Scenarios[0]
+	// Older releases report only the admission status. A newer receipt can
+	// additionally prove reuse, even through a proxy that maps it to started.
+	reused, current := false, false
+	for _, step := range item.GetOperation().GetSteps() {
+		if step.GetName() == "runtime_identity" && step.GetEvidence()["action"] == "reuse" {
+			reused = true
+			current = step.GetStatus() == "done" && step.GetEvidence()["freshness"] == "current"
+			break
+		}
+	}
+	switch item.Status {
+	case "started":
+		if !reused {
+			return nil
+		}
+	case "already_running":
+	default:
+		return fmt.Errorf("unexpected start status %q for %s", item.Status, scenario)
+	}
+	if a.ResumeActive && a.Strategy == StrategySideBySide && current {
+		return nil
+	}
+	return fmt.Errorf("start reused %s without proof of candidate activation. Plan a maintenance activation", scenario)
 }
 
 // ActivateRequest switches the deployment to a staged release.
@@ -386,7 +440,12 @@ func (s *Store) switchRelease(ctx context.Context, req switchRequest) (map[strin
 	}
 	details["data_bindings"] = dataPlan.Bound
 	details["legacy_unmapped"] = dataPlan.Unmapped
-	if err := activator.Activate(ctx, Activation{DeploymentID: effect.DeploymentID, ReleaseDigest: digest, ReleaseDir: releaseDir, Scenarios: scenarios, Strategy: strategy, Ports: req.ports}); err != nil {
+	activation := Activation{
+		DeploymentID: effect.DeploymentID, ReleaseDigest: digest, ReleaseDir: releaseDir,
+		ResumeActive: current != nil && current.ActiveRelease == digest,
+		Scenarios:    scenarios, Strategy: strategy, Ports: req.ports,
+	}
+	if err := activator.Activate(ctx, activation); err != nil {
 		// The runtime owner reported failure, so the outcome is known: clear
 		// the intent and leave the prior pointer as the truth.
 		_ = os.Remove(intentPath)

@@ -293,6 +293,11 @@ message RunConfig {
   // Effective weighted-token cap: the profile cap, narrowed by the run
   // override. 0 means none.
   int64 max_weighted_tokens = 30;
+
+  // Explicit shared-catalog MCP server IDs enabled for this run.
+  repeated string mcp_servers = 31;
+  // Digest of the selected non-secret catalog definitions resolved at admission.
+  string mcp_catalog_digest = 32;
 }
 
 // RunAdmission is the immutable required/effective configuration record written
@@ -351,6 +356,11 @@ message RunAdmission {
   // A reader must be able to tell "not observed" from "observed and equal", so
   // an unqualified run never carries a synthesized receipt here.
   QualificationReceipt receipt = 22;
+
+  // Requested and effective MCP selections from the shared catalog.
+  repeated string requested_mcp_servers = 23;
+  repeated string effective_mcp_servers = 24;
+  string mcp_catalog_digest = 25;
 }
 
 // QualificationUsage separates provider-reported usage from usage the provider
@@ -528,6 +538,12 @@ message RunConfigOverrides {
 
   // Weighted-token cap for this run. It may only lower the profile cap.
   optional int64 max_weighted_tokens = 31 [(buf.validate.field).int64.gt = 0];
+
+  // Explicit per-run MCP server allowlist from the shared catalog.
+  repeated string mcp_servers = 32;
+
+  // Clears MCP servers inherited from a profile when true.
+  bool clear_mcp_servers = 33;
 
   // Reserved to prevent accidental reuse of wire IDs/names from earlier
   // schema iterations. SandboxConfig.mode is the single source of truth

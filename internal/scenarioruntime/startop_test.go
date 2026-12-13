@@ -4,6 +4,7 @@ package scenarioruntime
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -12,6 +13,12 @@ import (
 
 	"github.com/vrooli/vrooli/internal/testenv"
 )
+
+// These assignments intentionally pin the domain and terminal-transition
+// boundary to the closed status type rather than an interchangeable string.
+var _ StartOperationStatus = StartOperationStatusRunning
+var _ StartOperationStatus = (StartOperation{}).Status
+var _ func(*StartOperation, StartOperationStatus, string, string, time.Time) error = (*StartOperation).finish
 
 func TestStartOperationLifecycleAndSupersede(t *testing.T) {
 	ctx := context.Background()
@@ -44,7 +51,7 @@ func TestStartOperationLifecycleAndSupersede(t *testing.T) {
 	ended := clk.Now()
 	first.WithSteps([]StartOperationStep{
 		{Name: "setup", Status: StartStepDone, StartedAt: clk.Now(), EndedAt: &ended},
-		{Name: "develop", Status: StartStepRunning, StartedAt: clk.Now()},
+		{Name: "develop", Status: StartStepRunning, StartedAt: clk.Now(), Evidence: map[string]string{"component": "api"}},
 	})
 	if _, err := store.UpdateStartOperation(ctx, first); err != nil {
 		t.Fatalf("UpdateStartOperation() error = %v", err)
@@ -84,6 +91,139 @@ func TestStartOperationLifecycleAndSupersede(t *testing.T) {
 	if old.Status != StartOperationStatusAbandoned || old.FinishedAt == nil {
 		t.Fatalf("superseded record = %+v, want abandoned with finished_at", old)
 	}
+	oldSteps := old.Steps()
+	if len(oldSteps) != 2 || oldSteps[1].Status != StartStepFailed || oldSteps[1].Evidence["component"] != "api" ||
+		oldSteps[1].Evidence["stage"] != "develop" || oldSteps[1].Evidence["category"] != "abandoned" {
+		t.Fatalf("superseded steps = %+v, want the current step sealed with its evidence", oldSteps)
+	}
+}
+
+func TestStartOperationFinishTransitions(t *testing.T) {
+	at := time.Date(2026, 7, 1, 8, 30, 0, 0, time.FixedZone("operator", -4*60*60))
+	cases := []struct {
+		name    string
+		status  StartOperationStatus
+		verdict string
+		reason  string
+	}{
+		{name: "succeeded", status: StartOperationStatusSucceeded, verdict: "healthy"},
+		{name: "failed", status: StartOperationStatusFailed, reason: "dependency failed"},
+		{name: "abandoned", status: StartOperationStatusAbandoned, reason: "initiator exited"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			op := StartOperation{
+				Status: StartOperationStatusRunning, CurrentStep: "develop",
+				DependencyCurrent: "beta", DependencyIndex: 1, DependencyTotal: 2,
+			}
+			if err := op.finish(tc.status, tc.verdict, tc.reason, at); err != nil {
+				t.Fatalf("finish(%q): %v", tc.status, err)
+			}
+			if op.Status != tc.status || op.Verdict != tc.verdict || op.Error != tc.reason {
+				t.Fatalf("terminal outcome = %+v", op)
+			}
+			if op.UpdatedAt.Location() != time.UTC || !op.UpdatedAt.Equal(at) || op.FinishedAt == nil || !op.FinishedAt.Equal(at) {
+				t.Fatalf("terminal timestamps = updated:%v finished:%v, want UTC %v", op.UpdatedAt, op.FinishedAt, at)
+			}
+			if op.CurrentStep != "develop" || op.DependencyCurrent != "beta" || op.DependencyIndex != 1 || op.DependencyTotal != 2 {
+				t.Fatalf("terminal transition discarded diagnostic progress: %+v", op)
+			}
+			if err := op.finish(StartOperationStatusSucceeded, "healthy", "", at.Add(time.Second)); !errors.Is(err, ErrNotFound) {
+				t.Fatalf("terminal-to-terminal transition = %v, want ErrNotFound", err)
+			}
+			if op.Status != tc.status || !op.FinishedAt.Equal(at) {
+				t.Fatalf("rejected transition mutated terminal record: %+v", op)
+			}
+		})
+	}
+
+	op := StartOperation{Status: StartOperationStatusRunning}
+	if err := op.finish(StartOperationStatusRunning, "", "", at); err == nil {
+		t.Fatal("finish with running status succeeded; want a nonterminal status rejected")
+	}
+	if op.Status != StartOperationStatusRunning || op.FinishedAt != nil {
+		t.Fatalf("invalid transition mutated running record: %+v", op)
+	}
+}
+
+func TestStartOperationStatusWireCompatibility(t *testing.T) {
+	for _, status := range []StartOperationStatus{
+		StartOperationStatusRunning,
+		StartOperationStatusSucceeded,
+		StartOperationStatusFailed,
+		StartOperationStatusAbandoned,
+	} {
+		encoded, err := json.Marshal(status)
+		if err != nil {
+			t.Fatalf("marshal status %q: %v", status, err)
+		}
+		if string(encoded) != `"`+string(status)+`"` {
+			t.Errorf("status %q encoded as %s; want legacy string", status, encoded)
+		}
+		var decoded StartOperationStatus
+		if err := json.Unmarshal(encoded, &decoded); err != nil || decoded != status {
+			t.Errorf("decode status %q = %q, %v", status, decoded, err)
+		}
+	}
+
+	// Rows written before the named type stored plain status text. The exported
+	// record remains able to decode that legacy JSON representation.
+	var legacy StartOperation
+	if err := json.Unmarshal([]byte(`{"Status":"abandoned"}`), &legacy); err != nil {
+		t.Fatalf("decode legacy status: %v", err)
+	}
+	if legacy.Status != StartOperationStatusAbandoned {
+		t.Fatalf("legacy status = %q, want abandoned", legacy.Status)
+	}
+}
+
+func TestStartOperationAbandonSealsCurrentStepCompatibility(t *testing.T) {
+	at := time.Date(2026, 7, 1, 12, 0, 0, 0, time.UTC)
+	cases := []struct {
+		name         string
+		currentStep  string
+		steps        []StartOperationStep
+		stepsJSON    string
+		wantName     string
+		wantStage    string
+		wantEvidence string
+	}{
+		{
+			name: "running step retains existing evidence", currentStep: "develop", wantName: "develop", wantStage: "develop",
+			steps:        []StartOperationStep{{Name: "develop", Status: StartStepRunning, StartedAt: at.Add(-time.Minute), Evidence: map[string]string{"component": "api"}}},
+			wantEvidence: "api",
+		},
+		{name: "stop maps to cleanup stage", currentStep: "stop", wantName: "stop", wantStage: "cleanup_runtime"},
+		{name: "legacy record without step maps to preparation", wantName: "preparation", wantStage: "preparation"},
+		{name: "corrupt progress still records outcome", currentStep: "setup", stepsJSON: "{", wantName: "setup", wantStage: "setup"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			op := StartOperation{Status: StartOperationStatusRunning, CurrentStep: tc.currentStep, StepsJSON: tc.stepsJSON}
+			if len(tc.steps) != 0 {
+				op.WithSteps(tc.steps)
+			}
+			if err := op.abandon("initiator interrupted", at); err != nil {
+				t.Fatalf("abandon: %v", err)
+			}
+			steps := op.Steps()
+			if op.Status != StartOperationStatusAbandoned || op.Error != "initiator interrupted" || op.FinishedAt == nil {
+				t.Fatalf("abandoned operation = %+v", op)
+			}
+			if op.CurrentStep != tc.currentStep {
+				t.Fatalf("current step = %q, want preserved %q", op.CurrentStep, tc.currentStep)
+			}
+			if len(steps) != 1 || steps[0].Name != tc.wantName || steps[0].Status != StartStepFailed {
+				t.Fatalf("abandoned steps = %+v, want one failed %q step", steps, tc.wantName)
+			}
+			if steps[0].Evidence["stage"] != tc.wantStage || steps[0].Evidence["category"] != "abandoned" || steps[0].Evidence["component"] != tc.wantEvidence {
+				t.Fatalf("abandoned evidence = %+v, want stage %q and preserved component %q", steps[0].Evidence, tc.wantStage, tc.wantEvidence)
+			}
+			if steps[0].EndedAt == nil || !steps[0].EndedAt.Equal(at) {
+				t.Fatalf("abandoned step end = %v, want %v", steps[0].EndedAt, at)
+			}
+		})
+	}
 }
 
 func TestStartOperationAbandonAndTerminalPruning(t *testing.T) {
@@ -97,6 +237,14 @@ func TestStartOperationAbandonAndTerminalPruning(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BeginStartOperation() error = %v", err)
 	}
+	op.CurrentStep = "develop"
+	op.WithSteps([]StartOperationStep{{
+		Name: "develop", Status: StartStepRunning, StartedAt: op.StartedAt,
+		Evidence: map[string]string{"component": "api"},
+	}})
+	if _, err := store.UpdateStartOperation(ctx, op); err != nil {
+		t.Fatalf("UpdateStartOperation() before abandon: %v", err)
+	}
 	abandoned, err := store.MarkStartOperationAbandoned(ctx, op.OperationID, "initiator interrupted")
 	if err != nil {
 		t.Fatalf("MarkStartOperationAbandoned() error = %v", err)
@@ -106,6 +254,13 @@ func TestStartOperationAbandonAndTerminalPruning(t *testing.T) {
 	}
 	if !abandoned.IsTerminal() {
 		t.Fatal("abandoned must be terminal")
+	}
+	steps := abandoned.Steps()
+	if len(steps) != 1 || steps[0].Status != StartStepFailed {
+		t.Fatalf("abandoned steps = %+v, want the in-flight step failed", steps)
+	}
+	if steps[0].Evidence["component"] != "api" || steps[0].Evidence["stage"] != "develop" || steps[0].Evidence["category"] != "abandoned" {
+		t.Fatalf("abandoned step evidence = %+v, want existing and typed evidence", steps[0].Evidence)
 	}
 	// Abandoning a non-running record is a no-op error.
 	if _, err := store.MarkStartOperationAbandoned(ctx, op.OperationID, "again"); !errors.Is(err, ErrNotFound) {

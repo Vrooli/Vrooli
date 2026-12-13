@@ -97,3 +97,16 @@ func processHasChildren(pid int) (bool, error) {
 	}
 	return false, nil
 }
+
+func processGroupChildren() (func(int) ([]GroupMember, error), error) {
+	processes, err := unix.SysctlKinfoProcSlice("kern.proc.all")
+	if err != nil {
+		return nil, err
+	}
+	byParent := make(map[int][]GroupMember)
+	for _, p := range processes {
+		parent := int(p.Eproc.Ppid)
+		byParent[parent] = append(byParent[parent], GroupMember{PID: int(p.Proc.P_pid), PGID: int(p.Eproc.Pgid)})
+	}
+	return func(pid int) ([]GroupMember, error) { return byParent[pid], nil }, nil
+}

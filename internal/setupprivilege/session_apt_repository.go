@@ -154,7 +154,7 @@ func writeAptFile(path string, content []byte) error {
 	if err != nil {
 		return err
 	}
-	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0o022 != 0 {
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&tuning.PermGroupAndOtherWriteMask != 0 {
 		return fmt.Errorf("refusing unsafe APT directory %s", dir)
 	}
 	if !isRootOwnedDirectory(info) {
@@ -170,7 +170,7 @@ func writeAptFile(path string, content []byte) error {
 		_ = tmp.Close()
 		return err
 	}
-	if err := tmp.Chmod(0o644); err != nil {
+	if err := tmp.Chmod(tuning.PermFile); err != nil {
 		_ = tmp.Close()
 		return err
 	}
@@ -211,7 +211,7 @@ func installOnboardingGrant(ctx context.Context, content string) error {
 		_ = tmp.Close()
 		return fmt.Errorf("write onboarding grant: %w", err)
 	}
-	if err := tmp.Chmod(0o440); err != nil {
+	if err := tmp.Chmod(tuning.PermSudoers); err != nil {
 		_ = tmp.Close()
 		return fmt.Errorf("set onboarding grant mode: %w", err)
 	}

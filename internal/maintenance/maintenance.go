@@ -11,6 +11,7 @@ import (
 	"github.com/vrooli/vrooli/internal/tuning"
 
 	"github.com/vrooli/vrooli/internal/hostsession"
+	"github.com/vrooli/vrooli/internal/lifecycle/transition"
 	"github.com/vrooli/vrooli/internal/network"
 	"github.com/vrooli/vrooli/internal/process"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
@@ -199,6 +200,15 @@ func (c *Controller) stopDemandManagedInstance(ctx context.Context, store runtim
 			return errors.Join(cause, fmt.Errorf("restore demand candidate after failed preflight: %w", restoreErr))
 		}
 		return cause
+	}
+	// DemandStopStarted verified this generation's atomic claim under lock.
+	// Only the demand controller may cross that boundary or resume it.
+	facts := transition.Facts{Intent: transition.DemandStop, Presence: transition.Authoritative}
+	if instance.Status == scenarioruntime.StatusStopping && instance.SupervisionPolicy == scenarioruntime.SupervisionPolicyDemand {
+		facts.Demand = transition.DemandClaimed
+	}
+	if transition.Decide(facts) != transition.Retire {
+		return restore(fmt.Errorf("runtime %s lacks a demand teardown claim", instance.InstanceID))
 	}
 	refs, err := store.ListProcessRefs(ctx, instance.InstanceID)
 	if err != nil {

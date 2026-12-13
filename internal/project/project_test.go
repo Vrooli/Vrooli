@@ -2,6 +2,7 @@ package project
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -10,9 +11,11 @@ import (
 	"time"
 
 	testkitgo "github.com/vrooli/repo-contract-go/repocontracttest"
+	"github.com/vrooli/vrooli/internal/control"
 	"github.com/vrooli/vrooli/internal/hostsession"
 	"github.com/vrooli/vrooli/internal/lifecycle"
 	"github.com/vrooli/vrooli/internal/maintenance"
+	"github.com/vrooli/vrooli/internal/resources"
 	manifestpkg "github.com/vrooli/vrooli/internal/resources/manifest"
 	testresource "github.com/vrooli/vrooli/internal/resources/resourcestest"
 	"github.com/vrooli/vrooli/internal/scenario"
@@ -22,6 +25,49 @@ import (
 )
 
 // AI_CHECK: GO_MIGRATION_TEST_QUALITY=3 | LAST: 2026-04-13
+
+type statusPathResources struct {
+	fullCalled        bool
+	observationCalled bool
+}
+
+func (r *statusPathResources) ListStatuses(bool, bool) ([]resources.Status, error) {
+	r.fullCalled = true
+	return nil, errors.New("full status path")
+}
+
+func (r *statusPathResources) ListStatusesForHealthObservation(bool, bool) ([]resources.Status, error) {
+	r.observationCalled = true
+	return nil, errors.New("health observation path")
+}
+
+func (*statusPathResources) StopAll(io.Writer, io.Writer) (control.StopReport, error) {
+	return control.StopReport{}, nil
+}
+
+func (*statusPathResources) Run(string, []string, io.Writer, io.Writer) error { return nil }
+
+func TestStatusUsesHealthObservationOnlyForFastResourceInventory(t *testing.T) {
+	resourceController := &statusPathResources{}
+	controller := NewWithDependencies(t.TempDir(), t.TempDir(), io.Discard, io.Discard, Dependencies{
+		Resources: resourceController,
+	})
+
+	if _, err := controller.Status(StatusOptions{Fast: true, ResourcesOnly: true}); err == nil || err.Error() != "health observation path" {
+		t.Fatalf("fast status error = %v, want health observation path", err)
+	}
+	if !resourceController.observationCalled || resourceController.fullCalled {
+		t.Fatalf("fast status paths: observation=%v full=%v", resourceController.observationCalled, resourceController.fullCalled)
+	}
+
+	resourceController.observationCalled = false
+	if _, err := controller.Status(StatusOptions{Fast: false, ResourcesOnly: true}); err == nil || err.Error() != "full status path" {
+		t.Fatalf("full status error = %v, want full status path", err)
+	}
+	if !resourceController.fullCalled || resourceController.observationCalled {
+		t.Fatalf("full status paths: observation=%v full=%v", resourceController.observationCalled, resourceController.fullCalled)
+	}
+}
 
 func seedRunningScenario(t *testing.T, home, name string) {
 	t.Helper()

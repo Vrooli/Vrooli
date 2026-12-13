@@ -109,20 +109,29 @@ func processGroupHasLiveMembers(ctx context.Context, groupID int) (bool, error) 
 }
 
 func parseProcessGroup(stat []byte) (int, byte, bool, error) {
+	_, group, state, err := parseProcessFamily(stat)
+	return group, state, err == nil, err
+}
+
+func parseProcessFamily(stat []byte) (int, int, byte, error) {
 	segment := strings.TrimSpace(string(stat))
 	closing := strings.LastIndex(segment, ")")
 	if closing < 0 || closing+1 >= len(segment) {
-		return 0, 0, false, fmt.Errorf("malformed stat record")
+		return 0, 0, 0, fmt.Errorf("malformed stat record")
 	}
 	fields := strings.Fields(segment[closing+1:])
 	if len(fields) < 3 || len(fields[0]) != 1 {
-		return 0, 0, false, fmt.Errorf("stat record has no state or process group")
+		return 0, 0, 0, fmt.Errorf("stat record has no state or process group")
+	}
+	parent, err := strconv.Atoi(fields[1])
+	if err != nil || parent < 0 {
+		return 0, 0, 0, fmt.Errorf("invalid parent pid %q", fields[1])
 	}
 	groupID, err := strconv.Atoi(fields[2])
 	if err != nil || groupID < 0 {
-		return 0, 0, false, fmt.Errorf("invalid process group %q", fields[2])
+		return 0, 0, 0, fmt.Errorf("invalid process group %q", fields[2])
 	}
-	return groupID, fields[0][0], true, nil
+	return parent, groupID, fields[0][0], nil
 }
 
 func terminationSignals() []os.Signal { return []os.Signal{os.Interrupt, syscall.SIGTERM} }
@@ -207,11 +216,11 @@ func processWorkingDir(pid int) (string, error) {
 	return path, nil
 }
 
-// processHasChildren reads every thread's children list: a child is listed
+// visitChildLists reads every thread's children list: a child is listed
 // under the task that forked it, and a Go process forks from whichever OS
 // thread runs the goroutine, so the main thread's file alone misses children
 // as soon as the runtime has more than one thread.
-func processHasChildren(pid int) (bool, error) {
+func visitChildLists(pid int, visit func(string) (bool, error)) (bool, error) {
 	if pid <= 0 {
 		return false, fmt.Errorf("platform: invalid pid %d", pid)
 	}
@@ -228,11 +237,54 @@ func processHasChildren(pid int) (bool, error) {
 			}
 			return false, err
 		}
-		if strings.TrimSpace(string(data)) != "" {
-			return true, nil
+		if done, err := visit(string(data)); done || err != nil {
+			return done, err
 		}
 	}
 	return false, nil
+}
+
+func processHasChildren(pid int) (bool, error) {
+	return visitChildLists(pid, func(data string) (bool, error) {
+		return strings.TrimSpace(data) != "", nil
+	})
+}
+
+func processGroupChildren() (func(int) ([]GroupMember, error), error) {
+	return linuxGroupChildren, nil
+}
+
+func linuxGroupChildren(pid int) ([]GroupMember, error) {
+	var result []GroupMember
+	_, err := visitChildLists(pid, func(data string) (bool, error) {
+		for _, raw := range strings.Fields(data) {
+			child, err := strconv.Atoi(raw)
+			if err != nil || child <= 0 {
+				return false, fmt.Errorf("invalid child pid %q", raw)
+			}
+			stat, err := os.ReadFile("/proc/" + raw + "/stat")
+			if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ESRCH) {
+				continue
+			}
+			if err != nil {
+				return false, err
+			}
+			parent, group, _, err := parseProcessFamily(stat)
+			if err != nil {
+				return false, err
+			}
+			// The child may have exited and its PID been reused since the
+			// children file was read. Verify parent and group in one read.
+			if parent == pid {
+				result = append(result, GroupMember{PID: child, PGID: group})
+			}
+		}
+		return false, nil
+	})
+	if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ESRCH) {
+		return nil, nil
+	}
+	return result, err
 }
 
 // processScope returns the unified-hierarchy cgroup path for pid. The v2 line

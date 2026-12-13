@@ -23,7 +23,7 @@ type nativeSystemBrokerEntrypoint struct {
 }
 
 func runNativeSystemBrokerCommand(args []string, stderr io.Writer) (bool, int) {
-	if len(args) == 0 || args[0] != platform.NativeSystemSupervisorVerb {
+	if !isNativeSystemBrokerInvocation(args) {
 		return false, 0
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -33,6 +33,10 @@ func runNativeSystemBrokerCommand(args []string, stderr io.Writer) (bool, int) {
 		return app.RunSupervisor(ctx, o.OperatorHome, runtimeapp.SupervisorRunOptions{Takeover: true})
 	}}
 	return effects.dispatch(ctx, args, stderr)
+}
+
+func isNativeSystemBrokerInvocation(args []string) bool {
+	return len(args) > 0 && args[0] == platform.NativeSystemSupervisorVerb
 }
 
 func (e nativeSystemBrokerEntrypoint) dispatch(ctx context.Context, args []string, stderr io.Writer) (bool, int) {

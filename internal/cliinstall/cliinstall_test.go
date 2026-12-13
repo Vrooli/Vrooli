@@ -178,6 +178,14 @@ type installCall struct {
 	installDir string
 }
 
+type contextBlockingInstaller struct{ entered chan struct{} }
+
+func (i contextBlockingInstaller) Install(ctx context.Context, _ InstallableCLI, _ string) error {
+	close(i.entered)
+	<-ctx.Done()
+	return ctx.Err()
+}
+
 func writeGoScenarioCLIManifest(t *testing.T, root, name string) {
 	t.Helper()
 	testscenario.WriteScenarioService(t, root, name, testscenario.ScenarioServiceManifest(
@@ -517,6 +525,33 @@ func TestEnsureResourceCLISkipsWhenInstalled(t *testing.T) {
 	}
 	if len(installer.calls) != 0 {
 		t.Fatalf("install calls = %d, want 0", len(installer.calls))
+	}
+}
+
+func TestEnsureResourceCLIContextCancelsRequiredInstall(t *testing.T) {
+	fixture := testkitgo.NewRepoFixture(t)
+	fixture.WriteRepoContract(t)
+	writeGoResourceCLIManifest(t, fixture.Root, "postgres")
+	testresource.WriteResourceCLIGoMod(t, fixture.Root, "postgres", "resource-postgres/cli")
+	entered := make(chan struct{})
+	manager := mustManager(t, fixture.Root, fixture.Home)
+	manager.Installer = contextBlockingInstaller{entered: entered}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- manager.EnsureResourceCLIContext(ctx, "postgres") }()
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("resource CLI install did not start")
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("EnsureResourceCLIContext error = %v, want context.Canceled", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("resource CLI install did not stop after cancellation")
 	}
 }
 

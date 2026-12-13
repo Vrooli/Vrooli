@@ -55,7 +55,7 @@ func (o *Owner) withAdmissionExtra(ctx context.Context, job string, dataPeak, do
 	}
 	paths = append(paths, extra...)
 	job = fmt.Sprintf("%s-%d", job, time.Now().UTC().UnixNano())
-	lease, err := o.Admission.ReserveJob(ctx, "resource:openemr", job, paths, diskFloorBytes)
+	lease, err := o.Admission.ReserveJob(ctx, "resource:openemr", job, paths)
 	if err != nil {
 		return fmt.Errorf("admit OpenEMR %s: %w", job, err)
 	}

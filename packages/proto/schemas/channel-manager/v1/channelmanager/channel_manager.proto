@@ -97,6 +97,8 @@ message SubmitReleaseRequest {
   repeated string asset_ids = 5;
   // Operator-confirmed result of the descriptor-driven rendered preview.
   bool disclosure_visible = 6;
+  // Immutable approved Content Desk revision used for this exact release.
+  string draft_revision_id = 7;
 }
 message ReleaseReceipt {
   string id = 1;
@@ -106,6 +108,7 @@ message ReleaseReceipt {
   string platform_post_id = 5;
   string published_url = 6;
   string first_comment_status = 7;
+  string draft_revision_id = 8;
 }
 message SubmitReleaseResponse {
   ReleaseReceipt receipt = 1;

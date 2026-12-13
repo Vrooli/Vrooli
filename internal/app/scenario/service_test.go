@@ -117,7 +117,7 @@ func TestSandboxStopForwardsCustomSourceToLifecycleProxy(t *testing.T) {
 	}
 }
 
-func (fakeRunner) WaitScenario(name string, opts lifecycle.WaitOptions) (lifecycle.WaitOutcome, error) {
+func (fakeRunner) WaitScenarioContext(_ context.Context, name string, opts lifecycle.WaitOptions) (lifecycle.WaitOutcome, error) {
 	return lifecycle.WaitOutcome{Scenario: name, Verdict: lifecycle.WaitVerdictHealthy}, nil
 }
 
@@ -214,6 +214,36 @@ func TestBuildStatusDetailDistinguishesFailedStopFromFailedStart(t *testing.T) {
 	}
 	if status.StartOperation == nil || status.StartOperation.Operation != "stop" || status.StartOperation.Error != "process termination timed out" {
 		t.Fatalf("stop operation evidence was lost: %+v", status.StartOperation)
+	}
+}
+
+func TestProjectNextActionUsesDurableOperationAndObservedState(t *testing.T) {
+	tests := []struct {
+		name   string
+		detail orchestrator.Detail
+		kind   NextActionKind
+		reason NextActionReason
+		opID   string
+	}{
+		{name: "healthy running observes", detail: orchestrator.Detail{Details: scenariomodel.RuntimeDetails{Status: scenarioruntime.StatusRunning, Health: scenarioruntime.HealthStatusHealthy}}, kind: NextActionObserve, reason: NextActionReasonHealthyRunning},
+		{name: "running without health check observes", detail: orchestrator.Detail{Details: scenariomodel.RuntimeDetails{Status: scenarioruntime.StatusRunning, Health: scenarioruntime.HealthStatusNotConfigured}}, kind: NextActionObserve, reason: NextActionReasonRunningNoHealth},
+		{name: "running operation waits", detail: orchestrator.Detail{Details: scenariomodel.RuntimeDetails{Status: scenarioruntime.StatusStarting}, StartOperation: &lifecycle.StartOperationView{OperationID: "op-running", Operation: "start", Status: scenarioruntime.StartOperationStatusRunning}}, kind: NextActionWait, reason: NextActionReasonOperationInProgress, opID: "op-running"},
+		{name: "failed start offers retry", detail: orchestrator.Detail{Details: scenariomodel.RuntimeDetails{Status: scenarioruntime.StatusFailed}, StartOperation: &lifecycle.StartOperationView{OperationID: "op-failed", Operation: "start", Status: scenarioruntime.StartOperationStatusFailed}}, kind: NextActionRetry, reason: NextActionReasonStartFailed, opID: "op-failed"},
+		{name: "abandoned restart offers retry", detail: orchestrator.Detail{Details: scenariomodel.RuntimeDetails{Status: scenarioruntime.StatusFailed}, StartOperation: &lifecycle.StartOperationView{OperationID: "op-abandoned", Operation: "restart", Status: scenarioruntime.StartOperationStatusAbandoned}}, kind: NextActionRetry, reason: NextActionReasonStartAbandoned, opID: "op-abandoned"},
+		{name: "failed stop offers explicit retry", detail: orchestrator.Detail{Details: scenariomodel.RuntimeDetails{Status: scenarioruntime.StatusRunning}, StartOperation: &lifecycle.StartOperationView{OperationID: "op-stop", Operation: "stop", Status: scenarioruntime.StartOperationStatusFailed}}, kind: NextActionRetryStop, reason: NextActionReasonStopFailed, opID: "op-stop"},
+		{name: "abandoned stop offers explicit retry", detail: orchestrator.Detail{Details: scenariomodel.RuntimeDetails{Status: scenarioruntime.StatusRunning}, StartOperation: &lifecycle.StartOperationView{OperationID: "op-stop-abandoned", Operation: "stop", Status: scenarioruntime.StartOperationStatusAbandoned}}, kind: NextActionRetryStop, reason: NextActionReasonStopAbandoned, opID: "op-stop-abandoned"},
+		{name: "stopped starts", detail: orchestrator.Detail{Details: scenariomodel.RuntimeDetails{Status: scenarioruntime.StatusStopped}}, kind: NextActionStart, reason: NextActionReasonScenarioStopped},
+		{name: "unhealthy runtime stays unknown", detail: orchestrator.Detail{Details: scenariomodel.RuntimeDetails{Status: scenarioruntime.StatusRunning, Health: scenarioruntime.HealthStatusUnhealthy}}, kind: NextActionUnknown, reason: NextActionReasonRuntimeUnhealthy},
+		{name: "uncertain health stays unknown", detail: orchestrator.Detail{Details: scenariomodel.RuntimeDetails{Status: scenarioruntime.StatusRunning, Health: scenarioruntime.HealthStatusUnknown}}, kind: NextActionUnknown, reason: NextActionReasonHealthUncertain},
+		{name: "uncertain runtime stays unknown", detail: orchestrator.Detail{Details: scenariomodel.RuntimeDetails{Status: scenarioruntime.StatusStarting}}, kind: NextActionUnknown, reason: NextActionReasonRuntimeUncertain},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := projectNextAction(tt.detail)
+			if got.Kind != tt.kind || got.ReasonCode != tt.reason || got.OperationID != tt.opID {
+				t.Fatalf("next action = %+v, want kind=%q reason=%q operation_id=%q", got, tt.kind, tt.reason, tt.opID)
+			}
+		})
 	}
 }
 

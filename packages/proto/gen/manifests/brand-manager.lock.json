@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "brand-manager",
-  "input_digest": "sha256:a6c8c338087b1309451ec3069b8c6d240f2d385af7676a08ba600a37288ef032",
+  "input_digest": "sha256:19809fd3217f72bc994c56bca20cbe775f539867c33f691f7fdc3c25e2af4cc6",
   "input_files": [
     "schemas/brand-manager/v1/apply/apply.proto",
     "schemas/brand-manager/v1/assets/assets.proto",
@@ -21,7 +21,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:afb27ace72138a23b6637bfb46bc6aaee9958659539564a694557c22324607de",
+    "generator_digest": "sha256:219ac60ba6bd351984d966a611027b1358c836ac09f959ac9c37137ba960f50f",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -36,7 +36,7 @@
     "gen/go/brand-manager/v1/assets/assets_v1connect/assets.connect.go": "sha256:dd314a4aadf09bf4ed728e9f68e293682c323a24694f7dfe56f1d8c499b94cd5",
     "gen/go/brand-manager/v1/assignments/assignments.pb.go": "sha256:92dc639a25928eb41fe531697dcaa9463d4b24b1928b9d56090fa97eda8374ae",
     "gen/go/brand-manager/v1/assignments/assignments_v1connect/assignments.connect.go": "sha256:49d8d97e8ae109ef77cdc05ad37f459167261d3bd1b7be7d1841e1430edca057",
-    "gen/go/brand-manager/v1/brands/brands.pb.go": "sha256:4d6a968d9e0ecefaff58c6df89d15dc088ec1ad66c6528958c87c6781674583b",
+    "gen/go/brand-manager/v1/brands/brands.pb.go": "sha256:057cc04fb3272c2514c46b9993dd0b7b58d4b4c9381706bc6d9554eedd17b205",
     "gen/go/brand-manager/v1/brands/brands_v1connect/brands.connect.go": "sha256:fab2554c46b85ae2e72dde8e3bf60d2e7012222095a17735c70347d6f17c887e",
     "gen/go/brand-manager/v1/candidates/candidates.pb.go": "sha256:4693173b468687eb451c2ed5a8bcc57cc2328d0c5f54ecb1a640f217ae7a6d4c",
     "gen/go/brand-manager/v1/candidates/candidates_v1connect/candidates.connect.go": "sha256:556a54f9bcf7e7c624d43357ca4683960a264a51a8ff5f7841876827a6ce6b10",
@@ -61,8 +61,8 @@
     "gen/python/brand_manager/v1/assignments/assignments_pb2.py": "sha256:613224315009207516f2e5d676aa35c01101176df16f6815a4ac10718114de08",
     "gen/python/brand_manager/v1/assignments/assignments_pb2.pyi": "sha256:b176f5d25b30dff62b9e68cd9bd511f5fc9503541a585cb07a7c420387e8bf9e",
     "gen/python/brand_manager/v1/assignments/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/brand_manager/v1/brands/brands_pb2.py": "sha256:6e5056d387dce4b9797d4e2efb3da09551bde5f03950f7b950bf705baf1139bf",
-    "gen/python/brand_manager/v1/brands/brands_pb2.pyi": "sha256:65c990bf38f47f0e2988d3f2f4494781d5fd42eac9dddd1c3d5cdab4d5bc77b9",
+    "gen/python/brand_manager/v1/brands/brands_pb2.py": "sha256:2af463ba8ef315367e9b702194a3900fe71660055b8c1a85c9d8265cea4e0cbd",
+    "gen/python/brand_manager/v1/brands/brands_pb2.pyi": "sha256:94cf41430718e4254fd692993d7d6da1342c11e60fbf78430520510b8f3ad4aa",
     "gen/python/brand_manager/v1/brands/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/brand_manager/v1/candidates/candidates_pb2.py": "sha256:c2e364906b44473ce92f5b12c183006072c8d37fcd8f5d28ba3abe73b2bfe0c6",
     "gen/python/brand_manager/v1/candidates/candidates_pb2.pyi": "sha256:cfd240d7731907cb33d8b1cfee2fd5fcf38155a8bc683cc11ad2d8b3c0ade9d6",
@@ -91,7 +91,7 @@
     "gen/typescript/brand-manager/v1/apply/apply_pb.ts": "sha256:d9b6a0cf5688d90065e7b0063a594155ad6d526fdb35b451184396ecd1e68ff1",
     "gen/typescript/brand-manager/v1/assets/assets_pb.ts": "sha256:d20e708883dd186efa29584f7c47a4feb571ae28ea19e8b4d4eee6ccb8294c75",
     "gen/typescript/brand-manager/v1/assignments/assignments_pb.ts": "sha256:33609e7c3b3193a6f59b1ec7a5c998a3203668ee217a094dc4f1557f56933feb",
-    "gen/typescript/brand-manager/v1/brands/brands_pb.ts": "sha256:c33d0dad402fd87cb13bbcb53d85884394bc88488559250ac4a88a50531e6e29",
+    "gen/typescript/brand-manager/v1/brands/brands_pb.ts": "sha256:e39ed07c48908c249f4b17975f80535a6c9f2822dd730d443efc8a103fb6cdbe",
     "gen/typescript/brand-manager/v1/candidates/candidates_pb.ts": "sha256:e085c3df9acbe797600e8a30c3c412332c3638c943d0b7a1ab0a4e74a3b21221",
     "gen/typescript/brand-manager/v1/design/design_pb.ts": "sha256:936f248f036d1923af08ba8d96c22709c0f2cb0681d7013aaa2aae6529aeba44",
     "gen/typescript/brand-manager/v1/discovery/discovery_pb.ts": "sha256:7f2588e29fd1ab6699330743a01cb2a1bc9ef80dd081a56efbc7524950d07acf",

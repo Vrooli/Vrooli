@@ -52,6 +52,11 @@ func TestNativeStatusRouteAdaptsCanonicalProjection(t *testing.T) {
 	if int(data["process_count"].(float64)) != item.Processes {
 		t.Fatalf("native process_count = %v, canonical processes = %d", data["process_count"], item.Processes)
 	}
+	nativeNextAction := data["next_action"].(map[string]any)
+	if nativeNextAction["kind"] != string(item.NextAction.Kind) || nativeNextAction["reason_code"] != string(item.NextAction.ReasonCode) ||
+		(item.NextAction.OperationID != "" && nativeNextAction["operation_id"] != item.NextAction.OperationID) {
+		t.Fatalf("native next_action = %#v, canonical next action = %+v", nativeNextAction, item.NextAction)
+	}
 	if int(data["allocated_ports"].(map[string]any)["API_PORT"].(float64)) != port {
 		t.Fatalf("native allocated_ports = %#v, canonical ports = %#v", data["allocated_ports"], projection.Single.Runtime.Ports)
 	}
@@ -71,6 +76,34 @@ func TestNativeStatusRouteAdaptsCanonicalProjection(t *testing.T) {
 	}
 	if int(controlItem.GetPorts()["API_PORT"]) != port {
 		t.Fatalf("control-plane ports = %#v, canonical ports = %#v", controlItem.GetPorts(), projection.Single.Runtime.Ports)
+	}
+	controlNextAction := controlItem.GetNextAction()
+	wantNextKind := cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_UNSPECIFIED
+	switch item.NextAction.Kind {
+	case scenarioapp.NextActionObserve:
+		wantNextKind = cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_OBSERVE
+	case scenarioapp.NextActionWait:
+		wantNextKind = cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_WAIT
+	case scenarioapp.NextActionStart:
+		wantNextKind = cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_START
+	case scenarioapp.NextActionRetry:
+		wantNextKind = cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_RETRY
+	case scenarioapp.NextActionRetryStop:
+		wantNextKind = cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_RETRY_STOP
+	case scenarioapp.NextActionUnknown:
+		wantNextKind = cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_UNKNOWN
+	}
+	if controlNextAction == nil || controlNextAction.GetKind() != wantNextKind ||
+		controlNextAction.GetReasonCode() != string(item.NextAction.ReasonCode) || controlNextAction.GetOperationId() != item.NextAction.OperationID {
+		t.Fatalf("control-plane next_action = %+v, canonical next action = %+v", controlNextAction, item.NextAction)
+	}
+}
+
+func TestScenarioNextActionMessagePreservesRetryStop(t *testing.T) {
+	action := scenarioapp.NextAction{Kind: scenarioapp.NextActionRetryStop, ReasonCode: scenarioapp.NextActionReasonStopFailed, OperationID: "stop-operation"}
+	message := scenarioNextActionMessage(action)
+	if message.GetKind() != cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_RETRY_STOP || message.GetReasonCode() != string(action.ReasonCode) || message.GetOperationId() != action.OperationID {
+		t.Fatalf("API retry-stop action = %+v, want %+v", message, action)
 	}
 }
 
@@ -108,6 +141,11 @@ func TestNativeStatusRoutePreservesFailedOperationProjection(t *testing.T) {
 	op.Status = scenarioruntime.StartOperationStatusFailed
 	op.Error = "dependency failed"
 	op.FinishedAt = &finished
+	op.WithSteps([]scenarioruntime.StartOperationStep{{
+		Name: "develop", Status: scenarioruntime.StartStepFailed,
+		StartedAt: finished.Add(-time.Second), EndedAt: &finished,
+		Evidence: map[string]string{"stage": "develop", "category": "execution_failed", "component": "start-api"},
+	}})
 	if _, err := store.UpdateStartOperation(ctx, op); err != nil {
 		store.Close()
 		t.Fatalf("UpdateStartOperation: %v", err)
@@ -134,8 +172,16 @@ func TestNativeStatusRoutePreservesFailedOperationProjection(t *testing.T) {
 		t.Fatalf("native failed facts = %#v, canonical status = %#v", data, item)
 	}
 	operation := data["start_operation"].(map[string]any)
-	if operation["status"] != scenarioruntime.StartOperationStatusFailed || operation["error"] != "dependency failed" {
+	if operation["status"] != string(scenarioruntime.StartOperationStatusFailed) || operation["error"] != "dependency failed" {
 		t.Fatalf("native operation = %#v, canonical operation = %#v", operation, item.StartOperation)
+	}
+	nativeSteps := operation["steps"].([]any)
+	if len(nativeSteps) != 1 {
+		t.Fatalf("native failure steps = %#v, want one typed failure step", nativeSteps)
+	}
+	nativeEvidence := nativeSteps[0].(map[string]any)["evidence"].(map[string]any)
+	if nativeEvidence["stage"] != "develop" || nativeEvidence["category"] != "execution_failed" || nativeEvidence["component"] != "start-api" {
+		t.Fatalf("native failure evidence = %#v", nativeEvidence)
 	}
 	if data["start_operation_id"] != item.StartOperationID || data["start_failure_reason"] != item.StartFailureReason {
 		t.Fatalf("native failure recovery fields = %#v, canonical item = %#v", data, item)
@@ -150,12 +196,22 @@ func TestNativeStatusRoutePreservesFailedOperationProjection(t *testing.T) {
 		controlItem.GetRuntimeReleaseOperationId() != item.RuntimeReleaseOperationID {
 		t.Fatalf("control-plane failure context = %+v, canonical item = %#v", controlItem, item)
 	}
-	if controlOperation == nil || controlOperation.GetStatus() != item.StartOperation.Status || controlOperation.GetError() != item.StartOperation.Error ||
+	if controlOperation == nil || controlOperation.GetStatus() != string(item.StartOperation.Status) || controlOperation.GetError() != item.StartOperation.Error ||
 		controlOperation.GetVerdict() != item.StartOperation.Verdict || int(controlOperation.GetRecommendedNextCheckSeconds()) != item.StartOperation.RecommendedNextCheckSeconds {
 		t.Fatalf("control-plane operation/recovery = %+v, canonical operation = %#v", controlOperation, item.StartOperation)
 	}
 	if controlOperation.GetOperationId() != item.StartOperation.OperationID || controlOperation.GetFinishedAt() != item.StartOperation.FinishedAt.UTC().Format(time.RFC3339Nano) {
 		t.Fatalf("control-plane operation identity/time = %+v, canonical operation = %#v", controlOperation, item.StartOperation)
+	}
+	controlSteps := controlOperation.GetSteps()
+	if len(controlSteps) != len(item.StartOperation.Steps) || len(controlSteps) != 1 {
+		t.Fatalf("control-plane failure steps = %+v, canonical steps = %+v", controlSteps, item.StartOperation.Steps)
+	}
+	controlEvidence := controlSteps[0].GetEvidence()
+	for key, want := range item.StartOperation.Steps[0].Evidence {
+		if controlEvidence[key] != want {
+			t.Errorf("control-plane failure evidence[%q] = %q, want %q", key, controlEvidence[key], want)
+		}
 	}
 }
 

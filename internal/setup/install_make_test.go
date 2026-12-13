@@ -56,10 +56,12 @@ func TestMakeRebaselinePreparesACompleteBundleBeforeOperatorCommand(t *testing.T
 	if err != nil {
 		t.Fatalf("rebaseline: %v\n%s", err, output)
 	}
+	resumeStatus := firstEventIndex(events, "resume-status")
+	build := firstEventIndex(events, "build")
 	prepare := firstEventIndex(events, "prepare-bundle:")
 	rebaseline := firstEventIndex(events, "rebaseline:")
-	if prepare < 0 || rebaseline <= prepare {
-		t.Fatalf("operator rebaseline must receive a prepared complete bundle: %v", events)
+	if resumeStatus < 0 || build <= resumeStatus || prepare <= build || rebaseline <= prepare {
+		t.Fatalf("rebaseline must check recovery before building and prepare the fresh bundle before transition: %v", events)
 	}
 	if !strings.HasPrefix(events[rebaseline], "rebaseline:"+f.snapshotRoot+string(filepath.Separator)+"rebaseline-bundle.") || !strings.HasSuffix(events[rebaseline], "/vrooli") {
 		t.Fatalf("rebaseline candidate is not in the runtime-owned prepared bundle location: %v", events)
@@ -148,6 +150,32 @@ func newInstallMakeFixture(t *testing.T) installMakeFixture {
 set -eu
 [ "$1" = build ] || { echo "unexpected CLI invocation: $*" >&2; exit 90; }
 printf 'build\n' >> "$TEST_EVENTS"
+mkdir -p .vrooli/build
+cat > .vrooli/build/vrooli <<'SCRIPT'
+#!/bin/sh
+set -eu
+printf 'rebaseline:%s\n' "$4" >> "$TEST_EVENTS"
+SCRIPT
+chmod +x .vrooli/build/vrooli
+cat > .vrooli/build/vrooli-atomic-install <<'SCRIPT'
+#!/bin/sh
+set -eu
+case "$1" in
+  --rebaseline-status)
+    printf 'resume-status\n' >> "$TEST_EVENTS"
+    printf 'none\n'
+    ;;
+  --snapshot-root) printf '%s\n' "$TEST_SNAPSHOT_ROOT" ;;
+  --prepare-bundle)
+    printf 'prepare-bundle:%s\n' "$3" >> "$TEST_EVENTS"
+    mkdir -p "$3"
+    : > "$3/SHA256SUMS"
+    : > "$3/vrooli"
+    ;;
+  *) echo "unexpected atomic-install invocation: $*" >&2; exit 91 ;;
+esac
+SCRIPT
+chmod +x .vrooli/build/vrooli-atomic-install
 `, 0o700)
 	write(filepath.Join(f.bin, "go"), `#!/bin/sh
 set -eu
@@ -164,15 +192,14 @@ run)
     [ "$TEST_FAILURE" != install ] || exit 93
     mkdir -p "$(dirname "$6")"
     printf '%s\n' "$7" > "$6"
-  elif [ "$2" = ./cmd/vrooli-atomic-install ] && [ "$3" = --prepare-bundle ]; then
-    printf 'prepare-bundle:%s\n' "$5" >> "$TEST_EVENTS"
-    mkdir -p "$5"
-    : > "$5/SHA256SUMS"
-    : > "$5/vrooli"
-  elif [ "$2" = ./cmd/vrooli-atomic-install ] && [ "$3" = --snapshot-root ]; then
-    printf '%s\n' "$TEST_SNAPSHOT_ROOT"
-  elif [ "$2" = ./cmd/vrooli ] && [ "$3" = runtime ] && [ "$4" = update ] && [ "$5" = rebaseline ]; then
-    printf 'rebaseline:%s\n' "$6" >> "$TEST_EVENTS"
+  elif [ "$2" = ./cmd/vrooli-atomic-install ] && [ "$3" = --rebaseline-status ]; then
+    printf 'resume-status\n' >> "$TEST_EVENTS"
+    printf 'none\n'
+  elif [ "$2" = ./cmd/vrooli ] && [ "$3" = runtime ] && [ "$4" = update ] && [ "$5" = resume ] && [ "$6" = --status ]; then
+    printf 'resume-status\n' >> "$TEST_EVENTS"
+    printf 'none\n'
+  elif [ "$2" = ./cmd/vrooli ] && [ "$3" = runtime ] && [ "$4" = update ] && [ "$5" = resume ]; then
+    printf 'resume\n' >> "$TEST_EVENTS"
   else
     echo "unexpected go run: $*" >&2
     exit 91

@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/vrooli/binaryfetch"
+	"github.com/vrooli/vrooli/internal/tuning"
 )
 
 const AdapterVersion = "vrooli-triposr-config-skimage-v6"
@@ -155,7 +156,7 @@ func applySourceAdapter(original, adapted string) (string, error) {
 	if s == string(system) {
 		return "", errors.New("pinned system.py adapter anchors did not match")
 	}
-	if err = os.WriteFile(systemPath, []byte(s), 0o644); err != nil {
+	if err = os.WriteFile(systemPath, []byte(s), tuning.PermFile); err != nil {
 		return "", err
 	}
 	// utils.py: use strict typed construction for the source's actual dataclass configs.
@@ -175,7 +176,7 @@ func applySourceAdapter(original, adapted string) (string, error) {
 	if u == string(utils) || strings.Contains(u, "omegaconf") {
 		return "", errors.New("pinned utils.py adapter anchors did not match")
 	}
-	if err = os.WriteFile(utilsPath, []byte(u), 0o644); err != nil {
+	if err = os.WriteFile(utilsPath, []byte(u), tuning.PermFile); err != nil {
 		return "", err
 	}
 	// CPU scikit-image backend replaces the undeclared compiled torchmcubes extension.
@@ -188,13 +189,13 @@ func applySourceAdapter(original, adapted string) (string, error) {
 	if i == string(iso) {
 		return "", errors.New("pinned isosurface.py adapter anchor did not match")
 	}
-	if err = os.WriteFile(isoPath, []byte(i), 0o644); err != nil {
+	if err = os.WriteFile(isoPath, []byte(i), tuning.PermFile); err != nil {
 		return "", err
 	}
-	if err = os.WriteFile(filepath.Join(adapted, "tsr", "config_adapter.py"), []byte(configAdapter), 0o644); err != nil {
+	if err = os.WriteFile(filepath.Join(adapted, "tsr", "config_adapter.py"), []byte(configAdapter), tuning.PermFile); err != nil {
 		return "", err
 	}
-	if err = os.WriteFile(filepath.Join(adapted, "VROOLI_ADAPTER_NOTICE.txt"), []byte(adapterNotice), 0o644); err != nil {
+	if err = os.WriteFile(filepath.Join(adapted, "VROOLI_ADAPTER_NOTICE.txt"), []byte(adapterNotice), tuning.PermFile); err != nil {
 		return "", err
 	}
 	if err = freezeTree(adapted); err != nil {
@@ -220,12 +221,12 @@ func freezeTree(root string) error {
 		if !info.Mode().IsRegular() {
 			return fmt.Errorf("unsupported adapter entry %s", path)
 		}
-		return os.Chmod(path, 0o444)
+		return os.Chmod(path, tuning.PermReadOnlyFile)
 	}); err != nil {
 		return err
 	}
 	for i := len(dirs) - 1; i >= 0; i-- {
-		if err := os.Chmod(dirs[i], 0o555); err != nil {
+		if err := os.Chmod(dirs[i], tuning.PermReadOnlyDir); err != nil {
 			return err
 		}
 	}
@@ -257,7 +258,7 @@ func copyTree(source, target string) error {
 			return err
 		}
 		defer in.Close()
-		if err = os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		if err = os.MkdirAll(filepath.Dir(dst), tuning.PermDir); err != nil {
 			return err
 		}
 		out, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, info.Mode().Perm())

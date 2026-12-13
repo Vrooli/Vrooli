@@ -122,7 +122,9 @@ message ModelRecord {
   string source_repo = 14;
   Readiness readiness = 15;
   repeated string roles = 16;
-  // default_eligible is readiness=available OR allow_default.
+  // default_eligible describes selection eligibility in this resolution
+  // scope. An audited legacy exception can keep an existing operational
+  // default selectable without qualifying its quality or reliability.
   bool default_eligible = 17;
   // is_default is true when this record is the resolved default in the current
   // response scope. ListModels uses the generic capability default; ResolveModel
@@ -141,6 +143,13 @@ message ModelRecord {
   string runtime_model_id = 24;
   string artifact_resource = 25;
   string artifact_name = 26;
+  // qualification_status is independent of default_eligible: qualified means
+  // owner-verified promotion receipts passed; otherwise the model is
+  // unqualified even when a legacy exception keeps it selectable.
+  string qualification_status = 27;
+  // qualification_note explains the unqualified state without exposing local
+  // receipt paths. It is empty when qualification_status is qualified.
+  string qualification_note = 28;
 }
 
 message ListModelsRequest {

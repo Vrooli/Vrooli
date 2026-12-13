@@ -15,6 +15,9 @@ import (
 func TestResourceEnvForResourceIncludesCanonicalStorageVariables(t *testing.T) {
 	root := t.TempDir()
 	home := t.TempDir()
+	credentialRoot := filepath.Join(t.TempDir(), "private")
+	t.Setenv("VROOLI_RESOURCE_STORAGE_ROOT", "")
+	t.Setenv("VROOLI_RESOURCE_CREDENTIAL_ROOT", credentialRoot)
 
 	env := resourceEnvForResource(root, home, "fixture-resource")
 	values := map[string]string{}
@@ -33,9 +36,33 @@ func TestResourceEnvForResourceIncludesCanonicalStorageVariables(t *testing.T) {
 	if got := values["RESOURCE_DATA_DIR"]; got == "" {
 		t.Fatal("expected RESOURCE_DATA_DIR")
 	}
+	if got, want := values["RESOURCE_CREDENTIAL_DIR"], filepath.Join(credentialRoot, "resources", "fixture-resource"); got != want {
+		t.Fatalf("RESOURCE_CREDENTIAL_DIR = %q, want %q", got, want)
+	}
 	wantRoot := filepath.Join(root, "resources", "fixture-resource")
 	if got := values["RESOURCE_ROOT"]; got != wantRoot {
 		t.Fatalf("RESOURCE_ROOT = %q, want %q", got, wantRoot)
+	}
+}
+
+func TestControllerStoragePathsUsesTheResourceResolverAndCredentialOverride(t *testing.T) {
+	credentialRoot := filepath.Join(t.TempDir(), "credential-root")
+	t.Setenv("VROOLI_RESOURCE_STORAGE_ROOT", "")
+	t.Setenv("VROOLI_RESOURCE_CREDENTIAL_ROOT", credentialRoot)
+	controller := NewController(t.TempDir(), t.TempDir())
+	paths, err := controller.StoragePaths("openemr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := paths.CredentialDir, filepath.Join(credentialRoot, "resources", "openemr"); got != want {
+		t.Fatalf("OpenEMR credential path = %q, want %q", got, want)
+	}
+	other, err := controller.StoragePaths("redis")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if other.CredentialDir == paths.CredentialDir {
+		t.Fatalf("resource storage paths are not resource scoped: %q", paths.CredentialDir)
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/buildinfo"
@@ -35,7 +36,20 @@ func PrepareBundle(sourceDir, outputDir string) error {
 	return prepareBundle(sourceDir, outputDir, syncPreparedPath)
 }
 
+// PrepareBundleWithProgress reports each image after its verified durable copy.
+// Callers that own an operator-facing command can keep long snapshot work visible.
+func PrepareBundleWithProgress(sourceDir, outputDir string, progress io.Writer) error {
+	return prepareBundleWithProgress(sourceDir, outputDir, syncPreparedPath, progress)
+}
+
 func prepareBundle(sourceDir, outputDir string, syncPath func(string) error) (err error) {
+	return prepareBundleWithProgress(sourceDir, outputDir, syncPath, io.Discard)
+}
+
+func prepareBundleWithProgress(sourceDir, outputDir string, syncPath func(string) error, progress io.Writer) (err error) {
+	if progress == nil {
+		progress = io.Discard
+	}
 	if err = os.Mkdir(outputDir, 0o700); err != nil {
 		return err
 	}
@@ -53,38 +67,15 @@ func prepareBundle(sourceDir, outputDir string, syncPath func(string) error) (er
 	if err = config.ChownToInvokingUser(outputDir); err != nil {
 		return err
 	}
+	_, _ = fmt.Fprintf(progress, "Capturing %d executable images into the immutable bundle...\n", len(bundleNames))
 	var manifest strings.Builder
 	for _, name := range bundleNames {
 		path := filepath.Join(sourceDir, name)
-		before, readErr := installedImageSHA(path)
-		if readErr != nil {
-			return fmt.Errorf("inspect %s: %w", name, readErr)
-		}
-		f, openErr := os.Open(path)
-		if openErr != nil {
-			return openErr
-		}
-		data, readErr := io.ReadAll(io.LimitReader(f, rootCLIImageLimit+1))
-		closeErr := f.Close()
-		if readErr != nil {
-			return readErr
-		}
-		if closeErr != nil {
-			return closeErr
-		}
-		if len(data) == 0 || int64(len(data)) > rootCLIImageLimit {
-			return fmt.Errorf("invalid prepared image %s", name)
-		}
-		digest := fmt.Sprintf("%x", sha256.Sum256(data))
-		after, readErr := installedImageSHA(path)
-		if readErr != nil {
-			return readErr
-		}
-		if before != digest || after != digest {
-			return fmt.Errorf("prepared image %s changed during snapshot", name)
-		}
-		if err = os.WriteFile(filepath.Join(outputDir, name), data, 0o700); err != nil {
-			return err
+		started := time.Now()
+		_, _ = fmt.Fprintf(progress, "  capturing %s...\n", name)
+		digest, size, copyErr := copyPreparedImage(path, filepath.Join(outputDir, name))
+		if copyErr != nil {
+			return fmt.Errorf("prepare image %s: %w", name, copyErr)
 		}
 		if err = config.ChownToInvokingUser(filepath.Join(outputDir, name)); err != nil {
 			return err
@@ -93,6 +84,7 @@ func prepareBundle(sourceDir, outputDir string, syncPath func(string) error) (er
 			return fmt.Errorf("sync prepared image %s: %w", name, err)
 		}
 		fmt.Fprintf(&manifest, "%s  %s\n", digest, name)
+		_, _ = fmt.Fprintf(progress, "  captured %s (%d bytes, %s)\n", name, size, time.Since(started).Round(time.Millisecond))
 	}
 	manifestPath := filepath.Join(outputDir, "SHA256SUMS")
 	if err = os.WriteFile(manifestPath, []byte(manifest.String()), 0o600); err != nil {
@@ -109,6 +101,59 @@ func prepareBundle(sourceDir, outputDir string, syncPath func(string) error) (er
 	return nil
 }
 
+// copyPreparedImage streams and hashes one image, then confirms the source
+// still has those bytes. This avoids buffering large executables and removes
+// the separate pre-copy source hash pass.
+func copyPreparedImage(source, destination string) (string, int64, error) {
+	before, err := os.Lstat(source)
+	if err != nil {
+		return "", 0, err
+	}
+	if !before.Mode().IsRegular() || before.Size() <= 0 || before.Size() > rootCLIImageLimit {
+		return "", 0, fmt.Errorf("image must be a bounded nonempty regular file")
+	}
+	in, err := os.Open(source)
+	if err != nil {
+		return "", 0, err
+	}
+	opened, err := in.Stat()
+	if err != nil || !os.SameFile(before, opened) {
+		_ = in.Close()
+		return "", 0, fmt.Errorf("image changed while opening")
+	}
+	out, err := os.OpenFile(destination, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o700)
+	if err != nil {
+		_ = in.Close()
+		return "", 0, err
+	}
+	h := sha256.New()
+	buffer := make([]byte, 1<<20)
+	n, copyErr := io.CopyBuffer(io.MultiWriter(out, h), io.LimitReader(in, rootCLIImageLimit+1), buffer)
+	inCloseErr := in.Close()
+	outCloseErr := out.Close()
+	if copyErr != nil {
+		return "", n, copyErr
+	}
+	if inCloseErr != nil {
+		return "", n, inCloseErr
+	}
+	if outCloseErr != nil {
+		return "", n, outCloseErr
+	}
+	if n <= 0 || n > rootCLIImageLimit {
+		return "", n, fmt.Errorf("image exceeded copy bounds")
+	}
+	digest := hex.EncodeToString(h.Sum(nil))
+	after, err := installedImageSHA(source)
+	if err != nil {
+		return "", n, err
+	}
+	if after != digest {
+		return "", n, fmt.Errorf("image changed during snapshot")
+	}
+	return digest, n, nil
+}
+
 // InstallCompanions serializes ordinary publication with root activation and
 // refuses to publish companions for a root image that has since been replaced.
 func InstallCompanions(sourceDir, binDir, rootSHA string) error {
@@ -116,7 +161,7 @@ func InstallCompanions(sourceDir, binDir, rootSHA string) error {
 		return fmt.Errorf("exact expected root SHA-256 required")
 	}
 	root := filepath.Join(binDir, "vrooli")
-	releaseWorkflow, err := buildinfo.AcquireRootBundleWorkflowForTarget(context.Background(), root)
+	releaseWorkflow, err := buildinfo.AcquireRootBundleMutationWorkflowForTarget(context.Background(), root)
 	if err != nil {
 		return err
 	}
@@ -153,6 +198,9 @@ func InstallCompanions(sourceDir, binDir, rootSHA string) error {
 var beginBundleObservation = rootmetrics.BeginDeferred
 
 func InstallPreparedCompanionsLocked(sourceDir, binDir, manifestSHA string) (resultErr error) {
+	if err := guardPendingRootRestore(binDir); err != nil {
+		return err
+	}
 	expected, err := readPreparedManifest(sourceDir, manifestSHA)
 	if err != nil {
 		return err
@@ -181,6 +229,9 @@ func InstallPreparedCompanionsLocked(sourceDir, binDir, manifestSHA string) (res
 // PublishPreparedBundleSourceLocked completes the source binding while the
 // caller holds the workflow and root publication locks.
 func PublishPreparedBundleSourceLocked(sourceDir, binDir, manifestSHA, sourceRoot, home string) error {
+	if err := guardPendingRootRestore(binDir); err != nil {
+		return err
+	}
 	if !filepath.IsAbs(sourceRoot) || filepath.Clean(sourceRoot) != sourceRoot {
 		return fmt.Errorf("source root must be a canonical absolute path")
 	}
@@ -246,7 +297,7 @@ func PreparedBundleWatchdogSHA(sourceDir, manifestSHA string) (string, error) {
 
 // InstallPreparedCompanions fences ordinary publication against root changes.
 func InstallPreparedCompanions(sourceDir, binDir, rootSHA, manifestSHA string) error {
-	release, err := buildinfo.AcquireRootBundleWorkflowForTarget(context.Background(), filepath.Join(binDir, "vrooli"))
+	release, err := buildinfo.AcquireRootBundleMutationWorkflowForTarget(context.Background(), filepath.Join(binDir, "vrooli"))
 	if err != nil {
 		return err
 	}
@@ -269,7 +320,7 @@ func PublishPreparedBundleSource(sourceDir, binDir, manifestSHA, sourceRoot, poi
 	if filepath.Clean(binDir) != filepath.Clean(bin) || filepath.Clean(pointer) != repocontract.SourceRootPointerPath(home) || !filepath.IsAbs(sourceRoot) || filepath.Clean(sourceRoot) != sourceRoot {
 		return fmt.Errorf("source pointer publication requires canonical runtime paths and an absolute checkout")
 	}
-	release, err := buildinfo.AcquireRootBundleWorkflow(context.Background(), home)
+	release, err := buildinfo.AcquireRootBundleMutationWorkflow(context.Background(), home)
 	if err != nil {
 		return err
 	}

@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // SelfTest runs program exactly as cmd/go starts a GOCACHEPROG, against a
@@ -145,9 +147,5 @@ func withoutEnv(environ []string, key string) []string {
 // use: GOCACHE from this process's environment, then the go env file, then
 // cmd/go's default under the user cache directory.
 func DefaultCacheDir() (string, error) {
-	settings := resolveGoSettings(os.Getenv, ownDirs())
-	if settings.Cache == "" || settings.Cache == "off" {
-		return "", errors.New("no Go build cache resolves for this user")
-	}
-	return settings.Cache, nil
+	return corestorage.HostGoCache()
 }

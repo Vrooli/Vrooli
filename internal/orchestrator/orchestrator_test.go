@@ -287,6 +287,7 @@ func TestStartDetailedUsesInjectedRunnerFactory(t *testing.T) {
 					AllocatedPorts: map[string]int{
 						"API_PORT": port,
 					},
+					StartOperation:     &lifecycle.StartOperationView{OperationID: "joined-attempt"},
 					Health:             "healthy",
 					FailedDependencies: []string{"dependency"},
 					FailedResources:    []string{"resource"},
@@ -303,6 +304,7 @@ func TestStartDetailedUsesInjectedRunnerFactory(t *testing.T) {
 					AllocatedPorts: map[string]int{
 						"API_PORT": port,
 					},
+					StartOperation:     &lifecycle.StartOperationView{OperationID: "joined-attempt"},
 					Health:             "healthy",
 					FailedDependencies: []string{"dependency"},
 					FailedResources:    []string{"resource"},
@@ -326,6 +328,9 @@ func TestStartDetailedUsesInjectedRunnerFactory(t *testing.T) {
 	}
 	if restarted.View.Name != "alpha" || restarted.Verdict != "healthy" || restarted.AllocatedPorts["API_PORT"] != port || len(restarted.FailedDependencies) != 1 || restarted.FailedDependencies[0] != "dependency" || len(restarted.FailedResources) != 1 || restarted.FailedResources[0] != "resource" || !restarted.AlreadyRunning {
 		t.Fatalf("restart result = %+v", restarted)
+	}
+	if result.StartOperation == nil || result.StartOperation.OperationID != "joined-attempt" || restarted.StartOperation == nil || restarted.StartOperation.OperationID != "joined-attempt" {
+		t.Fatalf("live projection discarded exact operation receipts: start=%+v restart=%+v", result.StartOperation, restarted.StartOperation)
 	}
 	if startCalls != 1 || restartCalls != 1 {
 		t.Fatalf("runner calls: start=%d restart=%d", startCalls, restartCalls)

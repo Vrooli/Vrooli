@@ -142,12 +142,16 @@ func (x *DeploymentReadinessGate) GetMessage() string {
 }
 
 type CheckDeploymentReadinessResponse struct {
-	state         protoimpl.MessageState     `protogen:"open.v1"`
-	Ready         bool                       `protobuf:"varint,1,opt,name=ready,proto3" json:"ready,omitempty"`
-	Gates         []*DeploymentReadinessGate `protobuf:"bytes,2,rep,name=gates,proto3" json:"gates,omitempty"`
-	Error         string                     `protobuf:"bytes,3,opt,name=error,proto3" json:"error,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState     `protogen:"open.v1"`
+	Ready bool                       `protobuf:"varint,1,opt,name=ready,proto3" json:"ready,omitempty"`
+	Gates []*DeploymentReadinessGate `protobuf:"bytes,2,rep,name=gates,proto3" json:"gates,omitempty"`
+	Error string                     `protobuf:"bytes,3,opt,name=error,proto3" json:"error,omitempty"`
+	// Digest of the LPBS-owned schema declarations in the answering API build,
+	// including separately applied index declarations. This is source identity
+	// only; it is not bound to a requested release candidate or installed schema.
+	SchemaDeclarationDigest string `protobuf:"bytes,4,opt,name=schema_declaration_digest,json=schemaDeclarationDigest,proto3" json:"schema_declaration_digest,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *CheckDeploymentReadinessResponse) Reset() {
@@ -201,6 +205,13 @@ func (x *CheckDeploymentReadinessResponse) GetError() string {
 	return ""
 }
 
+func (x *CheckDeploymentReadinessResponse) GetSchemaDeclarationDigest() string {
+	if x != nil {
+		return x.SchemaDeclarationDigest
+	}
+	return ""
+}
+
 var File_landing_page_business_suite_v1_deployment_proto protoreflect.FileDescriptor
 
 const file_landing_page_business_suite_v1_deployment_proto_rawDesc = "" +
@@ -213,11 +224,12 @@ const file_landing_page_business_suite_v1_deployment_proto_rawDesc = "" +
 	"\x17DeploymentReadinessGate\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05ready\x18\x02 \x01(\bR\x05ready\x12\x18\n" +
-	"\amessage\x18\x03 \x01(\tR\amessage\"\x9d\x01\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\"\xd9\x01\n" +
 	" CheckDeploymentReadinessResponse\x12\x14\n" +
 	"\x05ready\x18\x01 \x01(\bR\x05ready\x12M\n" +
 	"\x05gates\x18\x02 \x03(\v27.landing_page_business_suite.v1.DeploymentReadinessGateR\x05gates\x12\x14\n" +
-	"\x05error\x18\x03 \x01(\tR\x05error2\xa9\x01\n" +
+	"\x05error\x18\x03 \x01(\tR\x05error\x12:\n" +
+	"\x19schema_declaration_digest\x18\x04 \x01(\tR\x17schemaDeclarationDigest2\xa9\x01\n" +
 	"\x11DeploymentService\x12\x93\x01\n" +
 	"\x0eCheckReadiness\x12?.landing_page_business_suite.v1.CheckDeploymentReadinessRequest\x1a@.landing_page_business_suite.v1.CheckDeploymentReadinessResponseBnZlgithub.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1;landing_page_business_suite_v1b\x06proto3"
 

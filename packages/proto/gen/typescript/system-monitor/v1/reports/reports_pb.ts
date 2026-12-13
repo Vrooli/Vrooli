@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file system-monitor/v1/reports/reports.proto.
  */
 export const file_system_monitor_v1_reports_reports: GenFile = /*@__PURE__*/
-  fileDesc("CidzeXN0ZW0tbW9uaXRvci92MS9yZXBvcnRzL3JlcG9ydHMucHJvdG8SIHZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzIpgDCgxTeXN0ZW1SZXBvcnQSCgoCaWQYASABKAkSDAoEdHlwZRgCIAEoCRIwCgxnZW5lcmF0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDHBlcmlvZF9zdGFydBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKcGVyaW9kX2VuZBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASQAoHc3VtbWFyeRgGIAEoCzIvLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLlJlcG9ydFN1bW1hcnkSQAoHbWV0cmljcxgHIAEoCzIvLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLlJlcG9ydE1ldHJpY3MSPQoGYWxlcnRzGAggAygLMi0udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuUmVwb3J0QWxlcnQSFwoPcmVjb21tZW5kYXRpb25zGAkgAygJIo4BCg1SZXBvcnRTdW1tYXJ5EhQKDHRvdGFsX2FsZXJ0cxgBIAEoBRIVCg1hdmdfY3B1X3VzYWdlGAIgASgBEhgKEGF2Z19tZW1vcnlfdXNhZ2UYAyABKAESGwoTbWF4X3RjcF9jb25uZWN0aW9ucxgEIAEoBRIZChF1cHRpbWVfcGVyY2VudGFnZRgFIAEoASJjCg1SZXBvcnRNZXRyaWNzEhEKCWNwdV90cmVuZBgBIAMoARIUCgxtZW1vcnlfdHJlbmQYAiADKAESFQoNbmV0d29ya190cmVuZBgDIAMoARISCgp0aW1lc3RhbXBzGAQgAygJIoMBCgtSZXBvcnRBbGVydBItCgl0aW1lc3RhbXAYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCHNldmVyaXR5GAIgASgJEhAKCGNhdGVnb3J5GAMgASgJEg8KB21lc3NhZ2UYBCABKAkSEAoIcmVzb2x2ZWQYBSABKAgiqwYKFEVuaGFuY2VkU3lzdGVtUmVwb3J0EhEKCXJlcG9ydF9pZBgBIAEoCRITCgtyZXBvcnRfdHlwZRgCIAEoCRIwCgxnZW5lcmF0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEkUKCnRpbWVfcmFuZ2UYBCABKAsyMS52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5SZXBvcnRUaW1lUmFuZ2USFwoPYWN0dWFsX2R1cmF0aW9uGAUgASgJEhoKEmRhdGVfcmFuZ2VfZGlzcGxheRgGIAEoCRJVChFleGVjdXRpdmVfc3VtbWFyeRgHIAEoCzI6LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLkVuaGFuY2VkRXhlY3V0aXZlU3VtbWFyeRJKCgtwZXJmb3JtYW5jZRgIIAEoCzI1LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLlBlcmZvcm1hbmNlQW5hbHlzaXMSNwoGdHJlbmRzGAkgAygLMicudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuVHJlbmQSFwoPcmVjb21tZW5kYXRpb25zGAogAygJEhIKCmhpZ2hsaWdodHMYCyADKAkSFQoNbWV0cmljc19jb3VudBgMIAEoBRIUCgxhbGVydHNfY291bnQYDSABKAUSHAoUaW52ZXN0aWdhdGlvbnNfY291bnQYDiABKAUSTgoPb3duZXJfcmVzb3VyY2VzGA8gASgLMjUudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuT3duZXJSZXNvdXJjZVJlcG9ydBJLCgxjdXJyZW50X3ZyYW0YECABKAsyNS52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5DdXJyZW50VlJBTVNuYXBzaG90EkwKDmhvc3RfcmVzb3VyY2VzGBEgASgLMjQudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuSG9zdFJlc291cmNlV2luZG93IqIIChNPd25lclJlc291cmNlUmVwb3J0EjAKDHdpbmRvd19zdGFydBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKd2luZG93X2VuZBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoIY29tcGxldGUYAyABKAhIAIgBARIhChRhdHRyaWJ1dGlvbl9jb21wbGV0ZRgEIAEoCEgBiAEBEh8KF3JldHVybmVkX3Byb2Nlc3NfZ3JvdXBzGAUgASgFEkYKBm93bmVycxgGIAMoCzI2LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLk93bmVyUmVzb3VyY2VTdW1tYXJ5EjkKFXNhbXBsZV9jb3ZlcmFnZV9zdGFydBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNwoTc2FtcGxlX2NvdmVyYWdlX2VuZBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIwoWc3dhcF9jb3ZlcmFnZV9jb21wbGV0ZRgJIAEoCEgCiAEBEiIKFXN3YXBfbWVhc3VyZWRfc2FtcGxlcxgKIAEoA0gDiAEBEiEKFHN3YXBfdW5rbm93bl9zYW1wbGVzGAsgASgDSASIAQESNwoTc3dhcF9jb3ZlcmFnZV9zdGFydBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNQoRc3dhcF9jb3ZlcmFnZV9lbmQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEkkKCHJhbmtpbmdzGA4gASgLMjcudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuT3duZXJSZXNvdXJjZVJhbmtpbmdzElgKF3Vua25vd25fb3duZXJfYnJlYWtkb3duGA8gASgLMjcudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuVW5hdHRyaWJ1dGVkQnJlYWtkb3duEhMKC293bmVyX2NvdW50GBAgASgFEh0KEG93bmVyc190cnVuY2F0ZWQYESABKAhIBYgBARIWCg5pbnZlbnRvcnlfaGludBgSIAEoCRIYChBzZWxlY3Rpb25fbWV0aG9kGBMgASgJEiIKGnJhbmtpbmdfYXR0cmlidXRpb25fcG9saWN5GBQgASgJQgsKCV9jb21wbGV0ZUIXChVfYXR0cmlidXRpb25fY29tcGxldGVCGQoXX3N3YXBfY292ZXJhZ2VfY29tcGxldGVCGAoWX3N3YXBfbWVhc3VyZWRfc2FtcGxlc0IXChVfc3dhcF91bmtub3duX3NhbXBsZXNCEwoRX293bmVyc190cnVuY2F0ZWQitwMKFU93bmVyUmVzb3VyY2VSYW5raW5ncxJKCgpjb3JlX2hvdXJzGAEgAygLMjYudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuT3duZXJSZXNvdXJjZVN1bW1hcnkSRwoHcnNzX2dpYhgCIAMoCzI2LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLk93bmVyUmVzb3VyY2VTdW1tYXJ5EkgKCHN3YXBfZ2liGAMgAygLMjYudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuT3duZXJSZXNvdXJjZVN1bW1hcnkSIQoZY29yZV9ob3Vyc19wcm9jZXNzX2dyb3VwcxgEIAEoBRIaChJyc3NfcHJvY2Vzc19ncm91cHMYBSABKAUSGwoTc3dhcF9wcm9jZXNzX2dyb3VwcxgGIAEoBRIZChFjb3JlX2hvdXJzX2NhcHBlZBgHIAEoCBISCgpyc3NfY2FwcGVkGAggASgIEhMKC3N3YXBfY2FwcGVkGAkgASgIEh8KF3NlbGVjdGVkX3Byb2Nlc3NfZ3JvdXBzGAogASgFIowFChVVbmF0dHJpYnV0ZWRCcmVha2Rvd24SMQoNcmVjZW50X2N1dG9mZhgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoNcmVjZW50X2dyb3VwcxgCIAEoBUgAiAEBEhsKDnJlY2VudF9zYW1wbGVzGAMgASgDSAGIAQESHgoRcmVjZW50X2NvcmVfaG91cnMYBCABKAFIAogBARInChpyZWNlbnRfcnNzX2dpYl9wcm9jZXNzX3N1bRgFIAEoAUgDiAEBEigKG3JlY2VudF9zd2FwX2dpYl9wcm9jZXNzX3N1bRgGIAEoAUgEiAEBEhkKDG9sZGVyX2dyb3VwcxgHIAEoBUgFiAEBEhoKDW9sZGVyX3NhbXBsZXMYCCABKANIBogBARIdChBvbGRlcl9jb3JlX2hvdXJzGAkgASgBSAeIAQESJgoZb2xkZXJfcnNzX2dpYl9wcm9jZXNzX3N1bRgKIAEoAUgIiAEBEicKGm9sZGVyX3N3YXBfZ2liX3Byb2Nlc3Nfc3VtGAsgASgBSAmIAQFCEAoOX3JlY2VudF9ncm91cHNCEQoPX3JlY2VudF9zYW1wbGVzQhQKEl9yZWNlbnRfY29yZV9ob3Vyc0IdChtfcmVjZW50X3Jzc19naWJfcHJvY2Vzc19zdW1CHgocX3JlY2VudF9zd2FwX2dpYl9wcm9jZXNzX3N1bUIPCg1fb2xkZXJfZ3JvdXBzQhAKDl9vbGRlcl9zYW1wbGVzQhMKEV9vbGRlcl9jb3JlX2hvdXJzQhwKGl9vbGRlcl9yc3NfZ2liX3Byb2Nlc3Nfc3VtQh0KG19vbGRlcl9zd2FwX2dpYl9wcm9jZXNzX3N1bSK7BAoUT3duZXJSZXNvdXJjZVN1bW1hcnkSDQoFb3duZXIYASABKAkSFgoOcHJvY2Vzc19ncm91cHMYAiABKAUSDwoHc2FtcGxlcxgDIAEoAxIXCgpjb3JlX2hvdXJzGAQgASgBSACIAQESJQoYbWVhbl9yc3NfZ2liX3Byb2Nlc3Nfc3VtGAUgASgBSAGIAQESJgoZbWVhbl9zd2FwX2dpYl9wcm9jZXNzX3N1bRgGIAEoAUgCiAEBEikKHHBlYWtfc2luZ2xlX3Byb2Nlc3NfdnJhbV9naWIYByABKAFIA4gBARIiChVzd2FwX21lYXN1cmVkX3NhbXBsZXMYCCABKANIBIgBARIhChRzd2FwX3Vua25vd25fc2FtcGxlcxgJIAEoA0gFiAEBEhgKEGNwdV9tZXRyaWNfc3RhdGUYCiABKAkSGAoQcnNzX21ldHJpY19zdGF0ZRgLIAEoCRIZChFzd2FwX21ldHJpY19zdGF0ZRgMIAEoCRIkChxoaXN0b3JpY2FsX3ZyYW1fbWV0cmljX3N0YXRlGA0gASgJQg0KC19jb3JlX2hvdXJzQhsKGV9tZWFuX3Jzc19naWJfcHJvY2Vzc19zdW1CHAoaX21lYW5fc3dhcF9naWJfcHJvY2Vzc19zdW1CHwodX3BlYWtfc2luZ2xlX3Byb2Nlc3NfdnJhbV9naWJCGAoWX3N3YXBfbWVhc3VyZWRfc2FtcGxlc0IXChVfc3dhcF91bmtub3duX3NhbXBsZXMiwwgKEkhvc3RSZXNvdXJjZVdpbmRvdxIOCgZzdGF0dXMYASABKAkSMgoOY292ZXJhZ2Vfc3RhcnQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGNvdmVyYWdlX2VuZBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMc2FtcGxlX2NvdW50GAQgASgFEiUKHWNvbXBhdGlibGVfd2l0aF9yZXBvcnRfd2luZG93GAUgASgIEhUKDW1lbW9yeV9zdGF0dXMYBiABKAkSIAoTdG90YWxfcmFtX3N0YXJ0X2dpYhgHIAEoAUgAiAEBEh4KEXRvdGFsX3JhbV9lbmRfZ2liGAggASgBSAGIAQESJAoXYXZhaWxhYmxlX3JhbV9zdGFydF9naWIYCSABKAFIAogBARIiChVhdmFpbGFibGVfcmFtX2VuZF9naWIYCiABKAFIA4gBARIiChVhdmFpbGFibGVfcmFtX21pbl9naWIYCyABKAFIBIgBARIiChVhdmFpbGFibGVfcmFtX21heF9naWIYDCABKAFIBYgBARIlChhhdmFpbGFibGVfcmFtX2NoYW5nZV9naWIYDSABKAFIBogBARITCgtzd2FwX3N0YXR1cxgOIAEoCRIhChRzd2FwX3RvdGFsX3N0YXJ0X2dpYhgPIAEoAUgHiAEBEh8KEnN3YXBfdG90YWxfZW5kX2dpYhgQIAEoAUgIiAEBEiAKE3N3YXBfdXNlZF9zdGFydF9naWIYESABKAFICYgBARIeChFzd2FwX3VzZWRfZW5kX2dpYhgSIAEoAUgKiAEBEh4KEXN3YXBfdXNlZF9taW5fZ2liGBMgASgBSAuIAQESHgoRc3dhcF91c2VkX21heF9naWIYFCABKAFIDIgBARIhChRzd2FwX3VzZWRfY2hhbmdlX2dpYhgVIAEoAUgNiAEBEhIKCnN3YXBfdHJlbmQYFiABKAlCFgoUX3RvdGFsX3JhbV9zdGFydF9naWJCFAoSX3RvdGFsX3JhbV9lbmRfZ2liQhoKGF9hdmFpbGFibGVfcmFtX3N0YXJ0X2dpYkIYChZfYXZhaWxhYmxlX3JhbV9lbmRfZ2liQhgKFl9hdmFpbGFibGVfcmFtX21pbl9naWJCGAoWX2F2YWlsYWJsZV9yYW1fbWF4X2dpYkIbChlfYXZhaWxhYmxlX3JhbV9jaGFuZ2VfZ2liQhcKFV9zd2FwX3RvdGFsX3N0YXJ0X2dpYkIVChNfc3dhcF90b3RhbF9lbmRfZ2liQhYKFF9zd2FwX3VzZWRfc3RhcnRfZ2liQhQKEl9zd2FwX3VzZWRfZW5kX2dpYkIUChJfc3dhcF91c2VkX21pbl9naWJCFAoSX3N3YXBfdXNlZF9tYXhfZ2liQhcKFV9zd2FwX3VzZWRfY2hhbmdlX2dpYiJvCg9SZXBvcnRUaW1lUmFuZ2USLgoKc3RhcnRfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wInwKGEVuaGFuY2VkRXhlY3V0aXZlU3VtbWFyeRIWCg5vdmVyYWxsX2hlYWx0aBgBIAEoCRIUCgxrZXlfZmluZGluZ3MYAiADKAkSGAoQdGltZV9kZXNjcmlwdGlvbhgDIAEoCRIYChBtZXRyaWNzX2FuYWx5emVkGAQgASgFIqUCChNDdXJyZW50VlJBTVNuYXBzaG90Eg4KBnN0YXR1cxgBIAEoCRIvCgtvYnNlcnZlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGQoRc2Vuc2luZ19hdmFpbGFibGUYAyABKAgSEAoId2FybmluZ3MYBCADKAkSRAoHZGV2aWNlcxgFIAMoCzIzLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLkN1cnJlbnRWUkFNRGV2aWNlEkIKBmNsYWltcxgGIAMoCzIyLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLkN1cnJlbnRWUkFNQ2xhaW0SFgoOaW50ZXJwcmV0YXRpb24YByABKAkihAEKEUN1cnJlbnRWUkFNRGV2aWNlEg0KBWluZGV4GAEgASgFEgwKBG5hbWUYAiABKAkSEwoLdG90YWxfYnl0ZXMYAyABKAMSEgoKdXNlZF9ieXRlcxgEIAEoAxISCgpmcmVlX2J5dGVzGAUgASgDEhUKDWNsYWltZWRfYnl0ZXMYBiABKAMiogEKEEN1cnJlbnRWUkFNQ2xhaW0SEgoKb3duZXJfa2luZBgBIAEoCRIQCghvd25lcl9pZBgCIAEoCRIUCgxhbW91bnRfYnl0ZXMYAyABKAMSEQoJZ3B1X2luZGV4GAQgASgFEhcKD2dwdV9pbmRleF9rbm93bhgFIAEoCBIOCgZzdGF0dXMYBiABKAkSFgoOYWN0aXZpdHlfc3RhdGUYByABKAkipAEKE1BlcmZvcm1hbmNlQW5hbHlzaXMSOgoDY3B1GAEgASgLMi0udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuTWV0cmljU3RhdHMSPQoGbWVtb3J5GAIgASgLMi0udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuTWV0cmljU3RhdHMSEgoKdGltZV9yYW5nZRgDIAEoCSK6AQoLTWV0cmljU3RhdHMSDwoHYXZlcmFnZRgBIAEoARILCgNtaW4YAiABKAESCwoDbWF4GAMgASgBEg8KB3N0ZF9kZXYYBCABKAESEgoKcGVha192YWx1ZRgFIAEoARItCglwZWFrX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCG1pbl90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJQCgVUcmVuZBIMCgRuYW1lGAEgASgJEhEKCWRpcmVjdGlvbhgCIAEoCRIOCgZjaGFuZ2UYAyABKAESFgoOY2hhbmdlX3BlcmNlbnQYBCABKAEiJQoVR2VuZXJhdGVSZXBvcnRSZXF1ZXN0EgwKBHR5cGUYASABKAkiYAoWR2VuZXJhdGVSZXBvcnRSZXNwb25zZRJGCgZyZXBvcnQYASABKAsyNi52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5FbmhhbmNlZFN5c3RlbVJlcG9ydCIUChJMaXN0UmVwb3J0c1JlcXVlc3QibQoTTGlzdFJlcG9ydHNSZXNwb25zZRJHCgdyZXBvcnRzGAEgAygLMjYudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuRW5oYW5jZWRTeXN0ZW1SZXBvcnQSDQoFY291bnQYAiABKAUiHgoQR2V0UmVwb3J0UmVxdWVzdBIKCgJpZBgBIAEoCSJbChFHZXRSZXBvcnRSZXNwb25zZRJGCgZyZXBvcnQYASABKAsyNi52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5FbmhhbmNlZFN5c3RlbVJlcG9ydDLmAwoOUmVwb3J0c1NlcnZpY2USqAEKDkdlbmVyYXRlUmVwb3J0EjcudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuR2VuZXJhdGVSZXBvcnRSZXF1ZXN0GjgudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuR2VuZXJhdGVSZXBvcnRSZXNwb25zZSIjgtPkkwIdOgEqIhgvYXBpL3YxL3JlcG9ydHMvZ2VuZXJhdGUSkwEKC0xpc3RSZXBvcnRzEjQudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuTGlzdFJlcG9ydHNSZXF1ZXN0GjUudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuTGlzdFJlcG9ydHNSZXNwb25zZSIXgtPkkwIREg8vYXBpL3YxL3JlcG9ydHMSkgEKCUdldFJlcG9ydBIyLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLkdldFJlcG9ydFJlcXVlc3QaMy52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5HZXRSZXBvcnRSZXNwb25zZSIcgtPkkwIWEhQvYXBpL3YxL3JlcG9ydHMve2lkfUJSWlBnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3N5c3RlbS1tb25pdG9yL3YxL3JlcG9ydHM7cmVwb3J0c2IGcHJvdG8z", [file_google_api_annotations, file_google_protobuf_timestamp]);
+  fileDesc("CidzeXN0ZW0tbW9uaXRvci92MS9yZXBvcnRzL3JlcG9ydHMucHJvdG8SIHZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzIpgDCgxTeXN0ZW1SZXBvcnQSCgoCaWQYASABKAkSDAoEdHlwZRgCIAEoCRIwCgxnZW5lcmF0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDHBlcmlvZF9zdGFydBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKcGVyaW9kX2VuZBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASQAoHc3VtbWFyeRgGIAEoCzIvLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLlJlcG9ydFN1bW1hcnkSQAoHbWV0cmljcxgHIAEoCzIvLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLlJlcG9ydE1ldHJpY3MSPQoGYWxlcnRzGAggAygLMi0udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuUmVwb3J0QWxlcnQSFwoPcmVjb21tZW5kYXRpb25zGAkgAygJIo4BCg1SZXBvcnRTdW1tYXJ5EhQKDHRvdGFsX2FsZXJ0cxgBIAEoBRIVCg1hdmdfY3B1X3VzYWdlGAIgASgBEhgKEGF2Z19tZW1vcnlfdXNhZ2UYAyABKAESGwoTbWF4X3RjcF9jb25uZWN0aW9ucxgEIAEoBRIZChF1cHRpbWVfcGVyY2VudGFnZRgFIAEoASJjCg1SZXBvcnRNZXRyaWNzEhEKCWNwdV90cmVuZBgBIAMoARIUCgxtZW1vcnlfdHJlbmQYAiADKAESFQoNbmV0d29ya190cmVuZBgDIAMoARISCgp0aW1lc3RhbXBzGAQgAygJIoMBCgtSZXBvcnRBbGVydBItCgl0aW1lc3RhbXAYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCHNldmVyaXR5GAIgASgJEhAKCGNhdGVnb3J5GAMgASgJEg8KB21lc3NhZ2UYBCABKAkSEAoIcmVzb2x2ZWQYBSABKAgi8gcKFEVuaGFuY2VkU3lzdGVtUmVwb3J0EhEKCXJlcG9ydF9pZBgBIAEoCRITCgtyZXBvcnRfdHlwZRgCIAEoCRIwCgxnZW5lcmF0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEkUKCnRpbWVfcmFuZ2UYBCABKAsyMS52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5SZXBvcnRUaW1lUmFuZ2USFwoPYWN0dWFsX2R1cmF0aW9uGAUgASgJEhoKEmRhdGVfcmFuZ2VfZGlzcGxheRgGIAEoCRJVChFleGVjdXRpdmVfc3VtbWFyeRgHIAEoCzI6LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLkVuaGFuY2VkRXhlY3V0aXZlU3VtbWFyeRJKCgtwZXJmb3JtYW5jZRgIIAEoCzI1LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLlBlcmZvcm1hbmNlQW5hbHlzaXMSNwoGdHJlbmRzGAkgAygLMicudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuVHJlbmQSFwoPcmVjb21tZW5kYXRpb25zGAogAygJEhIKCmhpZ2hsaWdodHMYCyADKAkSFQoNbWV0cmljc19jb3VudBgMIAEoBRIUCgxhbGVydHNfY291bnQYDSABKAUSHAoUaW52ZXN0aWdhdGlvbnNfY291bnQYDiABKAUSTgoPb3duZXJfcmVzb3VyY2VzGA8gASgLMjUudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuT3duZXJSZXNvdXJjZVJlcG9ydBJLCgxjdXJyZW50X3ZyYW0YECABKAsyNS52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5DdXJyZW50VlJBTVNuYXBzaG90EkwKDmhvc3RfcmVzb3VyY2VzGBEgASgLMjQudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuSG9zdFJlc291cmNlV2luZG93Ek8KD3NpZ25hbF9jb3ZlcmFnZRgSIAMoCzI2LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLlJlcG9ydFNpZ25hbENvdmVyYWdlEkUKBmFsZXJ0cxgTIAMoCzI1LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLlJlcG9ydEFsZXJ0RXZpZGVuY2USGwoTYWN0aXZlX2FsZXJ0c19jb3VudBgUIAEoBRIQCgh3YXJuaW5ncxgVIAMoCSLaAwoUUmVwb3J0U2lnbmFsQ292ZXJhZ2USDgoGc2lnbmFsGAEgASgJEg0KBXVuaXRzGAIgASgJEhUKDXRvdGFsX3NhbXBsZXMYAyABKAUSGAoQbWVhc3VyZWRfc2FtcGxlcxgEIAEoBRIbChN1bmF2YWlsYWJsZV9zYW1wbGVzGAUgASgFEiAKGGludmFsaWRfbWVhc3VyZWRfc2FtcGxlcxgGIAEoBRJdCgxzdGF0ZV9jb3VudHMYByADKAsyRy52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5SZXBvcnRTaWduYWxDb3ZlcmFnZS5TdGF0ZUNvdW50c0VudHJ5Eg8KB3NvdXJjZXMYCCADKAkSNQoRZmlyc3Rfb2JzZXJ2ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjQKEGxhc3Rfb2JzZXJ2ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiIKGnRpbWVzdGFtcF9mYWxsYmFja19zYW1wbGVzGAsgASgFGjIKEFN0YXRlQ291bnRzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgFOgI4ASKqAwoTUmVwb3J0QWxlcnRFdmlkZW5jZRIKCgJpZBgBIAEoCRIMCgR0eXBlGAIgASgJEhAKCHNldmVyaXR5GAMgASgJEg8KB21lc3NhZ2UYBCABKAkSEwoLbWV0cmljX25hbWUYBSABKAkSFAoMbWV0cmljX3ZhbHVlGAYgASgBEi0KCXRpbWVzdGFtcBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIYWNrZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC3Jlc29sdmVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIaChJvYnNlcnZhdGlvbl9zb3VyY2UYCiABKAkSGQoRb2JzZXJ2YXRpb25fdW5pdHMYCyABKAkSHAoUb2JzZXJ2YXRpb25fY3ljbGVfaWQYDCABKAkSMgoOb2JzZXJ2YXRpb25fYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDGRldGFpbHNfanNvbhgOIAEoCSKiCAoTT3duZXJSZXNvdXJjZVJlcG9ydBIwCgx3aW5kb3dfc3RhcnQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCndpbmRvd19lbmQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKCGNvbXBsZXRlGAMgASgISACIAQESIQoUYXR0cmlidXRpb25fY29tcGxldGUYBCABKAhIAYgBARIfChdyZXR1cm5lZF9wcm9jZXNzX2dyb3VwcxgFIAEoBRJGCgZvd25lcnMYBiADKAsyNi52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5Pd25lclJlc291cmNlU3VtbWFyeRI5ChVzYW1wbGVfY292ZXJhZ2Vfc3RhcnQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjcKE3NhbXBsZV9jb3ZlcmFnZV9lbmQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiMKFnN3YXBfY292ZXJhZ2VfY29tcGxldGUYCSABKAhIAogBARIiChVzd2FwX21lYXN1cmVkX3NhbXBsZXMYCiABKANIA4gBARIhChRzd2FwX3Vua25vd25fc2FtcGxlcxgLIAEoA0gEiAEBEjcKE3N3YXBfY292ZXJhZ2Vfc3RhcnQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjUKEXN3YXBfY292ZXJhZ2VfZW5kGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBJJCghyYW5raW5ncxgOIAEoCzI3LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLk93bmVyUmVzb3VyY2VSYW5raW5ncxJYChd1bmtub3duX293bmVyX2JyZWFrZG93bhgPIAEoCzI3LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLlVuYXR0cmlidXRlZEJyZWFrZG93bhITCgtvd25lcl9jb3VudBgQIAEoBRIdChBvd25lcnNfdHJ1bmNhdGVkGBEgASgISAWIAQESFgoOaW52ZW50b3J5X2hpbnQYEiABKAkSGAoQc2VsZWN0aW9uX21ldGhvZBgTIAEoCRIiChpyYW5raW5nX2F0dHJpYnV0aW9uX3BvbGljeRgUIAEoCUILCglfY29tcGxldGVCFwoVX2F0dHJpYnV0aW9uX2NvbXBsZXRlQhkKF19zd2FwX2NvdmVyYWdlX2NvbXBsZXRlQhgKFl9zd2FwX21lYXN1cmVkX3NhbXBsZXNCFwoVX3N3YXBfdW5rbm93bl9zYW1wbGVzQhMKEV9vd25lcnNfdHJ1bmNhdGVkIrcDChVPd25lclJlc291cmNlUmFua2luZ3MSSgoKY29yZV9ob3VycxgBIAMoCzI2LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLk93bmVyUmVzb3VyY2VTdW1tYXJ5EkcKB3Jzc19naWIYAiADKAsyNi52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5Pd25lclJlc291cmNlU3VtbWFyeRJICghzd2FwX2dpYhgDIAMoCzI2LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLk93bmVyUmVzb3VyY2VTdW1tYXJ5EiEKGWNvcmVfaG91cnNfcHJvY2Vzc19ncm91cHMYBCABKAUSGgoScnNzX3Byb2Nlc3NfZ3JvdXBzGAUgASgFEhsKE3N3YXBfcHJvY2Vzc19ncm91cHMYBiABKAUSGQoRY29yZV9ob3Vyc19jYXBwZWQYByABKAgSEgoKcnNzX2NhcHBlZBgIIAEoCBITCgtzd2FwX2NhcHBlZBgJIAEoCBIfChdzZWxlY3RlZF9wcm9jZXNzX2dyb3VwcxgKIAEoBSKMBQoVVW5hdHRyaWJ1dGVkQnJlYWtkb3duEjEKDXJlY2VudF9jdXRvZmYYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKDXJlY2VudF9ncm91cHMYAiABKAVIAIgBARIbCg5yZWNlbnRfc2FtcGxlcxgDIAEoA0gBiAEBEh4KEXJlY2VudF9jb3JlX2hvdXJzGAQgASgBSAKIAQESJwoacmVjZW50X3Jzc19naWJfcHJvY2Vzc19zdW0YBSABKAFIA4gBARIoChtyZWNlbnRfc3dhcF9naWJfcHJvY2Vzc19zdW0YBiABKAFIBIgBARIZCgxvbGRlcl9ncm91cHMYByABKAVIBYgBARIaCg1vbGRlcl9zYW1wbGVzGAggASgDSAaIAQESHQoQb2xkZXJfY29yZV9ob3VycxgJIAEoAUgHiAEBEiYKGW9sZGVyX3Jzc19naWJfcHJvY2Vzc19zdW0YCiABKAFICIgBARInChpvbGRlcl9zd2FwX2dpYl9wcm9jZXNzX3N1bRgLIAEoAUgJiAEBQhAKDl9yZWNlbnRfZ3JvdXBzQhEKD19yZWNlbnRfc2FtcGxlc0IUChJfcmVjZW50X2NvcmVfaG91cnNCHQobX3JlY2VudF9yc3NfZ2liX3Byb2Nlc3Nfc3VtQh4KHF9yZWNlbnRfc3dhcF9naWJfcHJvY2Vzc19zdW1CDwoNX29sZGVyX2dyb3Vwc0IQCg5fb2xkZXJfc2FtcGxlc0ITChFfb2xkZXJfY29yZV9ob3Vyc0IcChpfb2xkZXJfcnNzX2dpYl9wcm9jZXNzX3N1bUIdChtfb2xkZXJfc3dhcF9naWJfcHJvY2Vzc19zdW0iuwQKFE93bmVyUmVzb3VyY2VTdW1tYXJ5Eg0KBW93bmVyGAEgASgJEhYKDnByb2Nlc3NfZ3JvdXBzGAIgASgFEg8KB3NhbXBsZXMYAyABKAMSFwoKY29yZV9ob3VycxgEIAEoAUgAiAEBEiUKGG1lYW5fcnNzX2dpYl9wcm9jZXNzX3N1bRgFIAEoAUgBiAEBEiYKGW1lYW5fc3dhcF9naWJfcHJvY2Vzc19zdW0YBiABKAFIAogBARIpChxwZWFrX3NpbmdsZV9wcm9jZXNzX3ZyYW1fZ2liGAcgASgBSAOIAQESIgoVc3dhcF9tZWFzdXJlZF9zYW1wbGVzGAggASgDSASIAQESIQoUc3dhcF91bmtub3duX3NhbXBsZXMYCSABKANIBYgBARIYChBjcHVfbWV0cmljX3N0YXRlGAogASgJEhgKEHJzc19tZXRyaWNfc3RhdGUYCyABKAkSGQoRc3dhcF9tZXRyaWNfc3RhdGUYDCABKAkSJAocaGlzdG9yaWNhbF92cmFtX21ldHJpY19zdGF0ZRgNIAEoCUINCgtfY29yZV9ob3Vyc0IbChlfbWVhbl9yc3NfZ2liX3Byb2Nlc3Nfc3VtQhwKGl9tZWFuX3N3YXBfZ2liX3Byb2Nlc3Nfc3VtQh8KHV9wZWFrX3NpbmdsZV9wcm9jZXNzX3ZyYW1fZ2liQhgKFl9zd2FwX21lYXN1cmVkX3NhbXBsZXNCFwoVX3N3YXBfdW5rbm93bl9zYW1wbGVzIsMIChJIb3N0UmVzb3VyY2VXaW5kb3cSDgoGc3RhdHVzGAEgASgJEjIKDmNvdmVyYWdlX3N0YXJ0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxjb3ZlcmFnZV9lbmQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDHNhbXBsZV9jb3VudBgEIAEoBRIlCh1jb21wYXRpYmxlX3dpdGhfcmVwb3J0X3dpbmRvdxgFIAEoCBIVCg1tZW1vcnlfc3RhdHVzGAYgASgJEiAKE3RvdGFsX3JhbV9zdGFydF9naWIYByABKAFIAIgBARIeChF0b3RhbF9yYW1fZW5kX2dpYhgIIAEoAUgBiAEBEiQKF2F2YWlsYWJsZV9yYW1fc3RhcnRfZ2liGAkgASgBSAKIAQESIgoVYXZhaWxhYmxlX3JhbV9lbmRfZ2liGAogASgBSAOIAQESIgoVYXZhaWxhYmxlX3JhbV9taW5fZ2liGAsgASgBSASIAQESIgoVYXZhaWxhYmxlX3JhbV9tYXhfZ2liGAwgASgBSAWIAQESJQoYYXZhaWxhYmxlX3JhbV9jaGFuZ2VfZ2liGA0gASgBSAaIAQESEwoLc3dhcF9zdGF0dXMYDiABKAkSIQoUc3dhcF90b3RhbF9zdGFydF9naWIYDyABKAFIB4gBARIfChJzd2FwX3RvdGFsX2VuZF9naWIYECABKAFICIgBARIgChNzd2FwX3VzZWRfc3RhcnRfZ2liGBEgASgBSAmIAQESHgoRc3dhcF91c2VkX2VuZF9naWIYEiABKAFICogBARIeChFzd2FwX3VzZWRfbWluX2dpYhgTIAEoAUgLiAEBEh4KEXN3YXBfdXNlZF9tYXhfZ2liGBQgASgBSAyIAQESIQoUc3dhcF91c2VkX2NoYW5nZV9naWIYFSABKAFIDYgBARISCgpzd2FwX3RyZW5kGBYgASgJQhYKFF90b3RhbF9yYW1fc3RhcnRfZ2liQhQKEl90b3RhbF9yYW1fZW5kX2dpYkIaChhfYXZhaWxhYmxlX3JhbV9zdGFydF9naWJCGAoWX2F2YWlsYWJsZV9yYW1fZW5kX2dpYkIYChZfYXZhaWxhYmxlX3JhbV9taW5fZ2liQhgKFl9hdmFpbGFibGVfcmFtX21heF9naWJCGwoZX2F2YWlsYWJsZV9yYW1fY2hhbmdlX2dpYkIXChVfc3dhcF90b3RhbF9zdGFydF9naWJCFQoTX3N3YXBfdG90YWxfZW5kX2dpYkIWChRfc3dhcF91c2VkX3N0YXJ0X2dpYkIUChJfc3dhcF91c2VkX2VuZF9naWJCFAoSX3N3YXBfdXNlZF9taW5fZ2liQhQKEl9zd2FwX3VzZWRfbWF4X2dpYkIXChVfc3dhcF91c2VkX2NoYW5nZV9naWIibwoPUmVwb3J0VGltZVJhbmdlEi4KCnN0YXJ0X3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZF90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJ8ChhFbmhhbmNlZEV4ZWN1dGl2ZVN1bW1hcnkSFgoOb3ZlcmFsbF9oZWFsdGgYASABKAkSFAoMa2V5X2ZpbmRpbmdzGAIgAygJEhgKEHRpbWVfZGVzY3JpcHRpb24YAyABKAkSGAoQbWV0cmljc19hbmFseXplZBgEIAEoBSKlAgoTQ3VycmVudFZSQU1TbmFwc2hvdBIOCgZzdGF0dXMYASABKAkSLwoLb2JzZXJ2ZWRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhkKEXNlbnNpbmdfYXZhaWxhYmxlGAMgASgIEhAKCHdhcm5pbmdzGAQgAygJEkQKB2RldmljZXMYBSADKAsyMy52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5DdXJyZW50VlJBTURldmljZRJCCgZjbGFpbXMYBiADKAsyMi52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5DdXJyZW50VlJBTUNsYWltEhYKDmludGVycHJldGF0aW9uGAcgASgJIoQBChFDdXJyZW50VlJBTURldmljZRINCgVpbmRleBgBIAEoBRIMCgRuYW1lGAIgASgJEhMKC3RvdGFsX2J5dGVzGAMgASgDEhIKCnVzZWRfYnl0ZXMYBCABKAMSEgoKZnJlZV9ieXRlcxgFIAEoAxIVCg1jbGFpbWVkX2J5dGVzGAYgASgDIqIBChBDdXJyZW50VlJBTUNsYWltEhIKCm93bmVyX2tpbmQYASABKAkSEAoIb3duZXJfaWQYAiABKAkSFAoMYW1vdW50X2J5dGVzGAMgASgDEhEKCWdwdV9pbmRleBgEIAEoBRIXCg9ncHVfaW5kZXhfa25vd24YBSABKAgSDgoGc3RhdHVzGAYgASgJEhYKDmFjdGl2aXR5X3N0YXRlGAcgASgJIqQBChNQZXJmb3JtYW5jZUFuYWx5c2lzEjoKA2NwdRgBIAEoCzItLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLk1ldHJpY1N0YXRzEj0KBm1lbW9yeRgCIAEoCzItLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLk1ldHJpY1N0YXRzEhIKCnRpbWVfcmFuZ2UYAyABKAki9QEKC01ldHJpY1N0YXRzEg4KBnN0YXR1cxgIIAEoCRIPCgdzYW1wbGVzGAkgASgFEhgKEGV4cGVjdGVkX3NhbXBsZXMYCiABKAUSDwoHYXZlcmFnZRgBIAEoARILCgNtaW4YAiABKAESCwoDbWF4GAMgASgBEg8KB3N0ZF9kZXYYBCABKAESEgoKcGVha192YWx1ZRgFIAEoARItCglwZWFrX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCG1pbl90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJQCgVUcmVuZBIMCgRuYW1lGAEgASgJEhEKCWRpcmVjdGlvbhgCIAEoCRIOCgZjaGFuZ2UYAyABKAESFgoOY2hhbmdlX3BlcmNlbnQYBCABKAEiJQoVR2VuZXJhdGVSZXBvcnRSZXF1ZXN0EgwKBHR5cGUYASABKAkiYAoWR2VuZXJhdGVSZXBvcnRSZXNwb25zZRJGCgZyZXBvcnQYASABKAsyNi52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5FbmhhbmNlZFN5c3RlbVJlcG9ydCIUChJMaXN0UmVwb3J0c1JlcXVlc3QibQoTTGlzdFJlcG9ydHNSZXNwb25zZRJHCgdyZXBvcnRzGAEgAygLMjYudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuRW5oYW5jZWRTeXN0ZW1SZXBvcnQSDQoFY291bnQYAiABKAUiHgoQR2V0UmVwb3J0UmVxdWVzdBIKCgJpZBgBIAEoCSJbChFHZXRSZXBvcnRSZXNwb25zZRJGCgZyZXBvcnQYASABKAsyNi52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5FbmhhbmNlZFN5c3RlbVJlcG9ydDLmAwoOUmVwb3J0c1NlcnZpY2USqAEKDkdlbmVyYXRlUmVwb3J0EjcudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuR2VuZXJhdGVSZXBvcnRSZXF1ZXN0GjgudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuR2VuZXJhdGVSZXBvcnRSZXNwb25zZSIjgtPkkwIdOgEqIhgvYXBpL3YxL3JlcG9ydHMvZ2VuZXJhdGUSkwEKC0xpc3RSZXBvcnRzEjQudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuTGlzdFJlcG9ydHNSZXF1ZXN0GjUudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuTGlzdFJlcG9ydHNSZXNwb25zZSIXgtPkkwIREg8vYXBpL3YxL3JlcG9ydHMSkgEKCUdldFJlcG9ydBIyLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLkdldFJlcG9ydFJlcXVlc3QaMy52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5HZXRSZXBvcnRSZXNwb25zZSIcgtPkkwIWEhQvYXBpL3YxL3JlcG9ydHMve2lkfUJSWlBnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3N5c3RlbS1tb25pdG9yL3YxL3JlcG9ydHM7cmVwb3J0c2IGcHJvdG8z", [file_google_api_annotations, file_google_protobuf_timestamp]);
 
 /**
  * SystemReport represents a periodic system analysis report.
@@ -357,6 +357,34 @@ export type EnhancedSystemReport = Message<"vrooli.system_monitor.v1.reports.Enh
    * @generated from field: vrooli.system_monitor.v1.reports.HostResourceWindow host_resources = 17;
    */
   hostResources?: HostResourceWindow | undefined;
+
+  /**
+   * Per-signal availability and source coverage across the report window.
+   *
+   * @generated from field: repeated vrooli.system_monitor.v1.reports.ReportSignalCoverage signal_coverage = 18;
+   */
+  signalCoverage: ReportSignalCoverage[];
+
+  /**
+   * Alert lifecycle and metric observation witnesses within the report window.
+   *
+   * @generated from field: repeated vrooli.system_monitor.v1.reports.ReportAlertEvidence alerts = 19;
+   */
+  alerts: ReportAlertEvidence[];
+
+  /**
+   * Number of alert conditions that remain active at report generation time.
+   *
+   * @generated from field: int32 active_alerts_count = 20;
+   */
+  activeAlertsCount: number;
+
+  /**
+   * Known data coverage and interpretation limitations for this report.
+   *
+   * @generated from field: repeated string warnings = 21;
+   */
+  warnings: string[];
 };
 
 /**
@@ -365,6 +393,157 @@ export type EnhancedSystemReport = Message<"vrooli.system_monitor.v1.reports.Enh
  */
 export const EnhancedSystemReportSchema: GenMessage<EnhancedSystemReport> = /*@__PURE__*/
   messageDesc(file_system_monitor_v1_reports_reports, 4);
+
+/**
+ * @generated from message vrooli.system_monitor.v1.reports.ReportSignalCoverage
+ */
+export type ReportSignalCoverage = Message<"vrooli.system_monitor.v1.reports.ReportSignalCoverage"> & {
+  /**
+   * @generated from field: string signal = 1;
+   */
+  signal: string;
+
+  /**
+   * @generated from field: string units = 2;
+   */
+  units: string;
+
+  /**
+   * @generated from field: int32 total_samples = 3;
+   */
+  totalSamples: number;
+
+  /**
+   * @generated from field: int32 measured_samples = 4;
+   */
+  measuredSamples: number;
+
+  /**
+   * @generated from field: int32 unavailable_samples = 5;
+   */
+  unavailableSamples: number;
+
+  /**
+   * @generated from field: int32 invalid_measured_samples = 6;
+   */
+  invalidMeasuredSamples: number;
+
+  /**
+   * @generated from field: map<string, int32> state_counts = 7;
+   */
+  stateCounts: { [key: string]: number };
+
+  /**
+   * @generated from field: repeated string sources = 8;
+   */
+  sources: string[];
+
+  /**
+   * @generated from field: google.protobuf.Timestamp first_observed_at = 9;
+   */
+  firstObservedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp last_observed_at = 10;
+   */
+  lastObservedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: int32 timestamp_fallback_samples = 11;
+   */
+  timestampFallbackSamples: number;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.reports.ReportSignalCoverage.
+ * Use `create(ReportSignalCoverageSchema)` to create a new message.
+ */
+export const ReportSignalCoverageSchema: GenMessage<ReportSignalCoverage> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_reports_reports, 5);
+
+/**
+ * @generated from message vrooli.system_monitor.v1.reports.ReportAlertEvidence
+ */
+export type ReportAlertEvidence = Message<"vrooli.system_monitor.v1.reports.ReportAlertEvidence"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string type = 2;
+   */
+  type: string;
+
+  /**
+   * @generated from field: string severity = 3;
+   */
+  severity: string;
+
+  /**
+   * @generated from field: string message = 4;
+   */
+  message: string;
+
+  /**
+   * @generated from field: string metric_name = 5;
+   */
+  metricName: string;
+
+  /**
+   * @generated from field: double metric_value = 6;
+   */
+  metricValue: number;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp timestamp = 7;
+   */
+  timestamp?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp acked_at = 8;
+   */
+  ackedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp resolved_at = 9;
+   */
+  resolvedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string observation_source = 10;
+   */
+  observationSource: string;
+
+  /**
+   * @generated from field: string observation_units = 11;
+   */
+  observationUnits: string;
+
+  /**
+   * @generated from field: string observation_cycle_id = 12;
+   */
+  observationCycleId: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp observation_at = 13;
+   */
+  observationAt?: Timestamp | undefined;
+
+  /**
+   * Original alert details, encoded as JSON to preserve native signal witnesses.
+   *
+   * @generated from field: string details_json = 14;
+   */
+  detailsJson: string;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.reports.ReportAlertEvidence.
+ * Use `create(ReportAlertEvidenceSchema)` to create a new message.
+ */
+export const ReportAlertEvidenceSchema: GenMessage<ReportAlertEvidence> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_reports_reports, 6);
 
 /**
  * OwnerResourceReport is bounded process telemetry summarized by stable owner.
@@ -497,7 +676,7 @@ export type OwnerResourceReport = Message<"vrooli.system_monitor.v1.reports.Owne
  * Use `create(OwnerResourceReportSchema)` to create a new message.
  */
 export const OwnerResourceReportSchema: GenMessage<OwnerResourceReport> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 5);
+  messageDesc(file_system_monitor_v1_reports_reports, 7);
 
 /**
  * @generated from message vrooli.system_monitor.v1.reports.OwnerResourceRankings
@@ -563,7 +742,7 @@ export type OwnerResourceRankings = Message<"vrooli.system_monitor.v1.reports.Ow
  * Use `create(OwnerResourceRankingsSchema)` to create a new message.
  */
 export const OwnerResourceRankingsSchema: GenMessage<OwnerResourceRankings> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 6);
+  messageDesc(file_system_monitor_v1_reports_reports, 8);
 
 /**
  * @generated from message vrooli.system_monitor.v1.reports.UnattributedBreakdown
@@ -630,7 +809,7 @@ export type UnattributedBreakdown = Message<"vrooli.system_monitor.v1.reports.Un
  * Use `create(UnattributedBreakdownSchema)` to create a new message.
  */
 export const UnattributedBreakdownSchema: GenMessage<UnattributedBreakdown> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 7);
+  messageDesc(file_system_monitor_v1_reports_reports, 9);
 
 /**
  * OwnerResourceSummary is a process-group aggregate. Memory values are sums of
@@ -710,7 +889,7 @@ export type OwnerResourceSummary = Message<"vrooli.system_monitor.v1.reports.Own
  * Use `create(OwnerResourceSummarySchema)` to create a new message.
  */
 export const OwnerResourceSummarySchema: GenMessage<OwnerResourceSummary> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 8);
+  messageDesc(file_system_monitor_v1_reports_reports, 10);
 
 /**
  * HostResourceWindow reports observed whole-host memory over its actual sample
@@ -836,7 +1015,7 @@ export type HostResourceWindow = Message<"vrooli.system_monitor.v1.reports.HostR
  * Use `create(HostResourceWindowSchema)` to create a new message.
  */
 export const HostResourceWindowSchema: GenMessage<HostResourceWindow> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 9);
+  messageDesc(file_system_monitor_v1_reports_reports, 11);
 
 /**
  * ReportTimeRange defines start and end for a report period.
@@ -864,7 +1043,7 @@ export type ReportTimeRange = Message<"vrooli.system_monitor.v1.reports.ReportTi
  * Use `create(ReportTimeRangeSchema)` to create a new message.
  */
 export const ReportTimeRangeSchema: GenMessage<ReportTimeRange> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 10);
+  messageDesc(file_system_monitor_v1_reports_reports, 12);
 
 /**
  * EnhancedExecutiveSummary provides a high-level overview.
@@ -906,7 +1085,7 @@ export type EnhancedExecutiveSummary = Message<"vrooli.system_monitor.v1.reports
  * Use `create(EnhancedExecutiveSummarySchema)` to create a new message.
  */
 export const EnhancedExecutiveSummarySchema: GenMessage<EnhancedExecutiveSummary> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 11);
+  messageDesc(file_system_monitor_v1_reports_reports, 13);
 
 /**
  * CurrentVRAMSnapshot keeps measured device use separate from claim reservations.
@@ -955,7 +1134,7 @@ export type CurrentVRAMSnapshot = Message<"vrooli.system_monitor.v1.reports.Curr
  * Use `create(CurrentVRAMSnapshotSchema)` to create a new message.
  */
 export const CurrentVRAMSnapshotSchema: GenMessage<CurrentVRAMSnapshot> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 12);
+  messageDesc(file_system_monitor_v1_reports_reports, 14);
 
 /**
  * @generated from message vrooli.system_monitor.v1.reports.CurrentVRAMDevice
@@ -997,7 +1176,7 @@ export type CurrentVRAMDevice = Message<"vrooli.system_monitor.v1.reports.Curren
  * Use `create(CurrentVRAMDeviceSchema)` to create a new message.
  */
 export const CurrentVRAMDeviceSchema: GenMessage<CurrentVRAMDevice> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 13);
+  messageDesc(file_system_monitor_v1_reports_reports, 15);
 
 /**
  * @generated from message vrooli.system_monitor.v1.reports.CurrentVRAMClaim
@@ -1044,7 +1223,7 @@ export type CurrentVRAMClaim = Message<"vrooli.system_monitor.v1.reports.Current
  * Use `create(CurrentVRAMClaimSchema)` to create a new message.
  */
 export const CurrentVRAMClaimSchema: GenMessage<CurrentVRAMClaim> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 14);
+  messageDesc(file_system_monitor_v1_reports_reports, 16);
 
 /**
  * PerformanceAnalysis contains statistical analysis of performance metrics.
@@ -1079,7 +1258,7 @@ export type PerformanceAnalysis = Message<"vrooli.system_monitor.v1.reports.Perf
  * Use `create(PerformanceAnalysisSchema)` to create a new message.
  */
 export const PerformanceAnalysisSchema: GenMessage<PerformanceAnalysis> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 15);
+  messageDesc(file_system_monitor_v1_reports_reports, 17);
 
 /**
  * MetricStats contains statistical values for a metric.
@@ -1087,6 +1266,28 @@ export const PerformanceAnalysisSchema: GenMessage<PerformanceAnalysis> = /*@__P
  * @generated from message vrooli.system_monitor.v1.reports.MetricStats
  */
 export type MetricStats = Message<"vrooli.system_monitor.v1.reports.MetricStats"> & {
+  /**
+   * measured, partial, or unavailable; zero-valued statistics are not
+   * evidence of a measured zero when status is unavailable.
+   *
+   * @generated from field: string status = 8;
+   */
+  status: string;
+
+  /**
+   * Valid measured observations included in these statistics.
+   *
+   * @generated from field: int32 samples = 9;
+   */
+  samples: number;
+
+  /**
+   * Total observations available in the report window.
+   *
+   * @generated from field: int32 expected_samples = 10;
+   */
+  expectedSamples: number;
+
   /**
    * Average value.
    *
@@ -1142,7 +1343,7 @@ export type MetricStats = Message<"vrooli.system_monitor.v1.reports.MetricStats"
  * Use `create(MetricStatsSchema)` to create a new message.
  */
 export const MetricStatsSchema: GenMessage<MetricStats> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 16);
+  messageDesc(file_system_monitor_v1_reports_reports, 18);
 
 /**
  * Trend represents a directional trend in a metric.
@@ -1184,7 +1385,7 @@ export type Trend = Message<"vrooli.system_monitor.v1.reports.Trend"> & {
  * Use `create(TrendSchema)` to create a new message.
  */
 export const TrendSchema: GenMessage<Trend> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 17);
+  messageDesc(file_system_monitor_v1_reports_reports, 19);
 
 /**
  * GenerateReportRequest specifies the type of report to generate.
@@ -1205,7 +1406,7 @@ export type GenerateReportRequest = Message<"vrooli.system_monitor.v1.reports.Ge
  * Use `create(GenerateReportRequestSchema)` to create a new message.
  */
 export const GenerateReportRequestSchema: GenMessage<GenerateReportRequest> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 18);
+  messageDesc(file_system_monitor_v1_reports_reports, 20);
 
 /**
  * GenerateReportResponse returns the generated report.
@@ -1226,7 +1427,7 @@ export type GenerateReportResponse = Message<"vrooli.system_monitor.v1.reports.G
  * Use `create(GenerateReportResponseSchema)` to create a new message.
  */
 export const GenerateReportResponseSchema: GenMessage<GenerateReportResponse> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 19);
+  messageDesc(file_system_monitor_v1_reports_reports, 21);
 
 /**
  * ListReportsRequest is empty - no parameters needed.
@@ -1241,7 +1442,7 @@ export type ListReportsRequest = Message<"vrooli.system_monitor.v1.reports.ListR
  * Use `create(ListReportsRequestSchema)` to create a new message.
  */
 export const ListReportsRequestSchema: GenMessage<ListReportsRequest> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 20);
+  messageDesc(file_system_monitor_v1_reports_reports, 22);
 
 /**
  * ListReportsResponse returns available reports.
@@ -1269,7 +1470,7 @@ export type ListReportsResponse = Message<"vrooli.system_monitor.v1.reports.List
  * Use `create(ListReportsResponseSchema)` to create a new message.
  */
 export const ListReportsResponseSchema: GenMessage<ListReportsResponse> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 21);
+  messageDesc(file_system_monitor_v1_reports_reports, 23);
 
 /**
  * GetReportRequest retrieves a specific report.
@@ -1290,7 +1491,7 @@ export type GetReportRequest = Message<"vrooli.system_monitor.v1.reports.GetRepo
  * Use `create(GetReportRequestSchema)` to create a new message.
  */
 export const GetReportRequestSchema: GenMessage<GetReportRequest> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 22);
+  messageDesc(file_system_monitor_v1_reports_reports, 24);
 
 /**
  * GetReportResponse returns a single report.
@@ -1311,7 +1512,7 @@ export type GetReportResponse = Message<"vrooli.system_monitor.v1.reports.GetRep
  * Use `create(GetReportResponseSchema)` to create a new message.
  */
 export const GetReportResponseSchema: GenMessage<GetReportResponse> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 23);
+  messageDesc(file_system_monitor_v1_reports_reports, 25);
 
 /**
  * ReportsService provides the reports RPC surface.

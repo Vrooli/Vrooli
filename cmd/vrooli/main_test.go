@@ -14,7 +14,110 @@ import (
 	"github.com/vrooli/cli-core/cliutil"
 	"github.com/vrooli/cli-core/guardmodes"
 	"github.com/vrooli/vrooli/internal/agentscope"
+	"github.com/vrooli/vrooli/internal/clifreshness"
 )
+
+func TestBlockedRefreshStopsBeforeCommandDispatch(t *testing.T) {
+	for _, result := range []clifreshness.RefreshResult{
+		{Disposition: clifreshness.RefreshBlocked, ExitCode: clifreshness.BlockedMutationExitCode, Failure: clifreshness.FailureBuildFailed},
+		{Disposition: clifreshness.RefreshReexecuted, ExitCode: 7},
+		{Disposition: clifreshness.RefreshRetryRequired, ExitCode: clifreshness.BlockedMutationExitCode, Failure: clifreshness.FailureRootBundleRecoveredRetry},
+		{Disposition: ""},
+		{Disposition: clifreshness.RefreshDisposition("future-unknown")},
+	} {
+		dispatched := false
+		if shouldDispatchAfterRefresh(result) {
+			dispatched = true
+		}
+		if dispatched {
+			t.Fatalf("refresh result %+v continued into command dispatch", result)
+		}
+	}
+	if !shouldDispatchAfterRefresh(clifreshness.RefreshResult{Disposition: clifreshness.RefreshContinue}) {
+		t.Fatal("a continue refresh result unexpectedly stopped normal dispatch")
+	}
+}
+
+func TestStartupCommandRetriesOnceAfterRootBundleRecovery(t *testing.T) {
+	result := clifreshness.RefreshResult{
+		Disposition: clifreshness.RefreshRetryRequired,
+		ExitCode:    clifreshness.BlockedMutationExitCode,
+		Failure:     clifreshness.FailureRootBundleRecoveredRetry,
+	}
+	args := []string{"scenario", "restart", "demo"}
+	var stdout, stderr bytes.Buffer
+	handled, code, got := runGuardModeCommandAfterRefresh(args, &stdout, &stderr, func() clifreshness.RefreshResult { return result })
+	if handled || code != result.ExitCode || got != result || shouldDispatchAfterRefresh(got) {
+		t.Fatalf("normal startup advanced after restoring a prior root bundle: handled=%t code=%d result=%+v", handled, code, got)
+	}
+
+	// Once recovery clears the durable fence, the same startup dispatch path can
+	// proceed toward the user's retried mutation normally.
+	handled, code, got = runGuardModeCommandAfterRefresh(args, &stdout, &stderr, func() clifreshness.RefreshResult {
+		return clifreshness.RefreshResult{Disposition: clifreshness.RefreshContinue}
+	})
+	if handled || code != 0 || got.Disposition != clifreshness.RefreshContinue || !shouldDispatchAfterRefresh(got) {
+		t.Fatalf("retry after root bundle recovery did not reach command dispatch: handled=%t code=%d result=%+v", handled, code, got)
+	}
+}
+
+func TestEarlyMutationDispatchRequiresFreshness(t *testing.T) {
+	for _, result := range []clifreshness.RefreshResult{
+		{Disposition: clifreshness.RefreshBlocked, ExitCode: clifreshness.BlockedMutationExitCode, Failure: clifreshness.FailureBuildFailed},
+		{Disposition: clifreshness.RefreshReexecuted, ExitCode: 0},
+	} {
+		dispatched := false
+		handled, code, got := runCommandAfterRefresh(func() clifreshness.RefreshResult { return result }, func() (bool, int) {
+			dispatched = true
+			return true, 0
+		})
+		if dispatched || handled || code != result.ExitCode || got != result {
+			t.Fatalf("early mutation dispatched after freshness result %+v: handled=%t code=%d", result, handled, code)
+		}
+	}
+	dispatched := false
+	handled, code, result := runCommandAfterRefresh(func() clifreshness.RefreshResult {
+		return clifreshness.RefreshResult{Disposition: clifreshness.RefreshContinue}
+	}, func() (bool, int) {
+		dispatched = true
+		return true, 7
+	})
+	if !dispatched || !handled || code != 7 || result.Disposition != clifreshness.RefreshContinue {
+		t.Fatalf("fresh early mutation did not dispatch: handled=%t code=%d result=%+v", handled, code, result)
+	}
+}
+
+func TestGuardModeMutationRunsOnlyAfterFreshnessGate(t *testing.T) {
+	dir := t.TempDir()
+	args := []string{"guard-mode", "enable", "--snapshot-dir", dir, "--check", "scenario-dependency-analyzer:dependency-addition", "--expires-at", time.Now().UTC().Add(time.Hour).Format(time.RFC3339), "--reason", "reviewed structural decision"}
+	var stdout, stderr strings.Builder
+	refreshCalls := 0
+	handled, code, result := runGuardModeCommandAfterRefresh(args, &stdout, &stderr, func() clifreshness.RefreshResult {
+		refreshCalls++
+		return clifreshness.RefreshResult{Disposition: clifreshness.RefreshBlocked, ExitCode: clifreshness.BlockedMutationExitCode, Failure: clifreshness.FailureBuildFailed}
+	})
+	if refreshCalls != 1 || handled || code != clifreshness.BlockedMutationExitCode || result.Disposition != clifreshness.RefreshBlocked {
+		t.Fatalf("stale guard mutation dispatch handled=%t code=%d result=%+v refresh calls=%d", handled, code, result, refreshCalls)
+	}
+	store := guardmodes.NewStore(dir)
+	if active, err := store.Active(time.Now().UTC()); err != nil || len(active) != 0 {
+		t.Fatalf("stale guard mutation changed active modes: %+v, err=%v", active, err)
+	}
+	if entries, err := store.Audit(); err != nil || len(entries) != 0 {
+		t.Fatalf("stale guard mutation created audit entries: %+v, err=%v", entries, err)
+	}
+
+	// A freshness failure represented as Continue is reserved for the explicit
+	// read-only allowlist, so guard-mode inspection remains available.
+	stdout.Reset()
+	stderr.Reset()
+	handled, code, result = runGuardModeCommandAfterRefresh([]string{"guard-mode", "list", "--snapshot-dir", dir}, &stdout, &stderr, func() clifreshness.RefreshResult {
+		return clifreshness.RefreshResult{Disposition: clifreshness.RefreshContinue, Failure: clifreshness.FailureBuildFailed}
+	})
+	if !handled || code != 0 || result.Failure != clifreshness.FailureBuildFailed {
+		t.Fatalf("stale guard read handled=%t code=%d result=%+v stderr=%q", handled, code, result, stderr.String())
+	}
+}
 
 func TestGuardModeRootCommandAllowsOperatorAndAuditsMutation(t *testing.T) {
 	previousEvidence, previousActor := guardModeCallerEvidence, guardModeCallerActor

@@ -12,7 +12,7 @@ import (
 )
 
 // ApplyExecutor is the injectable seam over running an adopter's degrade verb
-// (§8.8). Production shells the owner's resource CLI; unit tests provide a fake
+// Production shells the owner's resource CLI; unit tests provide a fake
 // so the actuator never execs/dockers in a test run. owner is the claim owner id
 // (e.g. "whisper"); the verb and argv come from the claim's DegradeProfile.Apply, which
 // every resource declares identically as `capacity degrade --to {label}`, with
@@ -66,7 +66,7 @@ func AdmitReclaim(ctx context.Context, store ClaimRepository, priority int, verd
 	return verdict
 }
 
-// Actuate executes an escalation plan in enforce mode (§8.8). PlanEscalation
+// Actuate executes an escalation plan in enforce mode. PlanEscalation
 // stays a pure planner; Actuate is the orchestration layer it always lacked. For
 // each action:
 //
@@ -76,11 +76,8 @@ func AdmitReclaim(ctx context.Context, store ClaimRepository, priority int, verd
 //     unchanged and surface a warn (never strand a resource off-GPU). An
 //     already-at-target claim is a no-op (idempotent); a target degraded within
 //     policy.DegradeDebounce is skipped (anti-thrash).
-//   - preempt: only when policy.PreemptEnabled — records status=preempted (the
-//     last rung; degrade is always preferred). Auto-stop of the owner stays out
-//     of V1 default scope, so preempt records intent in the ledger.
-//   - warn: recorded as a skip (PlanEscalation emits this when a reclaim is
-//     possible but preempt is disabled).
+//   - warn: recorded as a skip (PlanEscalation emits this for an idle claim
+//     with no lower rung; nothing stops an owner).
 //
 // Actuate is best-effort per action: one failing actuation never aborts the
 // others, and the error surfaces in that outcome, not as a returned error. A
@@ -119,29 +116,6 @@ func Actuate(ctx context.Context, plan EscalationPlan, store ClaimRepository, ex
 				return result, err
 			}
 			_ = applied // upshift consumes capacity; it contributes no freed bytes
-		case ActionPreempt:
-			if !policy.PreemptEnabled {
-				outcome.Skipped = true
-				outcome.Reason = "preempt requested but policy.preempt_enabled is false"
-				break
-			}
-			claim, getErr := store.GetClaim(ctx, action.ClaimID)
-			if getErr != nil {
-				outcome.Err = getErr.Error()
-				outcome.Skipped = true
-				break
-			}
-			if !actuationTargetCurrent(claim, action) {
-				outcome.Skipped = true
-				outcome.Reason = "target changed or is no longer live, idle and unprotected"
-				break
-			}
-			_, err := store.PreemptClaim(ctx, action.ClaimID, action.Generation, action.Reason)
-			if err != nil {
-				outcome.Err = err.Error()
-				break
-			}
-			outcome.Reason = "preemption intent recorded; owner not stopped and no physical capacity reclaimed"
 		default: // ActionWarn or unknown
 			outcome.Skipped = true
 		}

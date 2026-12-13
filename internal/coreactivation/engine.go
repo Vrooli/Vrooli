@@ -243,6 +243,50 @@ func (e *Engine) RunWorker(ctx context.Context, id string, ref platform.Operatio
 	return r, nil
 }
 
+// RequestVerifiedRollback durably reopens one exact verified candidate for
+// recovery after an external publication step fails. The candidate digest is
+// a compare-and-swap guard so a delayed caller cannot roll back a newer
+// activation. The transition is idempotent after a lost acknowledgement; the
+// caller must run Recover and accept only FailedRestored before restoring its
+// corresponding external bundle.
+func (e *Engine) RequestVerifiedRollback(ctx context.Context, id, candidateSHA string, failureClass string) (Record, error) {
+	if e.Store == nil || e.Effects == nil {
+		return Record{}, fmt.Errorf("core activation owner is incomplete")
+	}
+	if ctx == nil || failureClass != FailurePostVerificationPublication {
+		return Record{}, ErrConflict
+	}
+	release, err := e.Store.lock(ctx)
+	if err != nil {
+		return Record{}, err
+	}
+	defer release()
+	r, exists, err := e.Store.Current()
+	if err != nil {
+		return r, err
+	}
+	if !exists || r.ID != id || r.CandidateSHA != candidateSHA {
+		return r, ErrConflict
+	}
+	if r.Phase == Restoring && r.Fence == Revoked && r.RestorationRequired && r.FailureClass == failureClass {
+		return r, nil
+	}
+	if r.Phase == FailedRestored && r.Fence == Revoked && r.RestorationRequired && r.FailureClass == failureClass {
+		return r, nil
+	}
+	if r.Phase != Verified || r.Fence != Revoked || r.RestorationRequired || r.FailureClass != "" || !r.DispatchCommitted || r.WorkerRef == nil {
+		return r, ErrConflict
+	}
+	r.Phase = Restoring
+	r.Fence = Revoked
+	r.FailureClass = failureClass
+	r.RestorationRequired = true
+	if err := e.Store.put(&r); err != nil {
+		return r, err
+	}
+	return r, nil
+}
+
 // Recover acts only on an admitted operation. It never builds, enrolls,
 // redispatches a native intent or treats a missing process as an exit outcome.
 func (e *Engine) Recover(ctx context.Context) (Record, bool, error) {

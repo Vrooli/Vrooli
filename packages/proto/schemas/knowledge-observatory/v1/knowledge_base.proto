@@ -28,6 +28,17 @@ message SearchDocumentsResponse {
   repeated DocumentHit results = 1;
   string method = 2;
   string reranker = 3;
+  // Provenance from the exact immutable generation used for this query.
+  string generation_id = 4;
+  string generation_collection = 5;
+  string generation_state = 6;
+  string semantic_state = 7;
+  string degradation_code = 8;
+  string source_digest = 9;
+  int32 source_count = 10;
+  string source_exclusion_digest = 11;
+  int32 excluded_source_count = 12;
+  string source_coverage_state = 13;
 }
 message InspectDocumentRequest {
   string path = 1;

@@ -1,6 +1,7 @@
 package setup
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -10,23 +11,50 @@ import (
 	"strings"
 
 	"github.com/vrooli/envkit-go"
+	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/shell"
 	"github.com/vrooli/vrooli/internal/tuning"
 	"golang.org/x/mod/modfile"
 )
 
 type goBuildEnvironment struct {
-	goCommand    string
-	root, nested []string
-	workspaces   map[string][32]byte
-	vendorDirs   []string
+	goCommand              string
+	goCommandAuthorityPath string
+	goRoot                 string
+	persistentEnvironment  []string
+	goEnvConfig            goEnvironmentConfigSnapshot
+	root, nested           []string
+	workspaces             map[string][32]byte
+	vendorDirs             []string
 }
+
+type goEnvironmentConfigSnapshot struct {
+	path   string
+	digest [32]byte
+	exists bool
+}
+
+func (s goEnvironmentConfigSnapshot) equal(other goEnvironmentConfigSnapshot) bool {
+	return s.path == other.path && s.exists == other.exists && s.digest == other.digest
+}
+
+func (s goEnvironmentConfigSnapshot) String() string {
+	if s.path == "" || s.path == "off" {
+		return "disabled"
+	}
+	if !s.exists {
+		return s.path + " (missing)"
+	}
+	return fmt.Sprintf("%s (%x)", s.path, s.digest)
+}
+
+var lookPathGoCommand = exec.LookPath
 
 // Freeze process variables and the persistent go env file once for a cohort.
 // Preserve workspace discovery separately for the nested module, then pin the
 // discovered paths and reject workspace edits observed during compilation.
 func freezeGoBuildEnvironment(root, stage string) (*goBuildEnvironment, error) {
-	goCommand, err := exec.LookPath("go")
+	goCommand, err := lookPathGoCommand("go")
 	if err != nil {
 		return nil, err
 	}
@@ -36,6 +64,16 @@ func freezeGoBuildEnvironment(root, stage string) (*goBuildEnvironment, error) {
 	}
 	env := envkit.WithOverlay(envkit.Env(os.Environ()), envkit.SameScenario, envkit.Env{"CGO_ENABLED=0"})
 	env = envkit.Toolchain(env, envkit.ToolchainOptions{Width: tuning.BuildWidth()})
+	invocation, err := buildinfo.ResolveGoToolchainInvocation(goCommand, env)
+	if err != nil {
+		return nil, err
+	}
+	goCommand, env = invocation.Command, envkit.Env(invocation.Environment)
+	persistentEnvironment := append([]string(nil), env...)
+	goEnvConfig, err := captureGoEnvironmentConfig(root, goCommand, persistentEnvironment)
+	if err != nil {
+		return nil, fmt.Errorf("capture persistent Go configuration identity: %w", err)
+	}
 	get := func(dir string, env []string, name string) (string, error) {
 		out, err := shell.Output(shell.Spec{Name: goCommand, Args: []string{"env", name}, Dir: dir, Env: env})
 		if err != nil {
@@ -43,27 +81,17 @@ func freezeGoBuildEnvironment(root, stage string) (*goBuildEnvironment, error) {
 		}
 		return strings.TrimSpace(string(out)), nil
 	}
-	goEnv, err := get(root, env, "GOENV")
+	env, err = buildinfo.PinGoEnvironmentConfig(context.Background(), root, goCommand, stage, env)
 	if err != nil {
 		return nil, err
 	}
-	pinnedConfig := "off"
-	if goEnv != "" && goEnv != "off" {
-		data, err := os.ReadFile(goEnv)
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return nil, fmt.Errorf("read Go configuration: %w", err)
-		}
-		if err == nil {
-			pinnedConfig, err = filepath.Abs(filepath.Join(stage, "go-env"))
-			if err != nil {
-				return nil, err
-			}
-			if err := os.WriteFile(pinnedConfig, data, 0o600); err != nil {
-				return nil, err
-			}
-		}
+	afterPinConfig, err := captureGoEnvironmentConfig(root, goCommand, persistentEnvironment)
+	if err != nil {
+		return nil, fmt.Errorf("verify persistent Go configuration after capture: %w", err)
 	}
-	env = envkit.WithOverlay(env, envkit.SameScenario, envkit.Env{"GOENV=" + pinnedConfig})
+	if !goEnvConfig.equal(afterPinConfig) {
+		return nil, fmt.Errorf("persistent Go configuration changed while the compiler environment was frozen (%s -> %s)", goEnvConfig, afterPinConfig)
+	}
 	flags, err := get(root, env, "GOFLAGS")
 	if err != nil {
 		return nil, err
@@ -71,7 +99,17 @@ func freezeGoBuildEnvironment(root, stage string) (*goBuildEnvironment, error) {
 	if err := rejectUnsupportedGoFlags(strings.Fields(flags)); err != nil {
 		return nil, err
 	}
-	result := &goBuildEnvironment{goCommand: goCommand, workspaces: make(map[string][32]byte), vendorDirs: []string{filepath.Join(root, "vendor"), filepath.Join(root, "cmd", "vrooli-policy-runner", "vendor")}}
+	result := &goBuildEnvironment{
+		goCommand: goCommand, goCommandAuthorityPath: invocation.AuthorityPath, goRoot: invocation.GOROOT,
+		persistentEnvironment: persistentEnvironment, goEnvConfig: goEnvConfig,
+		workspaces: make(map[string][32]byte), vendorDirs: []string{filepath.Join(root, "vendor"), filepath.Join(root, "cmd", "vrooli-policy-runner", "vendor")},
+	}
+	if result.goRoot == "" {
+		result.goRoot, err = get(root, env, "GOROOT")
+		if err != nil {
+			return nil, err
+		}
+	}
 	for _, dir := range []string{root, filepath.Join(root, "cmd", "vrooli-policy-runner")} {
 		if err := validateModuleReplacements(root, dir); err != nil {
 			return nil, err
@@ -112,6 +150,46 @@ func freezeGoBuildEnvironment(root, stage string) (*goBuildEnvironment, error) {
 		return nil, err
 	}
 	return result, nil
+}
+
+func (e *goBuildEnvironment) verifyPersistentGoEnvironment(root string) error {
+	if e == nil {
+		return errors.New("Go build environment is required")
+	}
+	current, err := captureGoEnvironmentConfig(root, e.goCommand, e.persistentEnvironment)
+	if err != nil {
+		return err
+	}
+	if !e.goEnvConfig.equal(current) {
+		return fmt.Errorf("persistent Go configuration changed during compilation (%s -> %s)", e.goEnvConfig, current)
+	}
+	return nil
+}
+
+func captureGoEnvironmentConfig(root, command string, environment []string) (goEnvironmentConfigSnapshot, error) {
+	output, err := shell.Output(shell.Spec{Name: command, Args: []string{"env", "GOENV"}, Dir: root, Env: environment})
+	if err != nil {
+		return goEnvironmentConfigSnapshot{}, fmt.Errorf("resolve Go configuration path: %w", err)
+	}
+	path := strings.TrimSpace(string(output))
+	snapshot := goEnvironmentConfigSnapshot{path: path}
+	if path == "" || path == "off" {
+		return snapshot, nil
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(root, path)
+	}
+	snapshot.path = filepath.Clean(path)
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return snapshot, nil
+	}
+	if err != nil {
+		return goEnvironmentConfigSnapshot{}, fmt.Errorf("read Go configuration %s: %w", path, err)
+	}
+	snapshot.digest = sha256.Sum256(data)
+	snapshot.exists = true
+	return snapshot, nil
 }
 
 func rejectUnsupportedGoFlags(flags []string) error {

@@ -15,27 +15,24 @@ import (
 	publiccapacity "github.com/vrooli/vrooli/packages/capacity"
 )
 
-// Capacity-ledger writes may wait up to ten seconds on another process's
-// SQLite writer, and the retry loop can face a second writer before it wins.
-// Cleanup must outlive that window so a successful build is not reported as a
-// failure solely because lease bookkeeping lost a lock race.
+// buildAdmissionCleanupTimeout bounds cleanup that runs after a build, for
+// example runtime registry bookkeeping.
 const buildAdmissionCleanupTimeout = 45 * time.Second
 
-const buildAdmissionHeartbeatTimeout = 5 * time.Second
-
 type buildAdmissionBroker interface {
-	Acquire(context.Context, string, int64, int64) (publiccapacity.Lease, publiccapacity.Verdict, error)
+	Admit(context.Context, publiccapacity.Work) (publiccapacity.RenewableLease, publiccapacity.Verdict, error)
 	Close() error
 }
 
 type buildAdmissionBrokerFactory func(context.Context, string) (buildAdmissionBroker, error)
 
 type buildAdmissionSession struct {
-	once    sync.Once
-	factory buildAdmissionBrokerFactory
-	home    string
-	broker  buildAdmissionBroker
-	err     error
+	once     sync.Once
+	factory  buildAdmissionBrokerFactory
+	maintain func(context.Context, publiccapacity.RenewableLease) *publiccapacity.Scope
+	home     string
+	broker   buildAdmissionBroker
+	err      error
 }
 
 func (r *Runner) newBuildAdmissionSession() *buildAdmissionSession {
@@ -43,7 +40,11 @@ func (r *Runner) newBuildAdmissionSession() *buildAdmissionSession {
 	if factory == nil {
 		factory = productionBuildAdmissionBroker
 	}
-	return &buildAdmissionSession{factory: factory, home: r.Home}
+	maintain := r.maintainBuildAdmission
+	if maintain == nil {
+		maintain = publiccapacity.Maintain
+	}
+	return &buildAdmissionSession{factory: factory, maintain: maintain, home: r.Home}
 }
 
 func (s *buildAdmissionSession) get(ctx context.Context) (buildAdmissionBroker, error) {
@@ -82,28 +83,16 @@ func productionBuildAdmissionBroker(ctx context.Context, home string) (buildAdmi
 // unclaimed build.
 func (r *Runner) withBuildAdmission(ctx context.Context, itemSlug, component, runID string, reservation int64, work func(context.Context) (int, error)) (count int, resultErr error) {
 	session := r.newBuildAdmissionSession()
-	count, resultErr = r.withBuildAdmissionSessionAtInterval(ctx, session, itemSlug, component, runID, reservation, publiccapacity.RecommendedLeaseHeartbeatInterval(), work)
+	count, resultErr = r.withBuildAdmissionSession(ctx, session, itemSlug, component, runID, reservation, work)
 	if closeErr := session.close(); closeErr != nil {
 		resultErr = errors.Join(resultErr, fmt.Errorf("close component %s capacity broker: %w", component, closeErr))
 	}
 	return count, resultErr
 }
 
-func (r *Runner) withBuildAdmissionAtInterval(ctx context.Context, itemSlug, component, runID string, reservation int64, heartbeatInterval time.Duration, work func(context.Context) (int, error)) (count int, resultErr error) {
-	session := r.newBuildAdmissionSession()
-	count, resultErr = r.withBuildAdmissionSessionAtInterval(ctx, session, itemSlug, component, runID, reservation, heartbeatInterval, work)
-	if closeErr := session.close(); closeErr != nil {
-		resultErr = errors.Join(resultErr, fmt.Errorf("close component %s capacity broker: %w", component, closeErr))
-	}
-	return count, resultErr
-}
-
-func (r *Runner) withBuildAdmissionSessionAtInterval(ctx context.Context, session *buildAdmissionSession, itemSlug, component, runID string, reservation int64, heartbeatInterval time.Duration, work func(context.Context) (int, error)) (count int, resultErr error) {
+func (r *Runner) withBuildAdmissionSession(ctx context.Context, session *buildAdmissionSession, itemSlug, component, runID string, reservation int64, work func(context.Context) (int, error)) (int, error) {
 	if reservation <= 0 {
 		return 0, fmt.Errorf("component %s has no declared build memory reservation; retry after its builder declares an estimate", component)
-	}
-	if heartbeatInterval <= 0 {
-		return 0, fmt.Errorf("component %s has invalid capacity lease heartbeat interval", component)
 	}
 	broker, err := session.get(ctx)
 	if err != nil {
@@ -116,83 +105,23 @@ func (r *Runner) withBuildAdmissionSessionAtInterval(ctx context.Context, sessio
 	if err != nil {
 		return 0, err
 	}
-	lease, verdict, err := broker.Acquire(ctx, ownerID, reservation, 0)
+	lease, verdict, err := broker.Admit(ctx, publiccapacity.Work{OwnerID: ownerID, Demand: publiccapacity.Demand{RAMBytes: reservation}})
 	if err != nil {
-		if lease != nil {
-			cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), buildAdmissionCleanupTimeout)
-			releaseErr := lease.Release(cleanupCtx)
-			cancel()
-			if releaseErr != nil {
-				err = errors.Join(err, fmt.Errorf("release partial component %s capacity lease: %w", component, releaseErr))
-			}
-		}
 		return 0, fmt.Errorf("component %s build admission failed: %w", component, err)
 	}
-	if verdict.Kind != internalcapacity.VerdictGrant || lease == nil {
-		if lease != nil {
-			cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), buildAdmissionCleanupTimeout)
-			releaseErr := lease.Release(cleanupCtx)
-			cancel()
-			if releaseErr != nil {
-				return 0, fmt.Errorf("component %s build admission %s (%s); releasing partial lease: %w", component, verdict.Kind, verdict.Reason, releaseErr)
-			}
-		}
+	if lease == nil {
 		return 0, fmt.Errorf("component %s build admission %s (%s); retry when capacity is available", component, verdict.Kind, verdict.Reason)
 	}
-	renewable, ok := lease.(publiccapacity.RenewableLease)
-	if !ok {
-		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), buildAdmissionCleanupTimeout)
-		releaseErr := lease.Release(cleanupCtx)
-		cancel()
-		if releaseErr != nil {
-			return 0, fmt.Errorf("component %s received a non-renewable capacity lease and release failed: %w", component, releaseErr)
-		}
-		return 0, fmt.Errorf("component %s received a non-renewable capacity lease; refusing long-running build", component)
-	}
 
-	workCtx, cancelWork := context.WithCancel(ctx)
-	stopRenewal := make(chan struct{})
-	renewalDone := make(chan error, 1)
-	go func() {
-		ticker := time.NewTicker(heartbeatInterval)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-stopRenewal:
-				renewalDone <- nil
-				return
-			case <-workCtx.Done():
-				renewalDone <- nil
-				return
-			case <-ticker.C:
-				heartbeatCtx, cancel := context.WithTimeout(context.WithoutCancel(workCtx), buildAdmissionHeartbeatTimeout)
-				heartbeatErr := renewable.Heartbeat(heartbeatCtx)
-				cancel()
-				if heartbeatErr != nil {
-					cancelWork()
-					renewalDone <- fmt.Errorf("component %s build admission lease renewal failed: %w", component, heartbeatErr)
-					return
-				}
-			}
-		}
-	}()
-
-	count, workErr := work(workCtx)
+	scope := session.maintain(ctx, lease)
+	count, workErr := work(scope.Context())
 	workErr = errors.Join(workErr, ctx.Err())
-	close(stopRenewal)
-	cancelWork()
-	renewalErr := <-renewalDone
-	cleanupCtx, cancelCleanup := context.WithTimeout(context.WithoutCancel(ctx), buildAdmissionCleanupTimeout)
-	releaseErr := lease.Release(cleanupCtx)
-	cancelCleanup()
-	joined := errors.Join(workErr, renewalErr)
-	if releaseErr != nil {
+	scope.StopRenew()
+	joined := errors.Join(workErr, scope.Lost())
+	if releaseErr := scope.Release(context.WithoutCancel(ctx)); releaseErr != nil {
 		joined = errors.Join(joined, fmt.Errorf("release component %s build capacity lease: %w", component, releaseErr))
 	}
-	if joined != nil {
-		return count, joined
-	}
-	return count, nil
+	return count, joined
 }
 
 func buildAdmissionOwnerID(itemSlug, runID, component string) (string, error) {

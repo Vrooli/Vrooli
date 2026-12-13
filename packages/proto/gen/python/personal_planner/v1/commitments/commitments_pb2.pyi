@@ -149,3 +149,41 @@ class ReviseCommitmentResponse(_message.Message):
     commitment: Commitment
     revision: CommitmentRevision
     def __init__(self, commitment: _Optional[_Union[Commitment, _Mapping]] = ..., revision: _Optional[_Union[CommitmentRevision, _Mapping]] = ...) -> None: ...
+
+class CommitmentWorkLinks(_message.Message):
+    __slots__ = ("commitment_id", "work_item_ids", "revision")
+    COMMITMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    WORK_ITEM_IDS_FIELD_NUMBER: _ClassVar[int]
+    REVISION_FIELD_NUMBER: _ClassVar[int]
+    commitment_id: str
+    work_item_ids: _containers.RepeatedScalarFieldContainer[str]
+    revision: int
+    def __init__(self, commitment_id: _Optional[str] = ..., work_item_ids: _Optional[_Iterable[str]] = ..., revision: _Optional[int] = ...) -> None: ...
+
+class GetCommitmentWorkLinksRequest(_message.Message):
+    __slots__ = ("commitment_id",)
+    COMMITMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    commitment_id: str
+    def __init__(self, commitment_id: _Optional[str] = ...) -> None: ...
+
+class GetCommitmentWorkLinksResponse(_message.Message):
+    __slots__ = ("links",)
+    LINKS_FIELD_NUMBER: _ClassVar[int]
+    links: CommitmentWorkLinks
+    def __init__(self, links: _Optional[_Union[CommitmentWorkLinks, _Mapping]] = ...) -> None: ...
+
+class ReplaceCommitmentWorkLinksRequest(_message.Message):
+    __slots__ = ("commitment_id", "work_item_ids", "expected_revision")
+    COMMITMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    WORK_ITEM_IDS_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_REVISION_FIELD_NUMBER: _ClassVar[int]
+    commitment_id: str
+    work_item_ids: _containers.RepeatedScalarFieldContainer[str]
+    expected_revision: int
+    def __init__(self, commitment_id: _Optional[str] = ..., work_item_ids: _Optional[_Iterable[str]] = ..., expected_revision: _Optional[int] = ...) -> None: ...
+
+class ReplaceCommitmentWorkLinksResponse(_message.Message):
+    __slots__ = ("links",)
+    LINKS_FIELD_NUMBER: _ClassVar[int]
+    links: CommitmentWorkLinks
+    def __init__(self, links: _Optional[_Union[CommitmentWorkLinks, _Mapping]] = ...) -> None: ...

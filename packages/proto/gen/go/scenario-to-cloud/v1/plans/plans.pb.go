@@ -619,8 +619,10 @@ type ExecutablePlan struct {
 	Handoff             *Handoff        `protobuf:"bytes,15,opt,name=handoff,proto3" json:"handoff,omitempty"`
 	Presentation        *Presentation   `protobuf:"bytes,16,opt,name=presentation,proto3" json:"presentation,omitempty"`
 	Advisories          []*Advisory     `protobuf:"bytes,17,rep,name=advisories,proto3" json:"advisories,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Present only for reviewed candidate update plans; included in the semantic digest.
+	CandidateUpdateBindingDigest string `protobuf:"bytes,18,opt,name=candidate_update_binding_digest,json=candidateUpdateBindingDigest,proto3" json:"candidate_update_binding_digest,omitempty"`
+	unknownFields                protoimpl.UnknownFields
+	sizeCache                    protoimpl.SizeCache
 }
 
 func (x *ExecutablePlan) Reset() {
@@ -770,6 +772,13 @@ func (x *ExecutablePlan) GetAdvisories() []*Advisory {
 		return x.Advisories
 	}
 	return nil
+}
+
+func (x *ExecutablePlan) GetCandidateUpdateBindingDigest() string {
+	if x != nil {
+		return x.CandidateUpdateBindingDigest
+	}
+	return ""
 }
 
 // Change is one reviewable entry of a preview.
@@ -1454,7 +1463,7 @@ const file_scenario_to_cloud_v1_plans_plans_proto_rawDesc = "" +
 	"capability\x12\x18\n" +
 	"\asummary\x18\x04 \x01(\tR\asummary\x12\x16\n" +
 	"\x06detail\x18\x05 \x01(\tR\x06detail\x12\x12\n" +
-	"\x04hint\x18\x06 \x01(\tR\x04hint\"\xe9\x06\n" +
+	"\x04hint\x18\x06 \x01(\tR\x04hint\"\xb0\a\n" +
 	"\x0eExecutablePlan\x12%\n" +
 	"\x0eschema_version\x18\x01 \x01(\tR\rschemaVersion\x12#\n" +
 	"\rdeployment_id\x18\x02 \x01(\tR\fdeploymentId\x12\x1f\n" +
@@ -1476,7 +1485,8 @@ const file_scenario_to_cloud_v1_plans_plans_proto_rawDesc = "" +
 	"\fpresentation\x18\x10 \x01(\v2/.vrooli.scenario_to_cloud.v1.plans.PresentationR\fpresentation\x12K\n" +
 	"\n" +
 	"advisories\x18\x11 \x03(\v2+.vrooli.scenario_to_cloud.v1.plans.AdvisoryR\n" +
-	"advisories\"\x8e\x02\n" +
+	"advisories\x12E\n" +
+	"\x1fcandidate_update_binding_digest\x18\x12 \x01(\tR\x1ccandidateUpdateBindingDigest\"\x8e\x02\n" +
 	"\x06Change\x12\x1b\n" +
 	"\taction_id\x18\x01 \x01(\tR\bactionId\x12\x1c\n" +
 	"\toperation\x18\x02 \x01(\tR\toperation\x12\x16\n" +

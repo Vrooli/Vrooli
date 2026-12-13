@@ -2,6 +2,7 @@ import datetime
 
 from google.api import annotations_pb2 as _annotations_pb2
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
+from system_monitor.v1.metrics import metrics_snapshot_pb2 as _metrics_snapshot_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
@@ -9,148 +10,6 @@ from collections.abc import Iterable as _Iterable, Mapping as _Mapping
 from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
-
-class MetricsResponse(_message.Message):
-    __slots__ = ("cycle_id", "cpu_usage", "memory_usage", "tcp_connections", "gpu_usage", "timestamp", "cpu", "memory", "connections", "gpu", "gpu_processes", "disk", "swap_traffic", "major_faults", "fragmentation_index", "kernel_memory")
-    CYCLE_ID_FIELD_NUMBER: _ClassVar[int]
-    CPU_USAGE_FIELD_NUMBER: _ClassVar[int]
-    MEMORY_USAGE_FIELD_NUMBER: _ClassVar[int]
-    TCP_CONNECTIONS_FIELD_NUMBER: _ClassVar[int]
-    GPU_USAGE_FIELD_NUMBER: _ClassVar[int]
-    TIMESTAMP_FIELD_NUMBER: _ClassVar[int]
-    CPU_FIELD_NUMBER: _ClassVar[int]
-    MEMORY_FIELD_NUMBER: _ClassVar[int]
-    CONNECTIONS_FIELD_NUMBER: _ClassVar[int]
-    GPU_FIELD_NUMBER: _ClassVar[int]
-    GPU_PROCESSES_FIELD_NUMBER: _ClassVar[int]
-    DISK_FIELD_NUMBER: _ClassVar[int]
-    SWAP_TRAFFIC_FIELD_NUMBER: _ClassVar[int]
-    MAJOR_FAULTS_FIELD_NUMBER: _ClassVar[int]
-    FRAGMENTATION_INDEX_FIELD_NUMBER: _ClassVar[int]
-    KERNEL_MEMORY_FIELD_NUMBER: _ClassVar[int]
-    cycle_id: str
-    cpu_usage: float
-    memory_usage: float
-    tcp_connections: int
-    gpu_usage: float
-    timestamp: _timestamp_pb2.Timestamp
-    cpu: MetricValue
-    memory: MetricValue
-    connections: MetricValue
-    gpu: MetricValue
-    gpu_processes: MetricValue
-    disk: MetricValue
-    swap_traffic: MetricValue
-    major_faults: MetricValue
-    fragmentation_index: MetricValue
-    kernel_memory: KernelMemoryMetrics
-    def __init__(self, cycle_id: _Optional[str] = ..., cpu_usage: _Optional[float] = ..., memory_usage: _Optional[float] = ..., tcp_connections: _Optional[int] = ..., gpu_usage: _Optional[float] = ..., timestamp: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., cpu: _Optional[_Union[MetricValue, _Mapping]] = ..., memory: _Optional[_Union[MetricValue, _Mapping]] = ..., connections: _Optional[_Union[MetricValue, _Mapping]] = ..., gpu: _Optional[_Union[MetricValue, _Mapping]] = ..., gpu_processes: _Optional[_Union[MetricValue, _Mapping]] = ..., disk: _Optional[_Union[MetricValue, _Mapping]] = ..., swap_traffic: _Optional[_Union[MetricValue, _Mapping]] = ..., major_faults: _Optional[_Union[MetricValue, _Mapping]] = ..., fragmentation_index: _Optional[_Union[MetricValue, _Mapping]] = ..., kernel_memory: _Optional[_Union[KernelMemoryMetrics, _Mapping]] = ...) -> None: ...
-
-class MetricValue(_message.Message):
-    __slots__ = ("measured", "unsupported_reason", "failed_error", "stale_reason", "not_yet_sampled_reason", "provenance", "observed_at", "cycle_id", "freshness_seconds", "units")
-    MEASURED_FIELD_NUMBER: _ClassVar[int]
-    UNSUPPORTED_REASON_FIELD_NUMBER: _ClassVar[int]
-    FAILED_ERROR_FIELD_NUMBER: _ClassVar[int]
-    STALE_REASON_FIELD_NUMBER: _ClassVar[int]
-    NOT_YET_SAMPLED_REASON_FIELD_NUMBER: _ClassVar[int]
-    PROVENANCE_FIELD_NUMBER: _ClassVar[int]
-    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
-    CYCLE_ID_FIELD_NUMBER: _ClassVar[int]
-    FRESHNESS_SECONDS_FIELD_NUMBER: _ClassVar[int]
-    UNITS_FIELD_NUMBER: _ClassVar[int]
-    measured: float
-    unsupported_reason: str
-    failed_error: str
-    stale_reason: str
-    not_yet_sampled_reason: str
-    provenance: str
-    observed_at: _timestamp_pb2.Timestamp
-    cycle_id: str
-    freshness_seconds: float
-    units: str
-    def __init__(self, measured: _Optional[float] = ..., unsupported_reason: _Optional[str] = ..., failed_error: _Optional[str] = ..., stale_reason: _Optional[str] = ..., not_yet_sampled_reason: _Optional[str] = ..., provenance: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., cycle_id: _Optional[str] = ..., freshness_seconds: _Optional[float] = ..., units: _Optional[str] = ...) -> None: ...
-
-class MetricTimelineSample(_message.Message):
-    __slots__ = ("cycle_id", "timestamp", "cpu_usage", "memory_usage", "tcp_connections", "gpu_usage", "swap_usage", "cpu", "memory", "connections", "gpu", "swap", "swap_traffic", "major_faults", "fragmentation_index", "cpu_context_switches_per_second", "cpu_interrupts_per_second", "cpu_normalized_load_1", "cpu_normalized_load_5", "cpu_run_queue_depth", "cpu_stall_some_avg10", "cpu_stall_full_avg10", "cpu_core_imbalance_index", "cpu_mode_iowait", "cpu_mode_steal", "network_established_rate", "network_time_wait_rate", "network_close_wait_rate", "kernel_memory", "disk_usage", "disk_read_rate", "disk_write_rate")
-    CYCLE_ID_FIELD_NUMBER: _ClassVar[int]
-    TIMESTAMP_FIELD_NUMBER: _ClassVar[int]
-    CPU_USAGE_FIELD_NUMBER: _ClassVar[int]
-    MEMORY_USAGE_FIELD_NUMBER: _ClassVar[int]
-    TCP_CONNECTIONS_FIELD_NUMBER: _ClassVar[int]
-    GPU_USAGE_FIELD_NUMBER: _ClassVar[int]
-    SWAP_USAGE_FIELD_NUMBER: _ClassVar[int]
-    CPU_FIELD_NUMBER: _ClassVar[int]
-    MEMORY_FIELD_NUMBER: _ClassVar[int]
-    CONNECTIONS_FIELD_NUMBER: _ClassVar[int]
-    GPU_FIELD_NUMBER: _ClassVar[int]
-    SWAP_FIELD_NUMBER: _ClassVar[int]
-    SWAP_TRAFFIC_FIELD_NUMBER: _ClassVar[int]
-    MAJOR_FAULTS_FIELD_NUMBER: _ClassVar[int]
-    FRAGMENTATION_INDEX_FIELD_NUMBER: _ClassVar[int]
-    CPU_CONTEXT_SWITCHES_PER_SECOND_FIELD_NUMBER: _ClassVar[int]
-    CPU_INTERRUPTS_PER_SECOND_FIELD_NUMBER: _ClassVar[int]
-    CPU_NORMALIZED_LOAD_1_FIELD_NUMBER: _ClassVar[int]
-    CPU_NORMALIZED_LOAD_5_FIELD_NUMBER: _ClassVar[int]
-    CPU_RUN_QUEUE_DEPTH_FIELD_NUMBER: _ClassVar[int]
-    CPU_STALL_SOME_AVG10_FIELD_NUMBER: _ClassVar[int]
-    CPU_STALL_FULL_AVG10_FIELD_NUMBER: _ClassVar[int]
-    CPU_CORE_IMBALANCE_INDEX_FIELD_NUMBER: _ClassVar[int]
-    CPU_MODE_IOWAIT_FIELD_NUMBER: _ClassVar[int]
-    CPU_MODE_STEAL_FIELD_NUMBER: _ClassVar[int]
-    NETWORK_ESTABLISHED_RATE_FIELD_NUMBER: _ClassVar[int]
-    NETWORK_TIME_WAIT_RATE_FIELD_NUMBER: _ClassVar[int]
-    NETWORK_CLOSE_WAIT_RATE_FIELD_NUMBER: _ClassVar[int]
-    KERNEL_MEMORY_FIELD_NUMBER: _ClassVar[int]
-    DISK_USAGE_FIELD_NUMBER: _ClassVar[int]
-    DISK_READ_RATE_FIELD_NUMBER: _ClassVar[int]
-    DISK_WRITE_RATE_FIELD_NUMBER: _ClassVar[int]
-    cycle_id: str
-    timestamp: _timestamp_pb2.Timestamp
-    cpu_usage: float
-    memory_usage: float
-    tcp_connections: int
-    gpu_usage: float
-    swap_usage: float
-    cpu: MetricValue
-    memory: MetricValue
-    connections: MetricValue
-    gpu: MetricValue
-    swap: MetricValue
-    swap_traffic: MetricValue
-    major_faults: MetricValue
-    fragmentation_index: MetricValue
-    cpu_context_switches_per_second: MetricValue
-    cpu_interrupts_per_second: MetricValue
-    cpu_normalized_load_1: MetricValue
-    cpu_normalized_load_5: MetricValue
-    cpu_run_queue_depth: MetricValue
-    cpu_stall_some_avg10: MetricValue
-    cpu_stall_full_avg10: MetricValue
-    cpu_core_imbalance_index: MetricValue
-    cpu_mode_iowait: MetricValue
-    cpu_mode_steal: MetricValue
-    network_established_rate: MetricValue
-    network_time_wait_rate: MetricValue
-    network_close_wait_rate: MetricValue
-    kernel_memory: KernelMemoryMetrics
-    disk_usage: MetricValue
-    disk_read_rate: MetricValue
-    disk_write_rate: MetricValue
-    def __init__(self, cycle_id: _Optional[str] = ..., timestamp: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., cpu_usage: _Optional[float] = ..., memory_usage: _Optional[float] = ..., tcp_connections: _Optional[int] = ..., gpu_usage: _Optional[float] = ..., swap_usage: _Optional[float] = ..., cpu: _Optional[_Union[MetricValue, _Mapping]] = ..., memory: _Optional[_Union[MetricValue, _Mapping]] = ..., connections: _Optional[_Union[MetricValue, _Mapping]] = ..., gpu: _Optional[_Union[MetricValue, _Mapping]] = ..., swap: _Optional[_Union[MetricValue, _Mapping]] = ..., swap_traffic: _Optional[_Union[MetricValue, _Mapping]] = ..., major_faults: _Optional[_Union[MetricValue, _Mapping]] = ..., fragmentation_index: _Optional[_Union[MetricValue, _Mapping]] = ..., cpu_context_switches_per_second: _Optional[_Union[MetricValue, _Mapping]] = ..., cpu_interrupts_per_second: _Optional[_Union[MetricValue, _Mapping]] = ..., cpu_normalized_load_1: _Optional[_Union[MetricValue, _Mapping]] = ..., cpu_normalized_load_5: _Optional[_Union[MetricValue, _Mapping]] = ..., cpu_run_queue_depth: _Optional[_Union[MetricValue, _Mapping]] = ..., cpu_stall_some_avg10: _Optional[_Union[MetricValue, _Mapping]] = ..., cpu_stall_full_avg10: _Optional[_Union[MetricValue, _Mapping]] = ..., cpu_core_imbalance_index: _Optional[_Union[MetricValue, _Mapping]] = ..., cpu_mode_iowait: _Optional[_Union[MetricValue, _Mapping]] = ..., cpu_mode_steal: _Optional[_Union[MetricValue, _Mapping]] = ..., network_established_rate: _Optional[_Union[MetricValue, _Mapping]] = ..., network_time_wait_rate: _Optional[_Union[MetricValue, _Mapping]] = ..., network_close_wait_rate: _Optional[_Union[MetricValue, _Mapping]] = ..., kernel_memory: _Optional[_Union[KernelMemoryMetrics, _Mapping]] = ..., disk_usage: _Optional[_Union[MetricValue, _Mapping]] = ..., disk_read_rate: _Optional[_Union[MetricValue, _Mapping]] = ..., disk_write_rate: _Optional[_Union[MetricValue, _Mapping]] = ...) -> None: ...
-
-class MetricsTimelineResponse(_message.Message):
-    __slots__ = ("window_seconds", "sample_interval_seconds", "samples", "window_start", "window_end")
-    WINDOW_SECONDS_FIELD_NUMBER: _ClassVar[int]
-    SAMPLE_INTERVAL_SECONDS_FIELD_NUMBER: _ClassVar[int]
-    SAMPLES_FIELD_NUMBER: _ClassVar[int]
-    WINDOW_START_FIELD_NUMBER: _ClassVar[int]
-    WINDOW_END_FIELD_NUMBER: _ClassVar[int]
-    window_seconds: int
-    sample_interval_seconds: int
-    samples: _containers.RepeatedCompositeFieldContainer[MetricTimelineSample]
-    window_start: _timestamp_pb2.Timestamp
-    window_end: _timestamp_pb2.Timestamp
-    def __init__(self, window_seconds: _Optional[int] = ..., sample_interval_seconds: _Optional[int] = ..., samples: _Optional[_Iterable[_Union[MetricTimelineSample, _Mapping]]] = ..., window_start: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., window_end: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class DetailedMetrics(_message.Message):
     __slots__ = ("cpu_details", "memory_details", "network_details", "gpu_details", "system_details", "timestamp")
@@ -169,21 +28,21 @@ class DetailedMetrics(_message.Message):
     def __init__(self, cpu_details: _Optional[_Union[CPUMetrics, _Mapping]] = ..., memory_details: _Optional[_Union[MemoryMetrics, _Mapping]] = ..., network_details: _Optional[_Union[NetworkMetrics, _Mapping]] = ..., gpu_details: _Optional[_Union[GPUMetrics, _Mapping]] = ..., system_details: _Optional[_Union[SystemHealth, _Mapping]] = ..., timestamp: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class CPUMetrics(_message.Message):
-    __slots__ = ("usage", "top_processes", "load_average", "usage_state", "context_switches_per_second", "interrupts_per_second", "load_average_state", "normalized_load_1", "normalized_load_5", "run_queue_depth", "cpu_psi_some_avg10", "cpu_psi_full_avg10", "mode_breakdown", "per_core_utilization", "core_imbalance_index", "quota_throttling", "frequency_derate_ratio", "thermal_throttle_evidence", "fork_rate", "thermal_trip_point_celsius", "top_cpu_seconds_processes", "historical_cpu_attribution")
+    __slots__ = ("usage", "top_processes", "load_average", "usage_state", "context_switches_per_second", "interrupts_per_second", "load_average_state", "normalized_load_1", "normalized_load_5", "run_queue_depth", "cpu_psi_some_avg10", "cpu_psi_full_avg10", "mode_breakdown", "per_core_utilization", "core_imbalance_index", "quota_throttling", "frequency_derate_ratio", "thermal_throttle_evidence", "fork_rate", "thermal_trip_point_celsius", "top_cpu_seconds_processes", "historical_cpu_attribution", "thermal_temperature_celsius")
     class ModeBreakdownEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
         VALUE_FIELD_NUMBER: _ClassVar[int]
         key: str
-        value: MetricValue
-        def __init__(self, key: _Optional[str] = ..., value: _Optional[_Union[MetricValue, _Mapping]] = ...) -> None: ...
+        value: _metrics_snapshot_pb2.MetricValue
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ...) -> None: ...
     class PerCoreUtilizationEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
         VALUE_FIELD_NUMBER: _ClassVar[int]
         key: str
-        value: MetricValue
-        def __init__(self, key: _Optional[str] = ..., value: _Optional[_Union[MetricValue, _Mapping]] = ...) -> None: ...
+        value: _metrics_snapshot_pb2.MetricValue
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ...) -> None: ...
     USAGE_FIELD_NUMBER: _ClassVar[int]
     TOP_PROCESSES_FIELD_NUMBER: _ClassVar[int]
     LOAD_AVERAGE_FIELD_NUMBER: _ClassVar[int]
@@ -206,32 +65,34 @@ class CPUMetrics(_message.Message):
     THERMAL_TRIP_POINT_CELSIUS_FIELD_NUMBER: _ClassVar[int]
     TOP_CPU_SECONDS_PROCESSES_FIELD_NUMBER: _ClassVar[int]
     HISTORICAL_CPU_ATTRIBUTION_FIELD_NUMBER: _ClassVar[int]
+    THERMAL_TEMPERATURE_CELSIUS_FIELD_NUMBER: _ClassVar[int]
     usage: float
     top_processes: _containers.RepeatedCompositeFieldContainer[ProcessInfo]
     load_average: _containers.RepeatedScalarFieldContainer[float]
-    usage_state: MetricValue
-    context_switches_per_second: MetricValue
-    interrupts_per_second: MetricValue
-    load_average_state: MetricValue
-    normalized_load_1: MetricValue
-    normalized_load_5: MetricValue
-    run_queue_depth: MetricValue
-    cpu_psi_some_avg10: MetricValue
-    cpu_psi_full_avg10: MetricValue
-    mode_breakdown: _containers.MessageMap[str, MetricValue]
-    per_core_utilization: _containers.MessageMap[str, MetricValue]
-    core_imbalance_index: MetricValue
-    quota_throttling: MetricValue
-    frequency_derate_ratio: MetricValue
-    thermal_throttle_evidence: MetricValue
-    fork_rate: MetricValue
-    thermal_trip_point_celsius: MetricValue
+    usage_state: _metrics_snapshot_pb2.MetricValue
+    context_switches_per_second: _metrics_snapshot_pb2.MetricValue
+    interrupts_per_second: _metrics_snapshot_pb2.MetricValue
+    load_average_state: _metrics_snapshot_pb2.MetricValue
+    normalized_load_1: _metrics_snapshot_pb2.MetricValue
+    normalized_load_5: _metrics_snapshot_pb2.MetricValue
+    run_queue_depth: _metrics_snapshot_pb2.MetricValue
+    cpu_psi_some_avg10: _metrics_snapshot_pb2.MetricValue
+    cpu_psi_full_avg10: _metrics_snapshot_pb2.MetricValue
+    mode_breakdown: _containers.MessageMap[str, _metrics_snapshot_pb2.MetricValue]
+    per_core_utilization: _containers.MessageMap[str, _metrics_snapshot_pb2.MetricValue]
+    core_imbalance_index: _metrics_snapshot_pb2.MetricValue
+    quota_throttling: _metrics_snapshot_pb2.MetricValue
+    frequency_derate_ratio: _metrics_snapshot_pb2.MetricValue
+    thermal_throttle_evidence: _metrics_snapshot_pb2.MetricValue
+    fork_rate: _metrics_snapshot_pb2.MetricValue
+    thermal_trip_point_celsius: _metrics_snapshot_pb2.MetricValue
     top_cpu_seconds_processes: _containers.RepeatedCompositeFieldContainer[ProcessInfo]
     historical_cpu_attribution: ProcessTimelineResponse
-    def __init__(self, usage: _Optional[float] = ..., top_processes: _Optional[_Iterable[_Union[ProcessInfo, _Mapping]]] = ..., load_average: _Optional[_Iterable[float]] = ..., usage_state: _Optional[_Union[MetricValue, _Mapping]] = ..., context_switches_per_second: _Optional[_Union[MetricValue, _Mapping]] = ..., interrupts_per_second: _Optional[_Union[MetricValue, _Mapping]] = ..., load_average_state: _Optional[_Union[MetricValue, _Mapping]] = ..., normalized_load_1: _Optional[_Union[MetricValue, _Mapping]] = ..., normalized_load_5: _Optional[_Union[MetricValue, _Mapping]] = ..., run_queue_depth: _Optional[_Union[MetricValue, _Mapping]] = ..., cpu_psi_some_avg10: _Optional[_Union[MetricValue, _Mapping]] = ..., cpu_psi_full_avg10: _Optional[_Union[MetricValue, _Mapping]] = ..., mode_breakdown: _Optional[_Mapping[str, MetricValue]] = ..., per_core_utilization: _Optional[_Mapping[str, MetricValue]] = ..., core_imbalance_index: _Optional[_Union[MetricValue, _Mapping]] = ..., quota_throttling: _Optional[_Union[MetricValue, _Mapping]] = ..., frequency_derate_ratio: _Optional[_Union[MetricValue, _Mapping]] = ..., thermal_throttle_evidence: _Optional[_Union[MetricValue, _Mapping]] = ..., fork_rate: _Optional[_Union[MetricValue, _Mapping]] = ..., thermal_trip_point_celsius: _Optional[_Union[MetricValue, _Mapping]] = ..., top_cpu_seconds_processes: _Optional[_Iterable[_Union[ProcessInfo, _Mapping]]] = ..., historical_cpu_attribution: _Optional[_Union[ProcessTimelineResponse, _Mapping]] = ...) -> None: ...
+    thermal_temperature_celsius: _metrics_snapshot_pb2.MetricValue
+    def __init__(self, usage: _Optional[float] = ..., top_processes: _Optional[_Iterable[_Union[ProcessInfo, _Mapping]]] = ..., load_average: _Optional[_Iterable[float]] = ..., usage_state: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., context_switches_per_second: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., interrupts_per_second: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., load_average_state: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., normalized_load_1: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., normalized_load_5: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., run_queue_depth: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., cpu_psi_some_avg10: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., cpu_psi_full_avg10: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., mode_breakdown: _Optional[_Mapping[str, _metrics_snapshot_pb2.MetricValue]] = ..., per_core_utilization: _Optional[_Mapping[str, _metrics_snapshot_pb2.MetricValue]] = ..., core_imbalance_index: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., quota_throttling: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., frequency_derate_ratio: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., thermal_throttle_evidence: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., fork_rate: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., thermal_trip_point_celsius: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., top_cpu_seconds_processes: _Optional[_Iterable[_Union[ProcessInfo, _Mapping]]] = ..., historical_cpu_attribution: _Optional[_Union[ProcessTimelineResponse, _Mapping]] = ..., thermal_temperature_celsius: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ...) -> None: ...
 
 class MemoryMetrics(_message.Message):
-    __slots__ = ("usage", "top_processes", "swap_usage", "disk_usage", "paging", "fragmentation", "top_paging_processes", "memory_pressure", "kernel_memory")
+    __slots__ = ("usage", "top_processes", "swap_usage", "disk_usage", "paging", "fragmentation", "top_paging_processes", "memory_pressure", "kernel_memory", "usage_state")
     USAGE_FIELD_NUMBER: _ClassVar[int]
     TOP_PROCESSES_FIELD_NUMBER: _ClassVar[int]
     SWAP_USAGE_FIELD_NUMBER: _ClassVar[int]
@@ -241,6 +102,7 @@ class MemoryMetrics(_message.Message):
     TOP_PAGING_PROCESSES_FIELD_NUMBER: _ClassVar[int]
     MEMORY_PRESSURE_FIELD_NUMBER: _ClassVar[int]
     KERNEL_MEMORY_FIELD_NUMBER: _ClassVar[int]
+    USAGE_STATE_FIELD_NUMBER: _ClassVar[int]
     usage: float
     top_processes: _containers.RepeatedCompositeFieldContainer[ProcessInfo]
     swap_usage: SwapInfo
@@ -249,20 +111,9 @@ class MemoryMetrics(_message.Message):
     fragmentation: FragmentationMetrics
     top_paging_processes: _containers.RepeatedCompositeFieldContainer[ProcessInfo]
     memory_pressure: MemoryPressureReading
-    kernel_memory: KernelMemoryMetrics
-    def __init__(self, usage: _Optional[float] = ..., top_processes: _Optional[_Iterable[_Union[ProcessInfo, _Mapping]]] = ..., swap_usage: _Optional[_Union[SwapInfo, _Mapping]] = ..., disk_usage: _Optional[_Union[DiskInfo, _Mapping]] = ..., paging: _Optional[_Union[PagingMetrics, _Mapping]] = ..., fragmentation: _Optional[_Union[FragmentationMetrics, _Mapping]] = ..., top_paging_processes: _Optional[_Iterable[_Union[ProcessInfo, _Mapping]]] = ..., memory_pressure: _Optional[_Union[MemoryPressureReading, _Mapping]] = ..., kernel_memory: _Optional[_Union[KernelMemoryMetrics, _Mapping]] = ...) -> None: ...
-
-class KernelMemoryMetrics(_message.Message):
-    __slots__ = ("slab_bytes", "reclaimable_bytes", "unreclaimable_bytes", "host_total_bytes")
-    SLAB_BYTES_FIELD_NUMBER: _ClassVar[int]
-    RECLAIMABLE_BYTES_FIELD_NUMBER: _ClassVar[int]
-    UNRECLAIMABLE_BYTES_FIELD_NUMBER: _ClassVar[int]
-    HOST_TOTAL_BYTES_FIELD_NUMBER: _ClassVar[int]
-    slab_bytes: MetricValue
-    reclaimable_bytes: MetricValue
-    unreclaimable_bytes: MetricValue
-    host_total_bytes: MetricValue
-    def __init__(self, slab_bytes: _Optional[_Union[MetricValue, _Mapping]] = ..., reclaimable_bytes: _Optional[_Union[MetricValue, _Mapping]] = ..., unreclaimable_bytes: _Optional[_Union[MetricValue, _Mapping]] = ..., host_total_bytes: _Optional[_Union[MetricValue, _Mapping]] = ...) -> None: ...
+    kernel_memory: _metrics_snapshot_pb2.KernelMemoryMetrics
+    usage_state: _metrics_snapshot_pb2.MetricValue
+    def __init__(self, usage: _Optional[float] = ..., top_processes: _Optional[_Iterable[_Union[ProcessInfo, _Mapping]]] = ..., swap_usage: _Optional[_Union[SwapInfo, _Mapping]] = ..., disk_usage: _Optional[_Union[DiskInfo, _Mapping]] = ..., paging: _Optional[_Union[PagingMetrics, _Mapping]] = ..., fragmentation: _Optional[_Union[FragmentationMetrics, _Mapping]] = ..., top_paging_processes: _Optional[_Iterable[_Union[ProcessInfo, _Mapping]]] = ..., memory_pressure: _Optional[_Union[MemoryPressureReading, _Mapping]] = ..., kernel_memory: _Optional[_Union[_metrics_snapshot_pb2.KernelMemoryMetrics, _Mapping]] = ..., usage_state: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ...) -> None: ...
 
 class MemoryPressureReading(_message.Message):
     __slots__ = ("level", "level_source", "level_reason", "signals", "contributors", "contributors_status", "contributors_reason", "observed_at", "platform")
@@ -271,8 +122,8 @@ class MemoryPressureReading(_message.Message):
         KEY_FIELD_NUMBER: _ClassVar[int]
         VALUE_FIELD_NUMBER: _ClassVar[int]
         key: str
-        value: MetricValue
-        def __init__(self, key: _Optional[str] = ..., value: _Optional[_Union[MetricValue, _Mapping]] = ...) -> None: ...
+        value: _metrics_snapshot_pb2.MetricValue
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ...) -> None: ...
     LEVEL_FIELD_NUMBER: _ClassVar[int]
     LEVEL_SOURCE_FIELD_NUMBER: _ClassVar[int]
     LEVEL_REASON_FIELD_NUMBER: _ClassVar[int]
@@ -285,13 +136,13 @@ class MemoryPressureReading(_message.Message):
     level: str
     level_source: str
     level_reason: str
-    signals: _containers.MessageMap[str, MetricValue]
+    signals: _containers.MessageMap[str, _metrics_snapshot_pb2.MetricValue]
     contributors: _containers.RepeatedCompositeFieldContainer[MemoryPressureContributor]
     contributors_status: str
     contributors_reason: str
     observed_at: _timestamp_pb2.Timestamp
     platform: str
-    def __init__(self, level: _Optional[str] = ..., level_source: _Optional[str] = ..., level_reason: _Optional[str] = ..., signals: _Optional[_Mapping[str, MetricValue]] = ..., contributors: _Optional[_Iterable[_Union[MemoryPressureContributor, _Mapping]]] = ..., contributors_status: _Optional[str] = ..., contributors_reason: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., platform: _Optional[str] = ...) -> None: ...
+    def __init__(self, level: _Optional[str] = ..., level_source: _Optional[str] = ..., level_reason: _Optional[str] = ..., signals: _Optional[_Mapping[str, _metrics_snapshot_pb2.MetricValue]] = ..., contributors: _Optional[_Iterable[_Union[MemoryPressureContributor, _Mapping]]] = ..., contributors_status: _Optional[str] = ..., contributors_reason: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., platform: _Optional[str] = ...) -> None: ...
 
 class MemoryPressureContributor(_message.Message):
     __slots__ = ("pid", "name", "owner", "major_faults_per_second", "fault_status", "fault_counter", "swap_kb", "swap_status", "rss_kb")
@@ -316,10 +167,12 @@ class MemoryPressureContributor(_message.Message):
     def __init__(self, pid: _Optional[int] = ..., name: _Optional[str] = ..., owner: _Optional[str] = ..., major_faults_per_second: _Optional[float] = ..., fault_status: _Optional[str] = ..., fault_counter: _Optional[str] = ..., swap_kb: _Optional[int] = ..., swap_status: _Optional[str] = ..., rss_kb: _Optional[int] = ...) -> None: ...
 
 class NetworkMetrics(_message.Message):
-    __slots__ = ("tcp_states", "port_usage", "network_stats", "connection_pools", "established_rate", "time_wait_rate", "close_wait_rate", "connections_opened_rate", "connections_closed_rate", "interfaces", "ownership", "endpoints", "capabilities", "verdict")
+    __slots__ = ("tcp_states", "port_usage", "network_stats", "bandwidth_in", "bandwidth_out", "connection_pools", "established_rate", "time_wait_rate", "close_wait_rate", "connections_opened_rate", "connections_closed_rate", "interfaces", "ownership", "endpoints", "capabilities", "verdict")
     TCP_STATES_FIELD_NUMBER: _ClassVar[int]
     PORT_USAGE_FIELD_NUMBER: _ClassVar[int]
     NETWORK_STATS_FIELD_NUMBER: _ClassVar[int]
+    BANDWIDTH_IN_FIELD_NUMBER: _ClassVar[int]
+    BANDWIDTH_OUT_FIELD_NUMBER: _ClassVar[int]
     CONNECTION_POOLS_FIELD_NUMBER: _ClassVar[int]
     ESTABLISHED_RATE_FIELD_NUMBER: _ClassVar[int]
     TIME_WAIT_RATE_FIELD_NUMBER: _ClassVar[int]
@@ -334,48 +187,20 @@ class NetworkMetrics(_message.Message):
     tcp_states: TCPConnectionStates
     port_usage: PortUsageInfo
     network_stats: NetworkStatistics
+    bandwidth_in: _metrics_snapshot_pb2.MetricValue
+    bandwidth_out: _metrics_snapshot_pb2.MetricValue
     connection_pools: _containers.RepeatedCompositeFieldContainer[ConnectionPool]
-    established_rate: MetricValue
-    time_wait_rate: MetricValue
-    close_wait_rate: MetricValue
-    connections_opened_rate: MetricValue
-    connections_closed_rate: MetricValue
-    interfaces: _containers.RepeatedCompositeFieldContainer[NetworkInterface]
+    established_rate: _metrics_snapshot_pb2.MetricValue
+    time_wait_rate: _metrics_snapshot_pb2.MetricValue
+    close_wait_rate: _metrics_snapshot_pb2.MetricValue
+    connections_opened_rate: _metrics_snapshot_pb2.MetricValue
+    connections_closed_rate: _metrics_snapshot_pb2.MetricValue
+    interfaces: _containers.RepeatedCompositeFieldContainer[_metrics_snapshot_pb2.NetworkInterface]
     ownership: NetworkOwnership
     endpoints: _containers.RepeatedCompositeFieldContainer[NetworkEndpoint]
     capabilities: NetworkCapabilities
     verdict: NetworkVerdict
-    def __init__(self, tcp_states: _Optional[_Union[TCPConnectionStates, _Mapping]] = ..., port_usage: _Optional[_Union[PortUsageInfo, _Mapping]] = ..., network_stats: _Optional[_Union[NetworkStatistics, _Mapping]] = ..., connection_pools: _Optional[_Iterable[_Union[ConnectionPool, _Mapping]]] = ..., established_rate: _Optional[_Union[MetricValue, _Mapping]] = ..., time_wait_rate: _Optional[_Union[MetricValue, _Mapping]] = ..., close_wait_rate: _Optional[_Union[MetricValue, _Mapping]] = ..., connections_opened_rate: _Optional[_Union[MetricValue, _Mapping]] = ..., connections_closed_rate: _Optional[_Union[MetricValue, _Mapping]] = ..., interfaces: _Optional[_Iterable[_Union[NetworkInterface, _Mapping]]] = ..., ownership: _Optional[_Union[NetworkOwnership, _Mapping]] = ..., endpoints: _Optional[_Iterable[_Union[NetworkEndpoint, _Mapping]]] = ..., capabilities: _Optional[_Union[NetworkCapabilities, _Mapping]] = ..., verdict: _Optional[_Union[NetworkVerdict, _Mapping]] = ...) -> None: ...
-
-class NetworkInterface(_message.Message):
-    __slots__ = ("name", "hardware_address", "up", "received_bytes", "transmitted_bytes", "received_packets", "transmitted_packets", "receive_errors", "transmit_errors", "receive_drops", "transmit_drops", "receive_bytes_per_second", "transmit_bytes_per_second")
-    NAME_FIELD_NUMBER: _ClassVar[int]
-    HARDWARE_ADDRESS_FIELD_NUMBER: _ClassVar[int]
-    UP_FIELD_NUMBER: _ClassVar[int]
-    RECEIVED_BYTES_FIELD_NUMBER: _ClassVar[int]
-    TRANSMITTED_BYTES_FIELD_NUMBER: _ClassVar[int]
-    RECEIVED_PACKETS_FIELD_NUMBER: _ClassVar[int]
-    TRANSMITTED_PACKETS_FIELD_NUMBER: _ClassVar[int]
-    RECEIVE_ERRORS_FIELD_NUMBER: _ClassVar[int]
-    TRANSMIT_ERRORS_FIELD_NUMBER: _ClassVar[int]
-    RECEIVE_DROPS_FIELD_NUMBER: _ClassVar[int]
-    TRANSMIT_DROPS_FIELD_NUMBER: _ClassVar[int]
-    RECEIVE_BYTES_PER_SECOND_FIELD_NUMBER: _ClassVar[int]
-    TRANSMIT_BYTES_PER_SECOND_FIELD_NUMBER: _ClassVar[int]
-    name: str
-    hardware_address: str
-    up: bool
-    received_bytes: MetricValue
-    transmitted_bytes: MetricValue
-    received_packets: MetricValue
-    transmitted_packets: MetricValue
-    receive_errors: MetricValue
-    transmit_errors: MetricValue
-    receive_drops: MetricValue
-    transmit_drops: MetricValue
-    receive_bytes_per_second: MetricValue
-    transmit_bytes_per_second: MetricValue
-    def __init__(self, name: _Optional[str] = ..., hardware_address: _Optional[str] = ..., up: _Optional[bool] = ..., received_bytes: _Optional[_Union[MetricValue, _Mapping]] = ..., transmitted_bytes: _Optional[_Union[MetricValue, _Mapping]] = ..., received_packets: _Optional[_Union[MetricValue, _Mapping]] = ..., transmitted_packets: _Optional[_Union[MetricValue, _Mapping]] = ..., receive_errors: _Optional[_Union[MetricValue, _Mapping]] = ..., transmit_errors: _Optional[_Union[MetricValue, _Mapping]] = ..., receive_drops: _Optional[_Union[MetricValue, _Mapping]] = ..., transmit_drops: _Optional[_Union[MetricValue, _Mapping]] = ..., receive_bytes_per_second: _Optional[_Union[MetricValue, _Mapping]] = ..., transmit_bytes_per_second: _Optional[_Union[MetricValue, _Mapping]] = ...) -> None: ...
+    def __init__(self, tcp_states: _Optional[_Union[TCPConnectionStates, _Mapping]] = ..., port_usage: _Optional[_Union[PortUsageInfo, _Mapping]] = ..., network_stats: _Optional[_Union[NetworkStatistics, _Mapping]] = ..., bandwidth_in: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., bandwidth_out: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., connection_pools: _Optional[_Iterable[_Union[ConnectionPool, _Mapping]]] = ..., established_rate: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., time_wait_rate: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., close_wait_rate: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., connections_opened_rate: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., connections_closed_rate: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., interfaces: _Optional[_Iterable[_Union[_metrics_snapshot_pb2.NetworkInterface, _Mapping]]] = ..., ownership: _Optional[_Union[NetworkOwnership, _Mapping]] = ..., endpoints: _Optional[_Iterable[_Union[NetworkEndpoint, _Mapping]]] = ..., capabilities: _Optional[_Union[NetworkCapabilities, _Mapping]] = ..., verdict: _Optional[_Union[NetworkVerdict, _Mapping]] = ...) -> None: ...
 
 class NetworkOwnership(_message.Message):
     __slots__ = ("owners", "total_connections", "attributed_connections", "attribution_coverage_percent", "truncated", "reason", "provenance")
@@ -419,9 +244,9 @@ class NetworkEndpoint(_message.Message):
     direction: str
     port: int
     connections: int
-    age_seconds: MetricValue
+    age_seconds: _metrics_snapshot_pb2.MetricValue
     redacted_address: str
-    def __init__(self, scope: _Optional[str] = ..., direction: _Optional[str] = ..., port: _Optional[int] = ..., connections: _Optional[int] = ..., age_seconds: _Optional[_Union[MetricValue, _Mapping]] = ..., redacted_address: _Optional[str] = ...) -> None: ...
+    def __init__(self, scope: _Optional[str] = ..., direction: _Optional[str] = ..., port: _Optional[int] = ..., connections: _Optional[int] = ..., age_seconds: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., redacted_address: _Optional[str] = ...) -> None: ...
 
 class NetworkCapabilities(_message.Message):
     __slots__ = ("tcp_states", "interface_counters", "transport_counters", "ownership", "endpoints")
@@ -430,12 +255,12 @@ class NetworkCapabilities(_message.Message):
     TRANSPORT_COUNTERS_FIELD_NUMBER: _ClassVar[int]
     OWNERSHIP_FIELD_NUMBER: _ClassVar[int]
     ENDPOINTS_FIELD_NUMBER: _ClassVar[int]
-    tcp_states: MetricValue
-    interface_counters: MetricValue
-    transport_counters: MetricValue
-    ownership: MetricValue
-    endpoints: MetricValue
-    def __init__(self, tcp_states: _Optional[_Union[MetricValue, _Mapping]] = ..., interface_counters: _Optional[_Union[MetricValue, _Mapping]] = ..., transport_counters: _Optional[_Union[MetricValue, _Mapping]] = ..., ownership: _Optional[_Union[MetricValue, _Mapping]] = ..., endpoints: _Optional[_Union[MetricValue, _Mapping]] = ...) -> None: ...
+    tcp_states: _metrics_snapshot_pb2.MetricValue
+    interface_counters: _metrics_snapshot_pb2.MetricValue
+    transport_counters: _metrics_snapshot_pb2.MetricValue
+    ownership: _metrics_snapshot_pb2.MetricValue
+    endpoints: _metrics_snapshot_pb2.MetricValue
+    def __init__(self, tcp_states: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., interface_counters: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., transport_counters: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., ownership: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., endpoints: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ...) -> None: ...
 
 class NetworkVerdict(_message.Message):
     __slots__ = ("state", "summary", "reasons")
@@ -462,18 +287,26 @@ class SystemHealth(_message.Message):
     def __init__(self, file_descriptors: _Optional[_Union[FileDescriptorInfo, _Mapping]] = ..., service_dependencies: _Optional[_Iterable[_Union[ServiceHealth, _Mapping]]] = ..., certificates: _Optional[_Iterable[_Union[CertificateInfo, _Mapping]]] = ..., inotify_watchers: _Optional[_Union[InotifyWatcherInfo, _Mapping]] = ..., api_process_goroutines: _Optional[int] = ...) -> None: ...
 
 class GPUMetrics(_message.Message):
-    __slots__ = ("summary", "devices", "errors", "driver_version", "primary_model")
+    __slots__ = ("summary", "devices", "errors", "driver_version", "primary_model", "utilization_state", "temperature_state", "memory_used_state", "memory_total_state")
     SUMMARY_FIELD_NUMBER: _ClassVar[int]
     DEVICES_FIELD_NUMBER: _ClassVar[int]
     ERRORS_FIELD_NUMBER: _ClassVar[int]
     DRIVER_VERSION_FIELD_NUMBER: _ClassVar[int]
     PRIMARY_MODEL_FIELD_NUMBER: _ClassVar[int]
+    UTILIZATION_STATE_FIELD_NUMBER: _ClassVar[int]
+    TEMPERATURE_STATE_FIELD_NUMBER: _ClassVar[int]
+    MEMORY_USED_STATE_FIELD_NUMBER: _ClassVar[int]
+    MEMORY_TOTAL_STATE_FIELD_NUMBER: _ClassVar[int]
     summary: GPUSummary
     devices: _containers.RepeatedCompositeFieldContainer[GPUDeviceMetrics]
     errors: _containers.RepeatedScalarFieldContainer[str]
     driver_version: str
     primary_model: str
-    def __init__(self, summary: _Optional[_Union[GPUSummary, _Mapping]] = ..., devices: _Optional[_Iterable[_Union[GPUDeviceMetrics, _Mapping]]] = ..., errors: _Optional[_Iterable[str]] = ..., driver_version: _Optional[str] = ..., primary_model: _Optional[str] = ...) -> None: ...
+    utilization_state: _metrics_snapshot_pb2.MetricValue
+    temperature_state: _metrics_snapshot_pb2.MetricValue
+    memory_used_state: _metrics_snapshot_pb2.MetricValue
+    memory_total_state: _metrics_snapshot_pb2.MetricValue
+    def __init__(self, summary: _Optional[_Union[GPUSummary, _Mapping]] = ..., devices: _Optional[_Iterable[_Union[GPUDeviceMetrics, _Mapping]]] = ..., errors: _Optional[_Iterable[str]] = ..., driver_version: _Optional[str] = ..., primary_model: _Optional[str] = ..., utilization_state: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., temperature_state: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., memory_used_state: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., memory_total_state: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ...) -> None: ...
 
 class GPUSummary(_message.Message):
     __slots__ = ("total_utilization_percent", "average_utilization_percent", "total_memory_mb", "used_memory_mb", "average_temperature_c", "device_count")
@@ -564,8 +397,8 @@ class ProcessInfo(_message.Message):
     swap_kb: int
     major_faults_per_second: float
     cpu_seconds: float
-    cpu_seconds_state: MetricValue
-    def __init__(self, pid: _Optional[int] = ..., name: _Optional[str] = ..., cpu_percent: _Optional[float] = ..., memory_mb: _Optional[float] = ..., connections: _Optional[int] = ..., threads: _Optional[int] = ..., file_descriptors: _Optional[int] = ..., status: _Optional[str] = ..., goroutines: _Optional[int] = ..., swap_kb: _Optional[int] = ..., major_faults_per_second: _Optional[float] = ..., cpu_seconds: _Optional[float] = ..., cpu_seconds_state: _Optional[_Union[MetricValue, _Mapping]] = ...) -> None: ...
+    cpu_seconds_state: _metrics_snapshot_pb2.MetricValue
+    def __init__(self, pid: _Optional[int] = ..., name: _Optional[str] = ..., cpu_percent: _Optional[float] = ..., memory_mb: _Optional[float] = ..., connections: _Optional[int] = ..., threads: _Optional[int] = ..., file_descriptors: _Optional[int] = ..., status: _Optional[str] = ..., goroutines: _Optional[int] = ..., swap_kb: _Optional[int] = ..., major_faults_per_second: _Optional[float] = ..., cpu_seconds: _Optional[float] = ..., cpu_seconds_state: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ...) -> None: ...
 
 class PagingMetrics(_message.Message):
     __slots__ = ("swap_in_per_second", "swap_out_per_second", "swap_traffic_pages_per_second", "major_faults_per_second", "page_faults_per_second")
@@ -574,12 +407,12 @@ class PagingMetrics(_message.Message):
     SWAP_TRAFFIC_PAGES_PER_SECOND_FIELD_NUMBER: _ClassVar[int]
     MAJOR_FAULTS_PER_SECOND_FIELD_NUMBER: _ClassVar[int]
     PAGE_FAULTS_PER_SECOND_FIELD_NUMBER: _ClassVar[int]
-    swap_in_per_second: MetricValue
-    swap_out_per_second: MetricValue
-    swap_traffic_pages_per_second: MetricValue
-    major_faults_per_second: MetricValue
-    page_faults_per_second: MetricValue
-    def __init__(self, swap_in_per_second: _Optional[_Union[MetricValue, _Mapping]] = ..., swap_out_per_second: _Optional[_Union[MetricValue, _Mapping]] = ..., swap_traffic_pages_per_second: _Optional[_Union[MetricValue, _Mapping]] = ..., major_faults_per_second: _Optional[_Union[MetricValue, _Mapping]] = ..., page_faults_per_second: _Optional[_Union[MetricValue, _Mapping]] = ...) -> None: ...
+    swap_in_per_second: _metrics_snapshot_pb2.MetricValue
+    swap_out_per_second: _metrics_snapshot_pb2.MetricValue
+    swap_traffic_pages_per_second: _metrics_snapshot_pb2.MetricValue
+    major_faults_per_second: _metrics_snapshot_pb2.MetricValue
+    page_faults_per_second: _metrics_snapshot_pb2.MetricValue
+    def __init__(self, swap_in_per_second: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., swap_out_per_second: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., swap_traffic_pages_per_second: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., major_faults_per_second: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., page_faults_per_second: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ...) -> None: ...
 
 class FragmentationMetrics(_message.Message):
     __slots__ = ("max_free_order", "low_order_share", "compaction_failure_ratio", "compaction_rates", "buddyinfo")
@@ -588,8 +421,8 @@ class FragmentationMetrics(_message.Message):
         KEY_FIELD_NUMBER: _ClassVar[int]
         VALUE_FIELD_NUMBER: _ClassVar[int]
         key: str
-        value: MetricValue
-        def __init__(self, key: _Optional[str] = ..., value: _Optional[_Union[MetricValue, _Mapping]] = ...) -> None: ...
+        value: _metrics_snapshot_pb2.MetricValue
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ...) -> None: ...
     class BuddyinfoEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -602,15 +435,15 @@ class FragmentationMetrics(_message.Message):
     COMPACTION_FAILURE_RATIO_FIELD_NUMBER: _ClassVar[int]
     COMPACTION_RATES_FIELD_NUMBER: _ClassVar[int]
     BUDDYINFO_FIELD_NUMBER: _ClassVar[int]
-    max_free_order: MetricValue
-    low_order_share: MetricValue
-    compaction_failure_ratio: MetricValue
-    compaction_rates: _containers.MessageMap[str, MetricValue]
+    max_free_order: _metrics_snapshot_pb2.MetricValue
+    low_order_share: _metrics_snapshot_pb2.MetricValue
+    compaction_failure_ratio: _metrics_snapshot_pb2.MetricValue
+    compaction_rates: _containers.MessageMap[str, _metrics_snapshot_pb2.MetricValue]
     buddyinfo: _containers.ScalarMap[str, str]
-    def __init__(self, max_free_order: _Optional[_Union[MetricValue, _Mapping]] = ..., low_order_share: _Optional[_Union[MetricValue, _Mapping]] = ..., compaction_failure_ratio: _Optional[_Union[MetricValue, _Mapping]] = ..., compaction_rates: _Optional[_Mapping[str, MetricValue]] = ..., buddyinfo: _Optional[_Mapping[str, str]] = ...) -> None: ...
+    def __init__(self, max_free_order: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., low_order_share: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., compaction_failure_ratio: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., compaction_rates: _Optional[_Mapping[str, _metrics_snapshot_pb2.MetricValue]] = ..., buddyinfo: _Optional[_Mapping[str, str]] = ...) -> None: ...
 
 class TCPConnectionStates(_message.Message):
-    __slots__ = ("established", "time_wait", "close_wait", "fin_wait1", "fin_wait2", "syn_sent", "syn_recv", "closing", "last_ack", "listen", "total")
+    __slots__ = ("established", "time_wait", "close_wait", "fin_wait1", "fin_wait2", "syn_sent", "syn_recv", "closing", "last_ack", "listen", "total", "new_syn_recv")
     ESTABLISHED_FIELD_NUMBER: _ClassVar[int]
     TIME_WAIT_FIELD_NUMBER: _ClassVar[int]
     CLOSE_WAIT_FIELD_NUMBER: _ClassVar[int]
@@ -622,6 +455,7 @@ class TCPConnectionStates(_message.Message):
     LAST_ACK_FIELD_NUMBER: _ClassVar[int]
     LISTEN_FIELD_NUMBER: _ClassVar[int]
     TOTAL_FIELD_NUMBER: _ClassVar[int]
+    NEW_SYN_RECV_FIELD_NUMBER: _ClassVar[int]
     established: int
     time_wait: int
     close_wait: int
@@ -633,7 +467,8 @@ class TCPConnectionStates(_message.Message):
     last_ack: int
     listen: int
     total: int
-    def __init__(self, established: _Optional[int] = ..., time_wait: _Optional[int] = ..., close_wait: _Optional[int] = ..., fin_wait1: _Optional[int] = ..., fin_wait2: _Optional[int] = ..., syn_sent: _Optional[int] = ..., syn_recv: _Optional[int] = ..., closing: _Optional[int] = ..., last_ack: _Optional[int] = ..., listen: _Optional[int] = ..., total: _Optional[int] = ...) -> None: ...
+    new_syn_recv: int
+    def __init__(self, established: _Optional[int] = ..., time_wait: _Optional[int] = ..., close_wait: _Optional[int] = ..., fin_wait1: _Optional[int] = ..., fin_wait2: _Optional[int] = ..., syn_sent: _Optional[int] = ..., syn_recv: _Optional[int] = ..., closing: _Optional[int] = ..., last_ack: _Optional[int] = ..., listen: _Optional[int] = ..., total: _Optional[int] = ..., new_syn_recv: _Optional[int] = ...) -> None: ...
 
 class ConnectionPool(_message.Message):
     __slots__ = ("name", "active", "idle", "max_size", "waiting", "healthy", "leak_risk")
@@ -692,27 +527,41 @@ class CertificateInfo(_message.Message):
     def __init__(self, domain: _Optional[str] = ..., days_to_expiry: _Optional[int] = ..., status: _Optional[str] = ...) -> None: ...
 
 class SwapInfo(_message.Message):
-    __slots__ = ("used", "total", "percent")
+    __slots__ = ("used", "total", "percent", "state")
     USED_FIELD_NUMBER: _ClassVar[int]
     TOTAL_FIELD_NUMBER: _ClassVar[int]
     PERCENT_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
     used: int
     total: int
     percent: float
-    def __init__(self, used: _Optional[int] = ..., total: _Optional[int] = ..., percent: _Optional[float] = ...) -> None: ...
+    state: _metrics_snapshot_pb2.MetricValue
+    def __init__(self, used: _Optional[int] = ..., total: _Optional[int] = ..., percent: _Optional[float] = ..., state: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ...) -> None: ...
 
 class DiskInfo(_message.Message):
-    __slots__ = ("used", "total", "percent")
+    __slots__ = ("used", "total", "percent", "available", "status", "reason", "provenance", "observed_at", "freshness_budget_seconds")
     USED_FIELD_NUMBER: _ClassVar[int]
     TOTAL_FIELD_NUMBER: _ClassVar[int]
     PERCENT_FIELD_NUMBER: _ClassVar[int]
+    AVAILABLE_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    PROVENANCE_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    FRESHNESS_BUDGET_SECONDS_FIELD_NUMBER: _ClassVar[int]
     used: int
     total: int
     percent: float
-    def __init__(self, used: _Optional[int] = ..., total: _Optional[int] = ..., percent: _Optional[float] = ...) -> None: ...
+    available: int
+    status: str
+    reason: str
+    provenance: str
+    observed_at: _timestamp_pb2.Timestamp
+    freshness_budget_seconds: float
+    def __init__(self, used: _Optional[int] = ..., total: _Optional[int] = ..., percent: _Optional[float] = ..., available: _Optional[int] = ..., status: _Optional[str] = ..., reason: _Optional[str] = ..., provenance: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., freshness_budget_seconds: _Optional[float] = ...) -> None: ...
 
 class DiskPartitionInfo(_message.Message):
-    __slots__ = ("device", "mount_point", "size_bytes", "size_human", "used_bytes", "used_human", "available_bytes", "available_human", "use_percent")
+    __slots__ = ("device", "mount_point", "size_bytes", "size_human", "used_bytes", "used_human", "available_bytes", "available_human", "use_percent", "status", "reason", "provenance", "observed_at", "filesystem_type", "freshness_budget_seconds")
     DEVICE_FIELD_NUMBER: _ClassVar[int]
     MOUNT_POINT_FIELD_NUMBER: _ClassVar[int]
     SIZE_BYTES_FIELD_NUMBER: _ClassVar[int]
@@ -722,6 +571,12 @@ class DiskPartitionInfo(_message.Message):
     AVAILABLE_BYTES_FIELD_NUMBER: _ClassVar[int]
     AVAILABLE_HUMAN_FIELD_NUMBER: _ClassVar[int]
     USE_PERCENT_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    PROVENANCE_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    FILESYSTEM_TYPE_FIELD_NUMBER: _ClassVar[int]
+    FRESHNESS_BUDGET_SECONDS_FIELD_NUMBER: _ClassVar[int]
     device: str
     mount_point: str
     size_bytes: int
@@ -731,7 +586,13 @@ class DiskPartitionInfo(_message.Message):
     available_bytes: int
     available_human: str
     use_percent: float
-    def __init__(self, device: _Optional[str] = ..., mount_point: _Optional[str] = ..., size_bytes: _Optional[int] = ..., size_human: _Optional[str] = ..., used_bytes: _Optional[int] = ..., used_human: _Optional[str] = ..., available_bytes: _Optional[int] = ..., available_human: _Optional[str] = ..., use_percent: _Optional[float] = ...) -> None: ...
+    status: str
+    reason: str
+    provenance: str
+    observed_at: _timestamp_pb2.Timestamp
+    filesystem_type: str
+    freshness_budget_seconds: float
+    def __init__(self, device: _Optional[str] = ..., mount_point: _Optional[str] = ..., size_bytes: _Optional[int] = ..., size_human: _Optional[str] = ..., used_bytes: _Optional[int] = ..., used_human: _Optional[str] = ..., available_bytes: _Optional[int] = ..., available_human: _Optional[str] = ..., use_percent: _Optional[float] = ..., status: _Optional[str] = ..., reason: _Optional[str] = ..., provenance: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., filesystem_type: _Optional[str] = ..., freshness_budget_seconds: _Optional[float] = ...) -> None: ...
 
 class DiskUsageEntry(_message.Message):
     __slots__ = ("path", "size_bytes", "size_human", "category")
@@ -764,25 +625,41 @@ class DiskDetailResponse(_message.Message):
     def __init__(self, partitions: _Optional[_Iterable[_Union[DiskPartitionInfo, _Mapping]]] = ..., active_mount: _Optional[str] = ..., depth: _Optional[int] = ..., top_directories: _Optional[_Iterable[_Union[DiskUsageEntry, _Mapping]]] = ..., largest_files: _Optional[_Iterable[_Union[DiskUsageEntry, _Mapping]]] = ..., notes: _Optional[_Iterable[str]] = ..., timestamp: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class PortUsageInfo(_message.Message):
-    __slots__ = ("used", "total")
+    __slots__ = ("used", "total", "status", "reason", "provenance", "observed_at")
     USED_FIELD_NUMBER: _ClassVar[int]
     TOTAL_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    PROVENANCE_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
     used: int
     total: int
-    def __init__(self, used: _Optional[int] = ..., total: _Optional[int] = ...) -> None: ...
+    status: str
+    reason: str
+    provenance: str
+    observed_at: _timestamp_pb2.Timestamp
+    def __init__(self, used: _Optional[int] = ..., total: _Optional[int] = ..., status: _Optional[str] = ..., reason: _Optional[str] = ..., provenance: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class FileDescriptorInfo(_message.Message):
-    __slots__ = ("used", "max", "percent")
+    __slots__ = ("used", "max", "percent", "status", "reason", "provenance", "observed_at")
     USED_FIELD_NUMBER: _ClassVar[int]
     MAX_FIELD_NUMBER: _ClassVar[int]
     PERCENT_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    PROVENANCE_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
     used: int
     max: int
     percent: float
-    def __init__(self, used: _Optional[int] = ..., max: _Optional[int] = ..., percent: _Optional[float] = ...) -> None: ...
+    status: str
+    reason: str
+    provenance: str
+    observed_at: _timestamp_pb2.Timestamp
+    def __init__(self, used: _Optional[int] = ..., max: _Optional[int] = ..., percent: _Optional[float] = ..., status: _Optional[str] = ..., reason: _Optional[str] = ..., provenance: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class InotifyWatcherInfo(_message.Message):
-    __slots__ = ("supported", "watches_used", "watches_max", "watches_percent", "instances_used", "instances_max", "instances_percent")
+    __slots__ = ("supported", "watches_used", "watches_max", "watches_percent", "instances_used", "instances_max", "instances_percent", "status", "reason", "provenance", "observed_at")
     SUPPORTED_FIELD_NUMBER: _ClassVar[int]
     WATCHES_USED_FIELD_NUMBER: _ClassVar[int]
     WATCHES_MAX_FIELD_NUMBER: _ClassVar[int]
@@ -790,6 +667,10 @@ class InotifyWatcherInfo(_message.Message):
     INSTANCES_USED_FIELD_NUMBER: _ClassVar[int]
     INSTANCES_MAX_FIELD_NUMBER: _ClassVar[int]
     INSTANCES_PERCENT_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    PROVENANCE_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
     supported: bool
     watches_used: int
     watches_max: int
@@ -797,7 +678,11 @@ class InotifyWatcherInfo(_message.Message):
     instances_used: int
     instances_max: int
     instances_percent: float
-    def __init__(self, supported: _Optional[bool] = ..., watches_used: _Optional[int] = ..., watches_max: _Optional[int] = ..., watches_percent: _Optional[float] = ..., instances_used: _Optional[int] = ..., instances_max: _Optional[int] = ..., instances_percent: _Optional[float] = ...) -> None: ...
+    status: str
+    reason: str
+    provenance: str
+    observed_at: _timestamp_pb2.Timestamp
+    def __init__(self, supported: _Optional[bool] = ..., watches_used: _Optional[int] = ..., watches_max: _Optional[int] = ..., watches_percent: _Optional[float] = ..., instances_used: _Optional[int] = ..., instances_max: _Optional[int] = ..., instances_percent: _Optional[float] = ..., status: _Optional[str] = ..., reason: _Optional[str] = ..., provenance: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class ProcessMonitorData(_message.Message):
     __slots__ = ("process_health", "resource_matrix", "timestamp")
@@ -866,18 +751,24 @@ class ProcessTimelineResponse(_message.Message):
     def __init__(self, window_seconds: _Optional[int] = ..., owner: _Optional[str] = ..., top: _Optional[int] = ..., count: _Optional[int] = ..., entries: _Optional[_Iterable[_Union[ProcessTimelineEntry, _Mapping]]] = ..., covered_start: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., covered_end: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., rank: _Optional[str] = ...) -> None: ...
 
 class ProcessHealthInfo(_message.Message):
-    __slots__ = ("total_processes", "zombie_processes", "high_thread_count", "leak_candidates", "zombie_count")
+    __slots__ = ("total_processes", "zombie_processes", "high_thread_count", "leak_candidates", "zombie_count", "leak_candidate_count", "total_process_count", "high_thread_process_count")
     TOTAL_PROCESSES_FIELD_NUMBER: _ClassVar[int]
     ZOMBIE_PROCESSES_FIELD_NUMBER: _ClassVar[int]
     HIGH_THREAD_COUNT_FIELD_NUMBER: _ClassVar[int]
     LEAK_CANDIDATES_FIELD_NUMBER: _ClassVar[int]
     ZOMBIE_COUNT_FIELD_NUMBER: _ClassVar[int]
+    LEAK_CANDIDATE_COUNT_FIELD_NUMBER: _ClassVar[int]
+    TOTAL_PROCESS_COUNT_FIELD_NUMBER: _ClassVar[int]
+    HIGH_THREAD_PROCESS_COUNT_FIELD_NUMBER: _ClassVar[int]
     total_processes: int
     zombie_processes: _containers.RepeatedCompositeFieldContainer[ProcessInfo]
     high_thread_count: _containers.RepeatedCompositeFieldContainer[ProcessInfo]
     leak_candidates: _containers.RepeatedCompositeFieldContainer[ProcessInfo]
-    zombie_count: MetricValue
-    def __init__(self, total_processes: _Optional[int] = ..., zombie_processes: _Optional[_Iterable[_Union[ProcessInfo, _Mapping]]] = ..., high_thread_count: _Optional[_Iterable[_Union[ProcessInfo, _Mapping]]] = ..., leak_candidates: _Optional[_Iterable[_Union[ProcessInfo, _Mapping]]] = ..., zombie_count: _Optional[_Union[MetricValue, _Mapping]] = ...) -> None: ...
+    zombie_count: _metrics_snapshot_pb2.MetricValue
+    leak_candidate_count: _metrics_snapshot_pb2.MetricValue
+    total_process_count: _metrics_snapshot_pb2.MetricValue
+    high_thread_process_count: _metrics_snapshot_pb2.MetricValue
+    def __init__(self, total_processes: _Optional[int] = ..., zombie_processes: _Optional[_Iterable[_Union[ProcessInfo, _Mapping]]] = ..., high_thread_count: _Optional[_Iterable[_Union[ProcessInfo, _Mapping]]] = ..., leak_candidates: _Optional[_Iterable[_Union[ProcessInfo, _Mapping]]] = ..., zombie_count: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., leak_candidate_count: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., total_process_count: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., high_thread_process_count: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ...) -> None: ...
 
 class InfrastructureMonitorData(_message.Message):
     __slots__ = ("database_pools", "http_client_pools", "message_queues", "storage_io", "timestamp")
@@ -902,22 +793,32 @@ class MessageQueueInfo(_message.Message):
     def __init__(self, redis_pubsub: _Optional[_Union[RedisPubSubInfo, _Mapping]] = ..., background_jobs: _Optional[_Union[BackgroundJobsInfo, _Mapping]] = ...) -> None: ...
 
 class RedisPubSubInfo(_message.Message):
-    __slots__ = ("subscribers", "channels")
+    __slots__ = ("subscribers", "channels", "subscribers_state", "channels_state")
     SUBSCRIBERS_FIELD_NUMBER: _ClassVar[int]
     CHANNELS_FIELD_NUMBER: _ClassVar[int]
+    SUBSCRIBERS_STATE_FIELD_NUMBER: _ClassVar[int]
+    CHANNELS_STATE_FIELD_NUMBER: _ClassVar[int]
     subscribers: int
     channels: int
-    def __init__(self, subscribers: _Optional[int] = ..., channels: _Optional[int] = ...) -> None: ...
+    subscribers_state: _metrics_snapshot_pb2.MetricValue
+    channels_state: _metrics_snapshot_pb2.MetricValue
+    def __init__(self, subscribers: _Optional[int] = ..., channels: _Optional[int] = ..., subscribers_state: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., channels_state: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ...) -> None: ...
 
 class BackgroundJobsInfo(_message.Message):
-    __slots__ = ("pending", "active", "failed")
+    __slots__ = ("pending", "active", "failed", "pending_state", "active_state", "failed_state")
     PENDING_FIELD_NUMBER: _ClassVar[int]
     ACTIVE_FIELD_NUMBER: _ClassVar[int]
     FAILED_FIELD_NUMBER: _ClassVar[int]
+    PENDING_STATE_FIELD_NUMBER: _ClassVar[int]
+    ACTIVE_STATE_FIELD_NUMBER: _ClassVar[int]
+    FAILED_STATE_FIELD_NUMBER: _ClassVar[int]
     pending: int
     active: int
     failed: int
-    def __init__(self, pending: _Optional[int] = ..., active: _Optional[int] = ..., failed: _Optional[int] = ...) -> None: ...
+    pending_state: _metrics_snapshot_pb2.MetricValue
+    active_state: _metrics_snapshot_pb2.MetricValue
+    failed_state: _metrics_snapshot_pb2.MetricValue
+    def __init__(self, pending: _Optional[int] = ..., active: _Optional[int] = ..., failed: _Optional[int] = ..., pending_state: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., active_state: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., failed_state: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ...) -> None: ...
 
 class StorageIOInfo(_message.Message):
     __slots__ = ("disk_queue_depth", "io_wait_percent", "read_mb_per_sec", "write_mb_per_sec", "read_rate", "write_rate", "disk_queue_depth_state", "io_wait_state")
@@ -933,11 +834,11 @@ class StorageIOInfo(_message.Message):
     io_wait_percent: float
     read_mb_per_sec: float
     write_mb_per_sec: float
-    read_rate: MetricValue
-    write_rate: MetricValue
-    disk_queue_depth_state: MetricValue
-    io_wait_state: MetricValue
-    def __init__(self, disk_queue_depth: _Optional[float] = ..., io_wait_percent: _Optional[float] = ..., read_mb_per_sec: _Optional[float] = ..., write_mb_per_sec: _Optional[float] = ..., read_rate: _Optional[_Union[MetricValue, _Mapping]] = ..., write_rate: _Optional[_Union[MetricValue, _Mapping]] = ..., disk_queue_depth_state: _Optional[_Union[MetricValue, _Mapping]] = ..., io_wait_state: _Optional[_Union[MetricValue, _Mapping]] = ...) -> None: ...
+    read_rate: _metrics_snapshot_pb2.MetricValue
+    write_rate: _metrics_snapshot_pb2.MetricValue
+    disk_queue_depth_state: _metrics_snapshot_pb2.MetricValue
+    io_wait_state: _metrics_snapshot_pb2.MetricValue
+    def __init__(self, disk_queue_depth: _Optional[float] = ..., io_wait_percent: _Optional[float] = ..., read_mb_per_sec: _Optional[float] = ..., write_mb_per_sec: _Optional[float] = ..., read_rate: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., write_rate: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., disk_queue_depth_state: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ..., io_wait_state: _Optional[_Union[_metrics_snapshot_pb2.MetricValue, _Mapping]] = ...) -> None: ...
 
 class GetCurrentMetricsRequest(_message.Message):
     __slots__ = ("fresh",)
@@ -948,8 +849,8 @@ class GetCurrentMetricsRequest(_message.Message):
 class GetCurrentMetricsResponse(_message.Message):
     __slots__ = ("metrics",)
     METRICS_FIELD_NUMBER: _ClassVar[int]
-    metrics: MetricsResponse
-    def __init__(self, metrics: _Optional[_Union[MetricsResponse, _Mapping]] = ...) -> None: ...
+    metrics: _metrics_snapshot_pb2.MetricsResponse
+    def __init__(self, metrics: _Optional[_Union[_metrics_snapshot_pb2.MetricsResponse, _Mapping]] = ...) -> None: ...
 
 class GetDetailedMetricsRequest(_message.Message):
     __slots__ = ()
@@ -1042,8 +943,8 @@ class GetMetricsTimelineRequest(_message.Message):
 class GetMetricsTimelineResponse(_message.Message):
     __slots__ = ("timeline",)
     TIMELINE_FIELD_NUMBER: _ClassVar[int]
-    timeline: MetricsTimelineResponse
-    def __init__(self, timeline: _Optional[_Union[MetricsTimelineResponse, _Mapping]] = ...) -> None: ...
+    timeline: _metrics_snapshot_pb2.MetricsTimelineResponse
+    def __init__(self, timeline: _Optional[_Union[_metrics_snapshot_pb2.MetricsTimelineResponse, _Mapping]] = ...) -> None: ...
 
 class GetDiskDetailRequest(_message.Message):
     __slots__ = ("mount", "depth", "limit", "include_files")

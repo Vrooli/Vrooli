@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"syscall"
 	"time"
+
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 const (
@@ -54,7 +56,10 @@ func newStewardParticipant(uid uint32) (ownerParticipant, error) {
 	if !filepath.IsAbs(owner.HomeDir) {
 		return nil, errors.New("steward owner home must be absolute")
 	}
-	portfolio := filepath.Join(owner.HomeDir, ".vrooli", "portfolio")
+	portfolio, err := repocontract.RuntimeHomeEntryPath(owner.HomeDir, repocontract.HomeKeyPortfolio)
+	if err != nil {
+		return nil, fmt.Errorf("resolve Portfolio runtime-home entry for owner %s: %w", owner.Username, err)
+	}
 	script := filepath.Join(portfolio, "steward", "bin", "maintenance.py")
 	return stewardParticipant{run: func(ctx context.Context, args ...string) ([]byte, error) {
 		cmd := exec.CommandContext(ctx, "/usr/bin/python3", append([]string{"-I", script}, args...)...)

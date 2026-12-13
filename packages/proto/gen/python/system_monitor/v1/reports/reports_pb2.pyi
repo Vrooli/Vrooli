@@ -73,7 +73,7 @@ class ReportAlert(_message.Message):
     def __init__(self, timestamp: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., severity: _Optional[str] = ..., category: _Optional[str] = ..., message: _Optional[str] = ..., resolved: _Optional[bool] = ...) -> None: ...
 
 class EnhancedSystemReport(_message.Message):
-    __slots__ = ("report_id", "report_type", "generated_at", "time_range", "actual_duration", "date_range_display", "executive_summary", "performance", "trends", "recommendations", "highlights", "metrics_count", "alerts_count", "investigations_count", "owner_resources", "current_vram", "host_resources")
+    __slots__ = ("report_id", "report_type", "generated_at", "time_range", "actual_duration", "date_range_display", "executive_summary", "performance", "trends", "recommendations", "highlights", "metrics_count", "alerts_count", "investigations_count", "owner_resources", "current_vram", "host_resources", "signal_coverage", "alerts", "active_alerts_count", "warnings")
     REPORT_ID_FIELD_NUMBER: _ClassVar[int]
     REPORT_TYPE_FIELD_NUMBER: _ClassVar[int]
     GENERATED_AT_FIELD_NUMBER: _ClassVar[int]
@@ -91,6 +91,10 @@ class EnhancedSystemReport(_message.Message):
     OWNER_RESOURCES_FIELD_NUMBER: _ClassVar[int]
     CURRENT_VRAM_FIELD_NUMBER: _ClassVar[int]
     HOST_RESOURCES_FIELD_NUMBER: _ClassVar[int]
+    SIGNAL_COVERAGE_FIELD_NUMBER: _ClassVar[int]
+    ALERTS_FIELD_NUMBER: _ClassVar[int]
+    ACTIVE_ALERTS_COUNT_FIELD_NUMBER: _ClassVar[int]
+    WARNINGS_FIELD_NUMBER: _ClassVar[int]
     report_id: str
     report_type: str
     generated_at: _timestamp_pb2.Timestamp
@@ -108,7 +112,76 @@ class EnhancedSystemReport(_message.Message):
     owner_resources: OwnerResourceReport
     current_vram: CurrentVRAMSnapshot
     host_resources: HostResourceWindow
-    def __init__(self, report_id: _Optional[str] = ..., report_type: _Optional[str] = ..., generated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., time_range: _Optional[_Union[ReportTimeRange, _Mapping]] = ..., actual_duration: _Optional[str] = ..., date_range_display: _Optional[str] = ..., executive_summary: _Optional[_Union[EnhancedExecutiveSummary, _Mapping]] = ..., performance: _Optional[_Union[PerformanceAnalysis, _Mapping]] = ..., trends: _Optional[_Iterable[_Union[Trend, _Mapping]]] = ..., recommendations: _Optional[_Iterable[str]] = ..., highlights: _Optional[_Iterable[str]] = ..., metrics_count: _Optional[int] = ..., alerts_count: _Optional[int] = ..., investigations_count: _Optional[int] = ..., owner_resources: _Optional[_Union[OwnerResourceReport, _Mapping]] = ..., current_vram: _Optional[_Union[CurrentVRAMSnapshot, _Mapping]] = ..., host_resources: _Optional[_Union[HostResourceWindow, _Mapping]] = ...) -> None: ...
+    signal_coverage: _containers.RepeatedCompositeFieldContainer[ReportSignalCoverage]
+    alerts: _containers.RepeatedCompositeFieldContainer[ReportAlertEvidence]
+    active_alerts_count: int
+    warnings: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, report_id: _Optional[str] = ..., report_type: _Optional[str] = ..., generated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., time_range: _Optional[_Union[ReportTimeRange, _Mapping]] = ..., actual_duration: _Optional[str] = ..., date_range_display: _Optional[str] = ..., executive_summary: _Optional[_Union[EnhancedExecutiveSummary, _Mapping]] = ..., performance: _Optional[_Union[PerformanceAnalysis, _Mapping]] = ..., trends: _Optional[_Iterable[_Union[Trend, _Mapping]]] = ..., recommendations: _Optional[_Iterable[str]] = ..., highlights: _Optional[_Iterable[str]] = ..., metrics_count: _Optional[int] = ..., alerts_count: _Optional[int] = ..., investigations_count: _Optional[int] = ..., owner_resources: _Optional[_Union[OwnerResourceReport, _Mapping]] = ..., current_vram: _Optional[_Union[CurrentVRAMSnapshot, _Mapping]] = ..., host_resources: _Optional[_Union[HostResourceWindow, _Mapping]] = ..., signal_coverage: _Optional[_Iterable[_Union[ReportSignalCoverage, _Mapping]]] = ..., alerts: _Optional[_Iterable[_Union[ReportAlertEvidence, _Mapping]]] = ..., active_alerts_count: _Optional[int] = ..., warnings: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class ReportSignalCoverage(_message.Message):
+    __slots__ = ("signal", "units", "total_samples", "measured_samples", "unavailable_samples", "invalid_measured_samples", "state_counts", "sources", "first_observed_at", "last_observed_at", "timestamp_fallback_samples")
+    class StateCountsEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: int
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[int] = ...) -> None: ...
+    SIGNAL_FIELD_NUMBER: _ClassVar[int]
+    UNITS_FIELD_NUMBER: _ClassVar[int]
+    TOTAL_SAMPLES_FIELD_NUMBER: _ClassVar[int]
+    MEASURED_SAMPLES_FIELD_NUMBER: _ClassVar[int]
+    UNAVAILABLE_SAMPLES_FIELD_NUMBER: _ClassVar[int]
+    INVALID_MEASURED_SAMPLES_FIELD_NUMBER: _ClassVar[int]
+    STATE_COUNTS_FIELD_NUMBER: _ClassVar[int]
+    SOURCES_FIELD_NUMBER: _ClassVar[int]
+    FIRST_OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    LAST_OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    TIMESTAMP_FALLBACK_SAMPLES_FIELD_NUMBER: _ClassVar[int]
+    signal: str
+    units: str
+    total_samples: int
+    measured_samples: int
+    unavailable_samples: int
+    invalid_measured_samples: int
+    state_counts: _containers.ScalarMap[str, int]
+    sources: _containers.RepeatedScalarFieldContainer[str]
+    first_observed_at: _timestamp_pb2.Timestamp
+    last_observed_at: _timestamp_pb2.Timestamp
+    timestamp_fallback_samples: int
+    def __init__(self, signal: _Optional[str] = ..., units: _Optional[str] = ..., total_samples: _Optional[int] = ..., measured_samples: _Optional[int] = ..., unavailable_samples: _Optional[int] = ..., invalid_measured_samples: _Optional[int] = ..., state_counts: _Optional[_Mapping[str, int]] = ..., sources: _Optional[_Iterable[str]] = ..., first_observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., last_observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., timestamp_fallback_samples: _Optional[int] = ...) -> None: ...
+
+class ReportAlertEvidence(_message.Message):
+    __slots__ = ("id", "type", "severity", "message", "metric_name", "metric_value", "timestamp", "acked_at", "resolved_at", "observation_source", "observation_units", "observation_cycle_id", "observation_at", "details_json")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    TYPE_FIELD_NUMBER: _ClassVar[int]
+    SEVERITY_FIELD_NUMBER: _ClassVar[int]
+    MESSAGE_FIELD_NUMBER: _ClassVar[int]
+    METRIC_NAME_FIELD_NUMBER: _ClassVar[int]
+    METRIC_VALUE_FIELD_NUMBER: _ClassVar[int]
+    TIMESTAMP_FIELD_NUMBER: _ClassVar[int]
+    ACKED_AT_FIELD_NUMBER: _ClassVar[int]
+    RESOLVED_AT_FIELD_NUMBER: _ClassVar[int]
+    OBSERVATION_SOURCE_FIELD_NUMBER: _ClassVar[int]
+    OBSERVATION_UNITS_FIELD_NUMBER: _ClassVar[int]
+    OBSERVATION_CYCLE_ID_FIELD_NUMBER: _ClassVar[int]
+    OBSERVATION_AT_FIELD_NUMBER: _ClassVar[int]
+    DETAILS_JSON_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    type: str
+    severity: str
+    message: str
+    metric_name: str
+    metric_value: float
+    timestamp: _timestamp_pb2.Timestamp
+    acked_at: _timestamp_pb2.Timestamp
+    resolved_at: _timestamp_pb2.Timestamp
+    observation_source: str
+    observation_units: str
+    observation_cycle_id: str
+    observation_at: _timestamp_pb2.Timestamp
+    details_json: str
+    def __init__(self, id: _Optional[str] = ..., type: _Optional[str] = ..., severity: _Optional[str] = ..., message: _Optional[str] = ..., metric_name: _Optional[str] = ..., metric_value: _Optional[float] = ..., timestamp: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., acked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., resolved_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., observation_source: _Optional[str] = ..., observation_units: _Optional[str] = ..., observation_cycle_id: _Optional[str] = ..., observation_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., details_json: _Optional[str] = ...) -> None: ...
 
 class OwnerResourceReport(_message.Message):
     __slots__ = ("window_start", "window_end", "complete", "attribution_complete", "returned_process_groups", "owners", "sample_coverage_start", "sample_coverage_end", "swap_coverage_complete", "swap_measured_samples", "swap_unknown_samples", "swap_coverage_start", "swap_coverage_end", "rankings", "unknown_owner_breakdown", "owner_count", "owners_truncated", "inventory_hint", "selection_method", "ranking_attribution_policy")
@@ -365,7 +438,10 @@ class PerformanceAnalysis(_message.Message):
     def __init__(self, cpu: _Optional[_Union[MetricStats, _Mapping]] = ..., memory: _Optional[_Union[MetricStats, _Mapping]] = ..., time_range: _Optional[str] = ...) -> None: ...
 
 class MetricStats(_message.Message):
-    __slots__ = ("average", "min", "max", "std_dev", "peak_value", "peak_time", "min_time")
+    __slots__ = ("status", "samples", "expected_samples", "average", "min", "max", "std_dev", "peak_value", "peak_time", "min_time")
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    SAMPLES_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_SAMPLES_FIELD_NUMBER: _ClassVar[int]
     AVERAGE_FIELD_NUMBER: _ClassVar[int]
     MIN_FIELD_NUMBER: _ClassVar[int]
     MAX_FIELD_NUMBER: _ClassVar[int]
@@ -373,6 +449,9 @@ class MetricStats(_message.Message):
     PEAK_VALUE_FIELD_NUMBER: _ClassVar[int]
     PEAK_TIME_FIELD_NUMBER: _ClassVar[int]
     MIN_TIME_FIELD_NUMBER: _ClassVar[int]
+    status: str
+    samples: int
+    expected_samples: int
     average: float
     min: float
     max: float
@@ -380,7 +459,7 @@ class MetricStats(_message.Message):
     peak_value: float
     peak_time: _timestamp_pb2.Timestamp
     min_time: _timestamp_pb2.Timestamp
-    def __init__(self, average: _Optional[float] = ..., min: _Optional[float] = ..., max: _Optional[float] = ..., std_dev: _Optional[float] = ..., peak_value: _Optional[float] = ..., peak_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., min_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    def __init__(self, status: _Optional[str] = ..., samples: _Optional[int] = ..., expected_samples: _Optional[int] = ..., average: _Optional[float] = ..., min: _Optional[float] = ..., max: _Optional[float] = ..., std_dev: _Optional[float] = ..., peak_value: _Optional[float] = ..., peak_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., min_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class Trend(_message.Message):
     __slots__ = ("name", "direction", "change", "change_percent")

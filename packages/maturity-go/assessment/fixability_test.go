@@ -64,6 +64,38 @@ func TestValidateSpecRejectsInvalidFixability(t *testing.T) {
 	}
 }
 
+func TestValidateSpecChecksTriageDeclarationVersionAndReferences(t *testing.T) {
+	tests := []struct {
+		name    string
+		binding *FindingTriageBinding
+		want    string
+	}{
+		{name: "unsupported version", binding: &FindingTriageBinding{SchemaVersion: "v2"}, want: "schema_version"},
+		{name: "empty owner object", binding: &FindingTriageBinding{SchemaVersion: "finding-triage/v1", Owner: &FindingTriageOwner{}}, want: "at least one owner reference"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			spec := validSpec()
+			mapping := spec.Findings["measures.uncovered-domain"]
+			mapping.TriageBinding = tc.binding
+			spec.Findings["measures.uncovered-domain"] = mapping
+			err := ValidateSpec(spec)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("ValidateSpec error = %v, want containing %q", err, tc.want)
+			}
+		})
+	}
+	// An explicit declaration with no owner means the source examined the
+	// contract and deliberately left this finding unbound.
+	spec := validSpec()
+	mapping := spec.Findings["measures.uncovered-domain"]
+	mapping.TriageBinding = &FindingTriageBinding{SchemaVersion: "finding-triage/v1"}
+	spec.Findings["measures.uncovered-domain"] = mapping
+	if err := ValidateSpec(spec); err != nil {
+		t.Fatalf("explicit unbound declaration rejected: %v", err)
+	}
+}
+
 func TestEffectiveFixDefaults(t *testing.T) {
 	// Absent fix_class is the conservative manual default with no fixer status.
 	var m FindingMapping

@@ -20,6 +20,7 @@ import (
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
+	"github.com/vrooli/vrooli/internal/tuning"
 )
 
 const (
@@ -175,7 +176,7 @@ func installAdapterLocked(ctx context.Context, root string, receipt Receipt) (Re
 		return Receipt{}, err
 	}
 	candidate := filepath.Join(stage, "source")
-	if err = os.MkdirAll(stage, 0o700); err != nil {
+	if err = os.MkdirAll(stage, tuning.PermPrivateDir); err != nil {
 		return Receipt{}, err
 	}
 	digest, err := applySourceAdapter(original, candidate)
@@ -196,7 +197,7 @@ func installAdapterLocked(ctx context.Context, root string, receipt Receipt) (Re
 	if err != nil {
 		return Receipt{}, err
 	}
-	if err = writeAtomic(filepath.Join(root, sourceProfileFile), b, 0o600); err != nil {
+	if err = writeAtomic(filepath.Join(root, sourceProfileFile), b, tuning.PermSecret); err != nil {
 		return Receipt{}, err
 	}
 	return receipt, nil
@@ -304,7 +305,7 @@ func Provision(ctx context.Context) (string, error) {
 		return "", err
 	}
 	b, _ := json.MarshalIndent(r, "", "  ")
-	if err = os.WriteFile(filepath.Join(candidate, sourceProfileFile), b, 0o600); err != nil {
+	if err = os.WriteFile(filepath.Join(candidate, sourceProfileFile), b, tuning.PermSecret); err != nil {
 		return "", err
 	}
 	if _, err = installAdapterLocked(ctx, candidate, r); err != nil {

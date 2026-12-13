@@ -284,6 +284,17 @@ message FailureSample {
   ProgramStatus status = 4;
   FailureCause failure_cause = 5;
 }
+// FailureClassSummary ranks distinct failure classes across all eligible callers.
+// It is computed separately from caller/provenance detail groups.
+message FailureClassSummary {
+  string shape = 1;
+  int64 count = 2;
+  string first_seen = 3;
+  string last_seen = 4;
+  FailureCause dominant_failure_cause = 5;
+  string effect_receipt_status = 6;
+  string retry_recovery_status = 7;
+}
 message MineFailuresResponse {
   repeated FailureShape shapes = 1;
   int64 count = 2;
@@ -300,6 +311,9 @@ message MineFailuresResponse {
   int64 unsettled_run_count = 12;
   int64 total_failure_groups = 13;
   bool truncated = 14;
+  repeated FailureClassSummary top_classes = 15;
+  int64 total_failure_classes = 16;
+  bool class_truncated = 17;
 }
 message MineRefusalsRequest {
   bool include_operator = 1;

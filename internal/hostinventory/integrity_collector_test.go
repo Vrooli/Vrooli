@@ -9,6 +9,53 @@ import (
 	"time"
 )
 
+type integritySignalRunner struct {
+	name        string
+	args        []string
+	hasDeadline bool
+	output      []byte
+}
+
+func (*integritySignalRunner) LookPath(string) (string, error) { return "journalctl", nil }
+
+func (r *integritySignalRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
+	r.name = name
+	r.args = append([]string(nil), args...)
+	_, r.hasDeadline = ctx.Deadline()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return r.output, nil
+}
+
+func TestCollectIntegritySignalsUsesBoundedCommandRunner(t *testing.T) {
+	runner := &integritySignalRunner{output: []byte("NVIDIA Xid 79: GPU has fallen off the bus\n")}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+
+	signals := collectIntegritySignals(ctx, runner)
+	if runner.name != "journalctl" || strings.Join(runner.args, "\x00") != strings.Join(integrityJournalArgs(), "\x00") {
+		t.Fatalf("journal command = %s %q", runner.name, runner.args)
+	}
+	if !runner.hasDeadline {
+		t.Fatal("journal command did not receive the collector deadline")
+	}
+	if len(signals) != 1 || signals[0].Category != "device_runtime" {
+		t.Fatalf("journal signals = %#v, want one device_runtime signal", signals)
+	}
+}
+
+func TestCollectIntegritySignalsReportsCanceledCommand(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	runner := &integritySignalRunner{}
+
+	signals := collectIntegritySignals(ctx, runner)
+	if len(signals) != 1 || signals[0].Category != "probe_error" || !strings.Contains(signals[0].Message, context.Canceled.Error()) {
+		t.Fatalf("canceled journal signals = %#v", signals)
+	}
+}
+
 type fixedIntegrityCollector struct {
 	value HostInventory
 }

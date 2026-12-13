@@ -33,11 +33,11 @@ type Config struct {
 	DBPath   string
 	Clock    clock.Clock
 	ReadOnly bool
-	// MinimumDiskFloorBytes overrides the production 120 GiB post-peak floor.
-	// Tests may set it to zero to avoid host-capacity assumptions.
-	MinimumDiskFloorBytes *int64
-	// MetadataDiskFloorBytes overrides the production floor for metadata-class
-	// disk jobs (DiskJobClassMetadata). Tests may set it to zero.
+	// MinimumDiskFloorBytes replaces the disk_floor policy lever, and
+	// MetadataDiskFloorBytes the metadata-class floor. Both are test seams (a
+	// test may set zero to avoid host-capacity assumptions); production opens
+	// refuse them, because the host floor is policy, not a caller's choice.
+	MinimumDiskFloorBytes  *int64
 	MetadataDiskFloorBytes *int64
 }
 
@@ -45,10 +45,11 @@ type Config struct {
 // It mirrors internal/scenarioruntime.SQLiteStore's patterns (single conn, WAL,
 // busy_timeout, withRetryableTx) without importing it.
 type SQLiteStore struct {
-	db               *sql.DB
-	clock            clock.Clock
-	dbPath           string
-	diskFloorMinimum int64
+	db     *sql.DB
+	clock  clock.Clock
+	dbPath string
+	// diskFloorOverride, when set by a test, replaces the disk_floor lever.
+	diskFloorOverride *int64
 	// diskMetadataFloor is the post-peak floor of a metadata-class disk job.
 	diskMetadataFloor int64
 	admissionOnce     sync.Once
@@ -79,7 +80,7 @@ func DefaultDBPath(homeDir string) (string, error) {
 // path. Constructors must call it before taking file locks or opening SQLite.
 // Canonical file identity is established separately by NewSQLiteStore.
 func ResolveConfiguredDBPath(cfg Config) (string, error) {
-	// Hard test-isolation seam (plan §Phase 1): under `go test`, opening the
+	// Hard test-isolation seam: under `go test`, opening the
 	// ledger without an explicit DBPath would silently resolve to (and write) the
 	// LIVE ~/.vrooli/state/capacity.db — VROOLI_HOME does NOT isolate it, the very
 	// gotcha that left `iy-grant-*` fixtures in the live ledger. Refuse, so every
@@ -146,23 +147,15 @@ func NewSQLiteStore(ctx context.Context, cfg Config) (*SQLiteStore, error) {
 	}
 	db.SetMaxOpenConns(1)
 
-	diskFloorMinimum := int64(120 << 30)
-	if cfg.MinimumDiskFloorBytes != nil {
-		if !testing.Testing() && *cfg.MinimumDiskFloorBytes < diskFloorMinimum {
-			db.Close()
-			return nil, fmt.Errorf("capacity ledger disk floor cannot be lowered below 120 GiB outside tests")
-		}
-		diskFloorMinimum = *cfg.MinimumDiskFloorBytes
+	if (cfg.MinimumDiskFloorBytes != nil || cfg.MetadataDiskFloorBytes != nil) && !testing.Testing() {
+		db.Close()
+		return nil, fmt.Errorf("capacity ledger disk floors are set by the disk_floor policy lever, not by the opener")
 	}
 	diskMetadataFloor := DiskJobMetadataFloorBytes
 	if cfg.MetadataDiskFloorBytes != nil {
-		if !testing.Testing() && *cfg.MetadataDiskFloorBytes < DiskJobMetadataFloorBytes {
-			db.Close()
-			return nil, fmt.Errorf("capacity ledger metadata disk floor cannot be lowered below %d bytes outside tests", DiskJobMetadataFloorBytes)
-		}
 		diskMetadataFloor = *cfg.MetadataDiskFloorBytes
 	}
-	store := &SQLiteStore{db: db, clock: clk, dbPath: dbPath, diskFloorMinimum: diskFloorMinimum, diskMetadataFloor: diskMetadataFloor}
+	store := &SQLiteStore{db: db, clock: clk, dbPath: dbPath, diskFloorOverride: cfg.MinimumDiskFloorBytes, diskMetadataFloor: diskMetadataFloor}
 	if !readOnly {
 		if err := store.ensureSchema(ctx); err != nil {
 			db.Close()
@@ -231,10 +224,14 @@ func (s *SQLiteStore) CreateClaim(ctx context.Context, claim CapacityClaim, ttl 
 	if claim.Generation <= 0 {
 		claim.Generation = 1
 	}
+	if claim.Holder.IsZero() {
+		claim.Holder = Holder{}
+	}
 	now := s.now()
 	deadline := now.Add(normalizeTTL(ttl, DefaultHeartbeatTTL))
 	claim.CreatedAt = now
 	claim.UpdatedAt = now
+	claim.AmountChangedAt = &now
 	claim.LastHeartbeatAt = &now
 	claim.HeartbeatDeadlineAt = &deadline
 	if claim.ActivityState == ActivityActive {
@@ -256,14 +253,16 @@ INSERT INTO capacity_claims (
   amount_bytes, preferred_bytes, floor_bytes, priority, protected, yield_when_idle, status,
   activity_state, generation, created_at, updated_at, last_heartbeat_at,
   heartbeat_deadline_at, last_active_at, degrade_profile,
-  observed_bytes, observed_peak_bytes, observed_at, idle_unload_ttl_seconds, idle_grace_seconds
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  observed_bytes, observed_peak_bytes, observed_at, idle_unload_ttl_seconds, idle_grace_seconds,
+  holder_pid, holder_start, holder_namespace, deferred, amount_changed_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			claim.ClaimID, claim.OwnerKind, claim.OwnerID, claim.InstanceID, claim.ResourceKind,
 			sqliteutil.OptionalIntValue(claim.GPUIndex), claim.AmountBytes, claim.PreferredBytes, claim.FloorBytes,
 			claim.Priority, boolToInt(claim.Protected), boolToInt(claim.YieldWhenIdle), claim.Status, claim.ActivityState, claim.Generation,
 			formatTime(claim.CreatedAt), formatTime(claim.UpdatedAt), formatOptionalTime(claim.LastHeartbeatAt),
 			formatOptionalTime(claim.HeartbeatDeadlineAt), formatOptionalTime(claim.LastActiveAt), profileJSON,
-			claim.ObservedBytes, claim.ObservedPeakBytes, formatOptionalTime(claim.ObservedAt), int64(claim.IdleUnloadTTL/time.Second), int64(claim.IdleGrace/time.Second))
+			claim.ObservedBytes, claim.ObservedPeakBytes, formatOptionalTime(claim.ObservedAt), int64(claim.IdleUnloadTTL/time.Second), int64(claim.IdleGrace/time.Second),
+			claim.Holder.PID, claim.Holder.Start, claim.Holder.Namespace, boolToInt(claim.Deferred), formatOptionalTime(claim.AmountChangedAt))
 		if execErr != nil {
 			return fmt.Errorf("insert capacity claim: %w", execErr)
 		}
@@ -398,9 +397,9 @@ func (s *SQLiteStore) DegradeClaim(ctx context.Context, claimID string, generati
 		}
 		result, execErr := tx.ExecContext(ctx, `
 UPDATE capacity_claims
-SET status = ?, amount_bytes = ?, generation = generation + 1, updated_at = ?
+SET amount_changed_at = CASE WHEN amount_bytes = ? THEN amount_changed_at ELSE ? END, status = ?, amount_bytes = ?, generation = generation + 1, updated_at = ?
 WHERE claim_id = ? AND generation = ? AND status IN (?, ?, ?)`,
-			StatusDegraded, amountBytes, formatTime(now),
+			amountBytes, formatTime(now), StatusDegraded, amountBytes, formatTime(now),
 			claimID, generation, StatusReserved, StatusGranted, StatusDegraded)
 		if execErr != nil {
 			return fmt.Errorf("degrade capacity claim: %w", execErr)
@@ -445,9 +444,9 @@ func (s *SQLiteStore) ResizeClaim(ctx context.Context, claimID string, generatio
 		}
 		result, execErr := tx.ExecContext(ctx, `
 UPDATE capacity_claims
-SET status = ?, amount_bytes = ?, generation = generation + 1, updated_at = ?
+SET amount_changed_at = CASE WHEN amount_bytes = ? THEN amount_changed_at ELSE ? END, status = ?, amount_bytes = ?, generation = generation + 1, updated_at = ?
 WHERE claim_id = ? AND generation = ? AND status IN (?, ?, ?)`,
-			StatusGranted, amountBytes, formatTime(now),
+			amountBytes, formatTime(now), StatusGranted, amountBytes, formatTime(now),
 			claimID, generation, StatusReserved, StatusGranted, StatusDegraded)
 		if execErr != nil {
 			return fmt.Errorf("resize capacity claim: %w", execErr)
@@ -477,10 +476,10 @@ func (s *SQLiteStore) ShrinkOperationRAM(ctx context.Context, claimID string, ge
 		}
 		result, err := tx.ExecContext(ctx, `
 UPDATE capacity_claims
-SET amount_bytes = ?, preferred_bytes = ?, floor_bytes = ?, generation = generation + 1, updated_at = ?
+SET amount_changed_at = CASE WHEN amount_bytes = ? THEN amount_changed_at ELSE ? END, amount_bytes = ?, preferred_bytes = ?, floor_bytes = ?, generation = generation + 1, updated_at = ?
 WHERE claim_id = ? AND generation = ? AND owner_kind = ? AND resource_kind = ?
   AND amount_bytes >= ? AND status IN (?, ?, ?)`,
-			amountBytes, amountBytes, amountBytes, formatTime(s.now()), claimID, generation,
+			amountBytes, formatTime(s.now()), amountBytes, amountBytes, amountBytes, formatTime(s.now()), claimID, generation,
 			OwnerKindOp, ResourceKindRAM, amountBytes, StatusReserved, StatusGranted, StatusDegraded)
 		if err != nil {
 			return fmt.Errorf("shrink operation RAM claim: %w", err)

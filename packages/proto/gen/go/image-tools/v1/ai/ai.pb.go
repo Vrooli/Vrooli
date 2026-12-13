@@ -8,7 +8,6 @@ package ai_v1
 
 import (
 	models "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/models"
-	_ "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/selection"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	structpb "google.golang.org/protobuf/types/known/structpb"
@@ -616,84 +615,6 @@ func (x *AIParams) GetEditStyle() string {
 	return ""
 }
 
-// InpaintParams is the mask-aware crop contract shared with the preparation
-// domain (preparation.AssessRepairRequest.inpaint). AI submissions carry these
-// knobs through AIParams.op_params and validate them against the inpaint
-// capability params_schema; the message remains for preparation's typed use.
-type InpaintParams struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Unset/false preserves the existing full-source inpaint path.
-	CropToMask bool `protobuf:"varint,1,opt,name=crop_to_mask,json=cropToMask,proto3" json:"crop_to_mask,omitempty"`
-	// Context around the source mask bounding box, in oriented source pixels.
-	// Zero uses the backend's documented default; API maximum is 512.
-	ContextPixels uint32 `protobuf:"varint,2,opt,name=context_pixels,json=contextPixels,proto3" json:"context_pixels,omitempty"`
-	// Native working-crop maximum edge: 512 or 1024. Zero uses model default.
-	MaxEdgePx uint32 `protobuf:"varint,3,opt,name=max_edge_px,json=maxEdgePx,proto3" json:"max_edge_px,omitempty"`
-	// Explicitly neutralize masked conditioning pixels before generation; false
-	// preserves source conditioning. Retain the choice in repair provenance.
-	NeutralizeMaskedPixels bool `protobuf:"varint,4,opt,name=neutralize_masked_pixels,json=neutralizeMaskedPixels,proto3" json:"neutralize_masked_pixels,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
-}
-
-func (x *InpaintParams) Reset() {
-	*x = InpaintParams{}
-	mi := &file_image_tools_v1_ai_ai_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *InpaintParams) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*InpaintParams) ProtoMessage() {}
-
-func (x *InpaintParams) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_ai_ai_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use InpaintParams.ProtoReflect.Descriptor instead.
-func (*InpaintParams) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_ai_ai_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *InpaintParams) GetCropToMask() bool {
-	if x != nil {
-		return x.CropToMask
-	}
-	return false
-}
-
-func (x *InpaintParams) GetContextPixels() uint32 {
-	if x != nil {
-		return x.ContextPixels
-	}
-	return 0
-}
-
-func (x *InpaintParams) GetMaxEdgePx() uint32 {
-	if x != nil {
-		return x.MaxEdgePx
-	}
-	return 0
-}
-
-func (x *InpaintParams) GetNeutralizeMaskedPixels() bool {
-	if x != nil {
-		return x.NeutralizeMaskedPixels
-	}
-	return false
-}
-
 // AdapterRef is one requested conditioning modifier on a generation.
 type AdapterRef struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -719,7 +640,7 @@ type AdapterRef struct {
 
 func (x *AdapterRef) Reset() {
 	*x = AdapterRef{}
-	mi := &file_image_tools_v1_ai_ai_proto_msgTypes[5]
+	mi := &file_image_tools_v1_ai_ai_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -731,7 +652,7 @@ func (x *AdapterRef) String() string {
 func (*AdapterRef) ProtoMessage() {}
 
 func (x *AdapterRef) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_ai_ai_proto_msgTypes[5]
+	mi := &file_image_tools_v1_ai_ai_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -744,7 +665,7 @@ func (x *AdapterRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdapterRef.ProtoReflect.Descriptor instead.
 func (*AdapterRef) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_ai_ai_proto_rawDescGZIP(), []int{5}
+	return file_image_tools_v1_ai_ai_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *AdapterRef) GetAdapterId() string {
@@ -805,7 +726,7 @@ type SubmitAIResponse struct {
 
 func (x *SubmitAIResponse) Reset() {
 	*x = SubmitAIResponse{}
-	mi := &file_image_tools_v1_ai_ai_proto_msgTypes[6]
+	mi := &file_image_tools_v1_ai_ai_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -817,7 +738,7 @@ func (x *SubmitAIResponse) String() string {
 func (*SubmitAIResponse) ProtoMessage() {}
 
 func (x *SubmitAIResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_ai_ai_proto_msgTypes[6]
+	mi := &file_image_tools_v1_ai_ai_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -830,7 +751,7 @@ func (x *SubmitAIResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitAIResponse.ProtoReflect.Descriptor instead.
 func (*SubmitAIResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_ai_ai_proto_rawDescGZIP(), []int{6}
+	return file_image_tools_v1_ai_ai_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SubmitAIResponse) GetJobId() string {
@@ -886,7 +807,7 @@ type SubmitStoredAIRequest struct {
 
 func (x *SubmitStoredAIRequest) Reset() {
 	*x = SubmitStoredAIRequest{}
-	mi := &file_image_tools_v1_ai_ai_proto_msgTypes[7]
+	mi := &file_image_tools_v1_ai_ai_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -898,7 +819,7 @@ func (x *SubmitStoredAIRequest) String() string {
 func (*SubmitStoredAIRequest) ProtoMessage() {}
 
 func (x *SubmitStoredAIRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_ai_ai_proto_msgTypes[7]
+	mi := &file_image_tools_v1_ai_ai_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -911,7 +832,7 @@ func (x *SubmitStoredAIRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitStoredAIRequest.ProtoReflect.Descriptor instead.
 func (*SubmitStoredAIRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_ai_ai_proto_rawDescGZIP(), []int{7}
+	return file_image_tools_v1_ai_ai_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *SubmitStoredAIRequest) GetOperation() string {
@@ -960,7 +881,7 @@ var File_image_tools_v1_ai_ai_proto protoreflect.FileDescriptor
 
 const file_image_tools_v1_ai_ai_proto_rawDesc = "" +
 	"\n" +
-	"\x1aimage-tools/v1/ai/ai.proto\x12\x18vrooli.image_tools.v1.ai\x1a\x1cgoogle/protobuf/struct.proto\x1a\"image-tools/v1/models/models.proto\x1a(image-tools/v1/selection/selection.proto\"\xa6\x03\n" +
+	"\x1aimage-tools/v1/ai/ai.proto\x12\x18vrooli.image_tools.v1.ai\x1a\x1cgoogle/protobuf/struct.proto\x1a\"image-tools/v1/models/models.proto\"\xa6\x03\n" +
 	"\x0fAIOperationInfo\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
 	"\bcategory\x18\x02 \x01(\tR\bcategory\x12\x18\n" +
@@ -1021,13 +942,7 @@ const file_image_tools_v1_ai_ai_proto_rawDesc = "" +
 	"\r_auto_acquireB\x13\n" +
 	"\x11_max_wait_secondsB\x0f\n" +
 	"\r_max_cost_usdB\x14\n" +
-	"\x12_preserve_identityJ\x04\b\x17\x10\x18J\x04\b\x18\x10\x19J\x04\b\x19\x10\x1aJ\x04\b\x1a\x10\x1bJ\x04\b\x1b\x10\x1cR\fsegmentationR\x0escene_geometryR\x0fimage_to_objectR\x11background_repairR\ainpaint\"\xb2\x01\n" +
-	"\rInpaintParams\x12 \n" +
-	"\fcrop_to_mask\x18\x01 \x01(\bR\n" +
-	"cropToMask\x12%\n" +
-	"\x0econtext_pixels\x18\x02 \x01(\rR\rcontextPixels\x12\x1e\n" +
-	"\vmax_edge_px\x18\x03 \x01(\rR\tmaxEdgePx\x128\n" +
-	"\x18neutralize_masked_pixels\x18\x04 \x01(\bR\x16neutralizeMaskedPixels\"\xe2\x01\n" +
+	"\x12_preserve_identityJ\x04\b\x17\x10\x18J\x04\b\x18\x10\x19J\x04\b\x19\x10\x1aJ\x04\b\x1a\x10\x1bJ\x04\b\x1b\x10\x1cR\fsegmentationR\x0escene_geometryR\x0fimage_to_objectR\x11background_repairR\ainpaint\"\xe2\x01\n" +
 	"\n" +
 	"AdapterRef\x12\x1d\n" +
 	"\n" +
@@ -1065,29 +980,28 @@ func file_image_tools_v1_ai_ai_proto_rawDescGZIP() []byte {
 	return file_image_tools_v1_ai_ai_proto_rawDescData
 }
 
-var file_image_tools_v1_ai_ai_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_image_tools_v1_ai_ai_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_image_tools_v1_ai_ai_proto_goTypes = []any{
 	(*AIOperationInfo)(nil),          // 0: vrooli.image_tools.v1.ai.AIOperationInfo
 	(*ListAIOperationsRequest)(nil),  // 1: vrooli.image_tools.v1.ai.ListAIOperationsRequest
 	(*ListAIOperationsResponse)(nil), // 2: vrooli.image_tools.v1.ai.ListAIOperationsResponse
 	(*AIParams)(nil),                 // 3: vrooli.image_tools.v1.ai.AIParams
-	(*InpaintParams)(nil),            // 4: vrooli.image_tools.v1.ai.InpaintParams
-	(*AdapterRef)(nil),               // 5: vrooli.image_tools.v1.ai.AdapterRef
-	(*SubmitAIResponse)(nil),         // 6: vrooli.image_tools.v1.ai.SubmitAIResponse
-	(*SubmitStoredAIRequest)(nil),    // 7: vrooli.image_tools.v1.ai.SubmitStoredAIRequest
-	(*models.Verdict)(nil),           // 8: vrooli.image_tools.v1.models.Verdict
-	(*structpb.Struct)(nil),          // 9: google.protobuf.Struct
+	(*AdapterRef)(nil),               // 4: vrooli.image_tools.v1.ai.AdapterRef
+	(*SubmitAIResponse)(nil),         // 5: vrooli.image_tools.v1.ai.SubmitAIResponse
+	(*SubmitStoredAIRequest)(nil),    // 6: vrooli.image_tools.v1.ai.SubmitStoredAIRequest
+	(*models.Verdict)(nil),           // 7: vrooli.image_tools.v1.models.Verdict
+	(*structpb.Struct)(nil),          // 8: google.protobuf.Struct
 }
 var file_image_tools_v1_ai_ai_proto_depIdxs = []int32{
-	8, // 0: vrooli.image_tools.v1.ai.AIOperationInfo.default_verdict:type_name -> vrooli.image_tools.v1.models.Verdict
+	7, // 0: vrooli.image_tools.v1.ai.AIOperationInfo.default_verdict:type_name -> vrooli.image_tools.v1.models.Verdict
 	0, // 1: vrooli.image_tools.v1.ai.ListAIOperationsResponse.operations:type_name -> vrooli.image_tools.v1.ai.AIOperationInfo
-	5, // 2: vrooli.image_tools.v1.ai.AIParams.adapters:type_name -> vrooli.image_tools.v1.ai.AdapterRef
-	9, // 3: vrooli.image_tools.v1.ai.AIParams.op_params:type_name -> google.protobuf.Struct
+	4, // 2: vrooli.image_tools.v1.ai.AIParams.adapters:type_name -> vrooli.image_tools.v1.ai.AdapterRef
+	8, // 3: vrooli.image_tools.v1.ai.AIParams.op_params:type_name -> google.protobuf.Struct
 	3, // 4: vrooli.image_tools.v1.ai.SubmitStoredAIRequest.params:type_name -> vrooli.image_tools.v1.ai.AIParams
 	1, // 5: vrooli.image_tools.v1.ai.AIService.ListAIOperations:input_type -> vrooli.image_tools.v1.ai.ListAIOperationsRequest
-	7, // 6: vrooli.image_tools.v1.ai.AIService.SubmitStoredAI:input_type -> vrooli.image_tools.v1.ai.SubmitStoredAIRequest
+	6, // 6: vrooli.image_tools.v1.ai.AIService.SubmitStoredAI:input_type -> vrooli.image_tools.v1.ai.SubmitStoredAIRequest
 	2, // 7: vrooli.image_tools.v1.ai.AIService.ListAIOperations:output_type -> vrooli.image_tools.v1.ai.ListAIOperationsResponse
-	6, // 8: vrooli.image_tools.v1.ai.AIService.SubmitStoredAI:output_type -> vrooli.image_tools.v1.ai.SubmitAIResponse
+	5, // 8: vrooli.image_tools.v1.ai.AIService.SubmitStoredAI:output_type -> vrooli.image_tools.v1.ai.SubmitAIResponse
 	7, // [7:9] is the sub-list for method output_type
 	5, // [5:7] is the sub-list for method input_type
 	5, // [5:5] is the sub-list for extension type_name
@@ -1107,7 +1021,7 @@ func file_image_tools_v1_ai_ai_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_image_tools_v1_ai_ai_proto_rawDesc), len(file_image_tools_v1_ai_ai_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

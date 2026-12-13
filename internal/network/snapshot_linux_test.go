@@ -54,7 +54,7 @@ func TestCaptureSnapshotRequiresIPv4Table(t *testing.T) {
 		t.Skip("0o000 files are readable by root")
 	}
 	stubProcNetTCP(t, "DENIED", fakeProcNetTCPv6)
-	snapshot := captureTCPListenerSnapshot(CaptureOptions{AttributeProcesses: true})
+	snapshot := captureProcListenerSnapshot(CaptureOptions{AttributeProcesses: true})
 	if snapshot.Known {
 		t.Fatalf("snapshot must not be Known when the IPv4 table is unreadable; got Known with reason=%q", snapshot.Reason)
 	}
@@ -68,7 +68,7 @@ func TestCaptureSnapshotUnreadableIPv6TableDegradesToUnknown(t *testing.T) {
 		t.Skip("0o000 files are readable by root")
 	}
 	stubProcNetTCP(t, fakeProcNetTCPv4, "DENIED")
-	snapshot := captureTCPListenerSnapshot(CaptureOptions{AttributeProcesses: true})
+	snapshot := captureProcListenerSnapshot(CaptureOptions{AttributeProcesses: true})
 	if snapshot.Known {
 		t.Fatalf("snapshot must not be Known when a present IPv6 table is unreadable; got Known with reason=%q", snapshot.Reason)
 	}
@@ -79,7 +79,7 @@ func TestCaptureSnapshotUnreadableIPv6TableDegradesToUnknown(t *testing.T) {
 // snapshot stays Known.
 func TestCaptureSnapshotMissingIPv6TableIsComplete(t *testing.T) {
 	stubProcNetTCP(t, fakeProcNetTCPv4, "")
-	snapshot := captureTCPListenerSnapshot(CaptureOptions{AttributeProcesses: true})
+	snapshot := captureProcListenerSnapshot(CaptureOptions{AttributeProcesses: true})
 	if !snapshot.Known {
 		t.Fatalf("snapshot must be Known when tcp6 is absent (IPv6 disabled); reason=%q", snapshot.Reason)
 	}
@@ -95,7 +95,7 @@ func TestCaptureSnapshotMissingIPv6TableIsComplete(t *testing.T) {
 // either table is listening.
 func TestCaptureSnapshotMergesBothFamilies(t *testing.T) {
 	stubProcNetTCP(t, fakeProcNetTCPv4, fakeProcNetTCPv6)
-	snapshot := captureTCPListenerSnapshot(CaptureOptions{AttributeProcesses: true})
+	snapshot := captureProcListenerSnapshot(CaptureOptions{AttributeProcesses: true})
 	if !snapshot.Known {
 		t.Fatalf("snapshot must be Known; reason=%q", snapshot.Reason)
 	}
@@ -110,7 +110,7 @@ func TestCaptureSnapshotMergesBothFamilies(t *testing.T) {
 // (e.g. a procfs mount oddity): no Known snapshot.
 func TestCaptureSnapshotMissingIPv4TableDegradesToUnknown(t *testing.T) {
 	stubProcNetTCP(t, "", fakeProcNetTCPv6)
-	snapshot := captureTCPListenerSnapshot(CaptureOptions{AttributeProcesses: true})
+	snapshot := captureProcListenerSnapshot(CaptureOptions{AttributeProcesses: true})
 	if snapshot.Known {
 		t.Fatal("snapshot must not be Known when /proc/net/tcp is absent")
 	}
@@ -123,7 +123,7 @@ func TestCaptureSnapshotMissingIPv4TableDegradesToUnknown(t *testing.T) {
 func TestCapturePortsOnlySkipsAttributionSubprocess(t *testing.T) {
 	stubProcNetTCP(t, fakeProcNetTCPv4, fakeProcNetTCPv6)
 
-	snapshot := captureTCPListenerSnapshot(CaptureOptions{})
+	snapshot := captureProcListenerSnapshot(CaptureOptions{})
 	if !snapshot.Known {
 		t.Fatalf("snapshot must be Known; reason=%q", snapshot.Reason)
 	}

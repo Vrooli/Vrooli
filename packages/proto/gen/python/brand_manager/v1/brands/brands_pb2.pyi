@@ -250,7 +250,25 @@ class Token(_message.Message):
     def __init__(self, name: _Optional[str] = ..., value: _Optional[str] = ...) -> None: ...
 
 class GetTokensResponse(_message.Message):
-    __slots__ = ("tokens",)
+    __slots__ = ("tokens", "heading_font_id", "body_font_id", "mono_font_id", "mark_uri", "small_mark_uri", "container_style_id", "complete", "completeness_note", "missing_fields")
     TOKENS_FIELD_NUMBER: _ClassVar[int]
+    HEADING_FONT_ID_FIELD_NUMBER: _ClassVar[int]
+    BODY_FONT_ID_FIELD_NUMBER: _ClassVar[int]
+    MONO_FONT_ID_FIELD_NUMBER: _ClassVar[int]
+    MARK_URI_FIELD_NUMBER: _ClassVar[int]
+    SMALL_MARK_URI_FIELD_NUMBER: _ClassVar[int]
+    CONTAINER_STYLE_ID_FIELD_NUMBER: _ClassVar[int]
+    COMPLETE_FIELD_NUMBER: _ClassVar[int]
+    COMPLETENESS_NOTE_FIELD_NUMBER: _ClassVar[int]
+    MISSING_FIELDS_FIELD_NUMBER: _ClassVar[int]
     tokens: _containers.RepeatedCompositeFieldContainer[Token]
-    def __init__(self, tokens: _Optional[_Iterable[_Union[Token, _Mapping]]] = ...) -> None: ...
+    heading_font_id: str
+    body_font_id: str
+    mono_font_id: str
+    mark_uri: str
+    small_mark_uri: str
+    container_style_id: str
+    complete: bool
+    completeness_note: str
+    missing_fields: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, tokens: _Optional[_Iterable[_Union[Token, _Mapping]]] = ..., heading_font_id: _Optional[str] = ..., body_font_id: _Optional[str] = ..., mono_font_id: _Optional[str] = ..., mark_uri: _Optional[str] = ..., small_mark_uri: _Optional[str] = ..., container_style_id: _Optional[str] = ..., complete: _Optional[bool] = ..., completeness_note: _Optional[str] = ..., missing_fields: _Optional[_Iterable[str]] = ...) -> None: ...

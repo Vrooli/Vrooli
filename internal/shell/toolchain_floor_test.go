@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -13,6 +14,9 @@ func TestShellCommandStampsToolchainFloorForToolchainPrograms(t *testing.T) {
 		goflags := envValue(cmd.Env, "GOFLAGS")
 		if !strings.HasPrefix(goflags, "-mod=mod ") || !strings.Contains(goflags, "-p=") || envValue(cmd.Env, "GOMAXPROCS") == "" {
 			t.Fatalf("%s: env lacks the floor: GOFLAGS=%q GOMAXPROCS=%q", name, goflags, envValue(cmd.Env, "GOMAXPROCS"))
+		}
+		if composed := ToolchainEnvironment(name, cmd.Env); !reflect.DeepEqual(composed, cmd.Env) {
+			t.Fatalf("%s: toolchain environment composition is not idempotent: %v != %v", name, composed, cmd.Env)
 		}
 	}
 	explicit := Command(Spec{Name: "go", Env: []string{"GOFLAGS=-p=1", "HOME=/h"}})

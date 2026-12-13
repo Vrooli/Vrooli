@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -40,7 +41,7 @@ func prepareArtifacts(ctx context.Context, r Receipt, source mt7927source.Profil
 		return r, fmt.Errorf("open wireless build disk admission: %w", err)
 	}
 	defer broker.Close()
-	lease, err := broker.ReserveDisk(ctx, "host-wireless", artifactRoot, r.ReservedDiskBytes, 0)
+	lease, err := broker.ReserveDiskJob(ctx, capacity.DiskJobRequest{OwnerID: "host-wireless", JobID: strconv.FormatInt(time.Now().UTC().UnixNano(), 10), Paths: []capacity.DiskJobPath{{Path: artifactRoot, Role: "artifact", PeakBytes: r.ReservedDiskBytes}}})
 	if err != nil {
 		return r, fmt.Errorf("reserve wireless build disk: %w", err)
 	}

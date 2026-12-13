@@ -515,8 +515,15 @@ type RouteEvidence struct {
 	// order. Failed candidates and fallback attempts remain separate records;
 	// values are never collapsed into a partial aggregate.
 	ResourceAttempts []*ResourceAttemptTelemetry `protobuf:"bytes,51,rep,name=resource_attempts,json=resourceAttempts,proto3" json:"resource_attempts,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// selected_artifact_* bind this execution to the provider owner's runtime
+	// artifact identity after matching it against the observed runtime digest.
+	// Empty fields mean the selected provider could not provide this evidence.
+	SelectedArtifactId         string `protobuf:"bytes,52,opt,name=selected_artifact_id,json=selectedArtifactId,proto3" json:"selected_artifact_id,omitempty"`
+	SelectedArtifactRevision   string `protobuf:"bytes,53,opt,name=selected_artifact_revision,json=selectedArtifactRevision,proto3" json:"selected_artifact_revision,omitempty"`
+	SelectedArtifactDigestKind string `protobuf:"bytes,54,opt,name=selected_artifact_digest_kind,json=selectedArtifactDigestKind,proto3" json:"selected_artifact_digest_kind,omitempty"`
+	SelectedArtifactDigest     string `protobuf:"bytes,55,opt,name=selected_artifact_digest,json=selectedArtifactDigest,proto3" json:"selected_artifact_digest,omitempty"`
+	unknownFields              protoimpl.UnknownFields
+	sizeCache                  protoimpl.SizeCache
 }
 
 func (x *RouteEvidence) Reset() {
@@ -904,6 +911,34 @@ func (x *RouteEvidence) GetResourceAttempts() []*ResourceAttemptTelemetry {
 		return x.ResourceAttempts
 	}
 	return nil
+}
+
+func (x *RouteEvidence) GetSelectedArtifactId() string {
+	if x != nil {
+		return x.SelectedArtifactId
+	}
+	return ""
+}
+
+func (x *RouteEvidence) GetSelectedArtifactRevision() string {
+	if x != nil {
+		return x.SelectedArtifactRevision
+	}
+	return ""
+}
+
+func (x *RouteEvidence) GetSelectedArtifactDigestKind() string {
+	if x != nil {
+		return x.SelectedArtifactDigestKind
+	}
+	return ""
+}
+
+func (x *RouteEvidence) GetSelectedArtifactDigest() string {
+	if x != nil {
+		return x.SelectedArtifactDigest
+	}
+	return ""
 }
 
 // ResourceAttemptTelemetry is the typed, privacy-safe subset of a resource's
@@ -2646,7 +2681,7 @@ const file_ai_gateway_v1_routing_routing_proto_rawDesc = "" +
 	"\x13ExecuteRouteRequest\x12E\n" +
 	"\arequest\x18\x01 \x01(\v2+.vrooli.ai_gateway.v1.shared.GatewayRequestR\arequest\x12\x1d\n" +
 	"\n" +
-	"input_text\x18\x02 \x01(\tR\tinputText\"\xca\x13\n" +
+	"input_text\x18\x02 \x01(\tR\tinputText\"\xb7\x15\n" +
 	"\rRouteEvidence\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12\x1d\n" +
 	"\n" +
@@ -2703,7 +2738,11 @@ const file_ai_gateway_v1_routing_routing_proto_rawDesc = "" +
 	"\x11total_duration_ns\x180 \x01(\x03R\x0ftotalDurationNs\x120\n" +
 	"\x14overhead_duration_ns\x181 \x01(\x03R\x12overheadDurationNs\x12\x16\n" +
 	"\x06caller\x182 \x01(\tR\x06caller\x12c\n" +
-	"\x11resource_attempts\x183 \x03(\v26.vrooli.ai_gateway.v1.routing.ResourceAttemptTelemetryR\x10resourceAttemptsB\x17\n" +
+	"\x11resource_attempts\x183 \x03(\v26.vrooli.ai_gateway.v1.routing.ResourceAttemptTelemetryR\x10resourceAttempts\x120\n" +
+	"\x14selected_artifact_id\x184 \x01(\tR\x12selectedArtifactId\x12<\n" +
+	"\x1aselected_artifact_revision\x185 \x01(\tR\x18selectedArtifactRevision\x12A\n" +
+	"\x1dselected_artifact_digest_kind\x186 \x01(\tR\x1aselectedArtifactDigestKind\x128\n" +
+	"\x18selected_artifact_digest\x187 \x01(\tR\x16selectedArtifactDigestB\x17\n" +
 	"\x15_sampling_temperature\"\xb5\t\n" +
 	"\x18ResourceAttemptTelemetry\x12\x18\n" +
 	"\aattempt\x18\x01 \x01(\x05R\aattempt\x12\x1a\n" +

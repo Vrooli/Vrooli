@@ -134,6 +134,14 @@ func validateLevels(levels []Level, path string) (map[string]int, error) {
 }
 
 func validateMapping(mapping FindingMapping, levelsByCapability map[string]map[string]int, defaultID string, strictCleanRequirement bool, path string) error {
+	if binding := mapping.TriageBinding; binding != nil {
+		if binding.SchemaVersion != "finding-triage/v1" {
+			return fmt.Errorf("%s.triage_binding.schema_version %q is not supported (want finding-triage/v1)", path, binding.SchemaVersion)
+		}
+		if owner := binding.Owner; owner != nil && strings.TrimSpace(owner.SkillID)+strings.TrimSpace(owner.MemberRef)+strings.TrimSpace(owner.ProfileKey)+strings.TrimSpace(owner.RoleRef) == "" {
+			return fmt.Errorf("%s.triage_binding.owner must name at least one owner reference; omit owner to declare unbound", path)
+		}
+	}
 	capabilityID := strings.TrimSpace(mapping.CapabilityID)
 	if capabilityID == "" {
 		capabilityID = defaultID

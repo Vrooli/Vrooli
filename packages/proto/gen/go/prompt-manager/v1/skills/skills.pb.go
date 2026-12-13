@@ -1958,6 +1958,283 @@ func (x *DeleteSkillResponse) GetDeleted() bool {
 	return false
 }
 
+// RetireSkill requires a complete zero-caller/use review. Evidence references
+// must identify the graph, repository, usage, and external-caller inventories;
+// the owner also checks persisted usage before changing active discovery.
+type RetireSkillRequest struct {
+	state                   protoimpl.MessageState `protogen:"open.v1"`
+	Id                      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Actor                   string                 `protobuf:"bytes,2,opt,name=actor,proto3" json:"actor,omitempty"`
+	Reason                  string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	GraphInboundEdges       int32                  `protobuf:"varint,4,opt,name=graph_inbound_edges,json=graphInboundEdges,proto3" json:"graph_inbound_edges,omitempty"`
+	RepositoryMentions      int32                  `protobuf:"varint,5,opt,name=repository_mentions,json=repositoryMentions,proto3" json:"repository_mentions,omitempty"`
+	UsageReads_90D          int32                  `protobuf:"varint,6,opt,name=usage_reads_90d,json=usageReads90d,proto3" json:"usage_reads_90d,omitempty"`
+	ExternalCallersReviewed bool                   `protobuf:"varint,7,opt,name=external_callers_reviewed,json=externalCallersReviewed,proto3" json:"external_callers_reviewed,omitempty"`
+	ExternalCallerCount     int32                  `protobuf:"varint,8,opt,name=external_caller_count,json=externalCallerCount,proto3" json:"external_caller_count,omitempty"`
+	EvidenceRefs            []string               `protobuf:"bytes,9,rep,name=evidence_refs,json=evidenceRefs,proto3" json:"evidence_refs,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
+}
+
+func (x *RetireSkillRequest) Reset() {
+	*x = RetireSkillRequest{}
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetireSkillRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetireSkillRequest) ProtoMessage() {}
+
+func (x *RetireSkillRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RetireSkillRequest.ProtoReflect.Descriptor instead.
+func (*RetireSkillRequest) Descriptor() ([]byte, []int) {
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *RetireSkillRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RetireSkillRequest) GetActor() string {
+	if x != nil {
+		return x.Actor
+	}
+	return ""
+}
+
+func (x *RetireSkillRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *RetireSkillRequest) GetGraphInboundEdges() int32 {
+	if x != nil {
+		return x.GraphInboundEdges
+	}
+	return 0
+}
+
+func (x *RetireSkillRequest) GetRepositoryMentions() int32 {
+	if x != nil {
+		return x.RepositoryMentions
+	}
+	return 0
+}
+
+func (x *RetireSkillRequest) GetUsageReads_90D() int32 {
+	if x != nil {
+		return x.UsageReads_90D
+	}
+	return 0
+}
+
+func (x *RetireSkillRequest) GetExternalCallersReviewed() bool {
+	if x != nil {
+		return x.ExternalCallersReviewed
+	}
+	return false
+}
+
+func (x *RetireSkillRequest) GetExternalCallerCount() int32 {
+	if x != nil {
+		return x.ExternalCallerCount
+	}
+	return 0
+}
+
+func (x *RetireSkillRequest) GetEvidenceRefs() []string {
+	if x != nil {
+		return x.EvidenceRefs
+	}
+	return nil
+}
+
+type RetireSkillResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Status        string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RetireSkillResponse) Reset() {
+	*x = RetireSkillResponse{}
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetireSkillResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetireSkillResponse) ProtoMessage() {}
+
+func (x *RetireSkillResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RetireSkillResponse.ProtoReflect.Descriptor instead.
+func (*RetireSkillResponse) Descriptor() ([]byte, []int) {
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *RetireSkillResponse) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RetireSkillResponse) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+// RestoreRetiredSkill returns an authored retired skill to its original pack.
+// The restore action is appended to lifecycle history; prior evidence remains.
+type RestoreRetiredSkillRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Actor         string                 `protobuf:"bytes,2,opt,name=actor,proto3" json:"actor,omitempty"`
+	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreRetiredSkillRequest) Reset() {
+	*x = RestoreRetiredSkillRequest{}
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreRetiredSkillRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreRetiredSkillRequest) ProtoMessage() {}
+
+func (x *RestoreRetiredSkillRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreRetiredSkillRequest.ProtoReflect.Descriptor instead.
+func (*RestoreRetiredSkillRequest) Descriptor() ([]byte, []int) {
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *RestoreRetiredSkillRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RestoreRetiredSkillRequest) GetActor() string {
+	if x != nil {
+		return x.Actor
+	}
+	return ""
+}
+
+func (x *RestoreRetiredSkillRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type RestoreRetiredSkillResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Status        string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreRetiredSkillResponse) Reset() {
+	*x = RestoreRetiredSkillResponse{}
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreRetiredSkillResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreRetiredSkillResponse) ProtoMessage() {}
+
+func (x *RestoreRetiredSkillResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreRetiredSkillResponse.ProtoReflect.Descriptor instead.
+func (*RestoreRetiredSkillResponse) Descriptor() ([]byte, []int) {
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *RestoreRetiredSkillResponse) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RestoreRetiredSkillResponse) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
 type SyncSkillsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Tag           string                 `protobuf:"bytes,1,opt,name=tag,proto3" json:"tag,omitempty"`
@@ -1967,7 +2244,7 @@ type SyncSkillsRequest struct {
 
 func (x *SyncSkillsRequest) Reset() {
 	*x = SyncSkillsRequest{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[23]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1979,7 +2256,7 @@ func (x *SyncSkillsRequest) String() string {
 func (*SyncSkillsRequest) ProtoMessage() {}
 
 func (x *SyncSkillsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[23]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1992,7 +2269,7 @@ func (x *SyncSkillsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncSkillsRequest.ProtoReflect.Descriptor instead.
 func (*SyncSkillsRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{23}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SyncSkillsRequest) GetTag() string {
@@ -2013,7 +2290,7 @@ type SyncSkillsResponse struct {
 
 func (x *SyncSkillsResponse) Reset() {
 	*x = SyncSkillsResponse{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[24]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2025,7 +2302,7 @@ func (x *SyncSkillsResponse) String() string {
 func (*SyncSkillsResponse) ProtoMessage() {}
 
 func (x *SyncSkillsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[24]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2038,7 +2315,7 @@ func (x *SyncSkillsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncSkillsResponse.ProtoReflect.Descriptor instead.
 func (*SyncSkillsResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{24}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *SyncSkillsResponse) GetSkills() []*Skill {
@@ -2073,7 +2350,7 @@ type RateSkillRequest struct {
 
 func (x *RateSkillRequest) Reset() {
 	*x = RateSkillRequest{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[25]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2085,7 +2362,7 @@ func (x *RateSkillRequest) String() string {
 func (*RateSkillRequest) ProtoMessage() {}
 
 func (x *RateSkillRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[25]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2098,7 +2375,7 @@ func (x *RateSkillRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RateSkillRequest.ProtoReflect.Descriptor instead.
 func (*RateSkillRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{25}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *RateSkillRequest) GetId() string {
@@ -2133,7 +2410,7 @@ type RateSkillResponse struct {
 
 func (x *RateSkillResponse) Reset() {
 	*x = RateSkillResponse{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[26]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2145,7 +2422,7 @@ func (x *RateSkillResponse) String() string {
 func (*RateSkillResponse) ProtoMessage() {}
 
 func (x *RateSkillResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[26]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2158,7 +2435,7 @@ func (x *RateSkillResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RateSkillResponse.ProtoReflect.Descriptor instead.
 func (*RateSkillResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{26}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *RateSkillResponse) GetId() string {
@@ -2191,7 +2468,7 @@ type RecordSkillUsageRequest struct {
 
 func (x *RecordSkillUsageRequest) Reset() {
 	*x = RecordSkillUsageRequest{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[27]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2203,7 +2480,7 @@ func (x *RecordSkillUsageRequest) String() string {
 func (*RecordSkillUsageRequest) ProtoMessage() {}
 
 func (x *RecordSkillUsageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[27]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2216,7 +2493,7 @@ func (x *RecordSkillUsageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordSkillUsageRequest.ProtoReflect.Descriptor instead.
 func (*RecordSkillUsageRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{27}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *RecordSkillUsageRequest) GetId() string {
@@ -2238,7 +2515,7 @@ type RecordSkillUsageResponse struct {
 
 func (x *RecordSkillUsageResponse) Reset() {
 	*x = RecordSkillUsageResponse{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[28]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2250,7 +2527,7 @@ func (x *RecordSkillUsageResponse) String() string {
 func (*RecordSkillUsageResponse) ProtoMessage() {}
 
 func (x *RecordSkillUsageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[28]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2263,7 +2540,7 @@ func (x *RecordSkillUsageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordSkillUsageResponse.ProtoReflect.Descriptor instead.
 func (*RecordSkillUsageResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{28}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *RecordSkillUsageResponse) GetId() string {
@@ -2303,7 +2580,7 @@ type GetSkillReadReceiptRequest struct {
 
 func (x *GetSkillReadReceiptRequest) Reset() {
 	*x = GetSkillReadReceiptRequest{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[29]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2315,7 +2592,7 @@ func (x *GetSkillReadReceiptRequest) String() string {
 func (*GetSkillReadReceiptRequest) ProtoMessage() {}
 
 func (x *GetSkillReadReceiptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[29]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2328,7 +2605,7 @@ func (x *GetSkillReadReceiptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSkillReadReceiptRequest.ProtoReflect.Descriptor instead.
 func (*GetSkillReadReceiptRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{29}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *GetSkillReadReceiptRequest) GetSkillId() string {
@@ -2360,7 +2637,7 @@ type GetSkillReadReceiptResponse struct {
 
 func (x *GetSkillReadReceiptResponse) Reset() {
 	*x = GetSkillReadReceiptResponse{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[30]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2372,7 +2649,7 @@ func (x *GetSkillReadReceiptResponse) String() string {
 func (*GetSkillReadReceiptResponse) ProtoMessage() {}
 
 func (x *GetSkillReadReceiptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[30]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2385,7 +2662,7 @@ func (x *GetSkillReadReceiptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSkillReadReceiptResponse.ProtoReflect.Descriptor instead.
 func (*GetSkillReadReceiptResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{30}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *GetSkillReadReceiptResponse) GetSkillId() string {
@@ -2450,7 +2727,7 @@ type SkillVersion struct {
 
 func (x *SkillVersion) Reset() {
 	*x = SkillVersion{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[31]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2462,7 +2739,7 @@ func (x *SkillVersion) String() string {
 func (*SkillVersion) ProtoMessage() {}
 
 func (x *SkillVersion) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[31]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2475,7 +2752,7 @@ func (x *SkillVersion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SkillVersion.ProtoReflect.Descriptor instead.
 func (*SkillVersion) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{31}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SkillVersion) GetVersion() int32 {
@@ -2522,7 +2799,7 @@ type ListSkillVersionsRequest struct {
 
 func (x *ListSkillVersionsRequest) Reset() {
 	*x = ListSkillVersionsRequest{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[32]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2534,7 +2811,7 @@ func (x *ListSkillVersionsRequest) String() string {
 func (*ListSkillVersionsRequest) ProtoMessage() {}
 
 func (x *ListSkillVersionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[32]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2547,7 +2824,7 @@ func (x *ListSkillVersionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSkillVersionsRequest.ProtoReflect.Descriptor instead.
 func (*ListSkillVersionsRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{32}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ListSkillVersionsRequest) GetId() string {
@@ -2568,7 +2845,7 @@ type ListSkillVersionsResponse struct {
 
 func (x *ListSkillVersionsResponse) Reset() {
 	*x = ListSkillVersionsResponse{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[33]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2580,7 +2857,7 @@ func (x *ListSkillVersionsResponse) String() string {
 func (*ListSkillVersionsResponse) ProtoMessage() {}
 
 func (x *ListSkillVersionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[33]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2593,7 +2870,7 @@ func (x *ListSkillVersionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSkillVersionsResponse.ProtoReflect.Descriptor instead.
 func (*ListSkillVersionsResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{33}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ListSkillVersionsResponse) GetSkillId() string {
@@ -2627,7 +2904,7 @@ type RevertSkillRequest struct {
 
 func (x *RevertSkillRequest) Reset() {
 	*x = RevertSkillRequest{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[34]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2639,7 +2916,7 @@ func (x *RevertSkillRequest) String() string {
 func (*RevertSkillRequest) ProtoMessage() {}
 
 func (x *RevertSkillRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[34]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2652,7 +2929,7 @@ func (x *RevertSkillRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevertSkillRequest.ProtoReflect.Descriptor instead.
 func (*RevertSkillRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{34}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *RevertSkillRequest) GetId() string {
@@ -2681,7 +2958,7 @@ type RevertSkillResponse struct {
 
 func (x *RevertSkillResponse) Reset() {
 	*x = RevertSkillResponse{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[35]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2693,7 +2970,7 @@ func (x *RevertSkillResponse) String() string {
 func (*RevertSkillResponse) ProtoMessage() {}
 
 func (x *RevertSkillResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[35]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2706,7 +2983,7 @@ func (x *RevertSkillResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevertSkillResponse.ProtoReflect.Descriptor instead.
 func (*RevertSkillResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{35}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *RevertSkillResponse) GetSkillId() string {
@@ -2753,7 +3030,7 @@ type SkillVariant struct {
 
 func (x *SkillVariant) Reset() {
 	*x = SkillVariant{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[36]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2765,7 +3042,7 @@ func (x *SkillVariant) String() string {
 func (*SkillVariant) ProtoMessage() {}
 
 func (x *SkillVariant) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[36]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2778,7 +3055,7 @@ func (x *SkillVariant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SkillVariant.ProtoReflect.Descriptor instead.
 func (*SkillVariant) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{36}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *SkillVariant) GetId() string {
@@ -2846,7 +3123,7 @@ type ListSkillVariantsRequest struct {
 
 func (x *ListSkillVariantsRequest) Reset() {
 	*x = ListSkillVariantsRequest{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[37]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2858,7 +3135,7 @@ func (x *ListSkillVariantsRequest) String() string {
 func (*ListSkillVariantsRequest) ProtoMessage() {}
 
 func (x *ListSkillVariantsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[37]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2871,7 +3148,7 @@ func (x *ListSkillVariantsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSkillVariantsRequest.ProtoReflect.Descriptor instead.
 func (*ListSkillVariantsRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{37}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ListSkillVariantsRequest) GetSkillId() string {
@@ -2890,7 +3167,7 @@ type ListSkillVariantsResponse struct {
 
 func (x *ListSkillVariantsResponse) Reset() {
 	*x = ListSkillVariantsResponse{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[38]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2902,7 +3179,7 @@ func (x *ListSkillVariantsResponse) String() string {
 func (*ListSkillVariantsResponse) ProtoMessage() {}
 
 func (x *ListSkillVariantsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[38]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2915,7 +3192,7 @@ func (x *ListSkillVariantsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSkillVariantsResponse.ProtoReflect.Descriptor instead.
 func (*ListSkillVariantsResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{38}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ListSkillVariantsResponse) GetVariants() []*SkillVariant {
@@ -2935,7 +3212,7 @@ type GetSkillVariantRequest struct {
 
 func (x *GetSkillVariantRequest) Reset() {
 	*x = GetSkillVariantRequest{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[39]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2947,7 +3224,7 @@ func (x *GetSkillVariantRequest) String() string {
 func (*GetSkillVariantRequest) ProtoMessage() {}
 
 func (x *GetSkillVariantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[39]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2960,7 +3237,7 @@ func (x *GetSkillVariantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSkillVariantRequest.ProtoReflect.Descriptor instead.
 func (*GetSkillVariantRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{39}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *GetSkillVariantRequest) GetSkillId() string {
@@ -2986,7 +3263,7 @@ type GetSkillVariantResponse struct {
 
 func (x *GetSkillVariantResponse) Reset() {
 	*x = GetSkillVariantResponse{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[40]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2998,7 +3275,7 @@ func (x *GetSkillVariantResponse) String() string {
 func (*GetSkillVariantResponse) ProtoMessage() {}
 
 func (x *GetSkillVariantResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[40]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3011,7 +3288,7 @@ func (x *GetSkillVariantResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSkillVariantResponse.ProtoReflect.Descriptor instead.
 func (*GetSkillVariantResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{40}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *GetSkillVariantResponse) GetVariant() *SkillVariant {
@@ -3034,7 +3311,7 @@ type CreateSkillVariantRequest struct {
 
 func (x *CreateSkillVariantRequest) Reset() {
 	*x = CreateSkillVariantRequest{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[41]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3046,7 +3323,7 @@ func (x *CreateSkillVariantRequest) String() string {
 func (*CreateSkillVariantRequest) ProtoMessage() {}
 
 func (x *CreateSkillVariantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[41]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3059,7 +3336,7 @@ func (x *CreateSkillVariantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSkillVariantRequest.ProtoReflect.Descriptor instead.
 func (*CreateSkillVariantRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{41}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *CreateSkillVariantRequest) GetSkillId() string {
@@ -3106,7 +3383,7 @@ type CreateSkillVariantResponse struct {
 
 func (x *CreateSkillVariantResponse) Reset() {
 	*x = CreateSkillVariantResponse{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[42]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3118,7 +3395,7 @@ func (x *CreateSkillVariantResponse) String() string {
 func (*CreateSkillVariantResponse) ProtoMessage() {}
 
 func (x *CreateSkillVariantResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[42]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3131,7 +3408,7 @@ func (x *CreateSkillVariantResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSkillVariantResponse.ProtoReflect.Descriptor instead.
 func (*CreateSkillVariantResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{42}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *CreateSkillVariantResponse) GetVariant() *SkillVariant {
@@ -3154,7 +3431,7 @@ type UpdateSkillVariantRequest struct {
 
 func (x *UpdateSkillVariantRequest) Reset() {
 	*x = UpdateSkillVariantRequest{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[43]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3166,7 +3443,7 @@ func (x *UpdateSkillVariantRequest) String() string {
 func (*UpdateSkillVariantRequest) ProtoMessage() {}
 
 func (x *UpdateSkillVariantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[43]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3179,7 +3456,7 @@ func (x *UpdateSkillVariantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSkillVariantRequest.ProtoReflect.Descriptor instead.
 func (*UpdateSkillVariantRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{43}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *UpdateSkillVariantRequest) GetSkillId() string {
@@ -3226,7 +3503,7 @@ type UpdateSkillVariantResponse struct {
 
 func (x *UpdateSkillVariantResponse) Reset() {
 	*x = UpdateSkillVariantResponse{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[44]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3238,7 +3515,7 @@ func (x *UpdateSkillVariantResponse) String() string {
 func (*UpdateSkillVariantResponse) ProtoMessage() {}
 
 func (x *UpdateSkillVariantResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[44]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3251,7 +3528,7 @@ func (x *UpdateSkillVariantResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSkillVariantResponse.ProtoReflect.Descriptor instead.
 func (*UpdateSkillVariantResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{44}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *UpdateSkillVariantResponse) GetVariant() *SkillVariant {
@@ -3271,7 +3548,7 @@ type DeleteSkillVariantRequest struct {
 
 func (x *DeleteSkillVariantRequest) Reset() {
 	*x = DeleteSkillVariantRequest{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[45]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3283,7 +3560,7 @@ func (x *DeleteSkillVariantRequest) String() string {
 func (*DeleteSkillVariantRequest) ProtoMessage() {}
 
 func (x *DeleteSkillVariantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[45]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3296,7 +3573,7 @@ func (x *DeleteSkillVariantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSkillVariantRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSkillVariantRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{45}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *DeleteSkillVariantRequest) GetSkillId() string {
@@ -3324,7 +3601,7 @@ type DeleteSkillVariantResponse struct {
 
 func (x *DeleteSkillVariantResponse) Reset() {
 	*x = DeleteSkillVariantResponse{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[46]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3336,7 +3613,7 @@ func (x *DeleteSkillVariantResponse) String() string {
 func (*DeleteSkillVariantResponse) ProtoMessage() {}
 
 func (x *DeleteSkillVariantResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[46]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3349,7 +3626,7 @@ func (x *DeleteSkillVariantResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSkillVariantResponse.ProtoReflect.Descriptor instead.
 func (*DeleteSkillVariantResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{46}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *DeleteSkillVariantResponse) GetSkillId() string {
@@ -3390,7 +3667,7 @@ type ImportSkillRequest struct {
 
 func (x *ImportSkillRequest) Reset() {
 	*x = ImportSkillRequest{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[47]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3402,7 +3679,7 @@ func (x *ImportSkillRequest) String() string {
 func (*ImportSkillRequest) ProtoMessage() {}
 
 func (x *ImportSkillRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[47]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3415,7 +3692,7 @@ func (x *ImportSkillRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportSkillRequest.ProtoReflect.Descriptor instead.
 func (*ImportSkillRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{47}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ImportSkillRequest) GetSourceDir() string {
@@ -3496,7 +3773,7 @@ type ImportSkillResponse struct {
 
 func (x *ImportSkillResponse) Reset() {
 	*x = ImportSkillResponse{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[48]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3508,7 +3785,7 @@ func (x *ImportSkillResponse) String() string {
 func (*ImportSkillResponse) ProtoMessage() {}
 
 func (x *ImportSkillResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[48]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3521,7 +3798,7 @@ func (x *ImportSkillResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportSkillResponse.ProtoReflect.Descriptor instead.
 func (*ImportSkillResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{48}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ImportSkillResponse) GetId() string {
@@ -3584,7 +3861,7 @@ type ReviewImportedSkillRequest struct {
 
 func (x *ReviewImportedSkillRequest) Reset() {
 	*x = ReviewImportedSkillRequest{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[49]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3596,7 +3873,7 @@ func (x *ReviewImportedSkillRequest) String() string {
 func (*ReviewImportedSkillRequest) ProtoMessage() {}
 
 func (x *ReviewImportedSkillRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[49]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3609,7 +3886,7 @@ func (x *ReviewImportedSkillRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewImportedSkillRequest.ProtoReflect.Descriptor instead.
 func (*ReviewImportedSkillRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{49}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ReviewImportedSkillRequest) GetId() string {
@@ -3646,7 +3923,7 @@ type ReviewImportedSkillResponse struct {
 
 func (x *ReviewImportedSkillResponse) Reset() {
 	*x = ReviewImportedSkillResponse{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[50]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3658,7 +3935,7 @@ func (x *ReviewImportedSkillResponse) String() string {
 func (*ReviewImportedSkillResponse) ProtoMessage() {}
 
 func (x *ReviewImportedSkillResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[50]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3671,7 +3948,7 @@ func (x *ReviewImportedSkillResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewImportedSkillResponse.ProtoReflect.Descriptor instead.
 func (*ReviewImportedSkillResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{50}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *ReviewImportedSkillResponse) GetId() string {
@@ -3719,7 +3996,7 @@ type ReportImportedSkillStalenessRequest struct {
 
 func (x *ReportImportedSkillStalenessRequest) Reset() {
 	*x = ReportImportedSkillStalenessRequest{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[51]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3731,7 +4008,7 @@ func (x *ReportImportedSkillStalenessRequest) String() string {
 func (*ReportImportedSkillStalenessRequest) ProtoMessage() {}
 
 func (x *ReportImportedSkillStalenessRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[51]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3744,7 +4021,7 @@ func (x *ReportImportedSkillStalenessRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use ReportImportedSkillStalenessRequest.ProtoReflect.Descriptor instead.
 func (*ReportImportedSkillStalenessRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{51}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ReportImportedSkillStalenessRequest) GetId() string {
@@ -3773,7 +4050,7 @@ type ReportImportedSkillStalenessResponse struct {
 
 func (x *ReportImportedSkillStalenessResponse) Reset() {
 	*x = ReportImportedSkillStalenessResponse{}
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[52]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3785,7 +4062,7 @@ func (x *ReportImportedSkillStalenessResponse) String() string {
 func (*ReportImportedSkillStalenessResponse) ProtoMessage() {}
 
 func (x *ReportImportedSkillStalenessResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[52]
+	mi := &file_prompt_manager_v1_skills_skills_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3798,7 +4075,7 @@ func (x *ReportImportedSkillStalenessResponse) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use ReportImportedSkillStalenessResponse.ProtoReflect.Descriptor instead.
 func (*ReportImportedSkillStalenessResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{52}
+	return file_prompt_manager_v1_skills_skills_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ReportImportedSkillStalenessResponse) GetId() string {
@@ -4042,7 +4319,27 @@ const file_prompt_manager_v1_skills_skills_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"?\n" +
 	"\x13DeleteSkillResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
-	"\adeleted\x18\x02 \x01(\bR\adeleted\"%\n" +
+	"\adeleted\x18\x02 \x01(\bR\adeleted\"\xf0\x02\n" +
+	"\x12RetireSkillRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05actor\x18\x02 \x01(\tR\x05actor\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\x12.\n" +
+	"\x13graph_inbound_edges\x18\x04 \x01(\x05R\x11graphInboundEdges\x12/\n" +
+	"\x13repository_mentions\x18\x05 \x01(\x05R\x12repositoryMentions\x12&\n" +
+	"\x0fusage_reads_90d\x18\x06 \x01(\x05R\rusageReads90d\x12:\n" +
+	"\x19external_callers_reviewed\x18\a \x01(\bR\x17externalCallersReviewed\x122\n" +
+	"\x15external_caller_count\x18\b \x01(\x05R\x13externalCallerCount\x12#\n" +
+	"\revidence_refs\x18\t \x03(\tR\fevidenceRefs\"=\n" +
+	"\x13RetireSkillResponse\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\"Z\n" +
+	"\x1aRestoreRetiredSkillRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05actor\x18\x02 \x01(\tR\x05actor\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"E\n" +
+	"\x1bRestoreRetiredSkillResponse\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\"%\n" +
 	"\x11SyncSkillsRequest\x12\x10\n" +
 	"\x03tag\x18\x01 \x01(\tR\x03tag\"\x8b\x01\n" +
 	"\x12SyncSkillsResponse\x12>\n" +
@@ -4194,7 +4491,7 @@ const file_prompt_manager_v1_skills_skills_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12)\n" +
 	"\x10recorded_version\x18\x02 \x01(\tR\x0frecordedVersion\x12'\n" +
 	"\x0fcurrent_version\x18\x03 \x01(\tR\x0ecurrentVersion\x12\x14\n" +
-	"\x05stale\x18\x04 \x01(\bR\x05stale2\xf7\x15\n" +
+	"\x05stale\x18\x04 \x01(\bR\x05stale2\x84\x18\n" +
 	"\rSkillsService\x12\x8a\x01\n" +
 	"\x11RefreshProjection\x129.vrooli.prompt_manager.v1.skills.RefreshProjectionRequest\x1a:.vrooli.prompt_manager.v1.skills.RefreshProjectionResponse\x12u\n" +
 	"\n" +
@@ -4204,7 +4501,9 @@ const file_prompt_manager_v1_skills_skills_proto_rawDesc = "" +
 	"ReadSkills\x122.vrooli.prompt_manager.v1.skills.ReadSkillsRequest\x1a3.vrooli.prompt_manager.v1.skills.ReadSkillsResponse\x12x\n" +
 	"\vCreateSkill\x123.vrooli.prompt_manager.v1.skills.CreateSkillRequest\x1a4.vrooli.prompt_manager.v1.skills.CreateSkillResponse\x12x\n" +
 	"\vUpdateSkill\x123.vrooli.prompt_manager.v1.skills.UpdateSkillRequest\x1a4.vrooli.prompt_manager.v1.skills.UpdateSkillResponse\x12x\n" +
-	"\vDeleteSkill\x123.vrooli.prompt_manager.v1.skills.DeleteSkillRequest\x1a4.vrooli.prompt_manager.v1.skills.DeleteSkillResponse\x12u\n" +
+	"\vDeleteSkill\x123.vrooli.prompt_manager.v1.skills.DeleteSkillRequest\x1a4.vrooli.prompt_manager.v1.skills.DeleteSkillResponse\x12x\n" +
+	"\vRetireSkill\x123.vrooli.prompt_manager.v1.skills.RetireSkillRequest\x1a4.vrooli.prompt_manager.v1.skills.RetireSkillResponse\x12\x90\x01\n" +
+	"\x13RestoreRetiredSkill\x12;.vrooli.prompt_manager.v1.skills.RestoreRetiredSkillRequest\x1a<.vrooli.prompt_manager.v1.skills.RestoreRetiredSkillResponse\x12u\n" +
 	"\n" +
 	"SyncSkills\x122.vrooli.prompt_manager.v1.skills.SyncSkillsRequest\x1a3.vrooli.prompt_manager.v1.skills.SyncSkillsResponse\x12r\n" +
 	"\tRateSkill\x121.vrooli.prompt_manager.v1.skills.RateSkillRequest\x1a2.vrooli.prompt_manager.v1.skills.RateSkillResponse\x12\x87\x01\n" +
@@ -4233,7 +4532,7 @@ func file_prompt_manager_v1_skills_skills_proto_rawDescGZIP() []byte {
 	return file_prompt_manager_v1_skills_skills_proto_rawDescData
 }
 
-var file_prompt_manager_v1_skills_skills_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
+var file_prompt_manager_v1_skills_skills_proto_msgTypes = make([]protoimpl.MessageInfo, 58)
 var file_prompt_manager_v1_skills_skills_proto_goTypes = []any{
 	(*RefreshProjectionRequest)(nil),             // 0: vrooli.prompt_manager.v1.skills.RefreshProjectionRequest
 	(*ProjectionRow)(nil),                        // 1: vrooli.prompt_manager.v1.skills.ProjectionRow
@@ -4258,37 +4557,41 @@ var file_prompt_manager_v1_skills_skills_proto_goTypes = []any{
 	(*UpdateSkillResponse)(nil),                  // 20: vrooli.prompt_manager.v1.skills.UpdateSkillResponse
 	(*DeleteSkillRequest)(nil),                   // 21: vrooli.prompt_manager.v1.skills.DeleteSkillRequest
 	(*DeleteSkillResponse)(nil),                  // 22: vrooli.prompt_manager.v1.skills.DeleteSkillResponse
-	(*SyncSkillsRequest)(nil),                    // 23: vrooli.prompt_manager.v1.skills.SyncSkillsRequest
-	(*SyncSkillsResponse)(nil),                   // 24: vrooli.prompt_manager.v1.skills.SyncSkillsResponse
-	(*RateSkillRequest)(nil),                     // 25: vrooli.prompt_manager.v1.skills.RateSkillRequest
-	(*RateSkillResponse)(nil),                    // 26: vrooli.prompt_manager.v1.skills.RateSkillResponse
-	(*RecordSkillUsageRequest)(nil),              // 27: vrooli.prompt_manager.v1.skills.RecordSkillUsageRequest
-	(*RecordSkillUsageResponse)(nil),             // 28: vrooli.prompt_manager.v1.skills.RecordSkillUsageResponse
-	(*GetSkillReadReceiptRequest)(nil),           // 29: vrooli.prompt_manager.v1.skills.GetSkillReadReceiptRequest
-	(*GetSkillReadReceiptResponse)(nil),          // 30: vrooli.prompt_manager.v1.skills.GetSkillReadReceiptResponse
-	(*SkillVersion)(nil),                         // 31: vrooli.prompt_manager.v1.skills.SkillVersion
-	(*ListSkillVersionsRequest)(nil),             // 32: vrooli.prompt_manager.v1.skills.ListSkillVersionsRequest
-	(*ListSkillVersionsResponse)(nil),            // 33: vrooli.prompt_manager.v1.skills.ListSkillVersionsResponse
-	(*RevertSkillRequest)(nil),                   // 34: vrooli.prompt_manager.v1.skills.RevertSkillRequest
-	(*RevertSkillResponse)(nil),                  // 35: vrooli.prompt_manager.v1.skills.RevertSkillResponse
-	(*SkillVariant)(nil),                         // 36: vrooli.prompt_manager.v1.skills.SkillVariant
-	(*ListSkillVariantsRequest)(nil),             // 37: vrooli.prompt_manager.v1.skills.ListSkillVariantsRequest
-	(*ListSkillVariantsResponse)(nil),            // 38: vrooli.prompt_manager.v1.skills.ListSkillVariantsResponse
-	(*GetSkillVariantRequest)(nil),               // 39: vrooli.prompt_manager.v1.skills.GetSkillVariantRequest
-	(*GetSkillVariantResponse)(nil),              // 40: vrooli.prompt_manager.v1.skills.GetSkillVariantResponse
-	(*CreateSkillVariantRequest)(nil),            // 41: vrooli.prompt_manager.v1.skills.CreateSkillVariantRequest
-	(*CreateSkillVariantResponse)(nil),           // 42: vrooli.prompt_manager.v1.skills.CreateSkillVariantResponse
-	(*UpdateSkillVariantRequest)(nil),            // 43: vrooli.prompt_manager.v1.skills.UpdateSkillVariantRequest
-	(*UpdateSkillVariantResponse)(nil),           // 44: vrooli.prompt_manager.v1.skills.UpdateSkillVariantResponse
-	(*DeleteSkillVariantRequest)(nil),            // 45: vrooli.prompt_manager.v1.skills.DeleteSkillVariantRequest
-	(*DeleteSkillVariantResponse)(nil),           // 46: vrooli.prompt_manager.v1.skills.DeleteSkillVariantResponse
-	(*ImportSkillRequest)(nil),                   // 47: vrooli.prompt_manager.v1.skills.ImportSkillRequest
-	(*ImportSkillResponse)(nil),                  // 48: vrooli.prompt_manager.v1.skills.ImportSkillResponse
-	(*ReviewImportedSkillRequest)(nil),           // 49: vrooli.prompt_manager.v1.skills.ReviewImportedSkillRequest
-	(*ReviewImportedSkillResponse)(nil),          // 50: vrooli.prompt_manager.v1.skills.ReviewImportedSkillResponse
-	(*ReportImportedSkillStalenessRequest)(nil),  // 51: vrooli.prompt_manager.v1.skills.ReportImportedSkillStalenessRequest
-	(*ReportImportedSkillStalenessResponse)(nil), // 52: vrooli.prompt_manager.v1.skills.ReportImportedSkillStalenessResponse
-	nil, // 53: vrooli.prompt_manager.v1.skills.ReadSkillsRequest.VariablesEntry
+	(*RetireSkillRequest)(nil),                   // 23: vrooli.prompt_manager.v1.skills.RetireSkillRequest
+	(*RetireSkillResponse)(nil),                  // 24: vrooli.prompt_manager.v1.skills.RetireSkillResponse
+	(*RestoreRetiredSkillRequest)(nil),           // 25: vrooli.prompt_manager.v1.skills.RestoreRetiredSkillRequest
+	(*RestoreRetiredSkillResponse)(nil),          // 26: vrooli.prompt_manager.v1.skills.RestoreRetiredSkillResponse
+	(*SyncSkillsRequest)(nil),                    // 27: vrooli.prompt_manager.v1.skills.SyncSkillsRequest
+	(*SyncSkillsResponse)(nil),                   // 28: vrooli.prompt_manager.v1.skills.SyncSkillsResponse
+	(*RateSkillRequest)(nil),                     // 29: vrooli.prompt_manager.v1.skills.RateSkillRequest
+	(*RateSkillResponse)(nil),                    // 30: vrooli.prompt_manager.v1.skills.RateSkillResponse
+	(*RecordSkillUsageRequest)(nil),              // 31: vrooli.prompt_manager.v1.skills.RecordSkillUsageRequest
+	(*RecordSkillUsageResponse)(nil),             // 32: vrooli.prompt_manager.v1.skills.RecordSkillUsageResponse
+	(*GetSkillReadReceiptRequest)(nil),           // 33: vrooli.prompt_manager.v1.skills.GetSkillReadReceiptRequest
+	(*GetSkillReadReceiptResponse)(nil),          // 34: vrooli.prompt_manager.v1.skills.GetSkillReadReceiptResponse
+	(*SkillVersion)(nil),                         // 35: vrooli.prompt_manager.v1.skills.SkillVersion
+	(*ListSkillVersionsRequest)(nil),             // 36: vrooli.prompt_manager.v1.skills.ListSkillVersionsRequest
+	(*ListSkillVersionsResponse)(nil),            // 37: vrooli.prompt_manager.v1.skills.ListSkillVersionsResponse
+	(*RevertSkillRequest)(nil),                   // 38: vrooli.prompt_manager.v1.skills.RevertSkillRequest
+	(*RevertSkillResponse)(nil),                  // 39: vrooli.prompt_manager.v1.skills.RevertSkillResponse
+	(*SkillVariant)(nil),                         // 40: vrooli.prompt_manager.v1.skills.SkillVariant
+	(*ListSkillVariantsRequest)(nil),             // 41: vrooli.prompt_manager.v1.skills.ListSkillVariantsRequest
+	(*ListSkillVariantsResponse)(nil),            // 42: vrooli.prompt_manager.v1.skills.ListSkillVariantsResponse
+	(*GetSkillVariantRequest)(nil),               // 43: vrooli.prompt_manager.v1.skills.GetSkillVariantRequest
+	(*GetSkillVariantResponse)(nil),              // 44: vrooli.prompt_manager.v1.skills.GetSkillVariantResponse
+	(*CreateSkillVariantRequest)(nil),            // 45: vrooli.prompt_manager.v1.skills.CreateSkillVariantRequest
+	(*CreateSkillVariantResponse)(nil),           // 46: vrooli.prompt_manager.v1.skills.CreateSkillVariantResponse
+	(*UpdateSkillVariantRequest)(nil),            // 47: vrooli.prompt_manager.v1.skills.UpdateSkillVariantRequest
+	(*UpdateSkillVariantResponse)(nil),           // 48: vrooli.prompt_manager.v1.skills.UpdateSkillVariantResponse
+	(*DeleteSkillVariantRequest)(nil),            // 49: vrooli.prompt_manager.v1.skills.DeleteSkillVariantRequest
+	(*DeleteSkillVariantResponse)(nil),           // 50: vrooli.prompt_manager.v1.skills.DeleteSkillVariantResponse
+	(*ImportSkillRequest)(nil),                   // 51: vrooli.prompt_manager.v1.skills.ImportSkillRequest
+	(*ImportSkillResponse)(nil),                  // 52: vrooli.prompt_manager.v1.skills.ImportSkillResponse
+	(*ReviewImportedSkillRequest)(nil),           // 53: vrooli.prompt_manager.v1.skills.ReviewImportedSkillRequest
+	(*ReviewImportedSkillResponse)(nil),          // 54: vrooli.prompt_manager.v1.skills.ReviewImportedSkillResponse
+	(*ReportImportedSkillStalenessRequest)(nil),  // 55: vrooli.prompt_manager.v1.skills.ReportImportedSkillStalenessRequest
+	(*ReportImportedSkillStalenessResponse)(nil), // 56: vrooli.prompt_manager.v1.skills.ReportImportedSkillStalenessResponse
+	nil, // 57: vrooli.prompt_manager.v1.skills.ReadSkillsRequest.VariablesEntry
 }
 var file_prompt_manager_v1_skills_skills_proto_depIdxs = []int32{
 	1,  // 0: vrooli.prompt_manager.v1.skills.RefreshProjectionResponse.rows:type_name -> vrooli.prompt_manager.v1.skills.ProjectionRow
@@ -4298,7 +4601,7 @@ var file_prompt_manager_v1_skills_skills_proto_depIdxs = []int32{
 	5,  // 4: vrooli.prompt_manager.v1.skills.SkillOrigin.review:type_name -> vrooli.prompt_manager.v1.skills.SkillReview
 	4,  // 5: vrooli.prompt_manager.v1.skills.ListSkillsResponse.skills:type_name -> vrooli.prompt_manager.v1.skills.Skill
 	4,  // 6: vrooli.prompt_manager.v1.skills.GetSkillResponse.skill:type_name -> vrooli.prompt_manager.v1.skills.Skill
-	53, // 7: vrooli.prompt_manager.v1.skills.ReadSkillsRequest.variables:type_name -> vrooli.prompt_manager.v1.skills.ReadSkillsRequest.VariablesEntry
+	57, // 7: vrooli.prompt_manager.v1.skills.ReadSkillsRequest.variables:type_name -> vrooli.prompt_manager.v1.skills.ReadSkillsRequest.VariablesEntry
 	14, // 8: vrooli.prompt_manager.v1.skills.ReadAmbiguous.candidates:type_name -> vrooli.prompt_manager.v1.skills.ReadCandidate
 	4,  // 9: vrooli.prompt_manager.v1.skills.ReadSkillsResponse.skills:type_name -> vrooli.prompt_manager.v1.skills.Skill
 	13, // 10: vrooli.prompt_manager.v1.skills.ReadSkillsResponse.missing:type_name -> vrooli.prompt_manager.v1.skills.ReadIssue
@@ -4307,11 +4610,11 @@ var file_prompt_manager_v1_skills_skills_proto_depIdxs = []int32{
 	4,  // 13: vrooli.prompt_manager.v1.skills.CreateSkillResponse.skill:type_name -> vrooli.prompt_manager.v1.skills.Skill
 	4,  // 14: vrooli.prompt_manager.v1.skills.UpdateSkillResponse.skill:type_name -> vrooli.prompt_manager.v1.skills.Skill
 	4,  // 15: vrooli.prompt_manager.v1.skills.SyncSkillsResponse.skills:type_name -> vrooli.prompt_manager.v1.skills.Skill
-	31, // 16: vrooli.prompt_manager.v1.skills.ListSkillVersionsResponse.versions:type_name -> vrooli.prompt_manager.v1.skills.SkillVersion
-	36, // 17: vrooli.prompt_manager.v1.skills.ListSkillVariantsResponse.variants:type_name -> vrooli.prompt_manager.v1.skills.SkillVariant
-	36, // 18: vrooli.prompt_manager.v1.skills.GetSkillVariantResponse.variant:type_name -> vrooli.prompt_manager.v1.skills.SkillVariant
-	36, // 19: vrooli.prompt_manager.v1.skills.CreateSkillVariantResponse.variant:type_name -> vrooli.prompt_manager.v1.skills.SkillVariant
-	36, // 20: vrooli.prompt_manager.v1.skills.UpdateSkillVariantResponse.variant:type_name -> vrooli.prompt_manager.v1.skills.SkillVariant
+	35, // 16: vrooli.prompt_manager.v1.skills.ListSkillVersionsResponse.versions:type_name -> vrooli.prompt_manager.v1.skills.SkillVersion
+	40, // 17: vrooli.prompt_manager.v1.skills.ListSkillVariantsResponse.variants:type_name -> vrooli.prompt_manager.v1.skills.SkillVariant
+	40, // 18: vrooli.prompt_manager.v1.skills.GetSkillVariantResponse.variant:type_name -> vrooli.prompt_manager.v1.skills.SkillVariant
+	40, // 19: vrooli.prompt_manager.v1.skills.CreateSkillVariantResponse.variant:type_name -> vrooli.prompt_manager.v1.skills.SkillVariant
+	40, // 20: vrooli.prompt_manager.v1.skills.UpdateSkillVariantResponse.variant:type_name -> vrooli.prompt_manager.v1.skills.SkillVariant
 	7,  // 21: vrooli.prompt_manager.v1.skills.ImportSkillRequest.external_tools:type_name -> vrooli.prompt_manager.v1.skills.ExternalTool
 	0,  // 22: vrooli.prompt_manager.v1.skills.SkillsService.RefreshProjection:input_type -> vrooli.prompt_manager.v1.skills.RefreshProjectionRequest
 	8,  // 23: vrooli.prompt_manager.v1.skills.SkillsService.ListSkills:input_type -> vrooli.prompt_manager.v1.skills.ListSkillsRequest
@@ -4320,43 +4623,47 @@ var file_prompt_manager_v1_skills_skills_proto_depIdxs = []int32{
 	17, // 26: vrooli.prompt_manager.v1.skills.SkillsService.CreateSkill:input_type -> vrooli.prompt_manager.v1.skills.CreateSkillRequest
 	19, // 27: vrooli.prompt_manager.v1.skills.SkillsService.UpdateSkill:input_type -> vrooli.prompt_manager.v1.skills.UpdateSkillRequest
 	21, // 28: vrooli.prompt_manager.v1.skills.SkillsService.DeleteSkill:input_type -> vrooli.prompt_manager.v1.skills.DeleteSkillRequest
-	23, // 29: vrooli.prompt_manager.v1.skills.SkillsService.SyncSkills:input_type -> vrooli.prompt_manager.v1.skills.SyncSkillsRequest
-	25, // 30: vrooli.prompt_manager.v1.skills.SkillsService.RateSkill:input_type -> vrooli.prompt_manager.v1.skills.RateSkillRequest
-	27, // 31: vrooli.prompt_manager.v1.skills.SkillsService.RecordSkillUsage:input_type -> vrooli.prompt_manager.v1.skills.RecordSkillUsageRequest
-	29, // 32: vrooli.prompt_manager.v1.skills.SkillsService.GetSkillReadReceipt:input_type -> vrooli.prompt_manager.v1.skills.GetSkillReadReceiptRequest
-	32, // 33: vrooli.prompt_manager.v1.skills.SkillsService.ListSkillVersions:input_type -> vrooli.prompt_manager.v1.skills.ListSkillVersionsRequest
-	34, // 34: vrooli.prompt_manager.v1.skills.SkillsService.RevertSkill:input_type -> vrooli.prompt_manager.v1.skills.RevertSkillRequest
-	37, // 35: vrooli.prompt_manager.v1.skills.SkillsService.ListSkillVariants:input_type -> vrooli.prompt_manager.v1.skills.ListSkillVariantsRequest
-	39, // 36: vrooli.prompt_manager.v1.skills.SkillsService.GetSkillVariant:input_type -> vrooli.prompt_manager.v1.skills.GetSkillVariantRequest
-	41, // 37: vrooli.prompt_manager.v1.skills.SkillsService.CreateSkillVariant:input_type -> vrooli.prompt_manager.v1.skills.CreateSkillVariantRequest
-	43, // 38: vrooli.prompt_manager.v1.skills.SkillsService.UpdateSkillVariant:input_type -> vrooli.prompt_manager.v1.skills.UpdateSkillVariantRequest
-	45, // 39: vrooli.prompt_manager.v1.skills.SkillsService.DeleteSkillVariant:input_type -> vrooli.prompt_manager.v1.skills.DeleteSkillVariantRequest
-	47, // 40: vrooli.prompt_manager.v1.skills.SkillsService.ImportSkill:input_type -> vrooli.prompt_manager.v1.skills.ImportSkillRequest
-	49, // 41: vrooli.prompt_manager.v1.skills.SkillsService.ReviewImportedSkill:input_type -> vrooli.prompt_manager.v1.skills.ReviewImportedSkillRequest
-	51, // 42: vrooli.prompt_manager.v1.skills.SkillsService.ReportImportedSkillStaleness:input_type -> vrooli.prompt_manager.v1.skills.ReportImportedSkillStalenessRequest
-	2,  // 43: vrooli.prompt_manager.v1.skills.SkillsService.RefreshProjection:output_type -> vrooli.prompt_manager.v1.skills.RefreshProjectionResponse
-	9,  // 44: vrooli.prompt_manager.v1.skills.SkillsService.ListSkills:output_type -> vrooli.prompt_manager.v1.skills.ListSkillsResponse
-	11, // 45: vrooli.prompt_manager.v1.skills.SkillsService.GetSkill:output_type -> vrooli.prompt_manager.v1.skills.GetSkillResponse
-	16, // 46: vrooli.prompt_manager.v1.skills.SkillsService.ReadSkills:output_type -> vrooli.prompt_manager.v1.skills.ReadSkillsResponse
-	18, // 47: vrooli.prompt_manager.v1.skills.SkillsService.CreateSkill:output_type -> vrooli.prompt_manager.v1.skills.CreateSkillResponse
-	20, // 48: vrooli.prompt_manager.v1.skills.SkillsService.UpdateSkill:output_type -> vrooli.prompt_manager.v1.skills.UpdateSkillResponse
-	22, // 49: vrooli.prompt_manager.v1.skills.SkillsService.DeleteSkill:output_type -> vrooli.prompt_manager.v1.skills.DeleteSkillResponse
-	24, // 50: vrooli.prompt_manager.v1.skills.SkillsService.SyncSkills:output_type -> vrooli.prompt_manager.v1.skills.SyncSkillsResponse
-	26, // 51: vrooli.prompt_manager.v1.skills.SkillsService.RateSkill:output_type -> vrooli.prompt_manager.v1.skills.RateSkillResponse
-	28, // 52: vrooli.prompt_manager.v1.skills.SkillsService.RecordSkillUsage:output_type -> vrooli.prompt_manager.v1.skills.RecordSkillUsageResponse
-	30, // 53: vrooli.prompt_manager.v1.skills.SkillsService.GetSkillReadReceipt:output_type -> vrooli.prompt_manager.v1.skills.GetSkillReadReceiptResponse
-	33, // 54: vrooli.prompt_manager.v1.skills.SkillsService.ListSkillVersions:output_type -> vrooli.prompt_manager.v1.skills.ListSkillVersionsResponse
-	35, // 55: vrooli.prompt_manager.v1.skills.SkillsService.RevertSkill:output_type -> vrooli.prompt_manager.v1.skills.RevertSkillResponse
-	38, // 56: vrooli.prompt_manager.v1.skills.SkillsService.ListSkillVariants:output_type -> vrooli.prompt_manager.v1.skills.ListSkillVariantsResponse
-	40, // 57: vrooli.prompt_manager.v1.skills.SkillsService.GetSkillVariant:output_type -> vrooli.prompt_manager.v1.skills.GetSkillVariantResponse
-	42, // 58: vrooli.prompt_manager.v1.skills.SkillsService.CreateSkillVariant:output_type -> vrooli.prompt_manager.v1.skills.CreateSkillVariantResponse
-	44, // 59: vrooli.prompt_manager.v1.skills.SkillsService.UpdateSkillVariant:output_type -> vrooli.prompt_manager.v1.skills.UpdateSkillVariantResponse
-	46, // 60: vrooli.prompt_manager.v1.skills.SkillsService.DeleteSkillVariant:output_type -> vrooli.prompt_manager.v1.skills.DeleteSkillVariantResponse
-	48, // 61: vrooli.prompt_manager.v1.skills.SkillsService.ImportSkill:output_type -> vrooli.prompt_manager.v1.skills.ImportSkillResponse
-	50, // 62: vrooli.prompt_manager.v1.skills.SkillsService.ReviewImportedSkill:output_type -> vrooli.prompt_manager.v1.skills.ReviewImportedSkillResponse
-	52, // 63: vrooli.prompt_manager.v1.skills.SkillsService.ReportImportedSkillStaleness:output_type -> vrooli.prompt_manager.v1.skills.ReportImportedSkillStalenessResponse
-	43, // [43:64] is the sub-list for method output_type
-	22, // [22:43] is the sub-list for method input_type
+	23, // 29: vrooli.prompt_manager.v1.skills.SkillsService.RetireSkill:input_type -> vrooli.prompt_manager.v1.skills.RetireSkillRequest
+	25, // 30: vrooli.prompt_manager.v1.skills.SkillsService.RestoreRetiredSkill:input_type -> vrooli.prompt_manager.v1.skills.RestoreRetiredSkillRequest
+	27, // 31: vrooli.prompt_manager.v1.skills.SkillsService.SyncSkills:input_type -> vrooli.prompt_manager.v1.skills.SyncSkillsRequest
+	29, // 32: vrooli.prompt_manager.v1.skills.SkillsService.RateSkill:input_type -> vrooli.prompt_manager.v1.skills.RateSkillRequest
+	31, // 33: vrooli.prompt_manager.v1.skills.SkillsService.RecordSkillUsage:input_type -> vrooli.prompt_manager.v1.skills.RecordSkillUsageRequest
+	33, // 34: vrooli.prompt_manager.v1.skills.SkillsService.GetSkillReadReceipt:input_type -> vrooli.prompt_manager.v1.skills.GetSkillReadReceiptRequest
+	36, // 35: vrooli.prompt_manager.v1.skills.SkillsService.ListSkillVersions:input_type -> vrooli.prompt_manager.v1.skills.ListSkillVersionsRequest
+	38, // 36: vrooli.prompt_manager.v1.skills.SkillsService.RevertSkill:input_type -> vrooli.prompt_manager.v1.skills.RevertSkillRequest
+	41, // 37: vrooli.prompt_manager.v1.skills.SkillsService.ListSkillVariants:input_type -> vrooli.prompt_manager.v1.skills.ListSkillVariantsRequest
+	43, // 38: vrooli.prompt_manager.v1.skills.SkillsService.GetSkillVariant:input_type -> vrooli.prompt_manager.v1.skills.GetSkillVariantRequest
+	45, // 39: vrooli.prompt_manager.v1.skills.SkillsService.CreateSkillVariant:input_type -> vrooli.prompt_manager.v1.skills.CreateSkillVariantRequest
+	47, // 40: vrooli.prompt_manager.v1.skills.SkillsService.UpdateSkillVariant:input_type -> vrooli.prompt_manager.v1.skills.UpdateSkillVariantRequest
+	49, // 41: vrooli.prompt_manager.v1.skills.SkillsService.DeleteSkillVariant:input_type -> vrooli.prompt_manager.v1.skills.DeleteSkillVariantRequest
+	51, // 42: vrooli.prompt_manager.v1.skills.SkillsService.ImportSkill:input_type -> vrooli.prompt_manager.v1.skills.ImportSkillRequest
+	53, // 43: vrooli.prompt_manager.v1.skills.SkillsService.ReviewImportedSkill:input_type -> vrooli.prompt_manager.v1.skills.ReviewImportedSkillRequest
+	55, // 44: vrooli.prompt_manager.v1.skills.SkillsService.ReportImportedSkillStaleness:input_type -> vrooli.prompt_manager.v1.skills.ReportImportedSkillStalenessRequest
+	2,  // 45: vrooli.prompt_manager.v1.skills.SkillsService.RefreshProjection:output_type -> vrooli.prompt_manager.v1.skills.RefreshProjectionResponse
+	9,  // 46: vrooli.prompt_manager.v1.skills.SkillsService.ListSkills:output_type -> vrooli.prompt_manager.v1.skills.ListSkillsResponse
+	11, // 47: vrooli.prompt_manager.v1.skills.SkillsService.GetSkill:output_type -> vrooli.prompt_manager.v1.skills.GetSkillResponse
+	16, // 48: vrooli.prompt_manager.v1.skills.SkillsService.ReadSkills:output_type -> vrooli.prompt_manager.v1.skills.ReadSkillsResponse
+	18, // 49: vrooli.prompt_manager.v1.skills.SkillsService.CreateSkill:output_type -> vrooli.prompt_manager.v1.skills.CreateSkillResponse
+	20, // 50: vrooli.prompt_manager.v1.skills.SkillsService.UpdateSkill:output_type -> vrooli.prompt_manager.v1.skills.UpdateSkillResponse
+	22, // 51: vrooli.prompt_manager.v1.skills.SkillsService.DeleteSkill:output_type -> vrooli.prompt_manager.v1.skills.DeleteSkillResponse
+	24, // 52: vrooli.prompt_manager.v1.skills.SkillsService.RetireSkill:output_type -> vrooli.prompt_manager.v1.skills.RetireSkillResponse
+	26, // 53: vrooli.prompt_manager.v1.skills.SkillsService.RestoreRetiredSkill:output_type -> vrooli.prompt_manager.v1.skills.RestoreRetiredSkillResponse
+	28, // 54: vrooli.prompt_manager.v1.skills.SkillsService.SyncSkills:output_type -> vrooli.prompt_manager.v1.skills.SyncSkillsResponse
+	30, // 55: vrooli.prompt_manager.v1.skills.SkillsService.RateSkill:output_type -> vrooli.prompt_manager.v1.skills.RateSkillResponse
+	32, // 56: vrooli.prompt_manager.v1.skills.SkillsService.RecordSkillUsage:output_type -> vrooli.prompt_manager.v1.skills.RecordSkillUsageResponse
+	34, // 57: vrooli.prompt_manager.v1.skills.SkillsService.GetSkillReadReceipt:output_type -> vrooli.prompt_manager.v1.skills.GetSkillReadReceiptResponse
+	37, // 58: vrooli.prompt_manager.v1.skills.SkillsService.ListSkillVersions:output_type -> vrooli.prompt_manager.v1.skills.ListSkillVersionsResponse
+	39, // 59: vrooli.prompt_manager.v1.skills.SkillsService.RevertSkill:output_type -> vrooli.prompt_manager.v1.skills.RevertSkillResponse
+	42, // 60: vrooli.prompt_manager.v1.skills.SkillsService.ListSkillVariants:output_type -> vrooli.prompt_manager.v1.skills.ListSkillVariantsResponse
+	44, // 61: vrooli.prompt_manager.v1.skills.SkillsService.GetSkillVariant:output_type -> vrooli.prompt_manager.v1.skills.GetSkillVariantResponse
+	46, // 62: vrooli.prompt_manager.v1.skills.SkillsService.CreateSkillVariant:output_type -> vrooli.prompt_manager.v1.skills.CreateSkillVariantResponse
+	48, // 63: vrooli.prompt_manager.v1.skills.SkillsService.UpdateSkillVariant:output_type -> vrooli.prompt_manager.v1.skills.UpdateSkillVariantResponse
+	50, // 64: vrooli.prompt_manager.v1.skills.SkillsService.DeleteSkillVariant:output_type -> vrooli.prompt_manager.v1.skills.DeleteSkillVariantResponse
+	52, // 65: vrooli.prompt_manager.v1.skills.SkillsService.ImportSkill:output_type -> vrooli.prompt_manager.v1.skills.ImportSkillResponse
+	54, // 66: vrooli.prompt_manager.v1.skills.SkillsService.ReviewImportedSkill:output_type -> vrooli.prompt_manager.v1.skills.ReviewImportedSkillResponse
+	56, // 67: vrooli.prompt_manager.v1.skills.SkillsService.ReportImportedSkillStaleness:output_type -> vrooli.prompt_manager.v1.skills.ReportImportedSkillStalenessResponse
+	45, // [45:68] is the sub-list for method output_type
+	22, // [22:45] is the sub-list for method input_type
 	22, // [22:22] is the sub-list for extension type_name
 	22, // [22:22] is the sub-list for extension extendee
 	0,  // [0:22] is the sub-list for field type_name
@@ -4371,15 +4678,15 @@ func file_prompt_manager_v1_skills_skills_proto_init() {
 	file_prompt_manager_v1_skills_skills_proto_msgTypes[12].OneofWrappers = []any{}
 	file_prompt_manager_v1_skills_skills_proto_msgTypes[17].OneofWrappers = []any{}
 	file_prompt_manager_v1_skills_skills_proto_msgTypes[19].OneofWrappers = []any{}
-	file_prompt_manager_v1_skills_skills_proto_msgTypes[25].OneofWrappers = []any{}
-	file_prompt_manager_v1_skills_skills_proto_msgTypes[43].OneofWrappers = []any{}
+	file_prompt_manager_v1_skills_skills_proto_msgTypes[29].OneofWrappers = []any{}
+	file_prompt_manager_v1_skills_skills_proto_msgTypes[47].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_prompt_manager_v1_skills_skills_proto_rawDesc), len(file_prompt_manager_v1_skills_skills_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   54,
+			NumMessages:   58,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

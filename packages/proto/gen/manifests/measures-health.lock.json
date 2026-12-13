@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "measures-health",
-  "input_digest": "sha256:7ad436ba4da97b96c07081e6f2970a99bd366b51840b1b1cce3cde06e2fed456",
+  "input_digest": "sha256:4db9531f9d793c0072ee1c7233d10592cde61f881fa1547a8f181684542fd192",
   "input_files": [
     "schemas/common/v1/maturity.proto",
     "schemas/common/v1/validation_target.proto",
@@ -17,7 +17,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:afb27ace72138a23b6637bfb46bc6aaee9958659539564a694557c22324607de",
+    "generator_digest": "sha256:219ac60ba6bd351984d966a611027b1358c836ac09f959ac9c37137ba960f50f",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",

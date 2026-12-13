@@ -3,13 +3,113 @@ package openemr
 import (
 	"archive/tar"
 	"compress/gzip"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/vrooli/vrooli/internal/securestore"
 )
+
+// copyPrivateFileIfPresent performs a copy-forward from the resource's former
+// data-root layout into its declared credential root. It never removes or
+// rewrites the source. Only a private regular file is eligible, and the
+// copied bytes are read back before success is reported.
+func copyPrivateFileIfPresent(source, destination string) (bool, error) {
+	if err := rejectSymlinkPath(source); err != nil {
+		return false, err
+	}
+	info, err := os.Lstat(source)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 {
+		return false, fmt.Errorf("legacy credential source must be a private regular file: %s", source)
+	}
+	if err = rejectSymlinkPath(destination); err != nil {
+		return false, err
+	}
+	if err = os.MkdirAll(filepath.Dir(destination), 0o700); err != nil {
+		return false, err
+	}
+	if err = os.Chmod(filepath.Dir(destination), 0o700); err != nil {
+		return false, err
+	}
+	contents, err := os.ReadFile(source)
+	if err != nil {
+		return false, err
+	}
+	out, err := os.OpenFile(destination, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return false, err
+	}
+	_, writeErr := out.Write(contents)
+	syncErr := out.Sync()
+	closeErr := out.Close()
+	if err = errors.Join(writeErr, syncErr, closeErr); err != nil {
+		_ = os.Remove(destination)
+		return false, err
+	}
+	created, err := os.Lstat(destination)
+	if err != nil {
+		return false, err
+	}
+	if !created.Mode().IsRegular() || created.Mode().Perm() != 0o600 {
+		return false, fmt.Errorf("copied credential file is not mode 0600: %s", destination)
+	}
+	copied, err := os.ReadFile(destination)
+	if err != nil {
+		return false, err
+	}
+	if sha256.Sum256(contents) != sha256.Sum256(copied) {
+		return false, fmt.Errorf("copied credential file did not verify: %s", destination)
+	}
+	return true, nil
+}
+
+// ensurePrivateDirectoryTree creates and secures every resource-owned
+// directory between root and target. It refuses symlink or traversal changes
+// before applying private modes.
+func ensurePrivateDirectoryTree(root, target string) error {
+	root, err := filepath.Abs(filepath.Clean(root))
+	if err != nil {
+		return err
+	}
+	target, err = filepath.Abs(filepath.Clean(target))
+	if err != nil {
+		return err
+	}
+	rel, err := filepath.Rel(root, target)
+	if err != nil || rel == ".." || filepath.IsAbs(rel) || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return fmt.Errorf("private OpenEMR directory escaped its credential root")
+	}
+	if err := rejectSymlinkPath(root); err != nil {
+		return err
+	}
+	if err := rejectSymlinkPath(target); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(target, 0o700); err != nil {
+		return err
+	}
+	for candidate := target; ; candidate = filepath.Dir(candidate) {
+		if err := os.Chmod(candidate, 0o700); err != nil {
+			return err
+		}
+		if err := securestore.RestrictCredentialDirectory(candidate); err != nil {
+			return err
+		}
+		if candidate == root {
+			return nil
+		}
+	}
+}
 
 func rejectSymlinkPath(path string) error {
 	abs, err := filepath.Abs(path)

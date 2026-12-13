@@ -144,3 +144,18 @@ test("the tracked-file rule is the one the Go recorder tests against", async () 
     assert.equal(isTrackedReleaseFile(name), tracked, name);
   }
 });
+
+test("eviction leaves the repair as history and does not authorize a restored file", async (t) => {
+  const root = await fixture();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const path = "components/Card/versions/0.9.1/Card.tsx";
+  await writeFile(join(root, "release-repairs.json"), JSON.stringify({
+    repairs: [{ path, publishedSha256: "old", repairedSha256: "new", reason: "reviewed" }],
+  }));
+  await assert.rejects(generateReleaseHashes({ root }), /does not match/);
+  await writeFile(join(root, "components/Card/component.json"), '{"evictedVersions":["0.9.1"]}');
+  await generateReleaseHashes({ root });
+  assert.ok(!(await ledgerPaths(root)).includes(path));
+  await mkdir(join(root, "components/Card/versions/0.9.1"));
+  await assert.rejects(generateReleaseHashes({ root }), /does not match/);
+});

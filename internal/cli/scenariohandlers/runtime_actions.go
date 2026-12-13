@@ -214,6 +214,7 @@ func toCLIStatusItem(item scenarioapp.StatusItemOutput) StatusItemOutput {
 		HealthError:        item.HealthError,
 		BuildIdentity:      item.BuildIdentity,
 		StartOperation:     item.StartOperation,
+		NextAction:         item.NextAction,
 		StartFailureReason: item.StartFailureReason,
 		StartFailedAt:      item.StartFailedAt,
 	}

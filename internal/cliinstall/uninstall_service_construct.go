@@ -160,6 +160,19 @@ func writeInstallRecordLocked(home string, record InstallRecord) error {
 // uninstall plan instead of an unsafe guess.
 func RecordInstallEntries(home string, entries ...InstallEntry) error {
 	return updateInstallRecord(home, func(record *InstallRecord) (bool, error) {
+		// The snapshot is already normalized and validated under the inventory
+		// lock. An exact subset needs no durable rewrite. Any discrepancy still
+		// goes through the normal merge and validation path.
+		missing := make(map[InstallEntry]struct{}, len(entries))
+		for _, entry := range entries {
+			missing[entry] = struct{}{}
+		}
+		for _, entry := range record.Entries {
+			delete(missing, entry)
+			if len(missing) == 0 {
+				return false, nil
+			}
+		}
 		record.Entries = append(record.Entries, entries...)
 		return len(entries) > 0, nil
 	})

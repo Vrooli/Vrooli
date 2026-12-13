@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/vrooli/vrooli/internal/securestore"
 	"github.com/vrooli/vrooli/internal/tuning"
 
 	"github.com/vrooli/vrooli/internal/config"
@@ -23,13 +24,34 @@ func EnsureAllDirs(r *Resolver, opts Options, perm os.FileMode) (Paths, error) {
 	if err != nil {
 		return Paths{}, err
 	}
-	for _, dir := range []string{paths.ConfigDir, paths.DataDir, paths.CacheDir, paths.LogsDir, paths.StateDir} {
+	for _, item := range []struct {
+		dir  string
+		perm os.FileMode
+	}{{paths.ConfigDir, perm}, {paths.DataDir, perm}, {paths.CredentialDir, tuning.PermPrivateDir}, {paths.CacheDir, perm}, {paths.LogsDir, perm}, {paths.StateDir, perm}} {
+		dir := item.dir
 		if err := requireExistingAncestorOwnedByCurrentUser(dir, opts.AllowRootManagement); err != nil {
 			return Paths{}, err
 		}
 		created := missingStorageAncestors(dir)
-		if err := os.MkdirAll(dir, perm); err != nil {
+		if err := os.MkdirAll(dir, item.perm); err != nil {
 			return Paths{}, &Error{Kind: ErrResolve, Message: "ensure storage dir", Details: dir, Err: err}
+		}
+		if dir == paths.CredentialDir {
+			classRoot := filepath.Dir(filepath.Dir(dir))
+			for candidate := dir; ; candidate = filepath.Dir(candidate) {
+				if err := os.Chmod(candidate, tuning.PermPrivateDir); err != nil {
+					return Paths{}, &Error{Kind: ErrResolve, Message: "secure credential storage dir", Details: candidate, Err: err}
+				}
+				if err := securestore.RestrictCredentialDirectory(candidate); err != nil {
+					return Paths{}, &Error{Kind: ErrOwnership, Message: "restrict credential storage access", Details: candidate, Err: err}
+				}
+				if candidate == classRoot {
+					break
+				}
+				if !withinStorageHome(candidate, classRoot) {
+					return Paths{}, &Error{Kind: ErrOwnership, Message: "credential storage path escaped its class root", Details: candidate}
+				}
+			}
 		}
 		if err := restoreCreatedStorageOwnership(created); err != nil {
 			return Paths{}, err

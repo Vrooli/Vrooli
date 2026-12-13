@@ -2,10 +2,13 @@ package capacity
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"github.com/vrooli/vrooli/packages/capacity/kernel"
 	"math"
 	"os"
 	"runtime"
+	"time"
 
 	"github.com/vrooli/vrooli/internal/hostpressure"
 	"github.com/vrooli/vrooli/internal/setpoint"
@@ -102,11 +105,43 @@ func MemoryPressurePolicy(policy Policy, reader func() hostpressure.Reading) (Po
 		return policy, nil
 	}
 	if reading.Value >= *bar.Max {
-		return policy, fmt.Errorf("host memory PSI some.avg10 %.2f%% is at or above setpoint %s maximum %.2f%%", reading.Value, setpoint.CellMemoryPSI, *bar.Max)
+		return policy, fmt.Errorf("%w: host memory PSI some.avg10 %.2f%% is at or above setpoint %s maximum %.2f%%", ErrMemoryPressure, reading.Value, setpoint.CellMemoryPSI, *bar.Max)
 	}
 	policy.SwapPressureThresholdPct = 0
 	return policy, nil
 }
+
+// PressureReader picks the memory-pressure reader for a decision: the injected
+// one, or the host's when the host itself is being sensed. A decision over an
+// injected snapshot with no injected reading has none.
+func PressureReader(injected func() hostpressure.Reading, sensingHost bool) func() hostpressure.Reading {
+	if injected == nil && sensingHost {
+		return ReadHostMemoryPressure
+	}
+	return injected
+}
+
+// DecideUnderPressure is Decide after the one memory-pressure reading. Measured
+// pressure is the model's pressured pool; a pressure threshold that cannot be
+// resolved is a pool that could not be sensed. Every admission path, and the
+// dry run, decides through it.
+func DecideUnderPressure(req CapacityRequest, snapshot hostinventory.Snapshot, ledger []CapacityClaim, policy Policy, now time.Time, reader func() hostpressure.Reading) Verdict {
+	if req.ResourceKind == ResourceKindRAM {
+		var err error
+		if policy, err = MemoryPressurePolicy(policy, reader); err != nil {
+			refusal := kernel.Unsensed
+			if errors.Is(err, ErrMemoryPressure) {
+				refusal = kernel.Pressured
+			}
+			return Verdict{Kind: VerdictDeny, Refusal: string(refusal), Reason: err.Error()}
+		}
+	}
+	return Decide(req, snapshot, ledger, policy, now)
+}
+
+// ErrMemoryPressure marks a refusal because the host is measurably stalling on
+// memory. It is the model's pressured pool, read from PSI.
+var ErrMemoryPressure = errors.New("memory is under pressure")
 
 func validPressurePercent(value float64) bool {
 	return !math.IsNaN(value) && !math.IsInf(value, 0) && value >= 0 && value <= 100

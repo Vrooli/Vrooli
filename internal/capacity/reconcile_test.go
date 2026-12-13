@@ -24,7 +24,7 @@ func (f fakeAttributor) Attribute(_ context.Context, pid int) Attribution {
 
 func snapshotWithProcs(procs ...hostinventory.GPUProcess) hostinventory.Snapshot {
 	return hostinventory.Snapshot{
-		GPUs:          []hostinventory.GPU{{Index: 0, Name: "Test", Source: "nvidia-smi", VRAMBytes: 16 * uint64(gib)}},
+		GPUs:          []hostinventory.GPU{{Index: 0, Name: "Test", Source: "nvidia-smi", VRAMBytes: 16 * uint64(gib), VRAMTotalStatus: "measured", VRAMUsedStatus: "measured"}},
 		GPUProcesses:  procs,
 		ProbeStatuses: map[string]string{"nvidia_gpu": "ok", "nvidia_gpu_processes": "ok"},
 	}
@@ -35,7 +35,7 @@ func TestReconcileFlagsUnclaimedConsumer(t *testing.T) {
 	snap := snapshotWithProcs(hostinventory.GPUProcess{GPUIndex: 0, PID: 1000, ProcessName: "python", UsedBytes: 7 * uint64(gib)})
 	attr := fakeAttributor{1000: {ContainerName: "/vrooli-whisper-1", OwnerID: "whisper"}}
 
-	findings := Reconcile(ctx, snap, nil, attr, DefaultPolicy())
+	findings := Reconcile(ctx, snap, nil, attr, DefaultPolicy(), nil)
 	if len(findings) != 1 {
 		t.Fatalf("len(findings) = %d, want 1", len(findings))
 	}
@@ -57,7 +57,7 @@ func TestReconcileClassifiesClaimed(t *testing.T) {
 		GPUIndex: gpu(0), AmountBytes: 8 * gib, Status: StatusGranted,
 	}}
 
-	findings := Reconcile(ctx, snap, ledger, attr, DefaultPolicy())
+	findings := Reconcile(ctx, snap, ledger, attr, DefaultPolicy(), nil)
 	if len(findings) != 1 || findings[0].Class != FindingClaimed {
 		t.Fatalf("findings = %+v, want one claimed", findings)
 	}
@@ -76,7 +76,7 @@ func TestReconcileFlagsOverClaim(t *testing.T) {
 		GPUIndex: gpu(0), AmountBytes: 2 * gib, Status: StatusGranted,
 	}}
 
-	findings := Reconcile(ctx, snap, ledger, attr, DefaultPolicy())
+	findings := Reconcile(ctx, snap, ledger, attr, DefaultPolicy(), nil)
 	if len(findings) != 1 || findings[0].Class != FindingOverClaim {
 		t.Fatalf("findings = %+v, want over_claim for exact operation identity", findings)
 	}
@@ -88,7 +88,7 @@ func TestReconcileFlagsOverClaim(t *testing.T) {
 func TestReconcileIgnoresBelowThreshold(t *testing.T) {
 	ctx := context.Background()
 	snap := snapshotWithProcs(hostinventory.GPUProcess{GPUIndex: 0, PID: 1000, UsedBytes: 64 * 1024 * 1024}) // 64 MiB < 256 MiB
-	if findings := Reconcile(ctx, snap, nil, fakeAttributor{}, DefaultPolicy()); len(findings) != 0 {
+	if findings := Reconcile(ctx, snap, nil, fakeAttributor{}, DefaultPolicy(), nil); len(findings) != 0 {
 		t.Errorf("findings = %+v, want none below tracking threshold", findings)
 	}
 }
@@ -96,7 +96,7 @@ func TestReconcileIgnoresBelowThreshold(t *testing.T) {
 func TestReconcileNilAttributorDegradesToUnknown(t *testing.T) {
 	ctx := context.Background()
 	snap := snapshotWithProcs(hostinventory.GPUProcess{GPUIndex: 0, PID: 1000, ProcessName: "ollama", UsedBytes: 3 * uint64(gib)})
-	findings := Reconcile(ctx, snap, nil, nil, DefaultPolicy())
+	findings := Reconcile(ctx, snap, nil, nil, DefaultPolicy(), nil)
 	if len(findings) != 1 || findings[0].Class != FindingUnclaimed {
 		t.Fatalf("findings = %+v, want one unclaimed", findings)
 	}
@@ -110,7 +110,7 @@ func TestMeasureClaimResidencyRequiresFreshExactOwnershipOrProvenAbsence(t *test
 	now := time.Now().UTC()
 	claim := CapacityClaim{ClaimID: "claim-whisper", OwnerID: "whisper", OwnerKind: OwnerKindResource, ResourceKind: ResourceKindVRAM, GPUIndex: gpu(0), Generation: 3, Status: StatusGranted, CreatedAt: now.Add(-time.Minute), UpdatedAt: now.Add(-time.Minute)}
 	snapshot := hostinventory.Snapshot{
-		GPUs:          []hostinventory.GPU{{Index: 0, Name: "Test", Source: "nvidia-smi", VRAMBytes: 16 * uint64(gib)}},
+		GPUs:          []hostinventory.GPU{{Index: 0, Name: "Test", Source: "nvidia-smi", VRAMBytes: 16 * uint64(gib), VRAMTotalStatus: "measured", VRAMUsedStatus: "measured"}},
 		GPUProcesses:  []hostinventory.GPUProcess{{GPUIndex: 0, PID: 42, ProcessName: "whisper", UsedBytes: 4096}},
 		ProbeStatuses: map[string]string{"nvidia_gpu": "ok", "nvidia_gpu_processes": "ok"},
 		FieldProvenance: map[string]hostinventory.Provenance{
@@ -301,7 +301,7 @@ func TestReconcileAggregatesWorkersAndRejectsAmbiguousOwnership(t *testing.T) {
 	snap := snapshotWithProcs(hostinventory.GPUProcess{PID: 1, GPUIndex: 0, UsedBytes: uint64(2 * gib)}, hostinventory.GPUProcess{PID: 2, GPUIndex: 0, UsedBytes: uint64(3 * gib)})
 	attr := fakeAttributor{1: {OwnerID: "model"}, 2: {OwnerID: "model"}}
 	c := CapacityClaim{ClaimID: "owned", OwnerKind: OwnerKindResource, OwnerID: "model", ResourceKind: ResourceKindVRAM, Status: StatusGranted, AmountBytes: 4 * gib}
-	got := Reconcile(ctx, snap, []CapacityClaim{c}, attr, DefaultPolicy())
+	got := Reconcile(ctx, snap, []CapacityClaim{c}, attr, DefaultPolicy(), nil)
 	if len(got) != 1 || got[0].Class != FindingOverClaim || got[0].ObservedBytes != 5*gib {
 		t.Fatalf("aggregate drift was missed: %+v", got)
 	}
@@ -313,7 +313,7 @@ func TestReconcileAggregatesWorkersAndRejectsAmbiguousOwnership(t *testing.T) {
 			cc.ClaimID = string(rune('a' + i))
 			claims = append(claims, cc)
 		}
-		findings := Reconcile(ctx, snap, claims, attr, DefaultPolicy())
+		findings := Reconcile(ctx, snap, claims, attr, DefaultPolicy(), nil)
 		for _, f := range findings {
 			if f.ClaimID != "" {
 				t.Fatalf("lookalike/ambiguous process was assigned: owners=%v finding=%+v", owners, f)
@@ -331,11 +331,11 @@ func TestReconcileAggregatesBeforeThresholdAndDoesNotBindOperationFamily(t *test
 	op.ClaimID = "operation"
 	op.OwnerKind = OwnerKindOp
 	op.OwnerID = "model:job1"
-	got := Reconcile(ctx, snap, []CapacityClaim{c, op}, attr, DefaultPolicy())
+	got := Reconcile(ctx, snap, []CapacityClaim{c, op}, attr, DefaultPolicy(), nil)
 	if len(got) != 1 || got[0].ObservedBytes != 384<<20 || got[0].ClaimID != c.ClaimID || len(got[0].PIDs) != 3 {
 		t.Fatalf("aggregation/context is wrong: %+v", got)
 	}
-	got = Reconcile(ctx, snap, []CapacityClaim{op}, attr, DefaultPolicy())
+	got = Reconcile(ctx, snap, []CapacityClaim{op}, attr, DefaultPolicy(), nil)
 	for _, f := range got {
 		if f.ClaimID != "" {
 			t.Fatalf("family name invented operation identity: %+v", f)
@@ -349,7 +349,7 @@ func TestConflictingOwnerEvidenceCannotBindByLedgerPresence(t *testing.T) {
 	c.Status = StatusGranted
 	snap := snapshotWithProcs(hostinventory.GPUProcess{PID: 1, GPUIndex: 0, ProcessName: "/tmp/artifacts/model-b/runtime/bin/python", UsedBytes: 3 << 30})
 	attr := fakeAttributor{1: {OwnerID: "model-a"}}
-	findings := Reconcile(context.Background(), snap, []CapacityClaim{c}, attr, DefaultPolicy())
+	findings := Reconcile(context.Background(), snap, []CapacityClaim{c}, attr, DefaultPolicy(), nil)
 	if len(findings) != 1 || findings[0].Class != "unclaimed" {
 		t.Fatalf("conflicting identity accepted because one owner had a row: %+v", findings)
 	}

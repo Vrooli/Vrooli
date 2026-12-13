@@ -88,6 +88,53 @@ type DNSResolutionSetupPrivilegeSession interface {
 	ApplyDNSResolution(context.Context) (string, error)
 }
 
+// ClockSyncMethod is one fixed command owned by the clock safeguard. It is an
+// enum for the setup worker protocol, not a command or argument passthrough.
+type ClockSyncMethod string
+
+const (
+	ClockSyncHwclock     ClockSyncMethod = "hwclock"
+	ClockSyncNtpdate     ClockSyncMethod = "ntpdate"
+	ClockSyncTimedatectl ClockSyncMethod = "timedatectl"
+)
+
+// Valid reports whether m names a clock method approved by the safeguard.
+func (m ClockSyncMethod) Valid() bool {
+	switch m {
+	case ClockSyncHwclock, ClockSyncNtpdate, ClockSyncTimedatectl:
+		return true
+	default:
+		return false
+	}
+}
+
+// ClockSetupPrivilegeSession runs one allowlisted clock synchronization
+// method through the persistent setup worker.
+type ClockSetupPrivilegeSession interface {
+	SyncClock(context.Context, ClockSyncMethod) error
+}
+
+// NATProtectionSetupPrivilegeSession applies the selected NAT safeguard inside
+// main setup's persistent Linux privilege worker.
+type NATProtectionSetupPrivilegeSession interface {
+	ApplyNATProtection(context.Context) error
+}
+
+// LogVolumeBoundsSettings are the bounded operator choices accepted by the
+// setup worker for the log-volume safeguard. They contain no paths or content.
+type LogVolumeBoundsSettings struct {
+	MaxSize             string `json:"max_size"`
+	EmergencyMultiplier int    `json:"emergency_multiplier"`
+	RateLimitInterval   int    `json:"rate_limit_interval_seconds"`
+	RateLimitBurst      int    `json:"rate_limit_burst"`
+}
+
+// LogVolumeBoundsSetupPrivilegeSession applies the safeguard's fixed host
+// policy through main setup's persistent worker.
+type LogVolumeBoundsSetupPrivilegeSession interface {
+	ApplyLogVolumeBounds(context.Context, LogVolumeBoundsSettings) error
+}
+
 // HostHardeningPolicy contains the closed operator choices accepted by setup's
 // privileged host-hardening operation. Paths and rendered content stay owned
 // by the safeguard.

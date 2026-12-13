@@ -66,6 +66,25 @@ func TestEnsureAllDirsUsesInvokingSudoUserForStorageOwnership(t *testing.T) {
 	}
 }
 
+func TestEnsureAllDirsSecuresCredentialClassTree(t *testing.T) {
+	root := t.TempDir()
+	resolver, err := NewResolver(ResolverConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	paths, err := EnsureAllDirs(resolver, Options{ResourceID: "openemr", RootOverride: root}, 0o755)
+	if err != nil {
+		t.Fatal(err)
+	}
+	classRoot := filepath.Dir(filepath.Dir(paths.CredentialDir))
+	for _, dir := range []string{classRoot, filepath.Dir(paths.CredentialDir), paths.CredentialDir} {
+		info, err := os.Stat(dir)
+		if err != nil || info.Mode().Perm() != 0o700 {
+			t.Errorf("credential storage directory %s mode=%v err=%v, want 0700", dir, info.Mode().Perm(), err)
+		}
+	}
+}
+
 func TestRepairRootOwnedFileForInvokingUserIsNarrowAndRootOnly(t *testing.T) {
 	home := t.TempDir()
 	state := filepath.Join(home, ".local", "state", "vrooli", "resource.json")

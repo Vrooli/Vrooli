@@ -54,6 +54,11 @@ type Dependencies struct {
 
 type ResourceController interface {
 	ListStatuses(fast bool, includeDisabled bool) ([]resources.Status, error)
+	// ListStatusesForHealthObservation skips current artifact byte audits and
+	// marks artifact verification not_evaluated. Fast project status is a
+	// frequent operational observation; callers that need the full audit use
+	// ListStatuses with fast=false.
+	ListStatusesForHealthObservation(fast bool, includeDisabled bool) ([]resources.Status, error)
 	StopAll(stdout, stderr io.Writer) (control.StopReport, error)
 	Run(name string, args []string, stdout, stderr io.Writer) error
 }
@@ -184,7 +189,13 @@ func (c *Controller) RunProjectPhase(phase string, args []string) error {
 func (c *Controller) Status(opts StatusOptions) (StatusReport, error) {
 	report := StatusReport{Summary: map[string]int{}}
 	if !opts.ScenariosOnly {
-		resourceStatuses, err := c.Resources.ListStatuses(opts.Fast, false)
+		var resourceStatuses []resources.Status
+		var err error
+		if opts.Fast {
+			resourceStatuses, err = c.Resources.ListStatusesForHealthObservation(true, false)
+		} else {
+			resourceStatuses, err = c.Resources.ListStatuses(false, false)
+		}
 		if err != nil {
 			return StatusReport{}, err
 		}

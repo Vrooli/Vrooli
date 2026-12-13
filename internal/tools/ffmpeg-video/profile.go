@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/vrooli/binaryfetch"
+	"github.com/vrooli/vrooli/internal/tuning"
 	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
 )
 
@@ -205,7 +206,7 @@ func verifyBundleMember(ctx context.Context, root, path string, size int64, expe
 		}
 		previous = info
 	}
-	if !previous.Mode().IsRegular() || previous.Size() != size || (executable && previous.Mode().Perm()&0o111 == 0) {
+	if !previous.Mode().IsRegular() || previous.Size() != size || (executable && previous.Mode().Perm()&tuning.PermExecuteMask == 0) {
 		return errors.New("pinned ffmpeg-video member type, mode, or size is unexpected")
 	}
 	file, err := os.Open(path)

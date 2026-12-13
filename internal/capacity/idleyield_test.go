@@ -44,7 +44,6 @@ func TestIdleYieldEligibleForBatchAndDegrades(t *testing.T) {
 func TestActiveYieldClaimNotEligible(t *testing.T) {
 	now := time.Date(2026, 6, 22, 12, 0, 0, 0, time.UTC)
 	pol := DefaultPolicy()
-	pol.PreemptEnabled = true
 	c := whisperYieldClaim(8*gib, 10*time.Minute, now)
 	// Flip to active (as the edge would on an in-flight /asr). Interactive-active
 	// is also protected in production; either guard must keep it untouched.
@@ -62,7 +61,6 @@ func TestActiveYieldClaimNotEligible(t *testing.T) {
 func TestNonYieldInteractiveKeepsStrictBehavior(t *testing.T) {
 	now := time.Date(2026, 6, 22, 12, 0, 0, 0, time.UTC)
 	pol := DefaultPolicy()
-	pol.PreemptEnabled = true
 	c := whisperYieldClaim(8*gib, 10*time.Minute, now)
 	c.YieldWhenIdle = false // opt out
 

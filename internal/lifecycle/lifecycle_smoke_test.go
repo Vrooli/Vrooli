@@ -3,6 +3,7 @@ package lifecycle
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -17,6 +18,7 @@ import (
 	"time"
 
 	testkitgo "github.com/vrooli/repo-contract-go/repocontracttest"
+	"github.com/vrooli/vrooli/internal/lifecycle/transition"
 	"github.com/vrooli/vrooli/internal/logx"
 	"github.com/vrooli/vrooli/internal/process"
 	"github.com/vrooli/vrooli/internal/scenario"
@@ -37,10 +39,7 @@ func TestRunnerStartStopRestart(t *testing.T) {
 	logger, _ := logx.New(logx.Options{Component: "vrooli", Writer: &logs, Format: logx.FormatJSON})
 	slog.SetDefault(logger)
 	t.Cleanup(func() { slog.SetDefault(originalDefault) })
-	runner, err := NewRunner(root, home, io.Discard, io.Discard, logger)
-	if err != nil {
-		t.Fatalf("NewRunner: %v", err)
-	}
+	runner := newNativeFixtureRunner(t, root, home, io.Discard, logger)
 	// An assertion or a partially successful Start must not leave a detached
 	// fixture alive after TempDir removes its registry and executable paths.
 	cleanupRunner(t, runner, "alpha", StopOptions{})
@@ -246,7 +245,6 @@ func TestAgentManagerRestartKeepsServingWhenReplacementBuildFails(t *testing.T) 
 	root, home := t.TempDir(), t.TempDir()
 	writeLifecycleFixture(t, root, "agent-manager")
 	runner := newLifecycleRunnerForTest(t, root, home, nil)
-	allowRestartFixtureBuilds(runner)
 	if _, err := runner.Start("agent-manager", StartOptions{}); err != nil {
 		t.Fatal(err)
 	}
@@ -276,11 +274,9 @@ func TestSetupNeededDetectsUpdatedSources(t *testing.T) {
 	home := t.TempDir()
 	writeLifecycleFixture(t, root, "alpha")
 
-	runner, err := NewRunner(root, home, io.Discard, io.Discard)
-	if err != nil {
-		t.Fatalf("NewRunner: %v", err)
-	}
+	runner := newNativeFixtureRunner(t, root, home, io.Discard)
 
+	cleanupRunner(t, runner, "alpha", StopOptions{})
 	result, err := runner.Start("alpha", StartOptions{})
 	if err != nil {
 		t.Fatalf("Start: %v", err)
@@ -307,8 +303,111 @@ func TestSetupNeededDetectsUpdatedSources(t *testing.T) {
 		t.Fatalf("expected setup reasons to be populated")
 	}
 
+	before := liveScenarioPID(t, home, "alpha")
+	reuse, err := runner.Start("alpha", StartOptions{})
+	if err != nil || !reuse.AlreadyRunning || reuse.Freshness != transition.Stale || len(reuse.FreshnessReasons) == 0 || reuse.RuntimeInstanceID != result.RuntimeInstanceID || liveScenarioPID(t, home, "alpha") != before {
+		t.Fatalf("ordinary start after drift: result=%+v error=%v", reuse, err)
+	}
+	op := latestStartOperation(t, home, "alpha")
+	if !slices.ContainsFunc(op.Steps(), func(step scenarioruntime.StartOperationStep) bool {
+		return step.Name == scenarioruntime.StartStepRuntimeIdentity && step.Evidence["action"] == "reuse" && step.Evidence["freshness"] == "stale" && step.Evidence["freshness_reason"] != ""
+	}) {
+		t.Fatalf("missing durable drift receipt: %+v", op.Steps())
+	}
+	if needed, _, err := runner.SetupNeeded(result.Scenario, false); err != nil || !needed {
+		t.Fatalf("reuse built changed sources: needed=%t err=%v", needed, err)
+	}
+	if _, err := runner.Restart("alpha", StartOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if needed, _, err := runner.SetupNeeded(result.Scenario, false); err != nil || needed || liveScenarioPID(t, home, "alpha") == before {
+		t.Fatalf("explicit restart did not deploy: needed=%t err=%v", needed, err)
+	}
+
 	if err := runner.Stop("alpha", StopOptions{}); err != nil {
 		t.Fatalf("Stop(alpha): %v", err)
+	}
+}
+
+func TestManifestGoFlagsKeepHealthyStartAndRestartFresh(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		testkitgo.SkipPlatform(t, "lifecycle process management currently targets linux")
+	}
+	t.Setenv("GOFLAGS", "")
+	root, home := t.TempDir(), t.TempDir()
+	manifest := lifecycleFixtureManifest("alpha")
+	manifest.Environment = map[string]string{"GOFLAGS": "-tags=manifest_fixture"}
+	writeLifecycleFixtureManifest(t, root, manifest)
+	runner := newNativeFixtureRunner(t, root, home, io.Discard)
+	cleanupRunner(t, runner, "alpha", StopOptions{})
+
+	_, err := runner.Start("alpha", StartOptions{})
+	if err != nil {
+		t.Fatalf("first Start: %v", err)
+	}
+	binary := filepath.Join(root, "scenarios", "alpha", "api", "mock-api")
+	before, err := os.Stat(binary)
+	if err != nil {
+		t.Fatalf("stat built component: %v", err)
+	}
+	firstPID := liveScenarioPID(t, home, "alpha")
+
+	reused, err := runner.Start("alpha", StartOptions{})
+	if err != nil {
+		t.Fatalf("reuse Start: %v", err)
+	}
+	if !reused.AlreadyRunning || liveScenarioPID(t, home, "alpha") != firstPID {
+		t.Fatalf("manifest-tagged healthy instance was not reused: reused=%t pid=%d firstPID=%d", reused.AlreadyRunning, liveScenarioPID(t, home, "alpha"), firstPID)
+	}
+
+	if _, err := runner.Restart("alpha", StartOptions{}); err != nil {
+		t.Fatalf("Restart: %v", err)
+	}
+	after, err := os.Stat(binary)
+	if err != nil {
+		t.Fatalf("stat component after restart: %v", err)
+	}
+	if !after.ModTime().Equal(before.ModTime()) || after.Size() != before.Size() {
+		t.Fatalf("fresh manifest-tagged artifact was rebuilt: before=%v/%d after=%v/%d", before.ModTime(), before.Size(), after.ModTime(), after.Size())
+	}
+	if liveScenarioPID(t, home, "alpha") == firstPID {
+		t.Fatal("explicit restart did not replace the process")
+	}
+}
+
+func TestFreshnessQueryDoesNotAllocateOrClaimPorts(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		testkitgo.SkipPlatform(t, "lifecycle process management currently targets linux")
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	port := listener.Addr().(*net.TCPAddr).Port
+	root, home := t.TempDir(), t.TempDir()
+	manifest := lifecycleFixtureManifest("alpha")
+	manifest.Ports["api"] = scenario.Port{EnvVar: "API_PORT", Port: &port}
+	manifest.Environment = map[string]string{"GOFLAGS": "-tags=manifest_fixture"}
+	writeLifecycleFixtureManifest(t, root, manifest)
+	runner, err := NewRunner(root, home, io.Discard, io.Discard)
+	if err != nil {
+		t.Fatalf("NewRunner: %v", err)
+	}
+	if _, err := runner.FreshnessInputsByName("alpha", ""); err != nil {
+		t.Fatalf("freshness query with occupied fixed port: %v", err)
+	}
+	store, err := runner.runtimeDeps().runtimeRegistry(context.Background(), home)
+	if err != nil {
+		t.Fatalf("open runtime registry: %v", err)
+	}
+	defer store.Close()
+	claims, err := store.ListPortClaims(context.Background(), scenarioruntime.PortClaimFilter{})
+	if err != nil {
+		t.Fatalf("list port claims after freshness query: %v", err)
+	}
+	if len(claims) != 0 {
+		t.Fatalf("read-only freshness query created runtime port claims: %+v", claims)
 	}
 }
 
@@ -327,10 +426,7 @@ func TestRunnerStartStartsRequiredDependencies(t *testing.T) {
 	}
 	writeLifecycleFixtureManifest(t, root, alpha)
 
-	runner, err := NewRunner(root, home, io.Discard, io.Discard)
-	if err != nil {
-		t.Fatalf("NewRunner: %v", err)
-	}
+	runner := newNativeFixtureRunner(t, root, home, io.Discard)
 
 	cleanupRunner(t, runner, "alpha", StopOptions{})
 	cleanupRunner(t, runner, "beta", StopOptions{})
@@ -364,10 +460,7 @@ func TestNestedStaleDependencyRestartOwnsFenceAndPreservesParentProgress(t *test
 	alpha := lifecycleFixtureManifest("alpha")
 	alpha.Dependencies.Scenarios = map[string]scenario.Dependency{"beta": {Required: true}}
 	writeLifecycleFixtureManifest(t, root, alpha)
-	runner, err := NewRunner(root, home, io.Discard, io.Discard)
-	if err != nil {
-		t.Fatalf("NewRunner: %v", err)
-	}
+	runner := newNativeFixtureRunner(t, root, home, io.Discard)
 	cleanupRunner(t, runner, "alpha", StopOptions{})
 	cleanupRunner(t, runner, "beta", StopOptions{})
 	if _, err := runner.Start("alpha", StartOptions{}); err != nil {
@@ -376,7 +469,7 @@ func TestNestedStaleDependencyRestartOwnsFenceAndPreservesParentProgress(t *test
 	initialChild := latestStartOperation(t, home, "beta")
 
 	// ForceSetup makes both the consumer and its running dependency stale. The
-	// required dependency's default restart_when_stale policy replaces beta
+	// explicit force request authorizes replacement of required dependency beta
 	// while it still serves its lifecycle maintenance provider.
 	if _, err := runner.Start("alpha", StartOptions{ForceSetup: true}); err != nil {
 		t.Fatalf("Start(alpha, ForceSetup): %v", err)
@@ -433,10 +526,7 @@ func TestRunnerStartReusesHealthyDependencyWhenOnlyCLICheckWouldBeStale(t *testi
 	}
 	writeLifecycleFixtureManifest(t, root, alpha)
 
-	runner, err := NewRunner(root, home, io.Discard, io.Discard)
-	if err != nil {
-		t.Fatalf("NewRunner: %v", err)
-	}
+	runner := newNativeFixtureRunner(t, root, home, io.Discard)
 
 	cleanupRunner(t, runner, "alpha", StopOptions{})
 	cleanupRunner(t, runner, "beta", StopOptions{})

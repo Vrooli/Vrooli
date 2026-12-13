@@ -33,10 +33,10 @@ async function implementationFiles(versionDir) {
     .sort();
 }
 
-async function manifestEntry(versionDir) {
+async function assetManifest(versionDir) {
   const manifestPath = join(dirname(dirname(versionDir)), "component.json");
   try {
-    return JSON.parse(await readFile(manifestPath, "utf8")).entry;
+    return JSON.parse(await readFile(manifestPath, "utf8"));
   } catch {
     return undefined;
   }
@@ -603,7 +603,32 @@ function componentFunction(declaration) {
 
 // --- one version directory -------------------------------------------------
 
-function surfaceOfVersion({ dir, asset, entry }, checker, program, memo) {
+// A data foundation can have a story without a renderable export. Prove its
+// values are literals or earlier constants. Unresolved and callable exports
+// still need the compiler-backed component checks.
+function exportsOnlyData(file) {
+  if (!file || file.parseDiagnostics.length) return false;
+  const constants = new Set();
+  function data(node) {
+    if (ts.isAsExpression(node)) return data(node.expression);
+    if (ts.isIdentifier(node)) return constants.has(node.text);
+    if (ts.isArrayLiteralExpression(node)) return node.elements.every(data);
+    if (ts.isObjectLiteralExpression(node)) return node.properties.every((p) => ts.isPropertyAssignment(p) && data(p.initializer));
+    return ts.isStringLiteral(node) || ts.isNumericLiteral(node);
+  }
+  for (const statement of file.statements) {
+    if (ts.isTypeAliasDeclaration(statement)) continue;
+    if (!ts.isVariableStatement(statement) || !(statement.declarationList.flags & ts.NodeFlags.Const) ||
+        !statement.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) return false;
+    for (const d of statement.declarationList.declarations) {
+      if (!ts.isIdentifier(d.name) || !d.initializer || !data(d.initializer)) return false;
+      constants.add(d.name.text);
+    }
+  }
+  return constants.size > 0;
+}
+
+function surfaceOfVersion({ dir, asset, entry, assetKind, files }, checker, program, memo) {
   const base = { dir, asset };
   const candidates = [];
   for (const file of program.getSourceFiles()) {
@@ -611,6 +636,9 @@ function surfaceOfVersion({ dir, asset, entry }, checker, program, memo) {
     for (const component of exportedComponents(checker, program, file)) candidates.push({ ...component, file });
   }
   const component = primaryComponent(candidates, asset, entry);
+  if (!component && !candidates.length && assetKind === "foundation" && files.length === 1 && exportsOnlyData(program.getSourceFile(files[0]))) {
+    return { ...base, status: "not-component", reason: "foundation exports only static data", fields: [], underived: [] };
+  }
   if (!component && /^use[A-Z]/.test(asset)) {
     // A hook asset is not a component; its stories are specimens and it has no props to derive.
     return { ...base, status: "not-component", reason: "hook asset exports no component named for it", fields: [], underived: [] };
@@ -659,7 +687,8 @@ export async function deriveVersionSurfaces(versions, { libraryRoot = authoredRo
       missing.push({ dir, asset, status: "missing", reason: "version directory does not exist", fields: [], underived: [] });
       continue;
     }
-    planned.push({ dir, asset, entry: await manifestEntry(dir), files: await implementationFiles(dir) });
+    const manifest = await assetManifest(dir);
+    planned.push({ dir, asset, entry: manifest?.entry, assetKind: manifest?.assetKind, files: await implementationFiles(dir) });
   }
   const rootNames = planned.flatMap((version) => version.files);
   const libraryResolutions = await resolveLibraryImports(rootNames, libraryRoot);

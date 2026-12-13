@@ -57,7 +57,8 @@ func preparePreparedRebaselinePlan(input preparedRebaselineRunInput) (preparedRe
 		// Same rule as the forced path: only identical manifests are provably
 		// acceptable to the installed coordinator; a compatible but different
 		// manifest takes the forced route.
-		if !request.Forced && e.qualify(ctx, serving, candidate, layout.Executable, originalCandidate) == nil &&
+		qualification := e.qualify(ctx, serving, candidate, layout.Executable, originalCandidate)
+		if !request.Forced && qualification == nil &&
 			serving.GetPersistentStateContractSha256() == candidate.GetPersistentStateContractSha256() {
 			if exists && enrollment.Enabled {
 				return plan, refuse(fmt.Errorf("%w; activate it with `make install`, which keeps automatic rollback", ErrRebaselineNotRequired))

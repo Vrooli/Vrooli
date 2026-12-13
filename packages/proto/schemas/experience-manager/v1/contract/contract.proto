@@ -224,6 +224,9 @@ message ListSpecResponse {
   repeated SpecDocument pages = 2;
   repeated SpecDocument journeys = 3;
   repeated SpecDocument components = 4;
+  // Parser findings from the same read. This does not execute live checks or
+  // provide a maturity assessment.
+  ValidateScenarioResponse source_validation = 5;
 }
 
 message ShowSpecRequest {
@@ -247,6 +250,8 @@ message ListEvidenceRequest {
   // Component contract id. When supplied, reads evidence for a reusable
   // component rather than a page contract.
   string component = 6;
+  // Exact stored evidence row, still scoped to the requested scenario and subject.
+  string evidence_id = 7;
 }
 
 message ListEvidenceResponse {

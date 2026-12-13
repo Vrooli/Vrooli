@@ -620,6 +620,34 @@ func TestBuildProtoAssessmentIncludesBlockingFindingMetadata(t *testing.T) {
 	}
 }
 
+func TestBuildProtoAssessmentCarriesSourceDeclaredTriageBinding(t *testing.T) {
+	spec := validSpec()
+	mapping := spec.Findings["measures.uncovered-domain"]
+	mapping.TriageBinding = &FindingTriageBinding{
+		SchemaVersion: "finding-triage/v1",
+		Owner:         &FindingTriageOwner{SkillID: "measure-owner", MemberRef: "measures/maintainer", ProfileKey: "measures/triage", RoleRef: "code.smart"},
+	}
+	spec.Findings["measures.uncovered-domain"] = mapping
+	got, err := BuildProtoAssessment(BuildInput{Scenario: "demo", Spec: spec, Findings: []Finding{{Code: "measures.uncovered-domain", Severity: "ERROR"}}})
+	if err != nil {
+		t.Fatalf("BuildProtoAssessment: %v", err)
+	}
+	var found *commonv1.AssessmentFinding
+	for _, finding := range got.Findings {
+		if finding.GetCode() == "measures.uncovered-domain" {
+			found = finding
+			break
+		}
+	}
+	if found == nil || found.GetMaturity().GetTriageBinding().GetSchemaVersion() != "finding-triage/v1" {
+		t.Fatalf("triage declaration not projected: %+v", found)
+	}
+	owner := found.GetMaturity().GetTriageBinding().GetOwner()
+	if owner.GetSkillId() != "measure-owner" || owner.GetMemberRef() != "measures/maintainer" || owner.GetProfileKey() != "measures/triage" || owner.GetRoleRef() != "code.smart" {
+		t.Fatalf("triage owner changed: %+v", owner)
+	}
+}
+
 func TestBuildProtoAssessmentEmitsCapabilityAssessmentsAndRollup(t *testing.T) {
 	got, err := BuildProtoAssessment(BuildInput{
 		Scenario: "demo",

@@ -1572,13 +1572,16 @@ func (x *ListSpecRequest) GetPath() string {
 }
 
 type ListSpecResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Scenario      string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
-	Pages         []*SpecDocument        `protobuf:"bytes,2,rep,name=pages,proto3" json:"pages,omitempty"`
-	Journeys      []*SpecDocument        `protobuf:"bytes,3,rep,name=journeys,proto3" json:"journeys,omitempty"`
-	Components    []*SpecDocument        `protobuf:"bytes,4,rep,name=components,proto3" json:"components,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Scenario   string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	Pages      []*SpecDocument        `protobuf:"bytes,2,rep,name=pages,proto3" json:"pages,omitempty"`
+	Journeys   []*SpecDocument        `protobuf:"bytes,3,rep,name=journeys,proto3" json:"journeys,omitempty"`
+	Components []*SpecDocument        `protobuf:"bytes,4,rep,name=components,proto3" json:"components,omitempty"`
+	// Parser findings from the same read. This does not execute live checks or
+	// provide a maturity assessment.
+	SourceValidation *ValidateScenarioResponse `protobuf:"bytes,5,opt,name=source_validation,json=sourceValidation,proto3" json:"source_validation,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ListSpecResponse) Reset() {
@@ -1635,6 +1638,13 @@ func (x *ListSpecResponse) GetJourneys() []*SpecDocument {
 func (x *ListSpecResponse) GetComponents() []*SpecDocument {
 	if x != nil {
 		return x.Components
+	}
+	return nil
+}
+
+func (x *ListSpecResponse) GetSourceValidation() *ValidateScenarioResponse {
+	if x != nil {
+		return x.SourceValidation
 	}
 	return nil
 }
@@ -1768,7 +1778,9 @@ type ListEvidenceRequest struct {
 	Limit    int32                  `protobuf:"varint,5,opt,name=limit,proto3" json:"limit,omitempty"`
 	// Component contract id. When supplied, reads evidence for a reusable
 	// component rather than a page contract.
-	Component     string `protobuf:"bytes,6,opt,name=component,proto3" json:"component,omitempty"`
+	Component string `protobuf:"bytes,6,opt,name=component,proto3" json:"component,omitempty"`
+	// Exact stored evidence row, still scoped to the requested scenario and subject.
+	EvidenceId    string `protobuf:"bytes,7,opt,name=evidence_id,json=evidenceId,proto3" json:"evidence_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1841,6 +1853,13 @@ func (x *ListEvidenceRequest) GetLimit() int32 {
 func (x *ListEvidenceRequest) GetComponent() string {
 	if x != nil {
 		return x.Component
+	}
+	return ""
+}
+
+func (x *ListEvidenceRequest) GetEvidenceId() string {
+	if x != nil {
+		return x.EvidenceId
 	}
 	return ""
 }
@@ -4103,14 +4122,15 @@ const file_experience_manager_v1_contract_contract_proto_rawDesc = "" +
 	"\tdiscarded\x18\x02 \x01(\bR\tdiscarded\"A\n" +
 	"\x0fListSpecRequest\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"\x9f\x02\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"\x8d\x03\n" +
 	"\x10ListSpecResponse\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12I\n" +
 	"\x05pages\x18\x02 \x03(\v23.vrooli.experience_manager.v1.contract.SpecDocumentR\x05pages\x12O\n" +
 	"\bjourneys\x18\x03 \x03(\v23.vrooli.experience_manager.v1.contract.SpecDocumentR\bjourneys\x12S\n" +
 	"\n" +
 	"components\x18\x04 \x03(\v23.vrooli.experience_manager.v1.contract.SpecDocumentR\n" +
-	"components\"U\n" +
+	"components\x12l\n" +
+	"\x11source_validation\x18\x05 \x01(\v2?.vrooli.experience_manager.v1.contract.ValidateScenarioResponseR\x10sourceValidation\"U\n" +
 	"\x0fShowSpecRequest\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
@@ -4118,14 +4138,16 @@ const file_experience_manager_v1_contract_contract_proto_rawDesc = "" +
 	"\x10ShowSpecResponse\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\tR\x04page\x12\x12\n" +
-	"\x04json\x18\x03 \x01(\tR\x04json\"\xa3\x01\n" +
+	"\x04json\x18\x03 \x01(\tR\x04json\"\xc4\x01\n" +
 	"\x13ListEvidenceRequest\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\tR\x04page\x12\x14\n" +
 	"\x05claim\x18\x04 \x01(\tR\x05claim\x12\x14\n" +
 	"\x05limit\x18\x05 \x01(\x05R\x05limit\x12\x1c\n" +
-	"\tcomponent\x18\x06 \x01(\tR\tcomponent\"\xa1\x01\n" +
+	"\tcomponent\x18\x06 \x01(\tR\tcomponent\x12\x1f\n" +
+	"\vevidence_id\x18\a \x01(\tR\n" +
+	"evidenceId\"\xa1\x01\n" +
 	"\x14ListEvidenceResponse\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\tR\x04page\x12Y\n" +
@@ -4433,63 +4455,64 @@ var file_experience_manager_v1_contract_contract_proto_depIdxs = []int32{
 	47, // 16: vrooli.experience_manager.v1.contract.ListSpecResponse.pages:type_name -> vrooli.experience_manager.v1.contract.SpecDocument
 	47, // 17: vrooli.experience_manager.v1.contract.ListSpecResponse.journeys:type_name -> vrooli.experience_manager.v1.contract.SpecDocument
 	47, // 18: vrooli.experience_manager.v1.contract.ListSpecResponse.components:type_name -> vrooli.experience_manager.v1.contract.SpecDocument
-	33, // 19: vrooli.experience_manager.v1.contract.ListEvidenceResponse.evidence:type_name -> vrooli.experience_manager.v1.contract.ReconciliationEvidence
-	30, // 20: vrooli.experience_manager.v1.contract.MeasuredSubject.bounds:type_name -> vrooli.experience_manager.v1.contract.MeasuredBounds
-	31, // 21: vrooli.experience_manager.v1.contract.ClaimMeasurement.subjects:type_name -> vrooli.experience_manager.v1.contract.MeasuredSubject
-	32, // 22: vrooli.experience_manager.v1.contract.ReconciliationEvidence.measurement:type_name -> vrooli.experience_manager.v1.contract.ClaimMeasurement
-	48, // 23: vrooli.experience_manager.v1.contract.SuggestBindingsResponse.suggestions:type_name -> vrooli.experience_manager.v1.contract.BindingSuggestion
-	42, // 24: vrooli.experience_manager.v1.contract.CompareVariantsRequest.variants:type_name -> vrooli.experience_manager.v1.contract.SpecVariant
-	43, // 25: vrooli.experience_manager.v1.contract.CompareVariantsResponse.variants:type_name -> vrooli.experience_manager.v1.contract.RenderedVariant
-	42, // 26: vrooli.experience_manager.v1.contract.PromoteVariantRequest.variant:type_name -> vrooli.experience_manager.v1.contract.SpecVariant
-	43, // 27: vrooli.experience_manager.v1.contract.PromoteVariantResponse.variant:type_name -> vrooli.experience_manager.v1.contract.RenderedVariant
-	46, // 28: vrooli.experience_manager.v1.contract.PromoteVariantResponse.diffs:type_name -> vrooli.experience_manager.v1.contract.FileDiff
-	1,  // 29: vrooli.experience_manager.v1.contract.PromoteVariantResponse.validation:type_name -> vrooli.experience_manager.v1.contract.ValidateScenarioResponse
-	49, // 30: vrooli.experience_manager.v1.contract.SpecVariant.page:type_name -> vrooli.experience_manager.v1.contract.PageForm
-	50, // 31: vrooli.experience_manager.v1.contract.PageForm.priorities:type_name -> vrooli.experience_manager.v1.contract.PriorityForm
-	51, // 32: vrooli.experience_manager.v1.contract.PageForm.states:type_name -> vrooli.experience_manager.v1.contract.StateForm
-	52, // 33: vrooli.experience_manager.v1.contract.PageForm.elements:type_name -> vrooli.experience_manager.v1.contract.ElementForm
-	53, // 34: vrooli.experience_manager.v1.contract.PageForm.claims:type_name -> vrooli.experience_manager.v1.contract.ClaimForm
-	54, // 35: vrooli.experience_manager.v1.contract.PageForm.bindings:type_name -> vrooli.experience_manager.v1.contract.BindingForm
-	55, // 36: vrooli.experience_manager.v1.contract.PageForm.sketch_regions:type_name -> vrooli.experience_manager.v1.contract.SketchRegionForm
-	0,  // 37: vrooli.experience_manager.v1.contract.ContractService.ValidateScenario:input_type -> vrooli.experience_manager.v1.contract.ValidateScenarioRequest
-	2,  // 38: vrooli.experience_manager.v1.contract.ContractService.ListFleet:input_type -> vrooli.experience_manager.v1.contract.ListFleetRequest
-	5,  // 39: vrooli.experience_manager.v1.contract.ContractService.AppendAttestation:input_type -> vrooli.experience_manager.v1.contract.AppendAttestationRequest
-	7,  // 40: vrooli.experience_manager.v1.contract.ContractService.ScaffoldCases:input_type -> vrooli.experience_manager.v1.contract.ScaffoldCasesRequest
-	9,  // 41: vrooli.experience_manager.v1.contract.ContractService.GetReadinessProfile:input_type -> vrooli.experience_manager.v1.contract.GetReadinessProfileRequest
-	14, // 42: vrooli.experience_manager.v1.contract.StudioSessionService.StartAuthoringSession:input_type -> vrooli.experience_manager.v1.contract.StartAuthoringSessionRequest
-	16, // 43: vrooli.experience_manager.v1.contract.StudioSessionService.SubmitPage:input_type -> vrooli.experience_manager.v1.contract.SubmitPageRequest
-	18, // 44: vrooli.experience_manager.v1.contract.StudioSessionService.PreviewSession:input_type -> vrooli.experience_manager.v1.contract.PreviewSessionRequest
-	20, // 45: vrooli.experience_manager.v1.contract.StudioSessionService.ApplySession:input_type -> vrooli.experience_manager.v1.contract.ApplySessionRequest
-	22, // 46: vrooli.experience_manager.v1.contract.StudioSessionService.DiscardSession:input_type -> vrooli.experience_manager.v1.contract.DiscardSessionRequest
-	24, // 47: vrooli.experience_manager.v1.contract.StudioSessionService.ListSpec:input_type -> vrooli.experience_manager.v1.contract.ListSpecRequest
-	26, // 48: vrooli.experience_manager.v1.contract.StudioSessionService.ShowSpec:input_type -> vrooli.experience_manager.v1.contract.ShowSpecRequest
-	28, // 49: vrooli.experience_manager.v1.contract.StudioSessionService.ListEvidence:input_type -> vrooli.experience_manager.v1.contract.ListEvidenceRequest
-	34, // 50: vrooli.experience_manager.v1.contract.StudioSessionService.SuggestBindings:input_type -> vrooli.experience_manager.v1.contract.SuggestBindingsRequest
-	36, // 51: vrooli.experience_manager.v1.contract.StudioSessionService.RenderSpec:input_type -> vrooli.experience_manager.v1.contract.RenderSpecRequest
-	38, // 52: vrooli.experience_manager.v1.contract.StudioSessionService.CompareVariants:input_type -> vrooli.experience_manager.v1.contract.CompareVariantsRequest
-	40, // 53: vrooli.experience_manager.v1.contract.StudioSessionService.PromoteVariant:input_type -> vrooli.experience_manager.v1.contract.PromoteVariantRequest
-	1,  // 54: vrooli.experience_manager.v1.contract.ContractService.ValidateScenario:output_type -> vrooli.experience_manager.v1.contract.ValidateScenarioResponse
-	3,  // 55: vrooli.experience_manager.v1.contract.ContractService.ListFleet:output_type -> vrooli.experience_manager.v1.contract.ListFleetResponse
-	6,  // 56: vrooli.experience_manager.v1.contract.ContractService.AppendAttestation:output_type -> vrooli.experience_manager.v1.contract.AppendAttestationResponse
-	8,  // 57: vrooli.experience_manager.v1.contract.ContractService.ScaffoldCases:output_type -> vrooli.experience_manager.v1.contract.ScaffoldCasesResponse
-	10, // 58: vrooli.experience_manager.v1.contract.ContractService.GetReadinessProfile:output_type -> vrooli.experience_manager.v1.contract.GetReadinessProfileResponse
-	15, // 59: vrooli.experience_manager.v1.contract.StudioSessionService.StartAuthoringSession:output_type -> vrooli.experience_manager.v1.contract.StartAuthoringSessionResponse
-	17, // 60: vrooli.experience_manager.v1.contract.StudioSessionService.SubmitPage:output_type -> vrooli.experience_manager.v1.contract.SubmitPageResponse
-	19, // 61: vrooli.experience_manager.v1.contract.StudioSessionService.PreviewSession:output_type -> vrooli.experience_manager.v1.contract.PreviewSessionResponse
-	21, // 62: vrooli.experience_manager.v1.contract.StudioSessionService.ApplySession:output_type -> vrooli.experience_manager.v1.contract.ApplySessionResponse
-	23, // 63: vrooli.experience_manager.v1.contract.StudioSessionService.DiscardSession:output_type -> vrooli.experience_manager.v1.contract.DiscardSessionResponse
-	25, // 64: vrooli.experience_manager.v1.contract.StudioSessionService.ListSpec:output_type -> vrooli.experience_manager.v1.contract.ListSpecResponse
-	27, // 65: vrooli.experience_manager.v1.contract.StudioSessionService.ShowSpec:output_type -> vrooli.experience_manager.v1.contract.ShowSpecResponse
-	29, // 66: vrooli.experience_manager.v1.contract.StudioSessionService.ListEvidence:output_type -> vrooli.experience_manager.v1.contract.ListEvidenceResponse
-	35, // 67: vrooli.experience_manager.v1.contract.StudioSessionService.SuggestBindings:output_type -> vrooli.experience_manager.v1.contract.SuggestBindingsResponse
-	37, // 68: vrooli.experience_manager.v1.contract.StudioSessionService.RenderSpec:output_type -> vrooli.experience_manager.v1.contract.RenderSpecResponse
-	39, // 69: vrooli.experience_manager.v1.contract.StudioSessionService.CompareVariants:output_type -> vrooli.experience_manager.v1.contract.CompareVariantsResponse
-	41, // 70: vrooli.experience_manager.v1.contract.StudioSessionService.PromoteVariant:output_type -> vrooli.experience_manager.v1.contract.PromoteVariantResponse
-	54, // [54:71] is the sub-list for method output_type
-	37, // [37:54] is the sub-list for method input_type
-	37, // [37:37] is the sub-list for extension type_name
-	37, // [37:37] is the sub-list for extension extendee
-	0,  // [0:37] is the sub-list for field type_name
+	1,  // 19: vrooli.experience_manager.v1.contract.ListSpecResponse.source_validation:type_name -> vrooli.experience_manager.v1.contract.ValidateScenarioResponse
+	33, // 20: vrooli.experience_manager.v1.contract.ListEvidenceResponse.evidence:type_name -> vrooli.experience_manager.v1.contract.ReconciliationEvidence
+	30, // 21: vrooli.experience_manager.v1.contract.MeasuredSubject.bounds:type_name -> vrooli.experience_manager.v1.contract.MeasuredBounds
+	31, // 22: vrooli.experience_manager.v1.contract.ClaimMeasurement.subjects:type_name -> vrooli.experience_manager.v1.contract.MeasuredSubject
+	32, // 23: vrooli.experience_manager.v1.contract.ReconciliationEvidence.measurement:type_name -> vrooli.experience_manager.v1.contract.ClaimMeasurement
+	48, // 24: vrooli.experience_manager.v1.contract.SuggestBindingsResponse.suggestions:type_name -> vrooli.experience_manager.v1.contract.BindingSuggestion
+	42, // 25: vrooli.experience_manager.v1.contract.CompareVariantsRequest.variants:type_name -> vrooli.experience_manager.v1.contract.SpecVariant
+	43, // 26: vrooli.experience_manager.v1.contract.CompareVariantsResponse.variants:type_name -> vrooli.experience_manager.v1.contract.RenderedVariant
+	42, // 27: vrooli.experience_manager.v1.contract.PromoteVariantRequest.variant:type_name -> vrooli.experience_manager.v1.contract.SpecVariant
+	43, // 28: vrooli.experience_manager.v1.contract.PromoteVariantResponse.variant:type_name -> vrooli.experience_manager.v1.contract.RenderedVariant
+	46, // 29: vrooli.experience_manager.v1.contract.PromoteVariantResponse.diffs:type_name -> vrooli.experience_manager.v1.contract.FileDiff
+	1,  // 30: vrooli.experience_manager.v1.contract.PromoteVariantResponse.validation:type_name -> vrooli.experience_manager.v1.contract.ValidateScenarioResponse
+	49, // 31: vrooli.experience_manager.v1.contract.SpecVariant.page:type_name -> vrooli.experience_manager.v1.contract.PageForm
+	50, // 32: vrooli.experience_manager.v1.contract.PageForm.priorities:type_name -> vrooli.experience_manager.v1.contract.PriorityForm
+	51, // 33: vrooli.experience_manager.v1.contract.PageForm.states:type_name -> vrooli.experience_manager.v1.contract.StateForm
+	52, // 34: vrooli.experience_manager.v1.contract.PageForm.elements:type_name -> vrooli.experience_manager.v1.contract.ElementForm
+	53, // 35: vrooli.experience_manager.v1.contract.PageForm.claims:type_name -> vrooli.experience_manager.v1.contract.ClaimForm
+	54, // 36: vrooli.experience_manager.v1.contract.PageForm.bindings:type_name -> vrooli.experience_manager.v1.contract.BindingForm
+	55, // 37: vrooli.experience_manager.v1.contract.PageForm.sketch_regions:type_name -> vrooli.experience_manager.v1.contract.SketchRegionForm
+	0,  // 38: vrooli.experience_manager.v1.contract.ContractService.ValidateScenario:input_type -> vrooli.experience_manager.v1.contract.ValidateScenarioRequest
+	2,  // 39: vrooli.experience_manager.v1.contract.ContractService.ListFleet:input_type -> vrooli.experience_manager.v1.contract.ListFleetRequest
+	5,  // 40: vrooli.experience_manager.v1.contract.ContractService.AppendAttestation:input_type -> vrooli.experience_manager.v1.contract.AppendAttestationRequest
+	7,  // 41: vrooli.experience_manager.v1.contract.ContractService.ScaffoldCases:input_type -> vrooli.experience_manager.v1.contract.ScaffoldCasesRequest
+	9,  // 42: vrooli.experience_manager.v1.contract.ContractService.GetReadinessProfile:input_type -> vrooli.experience_manager.v1.contract.GetReadinessProfileRequest
+	14, // 43: vrooli.experience_manager.v1.contract.StudioSessionService.StartAuthoringSession:input_type -> vrooli.experience_manager.v1.contract.StartAuthoringSessionRequest
+	16, // 44: vrooli.experience_manager.v1.contract.StudioSessionService.SubmitPage:input_type -> vrooli.experience_manager.v1.contract.SubmitPageRequest
+	18, // 45: vrooli.experience_manager.v1.contract.StudioSessionService.PreviewSession:input_type -> vrooli.experience_manager.v1.contract.PreviewSessionRequest
+	20, // 46: vrooli.experience_manager.v1.contract.StudioSessionService.ApplySession:input_type -> vrooli.experience_manager.v1.contract.ApplySessionRequest
+	22, // 47: vrooli.experience_manager.v1.contract.StudioSessionService.DiscardSession:input_type -> vrooli.experience_manager.v1.contract.DiscardSessionRequest
+	24, // 48: vrooli.experience_manager.v1.contract.StudioSessionService.ListSpec:input_type -> vrooli.experience_manager.v1.contract.ListSpecRequest
+	26, // 49: vrooli.experience_manager.v1.contract.StudioSessionService.ShowSpec:input_type -> vrooli.experience_manager.v1.contract.ShowSpecRequest
+	28, // 50: vrooli.experience_manager.v1.contract.StudioSessionService.ListEvidence:input_type -> vrooli.experience_manager.v1.contract.ListEvidenceRequest
+	34, // 51: vrooli.experience_manager.v1.contract.StudioSessionService.SuggestBindings:input_type -> vrooli.experience_manager.v1.contract.SuggestBindingsRequest
+	36, // 52: vrooli.experience_manager.v1.contract.StudioSessionService.RenderSpec:input_type -> vrooli.experience_manager.v1.contract.RenderSpecRequest
+	38, // 53: vrooli.experience_manager.v1.contract.StudioSessionService.CompareVariants:input_type -> vrooli.experience_manager.v1.contract.CompareVariantsRequest
+	40, // 54: vrooli.experience_manager.v1.contract.StudioSessionService.PromoteVariant:input_type -> vrooli.experience_manager.v1.contract.PromoteVariantRequest
+	1,  // 55: vrooli.experience_manager.v1.contract.ContractService.ValidateScenario:output_type -> vrooli.experience_manager.v1.contract.ValidateScenarioResponse
+	3,  // 56: vrooli.experience_manager.v1.contract.ContractService.ListFleet:output_type -> vrooli.experience_manager.v1.contract.ListFleetResponse
+	6,  // 57: vrooli.experience_manager.v1.contract.ContractService.AppendAttestation:output_type -> vrooli.experience_manager.v1.contract.AppendAttestationResponse
+	8,  // 58: vrooli.experience_manager.v1.contract.ContractService.ScaffoldCases:output_type -> vrooli.experience_manager.v1.contract.ScaffoldCasesResponse
+	10, // 59: vrooli.experience_manager.v1.contract.ContractService.GetReadinessProfile:output_type -> vrooli.experience_manager.v1.contract.GetReadinessProfileResponse
+	15, // 60: vrooli.experience_manager.v1.contract.StudioSessionService.StartAuthoringSession:output_type -> vrooli.experience_manager.v1.contract.StartAuthoringSessionResponse
+	17, // 61: vrooli.experience_manager.v1.contract.StudioSessionService.SubmitPage:output_type -> vrooli.experience_manager.v1.contract.SubmitPageResponse
+	19, // 62: vrooli.experience_manager.v1.contract.StudioSessionService.PreviewSession:output_type -> vrooli.experience_manager.v1.contract.PreviewSessionResponse
+	21, // 63: vrooli.experience_manager.v1.contract.StudioSessionService.ApplySession:output_type -> vrooli.experience_manager.v1.contract.ApplySessionResponse
+	23, // 64: vrooli.experience_manager.v1.contract.StudioSessionService.DiscardSession:output_type -> vrooli.experience_manager.v1.contract.DiscardSessionResponse
+	25, // 65: vrooli.experience_manager.v1.contract.StudioSessionService.ListSpec:output_type -> vrooli.experience_manager.v1.contract.ListSpecResponse
+	27, // 66: vrooli.experience_manager.v1.contract.StudioSessionService.ShowSpec:output_type -> vrooli.experience_manager.v1.contract.ShowSpecResponse
+	29, // 67: vrooli.experience_manager.v1.contract.StudioSessionService.ListEvidence:output_type -> vrooli.experience_manager.v1.contract.ListEvidenceResponse
+	35, // 68: vrooli.experience_manager.v1.contract.StudioSessionService.SuggestBindings:output_type -> vrooli.experience_manager.v1.contract.SuggestBindingsResponse
+	37, // 69: vrooli.experience_manager.v1.contract.StudioSessionService.RenderSpec:output_type -> vrooli.experience_manager.v1.contract.RenderSpecResponse
+	39, // 70: vrooli.experience_manager.v1.contract.StudioSessionService.CompareVariants:output_type -> vrooli.experience_manager.v1.contract.CompareVariantsResponse
+	41, // 71: vrooli.experience_manager.v1.contract.StudioSessionService.PromoteVariant:output_type -> vrooli.experience_manager.v1.contract.PromoteVariantResponse
+	55, // [55:72] is the sub-list for method output_type
+	38, // [38:55] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_experience_manager_v1_contract_contract_proto_init() }

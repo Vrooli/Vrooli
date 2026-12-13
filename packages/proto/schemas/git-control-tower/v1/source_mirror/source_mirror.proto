@@ -11,6 +11,7 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-
 service SourceMirrorService {
   rpc PrepareMirror(PrepareMirrorRequest) returns (MirrorOperation);
   rpc GetMirrorOperation(GetMirrorOperationRequest) returns (MirrorOperation);
+  rpc ListMirrorOperations(ListMirrorOperationsRequest) returns (ListMirrorOperationsResponse);
   rpc ConfirmMirror(ConfirmMirrorRequest) returns (MirrorIntent);
   rpc ApplyMirror(ApplyMirrorRequest) returns (MirrorOperation);
 }
@@ -18,12 +19,41 @@ service SourceMirrorService {
 message PrepareMirrorRequest {
   string distribution_id = 1;
   string repository_id = 2;
+  // Retained for wire compatibility and history. The supported
+  // vrooli_workspace_slice_v1 layout requires an empty prefix so canonical
+  // workspace paths remain rooted correctly.
   string destination_prefix = 3;
 }
 message GetMirrorOperationRequest { string operation_id = 1; }
+message ListMirrorOperationsRequest {
+  // Required source distribution; repository_id narrows the destination history.
+  string distribution_id = 1;
+  string repository_id = 2;
+  uint32 page_size = 3;
+  string page_token = 4;
+}
+message MirrorOperationSummary {
+  string operation_id = 1;
+  string state = 2;
+  string distribution_id = 3;
+  string repository_id = 4;
+  string destination_prefix = 5;
+  string artifact_digest = 6;
+  string error_category = 7;
+  string safe_error = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+  string source_target_kind = 11;
+  string source_target_id = 12;
+}
+message ListMirrorOperationsResponse {
+  repeated MirrorOperationSummary operations = 1;
+  string next_page_token = 2;
+}
 message ConfirmMirrorRequest {
   string operation_id = 1;
-  // The operator reviewed the unresolved obligations included in this plan.
+  // Retained for wire compatibility. Unresolved source-closure obligations
+  // cannot be waived by destination confirmation.
   bool acknowledge_unresolved = 2;
 }
 message ApplyMirrorRequest {
@@ -73,4 +103,6 @@ message MirrorOperation {
   string policy_digest = 25;
   string artifact_id = 26;
   string approval_digest = 27;
+  string source_target_kind = 28;
+  string source_target_id = 29;
 }

@@ -144,6 +144,9 @@ func TestDiskJobDockerRootResolverSupportsPreProvisionReservation(t *testing.T) 
 	if _, _, _, _, err := resolveDiskJobPath(context.Background(), DiskJobPath{Path: root, Role: "pre-provision", PeakBytes: 1, DockerRootDir: true}); err == nil || time.Since(started) > time.Second {
 		t.Fatalf("Docker daemon query did not honor bounded identity timeout: err=%v elapsed=%s", err, time.Since(started))
 	}
+	// Only the bounded-timeout check runs at 20ms; the rest must not fail
+	// because a loaded host took longer than that to start the fake daemon.
+	dockerDiskIdentityTimeout = oldTimeout
 	if err := os.WriteFile(docker, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}

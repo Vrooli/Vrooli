@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -395,5 +396,61 @@ func TestDiskJobEmptyExtensionDoesNotReturnReceiptWithoutAuthorization(t *testin
 				t.Fatalf("empty extension returned receipt %+v without validating owner identity", receipt)
 			}
 		})
+	}
+}
+
+func TestListDiskHeadroomRefreshesAggregateAcrossJobs(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	zeroFloor := int64(0)
+	store, err := NewSQLiteStore(ctx, Config{DBPath: filepath.Join(root, "capacity.db"), MinimumDiskFloorBytes: &zeroFloor})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	firstPeak, secondPeak, raisedFloor := int64(2<<20), int64(3<<20), int64(4<<20)
+	if _, _, err := store.ReserveDiskJob(ctx, DiskJobRequest{
+		OwnerID: "job-owner", JobID: "headroom-job",
+		Paths: []DiskJobPath{{Path: root, Role: "job-write", PeakBytes: firstPeak}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.ReserveDiskJob(ctx, DiskJobRequest{
+		OwnerID: "raised-owner", JobID: "raised-job", FloorBytes: raisedFloor,
+		Paths: []DiskJobPath{{Path: root, Role: "job-write", PeakBytes: secondPeak}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := store.ListDiskHeadroom(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.ObservedAt.IsZero() || len(snapshot.Filesystems) != 1 {
+		t.Fatalf("headroom snapshot = %+v", snapshot)
+	}
+	filesystem := snapshot.Filesystems[0]
+	if filesystem.ActiveReservedBytes != firstPeak+secondPeak || filesystem.FloorBytes != raisedFloor || filesystem.CurrentFreeBytes <= 0 {
+		t.Fatalf("refreshed aggregate filesystem = %+v", filesystem)
+	}
+	if got, want := filesystem.SafeAdditionalPeakBytes, filesystem.CurrentFreeBytes-filesystem.ActiveReservedBytes-filesystem.FloorBytes; got != want {
+		t.Fatalf("safe additional peak = %d, want current free minus all active peaks and floor: %d", got, want)
+	}
+	// Free bytes are re-observed by every ListDiskHeadroom call, so a shared
+	// host can change them between the two snapshots. Pin the under-floor case
+	// to a host floor that is always above the observed free space and compare
+	// the result with that snapshot's own arithmetic.
+	huge := int64(math.MaxInt64 / 2)
+	store.diskFloorOverride = &huge
+	belowFloor, err := store.ListDiskHeadroom(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	under := belowFloor.Filesystems[0]
+	want := under.CurrentFreeBytes - under.ActiveReservedBytes - under.FloorBytes
+	if got := under.SafeAdditionalPeakBytes; got != want {
+		t.Fatalf("under-floor observation = %d, want current free minus all active peaks and floor: %d", got, want)
+	}
+	if want >= 0 {
+		t.Fatalf("under-floor observation = %d, want negative remaining headroom", want)
 	}
 }

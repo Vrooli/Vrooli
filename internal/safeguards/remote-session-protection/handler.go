@@ -76,6 +76,40 @@ func NewHandler(manifest hostreqkit.SafeguardManifest) hostreqkit.Handler {
 	return handler{manifest: manifest}
 }
 
+// ApplySetup reapplies this safeguard using host facts collected by the setup
+// process that owns the privileged worker. The request itself carries no host
+// facts or policy; inspection and application remain in this package.
+func ApplySetup(ctx context.Context, host hostreqkit.Host) error {
+	owner := handler{manifest: hostreqkit.SafeguardManifest{Name: "remote_session_protection"}}
+	requirement := hostreqspec.ResolvedRequirement{Name: "remote_session_protection", Kind: hostreqspec.KindSafeguard, Required: true}
+	status := owner.Inspect(host, requirement)
+	if setupProtectionApplied(status) {
+		return nil
+	}
+	if status.ExecutionState == hostreqkit.ExecutionUnsupported || status.ExecutionState == hostreqkit.ExecutionNotApplicable || status.ExecutionState == hostreqkit.ExecutionManualActionRequired {
+		return setupProtectionNotApplied(status)
+	}
+	status, err := owner.Apply(host, status, hostreqkit.EnsureOptions{Context: ctx, SudoMode: "skip"})
+	if err != nil {
+		return err
+	}
+	if !setupProtectionApplied(status) {
+		return setupProtectionNotApplied(status)
+	}
+	return nil
+}
+
+func setupProtectionApplied(status hostreqkit.ItemStatus) bool {
+	return status.Applied && (status.ExecutionState == hostreqkit.ExecutionApplied || status.ExecutionState == hostreqkit.ExecutionAlreadyPresent)
+}
+
+func setupProtectionNotApplied(status hostreqkit.ItemStatus) error {
+	if len(status.Notes) > 0 {
+		return fmt.Errorf("remote session protection was not applied: %s", status.Notes[len(status.Notes)-1])
+	}
+	return fmt.Errorf("remote session protection was not applied (state %q)", status.ExecutionState)
+}
+
 func (h handler) Name() string           { return h.manifest.Name }
 func (h handler) Kind() hostreqspec.Kind { return hostreqspec.KindSafeguard }
 
@@ -216,6 +250,17 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 		status.Notes = append(status.Notes, "dry-run: would apply remote session protection")
 		return status, nil
 	}
+	if session, ok := opts.SetupPrivilegeSession.(interface {
+		ApplyRemoteSessionProtection(context.Context) error
+	}); ok {
+		if err := session.ApplyRemoteSessionProtection(opts.Context); err != nil {
+			return hostreqkit.FailureStatus(status, err), nil
+		}
+		status.Applied = true
+		status.ExecutionState = hostreqkit.ExecutionApplied
+		status.Notes = append(status.Notes, "applied remote session protection through the setup privilege session")
+		return status, nil
+	}
 
 	fail := func(err error) (hostreqkit.ItemStatus, error) {
 		status.Applied = false
@@ -295,7 +340,7 @@ func applyStaticFiles(host hostreqkit.Host, opts hostreqkit.EnsureOptions) error
 				return fmt.Errorf("install %s: %w", file.path, err)
 			}
 		}
-		if _, err := daemonreload.Reload(context.Background(), daemonreload.CurrentRoot(), opts); err != nil {
+		if _, err := daemonreload.Reload(operationContext(opts), daemonreload.CurrentRoot(), opts); err != nil {
 			return err
 		}
 	}
@@ -327,11 +372,18 @@ func applyDesktopProtection(host hostreqkit.Host, opts hostreqkit.EnsureOptions)
 
 	// Final daemon-reload to pick up new slices and repair any GPU containers
 	// affected by the reload.
-	if _, err := daemonreload.Reload(context.Background(), daemonreload.CurrentRoot(), opts); err != nil {
+	if _, err := daemonreload.Reload(operationContext(opts), daemonreload.CurrentRoot(), opts); err != nil {
 		return err
 	}
 
 	return nil
+}
+
+func operationContext(opts hostreqkit.EnsureOptions) context.Context {
+	if opts.Context != nil {
+		return opts.Context
+	}
+	return context.Background()
 }
 
 // ── Desktop detection ────────────────────────────────────────────────────────

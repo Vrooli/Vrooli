@@ -31,6 +31,7 @@ import (
 
 	coreRetention "github.com/vrooli/api-core/retention"
 	repocontract "github.com/vrooli/repo-contract-go"
+	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/resources"
 	"github.com/vrooli/vrooli/internal/shell"
 	"github.com/vrooli/vrooli/packages/proto/protogen"
@@ -193,7 +194,8 @@ func (s Service) repoRoot() string {
 	if strings.TrimSpace(s.Root) != "" {
 		return s.Root
 	}
-	return strings.TrimSpace(os.Getenv("VROOLI_SOURCE_ROOT"))
+	root, _ := buildinfo.ResolveSourceRoot()
+	return root
 }
 
 // RootPath resolves the artifact root. The owner-reclaim provider passes the

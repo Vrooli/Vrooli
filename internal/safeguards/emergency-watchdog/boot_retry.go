@@ -46,7 +46,7 @@ func checkInstalledBootRetryImage(home string) error {
 	if err != nil {
 		return fmt.Errorf("canonical watchdog image: %w", err)
 	}
-	self, err := os.Stat("/proc/self/exe")
+	self, err := currentExecutableInfo()
 	if err != nil {
 		return fmt.Errorf("running watchdog image: %w", err)
 	}

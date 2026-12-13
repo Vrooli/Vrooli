@@ -158,3 +158,23 @@ func TestGovernedContentOnlyRebuildMarksDetachedConsumerStale(t *testing.T) {
 		t.Fatalf("content-changed output must read stale, got incomplete=%t gap=%q", incomplete, gap)
 	}
 }
+
+func TestIncompleteSharedPackageInstallRuntimeDependency(t *testing.T) {
+	repo, ui, pkg := installCompletenessFixture(t)
+	if err := os.WriteFile(filepath.Join(pkg, "package.json"), []byte(`{"name":"@vrooli/demo","dependencies":{"fixture-required":"1","fixture-optional":"1"},"optionalDependencies":{"fixture-optional":"1"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if gap, missing := incompleteSharedPackageInstall(repo, ui); !missing || !strings.Contains(gap, "fixture-required") {
+		t.Fatalf("expected missing runtime dependency, got %q", gap)
+	}
+	dir := filepath.Join(ui, "node_modules", "fixture-required")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if gap, missing := incompleteSharedPackageInstall(repo, ui); missing {
+		t.Fatal(gap)
+	}
+}

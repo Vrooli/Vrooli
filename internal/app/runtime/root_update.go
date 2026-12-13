@@ -52,6 +52,32 @@ func SubmitRootUpdate(ctx context.Context, home string, request RootUpdateReques
 	if ctx == nil || runtime.GOOS != "linux" || !filepath.IsAbs(source) || filepath.Clean(source) != source || !filepath.IsAbs(candidate) || filepath.Clean(candidate) != candidate {
 		return result, coreactivation.ErrConflict
 	}
+	layout, err := rootUpdateLayout(home)
+	if err != nil {
+		return result, err
+	}
+	requestedCandidateSHA, err := coreactivation.ImageDigest(ctx, candidate)
+	if err != nil {
+		// An unavailable candidate cannot exercise the narrowly authorized
+		// pre-handoff capability. Still run the ordinary mutation guard first so
+		// a pending restore is reported as the admission blocker and its
+		// coordinator identity cannot be replaced by a partial request.
+		releaseGuard, guardErr := buildinfo.AcquireRootBundleMutationWorkflow(ctx, home)
+		if guardErr != nil {
+			return result, fmt.Errorf("lock root bundle workflow: %w", guardErr)
+		}
+		if guardErr := buildinfo.GuardRebaselineCompletion(home); guardErr != nil {
+			releaseGuard()
+			return result, guardErr
+		}
+		releaseGuard()
+		return result, fmt.Errorf("fingerprint root update candidate before admission: %w", err)
+	}
+	releaseBundle, err := buildinfo.AcquireRootBundleMutationWorkflowForCandidate(ctx, home, requestedCandidateSHA)
+	if err != nil {
+		return result, fmt.Errorf("lock root bundle workflow: %w", err)
+	}
+	defer releaseBundle()
 	releaseTransition, err := buildinfo.AcquireRebaselineTransition(ctx, home)
 	if err != nil {
 		return result, err
@@ -70,10 +96,6 @@ func SubmitRootUpdate(ctx context.Context, home string, request RootUpdateReques
 			return err
 		}
 		defer releaseWatchdog()
-		layout, err := rootUpdateLayout(home)
-		if err != nil {
-			return err
-		}
 		releaseRoot, err := buildinfo.AcquireBinaryInstallLockContext(ctx, layout.Executable)
 		if err != nil {
 			return err
@@ -150,6 +172,9 @@ func SubmitRootUpdate(ctx context.Context, home string, request RootUpdateReques
 		digests, err := p.Freeze(ctx, id, layout, coreactivation.InputSources{Candidate: candidate, Prior: layout.Executable, Worker: worker, CandidateUnit: candidateUnit, PriorUnit: priorUnit})
 		if err != nil {
 			return err
+		}
+		if digests.Candidate != requestedCandidateSHA {
+			return fmt.Errorf("root update candidate changed after pre-handoff admission: expected %s, observed %s", requestedCandidateSHA, digests.Candidate)
 		}
 		attempt.Attempt.CandidateImage(digests.Candidate)
 		result = coreactivation.Record{ID: id, Home: home, SourceRoot: source, Automatic: request.RequireEnrollment, CandidateSHA: digests.Candidate, PriorSHA: digests.Prior, WorkerSHA: digests.Worker, LayoutSHA: digests.Layout, CandidateUnitSHA: digests.CandidateUnit, PriorUnitSHA: digests.PriorUnit, CandidateBuild: candidateIdentity.GetBuildIdentity(), PriorBuild: priorIdentity.GetBuildIdentity(), CandidateStateContract: candidateIdentity.GetPersistentStateContractSha256(), PriorStateContract: priorIdentity.GetPersistentStateContractSha256(), PriorPID: native.PID, PriorIncarnation: incarnation, PriorNativeInvocation: native.InvocationID, NativeOverridesDigest: overrides}
@@ -252,7 +277,56 @@ func WaitRootUpdate(ctx context.Context, home, id string) (coreactivation.Record
 	}
 }
 
+// RollbackVerifiedRootUpdate reopens the exact verified candidate after a
+// caller's companion publication failed, restores the prior native image, and
+// returns success only after the coordinator record proves that restoration.
+// The caller should restore its matching on-disk executable bundle only after
+// this method returns a FailedRestored record.
+func RollbackVerifiedRootUpdate(ctx context.Context, home, id, candidateSHA string) (coreactivation.Record, error) {
+	if ctx == nil || runtime.GOOS != "linux" || home == "" || id == "" || candidateSHA == "" {
+		return coreactivation.Record{}, coreactivation.ErrConflict
+	}
+	attempt := beginRootAttempt(home, "verified_rollback")
+	attempt.Attempt.Async()
+	outcome := "failed"
+	defer func() { attempt.finish(ctx, outcome) }()
+	var result coreactivation.Record
+	releaseTransition, err := buildinfo.AcquireRebaselineTransition(ctx, home)
+	if err != nil {
+		return result, err
+	}
+	defer releaseTransition()
+	if err := buildinfo.GuardRebaselineCompletion(home); err != nil {
+		return result, err
+	}
+	store, err := coreactivation.NewStore(home)
+	if err != nil {
+		return result, err
+	}
+	engine := coreactivation.Engine{Store: store, Effects: supervisor.ActivationEffects{Store: store}}
+	result, err = engine.RequestVerifiedRollback(ctx, id, candidateSHA, coreactivation.FailurePostVerificationPublication)
+	if err != nil {
+		return result, err
+	}
+	result, found, err := engine.Recover(ctx)
+	if err != nil {
+		return result, err
+	}
+	if !found || result.ID != id || result.CandidateSHA != candidateSHA || result.Phase != coreactivation.FailedRestored || result.FailureClass != coreactivation.FailurePostVerificationPublication {
+		return result, fmt.Errorf("verified root rollback did not converge to the recorded prior image: %w", coreactivation.ErrConflict)
+	}
+	attempt.Attempt.Operation(result.ID)
+	attempt.event("terminal", string(result.Phase))
+	outcome = "restored"
+	return result, nil
+}
+
 func ConfigureRootUpdates(ctx context.Context, home string, enabled bool) (coreactivation.Enrollment, error) {
+	releaseBundle, err := buildinfo.AcquireRootBundleMutationWorkflow(ctx, home)
+	if err != nil {
+		return coreactivation.Enrollment{}, err
+	}
+	defer releaseBundle()
 	release, err := buildinfo.AcquireRebaselineTransition(ctx, home)
 	if err != nil {
 		return coreactivation.Enrollment{}, err

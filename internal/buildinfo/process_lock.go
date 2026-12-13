@@ -112,6 +112,40 @@ func AcquireBinaryInstallLockContext(ctx context.Context, executable string) (fu
 	}, nil
 }
 
-func acquireRebuildLock(executable string) (func(), error) {
-	return AcquireBinaryInstallLock(executable)
+// acquireSelfRebuildLocks preserves the root bundle lock order: the workflow
+// fence is acquired before the executable install lock. Rebaseline owns the
+// same outer fence for its full root-and-companion transition.
+func acquireSelfRebuildLocks(ctx context.Context, executable string, rootCLI bool) (releaseWorkflow, releaseInstall func(), err error) {
+	return acquireSelfRebuildLocksWith(ctx, executable, rootCLI,
+		AcquireRootBundleWorkflowForTarget,
+		AcquireBinaryInstallLockContext,
+	)
+}
+
+func acquireSelfRebuildLocksWith(
+	ctx context.Context,
+	executable string,
+	rootCLI bool,
+	acquireWorkflow func(context.Context, string) (func(), error),
+	acquireInstall func(context.Context, string) (func(), error),
+) (releaseWorkflow, releaseInstall func(), err error) {
+	if ctx == nil || acquireInstall == nil {
+		return nil, nil, fmt.Errorf("self-rebuild lock context and installer are required")
+	}
+	releaseWorkflow = func() {}
+	if rootCLI {
+		if acquireWorkflow == nil {
+			return nil, nil, fmt.Errorf("root self-rebuild workflow lock is required")
+		}
+		releaseWorkflow, err = acquireWorkflow(ctx, executable)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	releaseInstall, err = acquireInstall(ctx, executable)
+	if err != nil {
+		releaseWorkflow()
+		return nil, nil, err
+	}
+	return releaseWorkflow, releaseInstall, nil
 }

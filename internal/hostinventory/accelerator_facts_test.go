@@ -83,8 +83,8 @@ func TestAcceleratorFactsOnNvidiaHostReportCUDA(t *testing.T) {
 		OS: "linux", Arch: "amd64",
 		RuntimeTools: map[string]Tool{"nvidia-smi": {Present: true}},
 		GPUs: []GPU{
-			{Index: 0, Name: "NVIDIA GeForce RTX 4070 Ti SUPER", CUDAComputeCapability: "8.9", VRAMBytes: 16 << 30, Source: "nvidia-smi"},
-			{Index: 1, Name: "NVIDIA GeForce GTX 1080", CUDAComputeCapability: "6.1", VRAMBytes: 8 << 30, Source: "nvidia-smi"},
+			{Index: 0, Name: "NVIDIA GeForce RTX 4070 Ti SUPER", CUDAComputeCapability: "8.9", VRAMBytes: 16 << 30, VRAMTotalStatus: "measured", VRAMUsedStatus: "measured", Source: "nvidia-smi"},
+			{Index: 1, Name: "NVIDIA GeForce GTX 1080", CUDAComputeCapability: "6.1", VRAMBytes: 8 << 30, VRAMTotalStatus: "measured", VRAMUsedStatus: "measured", Source: "nvidia-smi"},
 		},
 	}
 
@@ -178,7 +178,7 @@ func TestAcceleratorFactsOverWindowsFixtureNeedTheVendorProbe(t *testing.T) {
 	// When nvidia-smi confirms the same card on that host
 	confirmed := displayOnly
 	confirmed.RuntimeTools = map[string]Tool{"nvidia-smi": {Present: true}}
-	confirmed.GPUs = append(slices.Clone(gpus), GPU{Index: 0, Name: "NVIDIA GeForce RTX 3080", CUDAComputeCapability: "8.6", VRAMBytes: 10 << 30, Source: "nvidia-smi"})
+	confirmed.GPUs = append(slices.Clone(gpus), GPU{Index: 0, Name: "NVIDIA GeForce RTX 3080", CUDAComputeCapability: "8.6", VRAMBytes: 10 << 30, VRAMTotalStatus: "measured", VRAMUsedStatus: "measured", Source: "nvidia-smi"})
 
 	// Then cuda becomes reachable with its compute capability
 	if got := backendsOf(t, confirmed); !slices.Contains(got, BackendCUDA) {
@@ -277,7 +277,7 @@ func TestAcceleratorFactsOrderBackendsMostSpecificFirst(t *testing.T) {
 		ROCmDeviceNodes: []string{"/dev/kfd"},
 		VulkanICDs:      []string{"/usr/share/vulkan/icd.d/nvidia_icd.json"},
 		GPUs: []GPU{
-			{Index: 0, Name: "NVIDIA RTX", CUDAComputeCapability: "8.9", VRAMBytes: 16 << 30, Source: "nvidia-smi"},
+			{Index: 0, Name: "NVIDIA RTX", CUDAComputeCapability: "8.9", VRAMBytes: 16 << 30, VRAMTotalStatus: "measured", VRAMUsedStatus: "measured", Source: "nvidia-smi"},
 			{Index: 1, Name: "Radeon", VRAMBytes: 8 << 30, Source: "rocm-smi"},
 		},
 	}
@@ -299,7 +299,7 @@ func TestAcceleratorFactProvenanceCoversEveryEmittedFact(t *testing.T) {
 	snap := Snapshot{
 		OS: "linux", Arch: "amd64",
 		RuntimeTools: map[string]Tool{"nvidia-smi": {Present: true}},
-		GPUs:         []GPU{{Index: 0, Name: "NVIDIA RTX", CUDAComputeCapability: "8.9", VRAMBytes: 16 << 30, Source: "nvidia-smi"}},
+		GPUs:         []GPU{{Index: 0, Name: "NVIDIA RTX", CUDAComputeCapability: "8.9", VRAMBytes: 16 << 30, VRAMTotalStatus: "measured", VRAMUsedStatus: "measured", Source: "nvidia-smi"}},
 		FieldProvenance: map[string]Provenance{
 			"gpus":                         {SourceKind: SourceKindCommand, Source: "nvidia-smi", Confidence: "high"},
 			"gpus.cuda_compute_capability": {SourceKind: SourceKindCommand, Source: "nvidia-smi", Confidence: "high"},

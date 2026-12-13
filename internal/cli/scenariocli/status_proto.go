@@ -3,6 +3,7 @@ package scenariocli
 import (
 	"time"
 
+	scenarioapp "github.com/vrooli/vrooli/internal/app/scenario"
 	"github.com/vrooli/vrooli/internal/lifecycle"
 
 	"google.golang.org/protobuf/types/known/structpb"
@@ -78,7 +79,27 @@ func scenarioStatusItem(item StatusItemOutput) *cliv1.ScenarioStatusItem {
 		RuntimeReleaseOperationId: item.RuntimeReleaseOperationID,
 		StartOperationId:          item.StartOperationID,
 		StartOperation:            ScenarioStartOperationMessage(item.StartOperation),
+		NextAction:                ScenarioNextActionMessage(item.NextAction),
 	}
+}
+
+func ScenarioNextActionMessage(action scenarioapp.NextAction) *cliv1.ScenarioNextAction {
+	kind := cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_UNSPECIFIED
+	switch action.Kind {
+	case scenarioapp.NextActionObserve:
+		kind = cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_OBSERVE
+	case scenarioapp.NextActionWait:
+		kind = cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_WAIT
+	case scenarioapp.NextActionStart:
+		kind = cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_START
+	case scenarioapp.NextActionRetry:
+		kind = cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_RETRY
+	case scenarioapp.NextActionRetryStop:
+		kind = cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_RETRY_STOP
+	case scenarioapp.NextActionUnknown:
+		kind = cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_UNKNOWN
+	}
+	return &cliv1.ScenarioNextAction{Kind: kind, ReasonCode: string(action.ReasonCode), OperationId: action.OperationID}
 }
 
 // ScenarioStartOperationMessage maps a start-operation view onto its proto
@@ -111,7 +132,7 @@ func ScenarioStartOperationMessage(view *lifecycle.StartOperationView) *cliv1.Sc
 		Scenario:                    view.Scenario,
 		Variant:                     view.Variant,
 		Operation:                   view.Operation,
-		Status:                      view.Status,
+		Status:                      string(view.Status),
 		Verdict:                     view.Verdict,
 		Error:                       view.Error,
 		CurrentStep:                 view.CurrentStep,

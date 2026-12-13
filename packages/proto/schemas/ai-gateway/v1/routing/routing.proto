@@ -172,6 +172,13 @@ message RouteEvidence {
   // order. Failed candidates and fallback attempts remain separate records;
   // values are never collapsed into a partial aggregate.
   repeated ResourceAttemptTelemetry resource_attempts = 51;
+  // selected_artifact_* bind this execution to the provider owner's runtime
+  // artifact identity after matching it against the observed runtime digest.
+  // Empty fields mean the selected provider could not provide this evidence.
+  string selected_artifact_id = 52;
+  string selected_artifact_revision = 53;
+  string selected_artifact_digest_kind = 54;
+  string selected_artifact_digest = 55;
 }
 
 // ResourceAttemptTelemetry is the typed, privacy-safe subset of a resource's

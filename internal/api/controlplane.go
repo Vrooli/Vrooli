@@ -82,11 +82,11 @@ func (h *scenarioControlPlaneHandler) ListScenarios(_ context.Context, req *conn
 	}), nil
 }
 
-func (h *scenarioControlPlaneHandler) GetScenarioStatus(_ context.Context, req *connect.Request[cliv1.GetScenarioStatusRequest]) (*connect.Response[cliv1.ScenarioStatusSingle], error) {
+func (h *scenarioControlPlaneHandler) GetScenarioStatus(ctx context.Context, req *connect.Request[cliv1.GetScenarioStatusRequest]) (*connect.Response[cliv1.ScenarioStatusSingle], error) {
 	if err := requireScenarioName(req.Msg.GetName()); err != nil {
 		return nil, err
 	}
-	result, err := (scenarioapp.Service{Scenarios: h.app.Scenarios}).Status(scenarioapp.StatusRequest{Name: req.Msg.GetName()})
+	result, err := (scenarioapp.Service{Scenarios: h.app.Scenarios}).StatusContext(ctx, scenarioapp.StatusRequest{Name: req.Msg.GetName()})
 	if err != nil {
 		return nil, controlPlaneScenarioStatusError(err)
 	}
@@ -98,7 +98,7 @@ func (h *scenarioControlPlaneHandler) GetScenarioStatus(_ context.Context, req *
 
 const maxScenarioWaitSeconds = 90
 
-func (h *scenarioControlPlaneHandler) WaitScenario(_ context.Context, req *connect.Request[cliv1.WaitScenarioRequest]) (*connect.Response[cliv1.ScenarioWaitResponse], error) {
+func (h *scenarioControlPlaneHandler) WaitScenario(ctx context.Context, req *connect.Request[cliv1.WaitScenarioRequest]) (*connect.Response[cliv1.ScenarioWaitResponse], error) {
 	if err := requireScenarioName(req.Msg.GetName()); err != nil {
 		return nil, err
 	}
@@ -114,13 +114,13 @@ func (h *scenarioControlPlaneHandler) WaitScenario(_ context.Context, req *conne
 			return nil, controlPlaneInternalError("create lifecycle runner", err)
 		}
 	}
-	result, err := (scenarioapp.Service{Runner: runner}).Wait(scenarioapp.WaitRequest{Name: req.Msg.GetName(), TimeoutSeconds: int(timeout), JSON: true})
+	result, err := (scenarioapp.Service{Runner: runner}).WaitContext(ctx, scenarioapp.WaitRequest{Name: req.Msg.GetName(), OperationID: req.Msg.GetOperationId(), TimeoutSeconds: int(timeout), JSON: true})
 	if err != nil {
 		return nil, controlPlaneLifecycleError("wait for scenario", err)
 	}
 	return connect.NewResponse(&cliv1.ScenarioWaitResponse{
 		Success: result.Success, Scenario: result.Scenario, Verdict: result.Verdict,
-		ExitCode: int32(result.ExitCode), Source: result.Source, WaitedSeconds: int32(result.WaitedSeconds),
+		ExitCode: int32(result.ExitCode), Source: result.Source, WaitedSeconds: int32(result.WaitedSeconds), Operation: lifecycleStartOperationMessage(result.Operation),
 	}), nil
 }
 
@@ -357,43 +357,47 @@ func (a *App) readLogSnapshots(paths []string, lines int) (string, error) {
 	return out.String(), nil
 }
 
-func (h *scenarioControlPlaneHandler) StartScenario(_ context.Context, req *connect.Request[cliv1.StartScenarioRequest]) (*connect.Response[cliv1.ScenarioLifecycleResponse], error) {
+func (h *scenarioControlPlaneHandler) StartScenario(ctx context.Context, req *connect.Request[cliv1.StartScenarioRequest]) (*connect.Response[cliv1.ScenarioLifecycleResponse], error) {
 	if err := requireScenarioName(req.Msg.GetName()); err != nil {
 		return nil, err
 	}
 	if req.Msg.GetTimeoutSeconds() < 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("timeout_seconds must be nonnegative"))
 	}
-	items, err := h.lifecycleService().Start(scenarioapp.StartRequest{Names: []string{req.Msg.GetName()}, TimeoutSeconds: int(req.Msg.GetTimeoutSeconds()), Options: lifecycle.StartOptions{CustomPath: req.Msg.GetPath(), BestEffort: req.Msg.GetBestEffort(), CleanStale: req.Msg.GetCleanStale(), ForceSetup: req.Msg.GetForce(), AcceptCredentialLoss: req.Msg.GetAcceptCredentialLoss(), DemandManaged: req.Msg.GetDemandManaged(), VariantDependencies: []string{req.Msg.GetVariantDependencies()}}})
+	items, err := h.lifecycleService().Start(scenarioapp.StartRequest{Names: []string{req.Msg.GetName()}, TimeoutSeconds: int(req.Msg.GetTimeoutSeconds()), Options: lifecycle.StartOptions{Context: ctx, CustomPath: req.Msg.GetPath(), BestEffort: req.Msg.GetBestEffort(), CleanStale: req.Msg.GetCleanStale(), ForceSetup: req.Msg.GetForce(), AcceptCredentialLoss: req.Msg.GetAcceptCredentialLoss(), DemandManaged: req.Msg.GetDemandManaged(), VariantDependencies: []string{req.Msg.GetVariantDependencies()}}})
 	if err != nil {
 		return nil, controlPlaneLifecycleError("start scenario", err)
 	}
 	return connect.NewResponse(lifecycleResponse(items)), nil
 }
 
-func (h *scenarioControlPlaneHandler) StopScenario(_ context.Context, req *connect.Request[cliv1.StopScenarioRequest]) (*connect.Response[cliv1.ScenarioLifecycleResponse], error) {
+func (h *scenarioControlPlaneHandler) StopScenario(ctx context.Context, req *connect.Request[cliv1.StopScenarioRequest]) (*connect.Response[cliv1.ScenarioLifecycleResponse], error) {
 	if err := requireScenarioName(req.Msg.GetName()); err != nil {
 		return nil, err
 	}
-	runner, err := h.app.Services.LifecycleRunner()
-	if err != nil {
-		return nil, controlPlaneInternalError("create lifecycle runner", err)
+	runner := h.phaseRunner
+	if runner == nil {
+		var err error
+		runner, err = h.app.Services.LifecycleRunner()
+		if err != nil {
+			return nil, controlPlaneInternalError("create lifecycle runner", err)
+		}
 	}
-	items, err := (scenarioapp.Service{Scenarios: h.app.Scenarios, Runner: runner}).Stop(scenarioapp.StopRequest{Name: req.Msg.GetName()})
+	items, err := (scenarioapp.Service{Scenarios: h.app.Scenarios, Runner: runner}).Stop(scenarioapp.StopRequest{Name: req.Msg.GetName(), Context: ctx})
 	if err != nil {
-		return nil, controlPlaneInternalError("stop scenario", err)
+		return nil, controlPlaneLifecycleError("stop scenario", err)
 	}
 	return connect.NewResponse(lifecycleResponse(items)), nil
 }
 
-func (h *scenarioControlPlaneHandler) RestartScenario(_ context.Context, req *connect.Request[cliv1.RestartScenarioRequest]) (*connect.Response[cliv1.ScenarioLifecycleResponse], error) {
+func (h *scenarioControlPlaneHandler) RestartScenario(ctx context.Context, req *connect.Request[cliv1.RestartScenarioRequest]) (*connect.Response[cliv1.ScenarioLifecycleResponse], error) {
 	if err := requireScenarioName(req.Msg.GetName()); err != nil {
 		return nil, err
 	}
 	if req.Msg.GetTimeoutSeconds() < 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("timeout_seconds must be nonnegative"))
 	}
-	items, err := h.lifecycleService().Restart(scenarioapp.RestartRequest{Name: req.Msg.GetName(), TimeoutSeconds: int(req.Msg.GetTimeoutSeconds()), Options: lifecycle.StartOptions{CustomPath: req.Msg.GetPath(), BestEffort: req.Msg.GetBestEffort(), CleanStale: req.Msg.GetCleanStale(), ForceSetup: req.Msg.GetForce(), ForceLifecycle: req.Msg.GetForceLifecycle(), LifecycleOverrideReason: req.Msg.GetLifecycleOverrideReason(), AcceptCredentialLoss: req.Msg.GetAcceptCredentialLoss(), DemandManaged: req.Msg.GetDemandManaged(), VariantDependencies: []string{req.Msg.GetVariantDependencies()}}})
+	items, err := h.lifecycleService().Restart(scenarioapp.RestartRequest{Name: req.Msg.GetName(), TimeoutSeconds: int(req.Msg.GetTimeoutSeconds()), Options: lifecycle.StartOptions{Context: ctx, CustomPath: req.Msg.GetPath(), BestEffort: req.Msg.GetBestEffort(), CleanStale: req.Msg.GetCleanStale(), ForceSetup: req.Msg.GetForce(), ForceLifecycle: req.Msg.GetForceLifecycle(), LifecycleOverrideReason: req.Msg.GetLifecycleOverrideReason(), AcceptCredentialLoss: req.Msg.GetAcceptCredentialLoss(), DemandManaged: req.Msg.GetDemandManaged(), VariantDependencies: []string{req.Msg.GetVariantDependencies()}}})
 	if err != nil {
 		return nil, controlPlaneLifecycleError("restart scenario", err)
 	}
@@ -480,7 +484,7 @@ func lifecycleStartOperationMessage(view *lifecycle.StartOperationView) *cliv1.S
 	}
 	return &cliv1.ScenarioStartOperation{
 		OperationId: view.OperationID, Scenario: view.Scenario, Variant: view.Variant,
-		Operation: view.Operation, Status: view.Status, Verdict: view.Verdict, Error: view.Error,
+		Operation: view.Operation, Status: string(view.Status), Verdict: view.Verdict, Error: view.Error,
 		CurrentStep: view.CurrentStep, DependencyCurrent: view.DependencyCurrent,
 		DependencyIndex: int32(view.DependencyIndex), DependencyTotal: int32(view.DependencyTotal),
 		StartedAt: renderTimestampValue(view.StartedAt), FinishedAt: renderTimestamp(view.FinishedAt),
@@ -527,10 +531,30 @@ func statusSingleMessage(output scenarioapp.StatusSingleOutput) *cliv1.ScenarioS
 			BuildIdentity: item.BuildIdentity, RuntimeReleaseId: item.RuntimeReleaseID,
 			RuntimeReleaseOperationId: item.RuntimeReleaseOperationID, StartOperationId: item.StartOperationID,
 			StartOperation: lifecycleStartOperationMessage(item.StartOperation),
+			NextAction:     scenarioNextActionMessage(item.NextAction),
 		},
 		Info:    &cliv1.ScenarioInfoData{Name: output.Info.Name, DisplayName: output.Info.DisplayName, Description: output.Info.Description, Version: output.Info.Version, Type: output.Info.Type, Category: output.Info.Category, Tags: output.Info.Tags, Path: output.Info.Path, ServicePath: output.Info.ServicePath, SandboxRedirected: output.Info.SandboxRedirect, ConfigVersion: output.Info.ConfigVersion, LifecycleVersion: output.Info.LifecycleVersion, Branding: brandingMessage(output.Info.Branding)},
 		Runtime: &cliv1.ScenarioRuntimeData{Status: output.Runtime.Status, Processes: int32(output.Runtime.Processes), Runtime: output.Runtime.Runtime, StartedAt: renderTimestamp(output.Runtime.StartedAt), Ports: ports, ProcessRecords: processRecords, ListPorts: portBindings, BuildIdentity: output.Runtime.BuildIdentity},
 	}
+}
+
+func scenarioNextActionMessage(action scenarioapp.NextAction) *cliv1.ScenarioNextAction {
+	kind := cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_UNSPECIFIED
+	switch action.Kind {
+	case scenarioapp.NextActionObserve:
+		kind = cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_OBSERVE
+	case scenarioapp.NextActionWait:
+		kind = cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_WAIT
+	case scenarioapp.NextActionStart:
+		kind = cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_START
+	case scenarioapp.NextActionRetry:
+		kind = cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_RETRY
+	case scenarioapp.NextActionRetryStop:
+		kind = cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_RETRY_STOP
+	case scenarioapp.NextActionUnknown:
+		kind = cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_UNKNOWN
+	}
+	return &cliv1.ScenarioNextAction{Kind: kind, ReasonCode: string(action.ReasonCode), OperationId: action.OperationID}
 }
 
 func renderTimestamp(value *time.Time) string {

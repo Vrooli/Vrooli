@@ -53,6 +53,12 @@ const (
 	// SkillsServiceDeleteSkillProcedure is the fully-qualified name of the SkillsService's DeleteSkill
 	// RPC.
 	SkillsServiceDeleteSkillProcedure = "/vrooli.prompt_manager.v1.skills.SkillsService/DeleteSkill"
+	// SkillsServiceRetireSkillProcedure is the fully-qualified name of the SkillsService's RetireSkill
+	// RPC.
+	SkillsServiceRetireSkillProcedure = "/vrooli.prompt_manager.v1.skills.SkillsService/RetireSkill"
+	// SkillsServiceRestoreRetiredSkillProcedure is the fully-qualified name of the SkillsService's
+	// RestoreRetiredSkill RPC.
+	SkillsServiceRestoreRetiredSkillProcedure = "/vrooli.prompt_manager.v1.skills.SkillsService/RestoreRetiredSkill"
 	// SkillsServiceSyncSkillsProcedure is the fully-qualified name of the SkillsService's SyncSkills
 	// RPC.
 	SkillsServiceSyncSkillsProcedure = "/vrooli.prompt_manager.v1.skills.SkillsService/SyncSkills"
@@ -105,6 +111,8 @@ type SkillsServiceClient interface {
 	CreateSkill(context.Context, *connect.Request[skills.CreateSkillRequest]) (*connect.Response[skills.CreateSkillResponse], error)
 	UpdateSkill(context.Context, *connect.Request[skills.UpdateSkillRequest]) (*connect.Response[skills.UpdateSkillResponse], error)
 	DeleteSkill(context.Context, *connect.Request[skills.DeleteSkillRequest]) (*connect.Response[skills.DeleteSkillResponse], error)
+	RetireSkill(context.Context, *connect.Request[skills.RetireSkillRequest]) (*connect.Response[skills.RetireSkillResponse], error)
+	RestoreRetiredSkill(context.Context, *connect.Request[skills.RestoreRetiredSkillRequest]) (*connect.Response[skills.RestoreRetiredSkillResponse], error)
 	SyncSkills(context.Context, *connect.Request[skills.SyncSkillsRequest]) (*connect.Response[skills.SyncSkillsResponse], error)
 	RateSkill(context.Context, *connect.Request[skills.RateSkillRequest]) (*connect.Response[skills.RateSkillResponse], error)
 	RecordSkillUsage(context.Context, *connect.Request[skills.RecordSkillUsageRequest]) (*connect.Response[skills.RecordSkillUsageResponse], error)
@@ -175,6 +183,18 @@ func NewSkillsServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			httpClient,
 			baseURL+SkillsServiceDeleteSkillProcedure,
 			connect.WithSchema(skillsServiceMethods.ByName("DeleteSkill")),
+			connect.WithClientOptions(opts...),
+		),
+		retireSkill: connect.NewClient[skills.RetireSkillRequest, skills.RetireSkillResponse](
+			httpClient,
+			baseURL+SkillsServiceRetireSkillProcedure,
+			connect.WithSchema(skillsServiceMethods.ByName("RetireSkill")),
+			connect.WithClientOptions(opts...),
+		),
+		restoreRetiredSkill: connect.NewClient[skills.RestoreRetiredSkillRequest, skills.RestoreRetiredSkillResponse](
+			httpClient,
+			baseURL+SkillsServiceRestoreRetiredSkillProcedure,
+			connect.WithSchema(skillsServiceMethods.ByName("RestoreRetiredSkill")),
 			connect.WithClientOptions(opts...),
 		),
 		syncSkills: connect.NewClient[skills.SyncSkillsRequest, skills.SyncSkillsResponse](
@@ -273,6 +293,8 @@ type skillsServiceClient struct {
 	createSkill                  *connect.Client[skills.CreateSkillRequest, skills.CreateSkillResponse]
 	updateSkill                  *connect.Client[skills.UpdateSkillRequest, skills.UpdateSkillResponse]
 	deleteSkill                  *connect.Client[skills.DeleteSkillRequest, skills.DeleteSkillResponse]
+	retireSkill                  *connect.Client[skills.RetireSkillRequest, skills.RetireSkillResponse]
+	restoreRetiredSkill          *connect.Client[skills.RestoreRetiredSkillRequest, skills.RestoreRetiredSkillResponse]
 	syncSkills                   *connect.Client[skills.SyncSkillsRequest, skills.SyncSkillsResponse]
 	rateSkill                    *connect.Client[skills.RateSkillRequest, skills.RateSkillResponse]
 	recordSkillUsage             *connect.Client[skills.RecordSkillUsageRequest, skills.RecordSkillUsageResponse]
@@ -322,6 +344,16 @@ func (c *skillsServiceClient) UpdateSkill(ctx context.Context, req *connect.Requ
 // DeleteSkill calls vrooli.prompt_manager.v1.skills.SkillsService.DeleteSkill.
 func (c *skillsServiceClient) DeleteSkill(ctx context.Context, req *connect.Request[skills.DeleteSkillRequest]) (*connect.Response[skills.DeleteSkillResponse], error) {
 	return c.deleteSkill.CallUnary(ctx, req)
+}
+
+// RetireSkill calls vrooli.prompt_manager.v1.skills.SkillsService.RetireSkill.
+func (c *skillsServiceClient) RetireSkill(ctx context.Context, req *connect.Request[skills.RetireSkillRequest]) (*connect.Response[skills.RetireSkillResponse], error) {
+	return c.retireSkill.CallUnary(ctx, req)
+}
+
+// RestoreRetiredSkill calls vrooli.prompt_manager.v1.skills.SkillsService.RestoreRetiredSkill.
+func (c *skillsServiceClient) RestoreRetiredSkill(ctx context.Context, req *connect.Request[skills.RestoreRetiredSkillRequest]) (*connect.Response[skills.RestoreRetiredSkillResponse], error) {
+	return c.restoreRetiredSkill.CallUnary(ctx, req)
 }
 
 // SyncSkills calls vrooli.prompt_manager.v1.skills.SkillsService.SyncSkills.
@@ -405,6 +437,8 @@ type SkillsServiceHandler interface {
 	CreateSkill(context.Context, *connect.Request[skills.CreateSkillRequest]) (*connect.Response[skills.CreateSkillResponse], error)
 	UpdateSkill(context.Context, *connect.Request[skills.UpdateSkillRequest]) (*connect.Response[skills.UpdateSkillResponse], error)
 	DeleteSkill(context.Context, *connect.Request[skills.DeleteSkillRequest]) (*connect.Response[skills.DeleteSkillResponse], error)
+	RetireSkill(context.Context, *connect.Request[skills.RetireSkillRequest]) (*connect.Response[skills.RetireSkillResponse], error)
+	RestoreRetiredSkill(context.Context, *connect.Request[skills.RestoreRetiredSkillRequest]) (*connect.Response[skills.RestoreRetiredSkillResponse], error)
 	SyncSkills(context.Context, *connect.Request[skills.SyncSkillsRequest]) (*connect.Response[skills.SyncSkillsResponse], error)
 	RateSkill(context.Context, *connect.Request[skills.RateSkillRequest]) (*connect.Response[skills.RateSkillResponse], error)
 	RecordSkillUsage(context.Context, *connect.Request[skills.RecordSkillUsageRequest]) (*connect.Response[skills.RecordSkillUsageResponse], error)
@@ -471,6 +505,18 @@ func NewSkillsServiceHandler(svc SkillsServiceHandler, opts ...connect.HandlerOp
 		SkillsServiceDeleteSkillProcedure,
 		svc.DeleteSkill,
 		connect.WithSchema(skillsServiceMethods.ByName("DeleteSkill")),
+		connect.WithHandlerOptions(opts...),
+	)
+	skillsServiceRetireSkillHandler := connect.NewUnaryHandler(
+		SkillsServiceRetireSkillProcedure,
+		svc.RetireSkill,
+		connect.WithSchema(skillsServiceMethods.ByName("RetireSkill")),
+		connect.WithHandlerOptions(opts...),
+	)
+	skillsServiceRestoreRetiredSkillHandler := connect.NewUnaryHandler(
+		SkillsServiceRestoreRetiredSkillProcedure,
+		svc.RestoreRetiredSkill,
+		connect.WithSchema(skillsServiceMethods.ByName("RestoreRetiredSkill")),
 		connect.WithHandlerOptions(opts...),
 	)
 	skillsServiceSyncSkillsHandler := connect.NewUnaryHandler(
@@ -573,6 +619,10 @@ func NewSkillsServiceHandler(svc SkillsServiceHandler, opts ...connect.HandlerOp
 			skillsServiceUpdateSkillHandler.ServeHTTP(w, r)
 		case SkillsServiceDeleteSkillProcedure:
 			skillsServiceDeleteSkillHandler.ServeHTTP(w, r)
+		case SkillsServiceRetireSkillProcedure:
+			skillsServiceRetireSkillHandler.ServeHTTP(w, r)
+		case SkillsServiceRestoreRetiredSkillProcedure:
+			skillsServiceRestoreRetiredSkillHandler.ServeHTTP(w, r)
 		case SkillsServiceSyncSkillsProcedure:
 			skillsServiceSyncSkillsHandler.ServeHTTP(w, r)
 		case SkillsServiceRateSkillProcedure:
@@ -636,6 +686,14 @@ func (UnimplementedSkillsServiceHandler) UpdateSkill(context.Context, *connect.R
 
 func (UnimplementedSkillsServiceHandler) DeleteSkill(context.Context, *connect.Request[skills.DeleteSkillRequest]) (*connect.Response[skills.DeleteSkillResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.prompt_manager.v1.skills.SkillsService.DeleteSkill is not implemented"))
+}
+
+func (UnimplementedSkillsServiceHandler) RetireSkill(context.Context, *connect.Request[skills.RetireSkillRequest]) (*connect.Response[skills.RetireSkillResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.prompt_manager.v1.skills.SkillsService.RetireSkill is not implemented"))
+}
+
+func (UnimplementedSkillsServiceHandler) RestoreRetiredSkill(context.Context, *connect.Request[skills.RestoreRetiredSkillRequest]) (*connect.Response[skills.RestoreRetiredSkillResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.prompt_manager.v1.skills.SkillsService.RestoreRetiredSkill is not implemented"))
 }
 
 func (UnimplementedSkillsServiceHandler) SyncSkills(context.Context, *connect.Request[skills.SyncSkillsRequest]) (*connect.Response[skills.SyncSkillsResponse], error) {

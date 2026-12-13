@@ -368,9 +368,14 @@ type Run struct {
 	// Absolute charter file named at creation (run create --charter). The run's
 	// task prompt names it and tells the agent to re-read it at every unit start
 	// and after any context compaction. Empty when none was named.
-	CharterPath   string `protobuf:"bytes,64,opt,name=charter_path,json=charterPath,proto3" json:"charter_path,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	CharterPath string `protobuf:"bytes,64,opt,name=charter_path,json=charterPath,proto3" json:"charter_path,omitempty"`
+	// Opaque admission contracts declared at creation for this run's direct
+	// children. Agent Manager validates JSON bytes and SHA-256 only.
+	AdmissionContracts []*AdmissionContractSnapshot `protobuf:"bytes,65,rep,name=admission_contracts,json=admissionContracts,proto3" json:"admission_contracts,omitempty"`
+	// Exact parent declaration selected when this run was created as a child.
+	AdmissionContractBinding *AdmissionContractBinding `protobuf:"bytes,66,opt,name=admission_contract_binding,json=admissionContractBinding,proto3,oneof" json:"admission_contract_binding,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *Run) Reset() {
@@ -837,6 +842,142 @@ func (x *Run) GetCharterPath() string {
 	return ""
 }
 
+func (x *Run) GetAdmissionContracts() []*AdmissionContractSnapshot {
+	if x != nil {
+		return x.AdmissionContracts
+	}
+	return nil
+}
+
+func (x *Run) GetAdmissionContractBinding() *AdmissionContractBinding {
+	if x != nil {
+		return x.AdmissionContractBinding
+	}
+	return nil
+}
+
+// AdmissionContractSnapshot is an immutable opaque JSON byte snapshot.
+type AdmissionContractSnapshot struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ContractId    string                 `protobuf:"bytes,1,opt,name=contract_id,json=contractId,proto3" json:"contract_id,omitempty"`
+	JsonSnapshot  []byte                 `protobuf:"bytes,2,opt,name=json_snapshot,json=jsonSnapshot,proto3" json:"json_snapshot,omitempty"`
+	Sha256        string                 `protobuf:"bytes,3,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AdmissionContractSnapshot) Reset() {
+	*x = AdmissionContractSnapshot{}
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AdmissionContractSnapshot) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AdmissionContractSnapshot) ProtoMessage() {}
+
+func (x *AdmissionContractSnapshot) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AdmissionContractSnapshot.ProtoReflect.Descriptor instead.
+func (*AdmissionContractSnapshot) Descriptor() ([]byte, []int) {
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *AdmissionContractSnapshot) GetContractId() string {
+	if x != nil {
+		return x.ContractId
+	}
+	return ""
+}
+
+func (x *AdmissionContractSnapshot) GetJsonSnapshot() []byte {
+	if x != nil {
+		return x.JsonSnapshot
+	}
+	return nil
+}
+
+func (x *AdmissionContractSnapshot) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+// AdmissionContractBinding identifies one declaration on the direct parent.
+type AdmissionContractBinding struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ParentRunId   string                 `protobuf:"bytes,1,opt,name=parent_run_id,json=parentRunId,proto3" json:"parent_run_id,omitempty"`
+	ContractId    string                 `protobuf:"bytes,2,opt,name=contract_id,json=contractId,proto3" json:"contract_id,omitempty"`
+	Sha256        string                 `protobuf:"bytes,3,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AdmissionContractBinding) Reset() {
+	*x = AdmissionContractBinding{}
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AdmissionContractBinding) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AdmissionContractBinding) ProtoMessage() {}
+
+func (x *AdmissionContractBinding) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AdmissionContractBinding.ProtoReflect.Descriptor instead.
+func (*AdmissionContractBinding) Descriptor() ([]byte, []int) {
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *AdmissionContractBinding) GetParentRunId() string {
+	if x != nil {
+		return x.ParentRunId
+	}
+	return ""
+}
+
+func (x *AdmissionContractBinding) GetContractId() string {
+	if x != nil {
+		return x.ContractId
+	}
+	return ""
+}
+
+func (x *AdmissionContractBinding) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
 // FinalOutputCandidate is one assistant message considered by the resolver.
 type FinalOutputCandidate struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
@@ -860,7 +1001,7 @@ type FinalOutputCandidate struct {
 
 func (x *FinalOutputCandidate) Reset() {
 	*x = FinalOutputCandidate{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[1]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -872,7 +1013,7 @@ func (x *FinalOutputCandidate) String() string {
 func (*FinalOutputCandidate) ProtoMessage() {}
 
 func (x *FinalOutputCandidate) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[1]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -885,7 +1026,7 @@ func (x *FinalOutputCandidate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinalOutputCandidate.ProtoReflect.Descriptor instead.
 func (*FinalOutputCandidate) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{1}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *FinalOutputCandidate) GetId() string {
@@ -1000,7 +1141,7 @@ type FinalOutputSelection struct {
 
 func (x *FinalOutputSelection) Reset() {
 	*x = FinalOutputSelection{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[2]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1012,7 +1153,7 @@ func (x *FinalOutputSelection) String() string {
 func (*FinalOutputSelection) ProtoMessage() {}
 
 func (x *FinalOutputSelection) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[2]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1025,7 +1166,7 @@ func (x *FinalOutputSelection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinalOutputSelection.ProtoReflect.Descriptor instead.
 func (*FinalOutputSelection) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{2}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *FinalOutputSelection) GetStatus() FinalOutputSelectionStatus {
@@ -1074,7 +1215,7 @@ type StructuredDiagnostic struct {
 
 func (x *StructuredDiagnostic) Reset() {
 	*x = StructuredDiagnostic{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[3]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1086,7 +1227,7 @@ func (x *StructuredDiagnostic) String() string {
 func (*StructuredDiagnostic) ProtoMessage() {}
 
 func (x *StructuredDiagnostic) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[3]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1099,7 +1240,7 @@ func (x *StructuredDiagnostic) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StructuredDiagnostic.ProtoReflect.Descriptor instead.
 func (*StructuredDiagnostic) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{3}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *StructuredDiagnostic) GetCode() string {
@@ -1135,7 +1276,7 @@ type StructuredExtractionProvenance struct {
 
 func (x *StructuredExtractionProvenance) Reset() {
 	*x = StructuredExtractionProvenance{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[4]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1147,7 +1288,7 @@ func (x *StructuredExtractionProvenance) String() string {
 func (*StructuredExtractionProvenance) ProtoMessage() {}
 
 func (x *StructuredExtractionProvenance) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[4]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1160,7 +1301,7 @@ func (x *StructuredExtractionProvenance) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StructuredExtractionProvenance.ProtoReflect.Descriptor instead.
 func (*StructuredExtractionProvenance) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{4}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *StructuredExtractionProvenance) GetRoleRef() string {
@@ -1208,7 +1349,7 @@ type StructuredResult struct {
 
 func (x *StructuredResult) Reset() {
 	*x = StructuredResult{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[5]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1220,7 +1361,7 @@ func (x *StructuredResult) String() string {
 func (*StructuredResult) ProtoMessage() {}
 
 func (x *StructuredResult) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[5]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1233,7 +1374,7 @@ func (x *StructuredResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StructuredResult.ProtoReflect.Descriptor instead.
 func (*StructuredResult) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{5}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *StructuredResult) GetStatus() StructuredResultStatus {
@@ -1309,7 +1450,7 @@ type RunResult struct {
 
 func (x *RunResult) Reset() {
 	*x = RunResult{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[6]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1321,7 +1462,7 @@ func (x *RunResult) String() string {
 func (*RunResult) ProtoMessage() {}
 
 func (x *RunResult) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[6]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1334,7 +1475,7 @@ func (x *RunResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunResult.ProtoReflect.Descriptor instead.
 func (*RunResult) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{6}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *RunResult) GetFinalOutput() string {
@@ -1405,7 +1546,7 @@ type ReceiptObservations struct {
 
 func (x *ReceiptObservations) Reset() {
 	*x = ReceiptObservations{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[7]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1417,7 +1558,7 @@ func (x *ReceiptObservations) String() string {
 func (*ReceiptObservations) ProtoMessage() {}
 
 func (x *ReceiptObservations) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[7]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1430,7 +1571,7 @@ func (x *ReceiptObservations) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReceiptObservations.ProtoReflect.Descriptor instead.
 func (*ReceiptObservations) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{7}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ReceiptObservations) GetState() ReceiptObservationState {
@@ -1473,7 +1614,7 @@ type ObservedReceipt struct {
 
 func (x *ObservedReceipt) Reset() {
 	*x = ObservedReceipt{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[8]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1485,7 +1626,7 @@ func (x *ObservedReceipt) String() string {
 func (*ObservedReceipt) ProtoMessage() {}
 
 func (x *ObservedReceipt) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[8]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1498,7 +1639,7 @@ func (x *ObservedReceipt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservedReceipt.ProtoReflect.Descriptor instead.
 func (*ObservedReceipt) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{8}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ObservedReceipt) GetEventId() string {
@@ -1604,7 +1745,7 @@ type AwaitHandle struct {
 
 func (x *AwaitHandle) Reset() {
 	*x = AwaitHandle{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[9]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1616,7 +1757,7 @@ func (x *AwaitHandle) String() string {
 func (*AwaitHandle) ProtoMessage() {}
 
 func (x *AwaitHandle) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[9]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1629,7 +1770,7 @@ func (x *AwaitHandle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AwaitHandle.ProtoReflect.Descriptor instead.
 func (*AwaitHandle) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{9}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *AwaitHandle) GetProducer() string {
@@ -1695,7 +1836,7 @@ type RunActions struct {
 
 func (x *RunActions) Reset() {
 	*x = RunActions{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[10]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1707,7 +1848,7 @@ func (x *RunActions) String() string {
 func (*RunActions) ProtoMessage() {}
 
 func (x *RunActions) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[10]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1720,7 +1861,7 @@ func (x *RunActions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunActions.ProtoReflect.Descriptor instead.
 func (*RunActions) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{10}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RunActions) GetCanInvestigate() bool {
@@ -1858,7 +1999,7 @@ type RunSummary struct {
 
 func (x *RunSummary) Reset() {
 	*x = RunSummary{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[11]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1870,7 +2011,7 @@ func (x *RunSummary) String() string {
 func (*RunSummary) ProtoMessage() {}
 
 func (x *RunSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[11]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1883,7 +2024,7 @@ func (x *RunSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunSummary.ProtoReflect.Descriptor instead.
 func (*RunSummary) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{11}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RunSummary) GetDescription() string {
@@ -1981,7 +2122,7 @@ type RunCheckpoint struct {
 
 func (x *RunCheckpoint) Reset() {
 	*x = RunCheckpoint{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[12]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1993,7 +2134,7 @@ func (x *RunCheckpoint) String() string {
 func (*RunCheckpoint) ProtoMessage() {}
 
 func (x *RunCheckpoint) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[12]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2006,7 +2147,7 @@ func (x *RunCheckpoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunCheckpoint.ProtoReflect.Descriptor instead.
 func (*RunCheckpoint) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{12}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RunCheckpoint) GetRunId() string {
@@ -2113,7 +2254,7 @@ type RunProgress struct {
 
 func (x *RunProgress) Reset() {
 	*x = RunProgress{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[13]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2125,7 +2266,7 @@ func (x *RunProgress) String() string {
 func (*RunProgress) ProtoMessage() {}
 
 func (x *RunProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[13]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2138,7 +2279,7 @@ func (x *RunProgress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunProgress.ProtoReflect.Descriptor instead.
 func (*RunProgress) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{13}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RunProgress) GetPhase() RunPhase {
@@ -2220,7 +2361,7 @@ type IdempotencyRecord struct {
 
 func (x *IdempotencyRecord) Reset() {
 	*x = IdempotencyRecord{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[14]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2232,7 +2373,7 @@ func (x *IdempotencyRecord) String() string {
 func (*IdempotencyRecord) ProtoMessage() {}
 
 func (x *IdempotencyRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[14]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2245,7 +2386,7 @@ func (x *IdempotencyRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IdempotencyRecord.ProtoReflect.Descriptor instead.
 func (*IdempotencyRecord) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{14}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *IdempotencyRecord) GetKey() string {
@@ -2322,7 +2463,7 @@ type RunnerStatus struct {
 
 func (x *RunnerStatus) Reset() {
 	*x = RunnerStatus{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[15]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2334,7 +2475,7 @@ func (x *RunnerStatus) String() string {
 func (*RunnerStatus) ProtoMessage() {}
 
 func (x *RunnerStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[15]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2347,7 +2488,7 @@ func (x *RunnerStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunnerStatus.ProtoReflect.Descriptor instead.
 func (*RunnerStatus) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{15}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RunnerStatus) GetRunnerType() RunnerType {
@@ -2443,7 +2584,7 @@ type RunnerCapabilities struct {
 
 func (x *RunnerCapabilities) Reset() {
 	*x = RunnerCapabilities{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[16]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2455,7 +2596,7 @@ func (x *RunnerCapabilities) String() string {
 func (*RunnerCapabilities) ProtoMessage() {}
 
 func (x *RunnerCapabilities) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[16]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2468,7 +2609,7 @@ func (x *RunnerCapabilities) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunnerCapabilities.ProtoReflect.Descriptor instead.
 func (*RunnerCapabilities) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{16}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RunnerCapabilities) GetSupportsStreaming() bool {
@@ -2622,7 +2763,7 @@ type SpawnCapability struct {
 
 func (x *SpawnCapability) Reset() {
 	*x = SpawnCapability{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[17]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2634,7 +2775,7 @@ func (x *SpawnCapability) String() string {
 func (*SpawnCapability) ProtoMessage() {}
 
 func (x *SpawnCapability) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[17]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2647,7 +2788,7 @@ func (x *SpawnCapability) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpawnCapability.ProtoReflect.Descriptor instead.
 func (*SpawnCapability) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{17}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SpawnCapability) GetExecutionMode() string {
@@ -2690,7 +2831,7 @@ type ProbeResult struct {
 
 func (x *ProbeResult) Reset() {
 	*x = ProbeResult{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[18]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2702,7 +2843,7 @@ func (x *ProbeResult) String() string {
 func (*ProbeResult) ProtoMessage() {}
 
 func (x *ProbeResult) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[18]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2715,7 +2856,7 @@ func (x *ProbeResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProbeResult.ProtoReflect.Descriptor instead.
 func (*ProbeResult) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{18}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ProbeResult) GetSuccess() bool {
@@ -2761,7 +2902,7 @@ type StopAllResult struct {
 
 func (x *StopAllResult) Reset() {
 	*x = StopAllResult{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[19]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2773,7 +2914,7 @@ func (x *StopAllResult) String() string {
 func (*StopAllResult) ProtoMessage() {}
 
 func (x *StopAllResult) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[19]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2786,7 +2927,7 @@ func (x *StopAllResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopAllResult.ProtoReflect.Descriptor instead.
 func (*StopAllResult) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{19}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *StopAllResult) GetStoppedCount() int32 {
@@ -2817,7 +2958,7 @@ type StopFailure struct {
 
 func (x *StopFailure) Reset() {
 	*x = StopFailure{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[20]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2829,7 +2970,7 @@ func (x *StopFailure) String() string {
 func (*StopFailure) ProtoMessage() {}
 
 func (x *StopFailure) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[20]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2842,7 +2983,7 @@ func (x *StopFailure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopFailure.ProtoReflect.Descriptor instead.
 func (*StopFailure) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{20}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *StopFailure) GetRunId() string {
@@ -2882,7 +3023,7 @@ type ApproveResult struct {
 
 func (x *ApproveResult) Reset() {
 	*x = ApproveResult{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[21]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2894,7 +3035,7 @@ func (x *ApproveResult) String() string {
 func (*ApproveResult) ProtoMessage() {}
 
 func (x *ApproveResult) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[21]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2907,7 +3048,7 @@ func (x *ApproveResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveResult.ProtoReflect.Descriptor instead.
 func (*ApproveResult) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{21}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ApproveResult) GetSuccess() bool {
@@ -2976,7 +3117,7 @@ type RunDiff struct {
 
 func (x *RunDiff) Reset() {
 	*x = RunDiff{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[22]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2988,7 +3129,7 @@ func (x *RunDiff) String() string {
 func (*RunDiff) ProtoMessage() {}
 
 func (x *RunDiff) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[22]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3001,7 +3142,7 @@ func (x *RunDiff) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunDiff.ProtoReflect.Descriptor instead.
 func (*RunDiff) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{22}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *RunDiff) GetRunId() string {
@@ -3063,7 +3204,7 @@ type FileDiff struct {
 
 func (x *FileDiff) Reset() {
 	*x = FileDiff{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[23]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3075,7 +3216,7 @@ func (x *FileDiff) String() string {
 func (*FileDiff) ProtoMessage() {}
 
 func (x *FileDiff) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[23]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3088,7 +3229,7 @@ func (x *FileDiff) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileDiff.ProtoReflect.Descriptor instead.
 func (*FileDiff) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{23}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *FileDiff) GetPath() string {
@@ -3164,7 +3305,7 @@ type Attachment struct {
 
 func (x *Attachment) Reset() {
 	*x = Attachment{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[24]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3176,7 +3317,7 @@ func (x *Attachment) String() string {
 func (*Attachment) ProtoMessage() {}
 
 func (x *Attachment) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[24]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3189,7 +3330,7 @@ func (x *Attachment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Attachment.ProtoReflect.Descriptor instead.
 func (*Attachment) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{24}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *Attachment) GetId() string {
@@ -3261,7 +3402,7 @@ type ContinueRunRequest struct {
 
 func (x *ContinueRunRequest) Reset() {
 	*x = ContinueRunRequest{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[25]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3273,7 +3414,7 @@ func (x *ContinueRunRequest) String() string {
 func (*ContinueRunRequest) ProtoMessage() {}
 
 func (x *ContinueRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[25]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3286,7 +3427,7 @@ func (x *ContinueRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContinueRunRequest.ProtoReflect.Descriptor instead.
 func (*ContinueRunRequest) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{25}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ContinueRunRequest) GetRunId() string {
@@ -3351,7 +3492,7 @@ type ContinueRunResponse struct {
 
 func (x *ContinueRunResponse) Reset() {
 	*x = ContinueRunResponse{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[26]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3363,7 +3504,7 @@ func (x *ContinueRunResponse) String() string {
 func (*ContinueRunResponse) ProtoMessage() {}
 
 func (x *ContinueRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[26]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3376,7 +3517,7 @@ func (x *ContinueRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContinueRunResponse.ProtoReflect.Descriptor instead.
 func (*ContinueRunResponse) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{26}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ContinueRunResponse) GetSuccess() bool {
@@ -3440,7 +3581,7 @@ type DeleteRunMessageRequest struct {
 
 func (x *DeleteRunMessageRequest) Reset() {
 	*x = DeleteRunMessageRequest{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[27]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3452,7 +3593,7 @@ func (x *DeleteRunMessageRequest) String() string {
 func (*DeleteRunMessageRequest) ProtoMessage() {}
 
 func (x *DeleteRunMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[27]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3465,7 +3606,7 @@ func (x *DeleteRunMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRunMessageRequest.ProtoReflect.Descriptor instead.
 func (*DeleteRunMessageRequest) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{27}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *DeleteRunMessageRequest) GetRunId() string {
@@ -3495,7 +3636,7 @@ type DeleteRunMessageResponse struct {
 
 func (x *DeleteRunMessageResponse) Reset() {
 	*x = DeleteRunMessageResponse{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[28]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3507,7 +3648,7 @@ func (x *DeleteRunMessageResponse) String() string {
 func (*DeleteRunMessageResponse) ProtoMessage() {}
 
 func (x *DeleteRunMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[28]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3520,7 +3661,7 @@ func (x *DeleteRunMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRunMessageResponse.ProtoReflect.Descriptor instead.
 func (*DeleteRunMessageResponse) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{28}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *DeleteRunMessageResponse) GetSuccess() bool {
@@ -3565,7 +3706,7 @@ type ParkRunRequest struct {
 
 func (x *ParkRunRequest) Reset() {
 	*x = ParkRunRequest{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[29]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3577,7 +3718,7 @@ func (x *ParkRunRequest) String() string {
 func (*ParkRunRequest) ProtoMessage() {}
 
 func (x *ParkRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[29]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3590,7 +3731,7 @@ func (x *ParkRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ParkRunRequest.ProtoReflect.Descriptor instead.
 func (*ParkRunRequest) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{29}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ParkRunRequest) GetRunId() string {
@@ -3655,7 +3796,7 @@ type ParkRunResponse struct {
 
 func (x *ParkRunResponse) Reset() {
 	*x = ParkRunResponse{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[30]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3667,7 +3808,7 @@ func (x *ParkRunResponse) String() string {
 func (*ParkRunResponse) ProtoMessage() {}
 
 func (x *ParkRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[30]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3680,7 +3821,7 @@ func (x *ParkRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ParkRunResponse.ProtoReflect.Descriptor instead.
 func (*ParkRunResponse) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{30}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ParkRunResponse) GetSuccess() bool {
@@ -3739,7 +3880,7 @@ type GetAwaitResultResponse struct {
 
 func (x *GetAwaitResultResponse) Reset() {
 	*x = GetAwaitResultResponse{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[31]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3751,7 +3892,7 @@ func (x *GetAwaitResultResponse) String() string {
 func (*GetAwaitResultResponse) ProtoMessage() {}
 
 func (x *GetAwaitResultResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[31]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3764,7 +3905,7 @@ func (x *GetAwaitResultResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAwaitResultResponse.ProtoReflect.Descriptor instead.
 func (*GetAwaitResultResponse) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{31}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *GetAwaitResultResponse) GetFound() bool {
@@ -3816,7 +3957,7 @@ type WakeRunRequest struct {
 
 func (x *WakeRunRequest) Reset() {
 	*x = WakeRunRequest{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[32]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3828,7 +3969,7 @@ func (x *WakeRunRequest) String() string {
 func (*WakeRunRequest) ProtoMessage() {}
 
 func (x *WakeRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[32]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3841,7 +3982,7 @@ func (x *WakeRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WakeRunRequest.ProtoReflect.Descriptor instead.
 func (*WakeRunRequest) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{32}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *WakeRunRequest) GetRunId() string {
@@ -3886,7 +4027,7 @@ type WakeParkedRunsRequest struct {
 
 func (x *WakeParkedRunsRequest) Reset() {
 	*x = WakeParkedRunsRequest{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[33]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3898,7 +4039,7 @@ func (x *WakeParkedRunsRequest) String() string {
 func (*WakeParkedRunsRequest) ProtoMessage() {}
 
 func (x *WakeParkedRunsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[33]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3911,7 +4052,7 @@ func (x *WakeParkedRunsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WakeParkedRunsRequest.ProtoReflect.Descriptor instead.
 func (*WakeParkedRunsRequest) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{33}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *WakeParkedRunsRequest) GetProducer() string {
@@ -3952,7 +4093,7 @@ type WakeParkedRunsResponse struct {
 
 func (x *WakeParkedRunsResponse) Reset() {
 	*x = WakeParkedRunsResponse{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[34]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3964,7 +4105,7 @@ func (x *WakeParkedRunsResponse) String() string {
 func (*WakeParkedRunsResponse) ProtoMessage() {}
 
 func (x *WakeParkedRunsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[34]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3977,7 +4118,7 @@ func (x *WakeParkedRunsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WakeParkedRunsResponse.ProtoReflect.Descriptor instead.
 func (*WakeParkedRunsResponse) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{34}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *WakeParkedRunsResponse) GetWokenRunIds() []string {
@@ -4003,7 +4144,7 @@ type WakeRunResponse struct {
 
 func (x *WakeRunResponse) Reset() {
 	*x = WakeRunResponse{}
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[35]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4015,7 +4156,7 @@ func (x *WakeRunResponse) String() string {
 func (*WakeRunResponse) ProtoMessage() {}
 
 func (x *WakeRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[35]
+	mi := &file_agent_manager_v1_domain_run_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4028,7 +4169,7 @@ func (x *WakeRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WakeRunResponse.ProtoReflect.Descriptor instead.
 func (*WakeRunResponse) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{35}
+	return file_agent_manager_v1_domain_run_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *WakeRunResponse) GetSuccess() bool {
@@ -4049,7 +4190,7 @@ var File_agent_manager_v1_domain_run_proto protoreflect.FileDescriptor
 
 const file_agent_manager_v1_domain_run_proto_rawDesc = "" +
 	"\n" +
-	"!agent-manager/v1/domain/run.proto\x12\x10agent_manager.v1\x1a%agent-manager/v1/domain/profile.proto\x1a#agent-manager/v1/domain/types.proto\x1a&vrooli-events/v1/domain/envelope.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xcf\x19\n" +
+	"!agent-manager/v1/domain/run.proto\x12\x10agent_manager.v1\x1a%agent-manager/v1/domain/profile.proto\x1a#agent-manager/v1/domain/types.proto\x1a&vrooli-events/v1/domain/envelope.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbb\x1b\n" +
 	"\x03Run\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\atask_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x06taskId\x12-\n" +
@@ -4124,7 +4265,9 @@ const file_agent_manager_v1_domain_run_proto_rawDesc = "" +
 	"\rparent_run_id\x18= \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x10R\vparentRunId\x88\x01\x01\x12&\n" +
 	"\x0fsub_agent_count\x18> \x01(\x05R\rsubAgentCount\x12\x14\n" +
 	"\x05depth\x18? \x01(\x05R\x05depth\x12!\n" +
-	"\fcharter_path\x18@ \x01(\tR\vcharterPathB\x13\n" +
+	"\fcharter_path\x18@ \x01(\tR\vcharterPath\x12\\\n" +
+	"\x13admission_contracts\x18A \x03(\v2+.agent_manager.v1.AdmissionContractSnapshotR\x12admissionContracts\x12m\n" +
+	"\x1aadmission_contract_binding\x18B \x01(\v2*.agent_manager.v1.AdmissionContractBindingH\x11R\x18admissionContractBinding\x88\x01\x01B\x13\n" +
 	"\x11_agent_profile_idB\r\n" +
 	"\v_sandbox_idB\r\n" +
 	"\v_started_atB\v\n" +
@@ -4143,7 +4286,18 @@ const file_agent_manager_v1_domain_run_proto_rawDesc = "" +
 	"\f_imported_atB\x13\n" +
 	"\x11_observed_goal_atB\x17\n" +
 	"\x15_provider_activity_atB\x10\n" +
-	"\x0e_parent_run_idJ\x04\b-\x10.\"\xf5\x03\n" +
+	"\x0e_parent_run_idB\x1d\n" +
+	"\x1b_admission_contract_bindingJ\x04\b-\x10.\"y\n" +
+	"\x19AdmissionContractSnapshot\x12\x1f\n" +
+	"\vcontract_id\x18\x01 \x01(\tR\n" +
+	"contractId\x12#\n" +
+	"\rjson_snapshot\x18\x02 \x01(\fR\fjsonSnapshot\x12\x16\n" +
+	"\x06sha256\x18\x03 \x01(\tR\x06sha256\"w\n" +
+	"\x18AdmissionContractBinding\x12\"\n" +
+	"\rparent_run_id\x18\x01 \x01(\tR\vparentRunId\x12\x1f\n" +
+	"\vcontract_id\x18\x02 \x01(\tR\n" +
+	"contractId\x12\x16\n" +
+	"\x06sha256\x18\x03 \x01(\tR\x06sha256\"\xf5\x03\n" +
 	"\x14FinalOutputCandidate\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bevent_id\x18\x02 \x01(\tR\aeventId\x12\x1a\n" +
@@ -4474,133 +4628,137 @@ func file_agent_manager_v1_domain_run_proto_rawDescGZIP() []byte {
 }
 
 var file_agent_manager_v1_domain_run_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_agent_manager_v1_domain_run_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
+var file_agent_manager_v1_domain_run_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
 var file_agent_manager_v1_domain_run_proto_goTypes = []any{
 	(FinalOutputSelectionStatus)(0),        // 0: agent_manager.v1.FinalOutputSelectionStatus
 	(StructuredResultStatus)(0),            // 1: agent_manager.v1.StructuredResultStatus
 	(ReceiptObservationState)(0),           // 2: agent_manager.v1.ReceiptObservationState
 	(*Run)(nil),                            // 3: agent_manager.v1.Run
-	(*FinalOutputCandidate)(nil),           // 4: agent_manager.v1.FinalOutputCandidate
-	(*FinalOutputSelection)(nil),           // 5: agent_manager.v1.FinalOutputSelection
-	(*StructuredDiagnostic)(nil),           // 6: agent_manager.v1.StructuredDiagnostic
-	(*StructuredExtractionProvenance)(nil), // 7: agent_manager.v1.StructuredExtractionProvenance
-	(*StructuredResult)(nil),               // 8: agent_manager.v1.StructuredResult
-	(*RunResult)(nil),                      // 9: agent_manager.v1.RunResult
-	(*ReceiptObservations)(nil),            // 10: agent_manager.v1.ReceiptObservations
-	(*ObservedReceipt)(nil),                // 11: agent_manager.v1.ObservedReceipt
-	(*AwaitHandle)(nil),                    // 12: agent_manager.v1.AwaitHandle
-	(*RunActions)(nil),                     // 13: agent_manager.v1.RunActions
-	(*RunSummary)(nil),                     // 14: agent_manager.v1.RunSummary
-	(*RunCheckpoint)(nil),                  // 15: agent_manager.v1.RunCheckpoint
-	(*RunProgress)(nil),                    // 16: agent_manager.v1.RunProgress
-	(*IdempotencyRecord)(nil),              // 17: agent_manager.v1.IdempotencyRecord
-	(*RunnerStatus)(nil),                   // 18: agent_manager.v1.RunnerStatus
-	(*RunnerCapabilities)(nil),             // 19: agent_manager.v1.RunnerCapabilities
-	(*SpawnCapability)(nil),                // 20: agent_manager.v1.SpawnCapability
-	(*ProbeResult)(nil),                    // 21: agent_manager.v1.ProbeResult
-	(*StopAllResult)(nil),                  // 22: agent_manager.v1.StopAllResult
-	(*StopFailure)(nil),                    // 23: agent_manager.v1.StopFailure
-	(*ApproveResult)(nil),                  // 24: agent_manager.v1.ApproveResult
-	(*RunDiff)(nil),                        // 25: agent_manager.v1.RunDiff
-	(*FileDiff)(nil),                       // 26: agent_manager.v1.FileDiff
-	(*Attachment)(nil),                     // 27: agent_manager.v1.Attachment
-	(*ContinueRunRequest)(nil),             // 28: agent_manager.v1.ContinueRunRequest
-	(*ContinueRunResponse)(nil),            // 29: agent_manager.v1.ContinueRunResponse
-	(*DeleteRunMessageRequest)(nil),        // 30: agent_manager.v1.DeleteRunMessageRequest
-	(*DeleteRunMessageResponse)(nil),       // 31: agent_manager.v1.DeleteRunMessageResponse
-	(*ParkRunRequest)(nil),                 // 32: agent_manager.v1.ParkRunRequest
-	(*ParkRunResponse)(nil),                // 33: agent_manager.v1.ParkRunResponse
-	(*GetAwaitResultResponse)(nil),         // 34: agent_manager.v1.GetAwaitResultResponse
-	(*WakeRunRequest)(nil),                 // 35: agent_manager.v1.WakeRunRequest
-	(*WakeParkedRunsRequest)(nil),          // 36: agent_manager.v1.WakeParkedRunsRequest
-	(*WakeParkedRunsResponse)(nil),         // 37: agent_manager.v1.WakeParkedRunsResponse
-	(*WakeRunResponse)(nil),                // 38: agent_manager.v1.WakeRunResponse
-	nil,                                    // 39: agent_manager.v1.RunCheckpoint.MetadataEntry
-	nil,                                    // 40: agent_manager.v1.RunnerCapabilities.ToolRestrictionMappingsEntry
-	nil,                                    // 41: agent_manager.v1.RunnerCapabilities.EffortMappingsEntry
-	nil,                                    // 42: agent_manager.v1.ProbeResult.DetailsEntry
-	(RunMode)(0),                           // 43: agent_manager.v1.RunMode
-	(RunStatus)(0),                         // 44: agent_manager.v1.RunStatus
-	(*timestamppb.Timestamp)(nil),          // 45: google.protobuf.Timestamp
-	(RunPhase)(0),                          // 46: agent_manager.v1.RunPhase
-	(ApprovalState)(0),                     // 47: agent_manager.v1.ApprovalState
-	(*RunConfig)(nil),                      // 48: agent_manager.v1.RunConfig
-	(RunFinalizationStatus)(0),             // 49: agent_manager.v1.RunFinalizationStatus
-	(ExecutionMode)(0),                     // 50: agent_manager.v1.ExecutionMode
-	(*domain.WorkReference)(nil),           // 51: vrooli.vrooli_events.v1.domain.WorkReference
-	(*ExecutionPolicySnapshot)(nil),        // 52: agent_manager.v1.ExecutionPolicySnapshot
-	(ResultSpecKind)(0),                    // 53: agent_manager.v1.ResultSpecKind
-	(*structpb.Struct)(nil),                // 54: google.protobuf.Struct
-	(*durationpb.Duration)(nil),            // 55: google.protobuf.Duration
-	(IdempotencyStatus)(0),                 // 56: agent_manager.v1.IdempotencyStatus
-	(RunnerType)(0),                        // 57: agent_manager.v1.RunnerType
+	(*AdmissionContractSnapshot)(nil),      // 4: agent_manager.v1.AdmissionContractSnapshot
+	(*AdmissionContractBinding)(nil),       // 5: agent_manager.v1.AdmissionContractBinding
+	(*FinalOutputCandidate)(nil),           // 6: agent_manager.v1.FinalOutputCandidate
+	(*FinalOutputSelection)(nil),           // 7: agent_manager.v1.FinalOutputSelection
+	(*StructuredDiagnostic)(nil),           // 8: agent_manager.v1.StructuredDiagnostic
+	(*StructuredExtractionProvenance)(nil), // 9: agent_manager.v1.StructuredExtractionProvenance
+	(*StructuredResult)(nil),               // 10: agent_manager.v1.StructuredResult
+	(*RunResult)(nil),                      // 11: agent_manager.v1.RunResult
+	(*ReceiptObservations)(nil),            // 12: agent_manager.v1.ReceiptObservations
+	(*ObservedReceipt)(nil),                // 13: agent_manager.v1.ObservedReceipt
+	(*AwaitHandle)(nil),                    // 14: agent_manager.v1.AwaitHandle
+	(*RunActions)(nil),                     // 15: agent_manager.v1.RunActions
+	(*RunSummary)(nil),                     // 16: agent_manager.v1.RunSummary
+	(*RunCheckpoint)(nil),                  // 17: agent_manager.v1.RunCheckpoint
+	(*RunProgress)(nil),                    // 18: agent_manager.v1.RunProgress
+	(*IdempotencyRecord)(nil),              // 19: agent_manager.v1.IdempotencyRecord
+	(*RunnerStatus)(nil),                   // 20: agent_manager.v1.RunnerStatus
+	(*RunnerCapabilities)(nil),             // 21: agent_manager.v1.RunnerCapabilities
+	(*SpawnCapability)(nil),                // 22: agent_manager.v1.SpawnCapability
+	(*ProbeResult)(nil),                    // 23: agent_manager.v1.ProbeResult
+	(*StopAllResult)(nil),                  // 24: agent_manager.v1.StopAllResult
+	(*StopFailure)(nil),                    // 25: agent_manager.v1.StopFailure
+	(*ApproveResult)(nil),                  // 26: agent_manager.v1.ApproveResult
+	(*RunDiff)(nil),                        // 27: agent_manager.v1.RunDiff
+	(*FileDiff)(nil),                       // 28: agent_manager.v1.FileDiff
+	(*Attachment)(nil),                     // 29: agent_manager.v1.Attachment
+	(*ContinueRunRequest)(nil),             // 30: agent_manager.v1.ContinueRunRequest
+	(*ContinueRunResponse)(nil),            // 31: agent_manager.v1.ContinueRunResponse
+	(*DeleteRunMessageRequest)(nil),        // 32: agent_manager.v1.DeleteRunMessageRequest
+	(*DeleteRunMessageResponse)(nil),       // 33: agent_manager.v1.DeleteRunMessageResponse
+	(*ParkRunRequest)(nil),                 // 34: agent_manager.v1.ParkRunRequest
+	(*ParkRunResponse)(nil),                // 35: agent_manager.v1.ParkRunResponse
+	(*GetAwaitResultResponse)(nil),         // 36: agent_manager.v1.GetAwaitResultResponse
+	(*WakeRunRequest)(nil),                 // 37: agent_manager.v1.WakeRunRequest
+	(*WakeParkedRunsRequest)(nil),          // 38: agent_manager.v1.WakeParkedRunsRequest
+	(*WakeParkedRunsResponse)(nil),         // 39: agent_manager.v1.WakeParkedRunsResponse
+	(*WakeRunResponse)(nil),                // 40: agent_manager.v1.WakeRunResponse
+	nil,                                    // 41: agent_manager.v1.RunCheckpoint.MetadataEntry
+	nil,                                    // 42: agent_manager.v1.RunnerCapabilities.ToolRestrictionMappingsEntry
+	nil,                                    // 43: agent_manager.v1.RunnerCapabilities.EffortMappingsEntry
+	nil,                                    // 44: agent_manager.v1.ProbeResult.DetailsEntry
+	(RunMode)(0),                           // 45: agent_manager.v1.RunMode
+	(RunStatus)(0),                         // 46: agent_manager.v1.RunStatus
+	(*timestamppb.Timestamp)(nil),          // 47: google.protobuf.Timestamp
+	(RunPhase)(0),                          // 48: agent_manager.v1.RunPhase
+	(ApprovalState)(0),                     // 49: agent_manager.v1.ApprovalState
+	(*RunConfig)(nil),                      // 50: agent_manager.v1.RunConfig
+	(RunFinalizationStatus)(0),             // 51: agent_manager.v1.RunFinalizationStatus
+	(ExecutionMode)(0),                     // 52: agent_manager.v1.ExecutionMode
+	(*domain.WorkReference)(nil),           // 53: vrooli.vrooli_events.v1.domain.WorkReference
+	(*ExecutionPolicySnapshot)(nil),        // 54: agent_manager.v1.ExecutionPolicySnapshot
+	(ResultSpecKind)(0),                    // 55: agent_manager.v1.ResultSpecKind
+	(*structpb.Struct)(nil),                // 56: google.protobuf.Struct
+	(*durationpb.Duration)(nil),            // 57: google.protobuf.Duration
+	(IdempotencyStatus)(0),                 // 58: agent_manager.v1.IdempotencyStatus
+	(RunnerType)(0),                        // 59: agent_manager.v1.RunnerType
 }
 var file_agent_manager_v1_domain_run_proto_depIdxs = []int32{
-	43, // 0: agent_manager.v1.Run.run_mode:type_name -> agent_manager.v1.RunMode
-	44, // 1: agent_manager.v1.Run.status:type_name -> agent_manager.v1.RunStatus
-	45, // 2: agent_manager.v1.Run.started_at:type_name -> google.protobuf.Timestamp
-	45, // 3: agent_manager.v1.Run.ended_at:type_name -> google.protobuf.Timestamp
-	46, // 4: agent_manager.v1.Run.phase:type_name -> agent_manager.v1.RunPhase
-	45, // 5: agent_manager.v1.Run.last_heartbeat:type_name -> google.protobuf.Timestamp
-	14, // 6: agent_manager.v1.Run.summary:type_name -> agent_manager.v1.RunSummary
-	47, // 7: agent_manager.v1.Run.approval_state:type_name -> agent_manager.v1.ApprovalState
-	45, // 8: agent_manager.v1.Run.approved_at:type_name -> google.protobuf.Timestamp
-	48, // 9: agent_manager.v1.Run.resolved_config:type_name -> agent_manager.v1.RunConfig
-	45, // 10: agent_manager.v1.Run.created_at:type_name -> google.protobuf.Timestamp
-	45, // 11: agent_manager.v1.Run.updated_at:type_name -> google.protobuf.Timestamp
-	13, // 12: agent_manager.v1.Run.actions:type_name -> agent_manager.v1.RunActions
-	49, // 13: agent_manager.v1.Run.finalization_status:type_name -> agent_manager.v1.RunFinalizationStatus
-	45, // 14: agent_manager.v1.Run.finalized_at:type_name -> google.protobuf.Timestamp
-	12, // 15: agent_manager.v1.Run.await_handle:type_name -> agent_manager.v1.AwaitHandle
-	50, // 16: agent_manager.v1.Run.execution_mode:type_name -> agent_manager.v1.ExecutionMode
-	9,  // 17: agent_manager.v1.Run.result:type_name -> agent_manager.v1.RunResult
-	45, // 18: agent_manager.v1.Run.imported_at:type_name -> google.protobuf.Timestamp
-	51, // 19: agent_manager.v1.Run.work_references:type_name -> vrooli.vrooli_events.v1.domain.WorkReference
-	45, // 20: agent_manager.v1.Run.observed_goal_at:type_name -> google.protobuf.Timestamp
-	45, // 21: agent_manager.v1.Run.provider_activity_at:type_name -> google.protobuf.Timestamp
-	0,  // 22: agent_manager.v1.FinalOutputSelection.status:type_name -> agent_manager.v1.FinalOutputSelectionStatus
-	52, // 23: agent_manager.v1.StructuredExtractionProvenance.policy_snapshot:type_name -> agent_manager.v1.ExecutionPolicySnapshot
-	1,  // 24: agent_manager.v1.StructuredResult.status:type_name -> agent_manager.v1.StructuredResultStatus
-	53, // 25: agent_manager.v1.StructuredResult.spec_kind:type_name -> agent_manager.v1.ResultSpecKind
-	7,  // 26: agent_manager.v1.StructuredResult.extractor:type_name -> agent_manager.v1.StructuredExtractionProvenance
-	6,  // 27: agent_manager.v1.StructuredResult.diagnostics:type_name -> agent_manager.v1.StructuredDiagnostic
-	5,  // 28: agent_manager.v1.RunResult.selection:type_name -> agent_manager.v1.FinalOutputSelection
-	4,  // 29: agent_manager.v1.RunResult.candidates:type_name -> agent_manager.v1.FinalOutputCandidate
-	8,  // 30: agent_manager.v1.RunResult.structured:type_name -> agent_manager.v1.StructuredResult
-	10, // 31: agent_manager.v1.RunResult.observations:type_name -> agent_manager.v1.ReceiptObservations
-	2,  // 32: agent_manager.v1.ReceiptObservations.state:type_name -> agent_manager.v1.ReceiptObservationState
-	11, // 33: agent_manager.v1.ReceiptObservations.receipts:type_name -> agent_manager.v1.ObservedReceipt
-	54, // 34: agent_manager.v1.ObservedReceipt.projection:type_name -> google.protobuf.Struct
-	45, // 35: agent_manager.v1.AwaitHandle.deadline:type_name -> google.protobuf.Timestamp
-	45, // 36: agent_manager.v1.AwaitHandle.registered_at:type_name -> google.protobuf.Timestamp
-	46, // 37: agent_manager.v1.RunCheckpoint.phase:type_name -> agent_manager.v1.RunPhase
-	45, // 38: agent_manager.v1.RunCheckpoint.last_heartbeat:type_name -> google.protobuf.Timestamp
-	45, // 39: agent_manager.v1.RunCheckpoint.saved_at:type_name -> google.protobuf.Timestamp
-	39, // 40: agent_manager.v1.RunCheckpoint.metadata:type_name -> agent_manager.v1.RunCheckpoint.MetadataEntry
-	46, // 41: agent_manager.v1.RunProgress.phase:type_name -> agent_manager.v1.RunPhase
-	55, // 42: agent_manager.v1.RunProgress.elapsed_time:type_name -> google.protobuf.Duration
-	55, // 43: agent_manager.v1.RunProgress.estimated_remaining:type_name -> google.protobuf.Duration
-	45, // 44: agent_manager.v1.RunProgress.last_update:type_name -> google.protobuf.Timestamp
-	56, // 45: agent_manager.v1.IdempotencyRecord.status:type_name -> agent_manager.v1.IdempotencyStatus
-	45, // 46: agent_manager.v1.IdempotencyRecord.created_at:type_name -> google.protobuf.Timestamp
-	45, // 47: agent_manager.v1.IdempotencyRecord.expires_at:type_name -> google.protobuf.Timestamp
-	57, // 48: agent_manager.v1.RunnerStatus.runner_type:type_name -> agent_manager.v1.RunnerType
-	19, // 49: agent_manager.v1.RunnerStatus.capabilities:type_name -> agent_manager.v1.RunnerCapabilities
-	40, // 50: agent_manager.v1.RunnerCapabilities.tool_restriction_mappings:type_name -> agent_manager.v1.RunnerCapabilities.ToolRestrictionMappingsEntry
-	41, // 51: agent_manager.v1.RunnerCapabilities.effort_mappings:type_name -> agent_manager.v1.RunnerCapabilities.EffortMappingsEntry
-	20, // 52: agent_manager.v1.RunnerCapabilities.spawn_capabilities:type_name -> agent_manager.v1.SpawnCapability
-	42, // 53: agent_manager.v1.ProbeResult.details:type_name -> agent_manager.v1.ProbeResult.DetailsEntry
-	23, // 54: agent_manager.v1.StopAllResult.failures:type_name -> agent_manager.v1.StopFailure
-	26, // 55: agent_manager.v1.RunDiff.files:type_name -> agent_manager.v1.FileDiff
-	45, // 56: agent_manager.v1.RunDiff.generated_at:type_name -> google.protobuf.Timestamp
-	3,  // 57: agent_manager.v1.ContinueRunResponse.run:type_name -> agent_manager.v1.Run
-	3,  // 58: agent_manager.v1.ParkRunResponse.run:type_name -> agent_manager.v1.Run
-	3,  // 59: agent_manager.v1.WakeRunResponse.run:type_name -> agent_manager.v1.Run
-	60, // [60:60] is the sub-list for method output_type
-	60, // [60:60] is the sub-list for method input_type
-	60, // [60:60] is the sub-list for extension type_name
-	60, // [60:60] is the sub-list for extension extendee
-	0,  // [0:60] is the sub-list for field type_name
+	45, // 0: agent_manager.v1.Run.run_mode:type_name -> agent_manager.v1.RunMode
+	46, // 1: agent_manager.v1.Run.status:type_name -> agent_manager.v1.RunStatus
+	47, // 2: agent_manager.v1.Run.started_at:type_name -> google.protobuf.Timestamp
+	47, // 3: agent_manager.v1.Run.ended_at:type_name -> google.protobuf.Timestamp
+	48, // 4: agent_manager.v1.Run.phase:type_name -> agent_manager.v1.RunPhase
+	47, // 5: agent_manager.v1.Run.last_heartbeat:type_name -> google.protobuf.Timestamp
+	16, // 6: agent_manager.v1.Run.summary:type_name -> agent_manager.v1.RunSummary
+	49, // 7: agent_manager.v1.Run.approval_state:type_name -> agent_manager.v1.ApprovalState
+	47, // 8: agent_manager.v1.Run.approved_at:type_name -> google.protobuf.Timestamp
+	50, // 9: agent_manager.v1.Run.resolved_config:type_name -> agent_manager.v1.RunConfig
+	47, // 10: agent_manager.v1.Run.created_at:type_name -> google.protobuf.Timestamp
+	47, // 11: agent_manager.v1.Run.updated_at:type_name -> google.protobuf.Timestamp
+	15, // 12: agent_manager.v1.Run.actions:type_name -> agent_manager.v1.RunActions
+	51, // 13: agent_manager.v1.Run.finalization_status:type_name -> agent_manager.v1.RunFinalizationStatus
+	47, // 14: agent_manager.v1.Run.finalized_at:type_name -> google.protobuf.Timestamp
+	14, // 15: agent_manager.v1.Run.await_handle:type_name -> agent_manager.v1.AwaitHandle
+	52, // 16: agent_manager.v1.Run.execution_mode:type_name -> agent_manager.v1.ExecutionMode
+	11, // 17: agent_manager.v1.Run.result:type_name -> agent_manager.v1.RunResult
+	47, // 18: agent_manager.v1.Run.imported_at:type_name -> google.protobuf.Timestamp
+	53, // 19: agent_manager.v1.Run.work_references:type_name -> vrooli.vrooli_events.v1.domain.WorkReference
+	47, // 20: agent_manager.v1.Run.observed_goal_at:type_name -> google.protobuf.Timestamp
+	47, // 21: agent_manager.v1.Run.provider_activity_at:type_name -> google.protobuf.Timestamp
+	4,  // 22: agent_manager.v1.Run.admission_contracts:type_name -> agent_manager.v1.AdmissionContractSnapshot
+	5,  // 23: agent_manager.v1.Run.admission_contract_binding:type_name -> agent_manager.v1.AdmissionContractBinding
+	0,  // 24: agent_manager.v1.FinalOutputSelection.status:type_name -> agent_manager.v1.FinalOutputSelectionStatus
+	54, // 25: agent_manager.v1.StructuredExtractionProvenance.policy_snapshot:type_name -> agent_manager.v1.ExecutionPolicySnapshot
+	1,  // 26: agent_manager.v1.StructuredResult.status:type_name -> agent_manager.v1.StructuredResultStatus
+	55, // 27: agent_manager.v1.StructuredResult.spec_kind:type_name -> agent_manager.v1.ResultSpecKind
+	9,  // 28: agent_manager.v1.StructuredResult.extractor:type_name -> agent_manager.v1.StructuredExtractionProvenance
+	8,  // 29: agent_manager.v1.StructuredResult.diagnostics:type_name -> agent_manager.v1.StructuredDiagnostic
+	7,  // 30: agent_manager.v1.RunResult.selection:type_name -> agent_manager.v1.FinalOutputSelection
+	6,  // 31: agent_manager.v1.RunResult.candidates:type_name -> agent_manager.v1.FinalOutputCandidate
+	10, // 32: agent_manager.v1.RunResult.structured:type_name -> agent_manager.v1.StructuredResult
+	12, // 33: agent_manager.v1.RunResult.observations:type_name -> agent_manager.v1.ReceiptObservations
+	2,  // 34: agent_manager.v1.ReceiptObservations.state:type_name -> agent_manager.v1.ReceiptObservationState
+	13, // 35: agent_manager.v1.ReceiptObservations.receipts:type_name -> agent_manager.v1.ObservedReceipt
+	56, // 36: agent_manager.v1.ObservedReceipt.projection:type_name -> google.protobuf.Struct
+	47, // 37: agent_manager.v1.AwaitHandle.deadline:type_name -> google.protobuf.Timestamp
+	47, // 38: agent_manager.v1.AwaitHandle.registered_at:type_name -> google.protobuf.Timestamp
+	48, // 39: agent_manager.v1.RunCheckpoint.phase:type_name -> agent_manager.v1.RunPhase
+	47, // 40: agent_manager.v1.RunCheckpoint.last_heartbeat:type_name -> google.protobuf.Timestamp
+	47, // 41: agent_manager.v1.RunCheckpoint.saved_at:type_name -> google.protobuf.Timestamp
+	41, // 42: agent_manager.v1.RunCheckpoint.metadata:type_name -> agent_manager.v1.RunCheckpoint.MetadataEntry
+	48, // 43: agent_manager.v1.RunProgress.phase:type_name -> agent_manager.v1.RunPhase
+	57, // 44: agent_manager.v1.RunProgress.elapsed_time:type_name -> google.protobuf.Duration
+	57, // 45: agent_manager.v1.RunProgress.estimated_remaining:type_name -> google.protobuf.Duration
+	47, // 46: agent_manager.v1.RunProgress.last_update:type_name -> google.protobuf.Timestamp
+	58, // 47: agent_manager.v1.IdempotencyRecord.status:type_name -> agent_manager.v1.IdempotencyStatus
+	47, // 48: agent_manager.v1.IdempotencyRecord.created_at:type_name -> google.protobuf.Timestamp
+	47, // 49: agent_manager.v1.IdempotencyRecord.expires_at:type_name -> google.protobuf.Timestamp
+	59, // 50: agent_manager.v1.RunnerStatus.runner_type:type_name -> agent_manager.v1.RunnerType
+	21, // 51: agent_manager.v1.RunnerStatus.capabilities:type_name -> agent_manager.v1.RunnerCapabilities
+	42, // 52: agent_manager.v1.RunnerCapabilities.tool_restriction_mappings:type_name -> agent_manager.v1.RunnerCapabilities.ToolRestrictionMappingsEntry
+	43, // 53: agent_manager.v1.RunnerCapabilities.effort_mappings:type_name -> agent_manager.v1.RunnerCapabilities.EffortMappingsEntry
+	22, // 54: agent_manager.v1.RunnerCapabilities.spawn_capabilities:type_name -> agent_manager.v1.SpawnCapability
+	44, // 55: agent_manager.v1.ProbeResult.details:type_name -> agent_manager.v1.ProbeResult.DetailsEntry
+	25, // 56: agent_manager.v1.StopAllResult.failures:type_name -> agent_manager.v1.StopFailure
+	28, // 57: agent_manager.v1.RunDiff.files:type_name -> agent_manager.v1.FileDiff
+	47, // 58: agent_manager.v1.RunDiff.generated_at:type_name -> google.protobuf.Timestamp
+	3,  // 59: agent_manager.v1.ContinueRunResponse.run:type_name -> agent_manager.v1.Run
+	3,  // 60: agent_manager.v1.ParkRunResponse.run:type_name -> agent_manager.v1.Run
+	3,  // 61: agent_manager.v1.WakeRunResponse.run:type_name -> agent_manager.v1.Run
+	62, // [62:62] is the sub-list for method output_type
+	62, // [62:62] is the sub-list for method input_type
+	62, // [62:62] is the sub-list for extension type_name
+	62, // [62:62] is the sub-list for extension extendee
+	0,  // [0:62] is the sub-list for field type_name
 }
 
 func init() { file_agent_manager_v1_domain_run_proto_init() }
@@ -4611,17 +4769,17 @@ func file_agent_manager_v1_domain_run_proto_init() {
 	file_agent_manager_v1_domain_profile_proto_init()
 	file_agent_manager_v1_domain_types_proto_init()
 	file_agent_manager_v1_domain_run_proto_msgTypes[0].OneofWrappers = []any{}
-	file_agent_manager_v1_domain_run_proto_msgTypes[9].OneofWrappers = []any{}
-	file_agent_manager_v1_domain_run_proto_msgTypes[12].OneofWrappers = []any{}
-	file_agent_manager_v1_domain_run_proto_msgTypes[13].OneofWrappers = []any{}
+	file_agent_manager_v1_domain_run_proto_msgTypes[11].OneofWrappers = []any{}
 	file_agent_manager_v1_domain_run_proto_msgTypes[14].OneofWrappers = []any{}
+	file_agent_manager_v1_domain_run_proto_msgTypes[15].OneofWrappers = []any{}
+	file_agent_manager_v1_domain_run_proto_msgTypes[16].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agent_manager_v1_domain_run_proto_rawDesc), len(file_agent_manager_v1_domain_run_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   40,
+			NumMessages:   42,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

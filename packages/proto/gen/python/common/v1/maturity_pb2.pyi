@@ -70,20 +70,42 @@ class LocalMaturityLevel(_message.Message):
     def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., description: _Optional[str] = ..., entry_criteria: _Optional[_Iterable[str]] = ..., exit_criteria: _Optional[_Iterable[str]] = ..., status_label: _Optional[str] = ..., capability_summary: _Optional[str] = ..., next_unlock: _Optional[str] = ...) -> None: ...
 
 class FindingMaturity(_message.Message):
-    __slots__ = ("local_level", "global_impact", "dimension", "recommended_skill_ids", "clean_requirement", "capability_id")
+    __slots__ = ("local_level", "global_impact", "dimension", "recommended_skill_ids", "clean_requirement", "capability_id", "triage_binding")
     LOCAL_LEVEL_FIELD_NUMBER: _ClassVar[int]
     GLOBAL_IMPACT_FIELD_NUMBER: _ClassVar[int]
     DIMENSION_FIELD_NUMBER: _ClassVar[int]
     RECOMMENDED_SKILL_IDS_FIELD_NUMBER: _ClassVar[int]
     CLEAN_REQUIREMENT_FIELD_NUMBER: _ClassVar[int]
     CAPABILITY_ID_FIELD_NUMBER: _ClassVar[int]
+    TRIAGE_BINDING_FIELD_NUMBER: _ClassVar[int]
     local_level: str
     global_impact: GlobalImpact
     dimension: str
     recommended_skill_ids: _containers.RepeatedScalarFieldContainer[str]
     clean_requirement: CleanRequirement
     capability_id: str
-    def __init__(self, local_level: _Optional[str] = ..., global_impact: _Optional[_Union[GlobalImpact, str]] = ..., dimension: _Optional[str] = ..., recommended_skill_ids: _Optional[_Iterable[str]] = ..., clean_requirement: _Optional[_Union[CleanRequirement, str]] = ..., capability_id: _Optional[str] = ...) -> None: ...
+    triage_binding: FindingTriageBinding
+    def __init__(self, local_level: _Optional[str] = ..., global_impact: _Optional[_Union[GlobalImpact, str]] = ..., dimension: _Optional[str] = ..., recommended_skill_ids: _Optional[_Iterable[str]] = ..., clean_requirement: _Optional[_Union[CleanRequirement, str]] = ..., capability_id: _Optional[str] = ..., triage_binding: _Optional[_Union[FindingTriageBinding, _Mapping]] = ...) -> None: ...
+
+class FindingTriageBinding(_message.Message):
+    __slots__ = ("schema_version", "owner")
+    SCHEMA_VERSION_FIELD_NUMBER: _ClassVar[int]
+    OWNER_FIELD_NUMBER: _ClassVar[int]
+    schema_version: str
+    owner: FindingTriageOwner
+    def __init__(self, schema_version: _Optional[str] = ..., owner: _Optional[_Union[FindingTriageOwner, _Mapping]] = ...) -> None: ...
+
+class FindingTriageOwner(_message.Message):
+    __slots__ = ("skill_id", "member_ref", "profile_key", "role_ref")
+    SKILL_ID_FIELD_NUMBER: _ClassVar[int]
+    MEMBER_REF_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_KEY_FIELD_NUMBER: _ClassVar[int]
+    ROLE_REF_FIELD_NUMBER: _ClassVar[int]
+    skill_id: str
+    member_ref: str
+    profile_key: str
+    role_ref: str
+    def __init__(self, skill_id: _Optional[str] = ..., member_ref: _Optional[str] = ..., profile_key: _Optional[str] = ..., role_ref: _Optional[str] = ...) -> None: ...
 
 class AssessmentFinding(_message.Message):
     __slots__ = ("code", "severity", "title", "message", "location", "remediation", "maturity", "autofix_available", "fix_class", "subject", "evidence")

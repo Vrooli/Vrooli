@@ -226,23 +226,35 @@ type Swap struct {
 
 type GPU struct {
 	// MetalSupported is true only when native display metadata explicitly reports support.
-	MetalSupported           bool     `json:"metal_supported,omitempty"`
-	Index                    int      `json:"index"`
-	UUID                     string   `json:"uuid,omitempty"`
-	Name                     string   `json:"name"`
-	DriverVersion            string   `json:"driver_version,omitempty"`
-	CUDAComputeCapability    string   `json:"cuda_compute_capability,omitempty"`
-	VRAMBytes                uint64   `json:"vram_bytes"`
-	VRAMUsedBytes            uint64   `json:"vram_used_bytes,omitempty"`
-	UtilizationPercent       float64  `json:"utilization_percent,omitempty"`
-	MemoryUtilizationPercent float64  `json:"memory_utilization_percent,omitempty"`
-	TemperatureC             *float64 `json:"temperature_c,omitempty"`
-	FanSpeedPercent          *float64 `json:"fan_speed_percent,omitempty"`
-	PowerDrawW               *float64 `json:"power_draw_w,omitempty"`
-	PowerLimitW              *float64 `json:"power_limit_w,omitempty"`
-	SMClockMHz               *float64 `json:"sm_clock_mhz,omitempty"`
-	MemoryClockMHz           *float64 `json:"memory_clock_mhz,omitempty"`
-	Source                   string   `json:"source"`
+	MetalSupported           bool    `json:"metal_supported,omitempty"`
+	Index                    int     `json:"index"`
+	UUID                     string  `json:"uuid,omitempty"`
+	Name                     string  `json:"name"`
+	DriverVersion            string  `json:"driver_version,omitempty"`
+	CUDAComputeCapability    string  `json:"cuda_compute_capability,omitempty"`
+	VRAMBytes                uint64  `json:"vram_bytes"`
+	VRAMUsedBytes            uint64  `json:"vram_used_bytes,omitempty"`
+	UtilizationPercent       float64 `json:"utilization_percent,omitempty"`
+	MemoryUtilizationPercent float64 `json:"memory_utilization_percent,omitempty"`
+	// Signal states separate a valid measured zero from an unavailable or
+	// malformed vendor-tool field. Empty means a source that does not expose it.
+	UtilizationStatus       string   `json:"utilization_status,omitempty"`
+	MemoryUtilizationStatus string   `json:"memory_utilization_status,omitempty"`
+	VRAMTotalStatus         string   `json:"vram_total_status,omitempty"`
+	VRAMUsedStatus          string   `json:"vram_used_status,omitempty"`
+	TemperatureStatus       string   `json:"temperature_status,omitempty"`
+	FanSpeedStatus          string   `json:"fan_speed_status,omitempty"`
+	PowerDrawStatus         string   `json:"power_draw_status,omitempty"`
+	PowerLimitStatus        string   `json:"power_limit_status,omitempty"`
+	SMClockStatus           string   `json:"sm_clock_status,omitempty"`
+	MemoryClockStatus       string   `json:"memory_clock_status,omitempty"`
+	TemperatureC            *float64 `json:"temperature_c,omitempty"`
+	FanSpeedPercent         *float64 `json:"fan_speed_percent,omitempty"`
+	PowerDrawW              *float64 `json:"power_draw_w,omitempty"`
+	PowerLimitW             *float64 `json:"power_limit_w,omitempty"`
+	SMClockMHz              *float64 `json:"sm_clock_mhz,omitempty"`
+	MemoryClockMHz          *float64 `json:"memory_clock_mhz,omitempty"`
+	Source                  string   `json:"source"`
 	// DeviceID binds this vendor-tool telemetry record to the device-tree
 	// identity of the hardware it describes. Empty means the vendor tool
 	// reported a GPU the device tree did not enumerate, which the collector
@@ -256,11 +268,17 @@ func (g GPU) DedicatedVRAMBytes() uint64 {
 	if g.Source == SourceDarwinUnifiedMemory {
 		return 0
 	}
+	if g.Source == SourceNvidiaSMI && g.VRAMTotalStatus != "measured" {
+		return 0
+	}
 	return g.VRAMBytes
 }
 
 func (g GPU) DedicatedVRAMUsedBytes() uint64 {
 	if g.Source == SourceDarwinUnifiedMemory {
+		return 0
+	}
+	if g.Source == SourceNvidiaSMI && g.VRAMUsedStatus != "measured" {
 		return 0
 	}
 	return g.VRAMUsedBytes

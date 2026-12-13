@@ -14,11 +14,16 @@ test("CollectionList public aliases retain custom item inference", async () => {
     const fixturePath = join(fixtureRoot, "consumer.tsx");
     await writeFile(fixturePath, `
 import { CollectionList } from "@vrooli/react-component-library/CollectionList/1.3.11";
+import { CollectionList as CurrentList } from "@vrooli/react-component-library/CollectionList/1";
 const items = [{ key: "a", display: "Alpha" }];
 const list = <CollectionList items={items} label="Records" getKey={(item) => item.key} renderItem={(item) => item.display} />;
 // @ts-expect-error The inferred record has no missing field.
 const invalid = <CollectionList items={items} label="Records" getKey={(item) => item.missing} />;
-void [list, invalid];
+const selection = { mode: "multi" as const, selected: [], onChange: (keys: string[]) => {}, selectable: (row: typeof items[number]) => row.key ? false as const : "Unavailable" };
+const current = <CurrentList items={items} label="Records" getKey={row => row.key} renderItem={row => row.display} selection={selection} />;
+// @ts-expect-error Selection must use the inferred row type.
+const badSelection = <CurrentList items={items} label="Records" selection={{ ...selection, selectable: (row: { other: string }) => row.other }} />;
+void [list, invalid, current, badSelection];
 `);
     const program = ts.createProgram([fixturePath], {
       target: ts.ScriptTarget.ES2022,

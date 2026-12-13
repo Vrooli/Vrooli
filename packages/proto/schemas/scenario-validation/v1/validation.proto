@@ -179,6 +179,22 @@ message ValidateScenarioRequest {
   // Test Genie phase selected by the descriptor. Providers that serve several
   // phases use this to select the corresponding assessment and execution.
   string phase = 6;
+  // Repository root used to resolve repository-relative external inputs.
+  // Providers must keep resolution inside this root and include the resulting
+  // file inputs in their own evidence identity.
+  string repository_root = 7;
+  repeated ExternalInputRoot external_inputs = 8;
+}
+
+// ExternalInputRoot declares repository-local files outside the scenario path
+// that affect a validation result. The receiving provider resolves and hashes
+// these inputs; callers do not supply a digest that could hide missing inputs.
+message ExternalInputRoot {
+  string name = 1;
+  string path = 2;
+  repeated string inputs = 3;
+  // Exact files discovered from a provider's build graph, rooted at path.
+  repeated string files = 4;
 }
 
 message ValidateTargetRequest {

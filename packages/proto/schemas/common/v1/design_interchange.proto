@@ -1,0 +1,258 @@
+syntax = "proto3";
+
+package common.v1;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1;commonv1";
+
+// =============================================================================
+// DESIGN INTERCHANGE
+// =============================================================================
+//
+// @stability experimental
+//
+// An interchange envelope for design tools that need to exchange work without
+// replacing their owner-native document models. The native payload remains the
+// authoritative editable document. The semantic region is an optional,
+// deliberately small common projection; adapters report every conversion gap.
+//
+// USAGE CONTEXTS:
+//   - Portable design packages that retain their native payload and provenance.
+//   - Owner adapters that expose a bounded cross-tool semantic projection.
+//   - Conversion receipts that make loss, preservation, and refusal explicit.
+//
+// =============================================================================
+
+// DesignInterchangePacket is the versioned metadata envelope for one portable
+// design package. Relative paths resolve only inside the package; consumers
+// must verify the referenced bytes against their SHA-256 digests.
+message DesignInterchangePacket {
+  // Stable package schema identifier, currently "experience-design.interchange/v1".
+  string schema = 1;
+  // Stable identity for this packet, distinct from native document identity.
+  string packet_id = 2;
+  DesignOwnerIdentity source = 3;
+  DesignTargetIdentity target = 4;
+  DesignPayloadRef native_payload = 5;
+  // Optional common projection. Absence means no semantic conversion is
+  // claimed; it does not make the native payload unusable by its owner.
+  repeated DesignRegion regions = 6;
+  repeated DesignVariant variants = 7;
+  repeated DesignArtifact artifacts = 8;
+  repeated DesignMaterial materials = 9;
+  DesignLineage lineage = 10;
+  DesignAdapterReceipt receipt = 11;
+  DesignObservation observation = 12;
+  DesignTokenSet token_set = 13;
+}
+
+// DesignOwnerIdentity identifies a native document revision and its owner.
+message DesignOwnerIdentity {
+  // Stable owner identifier, for example react-component-library.
+  string owner = 1;
+  // Stable native document identifier.
+  string document_id = 2;
+  // Owner revision, generation, or immutable revision identifier.
+  string revision = 3;
+  // SHA-256 of the exact native payload bytes referenced by the packet.
+  string content_sha256 = 4;
+  // Optional source route or URI. It is provenance only and must not be fetched
+  // implicitly by a package reader.
+  string source_uri = 5;
+}
+
+// DesignTargetIdentity pins the receiving owner and expected base when a
+// packet represents an update. New imports may omit the base revision/hash.
+message DesignTargetIdentity {
+  string owner = 1;
+  string document_id = 2;
+  string revision = 3;
+  string content_sha256 = 4;
+  string region_id = 5;
+}
+
+// DesignPayloadRef points to the owner-native editable document inside a
+// package. The format and schema are explicit; file extensions are not enough.
+message DesignPayloadRef {
+  string path = 1;
+  string media_type = 2;
+  string format = 3;
+  string schema = 4;
+  string content_sha256 = 5;
+  int64 size_bytes = 6;
+}
+
+// DesignRegion is an optional semantic projection of an owner-defined region.
+// It is not a replacement for a native page, shot, or presentation document.
+message DesignRegion {
+  string id = 1;
+  string selector_format = 2;
+  string selector = 3;
+  string base_sha256 = 4;
+  repeated DesignNode nodes = 5;
+}
+
+// DesignNode expresses only portable structure and presentation intent.
+// Behavior, layout algorithms, and unknown native fields stay in the native
+// payload and must be reported by the adapter when they cannot be mapped.
+message DesignNode {
+  string id = 1;
+  DesignNodeKind kind = 2;
+  string text = 3;
+  string asset_ref = 4;
+  string destination = 5;
+  // Semantic token name to token value/reference. Adapters should preserve
+  // names and report value normalization explicitly.
+  map<string, string> tokens = 6;
+  // Portable, non-behavioral scalar attributes such as accessible name or role.
+  map<string, string> attributes = 7;
+  repeated DesignNode children = 8;
+}
+
+enum DesignNodeKind {
+  DESIGN_NODE_KIND_UNSPECIFIED = 0;
+  DESIGN_NODE_KIND_CONTAINER = 1;
+  DESIGN_NODE_KIND_TEXT = 2;
+  DESIGN_NODE_KIND_IMAGE = 3;
+  DESIGN_NODE_KIND_LINK = 4;
+  DESIGN_NODE_KIND_BUTTON = 5;
+}
+
+// DesignVariant names an owner-native display, state, or locale. These axes
+// stay distinct so a viewport is never mistaken for an interaction state.
+message DesignVariant {
+  string kind = 1;
+  string id = 2;
+  string label = 3;
+  int32 viewport_width = 4;
+  int32 viewport_height = 5;
+}
+
+// DesignObservation pins the source UI condition used to make a reference or
+// capture. It is independent of the design's own display/state variants.
+message DesignObservation {
+  string route = 1;
+  string state_id = 2;
+  string data_ref = 3;
+  string capture_id = 4;
+  int32 viewport_width = 5;
+  int32 viewport_height = 6;
+  string device_kind = 7;
+  string backend = 8;
+  string chrome_status = 9;
+  string data_sha256 = 10;
+  string data_media_type = 11;
+  repeated string requested_capabilities = 12;
+  repeated string observed_capabilities = 13;
+  string id = 14;
+  string data_path = 15;
+  int64 data_size_bytes = 16;
+}
+
+// DesignTokenSet identifies the palette applied to this portable projection.
+// Token names are semantic keys; values remain attached so a consumer can
+// preserve or map them without confusing a token with an output color/size.
+message DesignTokenSet {
+  string owner = 1;
+  string id = 2;
+  string revision = 3;
+  string content_sha256 = 4;
+  repeated DesignToken tokens = 5;
+}
+
+message DesignToken {
+  string name = 1;
+  string value = 2;
+  string value_kind = 3;
+}
+
+// DesignArtifact points to hash-verified source, reference, or output evidence.
+message DesignArtifact {
+  string role = 1;
+  string path = 2;
+  string media_type = 3;
+  string content_sha256 = 4;
+  int64 size_bytes = 5;
+  DesignFidelity fidelity = 6;
+  string observation_id = 7;
+}
+
+enum DesignFidelity {
+  DESIGN_FIDELITY_UNSPECIFIED = 0;
+  DESIGN_FIDELITY_SKETCH = 1;
+  DESIGN_FIDELITY_ESTIMATE = 2;
+  DESIGN_FIDELITY_CAPTURED = 3;
+  DESIGN_FIDELITY_COMPOSITED = 4;
+  DESIGN_FIDELITY_RENDERED = 5;
+}
+
+// DesignMaterial records an asset's provenance and asserted permitted use.
+// Importing or verifying package bytes never upgrades a use status.
+message DesignMaterial {
+  string ref = 1;
+  string content_sha256 = 2;
+  string source_uri = 3;
+  string license_id = 4;
+  string attribution = 5;
+  DesignUseStatus use_status = 6;
+  string evidence_ref = 7;
+  string path = 8;
+  string media_type = 9;
+  // License URL preserved separately from a short license identifier.
+  string license_uri = 10;
+}
+
+enum DesignUseStatus {
+  DESIGN_USE_STATUS_UNSPECIFIED = 0;
+  DESIGN_USE_STATUS_UNKNOWN = 1;
+  DESIGN_USE_STATUS_REFERENCE_ONLY = 2;
+  DESIGN_USE_STATUS_LOCAL_RENDER = 3;
+  DESIGN_USE_STATUS_SHIPPING_AUTHORIZED = 4;
+  // Owner asserted that material may be used by a scenario at runtime. This
+  // does not grant general redistribution or publication rights.
+  DESIGN_USE_STATUS_SCENARIO_RUNTIME = 5;
+}
+
+// DesignLineage pins source and target bases used for an update or replay.
+message DesignLineage {
+  string parent_packet_id = 1;
+  string source_base_sha256 = 2;
+  string target_base_revision = 3;
+  string target_base_sha256 = 4;
+}
+
+// DesignAdapterReceipt reports what an owner adapter did with the packet.
+message DesignAdapterReceipt {
+  string adapter = 1;
+  string adapter_version = 2;
+  string source_sha256 = 3;
+  string target_revision = 4;
+  string target_sha256 = 5;
+  DesignApplyResult result = 6;
+  repeated DesignDisposition dispositions = 7;
+  repeated string conflicts = 8;
+}
+
+enum DesignApplyResult {
+  DESIGN_APPLY_RESULT_UNSPECIFIED = 0;
+  DESIGN_APPLY_RESULT_APPLIED = 1;
+  DESIGN_APPLY_RESULT_CONFLICT = 2;
+  DESIGN_APPLY_RESULT_UNSUPPORTED = 3;
+  DESIGN_APPLY_RESULT_REFUSED = 4;
+}
+
+// DesignDisposition identifies one mapped, preserved, normalized, or
+// unsupported source field. Paths are relative to the native payload schema.
+message DesignDisposition {
+  string source_path = 1;
+  string target_path = 2;
+  DesignDispositionStatus status = 3;
+  string reason = 4;
+}
+
+enum DesignDispositionStatus {
+  DESIGN_DISPOSITION_STATUS_UNSPECIFIED = 0;
+  DESIGN_DISPOSITION_STATUS_MAPPED = 1;
+  DESIGN_DISPOSITION_STATUS_NORMALIZED = 2;
+  DESIGN_DISPOSITION_STATUS_PRESERVED = 3;
+  DESIGN_DISPOSITION_STATUS_UNSUPPORTED = 4;
+}

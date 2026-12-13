@@ -109,7 +109,7 @@ type StudioServiceClient interface {
 	// CreateRender, which means Asset Studio produced it. That left a producing
 	// scenario with two bad options: duplicate the disclosure and release rules
 	// in its own code, or ship a model-backed image with no disclosure at all.
-	// Backdrop Studio chose a third — refusing to release model-backed output
+	// Graphics Studio chose a third — refusing to release model-backed output
 	// rather than mislabel it — and that refusal is the behaviour this RPC
 	// exists to make unnecessary rather than to remove.
 	//
@@ -357,7 +357,7 @@ type StudioServiceHandler interface {
 	// CreateRender, which means Asset Studio produced it. That left a producing
 	// scenario with two bad options: duplicate the disclosure and release rules
 	// in its own code, or ship a model-backed image with no disclosure at all.
-	// Backdrop Studio chose a third — refusing to release model-backed output
+	// Graphics Studio chose a third — refusing to release model-backed output
 	// rather than mislabel it — and that refusal is the behaviour this RPC
 	// exists to make unnecessary rather than to remove.
 	//

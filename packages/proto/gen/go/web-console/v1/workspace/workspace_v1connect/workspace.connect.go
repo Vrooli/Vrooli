@@ -54,6 +54,9 @@ const (
 	// WorkspaceServiceDeleteGroupProcedure is the fully-qualified name of the WorkspaceService's
 	// DeleteGroup RPC.
 	WorkspaceServiceDeleteGroupProcedure = "/vrooli.web_console.v1.workspace.WorkspaceService/DeleteGroup"
+	// WorkspaceServiceRestoreGroupProcedure is the fully-qualified name of the WorkspaceService's
+	// RestoreGroup RPC.
+	WorkspaceServiceRestoreGroupProcedure = "/vrooli.web_console.v1.workspace.WorkspaceService/RestoreGroup"
 	// WorkspaceServiceListRolesProcedure is the fully-qualified name of the WorkspaceService's
 	// ListRoles RPC.
 	WorkspaceServiceListRolesProcedure = "/vrooli.web_console.v1.workspace.WorkspaceService/ListRoles"
@@ -78,6 +81,9 @@ type WorkspaceServiceClient interface {
 	CreateGroup(context.Context, *connect.Request[workspace.CreateGroupRequest]) (*connect.Response[workspace.CreateGroupResponse], error)
 	UpdateGroup(context.Context, *connect.Request[workspace.UpdateGroupRequest]) (*connect.Response[workspace.UpdateGroupResponse], error)
 	DeleteGroup(context.Context, *connect.Request[workspace.DeleteGroupRequest]) (*connect.Response[workspace.DeleteGroupResponse], error)
+	// Restores a closed group as one replay-safe aggregate operation. The
+	// operation_key and supplied group/role IDs are stable across retries.
+	RestoreGroup(context.Context, *connect.Request[workspace.RestoreGroupRequest]) (*connect.Response[workspace.RestoreGroupResponse], error)
 	// Roles are named positions inside a group. They are additive: a group
 	// with no roles behaves exactly as it did before roles existed.
 	ListRoles(context.Context, *connect.Request[workspace.ListRolesRequest]) (*connect.Response[workspace.ListRolesResponse], error)
@@ -140,6 +146,12 @@ func NewWorkspaceServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(workspaceServiceMethods.ByName("DeleteGroup")),
 			connect.WithClientOptions(opts...),
 		),
+		restoreGroup: connect.NewClient[workspace.RestoreGroupRequest, workspace.RestoreGroupResponse](
+			httpClient,
+			baseURL+WorkspaceServiceRestoreGroupProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("RestoreGroup")),
+			connect.WithClientOptions(opts...),
+		),
 		listRoles: connect.NewClient[workspace.ListRolesRequest, workspace.ListRolesResponse](
 			httpClient,
 			baseURL+WorkspaceServiceListRolesProcedure,
@@ -169,17 +181,18 @@ func NewWorkspaceServiceClient(httpClient connect.HTTPClient, baseURL string, op
 
 // workspaceServiceClient implements WorkspaceServiceClient.
 type workspaceServiceClient struct {
-	getLayout   *connect.Client[workspace.GetLayoutRequest, workspace.GetLayoutResponse]
-	saveLayout  *connect.Client[workspace.SaveLayoutRequest, workspace.SaveLayoutResponse]
-	updatePane  *connect.Client[workspace.UpdatePaneRequest, workspace.UpdatePaneResponse]
-	deletePane  *connect.Client[workspace.DeletePaneRequest, workspace.DeletePaneResponse]
-	createGroup *connect.Client[workspace.CreateGroupRequest, workspace.CreateGroupResponse]
-	updateGroup *connect.Client[workspace.UpdateGroupRequest, workspace.UpdateGroupResponse]
-	deleteGroup *connect.Client[workspace.DeleteGroupRequest, workspace.DeleteGroupResponse]
-	listRoles   *connect.Client[workspace.ListRolesRequest, workspace.ListRolesResponse]
-	createRole  *connect.Client[workspace.CreateRoleRequest, workspace.CreateRoleResponse]
-	updateRole  *connect.Client[workspace.UpdateRoleRequest, workspace.UpdateRoleResponse]
-	deleteRole  *connect.Client[workspace.DeleteRoleRequest, workspace.DeleteRoleResponse]
+	getLayout    *connect.Client[workspace.GetLayoutRequest, workspace.GetLayoutResponse]
+	saveLayout   *connect.Client[workspace.SaveLayoutRequest, workspace.SaveLayoutResponse]
+	updatePane   *connect.Client[workspace.UpdatePaneRequest, workspace.UpdatePaneResponse]
+	deletePane   *connect.Client[workspace.DeletePaneRequest, workspace.DeletePaneResponse]
+	createGroup  *connect.Client[workspace.CreateGroupRequest, workspace.CreateGroupResponse]
+	updateGroup  *connect.Client[workspace.UpdateGroupRequest, workspace.UpdateGroupResponse]
+	deleteGroup  *connect.Client[workspace.DeleteGroupRequest, workspace.DeleteGroupResponse]
+	restoreGroup *connect.Client[workspace.RestoreGroupRequest, workspace.RestoreGroupResponse]
+	listRoles    *connect.Client[workspace.ListRolesRequest, workspace.ListRolesResponse]
+	createRole   *connect.Client[workspace.CreateRoleRequest, workspace.CreateRoleResponse]
+	updateRole   *connect.Client[workspace.UpdateRoleRequest, workspace.UpdateRoleResponse]
+	deleteRole   *connect.Client[workspace.DeleteRoleRequest, workspace.DeleteRoleResponse]
 }
 
 // GetLayout calls vrooli.web_console.v1.workspace.WorkspaceService.GetLayout.
@@ -217,6 +230,11 @@ func (c *workspaceServiceClient) DeleteGroup(ctx context.Context, req *connect.R
 	return c.deleteGroup.CallUnary(ctx, req)
 }
 
+// RestoreGroup calls vrooli.web_console.v1.workspace.WorkspaceService.RestoreGroup.
+func (c *workspaceServiceClient) RestoreGroup(ctx context.Context, req *connect.Request[workspace.RestoreGroupRequest]) (*connect.Response[workspace.RestoreGroupResponse], error) {
+	return c.restoreGroup.CallUnary(ctx, req)
+}
+
 // ListRoles calls vrooli.web_console.v1.workspace.WorkspaceService.ListRoles.
 func (c *workspaceServiceClient) ListRoles(ctx context.Context, req *connect.Request[workspace.ListRolesRequest]) (*connect.Response[workspace.ListRolesResponse], error) {
 	return c.listRoles.CallUnary(ctx, req)
@@ -247,6 +265,9 @@ type WorkspaceServiceHandler interface {
 	CreateGroup(context.Context, *connect.Request[workspace.CreateGroupRequest]) (*connect.Response[workspace.CreateGroupResponse], error)
 	UpdateGroup(context.Context, *connect.Request[workspace.UpdateGroupRequest]) (*connect.Response[workspace.UpdateGroupResponse], error)
 	DeleteGroup(context.Context, *connect.Request[workspace.DeleteGroupRequest]) (*connect.Response[workspace.DeleteGroupResponse], error)
+	// Restores a closed group as one replay-safe aggregate operation. The
+	// operation_key and supplied group/role IDs are stable across retries.
+	RestoreGroup(context.Context, *connect.Request[workspace.RestoreGroupRequest]) (*connect.Response[workspace.RestoreGroupResponse], error)
 	// Roles are named positions inside a group. They are additive: a group
 	// with no roles behaves exactly as it did before roles existed.
 	ListRoles(context.Context, *connect.Request[workspace.ListRolesRequest]) (*connect.Response[workspace.ListRolesResponse], error)
@@ -304,6 +325,12 @@ func NewWorkspaceServiceHandler(svc WorkspaceServiceHandler, opts ...connect.Han
 		connect.WithSchema(workspaceServiceMethods.ByName("DeleteGroup")),
 		connect.WithHandlerOptions(opts...),
 	)
+	workspaceServiceRestoreGroupHandler := connect.NewUnaryHandler(
+		WorkspaceServiceRestoreGroupProcedure,
+		svc.RestoreGroup,
+		connect.WithSchema(workspaceServiceMethods.ByName("RestoreGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
 	workspaceServiceListRolesHandler := connect.NewUnaryHandler(
 		WorkspaceServiceListRolesProcedure,
 		svc.ListRoles,
@@ -344,6 +371,8 @@ func NewWorkspaceServiceHandler(svc WorkspaceServiceHandler, opts ...connect.Han
 			workspaceServiceUpdateGroupHandler.ServeHTTP(w, r)
 		case WorkspaceServiceDeleteGroupProcedure:
 			workspaceServiceDeleteGroupHandler.ServeHTTP(w, r)
+		case WorkspaceServiceRestoreGroupProcedure:
+			workspaceServiceRestoreGroupHandler.ServeHTTP(w, r)
 		case WorkspaceServiceListRolesProcedure:
 			workspaceServiceListRolesHandler.ServeHTTP(w, r)
 		case WorkspaceServiceCreateRoleProcedure:
@@ -387,6 +416,10 @@ func (UnimplementedWorkspaceServiceHandler) UpdateGroup(context.Context, *connec
 
 func (UnimplementedWorkspaceServiceHandler) DeleteGroup(context.Context, *connect.Request[workspace.DeleteGroupRequest]) (*connect.Response[workspace.DeleteGroupResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.web_console.v1.workspace.WorkspaceService.DeleteGroup is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) RestoreGroup(context.Context, *connect.Request[workspace.RestoreGroupRequest]) (*connect.Response[workspace.RestoreGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.web_console.v1.workspace.WorkspaceService.RestoreGroup is not implemented"))
 }
 
 func (UnimplementedWorkspaceServiceHandler) ListRoles(context.Context, *connect.Request[workspace.ListRolesRequest]) (*connect.Response[workspace.ListRolesResponse], error) {

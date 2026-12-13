@@ -49,19 +49,7 @@ func preparedBundleManifestSHA(bundleDir string) (string, error) {
 // points at. It is the recovery owner's read; the dispatcher only asks whether
 // there is one and where it is.
 func resumePreparedCandidate(home string) (string, bool, error) {
-	state, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyState)
-	if err != nil {
-		return "", false, err
-	}
-	progress, err := rebaselineprogress.Read(filepath.Join(state, "root-rebaseline", "progress.json"))
-	if err != nil || progress == nil || progress.Complete {
-		return "", false, err
-	}
-	candidate := filepath.Join(state, "root-rebaseline", "prepared-bundles", progress.Bundle, "vrooli")
-	if _, err := os.Stat(candidate); err != nil {
-		return "", false, fmt.Errorf("the prepared bundle for the interrupted transition is gone (%v); run `make rebaseline` to prepare a new one", err)
-	}
-	return candidate, true, nil
+	return rebaselineprogress.PendingCandidate(home)
 }
 
 // preparedRootRecovery is the prepared transition's companion publication. It

@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/vrooli/vrooli/internal/tuning"
 )
 
 func (o *Owner) inspectVolume(ctx context.Context, name string) (map[string]string, bool, error) {
@@ -297,7 +299,7 @@ func (o *Owner) Snapshot(ctx context.Context, siteID string) (receipt SnapshotRe
 	}
 	defer os.RemoveAll(stage)
 	dumpPath := filepath.Join(stage, "database.sql")
-	dump, err := os.OpenFile(dumpPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	dump, err := os.OpenFile(dumpPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, tuning.PermSecret)
 	if err != nil {
 		return SnapshotReceipt{}, err
 	}
@@ -323,7 +325,7 @@ func (o *Owner) Snapshot(ctx context.Context, siteID string) (receipt SnapshotRe
 		return SnapshotReceipt{}, fmt.Errorf("WordPress SQL dump exceeds %d-byte snapshot limit", SnapshotMaxBytes)
 	}
 	contentPath := filepath.Join(stage, "wp-content.tar")
-	content, err := os.OpenFile(contentPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	content, err := os.OpenFile(contentPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, tuning.PermSecret)
 	if err != nil {
 		return SnapshotReceipt{}, err
 	}
@@ -349,7 +351,7 @@ func (o *Owner) Snapshot(ctx context.Context, siteID string) (receipt SnapshotRe
 		return SnapshotReceipt{}, fmt.Errorf("WordPress content exceeds %d-byte snapshot limit", SnapshotMaxBytes)
 	}
 	archivePath := filepath.Join(stage, "snapshot.tar.gz")
-	archive, err := os.OpenFile(archivePath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	archive, err := os.OpenFile(archivePath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, tuning.PermSecret)
 	if err != nil {
 		return SnapshotReceipt{}, err
 	}

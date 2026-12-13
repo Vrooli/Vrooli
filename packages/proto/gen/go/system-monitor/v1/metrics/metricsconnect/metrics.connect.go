@@ -70,7 +70,7 @@ type MetricsServiceClient interface {
 	GetProcessMonitor(context.Context, *connect.Request[metrics.GetProcessMonitorRequest]) (*connect.Response[metrics.GetProcessMonitorResponse], error)
 	// GetProcessTimeline returns ranked process consumers over a window.
 	GetProcessTimeline(context.Context, *connect.Request[metrics.GetProcessTimelineRequest]) (*connect.Response[metrics.GetProcessTimelineResponse], error)
-	// GetInfrastructureMonitor returns infrastructure monitoring data.
+	// GetInfrastructureMonitor returns infrastructure metrics.
 	GetInfrastructureMonitor(context.Context, *connect.Request[metrics.GetInfrastructureMonitorRequest]) (*connect.Response[metrics.GetInfrastructureMonitorResponse], error)
 	// GetMetricsTimeline returns a windowed metrics timeline.
 	GetMetricsTimeline(context.Context, *connect.Request[metrics.GetMetricsTimelineRequest]) (*connect.Response[metrics.GetMetricsTimelineResponse], error)
@@ -206,7 +206,7 @@ type MetricsServiceHandler interface {
 	GetProcessMonitor(context.Context, *connect.Request[metrics.GetProcessMonitorRequest]) (*connect.Response[metrics.GetProcessMonitorResponse], error)
 	// GetProcessTimeline returns ranked process consumers over a window.
 	GetProcessTimeline(context.Context, *connect.Request[metrics.GetProcessTimelineRequest]) (*connect.Response[metrics.GetProcessTimelineResponse], error)
-	// GetInfrastructureMonitor returns infrastructure monitoring data.
+	// GetInfrastructureMonitor returns infrastructure metrics.
 	GetInfrastructureMonitor(context.Context, *connect.Request[metrics.GetInfrastructureMonitorRequest]) (*connect.Response[metrics.GetInfrastructureMonitorResponse], error)
 	// GetMetricsTimeline returns a windowed metrics timeline.
 	GetMetricsTimeline(context.Context, *connect.Request[metrics.GetMetricsTimelineRequest]) (*connect.Response[metrics.GetMetricsTimelineResponse], error)

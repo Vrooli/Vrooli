@@ -25,6 +25,597 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type PreviewDeploymentUpdateRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// @format uuid
+	DeploymentId string `protobuf:"bytes,1,opt,name=deployment_id,json=deploymentId,proto3" json:"deployment_id,omitempty"`
+	// Exact current target key (host:<host>, machine:<id>, or compute-manager:<id>).
+	TargetId    string `protobuf:"bytes,2,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	CandidateId string `protobuf:"bytes,3,opt,name=candidate_id,json=candidateId,proto3" json:"candidate_id,omitempty"`
+	// Proposed manifest; the owner validates and normalizes it without storing it.
+	ManifestJson             string `protobuf:"bytes,4,opt,name=manifest_json,json=manifestJson,proto3" json:"manifest_json,omitempty"`
+	CandidateBundleSha256    string `protobuf:"bytes,5,opt,name=candidate_bundle_sha256,json=candidateBundleSha256,proto3" json:"candidate_bundle_sha256,omitempty"`
+	CandidateBundleSizeBytes int64  `protobuf:"varint,6,opt,name=candidate_bundle_size_bytes,json=candidateBundleSizeBytes,proto3" json:"candidate_bundle_size_bytes,omitempty"`
+	// Optional local bundle path; when present the owner verifies bytes against
+	// candidate_bundle_sha256 and candidate_bundle_size_bytes before compilation.
+	CandidateBundlePath string `protobuf:"bytes,7,opt,name=candidate_bundle_path,json=candidateBundlePath,proto3" json:"candidate_bundle_path,omitempty"`
+	// Caller declaration only; this is not independently verified compatibility evidence.
+	DataCompatibility string `protobuf:"bytes,8,opt,name=data_compatibility,json=dataCompatibility,proto3" json:"data_compatibility,omitempty"`
+	// Immutable release reference. When set, the owner resolves and verifies its bundle internally.
+	CandidateReleaseDigest  string `protobuf:"bytes,9,opt,name=candidate_release_digest,json=candidateReleaseDigest,proto3" json:"candidate_release_digest,omitempty"`
+	CandidateSourceRevision string `protobuf:"bytes,10,opt,name=candidate_source_revision,json=candidateSourceRevision,proto3" json:"candidate_source_revision,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
+}
+
+func (x *PreviewDeploymentUpdateRequest) Reset() {
+	*x = PreviewDeploymentUpdateRequest{}
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewDeploymentUpdateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewDeploymentUpdateRequest) ProtoMessage() {}
+
+func (x *PreviewDeploymentUpdateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewDeploymentUpdateRequest.ProtoReflect.Descriptor instead.
+func (*PreviewDeploymentUpdateRequest) Descriptor() ([]byte, []int) {
+	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *PreviewDeploymentUpdateRequest) GetDeploymentId() string {
+	if x != nil {
+		return x.DeploymentId
+	}
+	return ""
+}
+
+func (x *PreviewDeploymentUpdateRequest) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+func (x *PreviewDeploymentUpdateRequest) GetCandidateId() string {
+	if x != nil {
+		return x.CandidateId
+	}
+	return ""
+}
+
+func (x *PreviewDeploymentUpdateRequest) GetManifestJson() string {
+	if x != nil {
+		return x.ManifestJson
+	}
+	return ""
+}
+
+func (x *PreviewDeploymentUpdateRequest) GetCandidateBundleSha256() string {
+	if x != nil {
+		return x.CandidateBundleSha256
+	}
+	return ""
+}
+
+func (x *PreviewDeploymentUpdateRequest) GetCandidateBundleSizeBytes() int64 {
+	if x != nil {
+		return x.CandidateBundleSizeBytes
+	}
+	return 0
+}
+
+func (x *PreviewDeploymentUpdateRequest) GetCandidateBundlePath() string {
+	if x != nil {
+		return x.CandidateBundlePath
+	}
+	return ""
+}
+
+func (x *PreviewDeploymentUpdateRequest) GetDataCompatibility() string {
+	if x != nil {
+		return x.DataCompatibility
+	}
+	return ""
+}
+
+func (x *PreviewDeploymentUpdateRequest) GetCandidateReleaseDigest() string {
+	if x != nil {
+		return x.CandidateReleaseDigest
+	}
+	return ""
+}
+
+func (x *PreviewDeploymentUpdateRequest) GetCandidateSourceRevision() string {
+	if x != nil {
+		return x.CandidateSourceRevision
+	}
+	return ""
+}
+
+type DeploymentUpdatePreview struct {
+	state                       protoimpl.MessageState `protogen:"open.v1"`
+	SchemaVersion               string                 `protobuf:"bytes,1,opt,name=schema_version,json=schemaVersion,proto3" json:"schema_version,omitempty"`
+	DeploymentId                string                 `protobuf:"bytes,2,opt,name=deployment_id,json=deploymentId,proto3" json:"deployment_id,omitempty"`
+	TargetId                    string                 `protobuf:"bytes,3,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	TargetFingerprint           string                 `protobuf:"bytes,4,opt,name=target_fingerprint,json=targetFingerprint,proto3" json:"target_fingerprint,omitempty"`
+	DeploymentFence             uint64                 `protobuf:"varint,5,opt,name=deployment_fence,json=deploymentFence,proto3" json:"deployment_fence,omitempty"`
+	CurrentBundleSha256         string                 `protobuf:"bytes,6,opt,name=current_bundle_sha256,json=currentBundleSha256,proto3" json:"current_bundle_sha256,omitempty"`
+	CurrentReleaseDigest        string                 `protobuf:"bytes,7,opt,name=current_release_digest,json=currentReleaseDigest,proto3" json:"current_release_digest,omitempty"`
+	CandidateId                 string                 `protobuf:"bytes,8,opt,name=candidate_id,json=candidateId,proto3" json:"candidate_id,omitempty"`
+	CandidateManifestDigest     string                 `protobuf:"bytes,9,opt,name=candidate_manifest_digest,json=candidateManifestDigest,proto3" json:"candidate_manifest_digest,omitempty"`
+	CandidateBundleSha256       string                 `protobuf:"bytes,10,opt,name=candidate_bundle_sha256,json=candidateBundleSha256,proto3" json:"candidate_bundle_sha256,omitempty"`
+	CandidateBundleSizeBytes    int64                  `protobuf:"varint,11,opt,name=candidate_bundle_size_bytes,json=candidateBundleSizeBytes,proto3" json:"candidate_bundle_size_bytes,omitempty"`
+	PlanDigest                  string                 `protobuf:"bytes,12,opt,name=plan_digest,json=planDigest,proto3" json:"plan_digest,omitempty"`
+	PreviewJson                 string                 `protobuf:"bytes,13,opt,name=preview_json,json=previewJson,proto3" json:"preview_json,omitempty"`
+	ChangeSummary               string                 `protobuf:"bytes,14,opt,name=change_summary,json=changeSummary,proto3" json:"change_summary,omitempty"`
+	DataEffects                 []string               `protobuf:"bytes,15,rep,name=data_effects,json=dataEffects,proto3" json:"data_effects,omitempty"`
+	DowntimeSummary             string                 `protobuf:"bytes,16,opt,name=downtime_summary,json=downtimeSummary,proto3" json:"downtime_summary,omitempty"`
+	RecoverySummary             string                 `protobuf:"bytes,17,opt,name=recovery_summary,json=recoverySummary,proto3" json:"recovery_summary,omitempty"`
+	DataCompatibility           string                 `protobuf:"bytes,18,opt,name=data_compatibility,json=dataCompatibility,proto3" json:"data_compatibility,omitempty"`
+	DataCompatibilityEvidence   string                 `protobuf:"bytes,19,opt,name=data_compatibility_evidence,json=dataCompatibilityEvidence,proto3" json:"data_compatibility_evidence,omitempty"`
+	CurrentDeploymentObservedAt string                 `protobuf:"bytes,20,opt,name=current_deployment_observed_at,json=currentDeploymentObservedAt,proto3" json:"current_deployment_observed_at,omitempty"`
+	CandidateReleaseDigest      string                 `protobuf:"bytes,21,opt,name=candidate_release_digest,json=candidateReleaseDigest,proto3" json:"candidate_release_digest,omitempty"`
+	CandidateSourceRevision     string                 `protobuf:"bytes,22,opt,name=candidate_source_revision,json=candidateSourceRevision,proto3" json:"candidate_source_revision,omitempty"`
+	CandidateSourceDirty        bool                   `protobuf:"varint,23,opt,name=candidate_source_dirty,json=candidateSourceDirty,proto3" json:"candidate_source_dirty,omitempty"`
+	CandidateReleaseTrustMode   string                 `protobuf:"bytes,24,opt,name=candidate_release_trust_mode,json=candidateReleaseTrustMode,proto3" json:"candidate_release_trust_mode,omitempty"`
+	CandidateReleaseSignerKeyId string                 `protobuf:"bytes,25,opt,name=candidate_release_signer_key_id,json=candidateReleaseSignerKeyId,proto3" json:"candidate_release_signer_key_id,omitempty"`
+	unknownFields               protoimpl.UnknownFields
+	sizeCache                   protoimpl.SizeCache
+}
+
+func (x *DeploymentUpdatePreview) Reset() {
+	*x = DeploymentUpdatePreview{}
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeploymentUpdatePreview) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeploymentUpdatePreview) ProtoMessage() {}
+
+func (x *DeploymentUpdatePreview) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeploymentUpdatePreview.ProtoReflect.Descriptor instead.
+func (*DeploymentUpdatePreview) Descriptor() ([]byte, []int) {
+	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *DeploymentUpdatePreview) GetSchemaVersion() string {
+	if x != nil {
+		return x.SchemaVersion
+	}
+	return ""
+}
+
+func (x *DeploymentUpdatePreview) GetDeploymentId() string {
+	if x != nil {
+		return x.DeploymentId
+	}
+	return ""
+}
+
+func (x *DeploymentUpdatePreview) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+func (x *DeploymentUpdatePreview) GetTargetFingerprint() string {
+	if x != nil {
+		return x.TargetFingerprint
+	}
+	return ""
+}
+
+func (x *DeploymentUpdatePreview) GetDeploymentFence() uint64 {
+	if x != nil {
+		return x.DeploymentFence
+	}
+	return 0
+}
+
+func (x *DeploymentUpdatePreview) GetCurrentBundleSha256() string {
+	if x != nil {
+		return x.CurrentBundleSha256
+	}
+	return ""
+}
+
+func (x *DeploymentUpdatePreview) GetCurrentReleaseDigest() string {
+	if x != nil {
+		return x.CurrentReleaseDigest
+	}
+	return ""
+}
+
+func (x *DeploymentUpdatePreview) GetCandidateId() string {
+	if x != nil {
+		return x.CandidateId
+	}
+	return ""
+}
+
+func (x *DeploymentUpdatePreview) GetCandidateManifestDigest() string {
+	if x != nil {
+		return x.CandidateManifestDigest
+	}
+	return ""
+}
+
+func (x *DeploymentUpdatePreview) GetCandidateBundleSha256() string {
+	if x != nil {
+		return x.CandidateBundleSha256
+	}
+	return ""
+}
+
+func (x *DeploymentUpdatePreview) GetCandidateBundleSizeBytes() int64 {
+	if x != nil {
+		return x.CandidateBundleSizeBytes
+	}
+	return 0
+}
+
+func (x *DeploymentUpdatePreview) GetPlanDigest() string {
+	if x != nil {
+		return x.PlanDigest
+	}
+	return ""
+}
+
+func (x *DeploymentUpdatePreview) GetPreviewJson() string {
+	if x != nil {
+		return x.PreviewJson
+	}
+	return ""
+}
+
+func (x *DeploymentUpdatePreview) GetChangeSummary() string {
+	if x != nil {
+		return x.ChangeSummary
+	}
+	return ""
+}
+
+func (x *DeploymentUpdatePreview) GetDataEffects() []string {
+	if x != nil {
+		return x.DataEffects
+	}
+	return nil
+}
+
+func (x *DeploymentUpdatePreview) GetDowntimeSummary() string {
+	if x != nil {
+		return x.DowntimeSummary
+	}
+	return ""
+}
+
+func (x *DeploymentUpdatePreview) GetRecoverySummary() string {
+	if x != nil {
+		return x.RecoverySummary
+	}
+	return ""
+}
+
+func (x *DeploymentUpdatePreview) GetDataCompatibility() string {
+	if x != nil {
+		return x.DataCompatibility
+	}
+	return ""
+}
+
+func (x *DeploymentUpdatePreview) GetDataCompatibilityEvidence() string {
+	if x != nil {
+		return x.DataCompatibilityEvidence
+	}
+	return ""
+}
+
+func (x *DeploymentUpdatePreview) GetCurrentDeploymentObservedAt() string {
+	if x != nil {
+		return x.CurrentDeploymentObservedAt
+	}
+	return ""
+}
+
+func (x *DeploymentUpdatePreview) GetCandidateReleaseDigest() string {
+	if x != nil {
+		return x.CandidateReleaseDigest
+	}
+	return ""
+}
+
+func (x *DeploymentUpdatePreview) GetCandidateSourceRevision() string {
+	if x != nil {
+		return x.CandidateSourceRevision
+	}
+	return ""
+}
+
+func (x *DeploymentUpdatePreview) GetCandidateSourceDirty() bool {
+	if x != nil {
+		return x.CandidateSourceDirty
+	}
+	return false
+}
+
+func (x *DeploymentUpdatePreview) GetCandidateReleaseTrustMode() string {
+	if x != nil {
+		return x.CandidateReleaseTrustMode
+	}
+	return ""
+}
+
+func (x *DeploymentUpdatePreview) GetCandidateReleaseSignerKeyId() string {
+	if x != nil {
+		return x.CandidateReleaseSignerKeyId
+	}
+	return ""
+}
+
+type ApplyDeploymentUpdateRequest struct {
+	state                        protoimpl.MessageState          `protogen:"open.v1"`
+	Candidate                    *PreviewDeploymentUpdateRequest `protobuf:"bytes,1,opt,name=candidate,proto3" json:"candidate,omitempty"`
+	ReviewedPlanDigest           string                          `protobuf:"bytes,2,opt,name=reviewed_plan_digest,json=reviewedPlanDigest,proto3" json:"reviewed_plan_digest,omitempty"`
+	RequestKey                   string                          `protobuf:"bytes,3,opt,name=request_key,json=requestKey,proto3" json:"request_key,omitempty"`
+	RunPreflight                 bool                            `protobuf:"varint,4,opt,name=run_preflight,json=runPreflight,proto3" json:"run_preflight,omitempty"`
+	ExpectedTargetFingerprint    string                          `protobuf:"bytes,5,opt,name=expected_target_fingerprint,json=expectedTargetFingerprint,proto3" json:"expected_target_fingerprint,omitempty"`
+	ExpectedDeploymentFence      uint64                          `protobuf:"varint,6,opt,name=expected_deployment_fence,json=expectedDeploymentFence,proto3" json:"expected_deployment_fence,omitempty"`
+	ExpectedCurrentBundleSha256  string                          `protobuf:"bytes,7,opt,name=expected_current_bundle_sha256,json=expectedCurrentBundleSha256,proto3" json:"expected_current_bundle_sha256,omitempty"`
+	ExpectedCurrentReleaseDigest string                          `protobuf:"bytes,8,opt,name=expected_current_release_digest,json=expectedCurrentReleaseDigest,proto3" json:"expected_current_release_digest,omitempty"`
+	unknownFields                protoimpl.UnknownFields
+	sizeCache                    protoimpl.SizeCache
+}
+
+func (x *ApplyDeploymentUpdateRequest) Reset() {
+	*x = ApplyDeploymentUpdateRequest{}
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApplyDeploymentUpdateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApplyDeploymentUpdateRequest) ProtoMessage() {}
+
+func (x *ApplyDeploymentUpdateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApplyDeploymentUpdateRequest.ProtoReflect.Descriptor instead.
+func (*ApplyDeploymentUpdateRequest) Descriptor() ([]byte, []int) {
+	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ApplyDeploymentUpdateRequest) GetCandidate() *PreviewDeploymentUpdateRequest {
+	if x != nil {
+		return x.Candidate
+	}
+	return nil
+}
+
+func (x *ApplyDeploymentUpdateRequest) GetReviewedPlanDigest() string {
+	if x != nil {
+		return x.ReviewedPlanDigest
+	}
+	return ""
+}
+
+func (x *ApplyDeploymentUpdateRequest) GetRequestKey() string {
+	if x != nil {
+		return x.RequestKey
+	}
+	return ""
+}
+
+func (x *ApplyDeploymentUpdateRequest) GetRunPreflight() bool {
+	if x != nil {
+		return x.RunPreflight
+	}
+	return false
+}
+
+func (x *ApplyDeploymentUpdateRequest) GetExpectedTargetFingerprint() string {
+	if x != nil {
+		return x.ExpectedTargetFingerprint
+	}
+	return ""
+}
+
+func (x *ApplyDeploymentUpdateRequest) GetExpectedDeploymentFence() uint64 {
+	if x != nil {
+		return x.ExpectedDeploymentFence
+	}
+	return 0
+}
+
+func (x *ApplyDeploymentUpdateRequest) GetExpectedCurrentBundleSha256() string {
+	if x != nil {
+		return x.ExpectedCurrentBundleSha256
+	}
+	return ""
+}
+
+func (x *ApplyDeploymentUpdateRequest) GetExpectedCurrentReleaseDigest() string {
+	if x != nil {
+		return x.ExpectedCurrentReleaseDigest
+	}
+	return ""
+}
+
+type DeploymentUpdateAdmission struct {
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	SchemaVersion          string                 `protobuf:"bytes,1,opt,name=schema_version,json=schemaVersion,proto3" json:"schema_version,omitempty"`
+	DeploymentId           string                 `protobuf:"bytes,2,opt,name=deployment_id,json=deploymentId,proto3" json:"deployment_id,omitempty"`
+	OperationId            string                 `protobuf:"bytes,3,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	CandidateId            string                 `protobuf:"bytes,4,opt,name=candidate_id,json=candidateId,proto3" json:"candidate_id,omitempty"`
+	TargetId               string                 `protobuf:"bytes,5,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	TargetFingerprint      string                 `protobuf:"bytes,6,opt,name=target_fingerprint,json=targetFingerprint,proto3" json:"target_fingerprint,omitempty"`
+	DeploymentFence        uint64                 `protobuf:"varint,7,opt,name=deployment_fence,json=deploymentFence,proto3" json:"deployment_fence,omitempty"`
+	PlanDigest             string                 `protobuf:"bytes,8,opt,name=plan_digest,json=planDigest,proto3" json:"plan_digest,omitempty"`
+	RequestKey             string                 `protobuf:"bytes,9,opt,name=request_key,json=requestKey,proto3" json:"request_key,omitempty"`
+	State                  string                 `protobuf:"bytes,10,opt,name=state,proto3" json:"state,omitempty"`
+	Replayed               bool                   `protobuf:"varint,11,opt,name=replayed,proto3" json:"replayed,omitempty"`
+	CandidateReleaseDigest string                 `protobuf:"bytes,12,opt,name=candidate_release_digest,json=candidateReleaseDigest,proto3" json:"candidate_release_digest,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *DeploymentUpdateAdmission) Reset() {
+	*x = DeploymentUpdateAdmission{}
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeploymentUpdateAdmission) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeploymentUpdateAdmission) ProtoMessage() {}
+
+func (x *DeploymentUpdateAdmission) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeploymentUpdateAdmission.ProtoReflect.Descriptor instead.
+func (*DeploymentUpdateAdmission) Descriptor() ([]byte, []int) {
+	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *DeploymentUpdateAdmission) GetSchemaVersion() string {
+	if x != nil {
+		return x.SchemaVersion
+	}
+	return ""
+}
+
+func (x *DeploymentUpdateAdmission) GetDeploymentId() string {
+	if x != nil {
+		return x.DeploymentId
+	}
+	return ""
+}
+
+func (x *DeploymentUpdateAdmission) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *DeploymentUpdateAdmission) GetCandidateId() string {
+	if x != nil {
+		return x.CandidateId
+	}
+	return ""
+}
+
+func (x *DeploymentUpdateAdmission) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+func (x *DeploymentUpdateAdmission) GetTargetFingerprint() string {
+	if x != nil {
+		return x.TargetFingerprint
+	}
+	return ""
+}
+
+func (x *DeploymentUpdateAdmission) GetDeploymentFence() uint64 {
+	if x != nil {
+		return x.DeploymentFence
+	}
+	return 0
+}
+
+func (x *DeploymentUpdateAdmission) GetPlanDigest() string {
+	if x != nil {
+		return x.PlanDigest
+	}
+	return ""
+}
+
+func (x *DeploymentUpdateAdmission) GetRequestKey() string {
+	if x != nil {
+		return x.RequestKey
+	}
+	return ""
+}
+
+func (x *DeploymentUpdateAdmission) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *DeploymentUpdateAdmission) GetReplayed() bool {
+	if x != nil {
+		return x.Replayed
+	}
+	return false
+}
+
+func (x *DeploymentUpdateAdmission) GetCandidateReleaseDigest() string {
+	if x != nil {
+		return x.CandidateReleaseDigest
+	}
+	return ""
+}
+
 type PreviewDeploymentRecoveryRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// @format uuid
@@ -46,7 +637,7 @@ type PreviewDeploymentRecoveryRequest struct {
 
 func (x *PreviewDeploymentRecoveryRequest) Reset() {
 	*x = PreviewDeploymentRecoveryRequest{}
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[0]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -58,7 +649,7 @@ func (x *PreviewDeploymentRecoveryRequest) String() string {
 func (*PreviewDeploymentRecoveryRequest) ProtoMessage() {}
 
 func (x *PreviewDeploymentRecoveryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[0]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -71,7 +662,7 @@ func (x *PreviewDeploymentRecoveryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewDeploymentRecoveryRequest.ProtoReflect.Descriptor instead.
 func (*PreviewDeploymentRecoveryRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{0}
+	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *PreviewDeploymentRecoveryRequest) GetDeploymentId() string {
@@ -153,7 +744,7 @@ type DeploymentRecoveryPreview struct {
 
 func (x *DeploymentRecoveryPreview) Reset() {
 	*x = DeploymentRecoveryPreview{}
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[1]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -165,7 +756,7 @@ func (x *DeploymentRecoveryPreview) String() string {
 func (*DeploymentRecoveryPreview) ProtoMessage() {}
 
 func (x *DeploymentRecoveryPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[1]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -178,7 +769,7 @@ func (x *DeploymentRecoveryPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeploymentRecoveryPreview.ProtoReflect.Descriptor instead.
 func (*DeploymentRecoveryPreview) Descriptor() ([]byte, []int) {
-	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{1}
+	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *DeploymentRecoveryPreview) GetDeploymentId() string {
@@ -295,7 +886,7 @@ type StartDeploymentRecoveryRequest struct {
 
 func (x *StartDeploymentRecoveryRequest) Reset() {
 	*x = StartDeploymentRecoveryRequest{}
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[2]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -307,7 +898,7 @@ func (x *StartDeploymentRecoveryRequest) String() string {
 func (*StartDeploymentRecoveryRequest) ProtoMessage() {}
 
 func (x *StartDeploymentRecoveryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[2]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -320,7 +911,7 @@ func (x *StartDeploymentRecoveryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartDeploymentRecoveryRequest.ProtoReflect.Descriptor instead.
 func (*StartDeploymentRecoveryRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{2}
+	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *StartDeploymentRecoveryRequest) GetDeploymentId() string {
@@ -391,7 +982,7 @@ type GetDeploymentRecoveryOperationRequest struct {
 
 func (x *GetDeploymentRecoveryOperationRequest) Reset() {
 	*x = GetDeploymentRecoveryOperationRequest{}
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[3]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -403,7 +994,7 @@ func (x *GetDeploymentRecoveryOperationRequest) String() string {
 func (*GetDeploymentRecoveryOperationRequest) ProtoMessage() {}
 
 func (x *GetDeploymentRecoveryOperationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[3]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -416,7 +1007,7 @@ func (x *GetDeploymentRecoveryOperationRequest) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use GetDeploymentRecoveryOperationRequest.ProtoReflect.Descriptor instead.
 func (*GetDeploymentRecoveryOperationRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{3}
+	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetDeploymentRecoveryOperationRequest) GetDeploymentId() string {
@@ -444,7 +1035,7 @@ type FindDeploymentRecoveryOperationRequest struct {
 
 func (x *FindDeploymentRecoveryOperationRequest) Reset() {
 	*x = FindDeploymentRecoveryOperationRequest{}
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[4]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -456,7 +1047,7 @@ func (x *FindDeploymentRecoveryOperationRequest) String() string {
 func (*FindDeploymentRecoveryOperationRequest) ProtoMessage() {}
 
 func (x *FindDeploymentRecoveryOperationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[4]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -469,7 +1060,7 @@ func (x *FindDeploymentRecoveryOperationRequest) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use FindDeploymentRecoveryOperationRequest.ProtoReflect.Descriptor instead.
 func (*FindDeploymentRecoveryOperationRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{4}
+	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *FindDeploymentRecoveryOperationRequest) GetDeploymentId() string {
@@ -502,15 +1093,17 @@ type DeploymentRecoveryOperation struct {
 	PreviewRef                  string `protobuf:"bytes,10,opt,name=preview_ref,json=previewRef,proto3" json:"preview_ref,omitempty"`
 	DataCompatibility           string `protobuf:"bytes,11,opt,name=data_compatibility,json=dataCompatibility,proto3" json:"data_compatibility,omitempty"`
 	// Typed JSON payload of the terminal owner receipt, empty while pending.
-	ReceiptJson   string `protobuf:"bytes,12,opt,name=receipt_json,json=receiptJson,proto3" json:"receipt_json,omitempty"`
-	Error         string `protobuf:"bytes,13,opt,name=error,proto3" json:"error,omitempty"`
+	ReceiptJson string `protobuf:"bytes,12,opt,name=receipt_json,json=receiptJson,proto3" json:"receipt_json,omitempty"`
+	Error       string `protobuf:"bytes,13,opt,name=error,proto3" json:"error,omitempty"`
+	// Release identity recovered by the owner, copied from the immutable binding.
+	ReleaseDigest string `protobuf:"bytes,14,opt,name=release_digest,json=releaseDigest,proto3" json:"release_digest,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DeploymentRecoveryOperation) Reset() {
 	*x = DeploymentRecoveryOperation{}
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[5]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -522,7 +1115,7 @@ func (x *DeploymentRecoveryOperation) String() string {
 func (*DeploymentRecoveryOperation) ProtoMessage() {}
 
 func (x *DeploymentRecoveryOperation) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[5]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -535,7 +1128,7 @@ func (x *DeploymentRecoveryOperation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeploymentRecoveryOperation.ProtoReflect.Descriptor instead.
 func (*DeploymentRecoveryOperation) Descriptor() ([]byte, []int) {
-	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{5}
+	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *DeploymentRecoveryOperation) GetSchemaVersion() string {
@@ -629,6 +1222,13 @@ func (x *DeploymentRecoveryOperation) GetError() string {
 	return ""
 }
 
+func (x *DeploymentRecoveryOperation) GetReleaseDigest() string {
+	if x != nil {
+		return x.ReleaseDigest
+	}
+	return ""
+}
+
 type CreateDeploymentRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -643,7 +1243,7 @@ type CreateDeploymentRequest struct {
 
 func (x *CreateDeploymentRequest) Reset() {
 	*x = CreateDeploymentRequest{}
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[6]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -655,7 +1255,7 @@ func (x *CreateDeploymentRequest) String() string {
 func (*CreateDeploymentRequest) ProtoMessage() {}
 
 func (x *CreateDeploymentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[6]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -668,7 +1268,7 @@ func (x *CreateDeploymentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateDeploymentRequest.ProtoReflect.Descriptor instead.
 func (*CreateDeploymentRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{6}
+	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CreateDeploymentRequest) GetName() string {
@@ -717,7 +1317,7 @@ type CreateDeploymentResponse struct {
 
 func (x *CreateDeploymentResponse) Reset() {
 	*x = CreateDeploymentResponse{}
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[7]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -729,7 +1329,7 @@ func (x *CreateDeploymentResponse) String() string {
 func (*CreateDeploymentResponse) ProtoMessage() {}
 
 func (x *CreateDeploymentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[7]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -742,7 +1342,7 @@ func (x *CreateDeploymentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateDeploymentResponse.ProtoReflect.Descriptor instead.
 func (*CreateDeploymentResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{7}
+	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CreateDeploymentResponse) GetSchemaVersion() string {
@@ -782,7 +1382,7 @@ type DeploymentSelector struct {
 
 func (x *DeploymentSelector) Reset() {
 	*x = DeploymentSelector{}
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[8]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -794,7 +1394,7 @@ func (x *DeploymentSelector) String() string {
 func (*DeploymentSelector) ProtoMessage() {}
 
 func (x *DeploymentSelector) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[8]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -807,7 +1407,7 @@ func (x *DeploymentSelector) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeploymentSelector.ProtoReflect.Descriptor instead.
 func (*DeploymentSelector) Descriptor() ([]byte, []int) {
-	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{8}
+	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *DeploymentSelector) GetId() string {
@@ -854,7 +1454,7 @@ type ResolveDeploymentRequest struct {
 
 func (x *ResolveDeploymentRequest) Reset() {
 	*x = ResolveDeploymentRequest{}
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[9]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -866,7 +1466,7 @@ func (x *ResolveDeploymentRequest) String() string {
 func (*ResolveDeploymentRequest) ProtoMessage() {}
 
 func (x *ResolveDeploymentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[9]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -879,7 +1479,7 @@ func (x *ResolveDeploymentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveDeploymentRequest.ProtoReflect.Descriptor instead.
 func (*ResolveDeploymentRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{9}
+	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ResolveDeploymentRequest) GetSelector() *DeploymentSelector {
@@ -900,7 +1500,7 @@ type ResolveDeploymentResponse struct {
 
 func (x *ResolveDeploymentResponse) Reset() {
 	*x = ResolveDeploymentResponse{}
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[10]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -912,7 +1512,7 @@ func (x *ResolveDeploymentResponse) String() string {
 func (*ResolveDeploymentResponse) ProtoMessage() {}
 
 func (x *ResolveDeploymentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[10]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -925,7 +1525,7 @@ func (x *ResolveDeploymentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveDeploymentResponse.ProtoReflect.Descriptor instead.
 func (*ResolveDeploymentResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{10}
+	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ResolveDeploymentResponse) GetSchemaVersion() string {
@@ -952,7 +1552,7 @@ type GetDeploymentRequest struct {
 
 func (x *GetDeploymentRequest) Reset() {
 	*x = GetDeploymentRequest{}
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[11]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -964,7 +1564,7 @@ func (x *GetDeploymentRequest) String() string {
 func (*GetDeploymentRequest) ProtoMessage() {}
 
 func (x *GetDeploymentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[11]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -977,7 +1577,7 @@ func (x *GetDeploymentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDeploymentRequest.ProtoReflect.Descriptor instead.
 func (*GetDeploymentRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{11}
+	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetDeploymentRequest) GetId() string {
@@ -997,7 +1597,7 @@ type GetDeploymentResponse struct {
 
 func (x *GetDeploymentResponse) Reset() {
 	*x = GetDeploymentResponse{}
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[12]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1009,7 +1609,7 @@ func (x *GetDeploymentResponse) String() string {
 func (*GetDeploymentResponse) ProtoMessage() {}
 
 func (x *GetDeploymentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[12]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1022,7 +1622,7 @@ func (x *GetDeploymentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDeploymentResponse.ProtoReflect.Descriptor instead.
 func (*GetDeploymentResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{12}
+	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetDeploymentResponse) GetSchemaVersion() string {
@@ -1055,7 +1655,7 @@ type ListDeploymentsRequest struct {
 
 func (x *ListDeploymentsRequest) Reset() {
 	*x = ListDeploymentsRequest{}
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[13]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1067,7 +1667,7 @@ func (x *ListDeploymentsRequest) String() string {
 func (*ListDeploymentsRequest) ProtoMessage() {}
 
 func (x *ListDeploymentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[13]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1080,7 +1680,7 @@ func (x *ListDeploymentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDeploymentsRequest.ProtoReflect.Descriptor instead.
 func (*ListDeploymentsRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{13}
+	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListDeploymentsRequest) GetScenarioId() string {
@@ -1129,7 +1729,7 @@ type ListDeploymentsResponse struct {
 
 func (x *ListDeploymentsResponse) Reset() {
 	*x = ListDeploymentsResponse{}
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[14]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1141,7 +1741,7 @@ func (x *ListDeploymentsResponse) String() string {
 func (*ListDeploymentsResponse) ProtoMessage() {}
 
 func (x *ListDeploymentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[14]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1154,7 +1754,7 @@ func (x *ListDeploymentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDeploymentsResponse.ProtoReflect.Descriptor instead.
 func (*ListDeploymentsResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{14}
+	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ListDeploymentsResponse) GetSchemaVersion() string {
@@ -1197,7 +1797,7 @@ type DeploymentSummary struct {
 
 func (x *DeploymentSummary) Reset() {
 	*x = DeploymentSummary{}
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[15]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1209,7 +1809,7 @@ func (x *DeploymentSummary) String() string {
 func (*DeploymentSummary) ProtoMessage() {}
 
 func (x *DeploymentSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[15]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1222,7 +1822,7 @@ func (x *DeploymentSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeploymentSummary.ProtoReflect.Descriptor instead.
 func (*DeploymentSummary) Descriptor() ([]byte, []int) {
-	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{15}
+	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *DeploymentSummary) GetRef() *identity.DeploymentRef {
@@ -1318,7 +1918,7 @@ type Deployment struct {
 
 func (x *Deployment) Reset() {
 	*x = Deployment{}
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[16]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1330,7 +1930,7 @@ func (x *Deployment) String() string {
 func (*Deployment) ProtoMessage() {}
 
 func (x *Deployment) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[16]
+	mi := &file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1343,7 +1943,7 @@ func (x *Deployment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Deployment.ProtoReflect.Descriptor instead.
 func (*Deployment) Descriptor() ([]byte, []int) {
-	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{16}
+	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *Deployment) GetRef() *identity.DeploymentRef {
@@ -1462,7 +2062,73 @@ var File_scenario_to_cloud_v1_deployments_deployments_proto protoreflect.FileDes
 
 const file_scenario_to_cloud_v1_deployments_deployments_proto_rawDesc = "" +
 	"\n" +
-	"2scenario-to-cloud/v1/deployments/deployments.proto\x12'vrooli.scenario_to_cloud.v1.deployments\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bbuf/validate/validate.proto\x1a,scenario-to-cloud/v1/identity/identity.proto\"\xda\x03\n" +
+	"2scenario-to-cloud/v1/deployments/deployments.proto\x12'vrooli.scenario_to_cloud.v1.deployments\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bbuf/validate/validate.proto\x1a,scenario-to-cloud/v1/identity/identity.proto\"\xb9\x04\n" +
+	"\x1ePreviewDeploymentUpdateRequest\x12,\n" +
+	"\rdeployment_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\fdeploymentId\x12$\n" +
+	"\ttarget_id\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\btargetId\x12*\n" +
+	"\fcandidate_id\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\vcandidateId\x12,\n" +
+	"\rmanifest_json\x18\x04 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\fmanifestJson\x12?\n" +
+	"\x17candidate_bundle_sha256\x18\x05 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x15candidateBundleSha256\x12F\n" +
+	"\x1bcandidate_bundle_size_bytes\x18\x06 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\x18candidateBundleSizeBytes\x122\n" +
+	"\x15candidate_bundle_path\x18\a \x01(\tR\x13candidateBundlePath\x126\n" +
+	"\x12data_compatibility\x18\b \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x11dataCompatibility\x128\n" +
+	"\x18candidate_release_digest\x18\t \x01(\tR\x16candidateReleaseDigest\x12:\n" +
+	"\x19candidate_source_revision\x18\n" +
+	" \x01(\tR\x17candidateSourceRevision\"\xe7\t\n" +
+	"\x17DeploymentUpdatePreview\x12%\n" +
+	"\x0eschema_version\x18\x01 \x01(\tR\rschemaVersion\x12#\n" +
+	"\rdeployment_id\x18\x02 \x01(\tR\fdeploymentId\x12\x1b\n" +
+	"\ttarget_id\x18\x03 \x01(\tR\btargetId\x12-\n" +
+	"\x12target_fingerprint\x18\x04 \x01(\tR\x11targetFingerprint\x12)\n" +
+	"\x10deployment_fence\x18\x05 \x01(\x04R\x0fdeploymentFence\x122\n" +
+	"\x15current_bundle_sha256\x18\x06 \x01(\tR\x13currentBundleSha256\x124\n" +
+	"\x16current_release_digest\x18\a \x01(\tR\x14currentReleaseDigest\x12!\n" +
+	"\fcandidate_id\x18\b \x01(\tR\vcandidateId\x12:\n" +
+	"\x19candidate_manifest_digest\x18\t \x01(\tR\x17candidateManifestDigest\x126\n" +
+	"\x17candidate_bundle_sha256\x18\n" +
+	" \x01(\tR\x15candidateBundleSha256\x12=\n" +
+	"\x1bcandidate_bundle_size_bytes\x18\v \x01(\x03R\x18candidateBundleSizeBytes\x12\x1f\n" +
+	"\vplan_digest\x18\f \x01(\tR\n" +
+	"planDigest\x12!\n" +
+	"\fpreview_json\x18\r \x01(\tR\vpreviewJson\x12%\n" +
+	"\x0echange_summary\x18\x0e \x01(\tR\rchangeSummary\x12!\n" +
+	"\fdata_effects\x18\x0f \x03(\tR\vdataEffects\x12)\n" +
+	"\x10downtime_summary\x18\x10 \x01(\tR\x0fdowntimeSummary\x12)\n" +
+	"\x10recovery_summary\x18\x11 \x01(\tR\x0frecoverySummary\x12-\n" +
+	"\x12data_compatibility\x18\x12 \x01(\tR\x11dataCompatibility\x12>\n" +
+	"\x1bdata_compatibility_evidence\x18\x13 \x01(\tR\x19dataCompatibilityEvidence\x12C\n" +
+	"\x1ecurrent_deployment_observed_at\x18\x14 \x01(\tR\x1bcurrentDeploymentObservedAt\x128\n" +
+	"\x18candidate_release_digest\x18\x15 \x01(\tR\x16candidateReleaseDigest\x12:\n" +
+	"\x19candidate_source_revision\x18\x16 \x01(\tR\x17candidateSourceRevision\x124\n" +
+	"\x16candidate_source_dirty\x18\x17 \x01(\bR\x14candidateSourceDirty\x12?\n" +
+	"\x1ccandidate_release_trust_mode\x18\x18 \x01(\tR\x19candidateReleaseTrustMode\x12D\n" +
+	"\x1fcandidate_release_signer_key_id\x18\x19 \x01(\tR\x1bcandidateReleaseSignerKeyId\"\xb2\x04\n" +
+	"\x1cApplyDeploymentUpdateRequest\x12e\n" +
+	"\tcandidate\x18\x01 \x01(\v2G.vrooli.scenario_to_cloud.v1.deployments.PreviewDeploymentUpdateRequestR\tcandidate\x129\n" +
+	"\x14reviewed_plan_digest\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x12reviewedPlanDigest\x12(\n" +
+	"\vrequest_key\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\n" +
+	"requestKey\x12#\n" +
+	"\rrun_preflight\x18\x04 \x01(\bR\frunPreflight\x12G\n" +
+	"\x1bexpected_target_fingerprint\x18\x05 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x19expectedTargetFingerprint\x12:\n" +
+	"\x19expected_deployment_fence\x18\x06 \x01(\x04R\x17expectedDeploymentFence\x12L\n" +
+	"\x1eexpected_current_bundle_sha256\x18\a \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x1bexpectedCurrentBundleSha256\x12N\n" +
+	"\x1fexpected_current_release_digest\x18\b \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x1cexpectedCurrentReleaseDigest\"\xd2\x03\n" +
+	"\x19DeploymentUpdateAdmission\x12%\n" +
+	"\x0eschema_version\x18\x01 \x01(\tR\rschemaVersion\x12#\n" +
+	"\rdeployment_id\x18\x02 \x01(\tR\fdeploymentId\x12!\n" +
+	"\foperation_id\x18\x03 \x01(\tR\voperationId\x12!\n" +
+	"\fcandidate_id\x18\x04 \x01(\tR\vcandidateId\x12\x1b\n" +
+	"\ttarget_id\x18\x05 \x01(\tR\btargetId\x12-\n" +
+	"\x12target_fingerprint\x18\x06 \x01(\tR\x11targetFingerprint\x12)\n" +
+	"\x10deployment_fence\x18\a \x01(\x04R\x0fdeploymentFence\x12\x1f\n" +
+	"\vplan_digest\x18\b \x01(\tR\n" +
+	"planDigest\x12\x1f\n" +
+	"\vrequest_key\x18\t \x01(\tR\n" +
+	"requestKey\x12\x14\n" +
+	"\x05state\x18\n" +
+	" \x01(\tR\x05state\x12\x1a\n" +
+	"\breplayed\x18\v \x01(\bR\breplayed\x128\n" +
+	"\x18candidate_release_digest\x18\f \x01(\tR\x16candidateReleaseDigest\"\xda\x03\n" +
 	" PreviewDeploymentRecoveryRequest\x12#\n" +
 	"\rdeployment_id\x18\x01 \x01(\tR\fdeploymentId\x12\x1f\n" +
 	"\x06action\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06action\x12L\n" +
@@ -1507,7 +2173,7 @@ const file_scenario_to_cloud_v1_deployments_deployments_proto_rawDesc = "" +
 	"\foperation_id\x18\x02 \x01(\tR\voperationId\"v\n" +
 	"&FindDeploymentRecoveryOperationRequest\x12#\n" +
 	"\rdeployment_id\x18\x01 \x01(\tR\fdeploymentId\x12'\n" +
-	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\"\x8b\x04\n" +
+	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\"\xb2\x04\n" +
 	"\x1bDeploymentRecoveryOperation\x12%\n" +
 	"\x0eschema_version\x18\x01 \x01(\tR\rschemaVersion\x12#\n" +
 	"\rdeployment_id\x18\x02 \x01(\tR\fdeploymentId\x12!\n" +
@@ -1524,7 +2190,8 @@ const file_scenario_to_cloud_v1_deployments_deployments_proto_rawDesc = "" +
 	"previewRef\x12-\n" +
 	"\x12data_compatibility\x18\v \x01(\tR\x11dataCompatibility\x12!\n" +
 	"\freceipt_json\x18\f \x01(\tR\vreceiptJson\x12\x14\n" +
-	"\x05error\x18\r \x01(\tR\x05error\"\xc4\x01\n" +
+	"\x05error\x18\r \x01(\tR\x05error\x12%\n" +
+	"\x0erelease_digest\x18\x0e \x01(\tR\rreleaseDigest\"\xc4\x01\n" +
 	"\x17CreateDeploymentRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12#\n" +
 	"\rmanifest_json\x18\x02 \x01(\tR\fmanifestJson\x12\x1f\n" +
@@ -1599,13 +2266,14 @@ const file_scenario_to_cloud_v1_deployments_deployments_proto_rawDesc = "" +
 	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12D\n" +
 	"\x10last_deployed_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\x0elastDeployedAt\x12F\n" +
 	"\x11last_inspected_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\x0flastInspectedAt\x12#\n" +
-	"\rdesired_state\x18\x10 \x01(\tR\fdesiredState2\xbf\n" +
-	"\n" +
+	"\rdesired_state\x18\x10 \x01(\tR\fdesiredState2\x8b\r\n" +
 	"\x12DeploymentsService\x12\x97\x01\n" +
 	"\x10CreateDeployment\x12@.vrooli.scenario_to_cloud.v1.deployments.CreateDeploymentRequest\x1aA.vrooli.scenario_to_cloud.v1.deployments.CreateDeploymentResponse\x12\x9a\x01\n" +
 	"\x11ResolveDeployment\x12A.vrooli.scenario_to_cloud.v1.deployments.ResolveDeploymentRequest\x1aB.vrooli.scenario_to_cloud.v1.deployments.ResolveDeploymentResponse\x12\x8e\x01\n" +
 	"\rGetDeployment\x12=.vrooli.scenario_to_cloud.v1.deployments.GetDeploymentRequest\x1a>.vrooli.scenario_to_cloud.v1.deployments.GetDeploymentResponse\x12\x94\x01\n" +
-	"\x0fListDeployments\x12?.vrooli.scenario_to_cloud.v1.deployments.ListDeploymentsRequest\x1a@.vrooli.scenario_to_cloud.v1.deployments.ListDeploymentsResponse\x12\xa8\x01\n" +
+	"\x0fListDeployments\x12?.vrooli.scenario_to_cloud.v1.deployments.ListDeploymentsRequest\x1a@.vrooli.scenario_to_cloud.v1.deployments.ListDeploymentsResponse\x12\xa4\x01\n" +
+	"\x17PreviewDeploymentUpdate\x12G.vrooli.scenario_to_cloud.v1.deployments.PreviewDeploymentUpdateRequest\x1a@.vrooli.scenario_to_cloud.v1.deployments.DeploymentUpdatePreview\x12\xa2\x01\n" +
+	"\x15ApplyDeploymentUpdate\x12E.vrooli.scenario_to_cloud.v1.deployments.ApplyDeploymentUpdateRequest\x1aB.vrooli.scenario_to_cloud.v1.deployments.DeploymentUpdateAdmission\x12\xa8\x01\n" +
 	"\x17StartDeploymentRecovery\x12G.vrooli.scenario_to_cloud.v1.deployments.StartDeploymentRecoveryRequest\x1aD.vrooli.scenario_to_cloud.v1.deployments.DeploymentRecoveryOperation\x12\xaa\x01\n" +
 	"\x19PreviewDeploymentRecovery\x12I.vrooli.scenario_to_cloud.v1.deployments.PreviewDeploymentRecoveryRequest\x1aB.vrooli.scenario_to_cloud.v1.deployments.DeploymentRecoveryPreview\x12\xb6\x01\n" +
 	"\x1eGetDeploymentRecoveryOperation\x12N.vrooli.scenario_to_cloud.v1.deployments.GetDeploymentRecoveryOperationRequest\x1aD.vrooli.scenario_to_cloud.v1.deployments.DeploymentRecoveryOperation\x12\xb8\x01\n" +
@@ -1623,65 +2291,74 @@ func file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescGZIP() []byt
 	return file_scenario_to_cloud_v1_deployments_deployments_proto_rawDescData
 }
 
-var file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_scenario_to_cloud_v1_deployments_deployments_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_scenario_to_cloud_v1_deployments_deployments_proto_goTypes = []any{
-	(*PreviewDeploymentRecoveryRequest)(nil),       // 0: vrooli.scenario_to_cloud.v1.deployments.PreviewDeploymentRecoveryRequest
-	(*DeploymentRecoveryPreview)(nil),              // 1: vrooli.scenario_to_cloud.v1.deployments.DeploymentRecoveryPreview
-	(*StartDeploymentRecoveryRequest)(nil),         // 2: vrooli.scenario_to_cloud.v1.deployments.StartDeploymentRecoveryRequest
-	(*GetDeploymentRecoveryOperationRequest)(nil),  // 3: vrooli.scenario_to_cloud.v1.deployments.GetDeploymentRecoveryOperationRequest
-	(*FindDeploymentRecoveryOperationRequest)(nil), // 4: vrooli.scenario_to_cloud.v1.deployments.FindDeploymentRecoveryOperationRequest
-	(*DeploymentRecoveryOperation)(nil),            // 5: vrooli.scenario_to_cloud.v1.deployments.DeploymentRecoveryOperation
-	(*CreateDeploymentRequest)(nil),                // 6: vrooli.scenario_to_cloud.v1.deployments.CreateDeploymentRequest
-	(*CreateDeploymentResponse)(nil),               // 7: vrooli.scenario_to_cloud.v1.deployments.CreateDeploymentResponse
-	(*DeploymentSelector)(nil),                     // 8: vrooli.scenario_to_cloud.v1.deployments.DeploymentSelector
-	(*ResolveDeploymentRequest)(nil),               // 9: vrooli.scenario_to_cloud.v1.deployments.ResolveDeploymentRequest
-	(*ResolveDeploymentResponse)(nil),              // 10: vrooli.scenario_to_cloud.v1.deployments.ResolveDeploymentResponse
-	(*GetDeploymentRequest)(nil),                   // 11: vrooli.scenario_to_cloud.v1.deployments.GetDeploymentRequest
-	(*GetDeploymentResponse)(nil),                  // 12: vrooli.scenario_to_cloud.v1.deployments.GetDeploymentResponse
-	(*ListDeploymentsRequest)(nil),                 // 13: vrooli.scenario_to_cloud.v1.deployments.ListDeploymentsRequest
-	(*ListDeploymentsResponse)(nil),                // 14: vrooli.scenario_to_cloud.v1.deployments.ListDeploymentsResponse
-	(*DeploymentSummary)(nil),                      // 15: vrooli.scenario_to_cloud.v1.deployments.DeploymentSummary
-	(*Deployment)(nil),                             // 16: vrooli.scenario_to_cloud.v1.deployments.Deployment
-	(*identity.DeploymentRef)(nil),                 // 17: vrooli.scenario_to_cloud.v1.identity.DeploymentRef
-	(*timestamppb.Timestamp)(nil),                  // 18: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),                        // 19: google.protobuf.Struct
+	(*PreviewDeploymentUpdateRequest)(nil),         // 0: vrooli.scenario_to_cloud.v1.deployments.PreviewDeploymentUpdateRequest
+	(*DeploymentUpdatePreview)(nil),                // 1: vrooli.scenario_to_cloud.v1.deployments.DeploymentUpdatePreview
+	(*ApplyDeploymentUpdateRequest)(nil),           // 2: vrooli.scenario_to_cloud.v1.deployments.ApplyDeploymentUpdateRequest
+	(*DeploymentUpdateAdmission)(nil),              // 3: vrooli.scenario_to_cloud.v1.deployments.DeploymentUpdateAdmission
+	(*PreviewDeploymentRecoveryRequest)(nil),       // 4: vrooli.scenario_to_cloud.v1.deployments.PreviewDeploymentRecoveryRequest
+	(*DeploymentRecoveryPreview)(nil),              // 5: vrooli.scenario_to_cloud.v1.deployments.DeploymentRecoveryPreview
+	(*StartDeploymentRecoveryRequest)(nil),         // 6: vrooli.scenario_to_cloud.v1.deployments.StartDeploymentRecoveryRequest
+	(*GetDeploymentRecoveryOperationRequest)(nil),  // 7: vrooli.scenario_to_cloud.v1.deployments.GetDeploymentRecoveryOperationRequest
+	(*FindDeploymentRecoveryOperationRequest)(nil), // 8: vrooli.scenario_to_cloud.v1.deployments.FindDeploymentRecoveryOperationRequest
+	(*DeploymentRecoveryOperation)(nil),            // 9: vrooli.scenario_to_cloud.v1.deployments.DeploymentRecoveryOperation
+	(*CreateDeploymentRequest)(nil),                // 10: vrooli.scenario_to_cloud.v1.deployments.CreateDeploymentRequest
+	(*CreateDeploymentResponse)(nil),               // 11: vrooli.scenario_to_cloud.v1.deployments.CreateDeploymentResponse
+	(*DeploymentSelector)(nil),                     // 12: vrooli.scenario_to_cloud.v1.deployments.DeploymentSelector
+	(*ResolveDeploymentRequest)(nil),               // 13: vrooli.scenario_to_cloud.v1.deployments.ResolveDeploymentRequest
+	(*ResolveDeploymentResponse)(nil),              // 14: vrooli.scenario_to_cloud.v1.deployments.ResolveDeploymentResponse
+	(*GetDeploymentRequest)(nil),                   // 15: vrooli.scenario_to_cloud.v1.deployments.GetDeploymentRequest
+	(*GetDeploymentResponse)(nil),                  // 16: vrooli.scenario_to_cloud.v1.deployments.GetDeploymentResponse
+	(*ListDeploymentsRequest)(nil),                 // 17: vrooli.scenario_to_cloud.v1.deployments.ListDeploymentsRequest
+	(*ListDeploymentsResponse)(nil),                // 18: vrooli.scenario_to_cloud.v1.deployments.ListDeploymentsResponse
+	(*DeploymentSummary)(nil),                      // 19: vrooli.scenario_to_cloud.v1.deployments.DeploymentSummary
+	(*Deployment)(nil),                             // 20: vrooli.scenario_to_cloud.v1.deployments.Deployment
+	(*identity.DeploymentRef)(nil),                 // 21: vrooli.scenario_to_cloud.v1.identity.DeploymentRef
+	(*timestamppb.Timestamp)(nil),                  // 22: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),                        // 23: google.protobuf.Struct
 }
 var file_scenario_to_cloud_v1_deployments_deployments_proto_depIdxs = []int32{
-	17, // 0: vrooli.scenario_to_cloud.v1.deployments.CreateDeploymentResponse.ref:type_name -> vrooli.scenario_to_cloud.v1.identity.DeploymentRef
-	8,  // 1: vrooli.scenario_to_cloud.v1.deployments.ResolveDeploymentRequest.selector:type_name -> vrooli.scenario_to_cloud.v1.deployments.DeploymentSelector
-	17, // 2: vrooli.scenario_to_cloud.v1.deployments.ResolveDeploymentResponse.ref:type_name -> vrooli.scenario_to_cloud.v1.identity.DeploymentRef
-	16, // 3: vrooli.scenario_to_cloud.v1.deployments.GetDeploymentResponse.deployment:type_name -> vrooli.scenario_to_cloud.v1.deployments.Deployment
-	15, // 4: vrooli.scenario_to_cloud.v1.deployments.ListDeploymentsResponse.deployments:type_name -> vrooli.scenario_to_cloud.v1.deployments.DeploymentSummary
-	17, // 5: vrooli.scenario_to_cloud.v1.deployments.DeploymentSummary.ref:type_name -> vrooli.scenario_to_cloud.v1.identity.DeploymentRef
-	18, // 6: vrooli.scenario_to_cloud.v1.deployments.DeploymentSummary.created_at:type_name -> google.protobuf.Timestamp
-	18, // 7: vrooli.scenario_to_cloud.v1.deployments.DeploymentSummary.last_deployed_at:type_name -> google.protobuf.Timestamp
-	17, // 8: vrooli.scenario_to_cloud.v1.deployments.Deployment.ref:type_name -> vrooli.scenario_to_cloud.v1.identity.DeploymentRef
-	19, // 9: vrooli.scenario_to_cloud.v1.deployments.Deployment.manifest:type_name -> google.protobuf.Struct
-	18, // 10: vrooli.scenario_to_cloud.v1.deployments.Deployment.created_at:type_name -> google.protobuf.Timestamp
-	18, // 11: vrooli.scenario_to_cloud.v1.deployments.Deployment.updated_at:type_name -> google.protobuf.Timestamp
-	18, // 12: vrooli.scenario_to_cloud.v1.deployments.Deployment.last_deployed_at:type_name -> google.protobuf.Timestamp
-	18, // 13: vrooli.scenario_to_cloud.v1.deployments.Deployment.last_inspected_at:type_name -> google.protobuf.Timestamp
-	6,  // 14: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.CreateDeployment:input_type -> vrooli.scenario_to_cloud.v1.deployments.CreateDeploymentRequest
-	9,  // 15: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.ResolveDeployment:input_type -> vrooli.scenario_to_cloud.v1.deployments.ResolveDeploymentRequest
-	11, // 16: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.GetDeployment:input_type -> vrooli.scenario_to_cloud.v1.deployments.GetDeploymentRequest
-	13, // 17: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.ListDeployments:input_type -> vrooli.scenario_to_cloud.v1.deployments.ListDeploymentsRequest
-	2,  // 18: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.StartDeploymentRecovery:input_type -> vrooli.scenario_to_cloud.v1.deployments.StartDeploymentRecoveryRequest
-	0,  // 19: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.PreviewDeploymentRecovery:input_type -> vrooli.scenario_to_cloud.v1.deployments.PreviewDeploymentRecoveryRequest
-	3,  // 20: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.GetDeploymentRecoveryOperation:input_type -> vrooli.scenario_to_cloud.v1.deployments.GetDeploymentRecoveryOperationRequest
-	4,  // 21: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.FindDeploymentRecoveryOperation:input_type -> vrooli.scenario_to_cloud.v1.deployments.FindDeploymentRecoveryOperationRequest
-	7,  // 22: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.CreateDeployment:output_type -> vrooli.scenario_to_cloud.v1.deployments.CreateDeploymentResponse
-	10, // 23: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.ResolveDeployment:output_type -> vrooli.scenario_to_cloud.v1.deployments.ResolveDeploymentResponse
-	12, // 24: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.GetDeployment:output_type -> vrooli.scenario_to_cloud.v1.deployments.GetDeploymentResponse
-	14, // 25: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.ListDeployments:output_type -> vrooli.scenario_to_cloud.v1.deployments.ListDeploymentsResponse
-	5,  // 26: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.StartDeploymentRecovery:output_type -> vrooli.scenario_to_cloud.v1.deployments.DeploymentRecoveryOperation
-	1,  // 27: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.PreviewDeploymentRecovery:output_type -> vrooli.scenario_to_cloud.v1.deployments.DeploymentRecoveryPreview
-	5,  // 28: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.GetDeploymentRecoveryOperation:output_type -> vrooli.scenario_to_cloud.v1.deployments.DeploymentRecoveryOperation
-	5,  // 29: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.FindDeploymentRecoveryOperation:output_type -> vrooli.scenario_to_cloud.v1.deployments.DeploymentRecoveryOperation
-	22, // [22:30] is the sub-list for method output_type
-	14, // [14:22] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	0,  // 0: vrooli.scenario_to_cloud.v1.deployments.ApplyDeploymentUpdateRequest.candidate:type_name -> vrooli.scenario_to_cloud.v1.deployments.PreviewDeploymentUpdateRequest
+	21, // 1: vrooli.scenario_to_cloud.v1.deployments.CreateDeploymentResponse.ref:type_name -> vrooli.scenario_to_cloud.v1.identity.DeploymentRef
+	12, // 2: vrooli.scenario_to_cloud.v1.deployments.ResolveDeploymentRequest.selector:type_name -> vrooli.scenario_to_cloud.v1.deployments.DeploymentSelector
+	21, // 3: vrooli.scenario_to_cloud.v1.deployments.ResolveDeploymentResponse.ref:type_name -> vrooli.scenario_to_cloud.v1.identity.DeploymentRef
+	20, // 4: vrooli.scenario_to_cloud.v1.deployments.GetDeploymentResponse.deployment:type_name -> vrooli.scenario_to_cloud.v1.deployments.Deployment
+	19, // 5: vrooli.scenario_to_cloud.v1.deployments.ListDeploymentsResponse.deployments:type_name -> vrooli.scenario_to_cloud.v1.deployments.DeploymentSummary
+	21, // 6: vrooli.scenario_to_cloud.v1.deployments.DeploymentSummary.ref:type_name -> vrooli.scenario_to_cloud.v1.identity.DeploymentRef
+	22, // 7: vrooli.scenario_to_cloud.v1.deployments.DeploymentSummary.created_at:type_name -> google.protobuf.Timestamp
+	22, // 8: vrooli.scenario_to_cloud.v1.deployments.DeploymentSummary.last_deployed_at:type_name -> google.protobuf.Timestamp
+	21, // 9: vrooli.scenario_to_cloud.v1.deployments.Deployment.ref:type_name -> vrooli.scenario_to_cloud.v1.identity.DeploymentRef
+	23, // 10: vrooli.scenario_to_cloud.v1.deployments.Deployment.manifest:type_name -> google.protobuf.Struct
+	22, // 11: vrooli.scenario_to_cloud.v1.deployments.Deployment.created_at:type_name -> google.protobuf.Timestamp
+	22, // 12: vrooli.scenario_to_cloud.v1.deployments.Deployment.updated_at:type_name -> google.protobuf.Timestamp
+	22, // 13: vrooli.scenario_to_cloud.v1.deployments.Deployment.last_deployed_at:type_name -> google.protobuf.Timestamp
+	22, // 14: vrooli.scenario_to_cloud.v1.deployments.Deployment.last_inspected_at:type_name -> google.protobuf.Timestamp
+	10, // 15: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.CreateDeployment:input_type -> vrooli.scenario_to_cloud.v1.deployments.CreateDeploymentRequest
+	13, // 16: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.ResolveDeployment:input_type -> vrooli.scenario_to_cloud.v1.deployments.ResolveDeploymentRequest
+	15, // 17: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.GetDeployment:input_type -> vrooli.scenario_to_cloud.v1.deployments.GetDeploymentRequest
+	17, // 18: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.ListDeployments:input_type -> vrooli.scenario_to_cloud.v1.deployments.ListDeploymentsRequest
+	0,  // 19: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.PreviewDeploymentUpdate:input_type -> vrooli.scenario_to_cloud.v1.deployments.PreviewDeploymentUpdateRequest
+	2,  // 20: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.ApplyDeploymentUpdate:input_type -> vrooli.scenario_to_cloud.v1.deployments.ApplyDeploymentUpdateRequest
+	6,  // 21: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.StartDeploymentRecovery:input_type -> vrooli.scenario_to_cloud.v1.deployments.StartDeploymentRecoveryRequest
+	4,  // 22: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.PreviewDeploymentRecovery:input_type -> vrooli.scenario_to_cloud.v1.deployments.PreviewDeploymentRecoveryRequest
+	7,  // 23: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.GetDeploymentRecoveryOperation:input_type -> vrooli.scenario_to_cloud.v1.deployments.GetDeploymentRecoveryOperationRequest
+	8,  // 24: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.FindDeploymentRecoveryOperation:input_type -> vrooli.scenario_to_cloud.v1.deployments.FindDeploymentRecoveryOperationRequest
+	11, // 25: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.CreateDeployment:output_type -> vrooli.scenario_to_cloud.v1.deployments.CreateDeploymentResponse
+	14, // 26: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.ResolveDeployment:output_type -> vrooli.scenario_to_cloud.v1.deployments.ResolveDeploymentResponse
+	16, // 27: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.GetDeployment:output_type -> vrooli.scenario_to_cloud.v1.deployments.GetDeploymentResponse
+	18, // 28: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.ListDeployments:output_type -> vrooli.scenario_to_cloud.v1.deployments.ListDeploymentsResponse
+	1,  // 29: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.PreviewDeploymentUpdate:output_type -> vrooli.scenario_to_cloud.v1.deployments.DeploymentUpdatePreview
+	3,  // 30: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.ApplyDeploymentUpdate:output_type -> vrooli.scenario_to_cloud.v1.deployments.DeploymentUpdateAdmission
+	9,  // 31: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.StartDeploymentRecovery:output_type -> vrooli.scenario_to_cloud.v1.deployments.DeploymentRecoveryOperation
+	5,  // 32: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.PreviewDeploymentRecovery:output_type -> vrooli.scenario_to_cloud.v1.deployments.DeploymentRecoveryPreview
+	9,  // 33: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.GetDeploymentRecoveryOperation:output_type -> vrooli.scenario_to_cloud.v1.deployments.DeploymentRecoveryOperation
+	9,  // 34: vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.FindDeploymentRecoveryOperation:output_type -> vrooli.scenario_to_cloud.v1.deployments.DeploymentRecoveryOperation
+	25, // [25:35] is the sub-list for method output_type
+	15, // [15:25] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_scenario_to_cloud_v1_deployments_deployments_proto_init() }
@@ -1695,7 +2372,7 @@ func file_scenario_to_cloud_v1_deployments_deployments_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_scenario_to_cloud_v1_deployments_deployments_proto_rawDesc), len(file_scenario_to_cloud_v1_deployments_deployments_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   17,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -440,14 +440,16 @@ func (IndexJobState) EnumDescriptor() ([]byte, []int) {
 }
 
 type CodeTarget struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Kind           TargetKind             `protobuf:"varint,1,opt,name=kind,proto3,enum=vrooli.code_facts.v1.facts.TargetKind" json:"kind,omitempty"`
-	Path           string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
-	Scenario       string                 `protobuf:"bytes,3,opt,name=scenario,proto3" json:"scenario,omitempty"`
-	RepoRoot       string                 `protobuf:"bytes,4,opt,name=repo_root,json=repoRoot,proto3" json:"repo_root,omitempty"`
-	LanguageFilter []string               `protobuf:"bytes,5,rep,name=language_filter,json=languageFilter,proto3" json:"language_filter,omitempty"`
-	Strict         bool                   `protobuf:"varint,6,opt,name=strict,proto3" json:"strict,omitempty"`
-	PackageName    string                 `protobuf:"bytes,7,opt,name=package_name,json=packageName,proto3" json:"package_name,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  TargetKind             `protobuf:"varint,1,opt,name=kind,proto3,enum=vrooli.code_facts.v1.facts.TargetKind" json:"kind,omitempty"`
+	// For CONTROL_PLANE targets, a non-empty path may bound discovery to a
+	// directory inside repo_root. repo_root remains the target and Go module root.
+	Path           string   `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	Scenario       string   `protobuf:"bytes,3,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	RepoRoot       string   `protobuf:"bytes,4,opt,name=repo_root,json=repoRoot,proto3" json:"repo_root,omitempty"`
+	LanguageFilter []string `protobuf:"bytes,5,rep,name=language_filter,json=languageFilter,proto3" json:"language_filter,omitempty"`
+	Strict         bool     `protobuf:"varint,6,opt,name=strict,proto3" json:"strict,omitempty"`
+	PackageName    string   `protobuf:"bytes,7,opt,name=package_name,json=packageName,proto3" json:"package_name,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }

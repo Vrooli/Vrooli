@@ -12,6 +12,7 @@ import (
 	"github.com/vrooli/vrooli/internal/capacity"
 	"github.com/vrooli/vrooli/internal/hostinventory"
 	"github.com/vrooli/vrooli/internal/testenv"
+	"github.com/vrooli/vrooli/packages/capacity/kernel"
 )
 
 // seedCapacityClaim opens a temp ledger, records one resident VRAM claim with a
@@ -44,15 +45,18 @@ func seedCapacityClaim(t *testing.T, owner string) (string, string) {
 // and restores them after.
 func withCapacitySweepSeams(t *testing.T, dbPath string, snap hostinventory.Snapshot, snapErr error, attr capacity.Attributor, now time.Time) {
 	t.Helper()
-	origOpen, origSnap, origAttr, origNow := openCapacityStoreFn, capacitySnapshotFn, capacityAttributorFn, capacityNowFn
+	origOpen, origSnap, origAttr, origNow, origChoices := openCapacityStoreFn, capacitySnapshotFn, capacityAttributorFn, capacityNowFn, capacityChoicesFn
 	openCapacityStoreFn = func(ctx context.Context, _ string) (capacitySweepStore, error) {
 		return capacity.NewSQLiteStore(ctx, capacity.Config{DBPath: dbPath})
 	}
 	capacitySnapshotFn = func(context.Context) (hostinventory.Snapshot, error) { return snap, snapErr }
 	capacityAttributorFn = func() capacity.Attributor { return attr }
 	capacityNowFn = func() time.Time { return now }
+	capacityChoicesFn = func(context.Context, string, string) (map[string]capacity.FitResourceChoice, error) {
+		return map[string]capacity.FitResourceChoice{}, nil
+	}
 	t.Cleanup(func() {
-		openCapacityStoreFn, capacitySnapshotFn, capacityAttributorFn, capacityNowFn = origOpen, origSnap, origAttr, origNow
+		openCapacityStoreFn, capacitySnapshotFn, capacityAttributorFn, capacityNowFn, capacityChoicesFn = origOpen, origSnap, origAttr, origNow, origChoices
 	})
 }
 
@@ -307,7 +311,7 @@ func TestCapacityMaintenanceReportsActualOutcomes(t *testing.T) {
 				t.Cleanup(func() {
 					capacitySweepFn, capacityExecFn, capacityEnforceFn, openCapacityStoreFn = oldSweep, oldExec, oldEnforce, oldOpen
 				})
-				capacitySweepFn = func(context.Context, capacity.ClaimRepository, hostinventory.Snapshot, capacity.Attributor, capacity.Policy, time.Time) (capacity.SweepResult, error) {
+				capacitySweepFn = func(context.Context, capacity.ClaimRepository, hostinventory.Snapshot, capacity.Attributor, capacity.Policy, time.Time, capacity.FootprintResolver) (capacity.SweepResult, error) {
 					return capacity.SweepResult{}, nil
 				}
 				openCapacityStoreFn = func(ctx context.Context, _ string) (capacitySweepStore, error) {
@@ -385,5 +389,104 @@ func TestCleanStaleLocksDoesNotCountLedgerObservationAsStop(t *testing.T) {
 	}
 	if len(report.Stopped) != 0 || len(report.Failed) != 0 || len(report.Observed) != 1 || !strings.Contains(report.Message, "Stopped 0 targets, 0 failed") {
 		t.Fatalf("ledger observation became physical stop: %+v", report)
+	}
+}
+
+// The maintenance pass is the footprint writer: an attributed resident's
+// sample folds into the durable footprint of its rung on every pass, with no
+// `capacity list` call.
+// seedFixtureResident declares resource "fixture" (gpu 2 GiB, cpu 0) under a
+// temp source root and records its resident claim at the gpu rung.
+func seedFixtureResident(t *testing.T) (root, dbPath string) {
+	t.Helper()
+	ctx := context.Background()
+	root = t.TempDir()
+	manifest := filepath.Join(root, "resources", "fixture", "resource.json")
+	if err := os.MkdirAll(filepath.Dir(manifest), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	content := `{"acceleration":{"backends":["cuda","cpu"],"claim":{"resource_kind":"vram","default_preferred_bytes":2147483648,"floor_bytes":0,"default_priority":"service","confidence":"estimated","profile":{"steps":[{"label":"gpu","default_amount_bytes":2147483648},{"label":"cpu","default_amount_bytes":0}]}}}}`
+	if err := os.WriteFile(manifest, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dbPath = filepath.Join(t.TempDir(), "capacity.db")
+	store, err := capacity.NewSQLiteStore(ctx, capacity.Config{DBPath: dbPath})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	gpu := 0
+	profile := &capacity.DegradeProfile{Steps: []capacity.DegradeStep{{Label: "gpu", AmountBytes: 2 << 30}, {Label: "cpu", AmountBytes: 0}}}
+	if _, err := store.CreateClaim(ctx, capacity.CapacityClaim{
+		OwnerKind: capacity.OwnerKindResource, OwnerID: "fixture", ResourceKind: capacity.ResourceKindVRAM,
+		GPUIndex: &gpu, AmountBytes: 2 << 30, PreferredBytes: 2 << 30, Priority: capacity.PriorityService, DegradeProfile: profile,
+	}, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	return root, dbPath
+}
+
+func TestSweepCapacityClaimsRecordsFootprintForAttributedResident(t *testing.T) {
+	ctx := context.Background()
+	root, dbPath := seedFixtureResident(t)
+	// The footprint is recorded once the claim has held its rung for the
+	// degrade debounce.
+	now := time.Now().UTC().Add(capacity.DefaultDegradeDebounce + time.Second)
+	withCapacitySweepSeams(t, dbPath, hostinventory.Snapshot{GPUProcesses: []hostinventory.GPUProcess{{GPUIndex: 0, PID: 4242, UsedBytes: 3 << 30}}}, nil, fixedOwnerMaintAttributor("fixture"), now)
+
+	if _, err := NewController(root, t.TempDir()).sweepCapacityClaims(ctx); err != nil {
+		t.Fatalf("sweepCapacityClaims() error = %v", err)
+	}
+	store, err := capacity.NewSQLiteStore(ctx, capacity.Config{DBPath: dbPath})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	rows, err := store.ListFootprints(ctx, capacity.FootprintFilter{Resource: "fixture"})
+	if err != nil || len(rows) != 1 || rows[0].Rung != "gpu" || rows[0].PeakBytes != 3<<30 || rows[0].Source != capacity.FootprintSourceMeasured || rows[0].Samples != 1 {
+		t.Fatalf("footprints = %+v, %v; want one measured 3 GiB sample on the gpu rung", rows, err)
+	}
+}
+
+// The maintenance pass sizes a live resident from its settled footprint: the
+// claim follows the measurement without a restart.
+func TestSweepCapacityClaimsSizesAResidentFromItsFootprint(t *testing.T) {
+	ctx := context.Background()
+	root, dbPath := seedFixtureResident(t)
+	store, err := capacity.NewSQLiteStore(ctx, capacity.Config{DBPath: dbPath})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetPolicyKey(ctx, "sizing_settle_samples", "2"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if _, err := store.RecordFootprint(ctx, capacity.FootprintObservation{Resource: "fixture", Rung: "gpu", Bytes: 3 << 30, Source: capacity.FootprintSourceMeasured}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	store.Close()
+	withCapacitySweepSeams(t, dbPath, hostinventory.Snapshot{GPUProcesses: []hostinventory.GPUProcess{{GPUIndex: 0, PID: 4242, UsedBytes: 3 << 30}}}, nil, fixedOwnerMaintAttributor("fixture"), time.Now().UTC())
+
+	report, err := NewController(root, t.TempDir()).sweepCapacityClaims(ctx)
+	if err != nil {
+		t.Fatalf("sweepCapacityClaims() error = %v", err)
+	}
+	store, err = capacity.NewSQLiteStore(ctx, capacity.Config{DBPath: dbPath})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	claims, err := store.ListClaims(ctx, capacity.ClaimFilter{OwnerID: "fixture", Statuses: capacity.ActiveClaimStatuses()})
+	want := kernel.WithHeadroom(capacity.DefaultSizingHeadroomPct, 3<<30)
+	if err != nil || len(claims) != 1 || claims[0].AmountBytes != want || capacity.ClaimRung(claims[0]) != "gpu" {
+		t.Fatalf("claims = %+v, %v; want the resident sized to %d at gpu", claims, err, want)
+	}
+	found := false
+	for _, item := range report.Observed {
+		found = found || strings.Contains(item.Message, "Sized resident claim")
+	}
+	if !found {
+		t.Fatalf("report = %+v; want the sizing reported", report.Observed)
 	}
 }

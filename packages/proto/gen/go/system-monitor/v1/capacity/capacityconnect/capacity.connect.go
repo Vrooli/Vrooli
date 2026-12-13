@@ -42,6 +42,18 @@ const (
 	// CapacityServiceReconcileCapacityProcedure is the fully-qualified name of the CapacityService's
 	// ReconcileCapacity RPC.
 	CapacityServiceReconcileCapacityProcedure = "/vrooli.system_monitor.v1.capacity.CapacityService/ReconcileCapacity"
+	// CapacityServiceGetCapacityUsageProcedure is the fully-qualified name of the CapacityService's
+	// GetCapacityUsage RPC.
+	CapacityServiceGetCapacityUsageProcedure = "/vrooli.system_monitor.v1.capacity.CapacityService/GetCapacityUsage"
+	// CapacityServiceGetCapacityQueueProcedure is the fully-qualified name of the CapacityService's
+	// GetCapacityQueue RPC.
+	CapacityServiceGetCapacityQueueProcedure = "/vrooli.system_monitor.v1.capacity.CapacityService/GetCapacityQueue"
+	// CapacityServiceGetCapacityFootprintsProcedure is the fully-qualified name of the
+	// CapacityService's GetCapacityFootprints RPC.
+	CapacityServiceGetCapacityFootprintsProcedure = "/vrooli.system_monitor.v1.capacity.CapacityService/GetCapacityFootprints"
+	// CapacityServiceGetCapacityConsumersProcedure is the fully-qualified name of the CapacityService's
+	// GetCapacityConsumers RPC.
+	CapacityServiceGetCapacityConsumersProcedure = "/vrooli.system_monitor.v1.capacity.CapacityService/GetCapacityConsumers"
 	// CapacityServiceGetCapacityPolicyProcedure is the fully-qualified name of the CapacityService's
 	// GetCapacityPolicy RPC.
 	CapacityServiceGetCapacityPolicyProcedure = "/vrooli.system_monitor.v1.capacity.CapacityService/GetCapacityPolicy"
@@ -59,6 +71,17 @@ type CapacityServiceClient interface {
 	ListCapacityClaims(context.Context, *connect.Request[capacity.ListCapacityClaimsRequest]) (*connect.Response[capacity.ListCapacityClaimsResponse], error)
 	// ReconcileCapacity classifies observed GPU consumers against the ledger.
 	ReconcileCapacity(context.Context, *connect.Request[capacity.ReconcileCapacityRequest]) (*connect.Response[capacity.ReconcileCapacityResponse], error)
+	// GetCapacityUsage returns the usage record: each pool now, by hour of the
+	// week, the next 24 hours, and how admission requests were answered.
+	GetCapacityUsage(context.Context, *connect.Request[capacity.GetCapacityUsageRequest]) (*connect.Response[capacity.GetCapacityUsageResponse], error)
+	// GetCapacityQueue returns the deferred-work queue: waiting, running and
+	// recently finished jobs.
+	GetCapacityQueue(context.Context, *connect.Request[capacity.GetCapacityQueueRequest]) (*connect.Response[capacity.GetCapacityQueueResponse], error)
+	// GetCapacityFootprints returns the measured footprints sizing reads.
+	GetCapacityFootprints(context.Context, *connect.Request[capacity.GetCapacityFootprintsRequest]) (*connect.Response[capacity.GetCapacityFootprintsResponse], error)
+	// GetCapacityConsumers returns who is using the machine right now: each
+	// unit's memory, CPU and threads beside what its claims reserve.
+	GetCapacityConsumers(context.Context, *connect.Request[capacity.GetCapacityConsumersRequest]) (*connect.Response[capacity.GetCapacityConsumersResponse], error)
 	// GetCapacityPolicy returns all tunable policy levers.
 	GetCapacityPolicy(context.Context, *connect.Request[capacity.GetCapacityPolicyRequest]) (*connect.Response[capacity.GetCapacityPolicyResponse], error)
 	// SetCapacityPolicy updates a single policy lever and returns the full policy.
@@ -95,6 +118,30 @@ func NewCapacityServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(capacityServiceMethods.ByName("ReconcileCapacity")),
 			connect.WithClientOptions(opts...),
 		),
+		getCapacityUsage: connect.NewClient[capacity.GetCapacityUsageRequest, capacity.GetCapacityUsageResponse](
+			httpClient,
+			baseURL+CapacityServiceGetCapacityUsageProcedure,
+			connect.WithSchema(capacityServiceMethods.ByName("GetCapacityUsage")),
+			connect.WithClientOptions(opts...),
+		),
+		getCapacityQueue: connect.NewClient[capacity.GetCapacityQueueRequest, capacity.GetCapacityQueueResponse](
+			httpClient,
+			baseURL+CapacityServiceGetCapacityQueueProcedure,
+			connect.WithSchema(capacityServiceMethods.ByName("GetCapacityQueue")),
+			connect.WithClientOptions(opts...),
+		),
+		getCapacityFootprints: connect.NewClient[capacity.GetCapacityFootprintsRequest, capacity.GetCapacityFootprintsResponse](
+			httpClient,
+			baseURL+CapacityServiceGetCapacityFootprintsProcedure,
+			connect.WithSchema(capacityServiceMethods.ByName("GetCapacityFootprints")),
+			connect.WithClientOptions(opts...),
+		),
+		getCapacityConsumers: connect.NewClient[capacity.GetCapacityConsumersRequest, capacity.GetCapacityConsumersResponse](
+			httpClient,
+			baseURL+CapacityServiceGetCapacityConsumersProcedure,
+			connect.WithSchema(capacityServiceMethods.ByName("GetCapacityConsumers")),
+			connect.WithClientOptions(opts...),
+		),
 		getCapacityPolicy: connect.NewClient[capacity.GetCapacityPolicyRequest, capacity.GetCapacityPolicyResponse](
 			httpClient,
 			baseURL+CapacityServiceGetCapacityPolicyProcedure,
@@ -112,11 +159,15 @@ func NewCapacityServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 
 // capacityServiceClient implements CapacityServiceClient.
 type capacityServiceClient struct {
-	getCapacityOverview *connect.Client[capacity.GetCapacityOverviewRequest, capacity.GetCapacityOverviewResponse]
-	listCapacityClaims  *connect.Client[capacity.ListCapacityClaimsRequest, capacity.ListCapacityClaimsResponse]
-	reconcileCapacity   *connect.Client[capacity.ReconcileCapacityRequest, capacity.ReconcileCapacityResponse]
-	getCapacityPolicy   *connect.Client[capacity.GetCapacityPolicyRequest, capacity.GetCapacityPolicyResponse]
-	setCapacityPolicy   *connect.Client[capacity.SetCapacityPolicyRequest, capacity.SetCapacityPolicyResponse]
+	getCapacityOverview   *connect.Client[capacity.GetCapacityOverviewRequest, capacity.GetCapacityOverviewResponse]
+	listCapacityClaims    *connect.Client[capacity.ListCapacityClaimsRequest, capacity.ListCapacityClaimsResponse]
+	reconcileCapacity     *connect.Client[capacity.ReconcileCapacityRequest, capacity.ReconcileCapacityResponse]
+	getCapacityUsage      *connect.Client[capacity.GetCapacityUsageRequest, capacity.GetCapacityUsageResponse]
+	getCapacityQueue      *connect.Client[capacity.GetCapacityQueueRequest, capacity.GetCapacityQueueResponse]
+	getCapacityFootprints *connect.Client[capacity.GetCapacityFootprintsRequest, capacity.GetCapacityFootprintsResponse]
+	getCapacityConsumers  *connect.Client[capacity.GetCapacityConsumersRequest, capacity.GetCapacityConsumersResponse]
+	getCapacityPolicy     *connect.Client[capacity.GetCapacityPolicyRequest, capacity.GetCapacityPolicyResponse]
+	setCapacityPolicy     *connect.Client[capacity.SetCapacityPolicyRequest, capacity.SetCapacityPolicyResponse]
 }
 
 // GetCapacityOverview calls vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityOverview.
@@ -132,6 +183,28 @@ func (c *capacityServiceClient) ListCapacityClaims(ctx context.Context, req *con
 // ReconcileCapacity calls vrooli.system_monitor.v1.capacity.CapacityService.ReconcileCapacity.
 func (c *capacityServiceClient) ReconcileCapacity(ctx context.Context, req *connect.Request[capacity.ReconcileCapacityRequest]) (*connect.Response[capacity.ReconcileCapacityResponse], error) {
 	return c.reconcileCapacity.CallUnary(ctx, req)
+}
+
+// GetCapacityUsage calls vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityUsage.
+func (c *capacityServiceClient) GetCapacityUsage(ctx context.Context, req *connect.Request[capacity.GetCapacityUsageRequest]) (*connect.Response[capacity.GetCapacityUsageResponse], error) {
+	return c.getCapacityUsage.CallUnary(ctx, req)
+}
+
+// GetCapacityQueue calls vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityQueue.
+func (c *capacityServiceClient) GetCapacityQueue(ctx context.Context, req *connect.Request[capacity.GetCapacityQueueRequest]) (*connect.Response[capacity.GetCapacityQueueResponse], error) {
+	return c.getCapacityQueue.CallUnary(ctx, req)
+}
+
+// GetCapacityFootprints calls
+// vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityFootprints.
+func (c *capacityServiceClient) GetCapacityFootprints(ctx context.Context, req *connect.Request[capacity.GetCapacityFootprintsRequest]) (*connect.Response[capacity.GetCapacityFootprintsResponse], error) {
+	return c.getCapacityFootprints.CallUnary(ctx, req)
+}
+
+// GetCapacityConsumers calls
+// vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityConsumers.
+func (c *capacityServiceClient) GetCapacityConsumers(ctx context.Context, req *connect.Request[capacity.GetCapacityConsumersRequest]) (*connect.Response[capacity.GetCapacityConsumersResponse], error) {
+	return c.getCapacityConsumers.CallUnary(ctx, req)
 }
 
 // GetCapacityPolicy calls vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityPolicy.
@@ -153,6 +226,17 @@ type CapacityServiceHandler interface {
 	ListCapacityClaims(context.Context, *connect.Request[capacity.ListCapacityClaimsRequest]) (*connect.Response[capacity.ListCapacityClaimsResponse], error)
 	// ReconcileCapacity classifies observed GPU consumers against the ledger.
 	ReconcileCapacity(context.Context, *connect.Request[capacity.ReconcileCapacityRequest]) (*connect.Response[capacity.ReconcileCapacityResponse], error)
+	// GetCapacityUsage returns the usage record: each pool now, by hour of the
+	// week, the next 24 hours, and how admission requests were answered.
+	GetCapacityUsage(context.Context, *connect.Request[capacity.GetCapacityUsageRequest]) (*connect.Response[capacity.GetCapacityUsageResponse], error)
+	// GetCapacityQueue returns the deferred-work queue: waiting, running and
+	// recently finished jobs.
+	GetCapacityQueue(context.Context, *connect.Request[capacity.GetCapacityQueueRequest]) (*connect.Response[capacity.GetCapacityQueueResponse], error)
+	// GetCapacityFootprints returns the measured footprints sizing reads.
+	GetCapacityFootprints(context.Context, *connect.Request[capacity.GetCapacityFootprintsRequest]) (*connect.Response[capacity.GetCapacityFootprintsResponse], error)
+	// GetCapacityConsumers returns who is using the machine right now: each
+	// unit's memory, CPU and threads beside what its claims reserve.
+	GetCapacityConsumers(context.Context, *connect.Request[capacity.GetCapacityConsumersRequest]) (*connect.Response[capacity.GetCapacityConsumersResponse], error)
 	// GetCapacityPolicy returns all tunable policy levers.
 	GetCapacityPolicy(context.Context, *connect.Request[capacity.GetCapacityPolicyRequest]) (*connect.Response[capacity.GetCapacityPolicyResponse], error)
 	// SetCapacityPolicy updates a single policy lever and returns the full policy.
@@ -184,6 +268,30 @@ func NewCapacityServiceHandler(svc CapacityServiceHandler, opts ...connect.Handl
 		connect.WithSchema(capacityServiceMethods.ByName("ReconcileCapacity")),
 		connect.WithHandlerOptions(opts...),
 	)
+	capacityServiceGetCapacityUsageHandler := connect.NewUnaryHandler(
+		CapacityServiceGetCapacityUsageProcedure,
+		svc.GetCapacityUsage,
+		connect.WithSchema(capacityServiceMethods.ByName("GetCapacityUsage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	capacityServiceGetCapacityQueueHandler := connect.NewUnaryHandler(
+		CapacityServiceGetCapacityQueueProcedure,
+		svc.GetCapacityQueue,
+		connect.WithSchema(capacityServiceMethods.ByName("GetCapacityQueue")),
+		connect.WithHandlerOptions(opts...),
+	)
+	capacityServiceGetCapacityFootprintsHandler := connect.NewUnaryHandler(
+		CapacityServiceGetCapacityFootprintsProcedure,
+		svc.GetCapacityFootprints,
+		connect.WithSchema(capacityServiceMethods.ByName("GetCapacityFootprints")),
+		connect.WithHandlerOptions(opts...),
+	)
+	capacityServiceGetCapacityConsumersHandler := connect.NewUnaryHandler(
+		CapacityServiceGetCapacityConsumersProcedure,
+		svc.GetCapacityConsumers,
+		connect.WithSchema(capacityServiceMethods.ByName("GetCapacityConsumers")),
+		connect.WithHandlerOptions(opts...),
+	)
 	capacityServiceGetCapacityPolicyHandler := connect.NewUnaryHandler(
 		CapacityServiceGetCapacityPolicyProcedure,
 		svc.GetCapacityPolicy,
@@ -204,6 +312,14 @@ func NewCapacityServiceHandler(svc CapacityServiceHandler, opts ...connect.Handl
 			capacityServiceListCapacityClaimsHandler.ServeHTTP(w, r)
 		case CapacityServiceReconcileCapacityProcedure:
 			capacityServiceReconcileCapacityHandler.ServeHTTP(w, r)
+		case CapacityServiceGetCapacityUsageProcedure:
+			capacityServiceGetCapacityUsageHandler.ServeHTTP(w, r)
+		case CapacityServiceGetCapacityQueueProcedure:
+			capacityServiceGetCapacityQueueHandler.ServeHTTP(w, r)
+		case CapacityServiceGetCapacityFootprintsProcedure:
+			capacityServiceGetCapacityFootprintsHandler.ServeHTTP(w, r)
+		case CapacityServiceGetCapacityConsumersProcedure:
+			capacityServiceGetCapacityConsumersHandler.ServeHTTP(w, r)
 		case CapacityServiceGetCapacityPolicyProcedure:
 			capacityServiceGetCapacityPolicyHandler.ServeHTTP(w, r)
 		case CapacityServiceSetCapacityPolicyProcedure:
@@ -227,6 +343,22 @@ func (UnimplementedCapacityServiceHandler) ListCapacityClaims(context.Context, *
 
 func (UnimplementedCapacityServiceHandler) ReconcileCapacity(context.Context, *connect.Request[capacity.ReconcileCapacityRequest]) (*connect.Response[capacity.ReconcileCapacityResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.system_monitor.v1.capacity.CapacityService.ReconcileCapacity is not implemented"))
+}
+
+func (UnimplementedCapacityServiceHandler) GetCapacityUsage(context.Context, *connect.Request[capacity.GetCapacityUsageRequest]) (*connect.Response[capacity.GetCapacityUsageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityUsage is not implemented"))
+}
+
+func (UnimplementedCapacityServiceHandler) GetCapacityQueue(context.Context, *connect.Request[capacity.GetCapacityQueueRequest]) (*connect.Response[capacity.GetCapacityQueueResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityQueue is not implemented"))
+}
+
+func (UnimplementedCapacityServiceHandler) GetCapacityFootprints(context.Context, *connect.Request[capacity.GetCapacityFootprintsRequest]) (*connect.Response[capacity.GetCapacityFootprintsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityFootprints is not implemented"))
+}
+
+func (UnimplementedCapacityServiceHandler) GetCapacityConsumers(context.Context, *connect.Request[capacity.GetCapacityConsumersRequest]) (*connect.Response[capacity.GetCapacityConsumersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityConsumers is not implemented"))
 }
 
 func (UnimplementedCapacityServiceHandler) GetCapacityPolicy(context.Context, *connect.Request[capacity.GetCapacityPolicyRequest]) (*connect.Response[capacity.GetCapacityPolicyResponse], error) {

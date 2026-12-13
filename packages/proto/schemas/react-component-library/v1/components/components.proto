@@ -582,6 +582,18 @@ message DeleteComponentContentResponse {
   string sha256 = 2;
 }
 
+message GenerateComponentStoriesRequest {
+  string component_id = 1;
+}
+
+message GenerateComponentStoriesResponse {
+  string component_id = 1;
+  string version = 2;
+  string story_json = 3;
+  string source_path = 4;
+  int32 story_count = 5;
+}
+
 enum ComponentVersionStatus {
   COMPONENT_VERSION_STATUS_UNSPECIFIED = 0;
   COMPONENT_VERSION_STATUS_DRAFT = 1;

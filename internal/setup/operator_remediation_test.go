@@ -35,6 +35,7 @@ var operatorRemediationFiles = []string{
 	"../cli/projectcli/lifecycle.go",
 	"../../packages/harness-lifecycle/eligibility.go",
 	"requirements_report.go",
+	"requirements_detail.go",
 }
 
 // operatorFacingFields names the struct fields whose string values reach an

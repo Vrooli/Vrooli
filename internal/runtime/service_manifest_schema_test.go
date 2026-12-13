@@ -196,3 +196,197 @@ func TestAssetComponentsAreBuildOnly(t *testing.T) {
 		})
 	}
 }
+
+func TestServiceManifestSchemasMatchTypedOwnerContracts(t *testing.T) {
+	t.Run("build identity fields are go-only", func(t *testing.T) {
+		schema := compileRepoSchema(t, "service.schema.json#/definitions/componentBuild")
+		for _, tc := range []struct {
+			name string
+			doc  string
+			want bool
+		}{
+			{"go identity and tags", `{"kind":"go_module","source_identity_symbol":"main.SourceIdentity","tags":["linux","amd64"]}`, true},
+			{"identity on non-go build", `{"kind":"cargo","source_identity_symbol":"main.SourceIdentity"}`, false},
+			{"malformed Go tag", `{"kind":"go_module","tags":["linux/amd64"]}`, false},
+			{"unknown build property", `{"kind":"go_module","unexpected":true}`, false},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				var doc any
+				if err := json.Unmarshal([]byte(tc.doc), &doc); err != nil {
+					t.Fatal(err)
+				}
+				err := schema.Validate(doc)
+				if (err == nil) != tc.want {
+					t.Fatalf("valid=%t, want %t: %v", err == nil, tc.want, err)
+				}
+			})
+		}
+	})
+
+	t.Run("profile set requires default", func(t *testing.T) {
+		schema := compileRepoSchema(t, "service.schema.json")
+		for _, tc := range []struct {
+			name string
+			doc  string
+			want bool
+		}{
+			{"default profile", `{"dependencies":{"scenarios":{}},"profiles":{"default":{"components":["api"]}}}`, true},
+			{"missing default", `{"dependencies":{"scenarios":{}},"profiles":{"minimal":{"components":["api"]}}}`, false},
+			{"unknown profile property", `{"dependencies":{"scenarios":{}},"profiles":{"default":{"components":["api"],"unexpected":true}}}`, false},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				var doc any
+				if err := json.Unmarshal([]byte(tc.doc), &doc); err != nil {
+					t.Fatal(err)
+				}
+				err := schema.Validate(doc)
+				if (err == nil) != tc.want {
+					t.Fatalf("valid=%t, want %t: %v", err == nil, tc.want, err)
+				}
+			})
+		}
+	})
+
+	t.Run("sqlite maintenance is typed and strict", func(t *testing.T) {
+		schema := compileRepoSchema(t, "common.schema.json#/definitions/storageEntry/properties/sqlite_maintenance")
+		for _, tc := range []struct {
+			name string
+			doc  string
+			want bool
+		}{
+			{"incremental with owner", `{"mode":"incremental","rationale":"Repository-owned maintenance.","owner":"scenarios/storage-manager/api/main.go"}`, true},
+			{"incremental without owner", `{"mode":"incremental","rationale":"Repository-owned maintenance."}`, false},
+			{"unknown mode", `{"mode":"disabled","rationale":"Unsupported policy."}`, false},
+			{"unknown property", `{"mode":"external","rationale":"Upstream-owned.","extra":true}`, false},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				var doc any
+				if err := json.Unmarshal([]byte(tc.doc), &doc); err != nil {
+					t.Fatal(err)
+				}
+				err := schema.Validate(doc)
+				if (err == nil) != tc.want {
+					t.Fatalf("valid=%t, want %t: %v", err == nil, tc.want, err)
+				}
+			})
+		}
+	})
+
+	t.Run("sqlite maintenance is scoped to eligible files and reuse has a budget", func(t *testing.T) {
+		schema := compileRepoSchema(t, "common.schema.json#/definitions/storageEntry")
+		for _, tc := range []struct {
+			name string
+			doc  string
+			want bool
+		}{
+			{"incremental SQLite file", `{"rung":"owned","kind":"file","format":"sqlite","class":"data","regenerable":false,"sqlite_maintenance":{"mode":"incremental","rationale":"The owner performs incremental maintenance.","owner":"scenarios/example/api/maintenance.go"}}`, true},
+			{"policy on directory", `{"rung":"owned","kind":"dir","format":"sqlite","class":"data","regenerable":false,"sqlite_maintenance":{"mode":"external","rationale":"Upstream-owned."}}`, false},
+			{"reuse without byte budget", `{"rung":"owned","kind":"file","format":"sqlite","class":"data","regenerable":false,"sqlite_maintenance":{"mode":"reuse","rationale":"Retain within an explicit size ceiling."}}`, false},
+			{"reuse zero byte budget", `{"rung":"owned","kind":"file","format":"sqlite","class":"data","regenerable":false,"budget":{"max_bytes":"0GiB"},"sqlite_maintenance":{"mode":"reuse","rationale":"Retain within an explicit size ceiling."}}`, false},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				var doc any
+				if err := json.Unmarshal([]byte(tc.doc), &doc); err != nil {
+					t.Fatal(err)
+				}
+				err := schema.Validate(doc)
+				if (err == nil) != tc.want {
+					t.Fatalf("valid=%t, want %t: %v", err == nil, tc.want, err)
+				}
+			})
+		}
+	})
+}
+
+func TestResourceManifestSchemasMatchTypedOwnerContracts(t *testing.T) {
+	t.Run("unsupported platform health probe flag is boolean", func(t *testing.T) {
+		schema := compileRepoSchema(t, "resource.schema.json#/definitions/managedService/properties/attach_health_check_on_unsupported_platform")
+		for _, tc := range []struct {
+			value string
+			want  bool
+		}{{"true", true}, {"false", true}, {"\"true\"", false}, {"1", false}} {
+			var doc any
+			if err := json.Unmarshal([]byte(tc.value), &doc); err != nil {
+				t.Fatal(err)
+			}
+			if err := schema.Validate(doc); (err == nil) != tc.want {
+				t.Errorf("value %s: valid=%t, want %t: %v", tc.value, err == nil, tc.want, err)
+			}
+		}
+	})
+
+	t.Run("ram capacity does not require a degrade action", func(t *testing.T) {
+		schema := compileRepoSchema(t, "resource.schema.json#/definitions/capacityClaim")
+		for _, tc := range []struct {
+			name string
+			doc  string
+			want bool
+		}{
+			{"ram claim", `{"resource_kind":"ram","default_preferred_bytes":1024,"confidence":"estimated","profile":{"steps":[{"label":"default","default_amount_bytes":1024}]}}`, true},
+			{"vram requires apply", `{"resource_kind":"vram","default_preferred_bytes":1024,"confidence":"estimated","yield_when_idle":true,"profile":{"steps":[{"label":"default","default_amount_bytes":1024}]}}`, false},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				var doc any
+				if err := json.Unmarshal([]byte(tc.doc), &doc); err != nil {
+					t.Fatal(err)
+				}
+				err := schema.Validate(doc)
+				if (err == nil) != tc.want {
+					t.Fatalf("valid=%t, want %t: %v", err == nil, tc.want, err)
+				}
+			})
+		}
+	})
+
+	t.Run("harness declares supported model source vocabulary", func(t *testing.T) {
+		protocol := compileRepoSchema(t, "resource.schema.json#/properties/harness/properties/model_source_protocol")
+		for _, tc := range []struct {
+			value string
+			want  bool
+		}{{`"openai-chat-completions"`, true}, {`""`, false}, {`42`, false}} {
+			var doc any
+			if err := json.Unmarshal([]byte(tc.value), &doc); err != nil {
+				t.Fatal(err)
+			}
+			if err := protocol.Validate(doc); (err == nil) != tc.want {
+				t.Errorf("protocol %s: valid=%t, want %t: %v", tc.value, err == nil, tc.want, err)
+			}
+		}
+
+		contextSource := compileRepoSchema(t, "resource.schema.json#/properties/harness/properties/features/properties/context_window_source")
+		for _, tc := range []struct {
+			value string
+			want  bool
+		}{{`"claude-statusline/v1"`, true}, {`"codex-models-cache/v1"`, true}, {`"claude-statusline"`, false}} {
+			var doc any
+			if err := json.Unmarshal([]byte(tc.value), &doc); err != nil {
+				t.Fatal(err)
+			}
+			if err := contextSource.Validate(doc); (err == nil) != tc.want {
+				t.Errorf("context source %s: valid=%t, want %t: %v", tc.value, err == nil, tc.want, err)
+			}
+		}
+	})
+
+	t.Run("compose wheels are digest and size bounded", func(t *testing.T) {
+		schema := compileRepoSchema(t, "acquisition.schema.json#/properties/targets/items/properties/compose/items/properties/wheels/items")
+		good := `{"url":"https://files.pythonhosted.org/packages/demo.whl","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","download_bytes":10,"max_expanded_bytes":20,"max_entries":1}`
+		bad := `{"url":"http://example.com/demo.whl","sha256":"short","download_bytes":0,"max_expanded_bytes":20,"max_entries":1}`
+		for _, tc := range []struct {
+			name string
+			doc  string
+			want bool
+		}{{"bounded artifact", good, true}, {"unverified or unbounded artifact", bad, false}} {
+			t.Run(tc.name, func(t *testing.T) {
+				var doc any
+				if err := json.Unmarshal([]byte(tc.doc), &doc); err != nil {
+					t.Fatal(err)
+				}
+				err := schema.Validate(doc)
+				if (err == nil) != tc.want {
+					t.Fatalf("valid=%t, want %t: %v", err == nil, tc.want, err)
+				}
+			})
+		}
+	})
+}

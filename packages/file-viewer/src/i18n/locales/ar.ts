@@ -46,6 +46,8 @@ export const ar: LocaleMessages = {
     disableWordWrap: "تعطيل التفاف النص",
     download: "تنزيل",
     emptyFile: "هذا الملف فارغ.",
+    largeHtmlNotice: "قد يستغرق تحميل هذه الصفحة وقتًا وذاكرة إضافيين.",
+    openLargeHtml: "فتح المعاينة",
     textUnavailable: "يتجاوز هذا الملف الحد المسموح لمعاينة النص. نزّل الملف الأصلي لعرضه.",
     enableWordWrap: "تمكين التفاف النص",
     filePreviewFallback: "معاينة الملف",

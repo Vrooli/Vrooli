@@ -208,6 +208,28 @@ class DeleteGroupResponse(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
 
+class RestoreGroupRequest(_message.Message):
+    __slots__ = ("operation_key", "group", "roles", "member_session_ids")
+    OPERATION_KEY_FIELD_NUMBER: _ClassVar[int]
+    GROUP_FIELD_NUMBER: _ClassVar[int]
+    ROLES_FIELD_NUMBER: _ClassVar[int]
+    MEMBER_SESSION_IDS_FIELD_NUMBER: _ClassVar[int]
+    operation_key: str
+    group: Group
+    roles: _containers.RepeatedCompositeFieldContainer[Role]
+    member_session_ids: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, operation_key: _Optional[str] = ..., group: _Optional[_Union[Group, _Mapping]] = ..., roles: _Optional[_Iterable[_Union[Role, _Mapping]]] = ..., member_session_ids: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class RestoreGroupResponse(_message.Message):
+    __slots__ = ("group", "roles", "panes")
+    GROUP_FIELD_NUMBER: _ClassVar[int]
+    ROLES_FIELD_NUMBER: _ClassVar[int]
+    PANES_FIELD_NUMBER: _ClassVar[int]
+    group: Group
+    roles: _containers.RepeatedCompositeFieldContainer[Role]
+    panes: _containers.RepeatedCompositeFieldContainer[Pane]
+    def __init__(self, group: _Optional[_Union[Group, _Mapping]] = ..., roles: _Optional[_Iterable[_Union[Role, _Mapping]]] = ..., panes: _Optional[_Iterable[_Union[Pane, _Mapping]]] = ...) -> None: ...
+
 class ListRolesRequest(_message.Message):
     __slots__ = ("group_id",)
     GROUP_ID_FIELD_NUMBER: _ClassVar[int]

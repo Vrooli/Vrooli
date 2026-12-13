@@ -128,7 +128,7 @@ func fetchLedger(ctx context.Context, provider string) ([]byte, error) {
 		return nil, fmt.Errorf("read capability ledger: resolve %s: %w", provider, err)
 	}
 	client := portabilityconnect.NewPortabilityServiceClient(&http.Client{Timeout: tuning.PlatformSupportRequestTimeout()}, base)
-	response, err := client.GetGrid(ctx, connect.NewRequest(&portabilityv1.GetGridRequest{}))
+	response, err := client.GetGrid(ctx, connect.NewRequest(&portabilityv1.GetGridRequest{ManifestOnly: true}))
 	if err != nil {
 		return nil, fmt.Errorf("read capability ledger: get grid: %w", err)
 	}

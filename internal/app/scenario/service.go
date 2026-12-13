@@ -2,12 +2,8 @@ package scenarioapp
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
-	"regexp"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/vrooli/vrooli/internal/control"
@@ -45,7 +41,7 @@ type PhaseRunner interface {
 	RunPhase(name, phase string, opts lifecycle.PhaseOptions) error
 	FreshnessReportByName(name, customPath string) (lifecycle.FreshnessReport, error)
 	FreshnessInputsByName(name, customPath string) (lifecycle.FreshnessReport, error)
-	WaitScenario(name string, opts lifecycle.WaitOptions) (lifecycle.WaitOutcome, error)
+	WaitScenarioContext(ctx context.Context, name string, opts lifecycle.WaitOptions) (lifecycle.WaitOutcome, error)
 }
 
 type contextFreshnessRunner interface {
@@ -152,13 +148,17 @@ func lifecycleItemOutput(result orchestrator.StartResult, status string) Lifecyc
 }
 
 func (s Service) Stop(req StopRequest) ([]LifecycleItemOutput, error) {
+	ctx := req.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if lifecycle.InSandbox() {
-		if _, err := lifecycle.RunScenario(context.Background(), lifecycle.ScenarioRequest{Action: scenarioruntime.LifecycleOperationStop, Name: req.Name, CustomPath: req.CustomPath}); err != nil {
+		if _, err := lifecycle.RunScenario(ctx, lifecycle.ScenarioRequest{Action: scenarioruntime.LifecycleOperationStop, Name: req.Name, CustomPath: req.CustomPath}); err != nil {
 			return nil, err
 		}
 		return []LifecycleItemOutput{{Name: req.Name, Status: "stopped"}}, nil
 	}
-	if err := s.Runner.Stop(req.Name, lifecycle.StopOptions{CustomPath: req.CustomPath}); err != nil {
+	if err := s.Runner.Stop(req.Name, lifecycle.StopOptions{Context: req.Context, CustomPath: req.CustomPath}); err != nil {
 		return nil, err
 	}
 	return []LifecycleItemOutput{{Name: req.Name, Status: "stopped"}}, nil
@@ -248,6 +248,17 @@ func (s Service) FreshnessContext(ctx context.Context, req FreshnessRequest) (li
 }
 
 func (s Service) Status(req StatusRequest) (StatusResponse, error) {
+	return s.StatusContext(context.Background(), req)
+}
+
+// StatusContext keeps read-only status work bounded by the caller's lifetime.
+func (s Service) StatusContext(ctx context.Context, req StatusRequest) (StatusResponse, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return StatusResponse{}, err
+	}
 	if req.Name == "" {
 		inventory, err := s.Scenarios.InventoryReport()
 		if err != nil {
@@ -263,7 +274,17 @@ func (s Service) Status(req StatusRequest) (StatusResponse, error) {
 		}, nil
 	}
 
-	detail, err := s.Scenarios.Detail(req.Name)
+	// The concrete orchestrator supports cancellation through its registry and
+	// host evidence reads; legacy adapters retain the existing contract.
+	var detail orchestrator.Detail
+	var err error
+	if contextual, ok := s.Scenarios.(interface {
+		DetailContext(context.Context, string) (orchestrator.Detail, error)
+	}); ok {
+		detail, err = contextual.DetailContext(ctx, req.Name)
+	} else {
+		detail, err = s.Scenarios.Detail(req.Name)
+	}
 	if err != nil {
 		return StatusResponse{}, err
 	}
@@ -283,11 +304,15 @@ func (s Service) Status(req StatusRequest) (StatusResponse, error) {
 // its exit code. Infrastructure failures return an error; every orchestration
 // outcome — including the --timeout ceiling — is a WaitResponse.
 func (s Service) Wait(req WaitRequest) (WaitResponse, error) {
-	opts := lifecycle.WaitOptions{OnTransition: req.OnTransition}
+	return s.WaitContext(context.Background(), req)
+}
+
+func (s Service) WaitContext(ctx context.Context, req WaitRequest) (WaitResponse, error) {
+	opts := lifecycle.WaitOptions{OperationID: req.OperationID, OnTransition: req.OnTransition}
 	if req.TimeoutSeconds > 0 {
 		opts.Timeout = time.Duration(req.TimeoutSeconds) * time.Second
 	}
-	outcome, err := s.Runner.WaitScenario(req.Name, opts)
+	outcome, err := s.Runner.WaitScenarioContext(ctx, req.Name, opts)
 	if err != nil {
 		return WaitResponse{}, err
 	}
@@ -351,182 +376,4 @@ func (s Service) StopAll() (BatchResponse, error) {
 		return BatchResponse{}, err
 	}
 	return BatchResponseFromStopReport(report), nil
-}
-
-func (s Service) Port(req PortRequest) (PortResponse, error) {
-	if lifecycle.InSandbox() {
-		return s.hostPort(req)
-	}
-	var (
-		detail orchestrator.Detail
-		err    error
-	)
-	if strings.TrimSpace(req.Path) != "" {
-		detail, err = s.Scenarios.DetailAtPath(req.ScenarioName, req.Path)
-	} else {
-		detail, err = s.Scenarios.Detail(req.ScenarioName)
-	}
-	if err != nil {
-		return PortResponse{}, err
-	}
-	listPorts := RuntimePortOutputs(detail.Details.PortBindings)
-	portsMap := CopyIntMap(detail.Details.Ports)
-
-	if req.PortName == "" {
-		if detail.Details.Status != scenarioruntime.StatusRunning || len(portsMap) == 0 {
-			errMessage := noRunningRuntimePortsMessage(req.ScenarioName, detail.Details.Status, len(detail.Details.PortBindings))
-			if req.JSON {
-				return PortResponse{List: &PortListOutput{
-					Success:   false,
-					Scenario:  req.ScenarioName,
-					Ports:     []ListPortOutput{},
-					Error:     errMessage,
-					ErrorCode: "scenario_not_running",
-				}}, nil
-			}
-			return PortResponse{}, errors.New(errMessage)
-		}
-		list := &PortListOutput{
-			Success:  true,
-			Scenario: req.ScenarioName,
-			Ports:    listPorts,
-		}
-		if req.JSON {
-			list.Metadata = map[string]int{"count": len(listPorts)}
-		}
-		return PortResponse{List: list}, nil
-	}
-
-	if detail.Details.Status != scenarioruntime.StatusRunning {
-		errMessage := noRunningRuntimePortsMessage(req.ScenarioName, detail.Details.Status, len(detail.Details.PortBindings))
-		if req.JSON {
-			return PortResponse{Single: &PortSingleOutput{
-				Success:   false,
-				Scenario:  req.ScenarioName,
-				PortName:  req.PortName,
-				Error:     errMessage,
-				ErrorCode: "scenario_not_running",
-			}}, nil
-		}
-		return PortResponse{}, errors.New(errMessage)
-	}
-
-	resolved, ok := scenariomodel.ResolveRuntimePort(detail.Scenario.Manifest, detail.Details.PortBindings, portsMap, req.PortName)
-	if !ok {
-		if req.JSON {
-			return PortResponse{Single: &PortSingleOutput{
-				Success:   false,
-				Scenario:  req.ScenarioName,
-				PortName:  req.PortName,
-				Error:     fmt.Sprintf("No running port named %s for scenario", req.PortName),
-				ErrorCode: "port_not_found",
-			}}, nil
-		}
-		return PortResponse{}, fmt.Errorf("no running port named %s for scenario %q", req.PortName, req.ScenarioName)
-	}
-
-	return PortResponse{Single: &PortSingleOutput{
-		Success:  true,
-		Scenario: req.ScenarioName,
-		PortName: resolved.Key,
-		Step:     resolved.Step,
-		Port:     resolved.Port,
-	}}, nil
-}
-
-func noRunningRuntimePortsMessage(scenarioName string, status string, bindingCount int) string {
-	trimmedStatus := strings.TrimSpace(status)
-	if trimmedStatus == "" {
-		trimmedStatus = "unknown"
-	}
-	if bindingCount > 0 && trimmedStatus != scenarioruntime.StatusRunning {
-		return fmt.Sprintf("runtime registry for scenario %q is %s with %d port binding(s), but only running runtimes expose ports; check `vrooli runtime supervisor status` and restart the scenario if needed", scenarioName, trimmedStatus, bindingCount)
-	}
-	return fmt.Sprintf("no running runtime ports found for scenario %q", scenarioName)
-}
-
-func (s Service) hostPort(req PortRequest) (PortResponse, error) {
-	resp, err := lifecycle.RunScenario(context.Background(), lifecycle.ScenarioRequest{
-		Action:   "port",
-		Name:     req.ScenarioName,
-		PortName: req.PortName,
-	})
-	if err != nil {
-		return PortResponse{}, err
-	}
-	if req.PortName == "" {
-		return PortResponse{}, fmt.Errorf("sandbox host port proxy requires a port name")
-	}
-	port, parseErr := parsePort(resp.Stdout)
-	if parseErr != nil {
-		return PortResponse{}, parseErr
-	}
-	return PortResponse{Single: &PortSingleOutput{
-		Success:  true,
-		Scenario: req.ScenarioName,
-		PortName: req.PortName,
-		Port:     port,
-	}}, nil
-}
-
-func parsePort(output string) (int, error) {
-	match := regexp.MustCompile(`\b(\d{2,5})\b`).FindStringSubmatch(output)
-	if len(match) < serviceParameterC {
-		return 0, fmt.Errorf("host port proxy returned no port in %q", strings.TrimSpace(output))
-	}
-	port, err := strconv.Atoi(match[1])
-	if err != nil {
-		return 0, fmt.Errorf("parse host port proxy output: %w", err)
-	}
-	return port, nil
-}
-
-func (s Service) Open(req OpenRequest) (OpenOutput, error) {
-	resolved, err := s.Scenarios.ResolvePort(req.ScenarioName, req.PortName)
-	if err != nil {
-		return OpenOutput{}, err
-	}
-	if !req.PrintURL && !req.JSON {
-		if err := s.OpenURL(resolved.URL); err != nil {
-			return OpenOutput{}, err
-		}
-		return OpenOutput{}, nil
-	}
-	return OpenOutput{
-		Success:  true,
-		Scenario: req.ScenarioName,
-		PortName: resolved.Name,
-		Port:     resolved.Port,
-		URL:      resolved.URL,
-	}, nil
-}
-
-func envPortMap(manifest scenariomodel.ServiceManifest, ports map[string]int) map[string]int {
-	out := make(map[string]int, len(ports))
-	for portName, port := range ports {
-		envVar := manifest.PortEnvVar(portName)
-		if envVar == "" {
-			envVar = strings.ToUpper(strings.ReplaceAll(portName, "-", "_")) + "_PORT"
-		}
-		out[envVar] = port
-	}
-	return out
-}
-
-func endpointOutputs(manifest scenariomodel.ServiceManifest, ports map[string]int) []EndpointOutput {
-	endpoints := scenariomodel.RuntimeEndpoints(manifest, ports)
-	if len(endpoints) == 0 {
-		return nil
-	}
-	out := make([]EndpointOutput, 0, len(endpoints))
-	for _, endpoint := range endpoints {
-		out = append(out, EndpointOutput{
-			Name:        endpoint.Name,
-			Key:         endpoint.Key,
-			Description: endpoint.Description,
-			Port:        endpoint.Port,
-			URL:         endpoint.URL,
-		})
-	}
-	return out
 }

@@ -79,6 +79,9 @@ message ProjectResourceStatus {
 
   // Raw probe payload as returned by the resource; null when none. Arbitrary JSON.
   google.protobuf.Value raw = 9;
+
+  // Whether current artifact bytes were audited; fast observations report not_evaluated.
+  string artifact_verification = 10;
 }
 
 // ProjectScenarioStatus is one scenario's runtime view (orchestrator.ScenarioView).

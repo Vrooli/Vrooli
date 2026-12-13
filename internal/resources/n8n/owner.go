@@ -28,7 +28,6 @@ const (
 	SyntheticPostgresName          = "pg"
 	SyntheticPostgresDB            = "workflow"
 	ImagePeakBytes           int64 = 3 * 1024 * 1024 * 1024
-	DiskFloorBytes           int64 = 120 * 1024 * 1024 * 1024
 	imageOwnerID                   = "resource:n8n:image:2.48.0"
 	readinessTimeout               = 90 * time.Second
 	n8nReadinessPath               = "/healthz/readiness"
@@ -187,51 +186,67 @@ type leaseDetails interface {
 	Details(context.Context) (DiskReservationDetails, error)
 }
 
+// DiskAdmission reserves one disk job on Docker's data root, held to the host
+// disk floor.
 type DiskAdmission interface {
-	Reserve(context.Context, string, string, int64, int64) (DiskLease, error)
+	Reserve(ctx context.Context, ownerID, dockerRoot string, peak int64) (DiskLease, error)
 }
 
 type capacityAdmission struct{ home string }
 
-func (a capacityAdmission) Reserve(ctx context.Context, ownerID, path string, peak, floor int64) (DiskLease, error) {
+func (a capacityAdmission) Reserve(ctx context.Context, ownerID, dockerRoot string, peak int64) (DiskLease, error) {
 	store, err := capacity.NewSQLiteStore(ctx, capacity.Config{HomeDir: a.home})
 	if err != nil {
 		return nil, fmt.Errorf("open host capacity admission owner: %w", err)
 	}
-	reservation, err := store.ReserveDisk(ctx, ownerID, path, peak, floor)
+	job := fmt.Sprintf("image-%d", time.Now().UTC().UnixNano())
+	receipt, capability, err := store.ReserveDiskJob(ctx, capacity.DiskJobRequest{OwnerID: ownerID, JobID: job, Paths: []capacity.DiskJobPath{{Path: dockerRoot, Role: "pinned n8n image", PeakBytes: peak, DockerRootDir: true}}})
 	if err != nil {
 		_ = store.Close()
 		return nil, err
 	}
-	return &capacityLease{store: store, id: reservation.ID, reservation: reservation}, nil
+	return &capacityLease{store: store, receipt: receipt, capability: capability}, nil
 }
 
 type capacityLease struct {
-	store       *capacity.SQLiteStore
-	id          string
-	reservation capacity.DiskReservation
+	store      *capacity.SQLiteStore
+	receipt    capacity.DiskJobReceipt
+	capability string
 }
 
-func (l *capacityLease) Heartbeat(ctx context.Context) error { return l.store.HeartbeatDisk(ctx, l.id) }
+func (l *capacityLease) Heartbeat(ctx context.Context) error {
+	return l.store.HeartbeatDiskJob(ctx, l.receipt.ID, l.capability, l.receipt.ProcessID, l.receipt.ProcessStart)
+}
+
+// Details reports the admission-time free space on the leased filesystem and
+// every other active disk job path on it.
 func (l *capacityLease) Details(ctx context.Context) (DiskReservationDetails, error) {
-	details := DiskReservationDetails{ID: l.id, Path: l.reservation.Path, PeakBytes: l.reservation.PeakBytes, FreeBytes: l.reservation.Available, OtherReservedBytes: l.reservation.Reserved}
-	rows, err := l.store.ListDiskReservations(ctx, capacity.DiskReservationFilter{FilesystemID: l.reservation.FilesystemID, ActiveOnly: true})
+	details := DiskReservationDetails{ID: l.receipt.ID}
+	if len(l.receipt.Paths) == 0 || len(l.receipt.Filesystems) == 0 {
+		return details, errors.New("disk job receipt names no path")
+	}
+	fs := l.receipt.Filesystems[0]
+	details.Path, details.PeakBytes, details.FreeBytes, details.OtherReservedBytes = l.receipt.Paths[0].Path, fs.PeakBytes, fs.AvailableBytes, fs.OtherReservedBytes
+	jobs, err := l.store.ListDiskJobs(ctx, true)
 	if err != nil {
 		return details, err
 	}
-	for _, row := range rows {
-		if row.ID == l.id {
+	for _, job := range jobs {
+		if job.ID == l.receipt.ID || len(job.Filesystems) == 0 {
 			continue
 		}
-		details.OtherReservations = append(details.OtherReservations, DiskReservationSummary{OwnerID: row.OwnerID, Path: row.Path, PeakBytes: row.PeakBytes, FloorBytes: row.FloorBytes, Status: row.Status})
+		for _, p := range job.Paths {
+			if p.FilesystemID == fs.FilesystemID {
+				details.OtherReservations = append(details.OtherReservations, DiskReservationSummary{OwnerID: job.OwnerID, Path: p.Path, PeakBytes: p.PeakBytes, FloorBytes: job.Filesystems[0].FloorBytes, Status: job.Status})
+			}
+		}
 	}
 	return details, nil
 }
 
 func (l *capacityLease) Release(ctx context.Context) error {
-	releaseErr := l.store.ReleaseDisk(ctx, l.id)
-	closeErr := l.store.Close()
-	return errors.Join(releaseErr, closeErr)
+	_, err := l.store.CompleteDiskJob(ctx, l.receipt.ID, l.capability, l.receipt.ProcessID, l.receipt.ProcessStart)
+	return errors.Join(err, l.store.Close())
 }
 
 // Owner owns only containers and networks whose labels match the F7 resource
@@ -245,7 +260,6 @@ type Owner struct {
 	HTTPClient *http.Client
 	PollEvery  time.Duration
 	ImagePeak  int64
-	DiskFloor  int64
 	// WebhookPublishWait bounds testable publication-service reconciliation.
 	WebhookPublishWait time.Duration
 }
@@ -259,7 +273,6 @@ func NewOwner(home string) *Owner {
 		HTTPClient: &http.Client{Timeout: 2 * time.Second},
 		PollEvery:  2 * time.Second,
 		ImagePeak:  ImagePeakBytes,
-		DiskFloor:  DiskFloorBytes,
 	}
 }
 
@@ -366,7 +379,7 @@ func (o *Owner) client() *http.Client {
 }
 
 // AcquireImage is the sole pull path. It reserves a peak on the daemon's
-// actual DockerRootDir filesystem with a 120 GiB post-peak floor, heartbeats
+// actual DockerRootDir filesystem, held to the host disk floor, heartbeats
 // for the full pull, and never broadens to a floating tag.
 func (o *Owner) AcquireImage(ctx context.Context) (ImageReceipt, error) {
 	receipt := ImageReceipt{Image: o.image(), Version: ImageVersion}
@@ -392,14 +405,11 @@ func (o *Owner) AcquireImage(ctx context.Context) (ImageReceipt, error) {
 	if o.Admission == nil {
 		return receipt, fmt.Errorf("disk admission owner is unavailable; refusing image acquisition")
 	}
-	peak, floor := o.ImagePeak, o.DiskFloor
+	peak := o.ImagePeak
 	if peak <= 0 {
 		peak = ImagePeakBytes
 	}
-	if floor <= 0 {
-		floor = DiskFloorBytes
-	}
-	lease, err := o.Admission.Reserve(ctx, imageOwnerID, root, peak, floor)
+	lease, err := o.Admission.Reserve(ctx, imageOwnerID, root, peak)
 	if err != nil {
 		return receipt, fmt.Errorf("admit n8n image acquisition on %s: %w", root, err)
 	}

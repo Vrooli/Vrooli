@@ -95,6 +95,57 @@ enum FreshnessState {
   FRESHNESS_STATE_NOT_APPLICABLE = 5;
 }
 
+// The next action and recovery choices projected by the proposal domain.
+enum ProposalReviewAction {
+  PROPOSAL_REVIEW_ACTION_UNSPECIFIED = 0;
+  PROPOSAL_REVIEW_ACTION_REVIEW_COMMIT_PREVIEW = 1;
+  PROPOSAL_REVIEW_ACTION_AUTHENTICATE_OPERATOR = 2;
+  PROPOSAL_REVIEW_ACTION_RELOAD_PROPOSAL = 3;
+  PROPOSAL_REVIEW_ACTION_ADOPT_LATEST_FILES = 4;
+  PROPOSAL_REVIEW_ACTION_ACKNOWLEDGE_PRIOR_WORK = 5;
+  PROPOSAL_REVIEW_ACTION_REFRESH_PROPOSAL = 6;
+  PROPOSAL_REVIEW_ACTION_REVIEW_STAGED_CHANGES = 7;
+  PROPOSAL_REVIEW_ACTION_CHECK_STATUS = 8;
+  PROPOSAL_REVIEW_ACTION_RETURN_CURRENT_REVIEW = 9;
+}
+
+// Stable reason codes returned by the shared read/write eligibility policy.
+enum ProposalReviewBlockerCode {
+  PROPOSAL_REVIEW_BLOCKER_UNSPECIFIED = 0;
+  PROPOSAL_REVIEW_BLOCKER_CLOSED = 1;
+  PROPOSAL_REVIEW_BLOCKER_HISTORICAL_REVISION = 2;
+  PROPOSAL_REVIEW_BLOCKER_STALE_REVISION = 3;
+  PROPOSAL_REVIEW_BLOCKER_CAPTURE_UNAVAILABLE = 4;
+  PROPOSAL_REVIEW_BLOCKER_PRIOR_WORK_ACKNOWLEDGMENT = 5;
+  PROPOSAL_REVIEW_BLOCKER_DESTINATION_BRANCH_REQUIRED = 6;
+  PROPOSAL_REVIEW_BLOCKER_BRANCH_CHANGED = 7;
+  PROPOSAL_REVIEW_BLOCKER_STATUS_UNKNOWN = 8;
+  PROPOSAL_REVIEW_BLOCKER_CONTENT_DRIFT = 9;
+  PROPOSAL_REVIEW_BLOCKER_BASE_MOVED = 10;
+  PROPOSAL_REVIEW_BLOCKER_STAGED_VERSION_DIFFERS = 11;
+  PROPOSAL_REVIEW_BLOCKER_FOREIGN_STAGED = 12;
+}
+
+message ProposalReviewBlocker {
+  ProposalReviewBlockerCode code = 1;
+  string detail = 2;
+  repeated string paths = 3;
+  ProposalReviewAction recovery_action = 4;
+}
+
+// Read-time proposal actions and blockers. This is advisory; mutation
+// endpoints re-evaluate the same domain policy against current facts.
+message ProposalReviewProjection {
+  int32 subject_revision = 1;
+  int32 current_revision = 2;
+  bool historical = 3;
+  bool operator_authorized = 4;
+  string authority_reason = 5;
+  ProposalReviewAction next_action = 6;
+  repeated ProposalReviewAction available_actions = 7;
+  repeated ProposalReviewBlocker blockers = 8;
+}
+
 // Severity of a message validation issue.
 enum IssueSeverity {
   // Unset.
@@ -339,6 +390,8 @@ message Proposal {
   // Live registry identity of the destination repository.
   string repository_name = 25;
   string repository_path = 26;
+  // Current next action, evaluated by the same domain eligibility policy as ApplyProposal.
+  ProposalReviewProjection review = 27;
 }
 
 // A file recorded by an anchor.

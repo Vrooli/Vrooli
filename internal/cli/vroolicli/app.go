@@ -70,11 +70,12 @@ import (
 )
 
 type VersionInfo struct {
-	CLIVersion                    string
-	PlatformVersion               string
-	BuildIdentity                 string
-	RuntimeHomeContractSHA256     string
-	PersistentStateContractSHA256 string
+	CLIVersion      string
+	PlatformVersion string
+	BuildIdentity   string
+	// ContractDigests computes the compiled contracts only when the version
+	// protocol requests them. Metrics need only the version strings.
+	ContractDigests func() (runtimeHome, persistentState string)
 }
 
 type Config struct {
@@ -211,6 +212,8 @@ func RegisteredLeafPaths() ([]string, error) {
 	}
 	paths = append(paths, "agent launch", "agent list", "agent reap", "agent authorize", "agent authorization", "agent identity-binding", "agent revoke-authorization", "hygiene", "lifecycle protect")
 	paths = append(paths, "agent recover", "agent recover list", "agent recover reconcile", "agent recover investigate")
+	paths = append(paths, "mcp inventory", "mcp status", "mcp list", "mcp update-check", "mcp probe", "mcp show", "mcp enable", "mcp disable", "mcp add", "mcp remove")
+	paths = append(paths, "resource mcp inventory", "resource mcp status", "resource mcp list", "resource mcp update-check", "resource mcp probe", "resource mcp show", "resource mcp enable", "resource mcp disable", "resource mcp add", "resource mcp remove")
 	paths = append(paths,
 		"cleanup orphans", "cleanup locks", "cleanup template-validation",
 		"orphans list", "orphans kill", "locks list", "locks clean",
@@ -347,7 +350,11 @@ func WriteVersion(w io.Writer, root string, globals rootcli.GlobalOptions, info 
 	}
 	return cliout.RenderJSONOr(w, format,
 		func(w io.Writer) error {
-			return cliout.WriteProtoJSON(w, cliVersionMessage(versionOutput{CLIVersion: info.CLIVersion, PlatformVersion: info.PlatformVersion, Root: root, BuildIdentity: info.BuildIdentity, RuntimeHomeContractSHA256: info.RuntimeHomeContractSHA256, PersistentStateContractSHA256: info.PersistentStateContractSHA256}))
+			out := versionOutput{CLIVersion: info.CLIVersion, PlatformVersion: info.PlatformVersion, Root: root, BuildIdentity: info.BuildIdentity}
+			if info.ContractDigests != nil {
+				out.RuntimeHomeContractSHA256, out.PersistentStateContractSHA256 = info.ContractDigests()
+			}
+			return cliout.WriteProtoJSON(w, cliVersionMessage(out))
 		},
 		func(w io.Writer) error {
 			_, _ = fmt.Fprintf(w, "Vrooli CLI v%s\n", info.CLIVersion)
@@ -746,11 +753,7 @@ func topLevelHandlerDefinitions() map[topcli.CommandID]rootcli.Handler[*AppConte
 			return scenariohandlers.RootHandler(commandStdout, func(ctx *AppContext) io.Writer { return ctx.Stderr }, func(ctx *AppContext) rootcli.GlobalOptions { return ctx.Globals }, ctx.app.Registry().ScenarioHandler, ctx.app.Registry().SuggestScenario)(ctx, args)
 		},
 		topcli.CommandUX: func(ctx *AppContext, args []string) error {
-			if len(args) != 0 && !commandtree.WantsHelp(args) {
-				return rootcli.UsageErrorf("ux", "UX capture is implemented by `git-control-tower ux-capture`; run `git-control-tower ux-capture --help` for options")
-			}
-			_, err := fmt.Fprintln(commandStdout(ctx), topcli.UXHelpText())
-			return err
+			return ctx.app.runUXCommand(ctx, args)
 		},
 		topcli.CommandPackage: topLevelPackageHandler(),
 		topcli.CommandResource: resourcehandlers.RootHandler(rootcli.HandlerDeps[*AppContext]{
@@ -878,12 +881,16 @@ func topLevelHandlerDefinitions() map[topcli.CommandID]rootcli.Handler[*AppConte
 		},
 		topcli.CommandWorkload: hosthandlers.WorkloadHandler(rootcli.HandlerDeps[*AppContext]{Root: func(ctx *AppContext) string { return ctx.Root }, Globals: func(ctx *AppContext) rootcli.GlobalOptions { return ctx.Globals }, OperationContext: func(ctx *AppContext) context.Context { return ctx.OperationContext() }, Stdout: commandStdout, Stderr: func(ctx *AppContext) io.Writer { return ctx.Stderr }}),
 		topcli.CommandAgent:    func(ctx *AppContext, args []string) error { return ctx.app.runAgentCommand(ctx, args) },
+		topcli.CommandMCP:      func(ctx *AppContext, args []string) error { return ctx.app.runMCPCommand(ctx, args) },
 		topcli.CommandBrowser: func(ctx *AppContext, args []string) error {
 			return browseraccess.Handler(browseraccess.Config{Stdout: ctx.Stdout, Stderr: ctx.Stderr})(ctx.OperationContext(), args)
 		},
 		topcli.CommandCapacity: capacityhandlers.RootHandler(rootcli.HandlerDeps[*AppContext]{
-			Stdout:       commandStdout,
-			OutputFormat: projectOutputFormat,
+			Stdout:           commandStdout,
+			OutputFormat:     projectOutputFormat,
+			OperationContext: func(ctx *AppContext) context.Context { return ctx.OperationContext() },
+			Stdin:            func(ctx *AppContext) io.Reader { return ctx.Stdin },
+			Stderr:           func(ctx *AppContext) io.Writer { return ctx.Stderr },
 		}),
 		topcli.CommandCapability: capabilityhandlers.RootHandler(rootcli.HandlerDeps[*AppContext]{
 			Root:             func(ctx *AppContext) string { return ctx.Root },

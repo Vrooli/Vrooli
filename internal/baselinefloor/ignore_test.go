@@ -53,6 +53,7 @@ func TestIgnoreMatcherAppliesRepositoryGitignoreRules(t *testing.T) {
 		{".vrooli/service.json", false, false}, // config is source
 		{".vrooli/secrets.json", false, true},  // floor: secrets
 		{".vrooli/state", true, true},          // floor: runtime state
+		{".vrooli/research", false, true},      // floor: external operator research link
 		{".vrooli/x.lock", false, true},        // floor: locks (root .gitignore anchors .vrooli/*.lock to the repo root)
 		{"api/store.db-wal", false, true},      // floor: database journals
 		{"api/store.sqlite", false, true},      // floor: databases

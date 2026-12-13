@@ -96,7 +96,7 @@ function isHtmlZoom(value: unknown): value is number | "fit" {
 function HtmlPreview(props: PreviewRendererProps) {
   const { model, text, onNavigate, source: previewSource } = props;
   const { t } = useFileViewerText();
-  const { content, error } = useHtmlPreview(model, text);
+  const { content, error, openLarge } = useHtmlPreview(model, text);
   const [source, setSource] = useState(!!model.line || !!text?.truncated);
   const [viewport, setViewport] = useViewPreference<HtmlViewport>(VIEW_PREFERENCE_KEYS.htmlViewport, "responsive", isHtmlViewport);
   const [zoom, setZoom] = useViewPreference<number | "fit">(VIEW_PREFERENCE_KEYS.htmlZoom, "fit", isHtmlZoom);
@@ -139,6 +139,12 @@ function HtmlPreview(props: PreviewRendererProps) {
   const toggleLabel = t(source ? strings.viewer.htmlRendered : strings.viewer.htmlSource);
   const selectClass = `${viewerSelectClass} border-transparent bg-transparent`;
 
+  if (openLarge) return <div className="grid justify-items-center gap-3 p-6 text-center">
+    <p>{t(strings.viewer.largeHtmlNotice)}</p>
+    <button type="button" className="rounded border px-4 py-3" onClick={openLarge}>
+      {t(strings.viewer.openLargeHtml)} ({Math.ceil(model.sizeBytes / 1048576)} MiB)
+    </button>
+  </div>;
   if (error) return <UnavailableText model={model} failed={error === "fetch"} />;
   if (content === null) return <div role="status" className="p-6 text-sm text-fv-text-muted">{t(strings.viewer.loadingPreview)}</div>;
   if (content === "") return <EmptyText />;

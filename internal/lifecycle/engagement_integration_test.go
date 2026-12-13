@@ -246,6 +246,13 @@ func TestEngagedLiveBuildsFromFrozenSharedSources(t *testing.T) {
 	if result.Health != "healthy" {
 		t.Fatalf("health = %q", result.Health)
 	}
+	serving, err := runner.withSourceLayout(item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stale, reasons, err := runner.SetupNeeded(serving, false); err != nil || stale {
+		t.Fatalf("frozen artifact should be reusable after serving start: %v %v", reasons, err)
+	}
 	if _, err := runner.Restart("alpha", StartOptions{ForceSetup: true}); err != nil {
 		t.Fatalf("forced rebuild of engaged live: %v", err)
 	}

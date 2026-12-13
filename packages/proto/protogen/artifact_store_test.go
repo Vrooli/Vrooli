@@ -67,6 +67,42 @@ func TestArtifactStorePublishesAndResolvesImmutableSnapshot(t *testing.T) {
 	}
 }
 
+func TestArtifactStoreStatusDoesNotCreateReaderLeases(t *testing.T) {
+	store, err := NewArtifactStore(filepath.Join(writableTempDir(t), "proto"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Publish(context.Background(), testCandidate(t, writableTempDir(t), "status", "status")); err != nil {
+		t.Fatal(err)
+	}
+	leaseRoot := filepath.Join(store.Root, "leases")
+	before, err := os.Stat(leaseRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, err := store.Status(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !status.Active.Valid || !status.LastKnownGood.Valid {
+		t.Fatalf("status selections = active %+v, last-known-good %+v; want both valid", status.Active, status.LastKnownGood)
+	}
+	if len(status.Leases) != 0 {
+		t.Fatalf("status leases = %+v, want none", status.Leases)
+	}
+	entries, err := os.ReadDir(leaseRoot)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("status created reader leases: entries=%v err=%v", entries, err)
+	}
+	after, err := os.Stat(leaseRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !before.ModTime().Equal(after.ModTime()) {
+		t.Fatalf("status modified lease directory: before=%s after=%s", before.ModTime(), after.ModTime())
+	}
+}
+
 func TestArtifactStoreActivePublicationFailurePreservesPreviousSelection(t *testing.T) {
 	store, err := NewArtifactStore(filepath.Join(writableTempDir(t), "proto"))
 	if err != nil {
@@ -206,6 +242,43 @@ func TestArtifactStoreLeaseDefersGarbageCollection(t *testing.T) {
 	if removed != 1 {
 		t.Fatalf("removed = %d, want 1 after lease release", removed)
 	}
+}
+
+func TestArtifactStoreCollectionRemovesOnlyStaleMalformedLeases(t *testing.T) {
+	store, err := NewArtifactStore(filepath.Join(writableTempDir(t), "proto"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Publish(context.Background(), testCandidate(t, writableTempDir(t), "active", "active")); err != nil {
+		t.Fatal(err)
+	}
+	leaseRoot := filepath.Join(store.Root, "leases")
+	stale := filepath.Join(leaseRoot, "stale.json")
+	recent := filepath.Join(leaseRoot, "recent.json")
+	for _, path := range []string{stale, recent} {
+		if err := os.WriteFile(path, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now := time.Now()
+	old := now.Add(-defaultMalformedLeaseGrace - time.Second)
+	if err := os.Chtimes(stale, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Collect(context.Background(), now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(stale); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("stale malformed lease still exists: stat err = %v", err)
+	}
+	if _, err := os.Stat(recent); err != nil {
+		t.Fatalf("recent malformed lease was removed: stat err = %v", err)
+	}
+	active, err := store.Resolve(context.Background())
+	if err != nil {
+		t.Fatalf("active snapshot became unavailable after lease cleanup: %v", err)
+	}
+	_ = active.Close()
 }
 
 func TestArtifactStoreRepublishIsIdempotent(t *testing.T) {

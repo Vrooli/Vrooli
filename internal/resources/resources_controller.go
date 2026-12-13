@@ -86,16 +86,36 @@ func (c *Controller) resourceControl() *resourcecontrol.Service {
 }
 
 func (c *Controller) Status(name string, fast bool) (Status, error) {
-	status, err := c.resourceControl().Status(name, fast)
+	return c.StatusContext(context.Background(), name, fast)
+}
+
+// StatusContext preserves caller cancellation through resource probing.
+func (c *Controller) StatusContext(ctx context.Context, name string, fast bool) (Status, error) {
+	status, err := c.resourceControl().StatusContext(ctx, name, fast)
 	if err != nil {
 		return status, err
 	}
-	return c.withEffectiveCapacity(status)
+	status, err = c.withEffectiveCapacity(status)
+	if err != nil {
+		return status, err
+	}
+	if err := ctx.Err(); err != nil {
+		return Status{}, err
+	}
+	return status, nil
 }
 
 func (c *Controller) ListStatuses(fast bool, onlyEnabled bool) ([]Status, error) {
 	report, err := c.ListStatusesReport(fast, onlyEnabled)
 	return report.Items, err
+}
+
+// ListStatusesForHealthObservation observes process and health state without
+// auditing current artifact bytes. Callers that need artifact attestation use
+// ListStatuses instead. The returned statuses identify skipped audits as
+// artifact_verification=not_evaluated.
+func (c *Controller) ListStatusesForHealthObservation(fast bool, onlyEnabled bool) ([]Status, error) {
+	return c.ForHealthObservation().ListStatuses(fast, onlyEnabled)
 }
 
 func (c *Controller) ListStatusesReport(fast bool, onlyEnabled bool) (StatusReport, error) {
@@ -122,12 +142,6 @@ func (c *Controller) RunContext(ctx context.Context, name string, args []string,
 		return err
 	}
 	return c.resourceControl().RunContext(ctx, name, args, stdout, stderr)
-}
-
-// RunContextWithNoReclaim applies request-scoped strict admission without
-// copying controller state or changing policy for later operations.
-func (c *Controller) RunContextWithNoReclaim(ctx context.Context, name string, args []string, stdout, stderr io.Writer, noReclaim bool) error {
-	return c.RunContextWithCapacityClaim(ctx, name, args, stdout, stderr, noReclaim, "", 0)
 }
 
 // RunContextWithCapacityClaim applies request-scoped strict admission and can
@@ -262,5 +276,15 @@ func (c *Controller) withResourceCapacity(ctx context.Context, name, operation s
 	noReclaim, _ := ctx.Value(noReclaimContextKey{}).(bool)
 	claimID, _ := ctx.Value(reuseCapacityClaimContextKey{}).(string)
 	minimumBytes, _ := ctx.Value(minimumCapacityClaimContextKey{}).(int64)
-	return admit(ctx, capacity.AdmitOptions{Root: c.Root, ResourceName: name, NoReclaim: c.NoReclaim || noReclaim, ReuseClaimID: claimID, MinimumClaimBytes: minimumBytes, Log: os.Stderr}, run)
+	return admit(ctx, capacity.AdmitOptions{Root: c.Root, ResourceName: name, NoReclaim: c.NoReclaim || noReclaim, ReuseClaimID: claimID, MinimumClaimBytes: minimumBytes, OperatorChoices: c.capacityChoices, Log: os.Stderr}, run)
+}
+
+// capacityChoices reads the operator's per-resource capacity choices, which
+// admission sizing needs to identify a footprint that depends on a tunable.
+func (c *Controller) capacityChoices(ctx context.Context) (map[string]capacity.FitResourceChoice, error) {
+	doc, err := c.operatorStateService().Effective(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return doc.CapacityChoices(), nil
 }

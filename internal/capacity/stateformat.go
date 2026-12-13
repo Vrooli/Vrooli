@@ -11,10 +11,14 @@ import (
 // from the types and DDL, so it moves on its own whenever a stored column or
 // payload field is added, removed, renamed or retyped. This constant makes that
 // move a review event instead of a silent compatibility change: a deliberate
-// shape change must bump SchemaVersion, add the downlevel fixture that proves
-// the new version is readable by the version it claims to support, and re-pin
-// this digest. Update it for no other reason.
-const capacitySchemaDigest = "6c6d66b7d1642f085c004ad8efb22c47b650219cbaf952b397373bde0980311e"
+// incompatible shape change must bump SchemaVersion, add the downlevel fixture
+// that proves the new version is readable by the version it claims to support,
+// and re-pin this digest. An additive column with a default, which open adds
+// through an ensure step and which older binaries ignore because they name
+// their columns, keeps the version: re-pin the digest and regenerate the
+// snapshot. The claim holder columns, the deferred flag and the usage tables
+// were added this way. Update it for no other reason.
+const capacitySchemaDigest = "7af0bb8f17e30c2bf8f05f0b7de0e5572cb05c689adfbcb7890cc61730e5b0d0"
 
 // capacityStatePath is the ledger's durable file, relative to the runtime home.
 // It must match DefaultDBPath's `state/capacity.db` resolution.
@@ -61,8 +65,9 @@ func storedVocabulary() []string {
 		ResourceKindVRAM, ResourceKindRAM, ResourceKindCPU,
 		StatusReserved, StatusGranted, StatusDegraded, StatusReleased, StatusExpired, StatusPreempted,
 		ActivityActive, ActivityIdle,
-		// Measured-footprint provenance.
-		FootprintSourceManifestDefault, FootprintSourceMeasured,
+		// Measured-footprint provenance, the rung recorded for an amount set by
+		// its owner, and the one rung of an operation family.
+		FootprintSourceManifestDefault, FootprintSourceMeasured, FootprintRungDynamic, FootprintRungOperation,
 		// Residency degrade profiles.
 		ResidencyBackendCPU, ResidencyBackendCUDA, ResidencyBackendMetal,
 		ResidencyBackendROCm, ResidencyBackendVulkan, ResidencyBackendUnloaded,
@@ -82,7 +87,7 @@ func storedVocabulary() []string {
 		FitVerdictFits, FitVerdictOverSubscribed,
 		PlacementEvidenceQualified, PlacementEvidenceFailed, PlacementEvidenceMissing,
 		PlacementEvidenceMismatched, PlacementEvidenceStale,
-		ActionWarn, ActionPreempt, ActionRequestDegrade, ActionRequestUpshift, ActionRequestResidencyUnload,
+		ActionWarn, ActionRequestDegrade, ActionRequestUpshift, ActionRequestResidencyUnload,
 	}
 	// Policy keys are the stored key vocabulary of capacity_policy.
 	values = append(values, PolicyKeys...)
@@ -100,7 +105,21 @@ var notStoredConstants = map[string]bool{
 	"placementGenerationIndexSQL": true,
 	"addReservedPeakSQL":          true,
 	"addExceededPeakSQL":          true,
+	"addHolderPIDSQL":             true,
+	"addHolderStartSQL":           true,
+	"addHolderNamespaceSQL":       true,
+	"addDeferredSQL":              true,
+	"addUsageFirmSumSQL":          true,
+	"addAmountChangedAtSQL":       true,
 	"EnvEnforce":                  true,
+	"EnvDeferred":                 true,
+	// The kernel's fixed initial PID namespace identity, compared at runtime
+	// and never stored.
+	"initPIDNamespace": true,
+	// Labels of a profile-less sized ladder. Apply never writes a profile for
+	// such a spec, and its claims record footprints under the dynamic rung.
+	"rungPreferred": true,
+	"rungFloor":     true,
 	// This file's own declarations: the pinned digest and the store's durable
 	// path are compatibility metadata, not values written into the ledger.
 	"capacitySchemaDigest": true,

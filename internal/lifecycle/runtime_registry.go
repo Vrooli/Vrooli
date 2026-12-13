@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/vrooli/api-core/runtimediagnostics"
+	"github.com/vrooli/vrooli/internal/lifecycle/transition"
 	"github.com/vrooli/vrooli/internal/logx"
 	"github.com/vrooli/vrooli/internal/network"
 	"github.com/vrooli/vrooli/internal/ports"
@@ -37,6 +39,7 @@ type scenarioRuntimeStore interface {
 	scenarioruntime.EventRepository
 	scenarioruntime.StartOperationRepository
 	scenarioruntime.DemandLeaseRepository
+	DemandStopStarted(context.Context, string, int64) (bool, error)
 	Close() error
 }
 
@@ -65,11 +68,6 @@ type runtimeRegistryStopSession struct {
 	// tracked process record, including dynamically allocated ports that are
 	// not present in the manifest's fixed-port set.
 	claimedPorts map[int]struct{}
-	// claimListenerPIDs records the listener observed on each claimed port
-	// before stop. A process that lost its VROOLI_* environment can no longer
-	// prove ownership, but a PID still listening on the port it was observed
-	// holding is direct evidence that it is the orphan this stop must clear.
-	claimListenerPIDs map[int][]int
 }
 
 func resolveInstanceStorageRoot(root string) (string, error) {
@@ -187,6 +185,19 @@ func (r *Runner) beginRuntimeRegistryStart(ctx context.Context, item scenario.Sc
 	}, nil
 }
 
+// A stopping status alone does not identify the actor that owns teardown.
+// Both a prepared and a partially signaled claim exclude every other actor.
+func demandStopOwned(ctx context.Context, store scenarioRuntimeStore, instance scenarioruntime.Instance) (bool, error) {
+	if instance.Status != scenarioruntime.StatusStopping || instance.SupervisionPolicy != scenarioruntime.SupervisionPolicyDemand {
+		return false, nil
+	}
+	_, err := store.DemandStopStarted(ctx, instance.InstanceID, instance.Generation)
+	if errors.Is(err, scenarioruntime.ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 func (r *Runner) beginRuntimeRegistryStop(ctx context.Context, scenarioName, variant string) (runtimeRegistryStopSession, error) {
 	store, err := r.runtimeDeps().runtimeRegistry(ctx, r.Home)
 	if err != nil {
@@ -199,29 +210,14 @@ func (r *Runner) beginRuntimeRegistryStop(ctx context.Context, scenarioName, var
 	filter := scenarioruntime.InstanceFilter{
 		Scenario: scenarioName,
 		Variant:  scenarioruntime.InstanceKey{Scenario: scenarioName, Variant: variant}.Normalize().Variant,
-		Statuses: scenarioruntime.StopCandidateInstanceStatuses(),
 	}
-	instances, err := store.ListInstances(ctx, filter)
-	if err != nil {
-		_ = store.Close()
-		return runtimeRegistryStopSession{}, fmt.Errorf("list scenario runtime leases for stop: %w", err)
-	}
-	for _, instance := range instances {
-		if instance.Status == scenarioruntime.StatusStarting || instance.Status == scenarioruntime.StatusRunning {
-			if _, err := store.UpdateInstanceStatus(ctx, instance.InstanceID, instance.Generation, scenarioruntime.StatusStopping, instance.Phase); err != nil {
-				_ = store.Close()
-				return runtimeRegistryStopSession{}, fmt.Errorf("mark scenario runtime stopping: %w", err)
-			}
-		}
-	}
-
 	// A stopped row can still own a live process when an earlier supervisor or
 	// lifecycle binary released its lease before it reaped the child. Inspect
 	// every row for the requested instance, but only recover references that are
 	// current-host, marked running, live, and still identify themselves as this
 	// exact runtime instance. This prevents a recycled PID from becoming a
 	// stop target.
-	allInstances, err := store.ListInstances(ctx, filterWithoutStatuses(filter))
+	allInstances, err := store.ListInstances(ctx, filter)
 	if err != nil {
 		_ = store.Close()
 		return runtimeRegistryStopSession{}, fmt.Errorf("list all scenario runtime leases for stop: %w", err)
@@ -231,10 +227,42 @@ func (r *Runner) beginRuntimeRegistryStop(ctx context.Context, scenarioName, var
 		_ = store.Close()
 		return runtimeRegistryStopSession{}, fmt.Errorf("resolve host session for runtime process stop: %w", err)
 	}
+	var instances []scenarioruntime.Instance
+	candidates := scenarioruntime.StopCandidateInstanceStatuses()
+	facts := transition.Facts{Intent: transition.Stop, Presence: transition.Absent, Demand: transition.DemandUnclaimed}
+	for _, instance := range allInstances {
+		if claimed, err := demandStopOwned(ctx, store, instance); err != nil {
+			_ = store.Close()
+			return runtimeRegistryStopSession{}, err
+		} else if claimed {
+			facts.Demand = transition.DemandClaimed
+		}
+		if !slices.Contains(candidates, instance.Status) && instance.Status != scenarioruntime.StatusStopping {
+			continue
+		}
+		instances = append(instances, instance)
+		if facts.Presence == transition.Absent {
+			facts.Presence = transition.Registered
+		}
+		if scenarioruntime.IsActiveInstanceStatus(instance.Status) || instance.Status == scenarioruntime.StatusStopping {
+			switch {
+			case host.BootID == "" || instance.HostBootID == "":
+				facts.Presence = transition.Unverified
+			case instance.HostBootID == host.BootID && facts.Presence != transition.Unverified:
+				facts.Presence = transition.Authoritative
+			}
+		}
+	}
+	if transition.Decide(facts) == transition.Block {
+		_ = store.Close()
+		if facts.Demand == transition.DemandClaimed {
+			return runtimeRegistryStopSession{}, scenarioruntime.ErrDemandStopOwned
+		}
+		return runtimeRegistryStopSession{}, fmt.Errorf("%w for %s: missing host boot identity", process.ErrOwnershipUnknown, scenarioName)
+	}
 	processRecords := make([]process.Record, 0)
 	processRefIDs := make([]string, 0)
 	claimedPorts := make(map[int]struct{})
-	claimListenerPIDs := make(map[int][]int)
 	claims, err := store.ListPortClaims(ctx, scenarioruntime.PortClaimFilter{
 		Scenario: scenarioName,
 		Variant:  filter.Variant,
@@ -248,9 +276,7 @@ func (r *Runner) beginRuntimeRegistryStop(ctx context.Context, scenarioName, var
 		if claim.Port > 0 {
 			claimedPorts[claim.Port] = struct{}{}
 		}
-		if claim.Port > 0 && claim.ListenerPID != nil && *claim.ListenerPID > 0 {
-			claimListenerPIDs[claim.Port] = append(claimListenerPIDs[claim.Port], *claim.ListenerPID)
-		}
+
 	}
 	for _, instance := range allInstances {
 		refs, listErr := store.ListProcessRefs(ctx, instance.InstanceID)
@@ -259,7 +285,15 @@ func (r *Runner) beginRuntimeRegistryStop(ctx context.Context, scenarioName, var
 			return runtimeRegistryStopSession{}, fmt.Errorf("list runtime processes for %s: %w", instance.InstanceID, listErr)
 		}
 		for _, ref := range refs {
-			if ref.Status != WaitVerdictRunning || ref.PID == nil || *ref.PID <= 0 || ref.HostBootID != host.BootID {
+			if ref.Status != WaitVerdictRunning || instance.HostBootID != host.BootID {
+				continue
+			}
+			active := scenarioruntime.IsActiveInstanceStatus(instance.Status) || instance.Status == scenarioruntime.StatusStopping
+			if ref.PID == nil || *ref.PID <= 0 || ref.HostBootID != host.BootID {
+				if active {
+					_ = store.Close()
+					return runtimeRegistryStopSession{}, fmt.Errorf("%w for runtime process reference %s", process.ErrOwnershipUnknown, ref.RefID)
+				}
 				continue
 			}
 			if !r.runtimeDeps().isPIDRunning(*ref.PID) {
@@ -269,12 +303,12 @@ func (r *Runner) beginRuntimeRegistryStop(ctx context.Context, scenarioName, var
 				continue
 			}
 			env, envErr := r.runtimeDeps().readProcessEnv(*ref.PID)
-			if envErr != nil || strings.TrimSpace(env[runtimeRegistryInstanceEnv]) != instance.InstanceID || strings.TrimSpace(env["VROOLI_SCENARIO"]) != scenarioName || strings.TrimSpace(env["VROOLI_VARIANT"]) != filter.Variant {
-				continue
-			}
-			if strings.HasPrefix(ref.RefID, "launch-") && env["VROOLI_COMPONENT_GENERATION"] != strings.TrimPrefix(ref.RefID, "launch-") {
-				// A newer process in the same runtime instance must not become
-				// the old launch's numeric teardown target after PID reuse.
+			launchMismatch := strings.HasPrefix(ref.RefID, "launch-") && env["VROOLI_COMPONENT_GENERATION"] != strings.TrimPrefix(ref.RefID, "launch-")
+			if envErr != nil || env[runtimeRegistryInstanceEnv] != instance.InstanceID || env["VROOLI_SCENARIO"] != scenarioName || env["VROOLI_VARIANT"] != filter.Variant || launchMismatch {
+				if active && r.runtimeDeps().isPIDRunning(*ref.PID) {
+					_ = store.Close()
+					return runtimeRegistryStopSession{}, fmt.Errorf("%w for runtime process reference %s pid %d", process.ErrOwnershipUnknown, ref.RefID, *ref.PID)
+				}
 				continue
 			}
 			pgid := 0
@@ -295,7 +329,7 @@ func (r *Runner) beginRuntimeRegistryStop(ctx context.Context, scenarioName, var
 			processRefIDs = append(processRefIDs, ref.RefID)
 		}
 	}
-	return runtimeRegistryStopSession{enabled: true, store: store, instances: instances, processRecords: processRecords, processRefIDs: processRefIDs, claimedPorts: claimedPorts, claimListenerPIDs: claimListenerPIDs}, nil
+	return runtimeRegistryStopSession{enabled: true, store: store, instances: instances, processRecords: processRecords, processRefIDs: processRefIDs, claimedPorts: claimedPorts}, nil
 }
 
 // closeRuntimeRegistryStore closes a session's store only when the session was
@@ -307,9 +341,15 @@ func closeRuntimeRegistryStore(enabled bool, store scenarioRuntimeStore) error {
 	return store.Close()
 }
 
-func filterWithoutStatuses(filter scenarioruntime.InstanceFilter) scenarioruntime.InstanceFilter {
-	filter.Statuses = nil
-	return filter
+func (s runtimeRegistryStopSession) admit(ctx context.Context) error {
+	for _, instance := range s.instances {
+		if scenarioruntime.IsActiveInstanceStatus(instance.Status) {
+			if _, err := s.store.UpdateInstanceStatus(ctx, instance.InstanceID, instance.Generation, scenarioruntime.StatusStopping, instance.Phase); err != nil {
+				return fmt.Errorf("mark scenario runtime stopping: %w", err)
+			}
+		}
+	}
+	return nil
 }
 
 func (s runtimeRegistrySession) close() error {
@@ -503,6 +543,10 @@ func (s runtimeRegistrySession) validateCandidateHealth(item scenario.Scenario, 
 	if snapshot.InstanceID != s.instance.InstanceID || snapshot.Scenario != item.Slug {
 		return fmt.Errorf("scenario %q health sample belongs to instance %q / scenario %q, expected %q / %q", item.Slug, snapshot.InstanceID, snapshot.Scenario, s.instance.InstanceID, item.Slug)
 	}
+	bindings, err := item.Manifest.ArtifactHealthChecks()
+	if err != nil {
+		return err
+	}
 	health := item.Manifest.HealthConfig()
 	if health == nil || len(health.Checks) == 0 {
 		return nil
@@ -519,22 +563,13 @@ func (s runtimeRegistrySession) validateCandidateHealth(item scenario.Scenario, 
 	if !buildIdentityMatches(expectedBuild, snapshot.BuildIdentity) {
 		return fmt.Errorf("scenario %q served build identity %q, expected %q", item.Slug, snapshot.BuildIdentity, expectedBuild)
 	}
-	if apiComponent, ok := item.Manifest.Components["api"]; ok && strings.TrimSpace(apiComponent.Build.SourceIdentitySymbol) != "" {
-		expectedArtifactBuild := currentBuild
+	if len(bindings) > 0 {
+		expected := currentBuild
 		if item.RetainedReleaseID != "" {
-			expectedArtifactBuild = strings.TrimSpace(item.RetainedArtifactBuildIdentity)
+			expected = strings.TrimSpace(item.RetainedArtifactBuildIdentity)
 		}
-		if expectedArtifactBuild == "" {
-			return fmt.Errorf("scenario %q candidate has no expected embedded API artifact identity", item.Slug)
-		}
-		var served struct {
-			ArtifactBuildIdentity string `json:"artifact_build_identity"`
-		}
-		if err := json.Unmarshal([]byte(snapshot.ResponseJSON), &served); err != nil {
-			return fmt.Errorf("scenario %q startup health response has invalid artifact identity payload: %w", item.Slug, err)
-		}
-		if !buildIdentityMatches(expectedArtifactBuild, served.ArtifactBuildIdentity) {
-			return fmt.Errorf("scenario %q served API artifact identity %q, expected embedded source identity %q", item.Slug, served.ArtifactBuildIdentity, expectedArtifactBuild)
+		if err := snapshot.VerifyArtifacts(bindings, expected); err != nil {
+			return fmt.Errorf("scenario %q: %w", item.Slug, err)
 		}
 	}
 	if s.instance.RuntimeReleaseID != "" && (strings.TrimSpace(s.instance.RuntimeReleaseOperationID) == "" || snapshot.RuntimeReleaseID != s.instance.RuntimeReleaseID) {
@@ -885,13 +920,14 @@ func runtimePortURL(portName string, port int) string {
 // process and listener evidence for recovery of a crashed API; it never grants
 // authority to signal a process.
 type registryRuntimeView struct {
-	Present        bool
-	Authoritative  bool
-	Instance       scenarioruntime.Instance
-	Claims         []scenarioruntime.PortClaim
-	Ports          map[string]int
-	HealthStatus   string
-	ProviderAbsent bool
+	Present          bool
+	Authoritative    bool
+	Instance         scenarioruntime.Instance
+	Claims           []scenarioruntime.PortClaim
+	Ports            map[string]int
+	HealthStatus     string
+	ProviderAbsent   bool
+	UnverifiedReason string
 }
 
 // lookupRegistryRuntime returns the authoritative registry runtime for a
@@ -909,7 +945,7 @@ func (r *Runner) lookupRegistryRuntime(ctx context.Context, item scenario.Scenar
 	instances, err := store.ListInstances(ctx, scenarioruntime.InstanceFilter{
 		Scenario: item.Slug,
 		Variant:  scenarioruntime.InstanceKey{Scenario: item.Slug, Variant: item.Variant}.Normalize().Variant,
-		Statuses: scenarioruntime.ActiveInstanceStatuses(),
+		Statuses: append(scenarioruntime.ActiveInstanceStatuses(), scenarioruntime.StatusStopping),
 	})
 	if err != nil {
 		return registryRuntimeView{}, err
@@ -920,11 +956,24 @@ func (r *Runner) lookupRegistryRuntime(ctx context.Context, item scenario.Scenar
 
 	var latest scenarioruntime.Instance
 	for _, instance := range instances {
+		if instance.Status == scenarioruntime.StatusStopping {
+			if claimed, err := demandStopOwned(ctx, store, instance); err != nil {
+				return registryRuntimeView{}, err
+			} else if claimed {
+				return registryRuntimeView{}, scenarioruntime.ErrDemandStopOwned
+			}
+			// An interrupted explicit stop can be reconciled by another explicit
+			// operation under the instance lock. It cannot serve as a reuse target.
+			continue
+		}
 		if latest.InstanceID == "" || isNewerInstance(instance, latest) {
 			latest = instance
 		}
 	}
 
+	if latest.InstanceID == "" {
+		return registryRuntimeView{Present: true}, nil
+	}
 	providerClaims, err := store.ListPortClaims(ctx, scenarioruntime.PortClaimFilter{
 		InstanceID: latest.InstanceID,
 	})
@@ -979,6 +1028,9 @@ func (r *Runner) lookupRegistryRuntime(ctx context.Context, item scenario.Scenar
 		ProviderAbsent: providerKnownAbsent(item, latest, host.BootID, providerClaims, refs, snapshot.Listening, process.IsPIDRunning),
 	}
 	if !reconciled.Authoritative {
+		if reconciled.Classification == scenarioruntime.ReconcileUnverified {
+			view.UnverifiedReason = reconciled.Reason
+		}
 		return view, nil
 	}
 	authClaims := make([]scenarioruntime.PortClaim, 0, len(reconciled.Claims))

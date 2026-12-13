@@ -937,6 +937,7 @@ type ReleaseStage struct {
 	JobId         string `protobuf:"bytes,5,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
 	Error         string `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
 	Retryable     bool   `protobuf:"varint,7,opt,name=retryable,proto3" json:"retryable,omitempty"`
+	ErrorCode     string `protobuf:"bytes,8,opt,name=error_code,json=errorCode,proto3" json:"error_code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1018,6 +1019,13 @@ func (x *ReleaseStage) GetRetryable() bool {
 		return x.Retryable
 	}
 	return false
+}
+
+func (x *ReleaseStage) GetErrorCode() string {
+	if x != nil {
+		return x.ErrorCode
+	}
+	return ""
 }
 
 type AreaRunProgress struct {
@@ -4912,7 +4920,7 @@ const file_git_control_tower_v1_release_release_proto_rawDesc = "" +
 	"\vfingerprint\x18\x0e \x01(\tR\vfingerprint\x12\x14\n" +
 	"\x05stale\x18\x0f \x01(\bR\x05stale\x12\x19\n" +
 	"\btheme_id\x18\x10 \x01(\tR\athemeId\x12\x16\n" +
-	"\x06impact\x18\x11 \x01(\x03R\x06impact\"\xc7\x01\n" +
+	"\x06impact\x18\x11 \x01(\x03R\x06impact\"\xe6\x01\n" +
 	"\fReleaseStage\x12\x14\n" +
 	"\x05state\x18\x01 \x01(\tR\x05state\x12\x16\n" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\x12\x1d\n" +
@@ -4922,7 +4930,9 @@ const file_git_control_tower_v1_release_release_proto_rawDesc = "" +
 	"finishedAt\x12\x15\n" +
 	"\x06job_id\x18\x05 \x01(\tR\x05jobId\x12\x14\n" +
 	"\x05error\x18\x06 \x01(\tR\x05error\x12\x1c\n" +
-	"\tretryable\x18\a \x01(\bR\tretryable\"\xfa\x03\n" +
+	"\tretryable\x18\a \x01(\bR\tretryable\x12\x1d\n" +
+	"\n" +
+	"error_code\x18\b \x01(\tR\terrorCode\"\xfa\x03\n" +
 	"\x0fAreaRunProgress\x12\x14\n" +
 	"\x05state\x18\x01 \x01(\tR\x05state\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x05R\x05total\x12\x1c\n" +

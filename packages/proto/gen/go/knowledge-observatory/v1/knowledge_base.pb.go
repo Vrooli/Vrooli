@@ -175,12 +175,23 @@ func (x *DocumentHit) GetMetadata() *structpb.Struct {
 }
 
 type SearchDocumentsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Results       []*DocumentHit         `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
-	Method        string                 `protobuf:"bytes,2,opt,name=method,proto3" json:"method,omitempty"`
-	Reranker      string                 `protobuf:"bytes,3,opt,name=reranker,proto3" json:"reranker,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Results  []*DocumentHit         `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
+	Method   string                 `protobuf:"bytes,2,opt,name=method,proto3" json:"method,omitempty"`
+	Reranker string                 `protobuf:"bytes,3,opt,name=reranker,proto3" json:"reranker,omitempty"`
+	// Provenance from the exact immutable generation used for this query.
+	GenerationId          string `protobuf:"bytes,4,opt,name=generation_id,json=generationId,proto3" json:"generation_id,omitempty"`
+	GenerationCollection  string `protobuf:"bytes,5,opt,name=generation_collection,json=generationCollection,proto3" json:"generation_collection,omitempty"`
+	GenerationState       string `protobuf:"bytes,6,opt,name=generation_state,json=generationState,proto3" json:"generation_state,omitempty"`
+	SemanticState         string `protobuf:"bytes,7,opt,name=semantic_state,json=semanticState,proto3" json:"semantic_state,omitempty"`
+	DegradationCode       string `protobuf:"bytes,8,opt,name=degradation_code,json=degradationCode,proto3" json:"degradation_code,omitempty"`
+	SourceDigest          string `protobuf:"bytes,9,opt,name=source_digest,json=sourceDigest,proto3" json:"source_digest,omitempty"`
+	SourceCount           int32  `protobuf:"varint,10,opt,name=source_count,json=sourceCount,proto3" json:"source_count,omitempty"`
+	SourceExclusionDigest string `protobuf:"bytes,11,opt,name=source_exclusion_digest,json=sourceExclusionDigest,proto3" json:"source_exclusion_digest,omitempty"`
+	ExcludedSourceCount   int32  `protobuf:"varint,12,opt,name=excluded_source_count,json=excludedSourceCount,proto3" json:"excluded_source_count,omitempty"`
+	SourceCoverageState   string `protobuf:"bytes,13,opt,name=source_coverage_state,json=sourceCoverageState,proto3" json:"source_coverage_state,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *SearchDocumentsResponse) Reset() {
@@ -230,6 +241,76 @@ func (x *SearchDocumentsResponse) GetMethod() string {
 func (x *SearchDocumentsResponse) GetReranker() string {
 	if x != nil {
 		return x.Reranker
+	}
+	return ""
+}
+
+func (x *SearchDocumentsResponse) GetGenerationId() string {
+	if x != nil {
+		return x.GenerationId
+	}
+	return ""
+}
+
+func (x *SearchDocumentsResponse) GetGenerationCollection() string {
+	if x != nil {
+		return x.GenerationCollection
+	}
+	return ""
+}
+
+func (x *SearchDocumentsResponse) GetGenerationState() string {
+	if x != nil {
+		return x.GenerationState
+	}
+	return ""
+}
+
+func (x *SearchDocumentsResponse) GetSemanticState() string {
+	if x != nil {
+		return x.SemanticState
+	}
+	return ""
+}
+
+func (x *SearchDocumentsResponse) GetDegradationCode() string {
+	if x != nil {
+		return x.DegradationCode
+	}
+	return ""
+}
+
+func (x *SearchDocumentsResponse) GetSourceDigest() string {
+	if x != nil {
+		return x.SourceDigest
+	}
+	return ""
+}
+
+func (x *SearchDocumentsResponse) GetSourceCount() int32 {
+	if x != nil {
+		return x.SourceCount
+	}
+	return 0
+}
+
+func (x *SearchDocumentsResponse) GetSourceExclusionDigest() string {
+	if x != nil {
+		return x.SourceExclusionDigest
+	}
+	return ""
+}
+
+func (x *SearchDocumentsResponse) GetExcludedSourceCount() int32 {
+	if x != nil {
+		return x.ExcludedSourceCount
+	}
+	return 0
+}
+
+func (x *SearchDocumentsResponse) GetSourceCoverageState() string {
+	if x != nil {
+		return x.SourceCoverageState
 	}
 	return ""
 }
@@ -846,11 +927,22 @@ const file_knowledge_observatory_v1_knowledge_base_proto_rawDesc = "" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
 	"\asnippet\x18\x03 \x01(\tR\asnippet\x12\x14\n" +
 	"\x05score\x18\x04 \x01(\x01R\x05score\x123\n" +
-	"\bmetadata\x18\x05 \x01(\v2\x17.google.protobuf.StructR\bmetadata\"\x8e\x01\n" +
+	"\bmetadata\x18\x05 \x01(\v2\x17.google.protobuf.StructR\bmetadata\"\xcd\x04\n" +
 	"\x17SearchDocumentsResponse\x12?\n" +
 	"\aresults\x18\x01 \x03(\v2%.knowledge_observatory.v1.DocumentHitR\aresults\x12\x16\n" +
 	"\x06method\x18\x02 \x01(\tR\x06method\x12\x1a\n" +
-	"\breranker\x18\x03 \x01(\tR\breranker\"\xa8\x01\n" +
+	"\breranker\x18\x03 \x01(\tR\breranker\x12#\n" +
+	"\rgeneration_id\x18\x04 \x01(\tR\fgenerationId\x123\n" +
+	"\x15generation_collection\x18\x05 \x01(\tR\x14generationCollection\x12)\n" +
+	"\x10generation_state\x18\x06 \x01(\tR\x0fgenerationState\x12%\n" +
+	"\x0esemantic_state\x18\a \x01(\tR\rsemanticState\x12)\n" +
+	"\x10degradation_code\x18\b \x01(\tR\x0fdegradationCode\x12#\n" +
+	"\rsource_digest\x18\t \x01(\tR\fsourceDigest\x12!\n" +
+	"\fsource_count\x18\n" +
+	" \x01(\x05R\vsourceCount\x126\n" +
+	"\x17source_exclusion_digest\x18\v \x01(\tR\x15sourceExclusionDigest\x122\n" +
+	"\x15excluded_source_count\x18\f \x01(\x05R\x13excludedSourceCount\x122\n" +
+	"\x15source_coverage_state\x18\r \x01(\tR\x13sourceCoverageState\"\xa8\x01\n" +
 	"\x16InspectDocumentRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x16\n" +
 	"\x06offset\x18\x02 \x01(\x05R\x06offset\x12\x14\n" +

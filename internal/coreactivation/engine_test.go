@@ -209,6 +209,84 @@ func TestWorkerRequiresSubmissionAndCannotReplay(t *testing.T) {
 	}
 }
 
+func TestVerifiedCandidateRollbackReconcilesAfterLostTransitionAcknowledgement(t *testing.T) {
+	e, r, ref, effects := fixture(t)
+	admit(t, e, r)
+	dispatch(t, e, r)
+	verified, err := e.RunWorker(context.Background(), r.ID, ref)
+	if err != nil || verified.Phase != Verified {
+		t.Fatalf("candidate did not verify: %+v %v", verified, err)
+	}
+	if effects.prior {
+		t.Fatal("fixture did not leave candidate serving")
+	}
+
+	originalWrite := e.Store.write
+	wrote := false
+	e.Store.write = func(path string, data []byte, mode os.FileMode) error {
+		if !wrote {
+			wrote = true
+			if err := originalWrite(path, data, mode); err != nil {
+				return err
+			}
+			return errors.New("rollback transition acknowledgement lost after commit")
+		}
+		return originalWrite(path, data, mode)
+	}
+	if _, err := e.RequestVerifiedRollback(context.Background(), r.ID, r.CandidateSHA, FailurePostVerificationPublication); err == nil {
+		t.Fatal("expected ambiguous rollback transition result")
+	}
+	e.Store.write = originalWrite
+	requested, exists, err := e.Store.Current()
+	if err != nil || !exists || requested.Phase != Restoring || requested.Fence != Revoked || !requested.RestorationRequired || requested.FailureClass != FailurePostVerificationPublication {
+		t.Fatalf("durable rollback intent = %+v, exists=%t err=%v", requested, exists, err)
+	}
+
+	// Retry the same operation identity after a lost acknowledgement. It must
+	// resume the persisted rollback, never reinterpret the candidate as success.
+	retry, err := e.RequestVerifiedRollback(context.Background(), r.ID, r.CandidateSHA, FailurePostVerificationPublication)
+	if err != nil || retry.Phase != Restoring {
+		t.Fatalf("idempotent rollback request = %+v, %v", retry, err)
+	}
+	rolledBack, found, err := e.Recover(context.Background())
+	if err != nil || !found || rolledBack.Phase != FailedRestored || rolledBack.FailureClass != FailurePostVerificationPublication {
+		t.Fatalf("rollback recovery = %+v, found=%t err=%v", rolledBack, found, err)
+	}
+	if !effects.prior || !contains(rolledBack.FailedReleases, r.CandidateSHA) || !contains(rolledBack.FailedBuilds, r.CandidateBuild) {
+		t.Fatalf("candidate was not suppressed after prior restoration: prior=%t record=%+v", effects.prior, rolledBack)
+	}
+	persisted, exists, err := e.Store.Current()
+	if err != nil || !exists || persisted.Phase != FailedRestored || persisted.CandidateSHA != r.CandidateSHA {
+		t.Fatalf("persisted rollback outcome = %+v, exists=%t err=%v", persisted, exists, err)
+	}
+}
+
+func TestVerifiedCandidateRollbackRequiresExactCandidateAndReason(t *testing.T) {
+	e, r, ref, _ := fixture(t)
+	admit(t, e, r)
+	dispatch(t, e, r)
+	if _, err := e.RunWorker(context.Background(), r.ID, ref); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, id, candidate, failure string
+	}{
+		{name: "wrong operation", id: strings.Repeat("6", 32), candidate: r.CandidateSHA, failure: FailurePostVerificationPublication},
+		{name: "wrong candidate", id: r.ID, candidate: strings.Repeat("7", 64), failure: FailurePostVerificationPublication},
+		{name: "wrong reason", id: r.ID, candidate: r.CandidateSHA, failure: "activation"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := e.RequestVerifiedRollback(context.Background(), tc.id, tc.candidate, tc.failure); !errors.Is(err, ErrConflict) {
+				t.Fatalf("rollback request error = %v, want conflict", err)
+			}
+			current, exists, err := e.Store.Current()
+			if err != nil || !exists || current.Phase != Verified {
+				t.Fatalf("rejected request changed current state: %+v, exists=%t err=%v", current, exists, err)
+			}
+		})
+	}
+}
+
 func TestWorkerCommitLossRecoversWithoutUnrecordedEffects(t *testing.T) {
 	for _, afterWrite := range []bool{false, true} {
 		for edge := 1; edge <= 5; edge++ {

@@ -10,6 +10,16 @@ import (
 	"github.com/vrooli/vrooli/internal/testenv"
 )
 
+type tpmGrantSessionStub struct {
+	hostreqkit.SetupPrivilegeSession
+	calls int
+}
+
+func (s *tpmGrantSessionStub) GrantTPMCredentialAccess() error {
+	s.calls++
+	return nil
+}
+
 func tpmRequirement() hostreqspec.ResolvedRequirement {
 	return hostreqspec.ResolvedRequirement{Name: "tpm_credential_access", Kind: hostreqspec.KindSafeguard}
 }
@@ -68,5 +78,31 @@ func TestTPMAccessApplyUsesPrivilegedGroupGrant(t *testing.T) {
 	want := "usermod -aG tss " + hostreqkit.InvokingUser()
 	if command != "sudo" || len(args) != 4 || strings.Join(args, " ") != want {
 		t.Fatalf("grant command = %q %v, want sudo %s", command, args, want)
+	}
+}
+
+func TestTPMAccessApplyReusesSetupPrivilegeSession(t *testing.T) {
+	testenv.AsCurrentUser(t, "fixture-operator")
+	originalDevice, originalGroup, originalRun := grantableDeviceFn, accountInGroupFn, hostreqkit.RunCommandFn
+	t.Cleanup(func() {
+		grantableDeviceFn, accountInGroupFn, hostreqkit.RunCommandFn = originalDevice, originalGroup, originalRun
+	})
+	grantableDeviceFn = func() (string, string, bool) { return "/dev/tpmrm0", "tss", true }
+	accountInGroupFn = func(string, string) (bool, error) { return false, nil }
+	hostreqkit.RunCommandFn = func(string, []string, hostreqkit.EnsureOptions) error {
+		t.Fatal("session-backed TPM grant launched a standalone command")
+		return nil
+	}
+	session := &tpmGrantSessionStub{}
+	h := NewHandler(hostreqkit.SafeguardManifest{Name: "tpm_credential_access"})
+	status := h.Inspect(hostreqkit.Host{OS: "linux"}, tpmRequirement())
+	got, err := h.Apply(hostreqkit.Host{OS: "linux"}, status, hostreqkit.EnsureOptions{
+		SudoMode: "ask", SetupPrivilegeSession: session,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if session.calls != 1 || !got.Applied {
+		t.Fatalf("session calls=%d applied=%v, want one grant and applied status", session.calls, got.Applied)
 	}
 }

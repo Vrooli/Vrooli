@@ -17,33 +17,31 @@ const (
 type CommandID string
 
 const (
-	CommandClaim            CommandID = "claim"
-	CommandAdmit            CommandID = "admit"
-	CommandHeartbeat        CommandID = "heartbeat"
-	CommandActivity         CommandID = "activity"
-	CommandRelease          CommandID = "release"
-	CommandDegrade          CommandID = "degrade"
-	CommandResize           CommandID = "resize"
-	CommandList             CommandID = "list"
-	CommandReconcile        CommandID = "reconcile"
-	CommandSweep            CommandID = "sweep"
-	CommandGC               CommandID = "gc"
-	CommandRecommend        CommandID = "recommend"
-	CommandFootprint        CommandID = "footprint"
-	CommandFit              CommandID = "fit"
-	CommandPolicy           CommandID = "policy"
-	CommandMaintenance      CommandID = "maintenance"
-	CommandDiskReserve      CommandID = "disk-reserve"
-	CommandDiskHeartbeat    CommandID = "disk-heartbeat"
-	CommandDiskExtend       CommandID = "disk-extend"
-	CommandDiskComplete     CommandID = "disk-complete"
-	CommandDiskList         CommandID = "disk-list"
-	CommandDiskReservations CommandID = "disk-reservations"
-	CommandDiskReconcile    CommandID = "disk-reconcile"
-	CommandDiskObserve      CommandID = "disk-observe"
-	CommandDiskSample       CommandID = "disk-sample"
-	CommandResidency        CommandID = "residency"
-	CommandPlacement        CommandID = "placement"
+	CommandClaim         CommandID = "claim"
+	CommandAdmit         CommandID = "admit"
+	CommandHeartbeat     CommandID = "heartbeat"
+	CommandActivity      CommandID = "activity"
+	CommandRelease       CommandID = "release"
+	CommandDegrade       CommandID = "degrade"
+	CommandResize        CommandID = "resize"
+	CommandList          CommandID = "list"
+	CommandReconcile     CommandID = "reconcile"
+	CommandSweep         CommandID = "sweep"
+	CommandGC            CommandID = "gc"
+	CommandFootprint     CommandID = "footprint"
+	CommandFit           CommandID = "fit"
+	CommandPolicy        CommandID = "policy"
+	CommandMaintenance   CommandID = "maintenance"
+	CommandDiskReserve   CommandID = "disk-reserve"
+	CommandDiskHeartbeat CommandID = "disk-heartbeat"
+	CommandDiskExtend    CommandID = "disk-extend"
+	CommandDiskComplete  CommandID = "disk-complete"
+	CommandDiskList      CommandID = "disk-list"
+	CommandDiskReconcile CommandID = "disk-reconcile"
+	CommandDiskObserve   CommandID = "disk-observe"
+	CommandDiskSample    CommandID = "disk-sample"
+	CommandResidency     CommandID = "residency"
+	CommandPlacement     CommandID = "placement"
 )
 
 const (
@@ -60,7 +58,7 @@ func generationOption() commandtree.OptionArg {
 	return commandtree.OptionArg{Name: "--generation", ValueName: "n", Description: "Expected generation (optimistic concurrency guard)"}
 }
 
-// CommandSpecs declares the `vrooli capacity` verb surface (plan §8.4).
+// CommandSpecs declares the `vrooli capacity` verb surface.
 func CommandSpecs() []commandtree.Spec[CommandID] {
 	return []commandtree.Spec[CommandID]{
 		{
@@ -79,12 +77,13 @@ func CommandSpecs() []commandtree.Spec[CommandID] {
 					{Name: "--priority", ValueName: "tier", Description: "interactive|service|batch (default batch)"},
 					{Name: "--no-reclaim", Description: "Use only already-free capacity; never reclaim another owner's claim"},
 					{Name: "--require-admission", Description: "With --no-reclaim, record no claim when admission is refused"},
-					{Name: "--protected", Description: "Never preempt/degrade while active"},
+					{Name: "--protected", Description: "Never degrade while active"},
 					{Name: "--yield-when-idle", Description: "When idle beyond grace, yield capacity to active work at/above idle_yield_floor"},
 					{Name: "--idle-grace", ValueName: "dur", Description: "Demand-reclaim warm-idle dwell before this claim can become cold-idle (e.g. 15m; default policy idle_grace)"},
 					{Name: "--idle-unload-ttl", ValueName: "dur", Description: "Autonomously unload to floor after this much idle dwell (e.g. 30m; 0 = off)"},
 					{Name: "--profile", ValueName: "json", Description: "Degradation profile JSON"},
 					{Name: "--ttl", ValueName: "dur", Description: "Heartbeat TTL (e.g. 30s)"},
+					{Name: "--holder-pid", ValueName: "pid", Description: "Long-running process that holds the claim; the claim is released when it exits and its GPU processes are attributed to the claim"},
 					commandtree.JSONOption(),
 				},
 			},
@@ -208,18 +207,14 @@ func CommandSpecs() []commandtree.Spec[CommandID] {
 			Group:   groupObserve,
 			Args: commandtree.ArgSchema{
 				Positionals: []commandtree.PositionalArg{{Name: "action", Description: "list|reset"}},
-				Options:     []commandtree.OptionArg{{Name: "--resource", ValueName: "name", Description: "Filter or reset one resource"}, commandtree.JSONOption()},
+				Options: []commandtree.OptionArg{
+					{Name: "--resource", ValueName: "name", Description: "Filter or reset one resource"},
+					{Name: "--rung", ValueName: "label", Description: "Reset only this rung of --resource"},
+					{Name: "--tunables-key", ValueName: "key", Description: "Reset only this tunables key of --rung (e.g. num_parallel=2; empty for none)"},
+					commandtree.JSONOption(),
+				},
 			},
 			Handler: CommandFootprint,
-		},
-		{
-			Name:    string(CommandRecommend),
-			Summary: "Advisory right-sizing: flag claims whose observed peak is well below their reservation",
-			Group:   groupObserve,
-			Args: commandtree.ArgSchema{
-				Options: []commandtree.OptionArg{{Name: "--owner", ValueName: "id", Description: "Filter to one owner id"}, commandtree.JSONOption()},
-			},
-			Handler: CommandRecommend,
 		},
 		{
 			Name:    string(CommandPolicy),
@@ -271,12 +266,8 @@ func CommandSpecs() []commandtree.Spec[CommandID] {
 			Args: commandtree.ArgSchema{Options: []commandtree.OptionArg{{Name: "--active", Description: "Only active disk jobs; first closes jobs whose producer exited past its heartbeat deadline (reconciled, cleanup unverified)"}, {Name: "--observe", Description: "Refresh aggregate headroom for every filesystem with an active disk lease; observational only, not an admission"}, commandtree.JSONOption()}}, Handler: CommandDiskList,
 		},
 		{
-			Name: string(CommandDiskReservations), Summary: "List legacy single-path disk reservation receipts", Group: groupObserve,
-			Args: commandtree.ArgSchema{Options: []commandtree.OptionArg{{Name: "--active", Description: "Only active reservations"}, {Name: "--owner", ValueName: "id", Description: "Filter by reservation owner"}, {Name: "--filesystem", ValueName: "id", Description: "Filter by filesystem id"}, commandtree.JSONOption()}}, Handler: CommandDiskReservations,
-		},
-		{
 			Name: string(CommandDiskReconcile), Summary: "Release a stale disk job after process stop and cleanup verification", Group: groupObserve,
-			Args: commandtree.ArgSchema{Options: []commandtree.OptionArg{{Name: "--lease-id", ValueName: "id", Description: "Disk job lease id"}, {Name: "--process-stopped", Description: "Assert the owner process was stopped"}, {Name: "--cleanup-verified", Description: "Assert the owner paths were reconciled"}, {Name: "--legacy-reservation", Description: "--lease-id names a legacy single-path reservation (no recorded process: the assertions are the only evidence)"}, commandtree.JSONOption()}}, Handler: CommandDiskReconcile,
+			Args: commandtree.ArgSchema{Options: []commandtree.OptionArg{{Name: "--lease-id", ValueName: "id", Description: "Disk job lease id"}, {Name: "--process-stopped", Description: "Assert the owner process was stopped"}, {Name: "--cleanup-verified", Description: "Assert the owner paths were reconciled"}, commandtree.JSONOption()}}, Handler: CommandDiskReconcile,
 		},
 		{
 			Name: string(CommandDiskObserve), Summary: "Observe free bytes and safe additional lease headroom", Group: groupObserve,
@@ -290,6 +281,7 @@ func CommandSpecs() []commandtree.Spec[CommandID] {
 			Name: string(CommandResidency), Summary: "Persist or replay owner-measured model residency transitions", Group: groupObserve,
 			Args: commandtree.ArgSchema{Positionals: []commandtree.PositionalArg{{Name: "action", Description: "begin|complete|reconcile|recover|get|history|open|release"}}, Options: []commandtree.OptionArg{{Name: "--request-file", ValueName: "path", Description: "Owner-authored transition JSON for begin/complete/reconcile/recover; exact owner/claim/model release JSON for release"}, {Name: "--transition-id", ValueName: "id", Description: "Exact transition identity for get/history"}, {Name: "--owner", ValueName: "id", Description: "Resource owner for read-only open transition lookup"}, commandtree.JSONOption()}}, Handler: CommandResidency,
 		},
+		deferSpec(), queueSpec(), runSpec(), usageSpec(), consumersSpec(),
 	}
 }
 
@@ -342,7 +334,15 @@ func ParseFootprintRequest(args []string) (capacityapp.FootprintRequest, error) 
 	if len(parsed.Positionals) != 1 || (parsed.Positionals[0] != "list" && parsed.Positionals[0] != "reset") {
 		return capacityapp.FootprintRequest{}, fmt.Errorf("footprint requires exactly one action: list|reset")
 	}
-	return capacityapp.FootprintRequest{Action: parsed.Positionals[0], Resource: parsed.FlagValue("--resource")}, nil
+	req := capacityapp.FootprintRequest{Action: parsed.Positionals[0], Resource: parsed.FlagValue("--resource"), Rung: parsed.FlagValue("--rung")}
+	if parsed.HasFlag("--tunables-key") {
+		key := parsed.FlagValue("--tunables-key")
+		req.TunablesKey = &key
+	}
+	if req.Action != "reset" && (req.Rung != "" || req.TunablesKey != nil) {
+		return capacityapp.FootprintRequest{}, fmt.Errorf("--rung and --tunables-key narrow footprint reset only")
+	}
+	return req, nil
 }
 
 func parse(id CommandID, command string, args []string) (commandtree.ParsedArgs, error) {
@@ -383,6 +383,10 @@ func ParseClaimRequest(args []string) (capacityapp.ClaimRequest, error) {
 	if err != nil {
 		return capacityapp.ClaimRequest{}, err
 	}
+	holderPID, err := parseHolderPID(parsed.FlagValue("--holder-pid"))
+	if err != nil {
+		return capacityapp.ClaimRequest{}, err
+	}
 	return capacityapp.ClaimRequest{
 		OwnerKind:        parsed.FlagValue("--owner-kind"),
 		OwnerID:          parsed.FlagValue("--owner-id"),
@@ -400,7 +404,21 @@ func ParseClaimRequest(args []string) (capacityapp.ClaimRequest, error) {
 		IdleGrace:        idleGrace,
 		ProfileJSON:      parsed.FlagValue("--profile"),
 		TTL:              ttl,
+		HolderPID:        holderPID,
 	}, nil
+}
+
+// parseHolderPID reads --holder-pid. Omitted is zero (no holder).
+func parseHolderPID(value string) (int, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return 0, nil
+	}
+	pid, err := strconv.Atoi(value)
+	if err != nil || pid <= 0 {
+		return 0, clipolicy.UsageErrorf("capacity claim", "--holder-pid must be a positive process id, got %q", value)
+	}
+	return pid, nil
 }
 
 // ParseAdmitRequest parses a read-only `vrooli capacity admit` question.
@@ -446,7 +464,6 @@ func ParseRefRequest(id CommandID, command string, args []string) (capacityapp.R
 		ClaimID: parsed.FlagValue("--claim-id"),
 		State:   parsed.FlagValue("--state"),
 		ToStep:  parsed.FlagValue("--to"),
-		Reason:  parsed.FlagValue("--reason"),
 	}
 	if strings.TrimSpace(ref.ClaimID) == "" {
 		return capacityapp.Ref{}, clipolicy.UsageErrorf(command, "--claim-id is required")

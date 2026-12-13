@@ -208,6 +208,157 @@ func (FreshnessState) EnumDescriptor() ([]byte, []int) {
 	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{2}
 }
 
+// The next action and recovery choices projected by the proposal domain.
+type ProposalReviewAction int32
+
+const (
+	ProposalReviewAction_PROPOSAL_REVIEW_ACTION_UNSPECIFIED            ProposalReviewAction = 0
+	ProposalReviewAction_PROPOSAL_REVIEW_ACTION_REVIEW_COMMIT_PREVIEW  ProposalReviewAction = 1
+	ProposalReviewAction_PROPOSAL_REVIEW_ACTION_AUTHENTICATE_OPERATOR  ProposalReviewAction = 2
+	ProposalReviewAction_PROPOSAL_REVIEW_ACTION_RELOAD_PROPOSAL        ProposalReviewAction = 3
+	ProposalReviewAction_PROPOSAL_REVIEW_ACTION_ADOPT_LATEST_FILES     ProposalReviewAction = 4
+	ProposalReviewAction_PROPOSAL_REVIEW_ACTION_ACKNOWLEDGE_PRIOR_WORK ProposalReviewAction = 5
+	ProposalReviewAction_PROPOSAL_REVIEW_ACTION_REFRESH_PROPOSAL       ProposalReviewAction = 6
+	ProposalReviewAction_PROPOSAL_REVIEW_ACTION_REVIEW_STAGED_CHANGES  ProposalReviewAction = 7
+	ProposalReviewAction_PROPOSAL_REVIEW_ACTION_CHECK_STATUS           ProposalReviewAction = 8
+	ProposalReviewAction_PROPOSAL_REVIEW_ACTION_RETURN_CURRENT_REVIEW  ProposalReviewAction = 9
+)
+
+// Enum value maps for ProposalReviewAction.
+var (
+	ProposalReviewAction_name = map[int32]string{
+		0: "PROPOSAL_REVIEW_ACTION_UNSPECIFIED",
+		1: "PROPOSAL_REVIEW_ACTION_REVIEW_COMMIT_PREVIEW",
+		2: "PROPOSAL_REVIEW_ACTION_AUTHENTICATE_OPERATOR",
+		3: "PROPOSAL_REVIEW_ACTION_RELOAD_PROPOSAL",
+		4: "PROPOSAL_REVIEW_ACTION_ADOPT_LATEST_FILES",
+		5: "PROPOSAL_REVIEW_ACTION_ACKNOWLEDGE_PRIOR_WORK",
+		6: "PROPOSAL_REVIEW_ACTION_REFRESH_PROPOSAL",
+		7: "PROPOSAL_REVIEW_ACTION_REVIEW_STAGED_CHANGES",
+		8: "PROPOSAL_REVIEW_ACTION_CHECK_STATUS",
+		9: "PROPOSAL_REVIEW_ACTION_RETURN_CURRENT_REVIEW",
+	}
+	ProposalReviewAction_value = map[string]int32{
+		"PROPOSAL_REVIEW_ACTION_UNSPECIFIED":            0,
+		"PROPOSAL_REVIEW_ACTION_REVIEW_COMMIT_PREVIEW":  1,
+		"PROPOSAL_REVIEW_ACTION_AUTHENTICATE_OPERATOR":  2,
+		"PROPOSAL_REVIEW_ACTION_RELOAD_PROPOSAL":        3,
+		"PROPOSAL_REVIEW_ACTION_ADOPT_LATEST_FILES":     4,
+		"PROPOSAL_REVIEW_ACTION_ACKNOWLEDGE_PRIOR_WORK": 5,
+		"PROPOSAL_REVIEW_ACTION_REFRESH_PROPOSAL":       6,
+		"PROPOSAL_REVIEW_ACTION_REVIEW_STAGED_CHANGES":  7,
+		"PROPOSAL_REVIEW_ACTION_CHECK_STATUS":           8,
+		"PROPOSAL_REVIEW_ACTION_RETURN_CURRENT_REVIEW":  9,
+	}
+)
+
+func (x ProposalReviewAction) Enum() *ProposalReviewAction {
+	p := new(ProposalReviewAction)
+	*p = x
+	return p
+}
+
+func (x ProposalReviewAction) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ProposalReviewAction) Descriptor() protoreflect.EnumDescriptor {
+	return file_git_control_tower_v1_proposals_proposals_proto_enumTypes[3].Descriptor()
+}
+
+func (ProposalReviewAction) Type() protoreflect.EnumType {
+	return &file_git_control_tower_v1_proposals_proposals_proto_enumTypes[3]
+}
+
+func (x ProposalReviewAction) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ProposalReviewAction.Descriptor instead.
+func (ProposalReviewAction) EnumDescriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{3}
+}
+
+// Stable reason codes returned by the shared read/write eligibility policy.
+type ProposalReviewBlockerCode int32
+
+const (
+	ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_UNSPECIFIED                 ProposalReviewBlockerCode = 0
+	ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_CLOSED                      ProposalReviewBlockerCode = 1
+	ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_HISTORICAL_REVISION         ProposalReviewBlockerCode = 2
+	ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_STALE_REVISION              ProposalReviewBlockerCode = 3
+	ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_CAPTURE_UNAVAILABLE         ProposalReviewBlockerCode = 4
+	ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_PRIOR_WORK_ACKNOWLEDGMENT   ProposalReviewBlockerCode = 5
+	ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_DESTINATION_BRANCH_REQUIRED ProposalReviewBlockerCode = 6
+	ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_BRANCH_CHANGED              ProposalReviewBlockerCode = 7
+	ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_STATUS_UNKNOWN              ProposalReviewBlockerCode = 8
+	ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_CONTENT_DRIFT               ProposalReviewBlockerCode = 9
+	ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_BASE_MOVED                  ProposalReviewBlockerCode = 10
+	ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_STAGED_VERSION_DIFFERS      ProposalReviewBlockerCode = 11
+	ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_FOREIGN_STAGED              ProposalReviewBlockerCode = 12
+)
+
+// Enum value maps for ProposalReviewBlockerCode.
+var (
+	ProposalReviewBlockerCode_name = map[int32]string{
+		0:  "PROPOSAL_REVIEW_BLOCKER_UNSPECIFIED",
+		1:  "PROPOSAL_REVIEW_BLOCKER_CLOSED",
+		2:  "PROPOSAL_REVIEW_BLOCKER_HISTORICAL_REVISION",
+		3:  "PROPOSAL_REVIEW_BLOCKER_STALE_REVISION",
+		4:  "PROPOSAL_REVIEW_BLOCKER_CAPTURE_UNAVAILABLE",
+		5:  "PROPOSAL_REVIEW_BLOCKER_PRIOR_WORK_ACKNOWLEDGMENT",
+		6:  "PROPOSAL_REVIEW_BLOCKER_DESTINATION_BRANCH_REQUIRED",
+		7:  "PROPOSAL_REVIEW_BLOCKER_BRANCH_CHANGED",
+		8:  "PROPOSAL_REVIEW_BLOCKER_STATUS_UNKNOWN",
+		9:  "PROPOSAL_REVIEW_BLOCKER_CONTENT_DRIFT",
+		10: "PROPOSAL_REVIEW_BLOCKER_BASE_MOVED",
+		11: "PROPOSAL_REVIEW_BLOCKER_STAGED_VERSION_DIFFERS",
+		12: "PROPOSAL_REVIEW_BLOCKER_FOREIGN_STAGED",
+	}
+	ProposalReviewBlockerCode_value = map[string]int32{
+		"PROPOSAL_REVIEW_BLOCKER_UNSPECIFIED":                 0,
+		"PROPOSAL_REVIEW_BLOCKER_CLOSED":                      1,
+		"PROPOSAL_REVIEW_BLOCKER_HISTORICAL_REVISION":         2,
+		"PROPOSAL_REVIEW_BLOCKER_STALE_REVISION":              3,
+		"PROPOSAL_REVIEW_BLOCKER_CAPTURE_UNAVAILABLE":         4,
+		"PROPOSAL_REVIEW_BLOCKER_PRIOR_WORK_ACKNOWLEDGMENT":   5,
+		"PROPOSAL_REVIEW_BLOCKER_DESTINATION_BRANCH_REQUIRED": 6,
+		"PROPOSAL_REVIEW_BLOCKER_BRANCH_CHANGED":              7,
+		"PROPOSAL_REVIEW_BLOCKER_STATUS_UNKNOWN":              8,
+		"PROPOSAL_REVIEW_BLOCKER_CONTENT_DRIFT":               9,
+		"PROPOSAL_REVIEW_BLOCKER_BASE_MOVED":                  10,
+		"PROPOSAL_REVIEW_BLOCKER_STAGED_VERSION_DIFFERS":      11,
+		"PROPOSAL_REVIEW_BLOCKER_FOREIGN_STAGED":              12,
+	}
+)
+
+func (x ProposalReviewBlockerCode) Enum() *ProposalReviewBlockerCode {
+	p := new(ProposalReviewBlockerCode)
+	*p = x
+	return p
+}
+
+func (x ProposalReviewBlockerCode) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ProposalReviewBlockerCode) Descriptor() protoreflect.EnumDescriptor {
+	return file_git_control_tower_v1_proposals_proposals_proto_enumTypes[4].Descriptor()
+}
+
+func (ProposalReviewBlockerCode) Type() protoreflect.EnumType {
+	return &file_git_control_tower_v1_proposals_proposals_proto_enumTypes[4]
+}
+
+func (x ProposalReviewBlockerCode) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ProposalReviewBlockerCode.Descriptor instead.
+func (ProposalReviewBlockerCode) EnumDescriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{4}
+}
+
 // Severity of a message validation issue.
 type IssueSeverity int32
 
@@ -245,11 +396,11 @@ func (x IssueSeverity) String() string {
 }
 
 func (IssueSeverity) Descriptor() protoreflect.EnumDescriptor {
-	return file_git_control_tower_v1_proposals_proposals_proto_enumTypes[3].Descriptor()
+	return file_git_control_tower_v1_proposals_proposals_proto_enumTypes[5].Descriptor()
 }
 
 func (IssueSeverity) Type() protoreflect.EnumType {
-	return &file_git_control_tower_v1_proposals_proposals_proto_enumTypes[3]
+	return &file_git_control_tower_v1_proposals_proposals_proto_enumTypes[5]
 }
 
 func (x IssueSeverity) Number() protoreflect.EnumNumber {
@@ -258,7 +409,177 @@ func (x IssueSeverity) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use IssueSeverity.Descriptor instead.
 func (IssueSeverity) EnumDescriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{3}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{5}
+}
+
+type ProposalReviewBlocker struct {
+	state          protoimpl.MessageState    `protogen:"open.v1"`
+	Code           ProposalReviewBlockerCode `protobuf:"varint,1,opt,name=code,proto3,enum=vrooli.git_control_tower.v1.proposals.ProposalReviewBlockerCode" json:"code,omitempty"`
+	Detail         string                    `protobuf:"bytes,2,opt,name=detail,proto3" json:"detail,omitempty"`
+	Paths          []string                  `protobuf:"bytes,3,rep,name=paths,proto3" json:"paths,omitempty"`
+	RecoveryAction ProposalReviewAction      `protobuf:"varint,4,opt,name=recovery_action,json=recoveryAction,proto3,enum=vrooli.git_control_tower.v1.proposals.ProposalReviewAction" json:"recovery_action,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ProposalReviewBlocker) Reset() {
+	*x = ProposalReviewBlocker{}
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProposalReviewBlocker) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProposalReviewBlocker) ProtoMessage() {}
+
+func (x *ProposalReviewBlocker) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProposalReviewBlocker.ProtoReflect.Descriptor instead.
+func (*ProposalReviewBlocker) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ProposalReviewBlocker) GetCode() ProposalReviewBlockerCode {
+	if x != nil {
+		return x.Code
+	}
+	return ProposalReviewBlockerCode_PROPOSAL_REVIEW_BLOCKER_UNSPECIFIED
+}
+
+func (x *ProposalReviewBlocker) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+func (x *ProposalReviewBlocker) GetPaths() []string {
+	if x != nil {
+		return x.Paths
+	}
+	return nil
+}
+
+func (x *ProposalReviewBlocker) GetRecoveryAction() ProposalReviewAction {
+	if x != nil {
+		return x.RecoveryAction
+	}
+	return ProposalReviewAction_PROPOSAL_REVIEW_ACTION_UNSPECIFIED
+}
+
+// Read-time proposal actions and blockers. This is advisory; mutation
+// endpoints re-evaluate the same domain policy against current facts.
+type ProposalReviewProjection struct {
+	state              protoimpl.MessageState   `protogen:"open.v1"`
+	SubjectRevision    int32                    `protobuf:"varint,1,opt,name=subject_revision,json=subjectRevision,proto3" json:"subject_revision,omitempty"`
+	CurrentRevision    int32                    `protobuf:"varint,2,opt,name=current_revision,json=currentRevision,proto3" json:"current_revision,omitempty"`
+	Historical         bool                     `protobuf:"varint,3,opt,name=historical,proto3" json:"historical,omitempty"`
+	OperatorAuthorized bool                     `protobuf:"varint,4,opt,name=operator_authorized,json=operatorAuthorized,proto3" json:"operator_authorized,omitempty"`
+	AuthorityReason    string                   `protobuf:"bytes,5,opt,name=authority_reason,json=authorityReason,proto3" json:"authority_reason,omitempty"`
+	NextAction         ProposalReviewAction     `protobuf:"varint,6,opt,name=next_action,json=nextAction,proto3,enum=vrooli.git_control_tower.v1.proposals.ProposalReviewAction" json:"next_action,omitempty"`
+	AvailableActions   []ProposalReviewAction   `protobuf:"varint,7,rep,packed,name=available_actions,json=availableActions,proto3,enum=vrooli.git_control_tower.v1.proposals.ProposalReviewAction" json:"available_actions,omitempty"`
+	Blockers           []*ProposalReviewBlocker `protobuf:"bytes,8,rep,name=blockers,proto3" json:"blockers,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *ProposalReviewProjection) Reset() {
+	*x = ProposalReviewProjection{}
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProposalReviewProjection) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProposalReviewProjection) ProtoMessage() {}
+
+func (x *ProposalReviewProjection) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProposalReviewProjection.ProtoReflect.Descriptor instead.
+func (*ProposalReviewProjection) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ProposalReviewProjection) GetSubjectRevision() int32 {
+	if x != nil {
+		return x.SubjectRevision
+	}
+	return 0
+}
+
+func (x *ProposalReviewProjection) GetCurrentRevision() int32 {
+	if x != nil {
+		return x.CurrentRevision
+	}
+	return 0
+}
+
+func (x *ProposalReviewProjection) GetHistorical() bool {
+	if x != nil {
+		return x.Historical
+	}
+	return false
+}
+
+func (x *ProposalReviewProjection) GetOperatorAuthorized() bool {
+	if x != nil {
+		return x.OperatorAuthorized
+	}
+	return false
+}
+
+func (x *ProposalReviewProjection) GetAuthorityReason() string {
+	if x != nil {
+		return x.AuthorityReason
+	}
+	return ""
+}
+
+func (x *ProposalReviewProjection) GetNextAction() ProposalReviewAction {
+	if x != nil {
+		return x.NextAction
+	}
+	return ProposalReviewAction_PROPOSAL_REVIEW_ACTION_UNSPECIFIED
+}
+
+func (x *ProposalReviewProjection) GetAvailableActions() []ProposalReviewAction {
+	if x != nil {
+		return x.AvailableActions
+	}
+	return nil
+}
+
+func (x *ProposalReviewProjection) GetBlockers() []*ProposalReviewBlocker {
+	if x != nil {
+		return x.Blockers
+	}
+	return nil
 }
 
 // Who created or changed a record.
@@ -280,7 +601,7 @@ type Actor struct {
 
 func (x *Actor) Reset() {
 	*x = Actor{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[0]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -292,7 +613,7 @@ func (x *Actor) String() string {
 func (*Actor) ProtoMessage() {}
 
 func (x *Actor) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[0]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -305,7 +626,7 @@ func (x *Actor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Actor.ProtoReflect.Descriptor instead.
 func (*Actor) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{0}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Actor) GetSubject() string {
@@ -361,7 +682,7 @@ type ProposalWork struct {
 
 func (x *ProposalWork) Reset() {
 	*x = ProposalWork{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[1]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -373,7 +694,7 @@ func (x *ProposalWork) String() string {
 func (*ProposalWork) ProtoMessage() {}
 
 func (x *ProposalWork) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[1]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -386,7 +707,7 @@ func (x *ProposalWork) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProposalWork.ProtoReflect.Descriptor instead.
 func (*ProposalWork) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{1}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ProposalWork) GetEffortRef() string {
@@ -456,7 +777,7 @@ type ProposalFold struct {
 
 func (x *ProposalFold) Reset() {
 	*x = ProposalFold{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[2]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -468,7 +789,7 @@ func (x *ProposalFold) String() string {
 func (*ProposalFold) ProtoMessage() {}
 
 func (x *ProposalFold) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[2]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -481,7 +802,7 @@ func (x *ProposalFold) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProposalFold.ProtoReflect.Descriptor instead.
 func (*ProposalFold) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{2}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ProposalFold) GetId() string {
@@ -561,7 +882,7 @@ type TrailerIssue struct {
 
 func (x *TrailerIssue) Reset() {
 	*x = TrailerIssue{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[3]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -573,7 +894,7 @@ func (x *TrailerIssue) String() string {
 func (*TrailerIssue) ProtoMessage() {}
 
 func (x *TrailerIssue) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[3]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -586,7 +907,7 @@ func (x *TrailerIssue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrailerIssue.ProtoReflect.Descriptor instead.
 func (*TrailerIssue) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{3}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *TrailerIssue) GetIndex() int32 {
@@ -644,7 +965,7 @@ type ProposalMessage struct {
 
 func (x *ProposalMessage) Reset() {
 	*x = ProposalMessage{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[4]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -656,7 +977,7 @@ func (x *ProposalMessage) String() string {
 func (*ProposalMessage) ProtoMessage() {}
 
 func (x *ProposalMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[4]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -669,7 +990,7 @@ func (x *ProposalMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProposalMessage.ProtoReflect.Descriptor instead.
 func (*ProposalMessage) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{4}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ProposalMessage) GetSubject() string {
@@ -721,7 +1042,7 @@ type ProposalFlag struct {
 
 func (x *ProposalFlag) Reset() {
 	*x = ProposalFlag{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[5]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -733,7 +1054,7 @@ func (x *ProposalFlag) String() string {
 func (*ProposalFlag) ProtoMessage() {}
 
 func (x *ProposalFlag) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[5]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -746,7 +1067,7 @@ func (x *ProposalFlag) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProposalFlag.ProtoReflect.Descriptor instead.
 func (*ProposalFlag) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{5}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ProposalFlag) GetCode() string {
@@ -795,7 +1116,7 @@ type ProposalFile struct {
 
 func (x *ProposalFile) Reset() {
 	*x = ProposalFile{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[6]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -807,7 +1128,7 @@ func (x *ProposalFile) String() string {
 func (*ProposalFile) ProtoMessage() {}
 
 func (x *ProposalFile) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[6]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -820,7 +1141,7 @@ func (x *ProposalFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProposalFile.ProtoReflect.Descriptor instead.
 func (*ProposalFile) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{6}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ProposalFile) GetPath() string {
@@ -922,7 +1243,7 @@ type ProposalExclusion struct {
 
 func (x *ProposalExclusion) Reset() {
 	*x = ProposalExclusion{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[7]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -934,7 +1255,7 @@ func (x *ProposalExclusion) String() string {
 func (*ProposalExclusion) ProtoMessage() {}
 
 func (x *ProposalExclusion) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[7]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -947,7 +1268,7 @@ func (x *ProposalExclusion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProposalExclusion.ProtoReflect.Descriptor instead.
 func (*ProposalExclusion) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{7}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ProposalExclusion) GetPath() string {
@@ -992,7 +1313,7 @@ type ProposalEvidence struct {
 
 func (x *ProposalEvidence) Reset() {
 	*x = ProposalEvidence{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[8]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1004,7 +1325,7 @@ func (x *ProposalEvidence) String() string {
 func (*ProposalEvidence) ProtoMessage() {}
 
 func (x *ProposalEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[8]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1017,7 +1338,7 @@ func (x *ProposalEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProposalEvidence.ProtoReflect.Descriptor instead.
 func (*ProposalEvidence) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{8}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ProposalEvidence) GetAnchorId() string {
@@ -1085,7 +1406,7 @@ type ProposalFreshness struct {
 
 func (x *ProposalFreshness) Reset() {
 	*x = ProposalFreshness{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[9]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1097,7 +1418,7 @@ func (x *ProposalFreshness) String() string {
 func (*ProposalFreshness) ProtoMessage() {}
 
 func (x *ProposalFreshness) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[9]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1110,7 +1431,7 @@ func (x *ProposalFreshness) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProposalFreshness.ProtoReflect.Descriptor instead.
 func (*ProposalFreshness) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{9}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ProposalFreshness) GetState() FreshnessState {
@@ -1182,7 +1503,7 @@ type ProposalEvent struct {
 
 func (x *ProposalEvent) Reset() {
 	*x = ProposalEvent{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[10]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1194,7 +1515,7 @@ func (x *ProposalEvent) String() string {
 func (*ProposalEvent) ProtoMessage() {}
 
 func (x *ProposalEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[10]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1207,7 +1528,7 @@ func (x *ProposalEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProposalEvent.ProtoReflect.Descriptor instead.
 func (*ProposalEvent) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{10}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ProposalEvent) GetAction() string {
@@ -1300,13 +1621,15 @@ type Proposal struct {
 	// Live registry identity of the destination repository.
 	RepositoryName string `protobuf:"bytes,25,opt,name=repository_name,json=repositoryName,proto3" json:"repository_name,omitempty"`
 	RepositoryPath string `protobuf:"bytes,26,opt,name=repository_path,json=repositoryPath,proto3" json:"repository_path,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Current next action, evaluated by the same domain eligibility policy as ApplyProposal.
+	Review        *ProposalReviewProjection `protobuf:"bytes,27,opt,name=review,proto3" json:"review,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Proposal) Reset() {
 	*x = Proposal{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[11]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1318,7 +1641,7 @@ func (x *Proposal) String() string {
 func (*Proposal) ProtoMessage() {}
 
 func (x *Proposal) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[11]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1331,7 +1654,7 @@ func (x *Proposal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Proposal.ProtoReflect.Descriptor instead.
 func (*Proposal) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{11}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Proposal) GetId() string {
@@ -1516,6 +1839,13 @@ func (x *Proposal) GetRepositoryPath() string {
 	return ""
 }
 
+func (x *Proposal) GetReview() *ProposalReviewProjection {
+	if x != nil {
+		return x.Review
+	}
+	return nil
+}
+
 // A file recorded by an anchor.
 type AnchorFile struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1535,7 +1865,7 @@ type AnchorFile struct {
 
 func (x *AnchorFile) Reset() {
 	*x = AnchorFile{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[12]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1547,7 +1877,7 @@ func (x *AnchorFile) String() string {
 func (*AnchorFile) ProtoMessage() {}
 
 func (x *AnchorFile) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[12]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1560,7 +1890,7 @@ func (x *AnchorFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnchorFile.ProtoReflect.Descriptor instead.
 func (*AnchorFile) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{12}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *AnchorFile) GetPath() string {
@@ -1626,7 +1956,7 @@ type Anchor struct {
 
 func (x *Anchor) Reset() {
 	*x = Anchor{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[13]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1638,7 +1968,7 @@ func (x *Anchor) String() string {
 func (*Anchor) ProtoMessage() {}
 
 func (x *Anchor) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[13]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1651,7 +1981,7 @@ func (x *Anchor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Anchor.ProtoReflect.Descriptor instead.
 func (*Anchor) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{13}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Anchor) GetId() string {
@@ -1737,7 +2067,7 @@ type AnchorScopeRequest struct {
 
 func (x *AnchorScopeRequest) Reset() {
 	*x = AnchorScopeRequest{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[14]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1749,7 +2079,7 @@ func (x *AnchorScopeRequest) String() string {
 func (*AnchorScopeRequest) ProtoMessage() {}
 
 func (x *AnchorScopeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[14]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1762,7 +2092,7 @@ func (x *AnchorScopeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnchorScopeRequest.ProtoReflect.Descriptor instead.
 func (*AnchorScopeRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{14}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *AnchorScopeRequest) GetRepositoryId() string {
@@ -1811,7 +2141,7 @@ type AnchorScopeResponse struct {
 
 func (x *AnchorScopeResponse) Reset() {
 	*x = AnchorScopeResponse{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[15]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1823,7 +2153,7 @@ func (x *AnchorScopeResponse) String() string {
 func (*AnchorScopeResponse) ProtoMessage() {}
 
 func (x *AnchorScopeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[15]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1836,7 +2166,7 @@ func (x *AnchorScopeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnchorScopeResponse.ProtoReflect.Descriptor instead.
 func (*AnchorScopeResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{15}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *AnchorScopeResponse) GetAnchor() *Anchor {
@@ -1877,7 +2207,7 @@ type CreateProposalRequest struct {
 
 func (x *CreateProposalRequest) Reset() {
 	*x = CreateProposalRequest{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[16]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1889,7 +2219,7 @@ func (x *CreateProposalRequest) String() string {
 func (*CreateProposalRequest) ProtoMessage() {}
 
 func (x *CreateProposalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[16]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1902,7 +2232,7 @@ func (x *CreateProposalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateProposalRequest.ProtoReflect.Descriptor instead.
 func (*CreateProposalRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{16}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CreateProposalRequest) GetRepositoryId() string {
@@ -1990,7 +2320,7 @@ type CreateProposalResponse struct {
 
 func (x *CreateProposalResponse) Reset() {
 	*x = CreateProposalResponse{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[17]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2002,7 +2332,7 @@ func (x *CreateProposalResponse) String() string {
 func (*CreateProposalResponse) ProtoMessage() {}
 
 func (x *CreateProposalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[17]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2015,7 +2345,7 @@ func (x *CreateProposalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateProposalResponse.ProtoReflect.Descriptor instead.
 func (*CreateProposalResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{17}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CreateProposalResponse) GetProposal() *Proposal {
@@ -2056,7 +2386,7 @@ type ListProposalsRequest struct {
 
 func (x *ListProposalsRequest) Reset() {
 	*x = ListProposalsRequest{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[18]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2068,7 +2398,7 @@ func (x *ListProposalsRequest) String() string {
 func (*ListProposalsRequest) ProtoMessage() {}
 
 func (x *ListProposalsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[18]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2081,7 +2411,7 @@ func (x *ListProposalsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProposalsRequest.ProtoReflect.Descriptor instead.
 func (*ListProposalsRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{18}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListProposalsRequest) GetRepositoryId() string {
@@ -2125,7 +2455,7 @@ type ListProposalsResponse struct {
 
 func (x *ListProposalsResponse) Reset() {
 	*x = ListProposalsResponse{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[19]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2137,7 +2467,7 @@ func (x *ListProposalsResponse) String() string {
 func (*ListProposalsResponse) ProtoMessage() {}
 
 func (x *ListProposalsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[19]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2150,7 +2480,7 @@ func (x *ListProposalsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProposalsResponse.ProtoReflect.Descriptor instead.
 func (*ListProposalsResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{19}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListProposalsResponse) GetProposals() []*Proposal {
@@ -2180,7 +2510,7 @@ type GetProposalRequest struct {
 
 func (x *GetProposalRequest) Reset() {
 	*x = GetProposalRequest{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[20]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2192,7 +2522,7 @@ func (x *GetProposalRequest) String() string {
 func (*GetProposalRequest) ProtoMessage() {}
 
 func (x *GetProposalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[20]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2205,7 +2535,7 @@ func (x *GetProposalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProposalRequest.ProtoReflect.Descriptor instead.
 func (*GetProposalRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{20}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetProposalRequest) GetId() string {
@@ -2232,7 +2562,7 @@ type ProposalRevisionReference struct {
 
 func (x *ProposalRevisionReference) Reset() {
 	*x = ProposalRevisionReference{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[21]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2244,7 +2574,7 @@ func (x *ProposalRevisionReference) String() string {
 func (*ProposalRevisionReference) ProtoMessage() {}
 
 func (x *ProposalRevisionReference) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[21]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2257,7 +2587,7 @@ func (x *ProposalRevisionReference) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProposalRevisionReference.ProtoReflect.Descriptor instead.
 func (*ProposalRevisionReference) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{21}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ProposalRevisionReference) GetId() string {
@@ -2285,7 +2615,7 @@ type CombineProposalsRequest struct {
 
 func (x *CombineProposalsRequest) Reset() {
 	*x = CombineProposalsRequest{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[22]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2297,7 +2627,7 @@ func (x *CombineProposalsRequest) String() string {
 func (*CombineProposalsRequest) ProtoMessage() {}
 
 func (x *CombineProposalsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[22]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2310,7 +2640,7 @@ func (x *CombineProposalsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombineProposalsRequest.ProtoReflect.Descriptor instead.
 func (*CombineProposalsRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{22}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CombineProposalsRequest) GetSources() []*ProposalRevisionReference {
@@ -2345,7 +2675,7 @@ type GetProposalResponse struct {
 
 func (x *GetProposalResponse) Reset() {
 	*x = GetProposalResponse{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[23]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2357,7 +2687,7 @@ func (x *GetProposalResponse) String() string {
 func (*GetProposalResponse) ProtoMessage() {}
 
 func (x *GetProposalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[23]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2370,7 +2700,7 @@ func (x *GetProposalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProposalResponse.ProtoReflect.Descriptor instead.
 func (*GetProposalResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{23}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetProposalResponse) GetProposal() *Proposal {
@@ -2403,7 +2733,7 @@ type EditProposalRequest struct {
 
 func (x *EditProposalRequest) Reset() {
 	*x = EditProposalRequest{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[24]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2415,7 +2745,7 @@ func (x *EditProposalRequest) String() string {
 func (*EditProposalRequest) ProtoMessage() {}
 
 func (x *EditProposalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[24]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2428,7 +2758,7 @@ func (x *EditProposalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditProposalRequest.ProtoReflect.Descriptor instead.
 func (*EditProposalRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{24}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *EditProposalRequest) GetId() string {
@@ -2493,7 +2823,7 @@ type EditProposalResponse struct {
 
 func (x *EditProposalResponse) Reset() {
 	*x = EditProposalResponse{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[25]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2505,7 +2835,7 @@ func (x *EditProposalResponse) String() string {
 func (*EditProposalResponse) ProtoMessage() {}
 
 func (x *EditProposalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[25]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2518,7 +2848,7 @@ func (x *EditProposalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditProposalResponse.ProtoReflect.Descriptor instead.
 func (*EditProposalResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{25}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *EditProposalResponse) GetProposal() *Proposal {
@@ -2551,7 +2881,7 @@ type WithdrawProposalRequest struct {
 
 func (x *WithdrawProposalRequest) Reset() {
 	*x = WithdrawProposalRequest{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[26]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2563,7 +2893,7 @@ func (x *WithdrawProposalRequest) String() string {
 func (*WithdrawProposalRequest) ProtoMessage() {}
 
 func (x *WithdrawProposalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[26]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2576,7 +2906,7 @@ func (x *WithdrawProposalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WithdrawProposalRequest.ProtoReflect.Descriptor instead.
 func (*WithdrawProposalRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{26}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *WithdrawProposalRequest) GetId() string {
@@ -2618,7 +2948,7 @@ type WithdrawProposalResponse struct {
 
 func (x *WithdrawProposalResponse) Reset() {
 	*x = WithdrawProposalResponse{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[27]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2630,7 +2960,7 @@ func (x *WithdrawProposalResponse) String() string {
 func (*WithdrawProposalResponse) ProtoMessage() {}
 
 func (x *WithdrawProposalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[27]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2643,7 +2973,7 @@ func (x *WithdrawProposalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WithdrawProposalResponse.ProtoReflect.Descriptor instead.
 func (*WithdrawProposalResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{27}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *WithdrawProposalResponse) GetProposal() *Proposal {
@@ -2666,7 +2996,7 @@ type RefreshProposalRequest struct {
 
 func (x *RefreshProposalRequest) Reset() {
 	*x = RefreshProposalRequest{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[28]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2678,7 +3008,7 @@ func (x *RefreshProposalRequest) String() string {
 func (*RefreshProposalRequest) ProtoMessage() {}
 
 func (x *RefreshProposalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[28]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2691,7 +3021,7 @@ func (x *RefreshProposalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshProposalRequest.ProtoReflect.Descriptor instead.
 func (*RefreshProposalRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{28}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *RefreshProposalRequest) GetId() string {
@@ -2721,7 +3051,7 @@ type RefreshProposalResponse struct {
 
 func (x *RefreshProposalResponse) Reset() {
 	*x = RefreshProposalResponse{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[29]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2733,7 +3063,7 @@ func (x *RefreshProposalResponse) String() string {
 func (*RefreshProposalResponse) ProtoMessage() {}
 
 func (x *RefreshProposalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[29]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2746,7 +3076,7 @@ func (x *RefreshProposalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshProposalResponse.ProtoReflect.Descriptor instead.
 func (*RefreshProposalResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{29}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *RefreshProposalResponse) GetProposal() *Proposal {
@@ -2788,7 +3118,7 @@ type ApplyProposalRequest struct {
 
 func (x *ApplyProposalRequest) Reset() {
 	*x = ApplyProposalRequest{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[30]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2800,7 +3130,7 @@ func (x *ApplyProposalRequest) String() string {
 func (*ApplyProposalRequest) ProtoMessage() {}
 
 func (x *ApplyProposalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[30]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2813,7 +3143,7 @@ func (x *ApplyProposalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyProposalRequest.ProtoReflect.Descriptor instead.
 func (*ApplyProposalRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{30}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ApplyProposalRequest) GetRepositoryId() string {
@@ -2881,7 +3211,7 @@ type ApplyRefusal struct {
 
 func (x *ApplyRefusal) Reset() {
 	*x = ApplyRefusal{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[31]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2893,7 +3223,7 @@ func (x *ApplyRefusal) String() string {
 func (*ApplyRefusal) ProtoMessage() {}
 
 func (x *ApplyRefusal) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[31]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2906,7 +3236,7 @@ func (x *ApplyRefusal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyRefusal.ProtoReflect.Descriptor instead.
 func (*ApplyRefusal) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{31}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ApplyRefusal) GetCode() string {
@@ -2954,7 +3284,7 @@ type ApplyPrecommit struct {
 
 func (x *ApplyPrecommit) Reset() {
 	*x = ApplyPrecommit{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[32]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2966,7 +3296,7 @@ func (x *ApplyPrecommit) String() string {
 func (*ApplyPrecommit) ProtoMessage() {}
 
 func (x *ApplyPrecommit) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[32]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2979,7 +3309,7 @@ func (x *ApplyPrecommit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyPrecommit.ProtoReflect.Descriptor instead.
 func (*ApplyPrecommit) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{32}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ApplyPrecommit) GetStatus() string {
@@ -3058,7 +3388,7 @@ type ApplyProposalResponse struct {
 
 func (x *ApplyProposalResponse) Reset() {
 	*x = ApplyProposalResponse{}
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[33]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3070,7 +3400,7 @@ func (x *ApplyProposalResponse) String() string {
 func (*ApplyProposalResponse) ProtoMessage() {}
 
 func (x *ApplyProposalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[33]
+	mi := &file_git_control_tower_v1_proposals_proposals_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3083,7 +3413,7 @@ func (x *ApplyProposalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyProposalResponse.ProtoReflect.Descriptor instead.
 func (*ApplyProposalResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{33}
+	return file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ApplyProposalResponse) GetSuccess() bool {
@@ -3146,7 +3476,24 @@ var File_git_control_tower_v1_proposals_proposals_proto protoreflect.FileDescrip
 
 const file_git_control_tower_v1_proposals_proposals_proto_rawDesc = "" +
 	"\n" +
-	".git-control-tower/v1/proposals/proposals.proto\x12%vrooli.git_control_tower.v1.proposals\x1a*git-control-tower/v1/shared/trailers.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"h\n" +
+	".git-control-tower/v1/proposals/proposals.proto\x12%vrooli.git_control_tower.v1.proposals\x1a*git-control-tower/v1/shared/trailers.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x81\x02\n" +
+	"\x15ProposalReviewBlocker\x12T\n" +
+	"\x04code\x18\x01 \x01(\x0e2@.vrooli.git_control_tower.v1.proposals.ProposalReviewBlockerCodeR\x04code\x12\x16\n" +
+	"\x06detail\x18\x02 \x01(\tR\x06detail\x12\x14\n" +
+	"\x05paths\x18\x03 \x03(\tR\x05paths\x12d\n" +
+	"\x0frecovery_action\x18\x04 \x01(\x0e2;.vrooli.git_control_tower.v1.proposals.ProposalReviewActionR\x0erecoveryAction\"\x8e\x04\n" +
+	"\x18ProposalReviewProjection\x12)\n" +
+	"\x10subject_revision\x18\x01 \x01(\x05R\x0fsubjectRevision\x12)\n" +
+	"\x10current_revision\x18\x02 \x01(\x05R\x0fcurrentRevision\x12\x1e\n" +
+	"\n" +
+	"historical\x18\x03 \x01(\bR\n" +
+	"historical\x12/\n" +
+	"\x13operator_authorized\x18\x04 \x01(\bR\x12operatorAuthorized\x12)\n" +
+	"\x10authority_reason\x18\x05 \x01(\tR\x0fauthorityReason\x12\\\n" +
+	"\vnext_action\x18\x06 \x01(\x0e2;.vrooli.git_control_tower.v1.proposals.ProposalReviewActionR\n" +
+	"nextAction\x12h\n" +
+	"\x11available_actions\x18\a \x03(\x0e2;.vrooli.git_control_tower.v1.proposals.ProposalReviewActionR\x10availableActions\x12X\n" +
+	"\bblockers\x18\b \x03(\v2<.vrooli.git_control_tower.v1.proposals.ProposalReviewBlockerR\bblockers\"h\n" +
 	"\x05Actor\x12\x18\n" +
 	"\asubject\x18\x01 \x01(\tR\asubject\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x1a\n" +
@@ -3226,7 +3573,7 @@ const file_git_control_tower_v1_proposals_proposals_proto_rawDesc = "" +
 	"\x05actor\x18\x02 \x01(\v2,.vrooli.git_control_tower.v1.proposals.ActorR\x05actor\x12\x1a\n" +
 	"\brevision\x18\x03 \x01(\x05R\brevision\x12\x16\n" +
 	"\x06detail\x18\x04 \x01(\tR\x06detail\x128\n" +
-	"\ttimestamp\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestamp\"\xb7\v\n" +
+	"\ttimestamp\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestamp\"\x90\f\n" +
 	"\bProposal\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12#\n" +
 	"\rrepository_id\x18\x02 \x01(\tR\frepositoryId\x12J\n" +
@@ -3258,7 +3605,8 @@ const file_git_control_tower_v1_proposals_proposals_proto_rawDesc = "" +
 	"\bcaptured\x18\x17 \x01(\bR\bcaptured\x12-\n" +
 	"\x12retained_revisions\x18\x18 \x03(\x05R\x11retainedRevisions\x12'\n" +
 	"\x0frepository_name\x18\x19 \x01(\tR\x0erepositoryName\x12'\n" +
-	"\x0frepository_path\x18\x1a \x01(\tR\x0erepositoryPath\"\x7f\n" +
+	"\x0frepository_path\x18\x1a \x01(\tR\x0erepositoryPath\x12W\n" +
+	"\x06review\x18\x1b \x01(\v2?.vrooli.git_control_tower.v1.proposals.ProposalReviewProjectionR\x06review\"\x7f\n" +
 	"\n" +
 	"AnchorFile\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x16\n" +
@@ -3401,7 +3749,33 @@ const file_git_control_tower_v1_proposals_proposals_proto_rawDesc = "" +
 	"\x17FRESHNESS_STATE_DRIFTED\x10\x02\x12\x1e\n" +
 	"\x1aFRESHNESS_STATE_BASE_MOVED\x10\x03\x12\x1b\n" +
 	"\x17FRESHNESS_STATE_UNKNOWN\x10\x04\x12\"\n" +
-	"\x1eFRESHNESS_STATE_NOT_APPLICABLE\x10\x05*e\n" +
+	"\x1eFRESHNESS_STATE_NOT_APPLICABLE\x10\x05*\xea\x03\n" +
+	"\x14ProposalReviewAction\x12&\n" +
+	"\"PROPOSAL_REVIEW_ACTION_UNSPECIFIED\x10\x00\x120\n" +
+	",PROPOSAL_REVIEW_ACTION_REVIEW_COMMIT_PREVIEW\x10\x01\x120\n" +
+	",PROPOSAL_REVIEW_ACTION_AUTHENTICATE_OPERATOR\x10\x02\x12*\n" +
+	"&PROPOSAL_REVIEW_ACTION_RELOAD_PROPOSAL\x10\x03\x12-\n" +
+	")PROPOSAL_REVIEW_ACTION_ADOPT_LATEST_FILES\x10\x04\x121\n" +
+	"-PROPOSAL_REVIEW_ACTION_ACKNOWLEDGE_PRIOR_WORK\x10\x05\x12+\n" +
+	"'PROPOSAL_REVIEW_ACTION_REFRESH_PROPOSAL\x10\x06\x120\n" +
+	",PROPOSAL_REVIEW_ACTION_REVIEW_STAGED_CHANGES\x10\a\x12'\n" +
+	"#PROPOSAL_REVIEW_ACTION_CHECK_STATUS\x10\b\x120\n" +
+	",PROPOSAL_REVIEW_ACTION_RETURN_CURRENT_REVIEW\x10\t*\xf1\x04\n" +
+	"\x19ProposalReviewBlockerCode\x12'\n" +
+	"#PROPOSAL_REVIEW_BLOCKER_UNSPECIFIED\x10\x00\x12\"\n" +
+	"\x1ePROPOSAL_REVIEW_BLOCKER_CLOSED\x10\x01\x12/\n" +
+	"+PROPOSAL_REVIEW_BLOCKER_HISTORICAL_REVISION\x10\x02\x12*\n" +
+	"&PROPOSAL_REVIEW_BLOCKER_STALE_REVISION\x10\x03\x12/\n" +
+	"+PROPOSAL_REVIEW_BLOCKER_CAPTURE_UNAVAILABLE\x10\x04\x125\n" +
+	"1PROPOSAL_REVIEW_BLOCKER_PRIOR_WORK_ACKNOWLEDGMENT\x10\x05\x127\n" +
+	"3PROPOSAL_REVIEW_BLOCKER_DESTINATION_BRANCH_REQUIRED\x10\x06\x12*\n" +
+	"&PROPOSAL_REVIEW_BLOCKER_BRANCH_CHANGED\x10\a\x12*\n" +
+	"&PROPOSAL_REVIEW_BLOCKER_STATUS_UNKNOWN\x10\b\x12)\n" +
+	"%PROPOSAL_REVIEW_BLOCKER_CONTENT_DRIFT\x10\t\x12&\n" +
+	"\"PROPOSAL_REVIEW_BLOCKER_BASE_MOVED\x10\n" +
+	"\x122\n" +
+	".PROPOSAL_REVIEW_BLOCKER_STAGED_VERSION_DIFFERS\x10\v\x12*\n" +
+	"&PROPOSAL_REVIEW_BLOCKER_FOREIGN_STAGED\x10\f*e\n" +
 	"\rIssueSeverity\x12\x1e\n" +
 	"\x1aISSUE_SEVERITY_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14ISSUE_SEVERITY_ERROR\x10\x01\x12\x1a\n" +
@@ -3430,118 +3804,128 @@ func file_git_control_tower_v1_proposals_proposals_proto_rawDescGZIP() []byte {
 	return file_git_control_tower_v1_proposals_proposals_proto_rawDescData
 }
 
-var file_git_control_tower_v1_proposals_proposals_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_git_control_tower_v1_proposals_proposals_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
+var file_git_control_tower_v1_proposals_proposals_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
+var file_git_control_tower_v1_proposals_proposals_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
 var file_git_control_tower_v1_proposals_proposals_proto_goTypes = []any{
 	(ProposalState)(0),                // 0: vrooli.git_control_tower.v1.proposals.ProposalState
 	(FileChangeKind)(0),               // 1: vrooli.git_control_tower.v1.proposals.FileChangeKind
 	(FreshnessState)(0),               // 2: vrooli.git_control_tower.v1.proposals.FreshnessState
-	(IssueSeverity)(0),                // 3: vrooli.git_control_tower.v1.proposals.IssueSeverity
-	(*Actor)(nil),                     // 4: vrooli.git_control_tower.v1.proposals.Actor
-	(*ProposalWork)(nil),              // 5: vrooli.git_control_tower.v1.proposals.ProposalWork
-	(*ProposalFold)(nil),              // 6: vrooli.git_control_tower.v1.proposals.ProposalFold
-	(*TrailerIssue)(nil),              // 7: vrooli.git_control_tower.v1.proposals.TrailerIssue
-	(*ProposalMessage)(nil),           // 8: vrooli.git_control_tower.v1.proposals.ProposalMessage
-	(*ProposalFlag)(nil),              // 9: vrooli.git_control_tower.v1.proposals.ProposalFlag
-	(*ProposalFile)(nil),              // 10: vrooli.git_control_tower.v1.proposals.ProposalFile
-	(*ProposalExclusion)(nil),         // 11: vrooli.git_control_tower.v1.proposals.ProposalExclusion
-	(*ProposalEvidence)(nil),          // 12: vrooli.git_control_tower.v1.proposals.ProposalEvidence
-	(*ProposalFreshness)(nil),         // 13: vrooli.git_control_tower.v1.proposals.ProposalFreshness
-	(*ProposalEvent)(nil),             // 14: vrooli.git_control_tower.v1.proposals.ProposalEvent
-	(*Proposal)(nil),                  // 15: vrooli.git_control_tower.v1.proposals.Proposal
-	(*AnchorFile)(nil),                // 16: vrooli.git_control_tower.v1.proposals.AnchorFile
-	(*Anchor)(nil),                    // 17: vrooli.git_control_tower.v1.proposals.Anchor
-	(*AnchorScopeRequest)(nil),        // 18: vrooli.git_control_tower.v1.proposals.AnchorScopeRequest
-	(*AnchorScopeResponse)(nil),       // 19: vrooli.git_control_tower.v1.proposals.AnchorScopeResponse
-	(*CreateProposalRequest)(nil),     // 20: vrooli.git_control_tower.v1.proposals.CreateProposalRequest
-	(*CreateProposalResponse)(nil),    // 21: vrooli.git_control_tower.v1.proposals.CreateProposalResponse
-	(*ListProposalsRequest)(nil),      // 22: vrooli.git_control_tower.v1.proposals.ListProposalsRequest
-	(*ListProposalsResponse)(nil),     // 23: vrooli.git_control_tower.v1.proposals.ListProposalsResponse
-	(*GetProposalRequest)(nil),        // 24: vrooli.git_control_tower.v1.proposals.GetProposalRequest
-	(*ProposalRevisionReference)(nil), // 25: vrooli.git_control_tower.v1.proposals.ProposalRevisionReference
-	(*CombineProposalsRequest)(nil),   // 26: vrooli.git_control_tower.v1.proposals.CombineProposalsRequest
-	(*GetProposalResponse)(nil),       // 27: vrooli.git_control_tower.v1.proposals.GetProposalResponse
-	(*EditProposalRequest)(nil),       // 28: vrooli.git_control_tower.v1.proposals.EditProposalRequest
-	(*EditProposalResponse)(nil),      // 29: vrooli.git_control_tower.v1.proposals.EditProposalResponse
-	(*WithdrawProposalRequest)(nil),   // 30: vrooli.git_control_tower.v1.proposals.WithdrawProposalRequest
-	(*WithdrawProposalResponse)(nil),  // 31: vrooli.git_control_tower.v1.proposals.WithdrawProposalResponse
-	(*RefreshProposalRequest)(nil),    // 32: vrooli.git_control_tower.v1.proposals.RefreshProposalRequest
-	(*RefreshProposalResponse)(nil),   // 33: vrooli.git_control_tower.v1.proposals.RefreshProposalResponse
-	(*ApplyProposalRequest)(nil),      // 34: vrooli.git_control_tower.v1.proposals.ApplyProposalRequest
-	(*ApplyRefusal)(nil),              // 35: vrooli.git_control_tower.v1.proposals.ApplyRefusal
-	(*ApplyPrecommit)(nil),            // 36: vrooli.git_control_tower.v1.proposals.ApplyPrecommit
-	(*ApplyProposalResponse)(nil),     // 37: vrooli.git_control_tower.v1.proposals.ApplyProposalResponse
-	(*shared.ProposalTrailer)(nil),    // 38: vrooli.git_control_tower.v1.shared.ProposalTrailer
-	(*timestamppb.Timestamp)(nil),     // 39: google.protobuf.Timestamp
+	(ProposalReviewAction)(0),         // 3: vrooli.git_control_tower.v1.proposals.ProposalReviewAction
+	(ProposalReviewBlockerCode)(0),    // 4: vrooli.git_control_tower.v1.proposals.ProposalReviewBlockerCode
+	(IssueSeverity)(0),                // 5: vrooli.git_control_tower.v1.proposals.IssueSeverity
+	(*ProposalReviewBlocker)(nil),     // 6: vrooli.git_control_tower.v1.proposals.ProposalReviewBlocker
+	(*ProposalReviewProjection)(nil),  // 7: vrooli.git_control_tower.v1.proposals.ProposalReviewProjection
+	(*Actor)(nil),                     // 8: vrooli.git_control_tower.v1.proposals.Actor
+	(*ProposalWork)(nil),              // 9: vrooli.git_control_tower.v1.proposals.ProposalWork
+	(*ProposalFold)(nil),              // 10: vrooli.git_control_tower.v1.proposals.ProposalFold
+	(*TrailerIssue)(nil),              // 11: vrooli.git_control_tower.v1.proposals.TrailerIssue
+	(*ProposalMessage)(nil),           // 12: vrooli.git_control_tower.v1.proposals.ProposalMessage
+	(*ProposalFlag)(nil),              // 13: vrooli.git_control_tower.v1.proposals.ProposalFlag
+	(*ProposalFile)(nil),              // 14: vrooli.git_control_tower.v1.proposals.ProposalFile
+	(*ProposalExclusion)(nil),         // 15: vrooli.git_control_tower.v1.proposals.ProposalExclusion
+	(*ProposalEvidence)(nil),          // 16: vrooli.git_control_tower.v1.proposals.ProposalEvidence
+	(*ProposalFreshness)(nil),         // 17: vrooli.git_control_tower.v1.proposals.ProposalFreshness
+	(*ProposalEvent)(nil),             // 18: vrooli.git_control_tower.v1.proposals.ProposalEvent
+	(*Proposal)(nil),                  // 19: vrooli.git_control_tower.v1.proposals.Proposal
+	(*AnchorFile)(nil),                // 20: vrooli.git_control_tower.v1.proposals.AnchorFile
+	(*Anchor)(nil),                    // 21: vrooli.git_control_tower.v1.proposals.Anchor
+	(*AnchorScopeRequest)(nil),        // 22: vrooli.git_control_tower.v1.proposals.AnchorScopeRequest
+	(*AnchorScopeResponse)(nil),       // 23: vrooli.git_control_tower.v1.proposals.AnchorScopeResponse
+	(*CreateProposalRequest)(nil),     // 24: vrooli.git_control_tower.v1.proposals.CreateProposalRequest
+	(*CreateProposalResponse)(nil),    // 25: vrooli.git_control_tower.v1.proposals.CreateProposalResponse
+	(*ListProposalsRequest)(nil),      // 26: vrooli.git_control_tower.v1.proposals.ListProposalsRequest
+	(*ListProposalsResponse)(nil),     // 27: vrooli.git_control_tower.v1.proposals.ListProposalsResponse
+	(*GetProposalRequest)(nil),        // 28: vrooli.git_control_tower.v1.proposals.GetProposalRequest
+	(*ProposalRevisionReference)(nil), // 29: vrooli.git_control_tower.v1.proposals.ProposalRevisionReference
+	(*CombineProposalsRequest)(nil),   // 30: vrooli.git_control_tower.v1.proposals.CombineProposalsRequest
+	(*GetProposalResponse)(nil),       // 31: vrooli.git_control_tower.v1.proposals.GetProposalResponse
+	(*EditProposalRequest)(nil),       // 32: vrooli.git_control_tower.v1.proposals.EditProposalRequest
+	(*EditProposalResponse)(nil),      // 33: vrooli.git_control_tower.v1.proposals.EditProposalResponse
+	(*WithdrawProposalRequest)(nil),   // 34: vrooli.git_control_tower.v1.proposals.WithdrawProposalRequest
+	(*WithdrawProposalResponse)(nil),  // 35: vrooli.git_control_tower.v1.proposals.WithdrawProposalResponse
+	(*RefreshProposalRequest)(nil),    // 36: vrooli.git_control_tower.v1.proposals.RefreshProposalRequest
+	(*RefreshProposalResponse)(nil),   // 37: vrooli.git_control_tower.v1.proposals.RefreshProposalResponse
+	(*ApplyProposalRequest)(nil),      // 38: vrooli.git_control_tower.v1.proposals.ApplyProposalRequest
+	(*ApplyRefusal)(nil),              // 39: vrooli.git_control_tower.v1.proposals.ApplyRefusal
+	(*ApplyPrecommit)(nil),            // 40: vrooli.git_control_tower.v1.proposals.ApplyPrecommit
+	(*ApplyProposalResponse)(nil),     // 41: vrooli.git_control_tower.v1.proposals.ApplyProposalResponse
+	(*shared.ProposalTrailer)(nil),    // 42: vrooli.git_control_tower.v1.shared.ProposalTrailer
+	(*timestamppb.Timestamp)(nil),     // 43: google.protobuf.Timestamp
 }
 var file_git_control_tower_v1_proposals_proposals_proto_depIdxs = []int32{
-	12, // 0: vrooli.git_control_tower.v1.proposals.ProposalFold.evidence:type_name -> vrooli.git_control_tower.v1.proposals.ProposalEvidence
-	3,  // 1: vrooli.git_control_tower.v1.proposals.TrailerIssue.severity:type_name -> vrooli.git_control_tower.v1.proposals.IssueSeverity
-	38, // 2: vrooli.git_control_tower.v1.proposals.ProposalMessage.trailers:type_name -> vrooli.git_control_tower.v1.shared.ProposalTrailer
-	1,  // 3: vrooli.git_control_tower.v1.proposals.ProposalFile.kind:type_name -> vrooli.git_control_tower.v1.proposals.FileChangeKind
-	9,  // 4: vrooli.git_control_tower.v1.proposals.ProposalFile.flags:type_name -> vrooli.git_control_tower.v1.proposals.ProposalFlag
-	2,  // 5: vrooli.git_control_tower.v1.proposals.ProposalFreshness.state:type_name -> vrooli.git_control_tower.v1.proposals.FreshnessState
-	39, // 6: vrooli.git_control_tower.v1.proposals.ProposalFreshness.checked_at:type_name -> google.protobuf.Timestamp
-	4,  // 7: vrooli.git_control_tower.v1.proposals.ProposalEvent.actor:type_name -> vrooli.git_control_tower.v1.proposals.Actor
-	39, // 8: vrooli.git_control_tower.v1.proposals.ProposalEvent.timestamp:type_name -> google.protobuf.Timestamp
-	0,  // 9: vrooli.git_control_tower.v1.proposals.Proposal.state:type_name -> vrooli.git_control_tower.v1.proposals.ProposalState
-	4,  // 10: vrooli.git_control_tower.v1.proposals.Proposal.created_by:type_name -> vrooli.git_control_tower.v1.proposals.Actor
-	5,  // 11: vrooli.git_control_tower.v1.proposals.Proposal.work:type_name -> vrooli.git_control_tower.v1.proposals.ProposalWork
-	8,  // 12: vrooli.git_control_tower.v1.proposals.Proposal.message:type_name -> vrooli.git_control_tower.v1.proposals.ProposalMessage
-	10, // 13: vrooli.git_control_tower.v1.proposals.Proposal.files:type_name -> vrooli.git_control_tower.v1.proposals.ProposalFile
-	11, // 14: vrooli.git_control_tower.v1.proposals.Proposal.excluded:type_name -> vrooli.git_control_tower.v1.proposals.ProposalExclusion
-	12, // 15: vrooli.git_control_tower.v1.proposals.Proposal.evidence:type_name -> vrooli.git_control_tower.v1.proposals.ProposalEvidence
-	13, // 16: vrooli.git_control_tower.v1.proposals.Proposal.freshness:type_name -> vrooli.git_control_tower.v1.proposals.ProposalFreshness
-	14, // 17: vrooli.git_control_tower.v1.proposals.Proposal.events:type_name -> vrooli.git_control_tower.v1.proposals.ProposalEvent
-	7,  // 18: vrooli.git_control_tower.v1.proposals.Proposal.issues:type_name -> vrooli.git_control_tower.v1.proposals.TrailerIssue
-	39, // 19: vrooli.git_control_tower.v1.proposals.Proposal.created_at:type_name -> google.protobuf.Timestamp
-	39, // 20: vrooli.git_control_tower.v1.proposals.Proposal.updated_at:type_name -> google.protobuf.Timestamp
-	39, // 21: vrooli.git_control_tower.v1.proposals.Proposal.committed_at:type_name -> google.protobuf.Timestamp
-	6,  // 22: vrooli.git_control_tower.v1.proposals.Proposal.folds:type_name -> vrooli.git_control_tower.v1.proposals.ProposalFold
-	16, // 23: vrooli.git_control_tower.v1.proposals.Anchor.files:type_name -> vrooli.git_control_tower.v1.proposals.AnchorFile
-	4,  // 24: vrooli.git_control_tower.v1.proposals.Anchor.created_by:type_name -> vrooli.git_control_tower.v1.proposals.Actor
-	39, // 25: vrooli.git_control_tower.v1.proposals.Anchor.created_at:type_name -> google.protobuf.Timestamp
-	17, // 26: vrooli.git_control_tower.v1.proposals.AnchorScopeResponse.anchor:type_name -> vrooli.git_control_tower.v1.proposals.Anchor
-	5,  // 27: vrooli.git_control_tower.v1.proposals.CreateProposalRequest.work:type_name -> vrooli.git_control_tower.v1.proposals.ProposalWork
-	38, // 28: vrooli.git_control_tower.v1.proposals.CreateProposalRequest.trailers:type_name -> vrooli.git_control_tower.v1.shared.ProposalTrailer
-	12, // 29: vrooli.git_control_tower.v1.proposals.CreateProposalRequest.evidence:type_name -> vrooli.git_control_tower.v1.proposals.ProposalEvidence
-	15, // 30: vrooli.git_control_tower.v1.proposals.CreateProposalResponse.proposal:type_name -> vrooli.git_control_tower.v1.proposals.Proposal
-	7,  // 31: vrooli.git_control_tower.v1.proposals.CreateProposalResponse.issues:type_name -> vrooli.git_control_tower.v1.proposals.TrailerIssue
-	0,  // 32: vrooli.git_control_tower.v1.proposals.ListProposalsRequest.states:type_name -> vrooli.git_control_tower.v1.proposals.ProposalState
-	15, // 33: vrooli.git_control_tower.v1.proposals.ListProposalsResponse.proposals:type_name -> vrooli.git_control_tower.v1.proposals.Proposal
-	25, // 34: vrooli.git_control_tower.v1.proposals.CombineProposalsRequest.sources:type_name -> vrooli.git_control_tower.v1.proposals.ProposalRevisionReference
-	15, // 35: vrooli.git_control_tower.v1.proposals.GetProposalResponse.proposal:type_name -> vrooli.git_control_tower.v1.proposals.Proposal
-	38, // 36: vrooli.git_control_tower.v1.proposals.EditProposalRequest.trailers:type_name -> vrooli.git_control_tower.v1.shared.ProposalTrailer
-	15, // 37: vrooli.git_control_tower.v1.proposals.EditProposalResponse.proposal:type_name -> vrooli.git_control_tower.v1.proposals.Proposal
-	7,  // 38: vrooli.git_control_tower.v1.proposals.EditProposalResponse.issues:type_name -> vrooli.git_control_tower.v1.proposals.TrailerIssue
-	15, // 39: vrooli.git_control_tower.v1.proposals.WithdrawProposalResponse.proposal:type_name -> vrooli.git_control_tower.v1.proposals.Proposal
-	15, // 40: vrooli.git_control_tower.v1.proposals.RefreshProposalResponse.proposal:type_name -> vrooli.git_control_tower.v1.proposals.Proposal
-	15, // 41: vrooli.git_control_tower.v1.proposals.ApplyProposalResponse.proposal:type_name -> vrooli.git_control_tower.v1.proposals.Proposal
-	35, // 42: vrooli.git_control_tower.v1.proposals.ApplyProposalResponse.refusal:type_name -> vrooli.git_control_tower.v1.proposals.ApplyRefusal
-	36, // 43: vrooli.git_control_tower.v1.proposals.ApplyProposalResponse.precommit:type_name -> vrooli.git_control_tower.v1.proposals.ApplyPrecommit
-	18, // 44: vrooli.git_control_tower.v1.proposals.ProposalService.AnchorScope:input_type -> vrooli.git_control_tower.v1.proposals.AnchorScopeRequest
-	20, // 45: vrooli.git_control_tower.v1.proposals.ProposalService.CreateProposal:input_type -> vrooli.git_control_tower.v1.proposals.CreateProposalRequest
-	22, // 46: vrooli.git_control_tower.v1.proposals.ProposalService.ListProposals:input_type -> vrooli.git_control_tower.v1.proposals.ListProposalsRequest
-	24, // 47: vrooli.git_control_tower.v1.proposals.ProposalService.GetProposal:input_type -> vrooli.git_control_tower.v1.proposals.GetProposalRequest
-	26, // 48: vrooli.git_control_tower.v1.proposals.ProposalService.CombineProposals:input_type -> vrooli.git_control_tower.v1.proposals.CombineProposalsRequest
-	28, // 49: vrooli.git_control_tower.v1.proposals.ProposalService.EditProposal:input_type -> vrooli.git_control_tower.v1.proposals.EditProposalRequest
-	30, // 50: vrooli.git_control_tower.v1.proposals.ProposalService.WithdrawProposal:input_type -> vrooli.git_control_tower.v1.proposals.WithdrawProposalRequest
-	32, // 51: vrooli.git_control_tower.v1.proposals.ProposalService.RefreshProposal:input_type -> vrooli.git_control_tower.v1.proposals.RefreshProposalRequest
-	34, // 52: vrooli.git_control_tower.v1.proposals.ProposalService.ApplyProposal:input_type -> vrooli.git_control_tower.v1.proposals.ApplyProposalRequest
-	19, // 53: vrooli.git_control_tower.v1.proposals.ProposalService.AnchorScope:output_type -> vrooli.git_control_tower.v1.proposals.AnchorScopeResponse
-	21, // 54: vrooli.git_control_tower.v1.proposals.ProposalService.CreateProposal:output_type -> vrooli.git_control_tower.v1.proposals.CreateProposalResponse
-	23, // 55: vrooli.git_control_tower.v1.proposals.ProposalService.ListProposals:output_type -> vrooli.git_control_tower.v1.proposals.ListProposalsResponse
-	27, // 56: vrooli.git_control_tower.v1.proposals.ProposalService.GetProposal:output_type -> vrooli.git_control_tower.v1.proposals.GetProposalResponse
-	27, // 57: vrooli.git_control_tower.v1.proposals.ProposalService.CombineProposals:output_type -> vrooli.git_control_tower.v1.proposals.GetProposalResponse
-	29, // 58: vrooli.git_control_tower.v1.proposals.ProposalService.EditProposal:output_type -> vrooli.git_control_tower.v1.proposals.EditProposalResponse
-	31, // 59: vrooli.git_control_tower.v1.proposals.ProposalService.WithdrawProposal:output_type -> vrooli.git_control_tower.v1.proposals.WithdrawProposalResponse
-	33, // 60: vrooli.git_control_tower.v1.proposals.ProposalService.RefreshProposal:output_type -> vrooli.git_control_tower.v1.proposals.RefreshProposalResponse
-	37, // 61: vrooli.git_control_tower.v1.proposals.ProposalService.ApplyProposal:output_type -> vrooli.git_control_tower.v1.proposals.ApplyProposalResponse
-	53, // [53:62] is the sub-list for method output_type
-	44, // [44:53] is the sub-list for method input_type
-	44, // [44:44] is the sub-list for extension type_name
-	44, // [44:44] is the sub-list for extension extendee
-	0,  // [0:44] is the sub-list for field type_name
+	4,  // 0: vrooli.git_control_tower.v1.proposals.ProposalReviewBlocker.code:type_name -> vrooli.git_control_tower.v1.proposals.ProposalReviewBlockerCode
+	3,  // 1: vrooli.git_control_tower.v1.proposals.ProposalReviewBlocker.recovery_action:type_name -> vrooli.git_control_tower.v1.proposals.ProposalReviewAction
+	3,  // 2: vrooli.git_control_tower.v1.proposals.ProposalReviewProjection.next_action:type_name -> vrooli.git_control_tower.v1.proposals.ProposalReviewAction
+	3,  // 3: vrooli.git_control_tower.v1.proposals.ProposalReviewProjection.available_actions:type_name -> vrooli.git_control_tower.v1.proposals.ProposalReviewAction
+	6,  // 4: vrooli.git_control_tower.v1.proposals.ProposalReviewProjection.blockers:type_name -> vrooli.git_control_tower.v1.proposals.ProposalReviewBlocker
+	16, // 5: vrooli.git_control_tower.v1.proposals.ProposalFold.evidence:type_name -> vrooli.git_control_tower.v1.proposals.ProposalEvidence
+	5,  // 6: vrooli.git_control_tower.v1.proposals.TrailerIssue.severity:type_name -> vrooli.git_control_tower.v1.proposals.IssueSeverity
+	42, // 7: vrooli.git_control_tower.v1.proposals.ProposalMessage.trailers:type_name -> vrooli.git_control_tower.v1.shared.ProposalTrailer
+	1,  // 8: vrooli.git_control_tower.v1.proposals.ProposalFile.kind:type_name -> vrooli.git_control_tower.v1.proposals.FileChangeKind
+	13, // 9: vrooli.git_control_tower.v1.proposals.ProposalFile.flags:type_name -> vrooli.git_control_tower.v1.proposals.ProposalFlag
+	2,  // 10: vrooli.git_control_tower.v1.proposals.ProposalFreshness.state:type_name -> vrooli.git_control_tower.v1.proposals.FreshnessState
+	43, // 11: vrooli.git_control_tower.v1.proposals.ProposalFreshness.checked_at:type_name -> google.protobuf.Timestamp
+	8,  // 12: vrooli.git_control_tower.v1.proposals.ProposalEvent.actor:type_name -> vrooli.git_control_tower.v1.proposals.Actor
+	43, // 13: vrooli.git_control_tower.v1.proposals.ProposalEvent.timestamp:type_name -> google.protobuf.Timestamp
+	0,  // 14: vrooli.git_control_tower.v1.proposals.Proposal.state:type_name -> vrooli.git_control_tower.v1.proposals.ProposalState
+	8,  // 15: vrooli.git_control_tower.v1.proposals.Proposal.created_by:type_name -> vrooli.git_control_tower.v1.proposals.Actor
+	9,  // 16: vrooli.git_control_tower.v1.proposals.Proposal.work:type_name -> vrooli.git_control_tower.v1.proposals.ProposalWork
+	12, // 17: vrooli.git_control_tower.v1.proposals.Proposal.message:type_name -> vrooli.git_control_tower.v1.proposals.ProposalMessage
+	14, // 18: vrooli.git_control_tower.v1.proposals.Proposal.files:type_name -> vrooli.git_control_tower.v1.proposals.ProposalFile
+	15, // 19: vrooli.git_control_tower.v1.proposals.Proposal.excluded:type_name -> vrooli.git_control_tower.v1.proposals.ProposalExclusion
+	16, // 20: vrooli.git_control_tower.v1.proposals.Proposal.evidence:type_name -> vrooli.git_control_tower.v1.proposals.ProposalEvidence
+	17, // 21: vrooli.git_control_tower.v1.proposals.Proposal.freshness:type_name -> vrooli.git_control_tower.v1.proposals.ProposalFreshness
+	18, // 22: vrooli.git_control_tower.v1.proposals.Proposal.events:type_name -> vrooli.git_control_tower.v1.proposals.ProposalEvent
+	11, // 23: vrooli.git_control_tower.v1.proposals.Proposal.issues:type_name -> vrooli.git_control_tower.v1.proposals.TrailerIssue
+	43, // 24: vrooli.git_control_tower.v1.proposals.Proposal.created_at:type_name -> google.protobuf.Timestamp
+	43, // 25: vrooli.git_control_tower.v1.proposals.Proposal.updated_at:type_name -> google.protobuf.Timestamp
+	43, // 26: vrooli.git_control_tower.v1.proposals.Proposal.committed_at:type_name -> google.protobuf.Timestamp
+	10, // 27: vrooli.git_control_tower.v1.proposals.Proposal.folds:type_name -> vrooli.git_control_tower.v1.proposals.ProposalFold
+	7,  // 28: vrooli.git_control_tower.v1.proposals.Proposal.review:type_name -> vrooli.git_control_tower.v1.proposals.ProposalReviewProjection
+	20, // 29: vrooli.git_control_tower.v1.proposals.Anchor.files:type_name -> vrooli.git_control_tower.v1.proposals.AnchorFile
+	8,  // 30: vrooli.git_control_tower.v1.proposals.Anchor.created_by:type_name -> vrooli.git_control_tower.v1.proposals.Actor
+	43, // 31: vrooli.git_control_tower.v1.proposals.Anchor.created_at:type_name -> google.protobuf.Timestamp
+	21, // 32: vrooli.git_control_tower.v1.proposals.AnchorScopeResponse.anchor:type_name -> vrooli.git_control_tower.v1.proposals.Anchor
+	9,  // 33: vrooli.git_control_tower.v1.proposals.CreateProposalRequest.work:type_name -> vrooli.git_control_tower.v1.proposals.ProposalWork
+	42, // 34: vrooli.git_control_tower.v1.proposals.CreateProposalRequest.trailers:type_name -> vrooli.git_control_tower.v1.shared.ProposalTrailer
+	16, // 35: vrooli.git_control_tower.v1.proposals.CreateProposalRequest.evidence:type_name -> vrooli.git_control_tower.v1.proposals.ProposalEvidence
+	19, // 36: vrooli.git_control_tower.v1.proposals.CreateProposalResponse.proposal:type_name -> vrooli.git_control_tower.v1.proposals.Proposal
+	11, // 37: vrooli.git_control_tower.v1.proposals.CreateProposalResponse.issues:type_name -> vrooli.git_control_tower.v1.proposals.TrailerIssue
+	0,  // 38: vrooli.git_control_tower.v1.proposals.ListProposalsRequest.states:type_name -> vrooli.git_control_tower.v1.proposals.ProposalState
+	19, // 39: vrooli.git_control_tower.v1.proposals.ListProposalsResponse.proposals:type_name -> vrooli.git_control_tower.v1.proposals.Proposal
+	29, // 40: vrooli.git_control_tower.v1.proposals.CombineProposalsRequest.sources:type_name -> vrooli.git_control_tower.v1.proposals.ProposalRevisionReference
+	19, // 41: vrooli.git_control_tower.v1.proposals.GetProposalResponse.proposal:type_name -> vrooli.git_control_tower.v1.proposals.Proposal
+	42, // 42: vrooli.git_control_tower.v1.proposals.EditProposalRequest.trailers:type_name -> vrooli.git_control_tower.v1.shared.ProposalTrailer
+	19, // 43: vrooli.git_control_tower.v1.proposals.EditProposalResponse.proposal:type_name -> vrooli.git_control_tower.v1.proposals.Proposal
+	11, // 44: vrooli.git_control_tower.v1.proposals.EditProposalResponse.issues:type_name -> vrooli.git_control_tower.v1.proposals.TrailerIssue
+	19, // 45: vrooli.git_control_tower.v1.proposals.WithdrawProposalResponse.proposal:type_name -> vrooli.git_control_tower.v1.proposals.Proposal
+	19, // 46: vrooli.git_control_tower.v1.proposals.RefreshProposalResponse.proposal:type_name -> vrooli.git_control_tower.v1.proposals.Proposal
+	19, // 47: vrooli.git_control_tower.v1.proposals.ApplyProposalResponse.proposal:type_name -> vrooli.git_control_tower.v1.proposals.Proposal
+	39, // 48: vrooli.git_control_tower.v1.proposals.ApplyProposalResponse.refusal:type_name -> vrooli.git_control_tower.v1.proposals.ApplyRefusal
+	40, // 49: vrooli.git_control_tower.v1.proposals.ApplyProposalResponse.precommit:type_name -> vrooli.git_control_tower.v1.proposals.ApplyPrecommit
+	22, // 50: vrooli.git_control_tower.v1.proposals.ProposalService.AnchorScope:input_type -> vrooli.git_control_tower.v1.proposals.AnchorScopeRequest
+	24, // 51: vrooli.git_control_tower.v1.proposals.ProposalService.CreateProposal:input_type -> vrooli.git_control_tower.v1.proposals.CreateProposalRequest
+	26, // 52: vrooli.git_control_tower.v1.proposals.ProposalService.ListProposals:input_type -> vrooli.git_control_tower.v1.proposals.ListProposalsRequest
+	28, // 53: vrooli.git_control_tower.v1.proposals.ProposalService.GetProposal:input_type -> vrooli.git_control_tower.v1.proposals.GetProposalRequest
+	30, // 54: vrooli.git_control_tower.v1.proposals.ProposalService.CombineProposals:input_type -> vrooli.git_control_tower.v1.proposals.CombineProposalsRequest
+	32, // 55: vrooli.git_control_tower.v1.proposals.ProposalService.EditProposal:input_type -> vrooli.git_control_tower.v1.proposals.EditProposalRequest
+	34, // 56: vrooli.git_control_tower.v1.proposals.ProposalService.WithdrawProposal:input_type -> vrooli.git_control_tower.v1.proposals.WithdrawProposalRequest
+	36, // 57: vrooli.git_control_tower.v1.proposals.ProposalService.RefreshProposal:input_type -> vrooli.git_control_tower.v1.proposals.RefreshProposalRequest
+	38, // 58: vrooli.git_control_tower.v1.proposals.ProposalService.ApplyProposal:input_type -> vrooli.git_control_tower.v1.proposals.ApplyProposalRequest
+	23, // 59: vrooli.git_control_tower.v1.proposals.ProposalService.AnchorScope:output_type -> vrooli.git_control_tower.v1.proposals.AnchorScopeResponse
+	25, // 60: vrooli.git_control_tower.v1.proposals.ProposalService.CreateProposal:output_type -> vrooli.git_control_tower.v1.proposals.CreateProposalResponse
+	27, // 61: vrooli.git_control_tower.v1.proposals.ProposalService.ListProposals:output_type -> vrooli.git_control_tower.v1.proposals.ListProposalsResponse
+	31, // 62: vrooli.git_control_tower.v1.proposals.ProposalService.GetProposal:output_type -> vrooli.git_control_tower.v1.proposals.GetProposalResponse
+	31, // 63: vrooli.git_control_tower.v1.proposals.ProposalService.CombineProposals:output_type -> vrooli.git_control_tower.v1.proposals.GetProposalResponse
+	33, // 64: vrooli.git_control_tower.v1.proposals.ProposalService.EditProposal:output_type -> vrooli.git_control_tower.v1.proposals.EditProposalResponse
+	35, // 65: vrooli.git_control_tower.v1.proposals.ProposalService.WithdrawProposal:output_type -> vrooli.git_control_tower.v1.proposals.WithdrawProposalResponse
+	37, // 66: vrooli.git_control_tower.v1.proposals.ProposalService.RefreshProposal:output_type -> vrooli.git_control_tower.v1.proposals.RefreshProposalResponse
+	41, // 67: vrooli.git_control_tower.v1.proposals.ProposalService.ApplyProposal:output_type -> vrooli.git_control_tower.v1.proposals.ApplyProposalResponse
+	59, // [59:68] is the sub-list for method output_type
+	50, // [50:59] is the sub-list for method input_type
+	50, // [50:50] is the sub-list for extension type_name
+	50, // [50:50] is the sub-list for extension extendee
+	0,  // [0:50] is the sub-list for field type_name
 }
 
 func init() { file_git_control_tower_v1_proposals_proposals_proto_init() }
@@ -3549,14 +3933,14 @@ func file_git_control_tower_v1_proposals_proposals_proto_init() {
 	if File_git_control_tower_v1_proposals_proposals_proto != nil {
 		return
 	}
-	file_git_control_tower_v1_proposals_proposals_proto_msgTypes[24].OneofWrappers = []any{}
+	file_git_control_tower_v1_proposals_proposals_proto_msgTypes[26].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_git_control_tower_v1_proposals_proposals_proto_rawDesc), len(file_git_control_tower_v1_proposals_proposals_proto_rawDesc)),
-			NumEnums:      4,
-			NumMessages:   34,
+			NumEnums:      6,
+			NumMessages:   36,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

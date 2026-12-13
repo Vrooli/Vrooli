@@ -6,10 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -184,6 +182,17 @@ type deployReportSource struct {
 }
 
 func (r *Runner) deployReportWithSources(ctx context.Context, candidate, serving scenario.Scenario, source deployReportSource) (DeployReport, error) {
+	servingBuildEnv, err := r.compilerBuildEnvironment(ctx, serving)
+	if err != nil {
+		return DeployReport{}, err
+	}
+	candidateBuildEnv := servingBuildEnv
+	if serving.SourcePath() != candidate.SourcePath() {
+		candidateBuildEnv, err = r.compilerBuildEnvironment(ctx, candidate)
+		if err != nil {
+			return DeployReport{}, err
+		}
+	}
 	report := DeployReport{
 		Scenario:        candidate.Slug,
 		CandidateSource: relUnder(r.Root, candidate.Path),
@@ -209,7 +218,14 @@ func (r *Runner) deployReportWithSources(ctx context.Context, candidate, serving
 			return DeployReport{}, err
 		}
 		component := candidate.Manifest.Components[name]
-		baselineArtifacts, err := componentFreshnessArtifactsForItem(ctx, r.Root, serving, name, component, servingDeps)
+		servingContextRoot := r.Root
+		if strings.TrimSpace(source.servingRepoRoot) != "" {
+			// A frozen serving tree has its own module and repository authority.
+			// Resolve and record its closure against that tree so its inputs keep
+			// the same logical paths as the candidate tree during comparison.
+			servingContextRoot = source.servingRepoRoot
+		}
+		baselineArtifacts, err := componentFreshnessArtifactsForItemWithBuildEnv(ctx, servingContextRoot, serving, name, component, servingDeps, servingBuildEnv)
 		if err != nil {
 			return DeployReport{}, fmt.Errorf("component %s serving baseline: %w", name, err)
 		}
@@ -218,7 +234,7 @@ func (r *Runner) deployReportWithSources(ctx context.Context, candidate, serving
 		// repeating input discovery (including Go dependency closure resolution).
 		candidateArtifacts := baselineArtifacts
 		if serving.SourcePath() != candidate.SourcePath() {
-			candidateArtifacts, err = componentFreshnessArtifactsForItem(ctx, r.Root, candidate, name, component, candidateDeps)
+			candidateArtifacts, err = componentFreshnessArtifactsForItemWithBuildEnv(ctx, r.Root, candidate, name, component, candidateDeps, candidateBuildEnv)
 			if err != nil {
 				return DeployReport{}, fmt.Errorf("component %s candidate inputs: %w", name, err)
 			}
@@ -502,24 +518,4 @@ func deployRunningState(artifactPath string, executables []string, procOK bool) 
 		}
 	}
 	return state
-}
-
-func procRunningExecutables() ([]string, bool) {
-	if runtime.GOOS != "linux" {
-		return nil, false
-	}
-	entries, err := os.ReadDir("/proc")
-	if err != nil {
-		return nil, false
-	}
-	var out []string
-	for _, entry := range entries {
-		if _, err := strconv.Atoi(entry.Name()); err != nil {
-			continue
-		}
-		if exe, err := os.Readlink(filepath.Join("/proc", entry.Name(), "exe")); err == nil {
-			out = append(out, exe)
-		}
-	}
-	return out, true
 }

@@ -3,6 +3,7 @@ package capacity
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 )
@@ -99,11 +100,55 @@ func TestDefaultFloorsStayInstallSizedAndMetadataStaysBelowThem(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	if store.diskFloorMinimum != 120<<30 || store.diskMetadataFloor != DiskJobMetadataFloorBytes {
-		t.Fatalf("production floors changed: install %d, metadata %d", store.diskFloorMinimum, store.diskMetadataFloor)
+	host, err := store.HostDiskFloor(ctx)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if store.diskMetadataFloor >= store.diskFloorMinimum {
-		t.Fatal("the metadata floor must stay below the install floor, or the class means nothing")
+	if host != DiskJobFloorBytes || store.diskMetadataFloor != DiskJobMetadataFloorBytes {
+		t.Fatalf("production floors changed: host %d, metadata %d", host, store.diskMetadataFloor)
+	}
+	if store.diskMetadataFloor >= host {
+		t.Fatal("the metadata floor must stay below the host floor, or the class means nothing")
+	}
+	if _, err := store.SetPolicyKey(ctx, "disk_floor", fmt.Sprint(DiskJobMetadataFloorBytes)); !errors.Is(err, ErrInvalidClaim) {
+		t.Fatalf("disk_floor at the metadata floor must be refused, got %v", err)
+	}
+}
+
+// The host floor is the disk_floor lever: an ordinary job that names no floor
+// is held to it, and an operator change applies to the next admission.
+func TestDiskFloorLeverHoldsOrdinaryJobs(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	_, _, free, err := diskFilesystem(dir)
+	if err != nil {
+		t.Skipf("probe free space: %v", err)
+	}
+	if free <= DiskJobMetadataFloorBytes+(2<<30) {
+		t.Skip("not enough free space to set a floor above the metadata floor")
+	}
+	none := int64(0)
+	store, err := NewSQLiteStore(ctx, Config{DBPath: filepath.Join(dir, "capacity.db"), MetadataDiskFloorBytes: &none})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	paths := []DiskJobPath{{Path: dir, Role: "out", PeakBytes: 1 << 20}}
+	// No filesystem has an exabyte free, so this refusal does not depend on
+	// free space staying put while other writers share the host.
+	if _, err := store.SetPolicyKey(ctx, "disk_floor", fmt.Sprint(int64(1)<<60)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.ReserveDiskJob(ctx, DiskJobRequest{OwnerID: "o", JobID: "over", Paths: paths}); !errors.Is(err, ErrDiskAdmissionDenied) {
+		t.Fatalf("a floor above free space must refuse an ordinary job, got %v", err)
+	}
+	low := DiskJobMetadataFloorBytes + 1
+	if _, err := store.SetPolicyKey(ctx, "disk_floor", fmt.Sprint(low)); err != nil {
+		t.Fatal(err)
+	}
+	receipt, _, err := store.ReserveDiskJob(ctx, DiskJobRequest{OwnerID: "o", JobID: "under", Paths: paths})
+	if err != nil || len(receipt.Filesystems) != 1 || receipt.Filesystems[0].FloorBytes != low {
+		t.Fatalf("receipt = %+v, err %v; want the lever's floor", receipt, err)
 	}
 }
 

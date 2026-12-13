@@ -292,6 +292,11 @@ message CheckAssetResponse {
 	repeated GateFinding findings = 4;
 	string reused_report_id = 5;
 	string source_revision = 6;
+	// Version resolved for the component test and publish preflight, when known.
+	string resolved_version = 7;
+	// Version scope used for gates. Empty for an all-version gate check.
+	string gate_version = 8;
+	string profile = 9;
 }
 
 message CompositionEscape {
@@ -382,6 +387,13 @@ message ReadinessTriageRow {
 	double weight = 6;
 }
 
+message MaturityGap {
+	string asset_id = 1;
+	string target = 2;
+	string achieved = 3;
+	int32 rung_gap = 4;
+}
+
 message GetReadinessRequest {
 	string floor = 1;
 }
@@ -394,6 +406,7 @@ message GetReadinessResponse {
 	repeated string next_steps = 5;
 	string verdict = 6;
 	int32 triage_omitted_count = 7;
+	repeated MaturityGap maturity_gaps = 8;
 }
 
 message KindMismatch {

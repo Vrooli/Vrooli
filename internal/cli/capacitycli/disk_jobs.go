@@ -18,18 +18,10 @@ type (
 		CleanupVerified bool
 	}
 )
-type (
-	DiskListArgs         struct{ Active, Observe bool }
-	DiskReservationsArgs struct {
-		Active            bool
-		Owner, Filesystem string
-	}
-)
+type DiskListArgs struct{ Active, Observe bool }
 type DiskReconcileArgs struct {
 	LeaseID                         string
 	ProcessStopped, CleanupVerified bool
-	// Legacy selects a legacy single-path reservation instead of a disk job.
-	Legacy bool
 }
 type (
 	DiskObserveArgs struct{ LeaseFile string }
@@ -97,20 +89,12 @@ func ParseDiskListRequest(args []string) (DiskListArgs, error) {
 	return DiskListArgs{Active: p.HasFlag("--active"), Observe: p.HasFlag("--observe")}, nil
 }
 
-func ParseDiskReservationsRequest(args []string) (DiskReservationsArgs, error) {
-	p, err := parse(CommandDiskReservations, "vrooli capacity disk-reservations", args)
-	if err != nil {
-		return DiskReservationsArgs{}, err
-	}
-	return DiskReservationsArgs{Active: p.HasFlag("--active"), Owner: strings.TrimSpace(p.FlagValue("--owner")), Filesystem: strings.TrimSpace(p.FlagValue("--filesystem"))}, nil
-}
-
 func ParseDiskReconcileRequest(args []string) (DiskReconcileArgs, error) {
 	p, err := parse(CommandDiskReconcile, "vrooli capacity disk-reconcile", args)
 	if err != nil {
 		return DiskReconcileArgs{}, err
 	}
-	out := DiskReconcileArgs{LeaseID: strings.TrimSpace(p.FlagValue("--lease-id")), ProcessStopped: p.HasFlag("--process-stopped"), CleanupVerified: p.HasFlag("--cleanup-verified"), Legacy: p.HasFlag("--legacy-reservation")}
+	out := DiskReconcileArgs{LeaseID: strings.TrimSpace(p.FlagValue("--lease-id")), ProcessStopped: p.HasFlag("--process-stopped"), CleanupVerified: p.HasFlag("--cleanup-verified")}
 	if out.LeaseID == "" || !out.ProcessStopped || !out.CleanupVerified {
 		return out, fmt.Errorf("disk-reconcile requires --lease-id, --process-stopped, and --cleanup-verified")
 	}

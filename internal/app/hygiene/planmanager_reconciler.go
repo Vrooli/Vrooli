@@ -39,17 +39,14 @@ type planManagerReconciler struct {
 	resolveURL       func(context.Context) (string, error)
 }
 
-func NewDefaultPlanReconciler(ctx context.Context) (PlanReconciler, error) {
-	url, err := discovery.ResolveScenarioURLDefault(ctx, planManagerScenario)
-	if err != nil {
-		return nil, fmt.Errorf("%w: discover %s: %v", plansapp.ErrPlanManagerUnavailable, planManagerScenario, err)
+func NewDefaultPlanReconciler(_ context.Context, demandClient demand.LeaseClient) (PlanReconciler, error) {
+	client := &http.Client{Timeout: tuning.HygienePlanReconcileTimeout()}
+	if demandClient == nil {
+		demandClient = demand.Client{}
 	}
-	url = strings.TrimRight(url, "/")
-	client := &http.Client{Timeout: tuning.ControlPlaneClientTimeout()}
 	return planManagerReconciler{
 		client:           client,
-		baseURL:          url,
-		demand:           demand.Client{},
+		demand:           demandClient,
 		demandConsumerID: "control-plane:hygiene-plan-reconciler",
 		resolveURL: func(ctx context.Context) (string, error) {
 			return discovery.ResolveScenarioURLDefault(ctx, planManagerScenario)

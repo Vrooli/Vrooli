@@ -170,9 +170,11 @@ type ProjectResourceStatus struct {
 	// Probe error detail; empty when the probe succeeded.
 	ProbeError string `protobuf:"bytes,8,opt,name=probe_error,json=probeError,proto3" json:"probe_error,omitempty"`
 	// Raw probe payload as returned by the resource; null when none. Arbitrary JSON.
-	Raw           *structpb.Value `protobuf:"bytes,9,opt,name=raw,proto3" json:"raw,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Raw *structpb.Value `protobuf:"bytes,9,opt,name=raw,proto3" json:"raw,omitempty"`
+	// Whether current artifact bytes were audited; fast observations report not_evaluated.
+	ArtifactVerification string `protobuf:"bytes,10,opt,name=artifact_verification,json=artifactVerification,proto3" json:"artifact_verification,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *ProjectResourceStatus) Reset() {
@@ -266,6 +268,13 @@ func (x *ProjectResourceStatus) GetRaw() *structpb.Value {
 		return x.Raw
 	}
 	return nil
+}
+
+func (x *ProjectResourceStatus) GetArtifactVerification() string {
+	if x != nil {
+		return x.ArtifactVerification
+	}
+	return ""
 }
 
 // ProjectScenarioStatus is one scenario's runtime view (orchestrator.ScenarioView).
@@ -2537,7 +2546,7 @@ const file_cli_v1_project_proto_rawDesc = "" +
 	"\asummary\x18\x04 \x03(\v2/.vrooli.cli.v1.ProjectStatusReport.SummaryEntryR\asummary\x1a:\n" +
 	"\fSummaryEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"\xd4\x02\n" +
+	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"\x89\x03\n" +
 	"\x15ProjectResourceStatus\x123\n" +
 	"\bresource\x18\x01 \x01(\v2\x17.vrooli.cli.v1.ResourceR\bresource\x12\x1c\n" +
 	"\tinstalled\x18\x02 \x01(\bR\tinstalled\x12\x18\n" +
@@ -2549,7 +2558,9 @@ const file_cli_v1_project_proto_rawDesc = "" +
 	"\amessage\x18\a \x01(\tR\amessage\x12\x1f\n" +
 	"\vprobe_error\x18\b \x01(\tR\n" +
 	"probeError\x12(\n" +
-	"\x03raw\x18\t \x01(\v2\x16.google.protobuf.ValueR\x03raw\"\xb1\x03\n" +
+	"\x03raw\x18\t \x01(\v2\x16.google.protobuf.ValueR\x03raw\x123\n" +
+	"\x15artifact_verification\x18\n" +
+	" \x01(\tR\x14artifactVerification\"\xb1\x03\n" +
 	"\x15ProjectScenarioStatus\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12 \n" +

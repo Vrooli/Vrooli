@@ -176,7 +176,7 @@ func ResolveCapability(implementations []CapabilityImplementation, capability st
 	if len(scan.candidates) > 0 {
 		return resolveProviderCandidate(result, implementations, scan, capability, os)
 	}
-	if len(scan.controls) > 0 && countControls(implementations, capability, os) == len(scan.controls) {
+	if len(scan.controls) > 0 && scan.totalControls == len(scan.controls) {
 		return resolveControlOnlyCapability(result, implementations, scan, capability, os)
 	}
 	return resolveAbsentCapability(result, implementations, scan, capability, os)
@@ -187,6 +187,7 @@ type capabilityScan struct {
 	unwiredSince, unwiredReview string
 	ineligibleReview            string
 	ineligible                  bool
+	totalControls               int
 	candidates                  []capabilityCandidate
 	controls                    []capabilityCandidate
 	declarers                   []string
@@ -197,7 +198,7 @@ func scanCapabilityDeclarations(implementations []CapabilityImplementation, capa
 	scan := capabilityScan{resolved: make(map[string]bool)}
 	for _, implementation := range implementations {
 		if invalid := scan.addImplementation(implementation, capability, os); invalid != nil {
-			invalid.Declarers = declarerDetails(implementations, capability, os, scan.resolved)
+			invalid.Declarers, _, _ = resolutionDeclarerDetails(implementations, capability, os, scan.resolved)
 			return scan, invalid
 		}
 	}
@@ -215,6 +216,9 @@ func (s *capabilityScan) addImplementation(implementation CapabilityImplementati
 	platform, declared := implementation.Platforms[os]
 	if !declared {
 		return nil
+	}
+	if implementation.Role == capabilityControl && name != "" {
+		s.totalControls++
 	}
 	status, err := ParsePlatformStatus(platform.Status)
 	if err != nil {
@@ -283,7 +287,7 @@ func resolveProviderCandidate(result CapabilityResolution, implementations []Cap
 	result.Evidence = winner.implementation.Platforms[os].Evidence
 	result.Reason = winner.qualification.Reason()
 	populateResolutionDetails(&result, implementations, scan, capability, os)
-	if len(scan.controls) < countControls(implementations, capability, os) {
+	if len(scan.controls) < scan.totalControls {
 		result.Status = CapabilityControlsIncomplete
 		result.Reason = fmt.Sprintf("provider %q resolves, but required controls are absent: %s", result.Implementer, strings.Join(result.AbsentControls, ", "))
 	}
@@ -312,10 +316,10 @@ func resolveControlOnlyCapability(result CapabilityResolution, implementations [
 }
 
 func resolveAbsentCapability(result CapabilityResolution, implementations []CapabilityImplementation, scan capabilityScan, capability string, os HostOS) CapabilityResolution {
-	if len(scan.controls) > 0 && len(scan.controls) < countControls(implementations, capability, os) {
+	if len(scan.controls) > 0 && len(scan.controls) < scan.totalControls {
 		result.Status = CapabilityControlsIncomplete
 		result.Qualification = QualificationUndeclared
-		result.Reason = fmt.Sprintf("%d of %d required control declarers resolve on %s", len(scan.controls), countControls(implementations, capability, os), os)
+		result.Reason = fmt.Sprintf("%d of %d required control declarers resolve on %s", len(scan.controls), scan.totalControls, os)
 		populateResolutionDetails(&result, implementations, scan, capability, os)
 		return result
 	}
@@ -347,12 +351,13 @@ func resolveAbsentCapability(result CapabilityResolution, implementations []Capa
 func populateResolutionDetails(result *CapabilityResolution, implementations []CapabilityImplementation, scan capabilityScan, capability string, os HostOS) {
 	result.Controls = sortedNames(scan.controls)
 	result.Absent = absentNames(scan.declarers, scan.resolved)
-	result.AbsentControls, result.AbsentProviders = absentByRole(implementations, capability, os, scan.resolved)
-	result.Declarers = declarerDetails(implementations, capability, os, scan.resolved)
+	result.Declarers, result.AbsentControls, result.AbsentProviders = resolutionDeclarerDetails(implementations, capability, os, scan.resolved)
 }
 
-func declarerDetails(implementations []CapabilityImplementation, capability string, os HostOS, resolved map[string]bool) []CapabilityDeclarer {
+func resolutionDeclarerDetails(implementations []CapabilityImplementation, capability string, os HostOS, resolved map[string]bool) ([]CapabilityDeclarer, []string, []string) {
 	details := make([]CapabilityDeclarer, 0)
+	var controls, providers []string
+	seen := make(map[string]struct{})
 	for _, implementation := range implementations {
 		if strings.TrimSpace(implementation.Capability) != capability || strings.TrimSpace(implementation.Name) == "" {
 			continue
@@ -370,30 +375,7 @@ func declarerDetails(implementations []CapabilityImplementation, capability stri
 			}
 		}
 		details = append(details, detail)
-	}
-	sort.Slice(details, func(i, j int) bool { return details[i].Name < details[j].Name })
-	return details
-}
-
-func countControls(implementations []CapabilityImplementation, capability string, os HostOS) int {
-	count := 0
-	for _, implementation := range implementations {
-		if strings.TrimSpace(implementation.Capability) == capability && implementation.Role == capabilityControl && strings.TrimSpace(implementation.Name) != "" {
-			if _, declared := implementation.Platforms[os]; !declared {
-				continue
-			}
-			count++
-		}
-	}
-	return count
-}
-
-func absentByRole(implementations []CapabilityImplementation, capability string, os HostOS, resolved map[string]bool) ([]string, []string) {
-	var controls, providers []string
-	seen := make(map[string]struct{})
-	for _, implementation := range implementations {
-		name := strings.TrimSpace(implementation.Name)
-		if strings.TrimSpace(implementation.Capability) != capability || name == "" || resolved[name] {
+		if detail.Resolved {
 			continue
 		}
 		if _, ok := seen[name]; ok {
@@ -406,9 +388,10 @@ func absentByRole(implementations []CapabilityImplementation, capability string,
 			providers = append(providers, name)
 		}
 	}
+	sort.Slice(details, func(i, j int) bool { return details[i].Name < details[j].Name })
 	slices.Sort(controls)
 	slices.Sort(providers)
-	return controls, providers
+	return details, controls, providers
 }
 
 func sortedNames(candidates []capabilityCandidate) []string {

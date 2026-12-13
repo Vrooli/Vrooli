@@ -14,6 +14,8 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 const HostName = "com.vrooli.secrets-manager"
@@ -192,13 +194,16 @@ func prepare(opts Options, requireHost bool) (Options, []Target, error) {
 	}
 	targets := make([]Target, 0, len(browsers))
 	for _, browser := range browsers {
-		manifestPath, registryKey := registrationLocation(opts.OS, opts.HomeDir, browser)
+		manifestPath, registryKey, err := registrationLocation(opts.OS, opts.HomeDir, browser)
+		if err != nil {
+			return Options{}, nil, err
+		}
 		targets = append(targets, Target{Browser: browser, ManifestPath: manifestPath, RegistryKey: registryKey})
 	}
 	return opts, targets, nil
 }
 
-func registrationLocation(goos, home, browser string) (string, string) {
+func registrationLocation(goos, home, browser string) (string, string, error) {
 	var dir string
 	switch goos {
 	case "linux":
@@ -220,7 +225,11 @@ func registrationLocation(goos, home, browser string) (string, string) {
 			dir = filepath.Join(home, "Library", "Application Support", "Mozilla", "NativeMessagingHosts")
 		}
 	case "windows":
-		dir = filepath.Join(home, ".vrooli", "native-messaging-hosts")
+		root, err := repocontract.VrooliUserRoot(home)
+		if err != nil {
+			return "", "", fmt.Errorf("resolve native messaging root: %w", err)
+		}
+		dir = filepath.Join(root, "native-messaging-hosts")
 	}
 	registryKey := ""
 	if goos == "windows" {
@@ -228,7 +237,7 @@ func registrationLocation(goos, home, browser string) (string, string) {
 		vendor := map[string]string{"chrome": "Google\\Chrome", "chromium": "Chromium", "firefox": "Mozilla"}[browser]
 		registryKey = base + vendor + `\NativeMessagingHosts\` + HostName
 	}
-	return filepath.Join(dir, HostName+".json"), registryKey
+	return filepath.Join(dir, HostName+".json"), registryKey, nil
 }
 
 func manifestFor(opts Options, browser string) (nativeManifest, error) {

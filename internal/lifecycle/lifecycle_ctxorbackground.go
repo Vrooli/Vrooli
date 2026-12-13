@@ -22,6 +22,9 @@ func ctxOrBackground(ctx context.Context) context.Context {
 	return ctx
 }
 
+// Selection cannot be safely unwound if the candidate may still serve.
+var errCandidateMayBeRunning = errors.New("candidate may still be running; verify process ownership and health before retrying")
+
 // executeStart runs the start steps for one instance whose teardown/reuse
 // arbitration is already settled: registry lease, host requirements, port
 // environment, setup (when needed), develop, health gate, registry
@@ -36,7 +39,7 @@ func (r *Runner) executeStart(item scenario.Scenario, opts StartOptions, forceSe
 	defer func() {
 		if err == nil {
 			if closeErr := runtimeSession.close(); closeErr != nil {
-				err = closeErr
+				err = errors.Join(errCandidateMayBeRunning, closeErr)
 			}
 			return
 		}
@@ -53,7 +56,7 @@ func (r *Runner) executeStart(item scenario.Scenario, opts StartOptions, forceSe
 		// scenarios, so this rollback must not unwind them opportunistically.
 		if cleanupErr := r.cleanupScenarioRuntimeWithRegistryContext(ctx, item.Slug, item.Variant, opts.CustomPath, false, false, false); cleanupErr != nil {
 			r.logError("Failed to roll back failed scenario start", cleanupErr, logx.AttrScenario, recordSlug(item))
-			err = errors.Join(err, fmt.Errorf("rollback failed: %w", cleanupErr))
+			err = errors.Join(err, errCandidateMayBeRunning, fmt.Errorf("rollback failed: %w", cleanupErr))
 		}
 	}()
 
@@ -73,12 +76,12 @@ func (r *Runner) executeStart(item scenario.Scenario, opts StartOptions, forceSe
 	})
 
 	if _, covered := opts.hostRequirementsPreflighted[item.Path]; !covered {
-		if err := r.enforceScenarioHostRequirements(item); err != nil {
+		if err := r.enforceScenarioHostRequirements(ctx, item); err != nil {
 			return Result{}, err
 		}
 	}
 
-	env, err := r.prepareScenarioEnvironmentWithCleanup(ctx, item, runtimeSession, true)
+	env, err := r.prepareScenarioEnvironmentWithCleanup(ctx, item, runtimeSession, opts.recoveryOf == "")
 	cleanupOnError = true
 	if err != nil {
 		return Result{}, err
@@ -94,7 +97,7 @@ func (r *Runner) executeStart(item scenario.Scenario, opts StartOptions, forceSe
 	}
 	runtimeSession.injectEnv(env.EnvVars)
 
-	setupNeeded, _, err := r.setupNeededCached(item, forceSetup, session)
+	setupNeeded, _, err := r.setupNeededCachedWithBuildEnv(item, forceSetup, session, env.EnvVars)
 	if err != nil {
 		return Result{}, err
 	}

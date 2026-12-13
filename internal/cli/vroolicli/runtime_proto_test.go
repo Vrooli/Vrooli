@@ -169,3 +169,20 @@ func TestCliSupervisorServiceResultJSONContract(t *testing.T) {
 		t.Errorf("active: want true, got %v", got["active"])
 	}
 }
+
+func TestVersionContractsResolvedOnlyForMachineReadableVersion(t *testing.T) {
+	calls := 0
+	info := VersionInfo{CLIVersion: "test", ContractDigests: func() (string, string) { calls++; return "home-digest", "state-digest" }}
+	var out bytes.Buffer
+	if err := WriteVersion(&out, "/source", rootcli.GlobalOptions{}, info); err != nil || calls != 0 {
+		t.Fatalf("human version computed %d contracts, %v", calls, err)
+	}
+	out.Reset()
+	if err := WriteVersion(&out, "/source", rootcli.GlobalOptions{JSON: true}, info); err != nil {
+		t.Fatal(err)
+	}
+	got := testenv.DecodeJSON[map[string]any](t, out.Bytes())
+	if calls != 1 || got["runtime_home_contract_sha256"] != "home-digest" || got["persistent_state_contract_sha256"] != "state-digest" {
+		t.Fatalf("version contracts = %v, calls=%d", got, calls)
+	}
+}

@@ -1173,7 +1173,7 @@ export const PosterizeParamsSchema: GenMessage<PosterizeParams> = /*@__PURE__*/
  * HalftoneParams.lpi is deliberately absent from this scheme: it is a count of
  * screen lines across the image WIDTH (the implementation computes the cell as
  * width/lpi), so it is already resolution-independent and needs no relative
- * twin. See scenarios/backdrop-studio/docs/evidence/treatments/resolution-proof/.
+ * twin. See scenarios/graphics-studio/docs/evidence/treatments/resolution-proof/.
  *
  * @generated from message vrooli.image_tools.v1.ops.HalftoneParams
  */

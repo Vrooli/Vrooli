@@ -1,6 +1,8 @@
 package natprotection
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"sort"
@@ -11,10 +13,11 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 )
 
-// redirectRe matches iptables -S lines like:
+// redirectRe matches only the complete simple TCP rule whose deletion argv
+// this handler can reproduce exactly:
 //
 //	-A OUTPUT -p tcp -m tcp --dport 443 -j REDIRECT --to-ports 8085
-var redirectRe = regexp.MustCompile(`--dport\s+(\d+)\s.*--to-ports\s+(\d+)`)
+var redirectRe = regexp.MustCompile(`^-A OUTPUT -p tcp(?: -m tcp)? --dport (\d+) -j REDIRECT --to-ports (\d+)$`)
 
 type handler struct {
 	manifest hostreqkit.SafeguardManifest
@@ -22,6 +25,27 @@ type handler struct {
 
 func NewHandler(manifest hostreqkit.SafeguardManifest) hostreqkit.Handler {
 	return handler{manifest: manifest}
+}
+
+// ApplyForSetupPrivilegeWorker runs this safeguard's existing owner logic as
+// root in the bounded setup worker. The worker accepts no caller-selected
+// command, rule, or path.
+func ApplyForSetupPrivilegeWorker(ctx context.Context, host hostreqkit.Host) error {
+	h := handler{manifest: hostreqkit.SafeguardManifest{Name: "nat_protection", Handler: "nat_protection"}}
+	status, err := h.Apply(host, hostreqkit.ItemStatus{SupportClass: hostreqkit.SupportSupported}, hostreqkit.EnsureOptions{
+		Context:  ctx,
+		SudoMode: "skip",
+	})
+	if err != nil {
+		return err
+	}
+	if status.Applied {
+		return nil
+	}
+	if len(status.Notes) == 0 {
+		return errors.New("NAT protection worker did not verify rule removal")
+	}
+	return errors.New(strings.Join(status.Notes, "; "))
 }
 
 func (h handler) Name() string           { return h.manifest.Name }
@@ -51,7 +75,11 @@ func (h handler) Inspect(host hostreqkit.Host, requirement hostreqspec.ResolvedR
 		return status
 	}
 
-	dead := findDeadRedirects()
+	dead, err := findDeadRedirects()
+	if err != nil {
+		status.Notes = append(status.Notes, "could not inspect NAT redirect rules: "+err.Error())
+		return status
+	}
 	if len(dead) == 0 {
 		status.Applied = true
 		status.ExecutionState = hostreqkit.ExecutionAlreadyPresent
@@ -90,8 +118,20 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 		status.Notes = append(status.Notes, "dry-run: would remove dead NAT redirect rules")
 		return status, nil
 	}
+	if session, ok := opts.SetupPrivilegeSession.(hostreqkit.NATProtectionSetupPrivilegeSession); ok {
+		if err := session.ApplyNATProtection(opts.Context); err != nil {
+			return hostreqkit.FailureStatus(status, err), nil
+		}
+		status.Applied = true
+		status.ExecutionState = hostreqkit.ExecutionApplied
+		status.Notes = append(status.Notes, "dead NAT redirect rules removed and verified by the setup privilege worker")
+		return status, nil
+	}
 
-	dead := findDeadRedirects()
+	dead, err := findDeadRedirectsContext(opts.Context)
+	if err != nil {
+		return hostreqkit.FailureStatus(status, fmt.Errorf("inspect NAT redirect rules: %w", err)), nil
+	}
 	if len(dead) == 0 {
 		status.Applied = true
 		status.ExecutionState = hostreqkit.ExecutionAlreadyPresent
@@ -115,7 +155,10 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 	}
 
 	// Verify no dead redirects remain.
-	remaining := findDeadRedirects()
+	remaining, err := findDeadRedirectsContext(opts.Context)
+	if err != nil {
+		return hostreqkit.FailureStatus(status, fmt.Errorf("verify NAT redirect removal: %w", err)), nil
+	}
 	if len(remaining) == 0 {
 		status.Applied = true
 		status.ExecutionState = hostreqkit.ExecutionApplied
@@ -134,15 +177,28 @@ type redirect struct {
 	dstPort string
 }
 
-func findDeadRedirects() []redirect {
-	out, err := hostreqkit.CombinedOutputFn("iptables", "-t", "nat", "-S", "OUTPUT")
+func findDeadRedirects() ([]redirect, error) {
+	return findDeadRedirectsWith(hostreqkit.CombinedOutputFn)
+}
+
+func findDeadRedirectsContext(ctx context.Context) ([]redirect, error) {
+	if ctx == nil {
+		return findDeadRedirects()
+	}
+	return findDeadRedirectsWith(func(name string, args ...string) ([]byte, error) {
+		return hostreqkit.CombinedOutputContextFn(ctx, name, args...)
+	})
+}
+
+func findDeadRedirectsWith(run func(string, ...string) ([]byte, error)) ([]redirect, error) {
+	out, err := run("iptables", "-t", "nat", "-S", "OUTPUT")
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("list NAT OUTPUT rules: %w", err)
 	}
 
-	ssOut, ssErr := hostreqkit.CombinedOutputFn("ss", "-tln")
+	ssOut, ssErr := run("ss", "-tln")
 	if ssErr != nil {
-		return nil
+		return nil, fmt.Errorf("list listening TCP ports: %w", ssErr)
 	}
 	ssLines := string(ssOut)
 
@@ -151,9 +207,16 @@ func findDeadRedirects() []redirect {
 		if !strings.Contains(line, "REDIRECT") {
 			continue
 		}
+		protocol := ruleProtocol(line)
+		if protocol != "tcp" {
+			if protocol == "" {
+				return nil, fmt.Errorf("cannot safely determine the protocol for a NAT REDIRECT rule")
+			}
+			continue
+		}
 		m := redirectRe.FindStringSubmatch(line)
 		if m == nil {
-			continue
+			return nil, fmt.Errorf("unsupported TCP NAT REDIRECT rule; refusing to remove a partial match")
 		}
 		srcPort, dstPort := m[1], m[2]
 		if !portListening(ssLines, dstPort) {
@@ -167,7 +230,22 @@ func findDeadRedirects() []redirect {
 		pj, _ := strconv.Atoi(dead[j].srcPort)
 		return pi > pj
 	})
-	return dead
+	return dead, nil
+}
+
+func ruleProtocol(line string) string {
+	fields := strings.Fields(line)
+	for i := 0; i+1 < len(fields); i++ {
+		if fields[i] == "-p" || fields[i] == "--protocol" {
+			if fields[i+1] != "!" {
+				return fields[i+1]
+			}
+			if i+2 < len(fields) {
+				return "!" + fields[i+2]
+			}
+		}
+	}
+	return ""
 }
 
 // portListening checks whether any line in ss -tln output shows a listener

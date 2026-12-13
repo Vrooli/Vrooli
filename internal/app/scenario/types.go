@@ -1,6 +1,7 @@
 package scenarioapp
 
 import (
+	"context"
 	"time"
 
 	"github.com/vrooli/vrooli/internal/control"
@@ -9,7 +10,6 @@ import (
 	"github.com/vrooli/vrooli/internal/process"
 	"github.com/vrooli/vrooli/internal/resources"
 	scenariomodel "github.com/vrooli/vrooli/internal/scenario"
-	"github.com/vrooli/vrooli/internal/scenarioruntime"
 )
 
 type StartRequest struct {
@@ -22,6 +22,7 @@ type StartRequest struct {
 }
 
 type StopRequest struct {
+	Context    context.Context
 	Name       string
 	CustomPath string
 	JSON       bool
@@ -115,14 +116,15 @@ type ValidateEnvResponse struct {
 // WaitRequest asks for a single blocking wait on a scenario's in-flight
 // start operation (see Service.Wait).
 type WaitRequest struct {
-	Name string
-	JSON bool
+	OperationID string
+	Name        string
+	JSON        bool
 	// TimeoutSeconds is the wait CEILING (not the expected duration); 0
 	// applies the lifecycle default. On expiry the response carries the
 	// timeout verdict/exit 124 and the awaited start is unaffected.
 	TimeoutSeconds int
 	// OnTransition, when non-nil, receives step/dependency transitions of
-	// the awaited operation (the human heartbeat; JSON mode passes nil).
+	// the awaited operation, including its initial ID for reattachment.
 	OnTransition func(lifecycle.StartOperationView)
 }
 
@@ -159,49 +161,6 @@ type ListItemOutput struct {
 	Health             any              `json:"health_status"`
 	StartFailureReason string           `json:"start_failure_reason,omitempty"`
 	StartFailedAt      *time.Time       `json:"start_failed_at,omitempty"`
-}
-
-func scenarioStatus(detail orchestrator.Detail) (string, string, *time.Time) {
-	status := detail.Details.Status
-	if detail.StartOperation != nil && detail.StartOperation.Status == scenarioruntime.StartOperationStatusFailed {
-		switch detail.StartOperation.Operation {
-		case "", scenarioruntime.LifecycleOperationStart: // Empty is the persisted pre-operation compatibility case.
-			return "start-failed", detail.StartOperation.Error, detail.StartOperation.FinishedAt
-		case scenarioruntime.LifecycleOperationRestart:
-			return "restart-failed", "", nil
-		case scenarioruntime.LifecycleOperationStop:
-			return "stop-failed", "", nil
-		default:
-			return "operation-failed", "", nil
-		}
-	}
-	return status, "", nil
-}
-
-type StatusItemOutput struct {
-	Name                      string           `json:"name"`
-	DisplayName               string           `json:"display_name,omitempty"`
-	Description               string           `json:"description,omitempty"`
-	Tags                      []string         `json:"tags"`
-	Status                    string           `json:"status"`
-	Processes                 int              `json:"processes"`
-	Runtime                   string           `json:"runtime"`
-	StartedAt                 *time.Time       `json:"started_at,omitempty"`
-	Ports                     map[string]int   `json:"ports"`
-	PortBindings              []ListPortOutput `json:"port_bindings,omitempty"`
-	Health                    any              `json:"health_status"`
-	HealthError               string           `json:"health_error,omitempty"`
-	BuildIdentity             string           `json:"build_identity,omitempty"`
-	RuntimeReleaseID          string           `json:"runtime_release_id,omitempty"`
-	RuntimeReleaseOperationID string           `json:"runtime_release_operation_id,omitempty"`
-	StartOperationID          string           `json:"start_operation_id,omitempty"`
-	// StartOperation is the latest lifecycle operation record (in-flight
-	// progress with ETA + recommended_next_check_seconds, or the last
-	// terminal outcome); nil when never started or the registry is
-	// unavailable. Populated on single-scenario status only.
-	StartOperation     *lifecycle.StartOperationView `json:"start_operation,omitempty"`
-	StartFailureReason string                        `json:"start_failure_reason,omitempty"`
-	StartFailedAt      *time.Time                    `json:"start_failed_at,omitempty"`
 }
 
 type InfoOutput struct {
@@ -338,56 +297,6 @@ type OpenOutput struct {
 	PortName string `json:"port_name"`
 	Port     int    `json:"port"`
 	URL      string `json:"url"`
-}
-
-func BuildStatusItem(item scenariomodel.Scenario, runtime process.ScenarioRuntime) StatusItemOutput {
-	return BuildStatusDetail(orchestrator.Detail{
-		Scenario: item,
-		Runtime:  runtime,
-		Details:  scenariomodel.DescribeRuntime(item.Manifest, runtime),
-	})
-}
-
-func BuildStatusDetail(detail orchestrator.Detail) StatusItemOutput {
-	health := any(nil)
-	if detail.Details.Health != "" {
-		health = detail.Details.Health
-	}
-	status, startFailureReason, startFailedAt := scenarioStatus(detail)
-	healthError := detail.Details.HealthError
-	if status == "start-failed" {
-		// A failed start is materially different from a scenario that is simply
-		// stopped/off. The operation record is the durable source of the failure
-		// reason; the runtime record remains failed for lifecycle ownership and
-		// cleanup semantics.
-		status = "start-failed"
-		if healthError == "" {
-			healthError = detail.StartOperation.Error
-		}
-	}
-	return StatusItemOutput{
-		Name:                      detail.Scenario.Slug,
-		DisplayName:               detail.Scenario.Manifest.Service.DisplayName,
-		Description:               detail.Scenario.Manifest.Service.Description,
-		Tags:                      CopyStrings(detail.Scenario.Manifest.Service.Tags),
-		Status:                    status,
-		Processes:                 detail.Details.Processes,
-		Runtime:                   detail.Details.Runtime,
-		StartedAt:                 detail.Details.StartedAt,
-		Ports:                     CopyIntMap(detail.Details.Ports),
-		PortBindings:              RuntimePortOutputs(detail.Details.PortBindings),
-		Health:                    health,
-		HealthError:               healthError,
-		BuildIdentity:             detail.Details.BuildIdentity,
-		RuntimeReleaseID:          detail.Details.RuntimeReleaseID,
-		RuntimeReleaseOperationID: detail.Details.RuntimeReleaseOperationID,
-		StartOperationID:          detail.Details.StartOperationID,
-		StartOperation:            detail.StartOperation,
-		// The single-status surface uses health_error for the same reason; the
-		// explicit list fields below keep the list projection machine-readable.
-		StartFailureReason: startFailureReason,
-		StartFailedAt:      startFailedAt,
-	}
 }
 
 func BuildInfoData(item scenariomodel.Scenario) InfoScenarioData {

@@ -1,75 +1,69 @@
 package lifecycle
 
-import "testing"
+import (
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
+	"testing"
 
-func TestPlanStartDecisionTable(t *testing.T) {
-	cases := []struct {
-		name       string
-		in         startPlanInput
-		wantAction startAction
-		wantCauses restartCauses
-	}{
-		{
-			name:       "authoritative healthy fresh reuses",
-			in:         startPlanInput{RegistryPresent: true, RegistryAuthoritative: true, Healthy: true},
-			wantAction: actionReuse,
-		},
-		{
-			name:       "authoritative unhealthy restarts",
-			in:         startPlanInput{RegistryPresent: true, RegistryAuthoritative: true},
-			wantAction: actionReplace,
-			wantCauses: restartCauses{unhealthy: true},
-		},
-		{
-			name:       "authoritative healthy but stale restarts",
-			in:         startPlanInput{RegistryPresent: true, RegistryAuthoritative: true, Healthy: true, FreshnessStale: true},
-			wantAction: actionReplace,
-			wantCauses: restartCauses{stale: true},
-		},
-		{
-			name:       "authoritative unhealthy and stale restarts",
-			in:         startPlanInput{RegistryPresent: true, RegistryAuthoritative: true, FreshnessStale: true},
-			wantAction: actionReplace,
-			wantCauses: restartCauses{unhealthy: true, stale: true},
-		},
-		{
-			name:       "present but non-authoritative cleans up first",
-			in:         startPlanInput{RegistryPresent: true},
-			wantAction: actionReplace,
-			wantCauses: restartCauses{staleRegistry: true},
-		},
-		{
-			name:       "absent starts fresh",
-			in:         startPlanInput{},
-			wantAction: actionStartFresh,
-		},
+	"github.com/vrooli/vrooli/internal/lifecycle/transition"
+	"github.com/vrooli/vrooli/internal/scenario"
+	"github.com/vrooli/vrooli/internal/scenarioruntime"
+)
+
+func TestStartIntentIsTargetScoped(t *testing.T) {
+	parent := StartOptions{stopFirst: true, restartAfterStop: true, reuseDependencyStateAfterStop: true, ForceLifecycle: true, ForceSetup: true, ForceSetupScenario: "parent", refreshDependency: true}
+	child := clearDependencyOperationOwnership(parent)
+	if got := startIntent(parent, forceSetupFor(parent, "parent")); got != transition.Restart {
+		t.Fatal(got)
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			plan := planStart(tc.in)
-			if plan.Action != tc.wantAction {
-				t.Fatalf("action = %v, want %v", plan.Action, tc.wantAction)
-			}
-			if plan.Causes != tc.wantCauses {
-				t.Fatalf("causes = %+v, want %+v", plan.Causes, tc.wantCauses)
-			}
-		})
+	if got := startIntent(child, forceSetupFor(child, "child")); got != transition.Ensure || child.restartAfterStop || child.ForceLifecycle || child.reuseDependencyStateAfterStop {
+		t.Fatalf("child inherited parent authority: %+v", child)
+	}
+	child.refreshDependency = true
+	if got := startIntent(child, false); got != transition.RefreshDependency {
+		t.Fatal(got)
+	}
+	if got := startIntent(child, true); got != transition.ForceSetup {
+		t.Fatal(got)
 	}
 }
 
-func TestRestartCausePresentationIsStable(t *testing.T) {
-	for _, tc := range []struct {
-		causes restartCauses
-		want   string
-	}{
-		{restartCauses{unhealthy: true}, "unhealthy"},
-		{restartCauses{stale: true}, "stale"},
-		{restartCauses{unhealthy: true, stale: true}, "unhealthy; stale"},
-		{restartCauses{staleRegistry: true}, "stale registry instance"},
-		{restartCauses{explicitRestart: true}, "restart requested"},
-	} {
-		if got := tc.causes.String(); got != tc.want {
-			t.Errorf("cause string = %q, want %q", got, tc.want)
+func TestUnverifiedOwnershipBlocksEveryReplacement(t *testing.T) {
+	view := registryRuntimeView{Present: true, UnverifiedReason: "host evidence unavailable"}
+	for _, intent := range []transition.Intent{transition.Ensure, transition.ForceSetup, transition.Restart, transition.RefreshDependency} {
+		if got := transition.Decide(transition.Facts{Intent: intent, Presence: view.presence(), Readiness: transition.Unavailable, Freshness: transition.Stale}); got != transition.Block {
+			t.Fatalf("%s: %s", intent, got)
 		}
+	}
+}
+
+func TestReuseUsesOneServingObservation(t *testing.T) {
+	root, home := t.TempDir(), t.TempDir()
+	var probes atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		probes.Add(1)
+		_, _ = io.WriteString(w, `{"status":"healthy","readiness":true}`)
+	}))
+	defer server.Close()
+	writeLifecycleFixtureManifest(t, root, scenario.ServiceManifest{
+		Service:   scenario.ServiceMetadata{Name: "worker"},
+		Lifecycle: scenario.Lifecycle{Health: &scenario.HealthConfig{Checks: []scenario.HealthCheck{{Name: "ready", Type: "http", Target: server.URL, Critical: true}}}},
+	})
+	store, err := scenarioruntime.NewSQLiteStore(t.Context(), scenarioruntime.Config{HomeDir: home})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	seedRunningLease(t, t.Context(), store, "worker", "serving", "sha256:prior", scenarioruntime.SupervisionPolicyManaged)
+	runner := newA38LifecycleRunner(t, root, home)
+	result, err := runner.StartContext(t.Context(), "worker", StartOptions{})
+	if err != nil || !result.AlreadyRunning || result.Freshness != transition.Stale || result.Health != "healthy" || probes.Load() != 1 {
+		t.Fatalf("reuse with drift: probes=%d result=%+v error=%v", probes.Load(), result, err)
+	}
+	snapshot, err := store.GetHealthSnapshot(t.Context(), "serving")
+	if err != nil || snapshot.Status != result.Health {
+		t.Fatalf("recorded observation %+v, error=%v", snapshot, err)
 	}
 }

@@ -25,14 +25,15 @@ func NewRenderer(root, home, resourceID string, paths runtimestorage.Paths) *Ren
 
 func (r *Renderer) RenderValue(input string) string {
 	replacements := map[string]string{
-		"HOME":                r.Home,
-		"ROOT":                r.Root,
-		"RESOURCE_ROOT":       filepath.Join(r.Root, "resources", r.ResourceID),
-		"RESOURCE_CONFIG_DIR": r.Paths.ConfigDir,
-		"RESOURCE_DATA_DIR":   r.Paths.DataDir,
-		"RESOURCE_CACHE_DIR":  r.Paths.CacheDir,
-		"RESOURCE_LOGS_DIR":   r.Paths.LogsDir,
-		"RESOURCE_STATE_DIR":  r.Paths.StateDir,
+		"HOME":                    r.Home,
+		"ROOT":                    r.Root,
+		"RESOURCE_ROOT":           filepath.Join(r.Root, "resources", r.ResourceID),
+		"RESOURCE_CONFIG_DIR":     r.Paths.ConfigDir,
+		"RESOURCE_DATA_DIR":       r.Paths.DataDir,
+		"RESOURCE_CREDENTIAL_DIR": r.Paths.CredentialDir,
+		"RESOURCE_CACHE_DIR":      r.Paths.CacheDir,
+		"RESOURCE_LOGS_DIR":       r.Paths.LogsDir,
+		"RESOURCE_STATE_DIR":      r.Paths.StateDir,
 	}
 
 	out := input

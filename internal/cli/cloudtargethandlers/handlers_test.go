@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -150,6 +151,9 @@ func (r *recordingRunner) LookPath(name string) (string, error) { return name, n
 
 func (r *recordingRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {
 	r.calls = append(r.calls, append([]string{name}, args...))
+	if len(args) >= 3 && args[0] == "scenario" && args[1] == "start" {
+		return []byte(fmt.Sprintf(`{"success":true,"scenarios":[{"name":%q,"status":"started"}]}`, args[2])), nil
+	}
 	return []byte("Valid configuration"), nil
 }
 

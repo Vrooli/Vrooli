@@ -521,6 +521,7 @@ type SaveSessionRequest struct {
 	Finish           bool                   `protobuf:"varint,8,opt,name=finish,proto3" json:"finish,omitempty"`
 	ActualYield      string                 `protobuf:"bytes,9,opt,name=actual_yield,json=actualYield,proto3" json:"actual_yield,omitempty"`
 	YieldUnit        string                 `protobuf:"bytes,10,opt,name=yield_unit,json=yieldUnit,proto3" json:"yield_unit,omitempty"`
+	Status           string                 `protobuf:"bytes,11,opt,name=status,proto3" json:"status,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -621,6 +622,13 @@ func (x *SaveSessionRequest) GetActualYield() string {
 func (x *SaveSessionRequest) GetYieldUnit() string {
 	if x != nil {
 		return x.YieldUnit
+	}
+	return ""
+}
+
+func (x *SaveSessionRequest) GetStatus() string {
+	if x != nil {
+		return x.Status
 	}
 	return ""
 }
@@ -730,7 +738,7 @@ const file_nutrition_planner_v1_cooking_cooking_proto_rawDesc = "" +
 	"\x13ListSessionsRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"g\n" +
 	"\x14ListSessionsResponse\x12O\n" +
-	"\bsessions\x18\x01 \x03(\v23.vrooli.nutrition_planner.v1.cooking.CookingSessionR\bsessions\"\x91\x03\n" +
+	"\bsessions\x18\x01 \x03(\v23.vrooli.nutrition_planner.v1.cooking.CookingSessionR\bsessions\"\xa9\x03\n" +
 	"\x12SaveSessionRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +
@@ -744,7 +752,8 @@ const file_nutrition_planner_v1_cooking_cooking_proto_rawDesc = "" +
 	"\factual_yield\x18\t \x01(\tR\vactualYield\x12\x1d\n" +
 	"\n" +
 	"yield_unit\x18\n" +
-	" \x01(\tR\tyieldUnit\"\x7f\n" +
+	" \x01(\tR\tyieldUnit\x12\x16\n" +
+	"\x06status\x18\v \x01(\tR\x06status\"\x7f\n" +
 	"\x0fSessionResponse\x12M\n" +
 	"\asession\x18\x01 \x01(\v23.vrooli.nutrition_planner.v1.cooking.CookingSessionR\asession\x12\x1d\n" +
 	"\n" +

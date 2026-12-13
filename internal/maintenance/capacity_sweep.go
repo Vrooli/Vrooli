@@ -10,6 +10,7 @@ import (
 	"github.com/vrooli/vrooli/internal/clock"
 	"github.com/vrooli/vrooli/internal/control"
 	"github.com/vrooli/vrooli/internal/hostinventory"
+	"github.com/vrooli/vrooli/internal/operatorstate"
 )
 
 // capacitySweepStore is the ledger surface the maintenance-pass sweep needs: the
@@ -32,8 +33,14 @@ var (
 		return capacity.HostInventorySource{}.Snapshot(ctx)
 	}
 	capacityAttributorFn = func() capacity.Attributor { return capacity.NewDockerAttributor() }
-	capacitySweepFn      = capacity.Sweep
+	capacitySweepFn      = capacity.SweepWithFootprints
+	capacityConvergeFn   = capacity.ConvergeResidents
 	capacityNowFn        = clock.Real{}.Now
+	// capacityChoicesFn reads the operator's per-resource capacity choices,
+	// which identify the footprint of a resource whose size depends on a tunable.
+	capacityChoicesFn = func(ctx context.Context, root, home string) (map[string]capacity.FitResourceChoice, error) {
+		return operatorstate.CapacityChoicesLoader(root, home)(ctx)
+	}
 	// capacityExecFn resolves the degrade actuator for autonomous idle-unload.
 	// Production shells the owner's resource CLI; idle-unload only actuates under
 	// enforce=on (advisory just logs the would-unload), so this is dormant by
@@ -62,7 +69,7 @@ func openCapacityStoreIfPresent(ctx context.Context, home string) (capacitySweep
 	return capacity.NewSQLiteStore(ctx, capacity.Config{HomeDir: home})
 }
 
-// sweepCapacityClaims runs the always-on resident-claim sweep (capacity §8.6)
+// sweepCapacityClaims runs the always-on resident-claim sweep
 // from the maintenance pass: resident GPU claims still observed holding memory
 // are heartbeat-refreshed (so a third-party model-server container that cannot
 // heartbeat itself is not falsely expired), and dead ones past their deadline
@@ -87,7 +94,13 @@ func (c *Controller) sweepCapacityClaims(ctx context.Context) (control.StopRepor
 		return control.StopReport{}, nil
 	}
 	now := capacityNowFn()
-	result, err := capacitySweepFn(ctx, store, snapshot, capacityAttributorFn(), policy, now)
+	// This pass is the one writer of durable footprints: every pass folds each
+	// attributed resource claim's sample into the footprint of its exact
+	// configuration, which sizing reads.
+	sizer := capacity.NewSizer(ctx, store, c.Root, func(ctx context.Context) (map[string]capacity.FitResourceChoice, error) {
+		return capacityChoicesFn(ctx, c.Root, c.Home)
+	}, policy)
+	result, err := capacitySweepFn(ctx, store, snapshot, capacityAttributorFn(), policy, now, sizer.Resolver())
 	if err != nil {
 		return control.StopReport{}, err
 	}
@@ -95,7 +108,19 @@ func (c *Controller) sweepCapacityClaims(ctx context.Context) (control.StopRepor
 	for _, claim := range result.Expired {
 		report.Observed = append(report.Observed, control.ResultItem{Name: claim.OwnerID, Message: "Expired stale capacity claim " + claim.ClaimID})
 	}
-	// Autonomous idle-unload (plan §Phase 3 keystone): proactively free VRAM from
+	// The ledger sizes residents: a live resident claim follows its rung's
+	// sized amount (footprints as of this pass's start), growing at once and
+	// shrinking only once idle past its grace. No owner has to restart for a
+	// measurement to correct its reservation.
+	converged, convergeErr := capacityConvergeFn(ctx, store, sizer, policy, now)
+	if convergeErr != nil {
+		report.Failed = append(report.Failed, control.Failed("capacity-sizing", convergeErr))
+	}
+	for _, to := range converged {
+		report.Observed = append(report.Observed, control.ResultItem{Name: "capacity-sizing",
+			Message: fmt.Sprintf("Sized resident claim at rung %q from %d to %d bytes", to.Rung, to.FromBytes, to.AmountBytes)})
+	}
+	// Autonomous idle-unload: proactively free VRAM from
 	// claims idle beyond their idle_unload_ttl, accepting a cold start on next use.
 	// Gated by enforce mode — advisory LOGS the would-unload (no actuation),
 	// enforce=on actuates through the degrade path (debounce-respected, fail-open).
@@ -105,6 +130,17 @@ func (c *Controller) sweepCapacityClaims(ctx context.Context) (control.StopRepor
 	if listErr != nil {
 		report.Failed = append(report.Failed, control.Failed("capacity-actions", listErr))
 	} else {
+		// The usage record: one reading of every pool per pass, folded into its
+		// hour. This pass is the only writer, so the record has one cadence.
+		if usage, ok := store.(capacity.UsageRepository); ok {
+			if err := usage.RecordUsage(ctx, capacity.SampleUsage(snapshot, active, policy, now)); err != nil {
+				report.Failed = append(report.Failed, control.Failed("capacity-usage", err))
+			} else if policy.UsageRetention > 0 {
+				if err := usage.PruneUsage(ctx, now.Add(-policy.UsageRetention)); err != nil {
+					report.Failed = append(report.Failed, control.Failed("capacity-usage", err))
+				}
+			}
+		}
 		plan, outcomes, runErr := capacity.RunIdleUnload(ctx, store, active, capacityExecFn(), policy, enforce, now)
 		appendCapacityOutcomes(&report, plan, outcomes, runErr, enforce, "idle-unload", true)
 		// Preserve the pre-action cohort: an unload must not immediately plan its
@@ -113,21 +149,20 @@ func (c *Controller) sweepCapacityClaims(ctx context.Context) (control.StopRepor
 		appendCapacityOutcomes(&report, upPlan, upOutcomes, upErr, enforce, "upshift", false)
 	}
 
-	// Claim-on-observe adoption (plan §Phase 6): an observed GPU consumer whose
+	// Claim-on-observe adoption: an observed GPU consumer whose
 	// resource.json declares a capacity block but holds NO active claim (a resident
 	// that predates the admission hook, e.g. kyutai-stt / speaker-verification) is
 	// adopted into the ledger from its declared spec — idempotent, declared-only,
-	// advisory-safe. The SpecLoader reads resource.json under the source root.
-	loadSpec := func(name string) (capacity.ResourceClaimSpec, bool, error) {
-		return capacity.LoadResourceClaimSpec(c.Root, name)
-	}
+	// advisory-safe. The SpecLoader reads resource.json under the source root
+	// and sizes it, so an adopted claim holds what admission would grant.
+	loadSpec := sizer.SpecLoader(c.Root)
 	if adopted, adoptErr := capacity.AdoptObservedResidents(ctx, store, snapshot, capacityAttributorFn(), policy, loadSpec, now); adoptErr == nil {
 		for _, cl := range adopted {
 			report.Observed = append(report.Observed, control.ResultItem{Name: cl.OwnerID, Message: "Adopted declared resident into capacity ledger (" + cl.ClaimID + ")"})
 		}
 	}
 
-	// Terminal-claim GC (plan §Phase 1): prune released/expired/preempted rows
+	// Terminal-claim GC: prune released/expired/preempted rows
 	// past the retention window so the ledger does not accumulate dead history.
 	// Always safe (frees no live capacity); disabled when retention <= 0.
 	if policy.TerminalRetention > 0 {

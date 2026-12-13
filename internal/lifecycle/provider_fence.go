@@ -35,14 +35,15 @@ func (r *Runner) startOperationFenceOwner(ctx context.Context, scenario, variant
 }
 
 type providerFence struct {
-	client             *apilifecycle.Client
-	scenario           string
-	providerInstanceID string
-	operationID        string
-	token              string
-	revision           int64
-	interlock          string
-	persistence        commonv1.LifecycleFencePersistence
+	recoveryTokenDigest string
+	client              *apilifecycle.Client
+	scenario            string
+	providerInstanceID  string
+	operationID         string
+	token               string
+	revision            int64
+	interlock           string
+	persistence         commonv1.LifecycleFencePersistence
 	// recoveryFenceOperationID names a prior terminal attempt's linked durable
 	// fence that may surface after a provider implementation transition. It is
 	// used only with explicit lifecycle risk acceptance and an exact drained
@@ -75,7 +76,7 @@ func (r *Runner) prepareProviderFenceWithLink(ctx context.Context, item scenario
 	// to survive an Agent Manager process restart, so requiring Agent Manager to
 	// fence itself creates a circular lifecycle dependency. Other scenarios keep
 	// the ordinary provider-fence contract.
-	if item.Slug == "agent-manager" {
+	if isExecutionOwner(item.Slug) {
 		return nil, nil
 	}
 	if !scenarioDeclaresPortEnv(item, "API_PORT") {

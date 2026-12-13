@@ -1,6 +1,7 @@
 package hygiene
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -25,6 +26,12 @@ var handBuiltRuntimeHomeJoin = regexp.MustCompile(`(?i)(filepath\.Join\([^\n)]*(
 var runtimeHomeRelLiteral = regexp.MustCompile(`\b([A-Za-z_][A-Za-z0-9_]*)\s*=\s*["\x60]\.vrooli/`)
 
 var homeJoin = regexp.MustCompile(`(?i)filepath\.Join\([^\n]*\b(home|userHome)\b`)
+
+// The search argument in strings.ReplaceAll(text, home+"/.vrooli/", ...)
+// recognizes existing text for redaction. It does not select a storage path.
+var runtimeHomeSearchText = regexp.MustCompile(`\bstrings\.ReplaceAll\(\s*\w+\s*,\s*(?:home|userHome)\s*\+\s*"/\.vrooli/"\s*,`)
+
+var runtimeHomeMarker = []byte(".vrooli")
 
 // pathAuthorityProvider scans every source root the repo contract declares.
 // debt is the per-file ratchet of known sites (nil means pathAuthorityDebt).
@@ -58,6 +65,9 @@ func runtimeHomeBypassLines(source string) []int {
 	var hits []int
 	for index, line := range lines {
 		inline := strings.Contains(line, ".vrooli") && handBuiltRuntimeHomeJoin.MatchString(line)
+		if inline && strings.Contains(line, "strings.ReplaceAll(") {
+			inline = handBuiltRuntimeHomeJoin.MatchString(runtimeHomeSearchText.ReplaceAllString(line, ""))
+		}
 		if inline || (relUse != nil && relUse.MatchString(line) && homeJoin.MatchString(line)) {
 			hits = append(hits, index+1)
 		}
@@ -65,9 +75,12 @@ func runtimeHomeBypassLines(source string) []int {
 	return hits
 }
 
-func (p pathAuthorityProvider) ID() string            { return pathAuthorityProviderID }
-func (p pathAuthorityProvider) Budget() time.Duration { return 5 * time.Second }
-func (p pathAuthorityProvider) Run(_ context.Context, _ Request, report *Report) error {
+func (p pathAuthorityProvider) ID() string { return pathAuthorityProviderID }
+
+// A cold scan opens every non-test Go file across the repository while
+// other providers are walking the same checkout. Allow for filesystem I/O.
+func (p pathAuthorityProvider) Budget() time.Duration { return 30 * time.Second }
+func (p pathAuthorityProvider) Run(ctx context.Context, _ Request, report *Report) error {
 	root, err := filepath.Abs(p.root)
 	if err != nil {
 		return err
@@ -77,21 +90,37 @@ func (p pathAuthorityProvider) Run(_ context.Context, _ Request, report *Report)
 		return fmt.Errorf("load repo contract: %w", err)
 	}
 	hits := map[string][]int{}
+	// WalkSource invokes callbacks serially. Reuse the file buffer so a full
+	// scan does not allocate the size of the entire Go source tree.
+	var data bytes.Buffer
 	err = contract.WalkSource(root, func(path string, entry os.DirEntry, walkErr error) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if walkErr != nil {
 			return skipUnreadable(walkErr, entry)
 		}
 		if entry.IsDir() || filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
-		data, err := os.ReadFile(path)
+		file, err := os.Open(path)
+		if err == nil {
+			data.Reset()
+			_, err = data.ReadFrom(file)
+			file.Close()
+		}
 		if err != nil {
 			if isUnreadable(err) {
 				return nil
 			}
 			return err
 		}
-		if lines := runtimeHomeBypassLines(string(data)); len(lines) > 0 {
+		// Most source files do not mention the runtime home at all. Search the
+		// bytes first so clean files avoid allocating a string before returning.
+		if !bytes.Contains(data.Bytes(), runtimeHomeMarker) {
+			return nil
+		}
+		if lines := runtimeHomeBypassLines(data.String()); len(lines) > 0 {
 			location, _ := filepath.Rel(root, path)
 			hits[filepath.ToSlash(location)] = lines
 		}

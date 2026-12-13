@@ -1,4 +1,4 @@
-from image_tools.v1.ai import ai_pb2 as _ai_pb2
+from image_tools.v1.shared import inpaint_pb2 as _inpaint_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
 from google.protobuf import descriptor as _descriptor
@@ -248,8 +248,8 @@ class AssessRepairRequest(_message.Message):
     MASK_REF_FIELD_NUMBER: _ClassVar[int]
     INPAINT_FIELD_NUMBER: _ClassVar[int]
     mask_ref: str
-    inpaint: _ai_pb2.InpaintParams
-    def __init__(self, mask_ref: _Optional[str] = ..., inpaint: _Optional[_Union[_ai_pb2.InpaintParams, _Mapping]] = ...) -> None: ...
+    inpaint: _inpaint_pb2.InpaintParams
+    def __init__(self, mask_ref: _Optional[str] = ..., inpaint: _Optional[_Union[_inpaint_pb2.InpaintParams, _Mapping]] = ...) -> None: ...
 
 class AssessRepairResponse(_message.Message):
     __slots__ = ("assessment",)

@@ -66,6 +66,9 @@ const (
 	// PipelineServiceCleanBundleProcedure is the fully-qualified name of the PipelineService's
 	// CleanBundle RPC.
 	PipelineServiceCleanBundleProcedure = "/vrooli.scenario_to_desktop.v1.pipeline.PipelineService/CleanBundle"
+	// PipelineServiceMaterializeCandidateArtifactProcedure is the fully-qualified name of the
+	// PipelineService's MaterializeCandidateArtifact RPC.
+	PipelineServiceMaterializeCandidateArtifactProcedure = "/vrooli.scenario_to_desktop.v1.pipeline.PipelineService/MaterializeCandidateArtifact"
 )
 
 // PipelineServiceClient is a client for the vrooli.scenario_to_desktop.v1.pipeline.PipelineService
@@ -87,6 +90,7 @@ type PipelineServiceClient interface {
 	GetHistory(context.Context, *connect.Request[pipeline.PipelineHistoryRequest]) (*connect.Response[pipeline.PipelineHistoryResponse], error)
 	StartActive(context.Context, *connect.Request[pipeline.StartActivePipelineRequest]) (*connect.Response[pipeline.StartActivePipelineResponse], error)
 	CleanBundle(context.Context, *connect.Request[pipeline.BundleCleanRequest]) (*connect.Response[pipeline.BundleCleanResponse], error)
+	MaterializeCandidateArtifact(context.Context, *connect.Request[pipeline.MaterializeCandidateArtifactRequest]) (*connect.Response[pipeline.MaterializeCandidateArtifactResponse], error)
 }
 
 // NewPipelineServiceClient constructs a client for the
@@ -179,24 +183,31 @@ func NewPipelineServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(pipelineServiceMethods.ByName("CleanBundle")),
 			connect.WithClientOptions(opts...),
 		),
+		materializeCandidateArtifact: connect.NewClient[pipeline.MaterializeCandidateArtifactRequest, pipeline.MaterializeCandidateArtifactResponse](
+			httpClient,
+			baseURL+PipelineServiceMaterializeCandidateArtifactProcedure,
+			connect.WithSchema(pipelineServiceMethods.ByName("MaterializeCandidateArtifact")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // pipelineServiceClient implements PipelineServiceClient.
 type pipelineServiceClient struct {
-	run            *connect.Client[pipeline.PipelineRunRequest, pipeline.PipelineRunResponse]
-	get            *connect.Client[pipeline.PipelineGetRequest, pipeline.PipelineStatus]
-	wait           *connect.Client[pipeline.PipelineWaitRequest, pipeline.PipelineStatus]
-	getReleaseGate *connect.Client[pipeline.PipelineGetRequest, pipeline.PipelineStatus]
-	resume         *connect.Client[pipeline.PipelineResumeRequest, pipeline.PipelineResumeResponse]
-	cancel         *connect.Client[pipeline.PipelineCancelRequest, pipeline.PipelineCancelResponse]
-	list           *connect.Client[pipeline.PipelineListRequest, pipeline.PipelineListResponse]
-	getActive      *connect.Client[pipeline.GetActivePipelineRequest, pipeline.ActivePipelineResponse]
-	createActive   *connect.Client[pipeline.CreatePipelineRequest, pipeline.CreatePipelineResponse]
-	resetActive    *connect.Client[pipeline.ScenarioPipelineRequest, pipeline.ResetPipelineResponse]
-	getHistory     *connect.Client[pipeline.PipelineHistoryRequest, pipeline.PipelineHistoryResponse]
-	startActive    *connect.Client[pipeline.StartActivePipelineRequest, pipeline.StartActivePipelineResponse]
-	cleanBundle    *connect.Client[pipeline.BundleCleanRequest, pipeline.BundleCleanResponse]
+	run                          *connect.Client[pipeline.PipelineRunRequest, pipeline.PipelineRunResponse]
+	get                          *connect.Client[pipeline.PipelineGetRequest, pipeline.PipelineStatus]
+	wait                         *connect.Client[pipeline.PipelineWaitRequest, pipeline.PipelineStatus]
+	getReleaseGate               *connect.Client[pipeline.PipelineGetRequest, pipeline.PipelineStatus]
+	resume                       *connect.Client[pipeline.PipelineResumeRequest, pipeline.PipelineResumeResponse]
+	cancel                       *connect.Client[pipeline.PipelineCancelRequest, pipeline.PipelineCancelResponse]
+	list                         *connect.Client[pipeline.PipelineListRequest, pipeline.PipelineListResponse]
+	getActive                    *connect.Client[pipeline.GetActivePipelineRequest, pipeline.ActivePipelineResponse]
+	createActive                 *connect.Client[pipeline.CreatePipelineRequest, pipeline.CreatePipelineResponse]
+	resetActive                  *connect.Client[pipeline.ScenarioPipelineRequest, pipeline.ResetPipelineResponse]
+	getHistory                   *connect.Client[pipeline.PipelineHistoryRequest, pipeline.PipelineHistoryResponse]
+	startActive                  *connect.Client[pipeline.StartActivePipelineRequest, pipeline.StartActivePipelineResponse]
+	cleanBundle                  *connect.Client[pipeline.BundleCleanRequest, pipeline.BundleCleanResponse]
+	materializeCandidateArtifact *connect.Client[pipeline.MaterializeCandidateArtifactRequest, pipeline.MaterializeCandidateArtifactResponse]
 }
 
 // Run calls vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Run.
@@ -264,6 +275,12 @@ func (c *pipelineServiceClient) CleanBundle(ctx context.Context, req *connect.Re
 	return c.cleanBundle.CallUnary(ctx, req)
 }
 
+// MaterializeCandidateArtifact calls
+// vrooli.scenario_to_desktop.v1.pipeline.PipelineService.MaterializeCandidateArtifact.
+func (c *pipelineServiceClient) MaterializeCandidateArtifact(ctx context.Context, req *connect.Request[pipeline.MaterializeCandidateArtifactRequest]) (*connect.Response[pipeline.MaterializeCandidateArtifactResponse], error) {
+	return c.materializeCandidateArtifact.CallUnary(ctx, req)
+}
+
 // PipelineServiceHandler is an implementation of the
 // vrooli.scenario_to_desktop.v1.pipeline.PipelineService service.
 type PipelineServiceHandler interface {
@@ -283,6 +300,7 @@ type PipelineServiceHandler interface {
 	GetHistory(context.Context, *connect.Request[pipeline.PipelineHistoryRequest]) (*connect.Response[pipeline.PipelineHistoryResponse], error)
 	StartActive(context.Context, *connect.Request[pipeline.StartActivePipelineRequest]) (*connect.Response[pipeline.StartActivePipelineResponse], error)
 	CleanBundle(context.Context, *connect.Request[pipeline.BundleCleanRequest]) (*connect.Response[pipeline.BundleCleanResponse], error)
+	MaterializeCandidateArtifact(context.Context, *connect.Request[pipeline.MaterializeCandidateArtifactRequest]) (*connect.Response[pipeline.MaterializeCandidateArtifactResponse], error)
 }
 
 // NewPipelineServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -370,6 +388,12 @@ func NewPipelineServiceHandler(svc PipelineServiceHandler, opts ...connect.Handl
 		connect.WithSchema(pipelineServiceMethods.ByName("CleanBundle")),
 		connect.WithHandlerOptions(opts...),
 	)
+	pipelineServiceMaterializeCandidateArtifactHandler := connect.NewUnaryHandler(
+		PipelineServiceMaterializeCandidateArtifactProcedure,
+		svc.MaterializeCandidateArtifact,
+		connect.WithSchema(pipelineServiceMethods.ByName("MaterializeCandidateArtifact")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.scenario_to_desktop.v1.pipeline.PipelineService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PipelineServiceRunProcedure:
@@ -398,6 +422,8 @@ func NewPipelineServiceHandler(svc PipelineServiceHandler, opts ...connect.Handl
 			pipelineServiceStartActiveHandler.ServeHTTP(w, r)
 		case PipelineServiceCleanBundleProcedure:
 			pipelineServiceCleanBundleHandler.ServeHTTP(w, r)
+		case PipelineServiceMaterializeCandidateArtifactProcedure:
+			pipelineServiceMaterializeCandidateArtifactHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -457,4 +483,8 @@ func (UnimplementedPipelineServiceHandler) StartActive(context.Context, *connect
 
 func (UnimplementedPipelineServiceHandler) CleanBundle(context.Context, *connect.Request[pipeline.BundleCleanRequest]) (*connect.Response[pipeline.BundleCleanResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.scenario_to_desktop.v1.pipeline.PipelineService.CleanBundle is not implemented"))
+}
+
+func (UnimplementedPipelineServiceHandler) MaterializeCandidateArtifact(context.Context, *connect.Request[pipeline.MaterializeCandidateArtifactRequest]) (*connect.Response[pipeline.MaterializeCandidateArtifactResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.scenario_to_desktop.v1.pipeline.PipelineService.MaterializeCandidateArtifact is not implemented"))
 }

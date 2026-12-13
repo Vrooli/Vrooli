@@ -226,7 +226,7 @@ func TestDegradeClaimSetsAmountAndStatus(t *testing.T) {
 	}
 }
 
-func TestReleaseAndPreemptAreTerminal(t *testing.T) {
+func TestReleaseIsTerminal(t *testing.T) {
 	ctx := context.Background()
 	clk := testenv.NewClock(time.Date(2026, 6, 22, 12, 0, 0, 0, time.UTC))
 	store := testenv.NewSQLiteStore(t, "capacity.db", func(path string) (*SQLiteStore, error) {
@@ -244,15 +244,6 @@ func TestReleaseAndPreemptAreTerminal(t *testing.T) {
 	// Heartbeating a released claim fails (not in active statuses).
 	if _, err := store.HeartbeatClaim(ctx, a.ClaimID, released.Generation, 0); !errors.Is(err, ErrStaleGeneration) {
 		t.Errorf("heartbeat on released = %v, want ErrStaleGeneration", err)
-	}
-
-	b, _ := store.CreateClaim(ctx, sampleClaim(), 0)
-	preempted, err := store.PreemptClaim(ctx, b.ClaimID, b.Generation, "higher priority workload")
-	if err != nil {
-		t.Fatalf("PreemptClaim() error = %v", err)
-	}
-	if preempted.Status != StatusPreempted {
-		t.Errorf("status = %q, want preempted", preempted.Status)
 	}
 }
 
@@ -383,8 +374,8 @@ func TestPolicyGetSetRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetPolicy() error = %v", err)
 	}
-	if def.Enforce != EnforceAdvisory || def.PreemptEnabled {
-		t.Errorf("default policy = %+v, want advisory + preempt off", def)
+	if def.Enforce != EnforceAdvisory || def.DiskFloorBytes != DiskJobFloorBytes {
+		t.Errorf("default policy = %+v, want advisory and the default disk floor", def)
 	}
 
 	if _, err := store.SetPolicyKey(ctx, "idle_grace", "120s"); err != nil {
@@ -393,8 +384,15 @@ func TestPolicyGetSetRoundTrip(t *testing.T) {
 	if _, err := store.SetPolicyKey(ctx, "enforce", "on"); err != nil {
 		t.Fatalf("SetPolicyKey(enforce) error = %v", err)
 	}
-	if _, err := store.SetPolicyKey(ctx, "auto_stop_allowlist", "image-tools, kyutai-stt"); err != nil {
-		t.Fatalf("SetPolicyKey(allowlist) error = %v", err)
+	// Rows for levers that no longer exist stay readable: they are ignored, and
+	// they can no longer be set.
+	for _, removed := range []string{"auto_stop_allowlist", "default_heartbeat_ttl", "preempt_enabled"} {
+		if _, err := store.db.ExecContext(ctx, `INSERT INTO capacity_policy(key,value,updated_at) VALUES(?,?,?)`, removed, "x", formatTime(time.Now())); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.SetPolicyKey(ctx, removed, "1"); !errors.Is(err, ErrInvalidClaim) {
+			t.Errorf("SetPolicyKey(%s) = %v, want ErrInvalidClaim", removed, err)
+		}
 	}
 
 	got, err := store.GetPolicy(ctx)
@@ -406,9 +404,6 @@ func TestPolicyGetSetRoundTrip(t *testing.T) {
 	}
 	if got.Enforce != EnforceOn {
 		t.Errorf("enforce = %q, want on", got.Enforce)
-	}
-	if !got.IsAutoStopAllowed("image-tools") || got.IsAutoStopAllowed("whisper") {
-		t.Errorf("allowlist = %v, want [image-tools kyutai-stt]", got.AutoStopAllowlist)
 	}
 
 	// Invalid values are rejected.

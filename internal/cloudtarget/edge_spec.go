@@ -35,7 +35,14 @@ type EdgeRouteSpec struct {
 	// site blocks for the route hosts, nothing global, no imports.
 	Snippet string `json:"snippet"`
 	// ACMEEnvironment is "staging" or "production"; evidence for the receipt.
-	ACMEEnvironment string `json:"acme_environment"`
+	ACMEEnvironment    string                 `json:"acme_environment"`
+	PublicRelease      *PublicReleaseIdentity `json:"public_release,omitempty"`
+	ReleaseOperationID string                 `json:"release_operation_id,omitempty"`
+}
+
+type PublicReleaseIdentity struct {
+	ReleaseDigest string `json:"release_digest"`
+	BundleSHA256  string `json:"bundle_sha256"`
 }
 
 var hostPattern = regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$`)
@@ -66,6 +73,14 @@ func (spec EdgeRouteSpec) Validate() error {
 	}
 	if err := validIdentifier("deployment id", spec.DeploymentID); err != nil {
 		return err
+	}
+	if spec.PublicRelease != nil {
+		if !isSHA256(spec.PublicRelease.ReleaseDigest) || !isSHA256(spec.PublicRelease.BundleSHA256) {
+			return refuse(CodeEdgeSpecInvalid, "public release identity requires lowercase 64-character sha256 digests")
+		}
+		if err := validIdentifier("release operation id", spec.ReleaseOperationID); err != nil {
+			return err
+		}
 	}
 	if len(spec.Routes) == 0 {
 		return refuse(CodeEdgeSpecInvalid, "edge spec declares no routes")
@@ -102,6 +117,9 @@ func (spec EdgeRouteSpec) Validate() error {
 			return refuse(CodeEdgeSpecInvalid, "route %s names no listener", host)
 		}
 	}
+	if spec.PublicRelease != nil && (strings.TrimSpace(spec.Domain) == "" || !hosts[strings.ToLower(strings.TrimSpace(spec.Domain))]) {
+		return refuse(CodeEdgeSpecInvalid, "public release identity requires a route on the declared domain")
+	}
 	if strings.TrimSpace(spec.Domain) != "" && !hosts[strings.ToLower(strings.TrimSpace(spec.Domain))] {
 		return refuse(CodeEdgeSpecInvalid, "domain %q has no route", spec.Domain)
 	}
@@ -119,13 +137,27 @@ func (spec EdgeRouteSpec) SpecDigest() (string, error) {
 		return routes[i].PathPrefix < routes[j].PathPrefix
 	})
 	return CanonicalDigest(map[string]any{
-		"schema_version":   spec.SchemaVersion,
-		"deployment_id":    spec.DeploymentID,
-		"domain":           spec.Domain,
-		"routes":           routes,
-		"snippet":          spec.Snippet,
-		"acme_environment": spec.ACMEEnvironment,
+		"schema_version":       spec.SchemaVersion,
+		"deployment_id":        spec.DeploymentID,
+		"domain":               spec.Domain,
+		"routes":               routes,
+		"snippet":              spec.Snippet,
+		"acme_environment":     spec.ACMEEnvironment,
+		"public_release":       spec.PublicRelease,
+		"release_operation_id": spec.ReleaseOperationID,
 	})
+}
+
+func isSHA256(value string) bool {
+	if len(value) != 64 || strings.ToLower(value) != value {
+		return false
+	}
+	for _, r := range value {
+		if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 var (

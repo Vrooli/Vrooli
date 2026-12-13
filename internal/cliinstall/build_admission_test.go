@@ -20,12 +20,12 @@ import (
 )
 
 type admissionTestBroker struct {
-	lease   publiccapacity.Lease
+	lease   publiccapacity.RenewableLease
 	verdict publiccapacity.Verdict
 	err     error
 }
 
-func (b admissionTestBroker) Acquire(context.Context, string, int64, int64) (publiccapacity.Lease, publiccapacity.Verdict, error) {
+func (b admissionTestBroker) Admit(context.Context, publiccapacity.Work) (publiccapacity.RenewableLease, publiccapacity.Verdict, error) {
 	return b.lease, b.verdict, b.err
 }
 func (admissionTestBroker) Close() error { return nil }
@@ -54,12 +54,14 @@ func (l *admissionTestLease) Release(ctx context.Context) error {
 func withAdmissionFactory(t *testing.T, factory func(context.Context) (cliAdmissionBroker, error), interval time.Duration) {
 	t.Helper()
 	oldFactory := openCLIBuildBroker
-	oldInterval := cliBuildHeartbeatInterval
+	oldMaintain := maintainCLIBuild
 	openCLIBuildBroker = factory
-	cliBuildHeartbeatInterval = func() time.Duration { return interval }
+	maintainCLIBuild = func(ctx context.Context, lease publiccapacity.RenewableLease) *publiccapacity.Scope {
+		return publiccapacity.MaintainWithInterval(ctx, lease, interval)
+	}
 	t.Cleanup(func() {
 		openCLIBuildBroker = oldFactory
-		cliBuildHeartbeatInterval = oldInterval
+		maintainCLIBuild = oldMaintain
 	})
 }
 

@@ -268,16 +268,18 @@ class ListSpecRequest(_message.Message):
     def __init__(self, scenario: _Optional[str] = ..., path: _Optional[str] = ...) -> None: ...
 
 class ListSpecResponse(_message.Message):
-    __slots__ = ("scenario", "pages", "journeys", "components")
+    __slots__ = ("scenario", "pages", "journeys", "components", "source_validation")
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     PAGES_FIELD_NUMBER: _ClassVar[int]
     JOURNEYS_FIELD_NUMBER: _ClassVar[int]
     COMPONENTS_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_VALIDATION_FIELD_NUMBER: _ClassVar[int]
     scenario: str
     pages: _containers.RepeatedCompositeFieldContainer[SpecDocument]
     journeys: _containers.RepeatedCompositeFieldContainer[SpecDocument]
     components: _containers.RepeatedCompositeFieldContainer[SpecDocument]
-    def __init__(self, scenario: _Optional[str] = ..., pages: _Optional[_Iterable[_Union[SpecDocument, _Mapping]]] = ..., journeys: _Optional[_Iterable[_Union[SpecDocument, _Mapping]]] = ..., components: _Optional[_Iterable[_Union[SpecDocument, _Mapping]]] = ...) -> None: ...
+    source_validation: ValidateScenarioResponse
+    def __init__(self, scenario: _Optional[str] = ..., pages: _Optional[_Iterable[_Union[SpecDocument, _Mapping]]] = ..., journeys: _Optional[_Iterable[_Union[SpecDocument, _Mapping]]] = ..., components: _Optional[_Iterable[_Union[SpecDocument, _Mapping]]] = ..., source_validation: _Optional[_Union[ValidateScenarioResponse, _Mapping]] = ...) -> None: ...
 
 class ShowSpecRequest(_message.Message):
     __slots__ = ("scenario", "path", "page")
@@ -300,20 +302,22 @@ class ShowSpecResponse(_message.Message):
     def __init__(self, scenario: _Optional[str] = ..., page: _Optional[str] = ..., json: _Optional[str] = ...) -> None: ...
 
 class ListEvidenceRequest(_message.Message):
-    __slots__ = ("scenario", "path", "page", "claim", "limit", "component")
+    __slots__ = ("scenario", "path", "page", "claim", "limit", "component", "evidence_id")
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     PATH_FIELD_NUMBER: _ClassVar[int]
     PAGE_FIELD_NUMBER: _ClassVar[int]
     CLAIM_FIELD_NUMBER: _ClassVar[int]
     LIMIT_FIELD_NUMBER: _ClassVar[int]
     COMPONENT_FIELD_NUMBER: _ClassVar[int]
+    EVIDENCE_ID_FIELD_NUMBER: _ClassVar[int]
     scenario: str
     path: str
     page: str
     claim: str
     limit: int
     component: str
-    def __init__(self, scenario: _Optional[str] = ..., path: _Optional[str] = ..., page: _Optional[str] = ..., claim: _Optional[str] = ..., limit: _Optional[int] = ..., component: _Optional[str] = ...) -> None: ...
+    evidence_id: str
+    def __init__(self, scenario: _Optional[str] = ..., path: _Optional[str] = ..., page: _Optional[str] = ..., claim: _Optional[str] = ..., limit: _Optional[int] = ..., component: _Optional[str] = ..., evidence_id: _Optional[str] = ...) -> None: ...
 
 class ListEvidenceResponse(_message.Message):
     __slots__ = ("scenario", "page", "evidence")

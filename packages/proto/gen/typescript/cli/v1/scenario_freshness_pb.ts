@@ -159,8 +159,8 @@ export type ScenarioFreshnessDependency = Message<"vrooli.cli.v1.ScenarioFreshne
   name: string;
 
   /**
-   * Normalized freshness_policy: "restart_when_stale" (default),
-   * "reuse_running", or "rebuild_only".
+   * Normalized freshness_policy: "reuse_running" (default),
+   * "restart_when_stale", or "rebuild_only".
    *
    * @generated from field: string policy = 2;
    */

@@ -101,6 +101,18 @@ func (s *Service) InventoryReport() (InventoryReport, error) {
 }
 
 func (s *Service) Lookup(name string) (Detail, bool, error) {
+	return s.LookupContext(context.Background(), name)
+}
+
+// LookupContext performs a scenario lookup while preserving caller
+// cancellation through registry reads and evidence capture.
+func (s *Service) LookupContext(ctx context.Context, name string) (Detail, bool, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return Detail{}, false, err
+	}
 	// Resolve an optional "@variant" suffix through the single shared parser
 	// (§1a) so every reader that bottoms out in Lookup — Detail, ResolvePort,
 	// status/port/info — selects the addressed instance. A bare name (no "@")
@@ -125,49 +137,35 @@ func (s *Service) Lookup(name string) (Detail, bool, error) {
 		return Detail{}, true, err
 	}
 
-	ctx := context.Background()
-	detail, ok, err := s.registryDetail(ctx, item)
-	if err != nil {
-		return Detail{}, true, err
-	}
-	if !ok {
-		runtime := process.ScenarioRuntime{Name: name, Runtime: "N/A"}
-		detail = Detail{
-			Scenario: item,
-			Runtime:  runtime,
-			Details:  scenario.DescribeRuntime(item.Manifest, runtime),
-		}
-	}
-	// The operation record is read regardless of registry-instance presence:
-	// an in-flight start spends its dependency phase with no instance row yet,
-	// and that is exactly when introspection matters most.
-	detail.StartOperation = s.startOperationView(ctx, item)
-	return detail, true, nil
+	detail, err := s.detailForContext(ctx, item, name, "")
+	return detail, true, err
 }
 
-// startOperationView reads and evaluates the latest start-operation record
-// for an instance. Nil when none exists or the registry is unavailable — the
-// record is progress, never authority, so read failures degrade silently.
-func (s *Service) startOperationView(ctx context.Context, item scenario.Scenario) *lifecycle.StartOperationView {
-	store, err := s.openRuntimeRegistry(ctx)
-	if err != nil {
-		return nil
-	}
-	defer store.Close()
+// A terminal operation has no ETA. Fetch history only for active progress.
+func startOperationView(ctx context.Context, store runtimeRegistryQueryStore, item scenario.Scenario) *lifecycle.StartOperationView {
 	op, err := store.GetLatestStartOperation(ctx, item.Slug, item.Variant)
 	if err != nil {
 		return nil
 	}
-	estimates, err := store.PhaseDurationEstimates(ctx, item.Slug, item.Variant)
-	if err != nil {
-		estimates = nil
+	var estimates map[string]time.Duration
+	if !op.IsTerminal() {
+		estimates, _ = store.PhaseDurationEstimates(ctx, item.Slug, item.Variant)
 	}
 	view := lifecycle.EvaluateStartOperation(op, process.IsPIDRunning, time.Now().UTC(), estimates)
 	return &view
 }
 
 func (s *Service) Detail(name string) (Detail, error) {
-	detail, exists, err := s.Lookup(name)
+	return s.DetailContext(context.Background(), name)
+}
+
+// DetailContext returns one scenario's runtime detail with a caller-owned
+// cancellation boundary.
+func (s *Service) DetailContext(ctx context.Context, name string) (Detail, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	detail, exists, err := s.LookupContext(ctx, name)
 	if err != nil {
 		return Detail{}, err
 	}
@@ -182,6 +180,9 @@ func (s *Service) Detail(name string) (Detail, error) {
 	// Authentication is read for the single-scenario detail only: it reads
 	// each process environment, which port resolution and fleet listings do
 	// not need.
+	if err := ctx.Err(); err != nil {
+		return Detail{}, err
+	}
 	detail.Authentication = lifecycle.DescribeAuthentication(detail.Scenario, detail.Details.ProcessInfo)
 	return detail, nil
 }
@@ -204,16 +205,10 @@ func (s *Service) DetailAtPath(name, path string) (Detail, error) {
 	if item.Manifest.Service.Name == "" {
 		item.Manifest.Service.Name = name
 	}
-	ctx := context.Background()
-	detail, ok, err := s.registryDetailAtPath(ctx, item, cleanPath)
+	detail, err := s.detailForContext(context.Background(), item, name, cleanPath)
 	if err != nil {
 		return Detail{}, err
 	}
-	if !ok {
-		runtime := process.ScenarioRuntime{Name: name, Runtime: "N/A"}
-		detail = Detail{Scenario: item, Runtime: runtime, Details: scenario.DescribeRuntime(item.Manifest, runtime)}
-	}
-	detail.StartOperation = s.startOperationView(ctx, item)
 	detail.Authentication = lifecycle.DescribeAuthentication(item, detail.Details.ProcessInfo)
 	return detail, nil
 }
@@ -248,6 +243,11 @@ func (s *Service) runDetailed(name, operation string, opts lifecycle.StartOption
 	detail, err := s.detailFor(result.Scenario, name)
 	if err != nil {
 		return StartResult{}, err
+	}
+	// A subsequent caller may already have acquired the target. The receipt
+	// belongs to this call, independent of the latest status projection.
+	if result.StartOperation != nil {
+		detail.StartOperation = result.StartOperation
 	}
 	return StartResult{
 		View:               s.viewForDetail(detail),
@@ -301,8 +301,16 @@ func detailPorts(detail Detail) map[string]int {
 }
 
 func (s *Service) detailFor(item scenario.Scenario, name string) (Detail, error) {
-	ctx := context.Background()
-	detail, ok, err := s.registryDetail(ctx, item)
+	return s.detailForContext(context.Background(), item, name, "")
+}
+
+func (s *Service) detailForContext(ctx context.Context, item scenario.Scenario, name, path string) (Detail, error) {
+	store, err := s.openRuntimeRegistry(ctx)
+	if err != nil {
+		return Detail{}, err
+	}
+	defer store.Close()
+	detail, ok, err := s.registryDetail(ctx, store, item, path)
 	if err != nil {
 		return Detail{}, err
 	}
@@ -314,7 +322,7 @@ func (s *Service) detailFor(item scenario.Scenario, name string) (Detail, error)
 			Details:  scenario.DescribeRuntime(item.Manifest, runtime),
 		}
 	}
-	detail.StartOperation = s.startOperationView(ctx, item)
+	detail.StartOperation = startOperationView(ctx, store, item)
 	return detail, nil
 }
 

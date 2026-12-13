@@ -208,6 +208,93 @@ message DeployConfig {
   string readiness_review_key = 14;
   // Detached Linux signature identity from the approved artifact manifest.
   map<string, AppImageSignatureIdentity> appimage_signatures = 15;
+  // Exact preapproval qualification identity supplied by the release owner.
+  // Its target list scopes this binding to the finalized platform artifacts.
+  CandidateQualificationBinding candidate_qualification = 16;
+}
+
+message CandidateQualificationBinding {
+  string scenario = 1;
+  string profile_id = 2;
+  string candidate_commit = 3;
+  string artifact_manifest_digest = 4;
+  repeated string targets = 5;
+  string channel = 6;
+  int32 policy_version = 7;
+  string candidate_id = 8;
+  string destination_revision_id = 9;
+  uint64 authorization_epoch = 10;
+}
+
+// CandidateIntent is the DM-owned immutable pre-build identity. The final
+// artifact manifest is intentionally absent until S2D has built the bytes.
+message CandidateIntent {
+  string scenario = 1;
+  string profile_id = 2;
+  string candidate_commit = 3;
+  repeated CandidateTargetIdentity targets = 4;
+  string channel = 5;
+  int32 policy_version = 6;
+  string destination_revision_id = 7;
+  uint64 authorization_epoch = 8;
+  string source_release_digest = 9;
+  string profile_revision = 10;
+  string policy_digest = 11;
+  CandidateCapabilityDeclaration capability_declaration = 12;
+  string expected_linux_signer_ref = 13;
+}
+
+message CandidateBuildIdentity {
+  string dependency_lock_digest = 1;
+  map<string, string> build_inputs = 2;
+}
+
+message CandidateTargetIdentity {
+  string id = 1;
+  string platform = 2;
+  string os = 3;
+  string architecture = 4;
+  string format = 5;
+}
+
+message CandidateCapabilityDeclaration {
+  string support_owner = 1;
+  string incident_owner = 2;
+  string customer_contact = 3;
+  string release_authority = 4;
+  string rollback_authority = 5;
+  string degraded_mode_authority = 6;
+}
+
+message MaterializeCandidateArtifactRequest {
+  string candidate_intent_id = 1;
+  CandidateIntent intent = 2;
+}
+
+message CandidateArtifactRef {
+  CandidateTargetIdentity target_identity = 1;
+  string object_id = 2;
+  string sha256 = 3;
+  int64 size = 4;
+  google.protobuf.Timestamp created_at = 5;
+  string signature_digest = 6;
+  string signer_ref = 7;
+}
+
+message CandidateSourceProvenance {
+  string release_digest = 1;
+  string source_commit = 2;
+  string source_snapshot = 3;
+  string source_content_manifest_sha256 = 4;
+  string bundle_sha256 = 5;
+}
+
+message MaterializeCandidateArtifactResponse {
+  string candidate_intent_id = 1;
+  CandidateIntent intent = 2;
+  CandidateSourceProvenance source = 3;
+  repeated CandidateArtifactRef artifacts = 4;
+  CandidateBuildIdentity source_build_identity = 5;
 }
 
 message AppImageSignatureIdentity {
@@ -391,6 +478,7 @@ message DeployArtifactResult {
   string sha512 = 3;
   string destination_object = 4;
   string target_id = 5;
+  string custody_object_id = 6;
 }
 
 // =============================================================================
@@ -706,4 +794,5 @@ service PipelineService {
   rpc GetHistory(PipelineHistoryRequest) returns (PipelineHistoryResponse);
   rpc StartActive(StartActivePipelineRequest) returns (StartActivePipelineResponse);
   rpc CleanBundle(BundleCleanRequest) returns (BundleCleanResponse);
+  rpc MaterializeCandidateArtifact(MaterializeCandidateArtifactRequest) returns (MaterializeCandidateArtifactResponse);
 }

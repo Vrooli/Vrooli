@@ -191,6 +191,9 @@ message TraceEvent {
   bool action_succeeded = 7;
   repeated TraceParameter parameters = 8;
   string unpromotable_reason = 9;
+  string permission_class = 10;
+  string effect_class = 11;
+  string target_origin = 12;
 }
 
 message TraceParameter {

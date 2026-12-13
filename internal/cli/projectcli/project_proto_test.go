@@ -24,12 +24,13 @@ func TestStatusJSONContract(t *testing.T) {
 		Report: project.StatusReport{
 			Resources: []resources.Status{
 				{
-					Resource:  resources.Resource{Name: "postgres", Enabled: true},
-					Installed: true,
-					Running:   true,
-					Healthy:   &healthy,
-					Health:    "healthy",
-					Raw:       json.RawMessage(`{"k":1}`),
+					Resource:             resources.Resource{Name: "postgres", Enabled: true},
+					Installed:            true,
+					Running:              true,
+					Healthy:              &healthy,
+					Health:               "healthy",
+					Raw:                  json.RawMessage(`{"k":1}`),
+					ArtifactVerification: "not_evaluated",
 				},
 			},
 			Scenarios: []orchestrator.ScenarioView{
@@ -73,6 +74,9 @@ func TestStatusJSONContract(t *testing.T) {
 	}
 	if r0["raw"] == nil {
 		t.Errorf("raw should decode the json.RawMessage payload, got nil")
+	}
+	if r0["artifact_verification"] != "not_evaluated" {
+		t.Errorf("artifact_verification = %v, want not_evaluated", r0["artifact_verification"])
 	}
 	scs := status["scenarios"].([]any)
 	s0 := scs[0].(map[string]any)

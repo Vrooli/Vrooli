@@ -61,7 +61,38 @@ type CapacityClaim struct {
 	CreatedAt string `protobuf:"bytes,17,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// Last mutation timestamp (RFC3339); terminal claims use their terminal
 	// transition time.
-	UpdatedAt     string `protobuf:"bytes,18,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	UpdatedAt string `protobuf:"bytes,18,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Bytes the claim's holder was last observed using; zero when never observed.
+	ObservedBytes int64 `protobuf:"varint,19,opt,name=observed_bytes,json=observedBytes,proto3" json:"observed_bytes,omitempty"`
+	// Highest bytes the claim's holder has been observed using; zero when never observed.
+	ObservedPeakBytes int64 `protobuf:"varint,20,opt,name=observed_peak_bytes,json=observedPeakBytes,proto3" json:"observed_peak_bytes,omitempty"`
+	// Whether the claim gives way to other work while its owner reports idle.
+	YieldWhenIdle bool `protobuf:"varint,21,opt,name=yield_when_idle,json=yieldWhenIdle,proto3" json:"yield_when_idle,omitempty"`
+	// Idle reclaim position: "active" | "warm_idle" (inside its grace period) |
+	// "cold_idle" (reclaimable) | "terminal". Empty when the engine reported none.
+	IdleReclaimState string `protobuf:"bytes,22,opt,name=idle_reclaim_state,json=idleReclaimState,proto3" json:"idle_reclaim_state,omitempty"`
+	// Ladder rung the claim sits at ("dynamic" when the owner set the amount
+	// itself, "operation" for operation RAM claims). Empty for claims the broker
+	// does not size.
+	Rung string `protobuf:"bytes,23,opt,name=rung,proto3" json:"rung,omitempty"`
+	// Basis of amount_bytes: "measured" (a settled footprint measurement set
+	// it) | "sourced" (the declared amount stands) | "assumed" | "unknown".
+	// Empty for claims the broker does not size.
+	Basis string `protobuf:"bytes,24,opt,name=basis,proto3" json:"basis,omitempty"`
+	// The rung's declared amount in bytes. Unset for claims the broker does not
+	// size; set (possibly zero) when it does.
+	DeclaredBytes *int64 `protobuf:"varint,25,opt,name=declared_bytes,json=declaredBytes,proto3,oneof" json:"declared_bytes,omitempty"`
+	// The amount current evidence sizes the rung at, in bytes. Larger than
+	// declared_bytes when the owner under-declared. Unset for claims the broker
+	// does not size.
+	SizedBytes *int64 `protobuf:"varint,26,opt,name=sized_bytes,json=sizedBytes,proto3,oneof" json:"sized_bytes,omitempty"`
+	// Why a sized claim's amount is not measured (no manifest, footprints
+	// unavailable, recorded before the current evidence). Empty when measured.
+	SizingNote string `protobuf:"bytes,27,opt,name=sizing_note,json=sizingNote,proto3" json:"sizing_note,omitempty"`
+	// Whether the measured evidence may not cover the whole lease (an
+	// operation's memory measured from its own child processes). Partial
+	// evidence only ever raises the declared amount, never lowers it.
+	BasisPartial  bool `protobuf:"varint,28,opt,name=basis_partial,json=basisPartial,proto3" json:"basis_partial,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -220,6 +251,76 @@ func (x *CapacityClaim) GetUpdatedAt() string {
 		return x.UpdatedAt
 	}
 	return ""
+}
+
+func (x *CapacityClaim) GetObservedBytes() int64 {
+	if x != nil {
+		return x.ObservedBytes
+	}
+	return 0
+}
+
+func (x *CapacityClaim) GetObservedPeakBytes() int64 {
+	if x != nil {
+		return x.ObservedPeakBytes
+	}
+	return 0
+}
+
+func (x *CapacityClaim) GetYieldWhenIdle() bool {
+	if x != nil {
+		return x.YieldWhenIdle
+	}
+	return false
+}
+
+func (x *CapacityClaim) GetIdleReclaimState() string {
+	if x != nil {
+		return x.IdleReclaimState
+	}
+	return ""
+}
+
+func (x *CapacityClaim) GetRung() string {
+	if x != nil {
+		return x.Rung
+	}
+	return ""
+}
+
+func (x *CapacityClaim) GetBasis() string {
+	if x != nil {
+		return x.Basis
+	}
+	return ""
+}
+
+func (x *CapacityClaim) GetDeclaredBytes() int64 {
+	if x != nil && x.DeclaredBytes != nil {
+		return *x.DeclaredBytes
+	}
+	return 0
+}
+
+func (x *CapacityClaim) GetSizedBytes() int64 {
+	if x != nil && x.SizedBytes != nil {
+		return *x.SizedBytes
+	}
+	return 0
+}
+
+func (x *CapacityClaim) GetSizingNote() string {
+	if x != nil {
+		return x.SizingNote
+	}
+	return ""
+}
+
+func (x *CapacityClaim) GetBasisPartial() bool {
+	if x != nil {
+		return x.BasisPartial
+	}
+	return false
 }
 
 // GpuCapacity is the per-GPU contention picture: live total/used capacity from
@@ -532,6 +633,954 @@ func (x *PolicyLever) GetValue() string {
 	return ""
 }
 
+// PoolNow is one pool at this moment, in admission's terms. Units are bytes
+// for vram/ram pools and millicores for cpu pools.
+type PoolNow struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Occupied capacity: what sensing shows plus what live claims hold that it
+	// does not show.
+	Used int64 `protobuf:"varint,1,opt,name=used,proto3" json:"used,omitempty"`
+	// Occupied capacity that does not give way to deferred work. used - firm is
+	// the part that yields (idle models, deferred work itself).
+	Firm int64 `protobuf:"varint,2,opt,name=firm,proto3" json:"firm,omitempty"`
+	// Sum of live grants.
+	Held int64 `protobuf:"varint,3,opt,name=held,proto3" json:"held,omitempty"`
+	// Capacity admission would grant from (total - used, never negative).
+	Free          int64 `protobuf:"varint,4,opt,name=free,proto3" json:"free,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PoolNow) Reset() {
+	*x = PoolNow{}
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PoolNow) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PoolNow) ProtoMessage() {}
+
+func (x *PoolNow) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PoolNow.ProtoReflect.Descriptor instead.
+func (*PoolNow) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *PoolNow) GetUsed() int64 {
+	if x != nil {
+		return x.Used
+	}
+	return 0
+}
+
+func (x *PoolNow) GetFirm() int64 {
+	if x != nil {
+		return x.Firm
+	}
+	return 0
+}
+
+func (x *PoolNow) GetHeld() int64 {
+	if x != nil {
+		return x.Held
+	}
+	return 0
+}
+
+func (x *PoolNow) GetFree() int64 {
+	if x != nil {
+		return x.Free
+	}
+	return 0
+}
+
+// UsageHour is one recorded clock hour of a pool. Units follow the pool.
+type UsageHour struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Hour start (RFC3339).
+	Hour string `protobuf:"bytes,1,opt,name=hour,proto3" json:"hour,omitempty"`
+	// Readings folded into the hour.
+	Samples int64 `protobuf:"varint,2,opt,name=samples,proto3" json:"samples,omitempty"`
+	// Highest occupied capacity seen in the hour.
+	UsedPeak int64 `protobuf:"varint,3,opt,name=used_peak,json=usedPeak,proto3" json:"used_peak,omitempty"`
+	// Mean occupied capacity over the hour.
+	UsedMean int64 `protobuf:"varint,4,opt,name=used_mean,json=usedMean,proto3" json:"used_mean,omitempty"`
+	// Highest firm use seen in the hour.
+	FirmPeak int64 `protobuf:"varint,5,opt,name=firm_peak,json=firmPeak,proto3" json:"firm_peak,omitempty"`
+	// Highest sum of live grants seen in the hour.
+	HeldPeak      int64 `protobuf:"varint,6,opt,name=held_peak,json=heldPeak,proto3" json:"held_peak,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UsageHour) Reset() {
+	*x = UsageHour{}
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UsageHour) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UsageHour) ProtoMessage() {}
+
+func (x *UsageHour) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UsageHour.ProtoReflect.Descriptor instead.
+func (*UsageHour) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *UsageHour) GetHour() string {
+	if x != nil {
+		return x.Hour
+	}
+	return ""
+}
+
+func (x *UsageHour) GetSamples() int64 {
+	if x != nil {
+		return x.Samples
+	}
+	return 0
+}
+
+func (x *UsageHour) GetUsedPeak() int64 {
+	if x != nil {
+		return x.UsedPeak
+	}
+	return 0
+}
+
+func (x *UsageHour) GetUsedMean() int64 {
+	if x != nil {
+		return x.UsedMean
+	}
+	return 0
+}
+
+func (x *UsageHour) GetFirmPeak() int64 {
+	if x != nil {
+		return x.FirmPeak
+	}
+	return 0
+}
+
+func (x *UsageHour) GetHeldPeak() int64 {
+	if x != nil {
+		return x.HeldPeak
+	}
+	return 0
+}
+
+// WeekDay is one local weekday's row of the week-by-hour profile.
+type WeekDay struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Weekday, 0 = Sunday through 6 = Saturday.
+	Weekday int32 `protobuf:"varint,1,opt,name=weekday,proto3" json:"weekday,omitempty"`
+	// Highest firm use seen in each local hour 00..23, as a percent (0-100) of
+	// the pool. -1 marks an hour with no history. Always 24 entries.
+	FirmPct       []int32 `protobuf:"varint,2,rep,packed,name=firm_pct,json=firmPct,proto3" json:"firm_pct,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WeekDay) Reset() {
+	*x = WeekDay{}
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WeekDay) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WeekDay) ProtoMessage() {}
+
+func (x *WeekDay) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WeekDay.ProtoReflect.Descriptor instead.
+func (*WeekDay) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *WeekDay) GetWeekday() int32 {
+	if x != nil {
+		return x.Weekday
+	}
+	return 0
+}
+
+func (x *WeekDay) GetFirmPct() []int32 {
+	if x != nil {
+		return x.FirmPct
+	}
+	return nil
+}
+
+// ForecastHour is the expected firm use of one upcoming hour.
+type ForecastHour struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Hour start (RFC3339).
+	Hour string `protobuf:"bytes,1,opt,name=hour,proto3" json:"hour,omitempty"`
+	// Whether the usage record has history for this hour of the week. When
+	// false, firm and room are zero and mean "no forecast", not "empty".
+	Known bool `protobuf:"varint,2,opt,name=known,proto3" json:"known,omitempty"`
+	// Expected firm use in the pool's unit.
+	Firm int64 `protobuf:"varint,3,opt,name=firm,proto3" json:"firm,omitempty"`
+	// Pool total less the forecast: what deferred work can count on that hour.
+	Room          int64 `protobuf:"varint,4,opt,name=room,proto3" json:"room,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ForecastHour) Reset() {
+	*x = ForecastHour{}
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ForecastHour) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ForecastHour) ProtoMessage() {}
+
+func (x *ForecastHour) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ForecastHour.ProtoReflect.Descriptor instead.
+func (*ForecastHour) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ForecastHour) GetHour() string {
+	if x != nil {
+		return x.Hour
+	}
+	return ""
+}
+
+func (x *ForecastHour) GetKnown() bool {
+	if x != nil {
+		return x.Known
+	}
+	return false
+}
+
+func (x *ForecastHour) GetFirm() int64 {
+	if x != nil {
+		return x.Firm
+	}
+	return 0
+}
+
+func (x *ForecastHour) GetRoom() int64 {
+	if x != nil {
+		return x.Room
+	}
+	return 0
+}
+
+// PoolUsage is one pool's usage record (mirrors the engine's PoolUsage).
+type PoolUsage struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Pool name, e.g. "vram:0", "ram", "cpu".
+	Pool string `protobuf:"bytes,1,opt,name=pool,proto3" json:"pool,omitempty"`
+	// Resource kind: "vram" | "ram" | "cpu".
+	ResourceKind string `protobuf:"bytes,2,opt,name=resource_kind,json=resourceKind,proto3" json:"resource_kind,omitempty"`
+	// GPU index for vram pools; unset otherwise.
+	GpuIndex *int32 `protobuf:"varint,3,opt,name=gpu_index,json=gpuIndex,proto3,oneof" json:"gpu_index,omitempty"`
+	// Pool size: bytes for vram/ram, millicores for cpu.
+	Total int64 `protobuf:"varint,4,opt,name=total,proto3" json:"total,omitempty"`
+	// The pool at this moment. Unset when the host could not be sensed.
+	Now *PoolNow `protobuf:"bytes,5,opt,name=now,proto3" json:"now,omitempty"`
+	// Clock hours the record holds for this pool; zero means no history yet.
+	Hours int32 `protobuf:"varint,6,opt,name=hours,proto3" json:"hours,omitempty"`
+	// The most recent recorded hour; unset when there is no history.
+	LastHour *UsageHour `protobuf:"bytes,7,opt,name=last_hour,json=lastHour,proto3" json:"last_hour,omitempty"`
+	// Firm use by local hour of the week, Sunday first. Always 7 rows.
+	Week []*WeekDay `protobuf:"bytes,8,rep,name=week,proto3" json:"week,omitempty"`
+	// Forecast for each of the next 24 hours, current hour first.
+	Ahead []*ForecastHour `protobuf:"bytes,9,rep,name=ahead,proto3" json:"ahead,omitempty"`
+	// Highest occupied capacity over the history, percent of the pool (0-100).
+	PeakUsedPct int32 `protobuf:"varint,10,opt,name=peak_used_pct,json=peakUsedPct,proto3" json:"peak_used_pct,omitempty"`
+	// Mean occupied capacity over the history, percent of the pool (0-100).
+	MeanUsedPct   int32 `protobuf:"varint,11,opt,name=mean_used_pct,json=meanUsedPct,proto3" json:"mean_used_pct,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PoolUsage) Reset() {
+	*x = PoolUsage{}
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PoolUsage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PoolUsage) ProtoMessage() {}
+
+func (x *PoolUsage) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PoolUsage.ProtoReflect.Descriptor instead.
+func (*PoolUsage) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *PoolUsage) GetPool() string {
+	if x != nil {
+		return x.Pool
+	}
+	return ""
+}
+
+func (x *PoolUsage) GetResourceKind() string {
+	if x != nil {
+		return x.ResourceKind
+	}
+	return ""
+}
+
+func (x *PoolUsage) GetGpuIndex() int32 {
+	if x != nil && x.GpuIndex != nil {
+		return *x.GpuIndex
+	}
+	return 0
+}
+
+func (x *PoolUsage) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *PoolUsage) GetNow() *PoolNow {
+	if x != nil {
+		return x.Now
+	}
+	return nil
+}
+
+func (x *PoolUsage) GetHours() int32 {
+	if x != nil {
+		return x.Hours
+	}
+	return 0
+}
+
+func (x *PoolUsage) GetLastHour() *UsageHour {
+	if x != nil {
+		return x.LastHour
+	}
+	return nil
+}
+
+func (x *PoolUsage) GetWeek() []*WeekDay {
+	if x != nil {
+		return x.Week
+	}
+	return nil
+}
+
+func (x *PoolUsage) GetAhead() []*ForecastHour {
+	if x != nil {
+		return x.Ahead
+	}
+	return nil
+}
+
+func (x *PoolUsage) GetPeakUsedPct() int32 {
+	if x != nil {
+		return x.PeakUsedPct
+	}
+	return 0
+}
+
+func (x *PoolUsage) GetMeanUsedPct() int32 {
+	if x != nil {
+		return x.MeanUsedPct
+	}
+	return 0
+}
+
+// AdmissionUsage is how one owner family's requests to one pool at one tier
+// were answered.
+type AdmissionUsage struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Owner family, e.g. "image-tools", "model-forge".
+	Owner string `protobuf:"bytes,1,opt,name=owner,proto3" json:"owner,omitempty"`
+	// Pool asked of.
+	Pool string `protobuf:"bytes,2,opt,name=pool,proto3" json:"pool,omitempty"`
+	// Priority tier: "interactive" | "service" | "batch".
+	Tier string `protobuf:"bytes,3,opt,name=tier,proto3" json:"tier,omitempty"`
+	// Requests granted (including degraded grants).
+	Granted int64 `protobuf:"varint,4,opt,name=granted,proto3" json:"granted,omitempty"`
+	// Requests queued to wait for room.
+	Queued int64 `protobuf:"varint,5,opt,name=queued,proto3" json:"queued,omitempty"`
+	// Requests refused.
+	Denied int64 `protobuf:"varint,6,opt,name=denied,proto3" json:"denied,omitempty"`
+	// Denials by reason.
+	// Key: "pressured" (the host was already stalling on memory) |
+	// "insufficient" (it did not fit) | "unsensed" (the host could not be read) |
+	// "unsized" (the request named no size).
+	// Value: number of denials for that reason.
+	DeniedBy map[string]int64 `protobuf:"bytes,7,rep,name=denied_by,json=deniedBy,proto3" json:"denied_by,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	// Everything the family asked of the pool, in the pool's unit.
+	AmountSum     int64 `protobuf:"varint,8,opt,name=amount_sum,json=amountSum,proto3" json:"amount_sum,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AdmissionUsage) Reset() {
+	*x = AdmissionUsage{}
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AdmissionUsage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AdmissionUsage) ProtoMessage() {}
+
+func (x *AdmissionUsage) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AdmissionUsage.ProtoReflect.Descriptor instead.
+func (*AdmissionUsage) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *AdmissionUsage) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
+}
+
+func (x *AdmissionUsage) GetPool() string {
+	if x != nil {
+		return x.Pool
+	}
+	return ""
+}
+
+func (x *AdmissionUsage) GetTier() string {
+	if x != nil {
+		return x.Tier
+	}
+	return ""
+}
+
+func (x *AdmissionUsage) GetGranted() int64 {
+	if x != nil {
+		return x.Granted
+	}
+	return 0
+}
+
+func (x *AdmissionUsage) GetQueued() int64 {
+	if x != nil {
+		return x.Queued
+	}
+	return 0
+}
+
+func (x *AdmissionUsage) GetDenied() int64 {
+	if x != nil {
+		return x.Denied
+	}
+	return 0
+}
+
+func (x *AdmissionUsage) GetDeniedBy() map[string]int64 {
+	if x != nil {
+		return x.DeniedBy
+	}
+	return nil
+}
+
+func (x *AdmissionUsage) GetAmountSum() int64 {
+	if x != nil {
+		return x.AmountSum
+	}
+	return 0
+}
+
+// DeferredDemand is what a deferred job needs while it runs. Zero means the
+// job does not ask that pool.
+type DeferredDemand struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// RAM in bytes.
+	RamBytes int64 `protobuf:"varint,1,opt,name=ram_bytes,json=ramBytes,proto3" json:"ram_bytes,omitempty"`
+	// CPU in millicores.
+	CpuMilli int64 `protobuf:"varint,2,opt,name=cpu_milli,json=cpuMilli,proto3" json:"cpu_milli,omitempty"`
+	// VRAM in bytes.
+	VramBytes int64 `protobuf:"varint,3,opt,name=vram_bytes,json=vramBytes,proto3" json:"vram_bytes,omitempty"`
+	// GPU the VRAM is asked of; empty on a single-GPU host.
+	GpuUuid       string `protobuf:"bytes,4,opt,name=gpu_uuid,json=gpuUuid,proto3" json:"gpu_uuid,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeferredDemand) Reset() {
+	*x = DeferredDemand{}
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeferredDemand) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeferredDemand) ProtoMessage() {}
+
+func (x *DeferredDemand) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeferredDemand.ProtoReflect.Descriptor instead.
+func (*DeferredDemand) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *DeferredDemand) GetRamBytes() int64 {
+	if x != nil {
+		return x.RamBytes
+	}
+	return 0
+}
+
+func (x *DeferredDemand) GetCpuMilli() int64 {
+	if x != nil {
+		return x.CpuMilli
+	}
+	return 0
+}
+
+func (x *DeferredDemand) GetVramBytes() int64 {
+	if x != nil {
+		return x.VramBytes
+	}
+	return 0
+}
+
+func (x *DeferredDemand) GetGpuUuid() string {
+	if x != nil {
+		return x.GpuUuid
+	}
+	return ""
+}
+
+// DeferredJob is one waiting or running job in the host queue.
+type DeferredJob struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Job identifier.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Owner of the work, e.g. "model-forge".
+	Owner string `protobuf:"bytes,2,opt,name=owner,proto3" json:"owner,omitempty"`
+	// Series naming repeated runs of the same work; empty when unnamed.
+	Series string `protobuf:"bytes,3,opt,name=series,proto3" json:"series,omitempty"`
+	// Job kind, e.g. "command".
+	Kind string `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
+	// Priority tier: "interactive" | "service" | "batch".
+	Tier string `protobuf:"bytes,5,opt,name=tier,proto3" json:"tier,omitempty"`
+	// Queue state: "queued" | "deferred" | "running".
+	State string `protobuf:"bytes,6,opt,name=state,proto3" json:"state,omitempty"`
+	// What holds the job back: "notDue" | "downtime" | "busyAhead" | "noRoom" |
+	// "error". Empty when the start rule has not been asked yet.
+	Hold string `protobuf:"bytes,7,opt,name=hold,proto3" json:"hold,omitempty"`
+	// The start rule's last answer in words; empty when not asked yet.
+	Reason string `protobuf:"bytes,8,opt,name=reason,proto3" json:"reason,omitempty"`
+	// Earliest start (RFC3339).
+	Due string `protobuf:"bytes,9,opt,name=due,proto3" json:"due,omitempty"`
+	// Deadline (RFC3339); empty when the job has none.
+	Deadline string `protobuf:"bytes,10,opt,name=deadline,proto3" json:"deadline,omitempty"`
+	// Attempts made so far.
+	Attempts int32 `protobuf:"varint,11,opt,name=attempts,proto3" json:"attempts,omitempty"`
+	// Attempts allowed.
+	MaxAttempts int32 `protobuf:"varint,12,opt,name=max_attempts,json=maxAttempts,proto3" json:"max_attempts,omitempty"`
+	// What the job needs while it runs.
+	Demand *DeferredDemand `protobuf:"bytes,13,opt,name=demand,proto3" json:"demand,omitempty"`
+	// Whether the command takes its own claims (the queue only asks whether it may start).
+	SelfAdmits bool `protobuf:"varint,14,opt,name=self_admits,json=selfAdmits,proto3" json:"self_admits,omitempty"`
+	// Expected run time in seconds.
+	RunSeconds float64 `protobuf:"fixed64,15,opt,name=run_seconds,json=runSeconds,proto3" json:"run_seconds,omitempty"`
+	// Whether run_seconds is measured from completed runs of the series rather than submitted.
+	Measured bool `protobuf:"varint,16,opt,name=measured,proto3" json:"measured,omitempty"`
+	// Command argv, program first; empty for non-command jobs.
+	Command []string `protobuf:"bytes,17,rep,name=command,proto3" json:"command,omitempty"`
+	// Start time of the current run (RFC3339); empty when not running.
+	StartedAt     string `protobuf:"bytes,18,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeferredJob) Reset() {
+	*x = DeferredJob{}
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeferredJob) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeferredJob) ProtoMessage() {}
+
+func (x *DeferredJob) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeferredJob.ProtoReflect.Descriptor instead.
+func (*DeferredJob) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *DeferredJob) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *DeferredJob) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
+}
+
+func (x *DeferredJob) GetSeries() string {
+	if x != nil {
+		return x.Series
+	}
+	return ""
+}
+
+func (x *DeferredJob) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *DeferredJob) GetTier() string {
+	if x != nil {
+		return x.Tier
+	}
+	return ""
+}
+
+func (x *DeferredJob) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *DeferredJob) GetHold() string {
+	if x != nil {
+		return x.Hold
+	}
+	return ""
+}
+
+func (x *DeferredJob) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *DeferredJob) GetDue() string {
+	if x != nil {
+		return x.Due
+	}
+	return ""
+}
+
+func (x *DeferredJob) GetDeadline() string {
+	if x != nil {
+		return x.Deadline
+	}
+	return ""
+}
+
+func (x *DeferredJob) GetAttempts() int32 {
+	if x != nil {
+		return x.Attempts
+	}
+	return 0
+}
+
+func (x *DeferredJob) GetMaxAttempts() int32 {
+	if x != nil {
+		return x.MaxAttempts
+	}
+	return 0
+}
+
+func (x *DeferredJob) GetDemand() *DeferredDemand {
+	if x != nil {
+		return x.Demand
+	}
+	return nil
+}
+
+func (x *DeferredJob) GetSelfAdmits() bool {
+	if x != nil {
+		return x.SelfAdmits
+	}
+	return false
+}
+
+func (x *DeferredJob) GetRunSeconds() float64 {
+	if x != nil {
+		return x.RunSeconds
+	}
+	return 0
+}
+
+func (x *DeferredJob) GetMeasured() bool {
+	if x != nil {
+		return x.Measured
+	}
+	return false
+}
+
+func (x *DeferredJob) GetCommand() []string {
+	if x != nil {
+		return x.Command
+	}
+	return nil
+}
+
+func (x *DeferredJob) GetStartedAt() string {
+	if x != nil {
+		return x.StartedAt
+	}
+	return ""
+}
+
+// FinishedJob is a job that will not run again.
+type FinishedJob struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Job identifier.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Owner of the work.
+	Owner string `protobuf:"bytes,2,opt,name=owner,proto3" json:"owner,omitempty"`
+	// Series naming repeated runs of the same work; empty when unnamed.
+	Series string `protobuf:"bytes,3,opt,name=series,proto3" json:"series,omitempty"`
+	// Final state: "completed" | "failed" | "canceled".
+	State string `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
+	// Last reason recorded for the job (why it failed or was canceled).
+	Reason string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	// Finish time (RFC3339); empty when unknown.
+	CompletedAt string `protobuf:"bytes,6,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`
+	// Attempts made.
+	Attempts int32 `protobuf:"varint,7,opt,name=attempts,proto3" json:"attempts,omitempty"`
+	// Whether the job ran at all; estimated/actual are meaningful only when true.
+	Ran bool `protobuf:"varint,8,opt,name=ran,proto3" json:"ran,omitempty"`
+	// Estimated run time of its last run, in seconds.
+	EstimatedSeconds float64 `protobuf:"fixed64,9,opt,name=estimated_seconds,json=estimatedSeconds,proto3" json:"estimated_seconds,omitempty"`
+	// Actual run time of its last run, in seconds.
+	ActualSeconds float64 `protobuf:"fixed64,10,opt,name=actual_seconds,json=actualSeconds,proto3" json:"actual_seconds,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinishedJob) Reset() {
+	*x = FinishedJob{}
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishedJob) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishedJob) ProtoMessage() {}
+
+func (x *FinishedJob) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishedJob.ProtoReflect.Descriptor instead.
+func (*FinishedJob) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *FinishedJob) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *FinishedJob) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
+}
+
+func (x *FinishedJob) GetSeries() string {
+	if x != nil {
+		return x.Series
+	}
+	return ""
+}
+
+func (x *FinishedJob) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *FinishedJob) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *FinishedJob) GetCompletedAt() string {
+	if x != nil {
+		return x.CompletedAt
+	}
+	return ""
+}
+
+func (x *FinishedJob) GetAttempts() int32 {
+	if x != nil {
+		return x.Attempts
+	}
+	return 0
+}
+
+func (x *FinishedJob) GetRan() bool {
+	if x != nil {
+		return x.Ran
+	}
+	return false
+}
+
+func (x *FinishedJob) GetEstimatedSeconds() float64 {
+	if x != nil {
+		return x.EstimatedSeconds
+	}
+	return 0
+}
+
+func (x *FinishedJob) GetActualSeconds() float64 {
+	if x != nil {
+		return x.ActualSeconds
+	}
+	return 0
+}
+
 // GetCapacityOverviewRequest is empty - no parameters needed.
 type GetCapacityOverviewRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -541,7 +1590,7 @@ type GetCapacityOverviewRequest struct {
 
 func (x *GetCapacityOverviewRequest) Reset() {
 	*x = GetCapacityOverviewRequest{}
-	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[4]
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -553,7 +1602,7 @@ func (x *GetCapacityOverviewRequest) String() string {
 func (*GetCapacityOverviewRequest) ProtoMessage() {}
 
 func (x *GetCapacityOverviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[4]
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -566,7 +1615,7 @@ func (x *GetCapacityOverviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCapacityOverviewRequest.ProtoReflect.Descriptor instead.
 func (*GetCapacityOverviewRequest) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{4}
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{13}
 }
 
 // GetCapacityOverviewResponse is the dashboard payload: live per-GPU
@@ -591,7 +1640,7 @@ type GetCapacityOverviewResponse struct {
 
 func (x *GetCapacityOverviewResponse) Reset() {
 	*x = GetCapacityOverviewResponse{}
-	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[5]
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -603,7 +1652,7 @@ func (x *GetCapacityOverviewResponse) String() string {
 func (*GetCapacityOverviewResponse) ProtoMessage() {}
 
 func (x *GetCapacityOverviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[5]
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -616,7 +1665,7 @@ func (x *GetCapacityOverviewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCapacityOverviewResponse.ProtoReflect.Descriptor instead.
 func (*GetCapacityOverviewResponse) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{5}
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetCapacityOverviewResponse) GetSuccess() bool {
@@ -674,7 +1723,7 @@ type ListCapacityClaimsRequest struct {
 
 func (x *ListCapacityClaimsRequest) Reset() {
 	*x = ListCapacityClaimsRequest{}
-	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[6]
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -686,7 +1735,7 @@ func (x *ListCapacityClaimsRequest) String() string {
 func (*ListCapacityClaimsRequest) ProtoMessage() {}
 
 func (x *ListCapacityClaimsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[6]
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -699,7 +1748,7 @@ func (x *ListCapacityClaimsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCapacityClaimsRequest.ProtoReflect.Descriptor instead.
 func (*ListCapacityClaimsRequest) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{6}
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListCapacityClaimsRequest) GetOwnerId() string {
@@ -728,7 +1777,7 @@ type ListCapacityClaimsResponse struct {
 
 func (x *ListCapacityClaimsResponse) Reset() {
 	*x = ListCapacityClaimsResponse{}
-	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[7]
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -740,7 +1789,7 @@ func (x *ListCapacityClaimsResponse) String() string {
 func (*ListCapacityClaimsResponse) ProtoMessage() {}
 
 func (x *ListCapacityClaimsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[7]
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -753,7 +1802,7 @@ func (x *ListCapacityClaimsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCapacityClaimsResponse.ProtoReflect.Descriptor instead.
 func (*ListCapacityClaimsResponse) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{7}
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListCapacityClaimsResponse) GetSuccess() bool {
@@ -786,7 +1835,7 @@ type ReconcileCapacityRequest struct {
 
 func (x *ReconcileCapacityRequest) Reset() {
 	*x = ReconcileCapacityRequest{}
-	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[8]
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -798,7 +1847,7 @@ func (x *ReconcileCapacityRequest) String() string {
 func (*ReconcileCapacityRequest) ProtoMessage() {}
 
 func (x *ReconcileCapacityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[8]
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -811,7 +1860,7 @@ func (x *ReconcileCapacityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReconcileCapacityRequest.ProtoReflect.Descriptor instead.
 func (*ReconcileCapacityRequest) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{8}
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{17}
 }
 
 // ReconcileCapacityResponse returns the reconciliation findings (the
@@ -827,7 +1876,7 @@ type ReconcileCapacityResponse struct {
 
 func (x *ReconcileCapacityResponse) Reset() {
 	*x = ReconcileCapacityResponse{}
-	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[9]
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -839,7 +1888,7 @@ func (x *ReconcileCapacityResponse) String() string {
 func (*ReconcileCapacityResponse) ProtoMessage() {}
 
 func (x *ReconcileCapacityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[9]
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -852,7 +1901,7 @@ func (x *ReconcileCapacityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReconcileCapacityResponse.ProtoReflect.Descriptor instead.
 func (*ReconcileCapacityResponse) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{9}
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ReconcileCapacityResponse) GetSuccess() bool {
@@ -876,6 +1925,312 @@ func (x *ReconcileCapacityResponse) GetError() string {
 	return ""
 }
 
+// GetCapacityUsageRequest selects the usage record to read.
+type GetCapacityUsageRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Pool kind prefix: "" (all) | "vram" | "ram" | "cpu". Anything else is
+	// rejected as invalid.
+	Pool string `protobuf:"bytes,1,opt,name=pool,proto3" json:"pool,omitempty"`
+	// Days of history to read, 0-366; zero reads everything retained.
+	Days          int32 `protobuf:"varint,2,opt,name=days,proto3" json:"days,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCapacityUsageRequest) Reset() {
+	*x = GetCapacityUsageRequest{}
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCapacityUsageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCapacityUsageRequest) ProtoMessage() {}
+
+func (x *GetCapacityUsageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCapacityUsageRequest.ProtoReflect.Descriptor instead.
+func (*GetCapacityUsageRequest) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *GetCapacityUsageRequest) GetPool() string {
+	if x != nil {
+		return x.Pool
+	}
+	return ""
+}
+
+func (x *GetCapacityUsageRequest) GetDays() int32 {
+	if x != nil {
+		return x.Days
+	}
+	return 0
+}
+
+// GetCapacityUsageResponse is the host's account of how full it has been,
+// what that means for the hours ahead, and how requests were answered.
+type GetCapacityUsageResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whether the operation succeeded.
+	Success bool `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
+	// When the reading was taken (RFC3339).
+	ObservedAt string `protobuf:"bytes,2,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	// Start of the history read (RFC3339).
+	Since string `protobuf:"bytes,3,opt,name=since,proto3" json:"since,omitempty"`
+	// Configured quiet hours deferred work waits for where there is no
+	// history, e.g. "01:00-06:00".
+	QuietHours string `protobuf:"bytes,4,opt,name=quiet_hours,json=quietHours,proto3" json:"quiet_hours,omitempty"`
+	// Pools ordered by name.
+	Pools []*PoolUsage `protobuf:"bytes,5,rep,name=pools,proto3" json:"pools,omitempty"`
+	// Admission answers by owner family, most requests first.
+	Admissions []*AdmissionUsage `protobuf:"bytes,6,rep,name=admissions,proto3" json:"admissions,omitempty"`
+	// Error message (if failed).
+	Error string `protobuf:"bytes,7,opt,name=error,proto3" json:"error,omitempty"`
+	// The host's time zone abbreviation at observed_at, e.g. "EST". The week
+	// grid, the forecast hours and the quiet hours are host local time.
+	Zone string `protobuf:"bytes,8,opt,name=zone,proto3" json:"zone,omitempty"`
+	// The host's offset from UTC at observed_at, in seconds (east positive).
+	// A reader in another zone uses it to mark the host's current hour.
+	UtcOffsetSeconds int32 `protobuf:"varint,9,opt,name=utc_offset_seconds,json=utcOffsetSeconds,proto3" json:"utc_offset_seconds,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *GetCapacityUsageResponse) Reset() {
+	*x = GetCapacityUsageResponse{}
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCapacityUsageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCapacityUsageResponse) ProtoMessage() {}
+
+func (x *GetCapacityUsageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCapacityUsageResponse.ProtoReflect.Descriptor instead.
+func (*GetCapacityUsageResponse) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *GetCapacityUsageResponse) GetSuccess() bool {
+	if x != nil {
+		return x.Success
+	}
+	return false
+}
+
+func (x *GetCapacityUsageResponse) GetObservedAt() string {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return ""
+}
+
+func (x *GetCapacityUsageResponse) GetSince() string {
+	if x != nil {
+		return x.Since
+	}
+	return ""
+}
+
+func (x *GetCapacityUsageResponse) GetQuietHours() string {
+	if x != nil {
+		return x.QuietHours
+	}
+	return ""
+}
+
+func (x *GetCapacityUsageResponse) GetPools() []*PoolUsage {
+	if x != nil {
+		return x.Pools
+	}
+	return nil
+}
+
+func (x *GetCapacityUsageResponse) GetAdmissions() []*AdmissionUsage {
+	if x != nil {
+		return x.Admissions
+	}
+	return nil
+}
+
+func (x *GetCapacityUsageResponse) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+func (x *GetCapacityUsageResponse) GetZone() string {
+	if x != nil {
+		return x.Zone
+	}
+	return ""
+}
+
+func (x *GetCapacityUsageResponse) GetUtcOffsetSeconds() int32 {
+	if x != nil {
+		return x.UtcOffsetSeconds
+	}
+	return 0
+}
+
+// GetCapacityQueueRequest is empty - no parameters needed.
+type GetCapacityQueueRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCapacityQueueRequest) Reset() {
+	*x = GetCapacityQueueRequest{}
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCapacityQueueRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCapacityQueueRequest) ProtoMessage() {}
+
+func (x *GetCapacityQueueRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCapacityQueueRequest.ProtoReflect.Descriptor instead.
+func (*GetCapacityQueueRequest) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{21}
+}
+
+// GetCapacityQueueResponse is the host queue for deferred work.
+type GetCapacityQueueResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whether the operation succeeded.
+	Success bool `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
+	// When the queue was read (RFC3339).
+	ObservedAt string `protobuf:"bytes,2,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	// Jobs waiting to start, in queue order.
+	Waiting []*DeferredJob `protobuf:"bytes,3,rep,name=waiting,proto3" json:"waiting,omitempty"`
+	// Jobs running now.
+	Running []*DeferredJob `protobuf:"bytes,4,rep,name=running,proto3" json:"running,omitempty"`
+	// Recently finished jobs, newest first (bounded by the engine).
+	Finished []*FinishedJob `protobuf:"bytes,5,rep,name=finished,proto3" json:"finished,omitempty"`
+	// Error message (if failed).
+	Error         string `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCapacityQueueResponse) Reset() {
+	*x = GetCapacityQueueResponse{}
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCapacityQueueResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCapacityQueueResponse) ProtoMessage() {}
+
+func (x *GetCapacityQueueResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCapacityQueueResponse.ProtoReflect.Descriptor instead.
+func (*GetCapacityQueueResponse) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *GetCapacityQueueResponse) GetSuccess() bool {
+	if x != nil {
+		return x.Success
+	}
+	return false
+}
+
+func (x *GetCapacityQueueResponse) GetObservedAt() string {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return ""
+}
+
+func (x *GetCapacityQueueResponse) GetWaiting() []*DeferredJob {
+	if x != nil {
+		return x.Waiting
+	}
+	return nil
+}
+
+func (x *GetCapacityQueueResponse) GetRunning() []*DeferredJob {
+	if x != nil {
+		return x.Running
+	}
+	return nil
+}
+
+func (x *GetCapacityQueueResponse) GetFinished() []*FinishedJob {
+	if x != nil {
+		return x.Finished
+	}
+	return nil
+}
+
+func (x *GetCapacityQueueResponse) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
 // GetCapacityPolicyRequest is empty - no parameters needed.
 type GetCapacityPolicyRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -885,7 +2240,7 @@ type GetCapacityPolicyRequest struct {
 
 func (x *GetCapacityPolicyRequest) Reset() {
 	*x = GetCapacityPolicyRequest{}
-	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[10]
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -897,7 +2252,7 @@ func (x *GetCapacityPolicyRequest) String() string {
 func (*GetCapacityPolicyRequest) ProtoMessage() {}
 
 func (x *GetCapacityPolicyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[10]
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -910,7 +2265,7 @@ func (x *GetCapacityPolicyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCapacityPolicyRequest.ProtoReflect.Descriptor instead.
 func (*GetCapacityPolicyRequest) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{10}
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{23}
 }
 
 // GetCapacityPolicyResponse returns all tunable policy levers.
@@ -925,7 +2280,7 @@ type GetCapacityPolicyResponse struct {
 
 func (x *GetCapacityPolicyResponse) Reset() {
 	*x = GetCapacityPolicyResponse{}
-	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[11]
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -937,7 +2292,7 @@ func (x *GetCapacityPolicyResponse) String() string {
 func (*GetCapacityPolicyResponse) ProtoMessage() {}
 
 func (x *GetCapacityPolicyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[11]
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -950,7 +2305,7 @@ func (x *GetCapacityPolicyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCapacityPolicyResponse.ProtoReflect.Descriptor instead.
 func (*GetCapacityPolicyResponse) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{11}
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GetCapacityPolicyResponse) GetSuccess() bool {
@@ -987,7 +2342,7 @@ type SetCapacityPolicyRequest struct {
 
 func (x *SetCapacityPolicyRequest) Reset() {
 	*x = SetCapacityPolicyRequest{}
-	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[12]
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -999,7 +2354,7 @@ func (x *SetCapacityPolicyRequest) String() string {
 func (*SetCapacityPolicyRequest) ProtoMessage() {}
 
 func (x *SetCapacityPolicyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[12]
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1012,7 +2367,7 @@ func (x *SetCapacityPolicyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCapacityPolicyRequest.ProtoReflect.Descriptor instead.
 func (*SetCapacityPolicyRequest) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{12}
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *SetCapacityPolicyRequest) GetKey() string {
@@ -1041,7 +2396,7 @@ type SetCapacityPolicyResponse struct {
 
 func (x *SetCapacityPolicyResponse) Reset() {
 	*x = SetCapacityPolicyResponse{}
-	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[13]
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1053,7 +2408,7 @@ func (x *SetCapacityPolicyResponse) String() string {
 func (*SetCapacityPolicyResponse) ProtoMessage() {}
 
 func (x *SetCapacityPolicyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[13]
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1066,7 +2421,7 @@ func (x *SetCapacityPolicyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCapacityPolicyResponse.ProtoReflect.Descriptor instead.
 func (*SetCapacityPolicyResponse) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{13}
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *SetCapacityPolicyResponse) GetSuccess() bool {
@@ -1090,11 +2445,609 @@ func (x *SetCapacityPolicyResponse) GetError() string {
 	return ""
 }
 
+// CapacityFootprint is one measured configuration of a resource: the highest
+// memory use seen for one rung, the evidence sizing reads.
+type CapacityFootprint struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Resource or operation family the evidence belongs to.
+	Resource string `protobuf:"bytes,1,opt,name=resource,proto3" json:"resource,omitempty"`
+	// Declared rung the evidence sizes; "operation" for an operation family's
+	// RAM, "dynamic" for an owner-set amount that matches no declared rung.
+	Rung string `protobuf:"bytes,2,opt,name=rung,proto3" json:"rung,omitempty"`
+	// Values of the resource's footprint-scaling tunables; empty when none.
+	TunablesKey string `protobuf:"bytes,3,opt,name=tunables_key,json=tunablesKey,proto3" json:"tunables_key,omitempty"`
+	// GPU the evidence was measured on.
+	GpuIndex int32 `protobuf:"varint,4,opt,name=gpu_index,json=gpuIndex,proto3" json:"gpu_index,omitempty"`
+	// Highest use measured, in bytes.
+	PeakBytes int64 `protobuf:"varint,5,opt,name=peak_bytes,json=peakBytes,proto3" json:"peak_bytes,omitempty"`
+	// Number of measurements folded into the peak.
+	Samples int64 `protobuf:"varint,6,opt,name=samples,proto3" json:"samples,omitempty"`
+	// First and most recent measurement (RFC3339).
+	FirstSeenAt string `protobuf:"bytes,7,opt,name=first_seen_at,json=firstSeenAt,proto3" json:"first_seen_at,omitempty"`
+	LastSeenAt  string `protobuf:"bytes,8,opt,name=last_seen_at,json=lastSeenAt,proto3" json:"last_seen_at,omitempty"`
+	// What recorded the evidence.
+	Source string `protobuf:"bytes,9,opt,name=source,proto3" json:"source,omitempty"`
+	// Whether the peak is exactly the rung's declared amount: a seed an earlier
+	// version wrote, which sizing does not count as a measurement.
+	SeedEqual bool `protobuf:"varint,10,opt,name=seed_equal,json=seedEqual,proto3" json:"seed_equal,omitempty"`
+	// Whether the measurement may not cover the whole lease (an operation's
+	// process tree): it never settles and can only raise the declared amount.
+	Partial       bool `protobuf:"varint,11,opt,name=partial,proto3" json:"partial,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CapacityFootprint) Reset() {
+	*x = CapacityFootprint{}
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CapacityFootprint) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CapacityFootprint) ProtoMessage() {}
+
+func (x *CapacityFootprint) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CapacityFootprint.ProtoReflect.Descriptor instead.
+func (*CapacityFootprint) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *CapacityFootprint) GetResource() string {
+	if x != nil {
+		return x.Resource
+	}
+	return ""
+}
+
+func (x *CapacityFootprint) GetRung() string {
+	if x != nil {
+		return x.Rung
+	}
+	return ""
+}
+
+func (x *CapacityFootprint) GetTunablesKey() string {
+	if x != nil {
+		return x.TunablesKey
+	}
+	return ""
+}
+
+func (x *CapacityFootprint) GetGpuIndex() int32 {
+	if x != nil {
+		return x.GpuIndex
+	}
+	return 0
+}
+
+func (x *CapacityFootprint) GetPeakBytes() int64 {
+	if x != nil {
+		return x.PeakBytes
+	}
+	return 0
+}
+
+func (x *CapacityFootprint) GetSamples() int64 {
+	if x != nil {
+		return x.Samples
+	}
+	return 0
+}
+
+func (x *CapacityFootprint) GetFirstSeenAt() string {
+	if x != nil {
+		return x.FirstSeenAt
+	}
+	return ""
+}
+
+func (x *CapacityFootprint) GetLastSeenAt() string {
+	if x != nil {
+		return x.LastSeenAt
+	}
+	return ""
+}
+
+func (x *CapacityFootprint) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *CapacityFootprint) GetSeedEqual() bool {
+	if x != nil {
+		return x.SeedEqual
+	}
+	return false
+}
+
+func (x *CapacityFootprint) GetPartial() bool {
+	if x != nil {
+		return x.Partial
+	}
+	return false
+}
+
+// GetCapacityFootprintsRequest optionally narrows the evidence to one resource.
+type GetCapacityFootprintsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Resource to list; empty lists every resource.
+	Resource      string `protobuf:"bytes,1,opt,name=resource,proto3" json:"resource,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCapacityFootprintsRequest) Reset() {
+	*x = GetCapacityFootprintsRequest{}
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCapacityFootprintsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCapacityFootprintsRequest) ProtoMessage() {}
+
+func (x *GetCapacityFootprintsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCapacityFootprintsRequest.ProtoReflect.Descriptor instead.
+func (*GetCapacityFootprintsRequest) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *GetCapacityFootprintsRequest) GetResource() string {
+	if x != nil {
+		return x.Resource
+	}
+	return ""
+}
+
+// GetCapacityFootprintsResponse is the recorded sizing evidence.
+type GetCapacityFootprintsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whether the operation succeeded.
+	Success bool `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
+	// Evidence rows in the store's order.
+	Footprints []*CapacityFootprint `protobuf:"bytes,2,rep,name=footprints,proto3" json:"footprints,omitempty"`
+	// Error message (if failed).
+	Error         string `protobuf:"bytes,3,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCapacityFootprintsResponse) Reset() {
+	*x = GetCapacityFootprintsResponse{}
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCapacityFootprintsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCapacityFootprintsResponse) ProtoMessage() {}
+
+func (x *GetCapacityFootprintsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCapacityFootprintsResponse.ProtoReflect.Descriptor instead.
+func (*GetCapacityFootprintsResponse) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *GetCapacityFootprintsResponse) GetSuccess() bool {
+	if x != nil {
+		return x.Success
+	}
+	return false
+}
+
+func (x *GetCapacityFootprintsResponse) GetFootprints() []*CapacityFootprint {
+	if x != nil {
+		return x.Footprints
+	}
+	return nil
+}
+
+func (x *GetCapacityFootprintsResponse) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+// CapacityConsumer is one unit of the host's process tree: a service, a
+// resource component, an agent session, or a unit that is not Vrooli's. Every
+// figure that could not be read is -1, never 0.
+type CapacityConsumer struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The unit's path in the host's process tree.
+	Scope string `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
+	// What kind of unit it is (service, resource, agent session, other).
+	Kind string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	// The unit's stable name across restarts.
+	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// What the unit's name carries beyond its stable name (a session or start
+	// identifier); empty when it carries nothing.
+	Instance string `protobuf:"bytes,4,opt,name=instance,proto3" json:"instance,omitempty"`
+	// Threads the unit runs; -1 when not read.
+	Tasks int64 `protobuf:"varint,5,opt,name=tasks,proto3" json:"tasks,omitempty"`
+	// Memory the host cannot drop without swapping, in bytes; -1 when not read.
+	MemoryBytes int64 `protobuf:"varint,6,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
+	// File cache, which gives way under pressure, in bytes; -1 when not read.
+	CacheBytes int64 `protobuf:"varint,7,opt,name=cache_bytes,json=cacheBytes,proto3" json:"cache_bytes,omitempty"`
+	// Memory already swapped out, in bytes; -1 when not read.
+	SwapBytes int64 `protobuf:"varint,8,opt,name=swap_bytes,json=swapBytes,proto3" json:"swap_bytes,omitempty"`
+	// CPU use over the measured window, in thousandths of a core; -1 when not
+	// read.
+	CpuMillis int64 `protobuf:"varint,9,opt,name=cpu_millis,json=cpuMillis,proto3" json:"cpu_millis,omitempty"`
+	// Active claims the unit holds.
+	Claims int32 `protobuf:"varint,10,opt,name=claims,proto3" json:"claims,omitempty"`
+	// What those claims reserve by resource kind: bytes, or thousandths of a
+	// core for CPU.
+	Claimed       map[string]int64 `protobuf:"bytes,11,rep,name=claimed,proto3" json:"claimed,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CapacityConsumer) Reset() {
+	*x = CapacityConsumer{}
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CapacityConsumer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CapacityConsumer) ProtoMessage() {}
+
+func (x *CapacityConsumer) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CapacityConsumer.ProtoReflect.Descriptor instead.
+func (*CapacityConsumer) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *CapacityConsumer) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *CapacityConsumer) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *CapacityConsumer) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CapacityConsumer) GetInstance() string {
+	if x != nil {
+		return x.Instance
+	}
+	return ""
+}
+
+func (x *CapacityConsumer) GetTasks() int64 {
+	if x != nil {
+		return x.Tasks
+	}
+	return 0
+}
+
+func (x *CapacityConsumer) GetMemoryBytes() int64 {
+	if x != nil {
+		return x.MemoryBytes
+	}
+	return 0
+}
+
+func (x *CapacityConsumer) GetCacheBytes() int64 {
+	if x != nil {
+		return x.CacheBytes
+	}
+	return 0
+}
+
+func (x *CapacityConsumer) GetSwapBytes() int64 {
+	if x != nil {
+		return x.SwapBytes
+	}
+	return 0
+}
+
+func (x *CapacityConsumer) GetCpuMillis() int64 {
+	if x != nil {
+		return x.CpuMillis
+	}
+	return 0
+}
+
+func (x *CapacityConsumer) GetClaims() int32 {
+	if x != nil {
+		return x.Claims
+	}
+	return 0
+}
+
+func (x *CapacityConsumer) GetClaimed() map[string]int64 {
+	if x != nil {
+		return x.Claimed
+	}
+	return nil
+}
+
+// GetCapacityConsumersRequest asks who is using the machine.
+type GetCapacityConsumersRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Ordering of the units: "memory", "cpu" or "tasks"; empty means memory.
+	Sort string `protobuf:"bytes,1,opt,name=sort,proto3" json:"sort,omitempty"`
+	// Keep the first this many units; 0 keeps all. Totals always cover all.
+	Limit         int32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCapacityConsumersRequest) Reset() {
+	*x = GetCapacityConsumersRequest{}
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCapacityConsumersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCapacityConsumersRequest) ProtoMessage() {}
+
+func (x *GetCapacityConsumersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCapacityConsumersRequest.ProtoReflect.Descriptor instead.
+func (*GetCapacityConsumersRequest) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *GetCapacityConsumersRequest) GetSort() string {
+	if x != nil {
+		return x.Sort
+	}
+	return ""
+}
+
+func (x *GetCapacityConsumersRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+// GetCapacityConsumersResponse is every unit of the host with what it uses and
+// what its claims reserve, as the engine reads it.
+type GetCapacityConsumersResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whether the operation succeeded.
+	Success bool `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
+	// When the units were read (RFC3339).
+	ObservedAt string `protobuf:"bytes,2,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	// Seconds CPU use was measured over.
+	WindowSeconds float64 `protobuf:"fixed64,3,opt,name=window_seconds,json=windowSeconds,proto3" json:"window_seconds,omitempty"`
+	// Ordering applied.
+	Sort string `protobuf:"bytes,4,opt,name=sort,proto3" json:"sort,omitempty"`
+	// Units on the host, shown or not.
+	Units int32 `protobuf:"varint,5,opt,name=units,proto3" json:"units,omitempty"`
+	// Units holding at least one active claim.
+	Claiming int32 `protobuf:"varint,6,opt,name=claiming,proto3" json:"claiming,omitempty"`
+	// The unit using the most CPU, and the unit running the most threads;
+	// absent when none uses any.
+	MostCpu   *CapacityConsumer `protobuf:"bytes,7,opt,name=most_cpu,json=mostCpu,proto3" json:"most_cpu,omitempty"`
+	MostTasks *CapacityConsumer `protobuf:"bytes,8,opt,name=most_tasks,json=mostTasks,proto3" json:"most_tasks,omitempty"`
+	// Totals over every unit, shown or not; unread figures count as zero.
+	TotalMemoryBytes int64 `protobuf:"varint,9,opt,name=total_memory_bytes,json=totalMemoryBytes,proto3" json:"total_memory_bytes,omitempty"`
+	TotalCpuMillis   int64 `protobuf:"varint,10,opt,name=total_cpu_millis,json=totalCpuMillis,proto3" json:"total_cpu_millis,omitempty"`
+	TotalTasks       int64 `protobuf:"varint,11,opt,name=total_tasks,json=totalTasks,proto3" json:"total_tasks,omitempty"`
+	// The units in the requested order, limited by the request.
+	Consumers []*CapacityConsumer `protobuf:"bytes,12,rep,name=consumers,proto3" json:"consumers,omitempty"`
+	// Error message (if failed).
+	Error         string `protobuf:"bytes,13,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCapacityConsumersResponse) Reset() {
+	*x = GetCapacityConsumersResponse{}
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCapacityConsumersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCapacityConsumersResponse) ProtoMessage() {}
+
+func (x *GetCapacityConsumersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_capacity_capacity_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCapacityConsumersResponse.ProtoReflect.Descriptor instead.
+func (*GetCapacityConsumersResponse) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *GetCapacityConsumersResponse) GetSuccess() bool {
+	if x != nil {
+		return x.Success
+	}
+	return false
+}
+
+func (x *GetCapacityConsumersResponse) GetObservedAt() string {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return ""
+}
+
+func (x *GetCapacityConsumersResponse) GetWindowSeconds() float64 {
+	if x != nil {
+		return x.WindowSeconds
+	}
+	return 0
+}
+
+func (x *GetCapacityConsumersResponse) GetSort() string {
+	if x != nil {
+		return x.Sort
+	}
+	return ""
+}
+
+func (x *GetCapacityConsumersResponse) GetUnits() int32 {
+	if x != nil {
+		return x.Units
+	}
+	return 0
+}
+
+func (x *GetCapacityConsumersResponse) GetClaiming() int32 {
+	if x != nil {
+		return x.Claiming
+	}
+	return 0
+}
+
+func (x *GetCapacityConsumersResponse) GetMostCpu() *CapacityConsumer {
+	if x != nil {
+		return x.MostCpu
+	}
+	return nil
+}
+
+func (x *GetCapacityConsumersResponse) GetMostTasks() *CapacityConsumer {
+	if x != nil {
+		return x.MostTasks
+	}
+	return nil
+}
+
+func (x *GetCapacityConsumersResponse) GetTotalMemoryBytes() int64 {
+	if x != nil {
+		return x.TotalMemoryBytes
+	}
+	return 0
+}
+
+func (x *GetCapacityConsumersResponse) GetTotalCpuMillis() int64 {
+	if x != nil {
+		return x.TotalCpuMillis
+	}
+	return 0
+}
+
+func (x *GetCapacityConsumersResponse) GetTotalTasks() int64 {
+	if x != nil {
+		return x.TotalTasks
+	}
+	return 0
+}
+
+func (x *GetCapacityConsumersResponse) GetConsumers() []*CapacityConsumer {
+	if x != nil {
+		return x.Consumers
+	}
+	return nil
+}
+
+func (x *GetCapacityConsumersResponse) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
 var File_system_monitor_v1_capacity_capacity_proto protoreflect.FileDescriptor
 
 const file_system_monitor_v1_capacity_capacity_proto_rawDesc = "" +
 	"\n" +
-	")system-monitor/v1/capacity/capacity.proto\x12!vrooli.system_monitor.v1.capacity\x1a\x1cgoogle/api/annotations.proto\"\xe9\x04\n" +
+	")system-monitor/v1/capacity/capacity.proto\x12!vrooli.system_monitor.v1.capacity\x1a\x1cgoogle/api/annotations.proto\"\xfb\a\n" +
 	"\rCapacityClaim\x12\x19\n" +
 	"\bclaim_id\x18\x01 \x01(\tR\aclaimId\x12\x1d\n" +
 	"\n" +
@@ -1121,9 +3074,23 @@ const file_system_monitor_v1_capacity_capacity_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x11 \x01(\tR\tcreatedAt\x12\x1d\n" +
 	"\n" +
-	"updated_at\x18\x12 \x01(\tR\tupdatedAtB\f\n" +
+	"updated_at\x18\x12 \x01(\tR\tupdatedAt\x12%\n" +
+	"\x0eobserved_bytes\x18\x13 \x01(\x03R\robservedBytes\x12.\n" +
+	"\x13observed_peak_bytes\x18\x14 \x01(\x03R\x11observedPeakBytes\x12&\n" +
+	"\x0fyield_when_idle\x18\x15 \x01(\bR\ryieldWhenIdle\x12,\n" +
+	"\x12idle_reclaim_state\x18\x16 \x01(\tR\x10idleReclaimState\x12\x12\n" +
+	"\x04rung\x18\x17 \x01(\tR\x04rung\x12\x14\n" +
+	"\x05basis\x18\x18 \x01(\tR\x05basis\x12*\n" +
+	"\x0edeclared_bytes\x18\x19 \x01(\x03H\x01R\rdeclaredBytes\x88\x01\x01\x12$\n" +
+	"\vsized_bytes\x18\x1a \x01(\x03H\x02R\n" +
+	"sizedBytes\x88\x01\x01\x12\x1f\n" +
+	"\vsizing_note\x18\x1b \x01(\tR\n" +
+	"sizingNote\x12#\n" +
+	"\rbasis_partial\x18\x1c \x01(\bR\fbasisPartialB\f\n" +
 	"\n" +
-	"_gpu_index\"\xf9\x01\n" +
+	"_gpu_indexB\x11\n" +
+	"\x0f_declared_bytesB\x0e\n" +
+	"\f_sized_bytes\"\xf9\x01\n" +
 	"\vGpuCapacity\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\x05R\x05index\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1f\n" +
@@ -1155,7 +3122,96 @@ const file_system_monitor_v1_capacity_capacity_proto_rawDesc = "" +
 	"_gpu_index\"5\n" +
 	"\vPolicyLever\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value\"\x1c\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value\"Y\n" +
+	"\aPoolNow\x12\x12\n" +
+	"\x04used\x18\x01 \x01(\x03R\x04used\x12\x12\n" +
+	"\x04firm\x18\x02 \x01(\x03R\x04firm\x12\x12\n" +
+	"\x04held\x18\x03 \x01(\x03R\x04held\x12\x12\n" +
+	"\x04free\x18\x04 \x01(\x03R\x04free\"\xad\x01\n" +
+	"\tUsageHour\x12\x12\n" +
+	"\x04hour\x18\x01 \x01(\tR\x04hour\x12\x18\n" +
+	"\asamples\x18\x02 \x01(\x03R\asamples\x12\x1b\n" +
+	"\tused_peak\x18\x03 \x01(\x03R\busedPeak\x12\x1b\n" +
+	"\tused_mean\x18\x04 \x01(\x03R\busedMean\x12\x1b\n" +
+	"\tfirm_peak\x18\x05 \x01(\x03R\bfirmPeak\x12\x1b\n" +
+	"\theld_peak\x18\x06 \x01(\x03R\bheldPeak\">\n" +
+	"\aWeekDay\x12\x18\n" +
+	"\aweekday\x18\x01 \x01(\x05R\aweekday\x12\x19\n" +
+	"\bfirm_pct\x18\x02 \x03(\x05R\afirmPct\"`\n" +
+	"\fForecastHour\x12\x12\n" +
+	"\x04hour\x18\x01 \x01(\tR\x04hour\x12\x14\n" +
+	"\x05known\x18\x02 \x01(\bR\x05known\x12\x12\n" +
+	"\x04firm\x18\x03 \x01(\x03R\x04firm\x12\x12\n" +
+	"\x04room\x18\x04 \x01(\x03R\x04room\"\xf8\x03\n" +
+	"\tPoolUsage\x12\x12\n" +
+	"\x04pool\x18\x01 \x01(\tR\x04pool\x12#\n" +
+	"\rresource_kind\x18\x02 \x01(\tR\fresourceKind\x12 \n" +
+	"\tgpu_index\x18\x03 \x01(\x05H\x00R\bgpuIndex\x88\x01\x01\x12\x14\n" +
+	"\x05total\x18\x04 \x01(\x03R\x05total\x12<\n" +
+	"\x03now\x18\x05 \x01(\v2*.vrooli.system_monitor.v1.capacity.PoolNowR\x03now\x12\x14\n" +
+	"\x05hours\x18\x06 \x01(\x05R\x05hours\x12I\n" +
+	"\tlast_hour\x18\a \x01(\v2,.vrooli.system_monitor.v1.capacity.UsageHourR\blastHour\x12>\n" +
+	"\x04week\x18\b \x03(\v2*.vrooli.system_monitor.v1.capacity.WeekDayR\x04week\x12E\n" +
+	"\x05ahead\x18\t \x03(\v2/.vrooli.system_monitor.v1.capacity.ForecastHourR\x05ahead\x12\"\n" +
+	"\rpeak_used_pct\x18\n" +
+	" \x01(\x05R\vpeakUsedPct\x12\"\n" +
+	"\rmean_used_pct\x18\v \x01(\x05R\vmeanUsedPctB\f\n" +
+	"\n" +
+	"_gpu_index\"\xd2\x02\n" +
+	"\x0eAdmissionUsage\x12\x14\n" +
+	"\x05owner\x18\x01 \x01(\tR\x05owner\x12\x12\n" +
+	"\x04pool\x18\x02 \x01(\tR\x04pool\x12\x12\n" +
+	"\x04tier\x18\x03 \x01(\tR\x04tier\x12\x18\n" +
+	"\agranted\x18\x04 \x01(\x03R\agranted\x12\x16\n" +
+	"\x06queued\x18\x05 \x01(\x03R\x06queued\x12\x16\n" +
+	"\x06denied\x18\x06 \x01(\x03R\x06denied\x12\\\n" +
+	"\tdenied_by\x18\a \x03(\v2?.vrooli.system_monitor.v1.capacity.AdmissionUsage.DeniedByEntryR\bdeniedBy\x12\x1d\n" +
+	"\n" +
+	"amount_sum\x18\b \x01(\x03R\tamountSum\x1a;\n" +
+	"\rDeniedByEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01\"\x84\x01\n" +
+	"\x0eDeferredDemand\x12\x1b\n" +
+	"\tram_bytes\x18\x01 \x01(\x03R\bramBytes\x12\x1b\n" +
+	"\tcpu_milli\x18\x02 \x01(\x03R\bcpuMilli\x12\x1d\n" +
+	"\n" +
+	"vram_bytes\x18\x03 \x01(\x03R\tvramBytes\x12\x19\n" +
+	"\bgpu_uuid\x18\x04 \x01(\tR\agpuUuid\"\x84\x04\n" +
+	"\vDeferredJob\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05owner\x18\x02 \x01(\tR\x05owner\x12\x16\n" +
+	"\x06series\x18\x03 \x01(\tR\x06series\x12\x12\n" +
+	"\x04kind\x18\x04 \x01(\tR\x04kind\x12\x12\n" +
+	"\x04tier\x18\x05 \x01(\tR\x04tier\x12\x14\n" +
+	"\x05state\x18\x06 \x01(\tR\x05state\x12\x12\n" +
+	"\x04hold\x18\a \x01(\tR\x04hold\x12\x16\n" +
+	"\x06reason\x18\b \x01(\tR\x06reason\x12\x10\n" +
+	"\x03due\x18\t \x01(\tR\x03due\x12\x1a\n" +
+	"\bdeadline\x18\n" +
+	" \x01(\tR\bdeadline\x12\x1a\n" +
+	"\battempts\x18\v \x01(\x05R\battempts\x12!\n" +
+	"\fmax_attempts\x18\f \x01(\x05R\vmaxAttempts\x12I\n" +
+	"\x06demand\x18\r \x01(\v21.vrooli.system_monitor.v1.capacity.DeferredDemandR\x06demand\x12\x1f\n" +
+	"\vself_admits\x18\x0e \x01(\bR\n" +
+	"selfAdmits\x12\x1f\n" +
+	"\vrun_seconds\x18\x0f \x01(\x01R\n" +
+	"runSeconds\x12\x1a\n" +
+	"\bmeasured\x18\x10 \x01(\bR\bmeasured\x12\x18\n" +
+	"\acommand\x18\x11 \x03(\tR\acommand\x12\x1d\n" +
+	"\n" +
+	"started_at\x18\x12 \x01(\tR\tstartedAt\"\x9e\x02\n" +
+	"\vFinishedJob\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05owner\x18\x02 \x01(\tR\x05owner\x12\x16\n" +
+	"\x06series\x18\x03 \x01(\tR\x06series\x12\x14\n" +
+	"\x05state\x18\x04 \x01(\tR\x05state\x12\x16\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\x12!\n" +
+	"\fcompleted_at\x18\x06 \x01(\tR\vcompletedAt\x12\x1a\n" +
+	"\battempts\x18\a \x01(\x05R\battempts\x12\x10\n" +
+	"\x03ran\x18\b \x01(\bR\x03ran\x12+\n" +
+	"\x11estimated_seconds\x18\t \x01(\x01R\x10estimatedSeconds\x12%\n" +
+	"\x0eactual_seconds\x18\n" +
+	" \x01(\x01R\ractualSeconds\"\x1c\n" +
 	"\x1aGetCapacityOverviewRequest\"\xa4\x02\n" +
 	"\x1bGetCapacityOverviewResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12B\n" +
@@ -1176,7 +3232,33 @@ const file_system_monitor_v1_capacity_capacity_proto_rawDesc = "" +
 	"\x19ReconcileCapacityResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12N\n" +
 	"\bfindings\x18\x02 \x03(\v22.vrooli.system_monitor.v1.capacity.CapacityFindingR\bfindings\x12\x14\n" +
-	"\x05error\x18\x03 \x01(\tR\x05error\"\x1a\n" +
+	"\x05error\x18\x03 \x01(\tR\x05error\"A\n" +
+	"\x17GetCapacityUsageRequest\x12\x12\n" +
+	"\x04pool\x18\x01 \x01(\tR\x04pool\x12\x12\n" +
+	"\x04days\x18\x02 \x01(\x05R\x04days\"\xfb\x02\n" +
+	"\x18GetCapacityUsageResponse\x12\x18\n" +
+	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x1f\n" +
+	"\vobserved_at\x18\x02 \x01(\tR\n" +
+	"observedAt\x12\x14\n" +
+	"\x05since\x18\x03 \x01(\tR\x05since\x12\x1f\n" +
+	"\vquiet_hours\x18\x04 \x01(\tR\n" +
+	"quietHours\x12B\n" +
+	"\x05pools\x18\x05 \x03(\v2,.vrooli.system_monitor.v1.capacity.PoolUsageR\x05pools\x12Q\n" +
+	"\n" +
+	"admissions\x18\x06 \x03(\v21.vrooli.system_monitor.v1.capacity.AdmissionUsageR\n" +
+	"admissions\x12\x14\n" +
+	"\x05error\x18\a \x01(\tR\x05error\x12\x12\n" +
+	"\x04zone\x18\b \x01(\tR\x04zone\x12,\n" +
+	"\x12utc_offset_seconds\x18\t \x01(\x05R\x10utcOffsetSeconds\"\x19\n" +
+	"\x17GetCapacityQueueRequest\"\xcb\x02\n" +
+	"\x18GetCapacityQueueResponse\x12\x18\n" +
+	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x1f\n" +
+	"\vobserved_at\x18\x02 \x01(\tR\n" +
+	"observedAt\x12H\n" +
+	"\awaiting\x18\x03 \x03(\v2..vrooli.system_monitor.v1.capacity.DeferredJobR\awaiting\x12H\n" +
+	"\arunning\x18\x04 \x03(\v2..vrooli.system_monitor.v1.capacity.DeferredJobR\arunning\x12J\n" +
+	"\bfinished\x18\x05 \x03(\v2..vrooli.system_monitor.v1.capacity.FinishedJobR\bfinished\x12\x14\n" +
+	"\x05error\x18\x06 \x01(\tR\x05error\"\x1a\n" +
 	"\x18GetCapacityPolicyRequest\"\x93\x01\n" +
 	"\x19GetCapacityPolicyResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12F\n" +
@@ -1188,11 +3270,79 @@ const file_system_monitor_v1_capacity_capacity_proto_rawDesc = "" +
 	"\x19SetCapacityPolicyResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12F\n" +
 	"\x06levers\x18\x02 \x03(\v2..vrooli.system_monitor.v1.capacity.PolicyLeverR\x06levers\x12\x14\n" +
-	"\x05error\x18\x03 \x01(\tR\x05error2\x9c\a\n" +
+	"\x05error\x18\x03 \x01(\tR\x05error\"\xd3\x02\n" +
+	"\x11CapacityFootprint\x12\x1a\n" +
+	"\bresource\x18\x01 \x01(\tR\bresource\x12\x12\n" +
+	"\x04rung\x18\x02 \x01(\tR\x04rung\x12!\n" +
+	"\ftunables_key\x18\x03 \x01(\tR\vtunablesKey\x12\x1b\n" +
+	"\tgpu_index\x18\x04 \x01(\x05R\bgpuIndex\x12\x1d\n" +
+	"\n" +
+	"peak_bytes\x18\x05 \x01(\x03R\tpeakBytes\x12\x18\n" +
+	"\asamples\x18\x06 \x01(\x03R\asamples\x12\"\n" +
+	"\rfirst_seen_at\x18\a \x01(\tR\vfirstSeenAt\x12 \n" +
+	"\flast_seen_at\x18\b \x01(\tR\n" +
+	"lastSeenAt\x12\x16\n" +
+	"\x06source\x18\t \x01(\tR\x06source\x12\x1d\n" +
+	"\n" +
+	"seed_equal\x18\n" +
+	" \x01(\bR\tseedEqual\x12\x18\n" +
+	"\apartial\x18\v \x01(\bR\apartial\":\n" +
+	"\x1cGetCapacityFootprintsRequest\x12\x1a\n" +
+	"\bresource\x18\x01 \x01(\tR\bresource\"\xa5\x01\n" +
+	"\x1dGetCapacityFootprintsResponse\x12\x18\n" +
+	"\asuccess\x18\x01 \x01(\bR\asuccess\x12T\n" +
+	"\n" +
+	"footprints\x18\x02 \x03(\v24.vrooli.system_monitor.v1.capacity.CapacityFootprintR\n" +
+	"footprints\x12\x14\n" +
+	"\x05error\x18\x03 \x01(\tR\x05error\"\xb4\x03\n" +
+	"\x10CapacityConsumer\x12\x14\n" +
+	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x1a\n" +
+	"\binstance\x18\x04 \x01(\tR\binstance\x12\x14\n" +
+	"\x05tasks\x18\x05 \x01(\x03R\x05tasks\x12!\n" +
+	"\fmemory_bytes\x18\x06 \x01(\x03R\vmemoryBytes\x12\x1f\n" +
+	"\vcache_bytes\x18\a \x01(\x03R\n" +
+	"cacheBytes\x12\x1d\n" +
+	"\n" +
+	"swap_bytes\x18\b \x01(\x03R\tswapBytes\x12\x1d\n" +
+	"\n" +
+	"cpu_millis\x18\t \x01(\x03R\tcpuMillis\x12\x16\n" +
+	"\x06claims\x18\n" +
+	" \x01(\x05R\x06claims\x12Z\n" +
+	"\aclaimed\x18\v \x03(\v2@.vrooli.system_monitor.v1.capacity.CapacityConsumer.ClaimedEntryR\aclaimed\x1a:\n" +
+	"\fClaimedEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01\"G\n" +
+	"\x1bGetCapacityConsumersRequest\x12\x12\n" +
+	"\x04sort\x18\x01 \x01(\tR\x04sort\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\"\xcc\x04\n" +
+	"\x1cGetCapacityConsumersResponse\x12\x18\n" +
+	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x1f\n" +
+	"\vobserved_at\x18\x02 \x01(\tR\n" +
+	"observedAt\x12%\n" +
+	"\x0ewindow_seconds\x18\x03 \x01(\x01R\rwindowSeconds\x12\x12\n" +
+	"\x04sort\x18\x04 \x01(\tR\x04sort\x12\x14\n" +
+	"\x05units\x18\x05 \x01(\x05R\x05units\x12\x1a\n" +
+	"\bclaiming\x18\x06 \x01(\x05R\bclaiming\x12N\n" +
+	"\bmost_cpu\x18\a \x01(\v23.vrooli.system_monitor.v1.capacity.CapacityConsumerR\amostCpu\x12R\n" +
+	"\n" +
+	"most_tasks\x18\b \x01(\v23.vrooli.system_monitor.v1.capacity.CapacityConsumerR\tmostTasks\x12,\n" +
+	"\x12total_memory_bytes\x18\t \x01(\x03R\x10totalMemoryBytes\x12(\n" +
+	"\x10total_cpu_millis\x18\n" +
+	" \x01(\x03R\x0etotalCpuMillis\x12\x1f\n" +
+	"\vtotal_tasks\x18\v \x01(\x03R\n" +
+	"totalTasks\x12Q\n" +
+	"\tconsumers\x18\f \x03(\v23.vrooli.system_monitor.v1.capacity.CapacityConsumerR\tconsumers\x12\x14\n" +
+	"\x05error\x18\r \x01(\tR\x05error2\xf8\f\n" +
 	"\x0fCapacityService\x12\xb7\x01\n" +
 	"\x13GetCapacityOverview\x12=.vrooli.system_monitor.v1.capacity.GetCapacityOverviewRequest\x1a>.vrooli.system_monitor.v1.capacity.GetCapacityOverviewResponse\"!\x82\xd3\xe4\x93\x02\x1b\x12\x19/api/v1/capacity/overview\x12\xb2\x01\n" +
 	"\x12ListCapacityClaims\x12<.vrooli.system_monitor.v1.capacity.ListCapacityClaimsRequest\x1a=.vrooli.system_monitor.v1.capacity.ListCapacityClaimsResponse\"\x1f\x82\xd3\xe4\x93\x02\x19\x12\x17/api/v1/capacity/claims\x12\xb2\x01\n" +
-	"\x11ReconcileCapacity\x12;.vrooli.system_monitor.v1.capacity.ReconcileCapacityRequest\x1a<.vrooli.system_monitor.v1.capacity.ReconcileCapacityResponse\"\"\x82\xd3\xe4\x93\x02\x1c\x12\x1a/api/v1/capacity/reconcile\x12\xaf\x01\n" +
+	"\x11ReconcileCapacity\x12;.vrooli.system_monitor.v1.capacity.ReconcileCapacityRequest\x1a<.vrooli.system_monitor.v1.capacity.ReconcileCapacityResponse\"\"\x82\xd3\xe4\x93\x02\x1c\x12\x1a/api/v1/capacity/reconcile\x12\xab\x01\n" +
+	"\x10GetCapacityUsage\x12:.vrooli.system_monitor.v1.capacity.GetCapacityUsageRequest\x1a;.vrooli.system_monitor.v1.capacity.GetCapacityUsageResponse\"\x1e\x82\xd3\xe4\x93\x02\x18\x12\x16/api/v1/capacity/usage\x12\xab\x01\n" +
+	"\x10GetCapacityQueue\x12:.vrooli.system_monitor.v1.capacity.GetCapacityQueueRequest\x1a;.vrooli.system_monitor.v1.capacity.GetCapacityQueueResponse\"\x1e\x82\xd3\xe4\x93\x02\x18\x12\x16/api/v1/capacity/queue\x12\xbf\x01\n" +
+	"\x15GetCapacityFootprints\x12?.vrooli.system_monitor.v1.capacity.GetCapacityFootprintsRequest\x1a@.vrooli.system_monitor.v1.capacity.GetCapacityFootprintsResponse\"#\x82\xd3\xe4\x93\x02\x1d\x12\x1b/api/v1/capacity/footprints\x12\xbb\x01\n" +
+	"\x14GetCapacityConsumers\x12>.vrooli.system_monitor.v1.capacity.GetCapacityConsumersRequest\x1a?.vrooli.system_monitor.v1.capacity.GetCapacityConsumersResponse\"\"\x82\xd3\xe4\x93\x02\x1c\x12\x1a/api/v1/capacity/consumers\x12\xaf\x01\n" +
 	"\x11GetCapacityPolicy\x12;.vrooli.system_monitor.v1.capacity.GetCapacityPolicyRequest\x1a<.vrooli.system_monitor.v1.capacity.GetCapacityPolicyResponse\"\x1f\x82\xd3\xe4\x93\x02\x19\x12\x17/api/v1/capacity/policy\x12\xb2\x01\n" +
 	"\x11SetCapacityPolicy\x12;.vrooli.system_monitor.v1.capacity.SetCapacityPolicyRequest\x1a<.vrooli.system_monitor.v1.capacity.SetCapacityPolicyResponse\"\"\x82\xd3\xe4\x93\x02\x1c:\x01*\"\x17/api/v1/capacity/policyBTZRgithub.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/capacity;capacityb\x06proto3"
 
@@ -1208,45 +3358,90 @@ func file_system_monitor_v1_capacity_capacity_proto_rawDescGZIP() []byte {
 	return file_system_monitor_v1_capacity_capacity_proto_rawDescData
 }
 
-var file_system_monitor_v1_capacity_capacity_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_system_monitor_v1_capacity_capacity_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_system_monitor_v1_capacity_capacity_proto_goTypes = []any{
-	(*CapacityClaim)(nil),               // 0: vrooli.system_monitor.v1.capacity.CapacityClaim
-	(*GpuCapacity)(nil),                 // 1: vrooli.system_monitor.v1.capacity.GpuCapacity
-	(*CapacityFinding)(nil),             // 2: vrooli.system_monitor.v1.capacity.CapacityFinding
-	(*PolicyLever)(nil),                 // 3: vrooli.system_monitor.v1.capacity.PolicyLever
-	(*GetCapacityOverviewRequest)(nil),  // 4: vrooli.system_monitor.v1.capacity.GetCapacityOverviewRequest
-	(*GetCapacityOverviewResponse)(nil), // 5: vrooli.system_monitor.v1.capacity.GetCapacityOverviewResponse
-	(*ListCapacityClaimsRequest)(nil),   // 6: vrooli.system_monitor.v1.capacity.ListCapacityClaimsRequest
-	(*ListCapacityClaimsResponse)(nil),  // 7: vrooli.system_monitor.v1.capacity.ListCapacityClaimsResponse
-	(*ReconcileCapacityRequest)(nil),    // 8: vrooli.system_monitor.v1.capacity.ReconcileCapacityRequest
-	(*ReconcileCapacityResponse)(nil),   // 9: vrooli.system_monitor.v1.capacity.ReconcileCapacityResponse
-	(*GetCapacityPolicyRequest)(nil),    // 10: vrooli.system_monitor.v1.capacity.GetCapacityPolicyRequest
-	(*GetCapacityPolicyResponse)(nil),   // 11: vrooli.system_monitor.v1.capacity.GetCapacityPolicyResponse
-	(*SetCapacityPolicyRequest)(nil),    // 12: vrooli.system_monitor.v1.capacity.SetCapacityPolicyRequest
-	(*SetCapacityPolicyResponse)(nil),   // 13: vrooli.system_monitor.v1.capacity.SetCapacityPolicyResponse
+	(*CapacityClaim)(nil),                 // 0: vrooli.system_monitor.v1.capacity.CapacityClaim
+	(*GpuCapacity)(nil),                   // 1: vrooli.system_monitor.v1.capacity.GpuCapacity
+	(*CapacityFinding)(nil),               // 2: vrooli.system_monitor.v1.capacity.CapacityFinding
+	(*PolicyLever)(nil),                   // 3: vrooli.system_monitor.v1.capacity.PolicyLever
+	(*PoolNow)(nil),                       // 4: vrooli.system_monitor.v1.capacity.PoolNow
+	(*UsageHour)(nil),                     // 5: vrooli.system_monitor.v1.capacity.UsageHour
+	(*WeekDay)(nil),                       // 6: vrooli.system_monitor.v1.capacity.WeekDay
+	(*ForecastHour)(nil),                  // 7: vrooli.system_monitor.v1.capacity.ForecastHour
+	(*PoolUsage)(nil),                     // 8: vrooli.system_monitor.v1.capacity.PoolUsage
+	(*AdmissionUsage)(nil),                // 9: vrooli.system_monitor.v1.capacity.AdmissionUsage
+	(*DeferredDemand)(nil),                // 10: vrooli.system_monitor.v1.capacity.DeferredDemand
+	(*DeferredJob)(nil),                   // 11: vrooli.system_monitor.v1.capacity.DeferredJob
+	(*FinishedJob)(nil),                   // 12: vrooli.system_monitor.v1.capacity.FinishedJob
+	(*GetCapacityOverviewRequest)(nil),    // 13: vrooli.system_monitor.v1.capacity.GetCapacityOverviewRequest
+	(*GetCapacityOverviewResponse)(nil),   // 14: vrooli.system_monitor.v1.capacity.GetCapacityOverviewResponse
+	(*ListCapacityClaimsRequest)(nil),     // 15: vrooli.system_monitor.v1.capacity.ListCapacityClaimsRequest
+	(*ListCapacityClaimsResponse)(nil),    // 16: vrooli.system_monitor.v1.capacity.ListCapacityClaimsResponse
+	(*ReconcileCapacityRequest)(nil),      // 17: vrooli.system_monitor.v1.capacity.ReconcileCapacityRequest
+	(*ReconcileCapacityResponse)(nil),     // 18: vrooli.system_monitor.v1.capacity.ReconcileCapacityResponse
+	(*GetCapacityUsageRequest)(nil),       // 19: vrooli.system_monitor.v1.capacity.GetCapacityUsageRequest
+	(*GetCapacityUsageResponse)(nil),      // 20: vrooli.system_monitor.v1.capacity.GetCapacityUsageResponse
+	(*GetCapacityQueueRequest)(nil),       // 21: vrooli.system_monitor.v1.capacity.GetCapacityQueueRequest
+	(*GetCapacityQueueResponse)(nil),      // 22: vrooli.system_monitor.v1.capacity.GetCapacityQueueResponse
+	(*GetCapacityPolicyRequest)(nil),      // 23: vrooli.system_monitor.v1.capacity.GetCapacityPolicyRequest
+	(*GetCapacityPolicyResponse)(nil),     // 24: vrooli.system_monitor.v1.capacity.GetCapacityPolicyResponse
+	(*SetCapacityPolicyRequest)(nil),      // 25: vrooli.system_monitor.v1.capacity.SetCapacityPolicyRequest
+	(*SetCapacityPolicyResponse)(nil),     // 26: vrooli.system_monitor.v1.capacity.SetCapacityPolicyResponse
+	(*CapacityFootprint)(nil),             // 27: vrooli.system_monitor.v1.capacity.CapacityFootprint
+	(*GetCapacityFootprintsRequest)(nil),  // 28: vrooli.system_monitor.v1.capacity.GetCapacityFootprintsRequest
+	(*GetCapacityFootprintsResponse)(nil), // 29: vrooli.system_monitor.v1.capacity.GetCapacityFootprintsResponse
+	(*CapacityConsumer)(nil),              // 30: vrooli.system_monitor.v1.capacity.CapacityConsumer
+	(*GetCapacityConsumersRequest)(nil),   // 31: vrooli.system_monitor.v1.capacity.GetCapacityConsumersRequest
+	(*GetCapacityConsumersResponse)(nil),  // 32: vrooli.system_monitor.v1.capacity.GetCapacityConsumersResponse
+	nil,                                   // 33: vrooli.system_monitor.v1.capacity.AdmissionUsage.DeniedByEntry
+	nil,                                   // 34: vrooli.system_monitor.v1.capacity.CapacityConsumer.ClaimedEntry
 }
 var file_system_monitor_v1_capacity_capacity_proto_depIdxs = []int32{
-	1,  // 0: vrooli.system_monitor.v1.capacity.GetCapacityOverviewResponse.gpus:type_name -> vrooli.system_monitor.v1.capacity.GpuCapacity
-	0,  // 1: vrooli.system_monitor.v1.capacity.GetCapacityOverviewResponse.claims:type_name -> vrooli.system_monitor.v1.capacity.CapacityClaim
-	0,  // 2: vrooli.system_monitor.v1.capacity.ListCapacityClaimsResponse.claims:type_name -> vrooli.system_monitor.v1.capacity.CapacityClaim
-	2,  // 3: vrooli.system_monitor.v1.capacity.ReconcileCapacityResponse.findings:type_name -> vrooli.system_monitor.v1.capacity.CapacityFinding
-	3,  // 4: vrooli.system_monitor.v1.capacity.GetCapacityPolicyResponse.levers:type_name -> vrooli.system_monitor.v1.capacity.PolicyLever
-	3,  // 5: vrooli.system_monitor.v1.capacity.SetCapacityPolicyResponse.levers:type_name -> vrooli.system_monitor.v1.capacity.PolicyLever
-	4,  // 6: vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityOverview:input_type -> vrooli.system_monitor.v1.capacity.GetCapacityOverviewRequest
-	6,  // 7: vrooli.system_monitor.v1.capacity.CapacityService.ListCapacityClaims:input_type -> vrooli.system_monitor.v1.capacity.ListCapacityClaimsRequest
-	8,  // 8: vrooli.system_monitor.v1.capacity.CapacityService.ReconcileCapacity:input_type -> vrooli.system_monitor.v1.capacity.ReconcileCapacityRequest
-	10, // 9: vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityPolicy:input_type -> vrooli.system_monitor.v1.capacity.GetCapacityPolicyRequest
-	12, // 10: vrooli.system_monitor.v1.capacity.CapacityService.SetCapacityPolicy:input_type -> vrooli.system_monitor.v1.capacity.SetCapacityPolicyRequest
-	5,  // 11: vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityOverview:output_type -> vrooli.system_monitor.v1.capacity.GetCapacityOverviewResponse
-	7,  // 12: vrooli.system_monitor.v1.capacity.CapacityService.ListCapacityClaims:output_type -> vrooli.system_monitor.v1.capacity.ListCapacityClaimsResponse
-	9,  // 13: vrooli.system_monitor.v1.capacity.CapacityService.ReconcileCapacity:output_type -> vrooli.system_monitor.v1.capacity.ReconcileCapacityResponse
-	11, // 14: vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityPolicy:output_type -> vrooli.system_monitor.v1.capacity.GetCapacityPolicyResponse
-	13, // 15: vrooli.system_monitor.v1.capacity.CapacityService.SetCapacityPolicy:output_type -> vrooli.system_monitor.v1.capacity.SetCapacityPolicyResponse
-	11, // [11:16] is the sub-list for method output_type
-	6,  // [6:11] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	4,  // 0: vrooli.system_monitor.v1.capacity.PoolUsage.now:type_name -> vrooli.system_monitor.v1.capacity.PoolNow
+	5,  // 1: vrooli.system_monitor.v1.capacity.PoolUsage.last_hour:type_name -> vrooli.system_monitor.v1.capacity.UsageHour
+	6,  // 2: vrooli.system_monitor.v1.capacity.PoolUsage.week:type_name -> vrooli.system_monitor.v1.capacity.WeekDay
+	7,  // 3: vrooli.system_monitor.v1.capacity.PoolUsage.ahead:type_name -> vrooli.system_monitor.v1.capacity.ForecastHour
+	33, // 4: vrooli.system_monitor.v1.capacity.AdmissionUsage.denied_by:type_name -> vrooli.system_monitor.v1.capacity.AdmissionUsage.DeniedByEntry
+	10, // 5: vrooli.system_monitor.v1.capacity.DeferredJob.demand:type_name -> vrooli.system_monitor.v1.capacity.DeferredDemand
+	1,  // 6: vrooli.system_monitor.v1.capacity.GetCapacityOverviewResponse.gpus:type_name -> vrooli.system_monitor.v1.capacity.GpuCapacity
+	0,  // 7: vrooli.system_monitor.v1.capacity.GetCapacityOverviewResponse.claims:type_name -> vrooli.system_monitor.v1.capacity.CapacityClaim
+	0,  // 8: vrooli.system_monitor.v1.capacity.ListCapacityClaimsResponse.claims:type_name -> vrooli.system_monitor.v1.capacity.CapacityClaim
+	2,  // 9: vrooli.system_monitor.v1.capacity.ReconcileCapacityResponse.findings:type_name -> vrooli.system_monitor.v1.capacity.CapacityFinding
+	8,  // 10: vrooli.system_monitor.v1.capacity.GetCapacityUsageResponse.pools:type_name -> vrooli.system_monitor.v1.capacity.PoolUsage
+	9,  // 11: vrooli.system_monitor.v1.capacity.GetCapacityUsageResponse.admissions:type_name -> vrooli.system_monitor.v1.capacity.AdmissionUsage
+	11, // 12: vrooli.system_monitor.v1.capacity.GetCapacityQueueResponse.waiting:type_name -> vrooli.system_monitor.v1.capacity.DeferredJob
+	11, // 13: vrooli.system_monitor.v1.capacity.GetCapacityQueueResponse.running:type_name -> vrooli.system_monitor.v1.capacity.DeferredJob
+	12, // 14: vrooli.system_monitor.v1.capacity.GetCapacityQueueResponse.finished:type_name -> vrooli.system_monitor.v1.capacity.FinishedJob
+	3,  // 15: vrooli.system_monitor.v1.capacity.GetCapacityPolicyResponse.levers:type_name -> vrooli.system_monitor.v1.capacity.PolicyLever
+	3,  // 16: vrooli.system_monitor.v1.capacity.SetCapacityPolicyResponse.levers:type_name -> vrooli.system_monitor.v1.capacity.PolicyLever
+	27, // 17: vrooli.system_monitor.v1.capacity.GetCapacityFootprintsResponse.footprints:type_name -> vrooli.system_monitor.v1.capacity.CapacityFootprint
+	34, // 18: vrooli.system_monitor.v1.capacity.CapacityConsumer.claimed:type_name -> vrooli.system_monitor.v1.capacity.CapacityConsumer.ClaimedEntry
+	30, // 19: vrooli.system_monitor.v1.capacity.GetCapacityConsumersResponse.most_cpu:type_name -> vrooli.system_monitor.v1.capacity.CapacityConsumer
+	30, // 20: vrooli.system_monitor.v1.capacity.GetCapacityConsumersResponse.most_tasks:type_name -> vrooli.system_monitor.v1.capacity.CapacityConsumer
+	30, // 21: vrooli.system_monitor.v1.capacity.GetCapacityConsumersResponse.consumers:type_name -> vrooli.system_monitor.v1.capacity.CapacityConsumer
+	13, // 22: vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityOverview:input_type -> vrooli.system_monitor.v1.capacity.GetCapacityOverviewRequest
+	15, // 23: vrooli.system_monitor.v1.capacity.CapacityService.ListCapacityClaims:input_type -> vrooli.system_monitor.v1.capacity.ListCapacityClaimsRequest
+	17, // 24: vrooli.system_monitor.v1.capacity.CapacityService.ReconcileCapacity:input_type -> vrooli.system_monitor.v1.capacity.ReconcileCapacityRequest
+	19, // 25: vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityUsage:input_type -> vrooli.system_monitor.v1.capacity.GetCapacityUsageRequest
+	21, // 26: vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityQueue:input_type -> vrooli.system_monitor.v1.capacity.GetCapacityQueueRequest
+	28, // 27: vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityFootprints:input_type -> vrooli.system_monitor.v1.capacity.GetCapacityFootprintsRequest
+	31, // 28: vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityConsumers:input_type -> vrooli.system_monitor.v1.capacity.GetCapacityConsumersRequest
+	23, // 29: vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityPolicy:input_type -> vrooli.system_monitor.v1.capacity.GetCapacityPolicyRequest
+	25, // 30: vrooli.system_monitor.v1.capacity.CapacityService.SetCapacityPolicy:input_type -> vrooli.system_monitor.v1.capacity.SetCapacityPolicyRequest
+	14, // 31: vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityOverview:output_type -> vrooli.system_monitor.v1.capacity.GetCapacityOverviewResponse
+	16, // 32: vrooli.system_monitor.v1.capacity.CapacityService.ListCapacityClaims:output_type -> vrooli.system_monitor.v1.capacity.ListCapacityClaimsResponse
+	18, // 33: vrooli.system_monitor.v1.capacity.CapacityService.ReconcileCapacity:output_type -> vrooli.system_monitor.v1.capacity.ReconcileCapacityResponse
+	20, // 34: vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityUsage:output_type -> vrooli.system_monitor.v1.capacity.GetCapacityUsageResponse
+	22, // 35: vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityQueue:output_type -> vrooli.system_monitor.v1.capacity.GetCapacityQueueResponse
+	29, // 36: vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityFootprints:output_type -> vrooli.system_monitor.v1.capacity.GetCapacityFootprintsResponse
+	32, // 37: vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityConsumers:output_type -> vrooli.system_monitor.v1.capacity.GetCapacityConsumersResponse
+	24, // 38: vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityPolicy:output_type -> vrooli.system_monitor.v1.capacity.GetCapacityPolicyResponse
+	26, // 39: vrooli.system_monitor.v1.capacity.CapacityService.SetCapacityPolicy:output_type -> vrooli.system_monitor.v1.capacity.SetCapacityPolicyResponse
+	31, // [31:40] is the sub-list for method output_type
+	22, // [22:31] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_system_monitor_v1_capacity_capacity_proto_init() }
@@ -1256,13 +3451,14 @@ func file_system_monitor_v1_capacity_capacity_proto_init() {
 	}
 	file_system_monitor_v1_capacity_capacity_proto_msgTypes[0].OneofWrappers = []any{}
 	file_system_monitor_v1_capacity_capacity_proto_msgTypes[2].OneofWrappers = []any{}
+	file_system_monitor_v1_capacity_capacity_proto_msgTypes[8].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_system_monitor_v1_capacity_capacity_proto_rawDesc), len(file_system_monitor_v1_capacity_capacity_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

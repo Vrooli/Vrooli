@@ -2846,8 +2846,13 @@ type CheckAssetResponse struct {
 	Findings       []*GateFinding         `protobuf:"bytes,4,rep,name=findings,proto3" json:"findings,omitempty"`
 	ReusedReportId string                 `protobuf:"bytes,5,opt,name=reused_report_id,json=reusedReportId,proto3" json:"reused_report_id,omitempty"`
 	SourceRevision string                 `protobuf:"bytes,6,opt,name=source_revision,json=sourceRevision,proto3" json:"source_revision,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Version resolved for the component test and publish preflight, when known.
+	ResolvedVersion string `protobuf:"bytes,7,opt,name=resolved_version,json=resolvedVersion,proto3" json:"resolved_version,omitempty"`
+	// Version scope used for gates. Empty for an all-version gate check.
+	GateVersion   string `protobuf:"bytes,8,opt,name=gate_version,json=gateVersion,proto3" json:"gate_version,omitempty"`
+	Profile       string `protobuf:"bytes,9,opt,name=profile,proto3" json:"profile,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CheckAssetResponse) Reset() {
@@ -2918,6 +2923,27 @@ func (x *CheckAssetResponse) GetReusedReportId() string {
 func (x *CheckAssetResponse) GetSourceRevision() string {
 	if x != nil {
 		return x.SourceRevision
+	}
+	return ""
+}
+
+func (x *CheckAssetResponse) GetResolvedVersion() string {
+	if x != nil {
+		return x.ResolvedVersion
+	}
+	return ""
+}
+
+func (x *CheckAssetResponse) GetGateVersion() string {
+	if x != nil {
+		return x.GateVersion
+	}
+	return ""
+}
+
+func (x *CheckAssetResponse) GetProfile() string {
+	if x != nil {
+		return x.Profile
 	}
 	return ""
 }
@@ -3902,6 +3928,74 @@ func (x *ReadinessTriageRow) GetWeight() float64 {
 	return 0
 }
 
+type MaturityGap struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AssetId       string                 `protobuf:"bytes,1,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
+	Target        string                 `protobuf:"bytes,2,opt,name=target,proto3" json:"target,omitempty"`
+	Achieved      string                 `protobuf:"bytes,3,opt,name=achieved,proto3" json:"achieved,omitempty"`
+	RungGap       int32                  `protobuf:"varint,4,opt,name=rung_gap,json=rungGap,proto3" json:"rung_gap,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MaturityGap) Reset() {
+	*x = MaturityGap{}
+	mi := &file_react_component_library_v1_catalog_catalog_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MaturityGap) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MaturityGap) ProtoMessage() {}
+
+func (x *MaturityGap) ProtoReflect() protoreflect.Message {
+	mi := &file_react_component_library_v1_catalog_catalog_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MaturityGap.ProtoReflect.Descriptor instead.
+func (*MaturityGap) Descriptor() ([]byte, []int) {
+	return file_react_component_library_v1_catalog_catalog_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *MaturityGap) GetAssetId() string {
+	if x != nil {
+		return x.AssetId
+	}
+	return ""
+}
+
+func (x *MaturityGap) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *MaturityGap) GetAchieved() string {
+	if x != nil {
+		return x.Achieved
+	}
+	return ""
+}
+
+func (x *MaturityGap) GetRungGap() int32 {
+	if x != nil {
+		return x.RungGap
+	}
+	return 0
+}
+
 type GetReadinessRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Floor         string                 `protobuf:"bytes,1,opt,name=floor,proto3" json:"floor,omitempty"`
@@ -3911,7 +4005,7 @@ type GetReadinessRequest struct {
 
 func (x *GetReadinessRequest) Reset() {
 	*x = GetReadinessRequest{}
-	mi := &file_react_component_library_v1_catalog_catalog_proto_msgTypes[50]
+	mi := &file_react_component_library_v1_catalog_catalog_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3923,7 +4017,7 @@ func (x *GetReadinessRequest) String() string {
 func (*GetReadinessRequest) ProtoMessage() {}
 
 func (x *GetReadinessRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_catalog_catalog_proto_msgTypes[50]
+	mi := &file_react_component_library_v1_catalog_catalog_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3936,7 +4030,7 @@ func (x *GetReadinessRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReadinessRequest.ProtoReflect.Descriptor instead.
 func (*GetReadinessRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_catalog_catalog_proto_rawDescGZIP(), []int{50}
+	return file_react_component_library_v1_catalog_catalog_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *GetReadinessRequest) GetFloor() string {
@@ -3955,13 +4049,14 @@ type GetReadinessResponse struct {
 	NextSteps          []string               `protobuf:"bytes,5,rep,name=next_steps,json=nextSteps,proto3" json:"next_steps,omitempty"`
 	Verdict            string                 `protobuf:"bytes,6,opt,name=verdict,proto3" json:"verdict,omitempty"`
 	TriageOmittedCount int32                  `protobuf:"varint,7,opt,name=triage_omitted_count,json=triageOmittedCount,proto3" json:"triage_omitted_count,omitempty"`
+	MaturityGaps       []*MaturityGap         `protobuf:"bytes,8,rep,name=maturity_gaps,json=maturityGaps,proto3" json:"maturity_gaps,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *GetReadinessResponse) Reset() {
 	*x = GetReadinessResponse{}
-	mi := &file_react_component_library_v1_catalog_catalog_proto_msgTypes[51]
+	mi := &file_react_component_library_v1_catalog_catalog_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3973,7 +4068,7 @@ func (x *GetReadinessResponse) String() string {
 func (*GetReadinessResponse) ProtoMessage() {}
 
 func (x *GetReadinessResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_catalog_catalog_proto_msgTypes[51]
+	mi := &file_react_component_library_v1_catalog_catalog_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3986,7 +4081,7 @@ func (x *GetReadinessResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReadinessResponse.ProtoReflect.Descriptor instead.
 func (*GetReadinessResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_catalog_catalog_proto_rawDescGZIP(), []int{51}
+	return file_react_component_library_v1_catalog_catalog_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *GetReadinessResponse) GetCoverage() *CoverageReport {
@@ -4038,6 +4133,13 @@ func (x *GetReadinessResponse) GetTriageOmittedCount() int32 {
 	return 0
 }
 
+func (x *GetReadinessResponse) GetMaturityGaps() []*MaturityGap {
+	if x != nil {
+		return x.MaturityGaps
+	}
+	return nil
+}
+
 type KindMismatch struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AssetId       string                 `protobuf:"bytes,1,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
@@ -4050,7 +4152,7 @@ type KindMismatch struct {
 
 func (x *KindMismatch) Reset() {
 	*x = KindMismatch{}
-	mi := &file_react_component_library_v1_catalog_catalog_proto_msgTypes[52]
+	mi := &file_react_component_library_v1_catalog_catalog_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4062,7 +4164,7 @@ func (x *KindMismatch) String() string {
 func (*KindMismatch) ProtoMessage() {}
 
 func (x *KindMismatch) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_catalog_catalog_proto_msgTypes[52]
+	mi := &file_react_component_library_v1_catalog_catalog_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4075,7 +4177,7 @@ func (x *KindMismatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KindMismatch.ProtoReflect.Descriptor instead.
 func (*KindMismatch) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_catalog_catalog_proto_rawDescGZIP(), []int{52}
+	return file_react_component_library_v1_catalog_catalog_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *KindMismatch) GetAssetId() string {
@@ -4120,7 +4222,7 @@ type CaptureEvidenceRequest struct {
 
 func (x *CaptureEvidenceRequest) Reset() {
 	*x = CaptureEvidenceRequest{}
-	mi := &file_react_component_library_v1_catalog_catalog_proto_msgTypes[53]
+	mi := &file_react_component_library_v1_catalog_catalog_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4132,7 +4234,7 @@ func (x *CaptureEvidenceRequest) String() string {
 func (*CaptureEvidenceRequest) ProtoMessage() {}
 
 func (x *CaptureEvidenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_catalog_catalog_proto_msgTypes[53]
+	mi := &file_react_component_library_v1_catalog_catalog_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4145,7 +4247,7 @@ func (x *CaptureEvidenceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureEvidenceRequest.ProtoReflect.Descriptor instead.
 func (*CaptureEvidenceRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_catalog_catalog_proto_rawDescGZIP(), []int{53}
+	return file_react_component_library_v1_catalog_catalog_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *CaptureEvidenceRequest) GetAssetId() string {
@@ -4198,7 +4300,7 @@ type CaptureEvidenceResponse struct {
 
 func (x *CaptureEvidenceResponse) Reset() {
 	*x = CaptureEvidenceResponse{}
-	mi := &file_react_component_library_v1_catalog_catalog_proto_msgTypes[54]
+	mi := &file_react_component_library_v1_catalog_catalog_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4210,7 +4312,7 @@ func (x *CaptureEvidenceResponse) String() string {
 func (*CaptureEvidenceResponse) ProtoMessage() {}
 
 func (x *CaptureEvidenceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_catalog_catalog_proto_msgTypes[54]
+	mi := &file_react_component_library_v1_catalog_catalog_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4223,7 +4325,7 @@ func (x *CaptureEvidenceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureEvidenceResponse.ProtoReflect.Descriptor instead.
 func (*CaptureEvidenceResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_catalog_catalog_proto_rawDescGZIP(), []int{54}
+	return file_react_component_library_v1_catalog_catalog_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *CaptureEvidenceResponse) GetAssetId() string {
@@ -4531,14 +4633,17 @@ const file_react_component_library_v1_catalog_catalog_proto_rawDesc = "" +
 	"\basset_id\x18\x01 \x01(\tR\aassetId\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x12\x1b\n" +
 	"\trun_tests\x18\x03 \x01(\bR\brunTests\x12\x18\n" +
-	"\aprofile\x18\x04 \x01(\tR\aprofile\"\xc4\x02\n" +
+	"\aprofile\x18\x04 \x01(\tR\aprofile\"\xac\x03\n" +
 	"\x12CheckAssetResponse\x12\x19\n" +
 	"\basset_id\x18\x01 \x01(\tR\aassetId\x12\x18\n" +
 	"\averdict\x18\x02 \x01(\tR\averdict\x12R\n" +
 	"\x06stages\x18\x03 \x03(\v2:.vrooli.react_component_library.v1.catalog.AssetCheckStageR\x06stages\x12R\n" +
 	"\bfindings\x18\x04 \x03(\v26.vrooli.react_component_library.v1.catalog.GateFindingR\bfindings\x12(\n" +
 	"\x10reused_report_id\x18\x05 \x01(\tR\x0ereusedReportId\x12'\n" +
-	"\x0fsource_revision\x18\x06 \x01(\tR\x0esourceRevision\"F\n" +
+	"\x0fsource_revision\x18\x06 \x01(\tR\x0esourceRevision\x12)\n" +
+	"\x10resolved_version\x18\a \x01(\tR\x0fresolvedVersion\x12!\n" +
+	"\fgate_version\x18\b \x01(\tR\vgateVersion\x12\x18\n" +
+	"\aprofile\x18\t \x01(\tR\aprofile\"F\n" +
 	"\x11CompositionEscape\x12\x19\n" +
 	"\basset_id\x18\x01 \x01(\tR\aassetId\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\"\xdb\x01\n" +
@@ -4621,9 +4726,14 @@ const file_react_component_library_v1_catalog_catalog_proto_rawDesc = "" +
 	"\amessage\x18\x03 \x01(\tR\amessage\x122\n" +
 	"\x15nearest_blocking_gate\x18\x04 \x01(\tR\x13nearestBlockingGate\x12+\n" +
 	"\x11blocks_downstream\x18\x05 \x01(\x05R\x10blocksDownstream\x12\x16\n" +
-	"\x06weight\x18\x06 \x01(\x01R\x06weight\"+\n" +
+	"\x06weight\x18\x06 \x01(\x01R\x06weight\"w\n" +
+	"\vMaturityGap\x12\x19\n" +
+	"\basset_id\x18\x01 \x01(\tR\aassetId\x12\x16\n" +
+	"\x06target\x18\x02 \x01(\tR\x06target\x12\x1a\n" +
+	"\bachieved\x18\x03 \x01(\tR\bachieved\x12\x19\n" +
+	"\brung_gap\x18\x04 \x01(\x05R\arungGap\"+\n" +
 	"\x13GetReadinessRequest\x12\x14\n" +
-	"\x05floor\x18\x01 \x01(\tR\x05floor\"\xce\x03\n" +
+	"\x05floor\x18\x01 \x01(\tR\x05floor\"\xab\x04\n" +
 	"\x14GetReadinessResponse\x12U\n" +
 	"\bcoverage\x18\x01 \x01(\v29.vrooli.react_component_library.v1.catalog.CoverageReportR\bcoverage\x12I\n" +
 	"\x03run\x18\x02 \x01(\v27.vrooli.react_component_library.v1.catalog.ReadinessRunR\x03run\x12R\n" +
@@ -4632,7 +4742,8 @@ const file_react_component_library_v1_catalog_catalog_proto_rawDesc = "" +
 	"\n" +
 	"next_steps\x18\x05 \x03(\tR\tnextSteps\x12\x18\n" +
 	"\averdict\x18\x06 \x01(\tR\averdict\x120\n" +
-	"\x14triage_omitted_count\x18\a \x01(\x05R\x12triageOmittedCount\"\x8b\x01\n" +
+	"\x14triage_omitted_count\x18\a \x01(\x05R\x12triageOmittedCount\x12[\n" +
+	"\rmaturity_gaps\x18\b \x03(\v26.vrooli.react_component_library.v1.catalog.MaturityGapR\fmaturityGaps\"\x8b\x01\n" +
 	"\fKindMismatch\x12\x19\n" +
 	"\basset_id\x18\x01 \x01(\tR\aassetId\x12#\n" +
 	"\rdeclared_kind\x18\x02 \x01(\tR\fdeclaredKind\x12!\n" +
@@ -4692,7 +4803,7 @@ func file_react_component_library_v1_catalog_catalog_proto_rawDescGZIP() []byte 
 }
 
 var file_react_component_library_v1_catalog_catalog_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_react_component_library_v1_catalog_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 61)
+var file_react_component_library_v1_catalog_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 62)
 var file_react_component_library_v1_catalog_catalog_proto_goTypes = []any{
 	(FindingScope)(0),                     // 0: vrooli.react_component_library.v1.catalog.FindingScope
 	(FindingSeverity)(0),                  // 1: vrooli.react_component_library.v1.catalog.FindingSeverity
@@ -4746,17 +4857,18 @@ var file_react_component_library_v1_catalog_catalog_proto_goTypes = []any{
 	(*ReadinessRun)(nil),                  // 49: vrooli.react_component_library.v1.catalog.ReadinessRun
 	(*ReadinessConfig)(nil),               // 50: vrooli.react_component_library.v1.catalog.ReadinessConfig
 	(*ReadinessTriageRow)(nil),            // 51: vrooli.react_component_library.v1.catalog.ReadinessTriageRow
-	(*GetReadinessRequest)(nil),           // 52: vrooli.react_component_library.v1.catalog.GetReadinessRequest
-	(*GetReadinessResponse)(nil),          // 53: vrooli.react_component_library.v1.catalog.GetReadinessResponse
-	(*KindMismatch)(nil),                  // 54: vrooli.react_component_library.v1.catalog.KindMismatch
-	(*CaptureEvidenceRequest)(nil),        // 55: vrooli.react_component_library.v1.catalog.CaptureEvidenceRequest
-	(*CaptureEvidenceResponse)(nil),       // 56: vrooli.react_component_library.v1.catalog.CaptureEvidenceResponse
-	nil,                                   // 57: vrooli.react_component_library.v1.catalog.ReconciliationDistribution.CountsEntry
-	nil,                                   // 58: vrooli.react_component_library.v1.catalog.MaturitySummary.ByRungEntry
-	nil,                                   // 59: vrooli.react_component_library.v1.catalog.CoverageReport.TotalsEntry
-	nil,                                   // 60: vrooli.react_component_library.v1.catalog.CoverageReport.CompositionScoresEntry
-	nil,                                   // 61: vrooli.react_component_library.v1.catalog.RunGateResponse.SurfaceVerdictCountsEntry
-	nil,                                   // 62: vrooli.react_component_library.v1.catalog.RunGateResponse.CompositionScoresEntry
+	(*MaturityGap)(nil),                   // 52: vrooli.react_component_library.v1.catalog.MaturityGap
+	(*GetReadinessRequest)(nil),           // 53: vrooli.react_component_library.v1.catalog.GetReadinessRequest
+	(*GetReadinessResponse)(nil),          // 54: vrooli.react_component_library.v1.catalog.GetReadinessResponse
+	(*KindMismatch)(nil),                  // 55: vrooli.react_component_library.v1.catalog.KindMismatch
+	(*CaptureEvidenceRequest)(nil),        // 56: vrooli.react_component_library.v1.catalog.CaptureEvidenceRequest
+	(*CaptureEvidenceResponse)(nil),       // 57: vrooli.react_component_library.v1.catalog.CaptureEvidenceResponse
+	nil,                                   // 58: vrooli.react_component_library.v1.catalog.ReconciliationDistribution.CountsEntry
+	nil,                                   // 59: vrooli.react_component_library.v1.catalog.MaturitySummary.ByRungEntry
+	nil,                                   // 60: vrooli.react_component_library.v1.catalog.CoverageReport.TotalsEntry
+	nil,                                   // 61: vrooli.react_component_library.v1.catalog.CoverageReport.CompositionScoresEntry
+	nil,                                   // 62: vrooli.react_component_library.v1.catalog.RunGateResponse.SurfaceVerdictCountsEntry
+	nil,                                   // 63: vrooli.react_component_library.v1.catalog.RunGateResponse.CompositionScoresEntry
 }
 var file_react_component_library_v1_catalog_catalog_proto_depIdxs = []int32{
 	2,  // 0: vrooli.react_component_library.v1.catalog.RungBand.assets:type_name -> vrooli.react_component_library.v1.catalog.AssetNode
@@ -4772,14 +4884,14 @@ var file_react_component_library_v1_catalog_catalog_proto_depIdxs = []int32{
 	9,  // 10: vrooli.react_component_library.v1.catalog.CatalogStructure.invariants:type_name -> vrooli.react_component_library.v1.catalog.StructureInvariant
 	10, // 11: vrooli.react_component_library.v1.catalog.CatalogStructure.blast_radius:type_name -> vrooli.react_component_library.v1.catalog.BlastRadiusRow
 	11, // 12: vrooli.react_component_library.v1.catalog.GetCatalogStructureResponse.structure:type_name -> vrooli.react_component_library.v1.catalog.CatalogStructure
-	57, // 13: vrooli.react_component_library.v1.catalog.ReconciliationDistribution.counts:type_name -> vrooli.react_component_library.v1.catalog.ReconciliationDistribution.CountsEntry
+	58, // 13: vrooli.react_component_library.v1.catalog.ReconciliationDistribution.counts:type_name -> vrooli.react_component_library.v1.catalog.ReconciliationDistribution.CountsEntry
 	14, // 14: vrooli.react_component_library.v1.catalog.ReconcileGraphResponse.assets:type_name -> vrooli.react_component_library.v1.catalog.ReconciliationAsset
 	15, // 15: vrooli.react_component_library.v1.catalog.ReconcileGraphResponse.distribution:type_name -> vrooli.react_component_library.v1.catalog.ReconciliationDistribution
 	2,  // 16: vrooli.react_component_library.v1.catalog.UnmetPort.demanding_assets:type_name -> vrooli.react_component_library.v1.catalog.AssetNode
 	2,  // 17: vrooli.react_component_library.v1.catalog.UnmetPort.candidate_satisfiers:type_name -> vrooli.react_component_library.v1.catalog.AssetNode
 	18, // 18: vrooli.react_component_library.v1.catalog.AssetPortContract.unmet_ports:type_name -> vrooli.react_component_library.v1.catalog.UnmetPort
 	19, // 19: vrooli.react_component_library.v1.catalog.GetAssetPortContractResponse.contract:type_name -> vrooli.react_component_library.v1.catalog.AssetPortContract
-	58, // 20: vrooli.react_component_library.v1.catalog.MaturitySummary.by_rung:type_name -> vrooli.react_component_library.v1.catalog.MaturitySummary.ByRungEntry
+	59, // 20: vrooli.react_component_library.v1.catalog.MaturitySummary.by_rung:type_name -> vrooli.react_component_library.v1.catalog.MaturitySummary.ByRungEntry
 	27, // 21: vrooli.react_component_library.v1.catalog.MaturitySummary.catalog_completion:type_name -> vrooli.react_component_library.v1.catalog.CoverageMetric
 	27, // 22: vrooli.react_component_library.v1.catalog.MaturitySummary.mandatory_gate_coverage:type_name -> vrooli.react_component_library.v1.catalog.CoverageMetric
 	27, // 23: vrooli.react_component_library.v1.catalog.MaturitySummary.weighted_quality:type_name -> vrooli.react_component_library.v1.catalog.CoverageMetric
@@ -4788,11 +4900,11 @@ var file_react_component_library_v1_catalog_catalog_proto_depIdxs = []int32{
 	25, // 26: vrooli.react_component_library.v1.catalog.MaturitySummary.by_rung_score:type_name -> vrooli.react_component_library.v1.catalog.ScoreBreakdown
 	26, // 27: vrooli.react_component_library.v1.catalog.MaturitySummary.corpus:type_name -> vrooli.react_component_library.v1.catalog.CorpusStatus
 	22, // 28: vrooli.react_component_library.v1.catalog.CoverageReport.rows:type_name -> vrooli.react_component_library.v1.catalog.CoverageRow
-	59, // 29: vrooli.react_component_library.v1.catalog.CoverageReport.totals:type_name -> vrooli.react_component_library.v1.catalog.CoverageReport.TotalsEntry
+	60, // 29: vrooli.react_component_library.v1.catalog.CoverageReport.totals:type_name -> vrooli.react_component_library.v1.catalog.CoverageReport.TotalsEntry
 	23, // 30: vrooli.react_component_library.v1.catalog.CoverageReport.by_domain:type_name -> vrooli.react_component_library.v1.catalog.Rollup
 	23, // 31: vrooli.react_component_library.v1.catalog.CoverageReport.by_priority:type_name -> vrooli.react_component_library.v1.catalog.Rollup
 	24, // 32: vrooli.react_component_library.v1.catalog.CoverageReport.maturity:type_name -> vrooli.react_component_library.v1.catalog.MaturitySummary
-	60, // 33: vrooli.react_component_library.v1.catalog.CoverageReport.composition_scores:type_name -> vrooli.react_component_library.v1.catalog.CoverageReport.CompositionScoresEntry
+	61, // 33: vrooli.react_component_library.v1.catalog.CoverageReport.composition_scores:type_name -> vrooli.react_component_library.v1.catalog.CoverageReport.CompositionScoresEntry
 	28, // 34: vrooli.react_component_library.v1.catalog.CoverageReport.capability_coverage:type_name -> vrooli.react_component_library.v1.catalog.DeclaredCapabilityCoverage
 	29, // 35: vrooli.react_component_library.v1.catalog.GetCoverageResponse.report:type_name -> vrooli.react_component_library.v1.catalog.CoverageReport
 	22, // 36: vrooli.react_component_library.v1.catalog.ListNextWorkResponse.rows:type_name -> vrooli.react_component_library.v1.catalog.CoverageRow
@@ -4804,8 +4916,8 @@ var file_react_component_library_v1_catalog_catalog_proto_depIdxs = []int32{
 	34, // 42: vrooli.react_component_library.v1.catalog.RunGateResponse.findings:type_name -> vrooli.react_component_library.v1.catalog.GateFinding
 	34, // 43: vrooli.react_component_library.v1.catalog.RunGateResponse.runner_errors:type_name -> vrooli.react_component_library.v1.catalog.GateFinding
 	40, // 44: vrooli.react_component_library.v1.catalog.RunGateResponse.calibration:type_name -> vrooli.react_component_library.v1.catalog.CalibrationResult
-	61, // 45: vrooli.react_component_library.v1.catalog.RunGateResponse.surface_verdict_counts:type_name -> vrooli.react_component_library.v1.catalog.RunGateResponse.SurfaceVerdictCountsEntry
-	62, // 46: vrooli.react_component_library.v1.catalog.RunGateResponse.composition_scores:type_name -> vrooli.react_component_library.v1.catalog.RunGateResponse.CompositionScoresEntry
+	62, // 45: vrooli.react_component_library.v1.catalog.RunGateResponse.surface_verdict_counts:type_name -> vrooli.react_component_library.v1.catalog.RunGateResponse.SurfaceVerdictCountsEntry
+	63, // 46: vrooli.react_component_library.v1.catalog.RunGateResponse.composition_scores:type_name -> vrooli.react_component_library.v1.catalog.RunGateResponse.CompositionScoresEntry
 	39, // 47: vrooli.react_component_library.v1.catalog.RunGateResponse.composition_escapes:type_name -> vrooli.react_component_library.v1.catalog.CompositionEscape
 	36, // 48: vrooli.react_component_library.v1.catalog.CheckAssetResponse.stages:type_name -> vrooli.react_component_library.v1.catalog.AssetCheckStage
 	34, // 49: vrooli.react_component_library.v1.catalog.CheckAssetResponse.findings:type_name -> vrooli.react_component_library.v1.catalog.GateFinding
@@ -4817,44 +4929,45 @@ var file_react_component_library_v1_catalog_catalog_proto_depIdxs = []int32{
 	45, // 55: vrooli.react_component_library.v1.catalog.GetHealthOverviewResponse.nodes:type_name -> vrooli.react_component_library.v1.catalog.HealthNode
 	46, // 56: vrooli.react_component_library.v1.catalog.GetHealthOverviewResponse.edges:type_name -> vrooli.react_component_library.v1.catalog.HealthEdge
 	22, // 57: vrooli.react_component_library.v1.catalog.GetHealthOverviewResponse.promote:type_name -> vrooli.react_component_library.v1.catalog.CoverageRow
-	54, // 58: vrooli.react_component_library.v1.catalog.GetHealthOverviewResponse.kind_mismatches:type_name -> vrooli.react_component_library.v1.catalog.KindMismatch
+	55, // 58: vrooli.react_component_library.v1.catalog.GetHealthOverviewResponse.kind_mismatches:type_name -> vrooli.react_component_library.v1.catalog.KindMismatch
 	49, // 59: vrooli.react_component_library.v1.catalog.GetHealthOverviewResponse.run:type_name -> vrooli.react_component_library.v1.catalog.ReadinessRun
 	50, // 60: vrooli.react_component_library.v1.catalog.GetHealthOverviewResponse.config:type_name -> vrooli.react_component_library.v1.catalog.ReadinessConfig
 	29, // 61: vrooli.react_component_library.v1.catalog.GetReadinessResponse.coverage:type_name -> vrooli.react_component_library.v1.catalog.CoverageReport
 	49, // 62: vrooli.react_component_library.v1.catalog.GetReadinessResponse.run:type_name -> vrooli.react_component_library.v1.catalog.ReadinessRun
 	50, // 63: vrooli.react_component_library.v1.catalog.GetReadinessResponse.config:type_name -> vrooli.react_component_library.v1.catalog.ReadinessConfig
 	51, // 64: vrooli.react_component_library.v1.catalog.GetReadinessResponse.triage:type_name -> vrooli.react_component_library.v1.catalog.ReadinessTriageRow
-	21, // 65: vrooli.react_component_library.v1.catalog.CatalogService.GetCoverage:input_type -> vrooli.react_component_library.v1.catalog.GetCoverageRequest
-	31, // 66: vrooli.react_component_library.v1.catalog.CatalogService.ListNextWork:input_type -> vrooli.react_component_library.v1.catalog.ListNextWorkRequest
-	33, // 67: vrooli.react_component_library.v1.catalog.CatalogService.RunGate:input_type -> vrooli.react_component_library.v1.catalog.RunGateRequest
-	33, // 68: vrooli.react_component_library.v1.catalog.CatalogService.RecordGate:input_type -> vrooli.react_component_library.v1.catalog.RunGateRequest
-	37, // 69: vrooli.react_component_library.v1.catalog.CatalogService.CheckAsset:input_type -> vrooli.react_component_library.v1.catalog.CheckAssetRequest
-	5,  // 70: vrooli.react_component_library.v1.catalog.CatalogService.GetAssetRelationships:input_type -> vrooli.react_component_library.v1.catalog.GetAssetRelationshipsRequest
-	7,  // 71: vrooli.react_component_library.v1.catalog.CatalogService.GetCatalogStructure:input_type -> vrooli.react_component_library.v1.catalog.GetCatalogStructureRequest
-	13, // 72: vrooli.react_component_library.v1.catalog.CatalogService.ReconcileGraph:input_type -> vrooli.react_component_library.v1.catalog.ReconcileGraphRequest
-	17, // 73: vrooli.react_component_library.v1.catalog.CatalogService.GetAssetPortContract:input_type -> vrooli.react_component_library.v1.catalog.GetAssetPortContractRequest
-	43, // 74: vrooli.react_component_library.v1.catalog.CatalogService.GetScoreHistory:input_type -> vrooli.react_component_library.v1.catalog.GetScoreHistoryRequest
-	47, // 75: vrooli.react_component_library.v1.catalog.CatalogService.GetHealthOverview:input_type -> vrooli.react_component_library.v1.catalog.GetHealthOverviewRequest
-	52, // 76: vrooli.react_component_library.v1.catalog.CatalogService.GetReadiness:input_type -> vrooli.react_component_library.v1.catalog.GetReadinessRequest
-	55, // 77: vrooli.react_component_library.v1.catalog.CatalogService.CaptureEvidence:input_type -> vrooli.react_component_library.v1.catalog.CaptureEvidenceRequest
-	30, // 78: vrooli.react_component_library.v1.catalog.CatalogService.GetCoverage:output_type -> vrooli.react_component_library.v1.catalog.GetCoverageResponse
-	32, // 79: vrooli.react_component_library.v1.catalog.CatalogService.ListNextWork:output_type -> vrooli.react_component_library.v1.catalog.ListNextWorkResponse
-	35, // 80: vrooli.react_component_library.v1.catalog.CatalogService.RunGate:output_type -> vrooli.react_component_library.v1.catalog.RunGateResponse
-	35, // 81: vrooli.react_component_library.v1.catalog.CatalogService.RecordGate:output_type -> vrooli.react_component_library.v1.catalog.RunGateResponse
-	38, // 82: vrooli.react_component_library.v1.catalog.CatalogService.CheckAsset:output_type -> vrooli.react_component_library.v1.catalog.CheckAssetResponse
-	6,  // 83: vrooli.react_component_library.v1.catalog.CatalogService.GetAssetRelationships:output_type -> vrooli.react_component_library.v1.catalog.GetAssetRelationshipsResponse
-	12, // 84: vrooli.react_component_library.v1.catalog.CatalogService.GetCatalogStructure:output_type -> vrooli.react_component_library.v1.catalog.GetCatalogStructureResponse
-	16, // 85: vrooli.react_component_library.v1.catalog.CatalogService.ReconcileGraph:output_type -> vrooli.react_component_library.v1.catalog.ReconcileGraphResponse
-	20, // 86: vrooli.react_component_library.v1.catalog.CatalogService.GetAssetPortContract:output_type -> vrooli.react_component_library.v1.catalog.GetAssetPortContractResponse
-	44, // 87: vrooli.react_component_library.v1.catalog.CatalogService.GetScoreHistory:output_type -> vrooli.react_component_library.v1.catalog.GetScoreHistoryResponse
-	48, // 88: vrooli.react_component_library.v1.catalog.CatalogService.GetHealthOverview:output_type -> vrooli.react_component_library.v1.catalog.GetHealthOverviewResponse
-	53, // 89: vrooli.react_component_library.v1.catalog.CatalogService.GetReadiness:output_type -> vrooli.react_component_library.v1.catalog.GetReadinessResponse
-	56, // 90: vrooli.react_component_library.v1.catalog.CatalogService.CaptureEvidence:output_type -> vrooli.react_component_library.v1.catalog.CaptureEvidenceResponse
-	78, // [78:91] is the sub-list for method output_type
-	65, // [65:78] is the sub-list for method input_type
-	65, // [65:65] is the sub-list for extension type_name
-	65, // [65:65] is the sub-list for extension extendee
-	0,  // [0:65] is the sub-list for field type_name
+	52, // 65: vrooli.react_component_library.v1.catalog.GetReadinessResponse.maturity_gaps:type_name -> vrooli.react_component_library.v1.catalog.MaturityGap
+	21, // 66: vrooli.react_component_library.v1.catalog.CatalogService.GetCoverage:input_type -> vrooli.react_component_library.v1.catalog.GetCoverageRequest
+	31, // 67: vrooli.react_component_library.v1.catalog.CatalogService.ListNextWork:input_type -> vrooli.react_component_library.v1.catalog.ListNextWorkRequest
+	33, // 68: vrooli.react_component_library.v1.catalog.CatalogService.RunGate:input_type -> vrooli.react_component_library.v1.catalog.RunGateRequest
+	33, // 69: vrooli.react_component_library.v1.catalog.CatalogService.RecordGate:input_type -> vrooli.react_component_library.v1.catalog.RunGateRequest
+	37, // 70: vrooli.react_component_library.v1.catalog.CatalogService.CheckAsset:input_type -> vrooli.react_component_library.v1.catalog.CheckAssetRequest
+	5,  // 71: vrooli.react_component_library.v1.catalog.CatalogService.GetAssetRelationships:input_type -> vrooli.react_component_library.v1.catalog.GetAssetRelationshipsRequest
+	7,  // 72: vrooli.react_component_library.v1.catalog.CatalogService.GetCatalogStructure:input_type -> vrooli.react_component_library.v1.catalog.GetCatalogStructureRequest
+	13, // 73: vrooli.react_component_library.v1.catalog.CatalogService.ReconcileGraph:input_type -> vrooli.react_component_library.v1.catalog.ReconcileGraphRequest
+	17, // 74: vrooli.react_component_library.v1.catalog.CatalogService.GetAssetPortContract:input_type -> vrooli.react_component_library.v1.catalog.GetAssetPortContractRequest
+	43, // 75: vrooli.react_component_library.v1.catalog.CatalogService.GetScoreHistory:input_type -> vrooli.react_component_library.v1.catalog.GetScoreHistoryRequest
+	47, // 76: vrooli.react_component_library.v1.catalog.CatalogService.GetHealthOverview:input_type -> vrooli.react_component_library.v1.catalog.GetHealthOverviewRequest
+	53, // 77: vrooli.react_component_library.v1.catalog.CatalogService.GetReadiness:input_type -> vrooli.react_component_library.v1.catalog.GetReadinessRequest
+	56, // 78: vrooli.react_component_library.v1.catalog.CatalogService.CaptureEvidence:input_type -> vrooli.react_component_library.v1.catalog.CaptureEvidenceRequest
+	30, // 79: vrooli.react_component_library.v1.catalog.CatalogService.GetCoverage:output_type -> vrooli.react_component_library.v1.catalog.GetCoverageResponse
+	32, // 80: vrooli.react_component_library.v1.catalog.CatalogService.ListNextWork:output_type -> vrooli.react_component_library.v1.catalog.ListNextWorkResponse
+	35, // 81: vrooli.react_component_library.v1.catalog.CatalogService.RunGate:output_type -> vrooli.react_component_library.v1.catalog.RunGateResponse
+	35, // 82: vrooli.react_component_library.v1.catalog.CatalogService.RecordGate:output_type -> vrooli.react_component_library.v1.catalog.RunGateResponse
+	38, // 83: vrooli.react_component_library.v1.catalog.CatalogService.CheckAsset:output_type -> vrooli.react_component_library.v1.catalog.CheckAssetResponse
+	6,  // 84: vrooli.react_component_library.v1.catalog.CatalogService.GetAssetRelationships:output_type -> vrooli.react_component_library.v1.catalog.GetAssetRelationshipsResponse
+	12, // 85: vrooli.react_component_library.v1.catalog.CatalogService.GetCatalogStructure:output_type -> vrooli.react_component_library.v1.catalog.GetCatalogStructureResponse
+	16, // 86: vrooli.react_component_library.v1.catalog.CatalogService.ReconcileGraph:output_type -> vrooli.react_component_library.v1.catalog.ReconcileGraphResponse
+	20, // 87: vrooli.react_component_library.v1.catalog.CatalogService.GetAssetPortContract:output_type -> vrooli.react_component_library.v1.catalog.GetAssetPortContractResponse
+	44, // 88: vrooli.react_component_library.v1.catalog.CatalogService.GetScoreHistory:output_type -> vrooli.react_component_library.v1.catalog.GetScoreHistoryResponse
+	48, // 89: vrooli.react_component_library.v1.catalog.CatalogService.GetHealthOverview:output_type -> vrooli.react_component_library.v1.catalog.GetHealthOverviewResponse
+	54, // 90: vrooli.react_component_library.v1.catalog.CatalogService.GetReadiness:output_type -> vrooli.react_component_library.v1.catalog.GetReadinessResponse
+	57, // 91: vrooli.react_component_library.v1.catalog.CatalogService.CaptureEvidence:output_type -> vrooli.react_component_library.v1.catalog.CaptureEvidenceResponse
+	79, // [79:92] is the sub-list for method output_type
+	66, // [66:79] is the sub-list for method input_type
+	66, // [66:66] is the sub-list for extension type_name
+	66, // [66:66] is the sub-list for extension extendee
+	0,  // [0:66] is the sub-list for field type_name
 }
 
 func init() { file_react_component_library_v1_catalog_catalog_proto_init() }
@@ -4868,7 +4981,7 @@ func file_react_component_library_v1_catalog_catalog_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_react_component_library_v1_catalog_catalog_proto_rawDesc), len(file_react_component_library_v1_catalog_catalog_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   61,
+			NumMessages:   62,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

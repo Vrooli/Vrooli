@@ -27,11 +27,13 @@ class DeploymentReadinessGate(_message.Message):
     def __init__(self, name: _Optional[str] = ..., ready: _Optional[bool] = ..., message: _Optional[str] = ...) -> None: ...
 
 class CheckDeploymentReadinessResponse(_message.Message):
-    __slots__ = ("ready", "gates", "error")
+    __slots__ = ("ready", "gates", "error", "schema_declaration_digest")
     READY_FIELD_NUMBER: _ClassVar[int]
     GATES_FIELD_NUMBER: _ClassVar[int]
     ERROR_FIELD_NUMBER: _ClassVar[int]
+    SCHEMA_DECLARATION_DIGEST_FIELD_NUMBER: _ClassVar[int]
     ready: bool
     gates: _containers.RepeatedCompositeFieldContainer[DeploymentReadinessGate]
     error: str
-    def __init__(self, ready: _Optional[bool] = ..., gates: _Optional[_Iterable[_Union[DeploymentReadinessGate, _Mapping]]] = ..., error: _Optional[str] = ...) -> None: ...
+    schema_declaration_digest: str
+    def __init__(self, ready: _Optional[bool] = ..., gates: _Optional[_Iterable[_Union[DeploymentReadinessGate, _Mapping]]] = ..., error: _Optional[str] = ..., schema_declaration_digest: _Optional[str] = ...) -> None: ...

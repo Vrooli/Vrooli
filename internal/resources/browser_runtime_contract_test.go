@@ -143,40 +143,6 @@ func TestBrowserRuntimeCompoundVersionSurvivesDurablePromotionAndRecovery(t *tes
 	}
 }
 
-func TestBrowserRuntimeDurableSelectionIsFencedBeforeLifecycleEffects(t *testing.T) {
-	selected := browserRuntimeUpdateFixture(t)
-	target := NewBrowserRuntimeArtifact(selected.Resource, BrowserRuntimeChromium, "135.0.7049.84", "playwright", "1.51.1", selected.Target.Artifact.SHA256)
-	if err := validateBrowserRuntimeUpdateSelection(target, selected); err != nil {
-		t.Fatalf("exact durable browser operation rejected: %v", err)
-	}
-
-	mutations := map[string]func(*ManagedServiceUpdate){
-		"artifact version": func(u *ManagedServiceUpdate) { u.Target.Artifact.Version += "-stale" },
-		"artifact digest":  func(u *ManagedServiceUpdate) { u.Target.Artifact.SHA256 = updateTestDigest("foreign-browser") },
-		"readiness path": func(u *ManagedServiceUpdate) {
-			u.Target.Manifest.HealthChecks[0].Target += "-stale"
-		},
-		"readiness status": func(u *ManagedServiceUpdate) {
-			u.Target.Manifest.HealthChecks[0].ExpectedStatus = []int{204}
-		},
-	}
-	for name, mutate := range mutations {
-		t.Run(name, func(t *testing.T) {
-			forged := updateTestClone(t, selected)
-			mutate(&forged)
-			if err := validateBrowserRuntimeUpdateSelection(target, forged); err == nil {
-				t.Fatal("mismatched durable selection passed the browser fence")
-			}
-		})
-	}
-
-	foreign := target
-	foreign.Identity.DriverVersion = "1.52.0"
-	if err := validateBrowserRuntimeUpdateSelection(foreign, selected); err == nil {
-		t.Fatal("stale caller identity passed the durable operation fence")
-	}
-}
-
 func TestBrowserRuntimeHealthRejectsConcurrentStaleReports(t *testing.T) {
 	a := browserRuntimeFixture()
 	want := browserRuntimeReady(a)

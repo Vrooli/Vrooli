@@ -22,6 +22,69 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// ScenarioNextActionKind is a closed vocabulary; consumers must not infer a
+// mutation from this recommendation. `unknown` carries an explicit reason.
+type ScenarioNextActionKind int32
+
+const (
+	ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_UNSPECIFIED ScenarioNextActionKind = 0
+	ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_OBSERVE     ScenarioNextActionKind = 1
+	ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_WAIT        ScenarioNextActionKind = 2
+	ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_START       ScenarioNextActionKind = 3
+	ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_RETRY       ScenarioNextActionKind = 4
+	ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_UNKNOWN     ScenarioNextActionKind = 5
+	ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_RETRY_STOP  ScenarioNextActionKind = 6
+)
+
+// Enum value maps for ScenarioNextActionKind.
+var (
+	ScenarioNextActionKind_name = map[int32]string{
+		0: "SCENARIO_NEXT_ACTION_KIND_UNSPECIFIED",
+		1: "SCENARIO_NEXT_ACTION_KIND_OBSERVE",
+		2: "SCENARIO_NEXT_ACTION_KIND_WAIT",
+		3: "SCENARIO_NEXT_ACTION_KIND_START",
+		4: "SCENARIO_NEXT_ACTION_KIND_RETRY",
+		5: "SCENARIO_NEXT_ACTION_KIND_UNKNOWN",
+		6: "SCENARIO_NEXT_ACTION_KIND_RETRY_STOP",
+	}
+	ScenarioNextActionKind_value = map[string]int32{
+		"SCENARIO_NEXT_ACTION_KIND_UNSPECIFIED": 0,
+		"SCENARIO_NEXT_ACTION_KIND_OBSERVE":     1,
+		"SCENARIO_NEXT_ACTION_KIND_WAIT":        2,
+		"SCENARIO_NEXT_ACTION_KIND_START":       3,
+		"SCENARIO_NEXT_ACTION_KIND_RETRY":       4,
+		"SCENARIO_NEXT_ACTION_KIND_UNKNOWN":     5,
+		"SCENARIO_NEXT_ACTION_KIND_RETRY_STOP":  6,
+	}
+)
+
+func (x ScenarioNextActionKind) Enum() *ScenarioNextActionKind {
+	p := new(ScenarioNextActionKind)
+	*p = x
+	return p
+}
+
+func (x ScenarioNextActionKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ScenarioNextActionKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_cli_v1_scenario_status_proto_enumTypes[0].Descriptor()
+}
+
+func (ScenarioNextActionKind) Type() protoreflect.EnumType {
+	return &file_cli_v1_scenario_status_proto_enumTypes[0]
+}
+
+func (x ScenarioNextActionKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ScenarioNextActionKind.Descriptor instead.
+func (ScenarioNextActionKind) EnumDescriptor() ([]byte, []int) {
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{0}
+}
+
 // ScenarioStatusListResponse is the envelope of `vrooli scenario status --json`
 // when no single scenario was named (cliout.WriteSuccessFields).
 type ScenarioStatusListResponse struct {
@@ -201,8 +264,11 @@ type ScenarioStatusItem struct {
 	RuntimeReleaseOperationId string `protobuf:"bytes,16,opt,name=runtime_release_operation_id,json=runtimeReleaseOperationId,proto3" json:"runtime_release_operation_id,omitempty"`
 	// Exact start attempt that launched the serving instance.
 	StartOperationId string `protobuf:"bytes,17,opt,name=start_operation_id,json=startOperationId,proto3" json:"start_operation_id,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Typed, non-mutating recommendation derived from the durable operation and
+	// observed runtime state. Present even when the recommendation is unknown.
+	NextAction    *ScenarioNextAction `protobuf:"bytes,18,opt,name=next_action,json=nextAction,proto3" json:"next_action,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ScenarioStatusItem) Reset() {
@@ -354,6 +420,75 @@ func (x *ScenarioStatusItem) GetStartOperationId() string {
 	return ""
 }
 
+func (x *ScenarioStatusItem) GetNextAction() *ScenarioNextAction {
+	if x != nil {
+		return x.NextAction
+	}
+	return nil
+}
+
+// ScenarioNextAction is the app-owned status recommendation adapted to wire
+// format. Reason codes are stable snake_case values from the app contract.
+type ScenarioNextAction struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          ScenarioNextActionKind `protobuf:"varint,1,opt,name=kind,proto3,enum=vrooli.cli.v1.ScenarioNextActionKind" json:"kind,omitempty"`
+	ReasonCode    string                 `protobuf:"bytes,2,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
+	OperationId   string                 `protobuf:"bytes,3,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScenarioNextAction) Reset() {
+	*x = ScenarioNextAction{}
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScenarioNextAction) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScenarioNextAction) ProtoMessage() {}
+
+func (x *ScenarioNextAction) ProtoReflect() protoreflect.Message {
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScenarioNextAction.ProtoReflect.Descriptor instead.
+func (*ScenarioNextAction) Descriptor() ([]byte, []int) {
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ScenarioNextAction) GetKind() ScenarioNextActionKind {
+	if x != nil {
+		return x.Kind
+	}
+	return ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_UNSPECIFIED
+}
+
+func (x *ScenarioNextAction) GetReasonCode() string {
+	if x != nil {
+		return x.ReasonCode
+	}
+	return ""
+}
+
+func (x *ScenarioNextAction) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
 // ScenarioStartOperation is the reader view of one durable start/restart
 // operation record (lifecycle.StartOperationView): honest in-flight progress
 // for `scenario status`/`scenario wait`, terminal outcome afterwards.
@@ -413,7 +548,7 @@ type ScenarioStartOperation struct {
 
 func (x *ScenarioStartOperation) Reset() {
 	*x = ScenarioStartOperation{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[3]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -425,7 +560,7 @@ func (x *ScenarioStartOperation) String() string {
 func (*ScenarioStartOperation) ProtoMessage() {}
 
 func (x *ScenarioStartOperation) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[3]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -438,7 +573,7 @@ func (x *ScenarioStartOperation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioStartOperation.ProtoReflect.Descriptor instead.
 func (*ScenarioStartOperation) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{3}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ScenarioStartOperation) GetOperationId() string {
@@ -601,7 +736,7 @@ type ScenarioStartOperationStep struct {
 
 func (x *ScenarioStartOperationStep) Reset() {
 	*x = ScenarioStartOperationStep{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[4]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -613,7 +748,7 @@ func (x *ScenarioStartOperationStep) String() string {
 func (*ScenarioStartOperationStep) ProtoMessage() {}
 
 func (x *ScenarioStartOperationStep) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[4]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -626,7 +761,7 @@ func (x *ScenarioStartOperationStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioStartOperationStep.ProtoReflect.Descriptor instead.
 func (*ScenarioStartOperationStep) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{4}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ScenarioStartOperationStep) GetName() string {
@@ -685,7 +820,7 @@ type ScenarioStatusSingle struct {
 
 func (x *ScenarioStatusSingle) Reset() {
 	*x = ScenarioStatusSingle{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[5]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -697,7 +832,7 @@ func (x *ScenarioStatusSingle) String() string {
 func (*ScenarioStatusSingle) ProtoMessage() {}
 
 func (x *ScenarioStatusSingle) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[5]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -710,7 +845,7 @@ func (x *ScenarioStatusSingle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioStatusSingle.ProtoReflect.Descriptor instead.
 func (*ScenarioStatusSingle) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{5}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ScenarioStatusSingle) GetSuccess() bool {
@@ -775,7 +910,7 @@ type ScenarioAuthenticationStatus struct {
 
 func (x *ScenarioAuthenticationStatus) Reset() {
 	*x = ScenarioAuthenticationStatus{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[6]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -787,7 +922,7 @@ func (x *ScenarioAuthenticationStatus) String() string {
 func (*ScenarioAuthenticationStatus) ProtoMessage() {}
 
 func (x *ScenarioAuthenticationStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[6]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -800,7 +935,7 @@ func (x *ScenarioAuthenticationStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioAuthenticationStatus.ProtoReflect.Descriptor instead.
 func (*ScenarioAuthenticationStatus) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{6}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ScenarioAuthenticationStatus) GetProfile() string {
@@ -882,7 +1017,7 @@ type ScenarioProcessAuthentication struct {
 
 func (x *ScenarioProcessAuthentication) Reset() {
 	*x = ScenarioProcessAuthentication{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[7]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -894,7 +1029,7 @@ func (x *ScenarioProcessAuthentication) String() string {
 func (*ScenarioProcessAuthentication) ProtoMessage() {}
 
 func (x *ScenarioProcessAuthentication) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[7]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -907,7 +1042,7 @@ func (x *ScenarioProcessAuthentication) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioProcessAuthentication.ProtoReflect.Descriptor instead.
 func (*ScenarioProcessAuthentication) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{7}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ScenarioProcessAuthentication) GetStep() string {
@@ -968,7 +1103,7 @@ type ScenarioInfoResponse struct {
 
 func (x *ScenarioInfoResponse) Reset() {
 	*x = ScenarioInfoResponse{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[8]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -980,7 +1115,7 @@ func (x *ScenarioInfoResponse) String() string {
 func (*ScenarioInfoResponse) ProtoMessage() {}
 
 func (x *ScenarioInfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[8]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -993,7 +1128,7 @@ func (x *ScenarioInfoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioInfoResponse.ProtoReflect.Descriptor instead.
 func (*ScenarioInfoResponse) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{8}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ScenarioInfoResponse) GetSuccess() bool {
@@ -1060,7 +1195,7 @@ type ScenarioInfoData struct {
 
 func (x *ScenarioInfoData) Reset() {
 	*x = ScenarioInfoData{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[9]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1072,7 +1207,7 @@ func (x *ScenarioInfoData) String() string {
 func (*ScenarioInfoData) ProtoMessage() {}
 
 func (x *ScenarioInfoData) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[9]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1085,7 +1220,7 @@ func (x *ScenarioInfoData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioInfoData.ProtoReflect.Descriptor instead.
 func (*ScenarioInfoData) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{9}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ScenarioInfoData) GetName() string {
@@ -1221,7 +1356,7 @@ type ScenarioBranding struct {
 
 func (x *ScenarioBranding) Reset() {
 	*x = ScenarioBranding{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[10]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1233,7 +1368,7 @@ func (x *ScenarioBranding) String() string {
 func (*ScenarioBranding) ProtoMessage() {}
 
 func (x *ScenarioBranding) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[10]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1246,7 +1381,7 @@ func (x *ScenarioBranding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioBranding.ProtoReflect.Descriptor instead.
 func (*ScenarioBranding) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{10}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ScenarioBranding) GetBrand() string {
@@ -1283,7 +1418,7 @@ type ScenarioInfoPortSummary struct {
 
 func (x *ScenarioInfoPortSummary) Reset() {
 	*x = ScenarioInfoPortSummary{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[11]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1295,7 +1430,7 @@ func (x *ScenarioInfoPortSummary) String() string {
 func (*ScenarioInfoPortSummary) ProtoMessage() {}
 
 func (x *ScenarioInfoPortSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[11]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1308,7 +1443,7 @@ func (x *ScenarioInfoPortSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioInfoPortSummary.ProtoReflect.Descriptor instead.
 func (*ScenarioInfoPortSummary) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{11}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ScenarioInfoPortSummary) GetName() string {
@@ -1363,7 +1498,7 @@ type ScenarioInfoPhaseSummary struct {
 
 func (x *ScenarioInfoPhaseSummary) Reset() {
 	*x = ScenarioInfoPhaseSummary{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[12]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1375,7 +1510,7 @@ func (x *ScenarioInfoPhaseSummary) String() string {
 func (*ScenarioInfoPhaseSummary) ProtoMessage() {}
 
 func (x *ScenarioInfoPhaseSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[12]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1388,7 +1523,7 @@ func (x *ScenarioInfoPhaseSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioInfoPhaseSummary.ProtoReflect.Descriptor instead.
 func (*ScenarioInfoPhaseSummary) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{12}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ScenarioInfoPhaseSummary) GetName() string {
@@ -1440,7 +1575,7 @@ type ScenarioGenerationMetadata struct {
 
 func (x *ScenarioGenerationMetadata) Reset() {
 	*x = ScenarioGenerationMetadata{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[13]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1452,7 +1587,7 @@ func (x *ScenarioGenerationMetadata) String() string {
 func (*ScenarioGenerationMetadata) ProtoMessage() {}
 
 func (x *ScenarioGenerationMetadata) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[13]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1465,7 +1600,7 @@ func (x *ScenarioGenerationMetadata) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioGenerationMetadata.ProtoReflect.Descriptor instead.
 func (*ScenarioGenerationMetadata) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{13}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ScenarioGenerationMetadata) GetTemplate() *ScenarioGenerationTemplate {
@@ -1517,7 +1652,7 @@ type ScenarioGenerationTemplate struct {
 
 func (x *ScenarioGenerationTemplate) Reset() {
 	*x = ScenarioGenerationTemplate{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[14]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1529,7 +1664,7 @@ func (x *ScenarioGenerationTemplate) String() string {
 func (*ScenarioGenerationTemplate) ProtoMessage() {}
 
 func (x *ScenarioGenerationTemplate) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[14]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1542,7 +1677,7 @@ func (x *ScenarioGenerationTemplate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioGenerationTemplate.ProtoReflect.Descriptor instead.
 func (*ScenarioGenerationTemplate) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{14}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ScenarioGenerationTemplate) GetId() string {
@@ -1575,7 +1710,7 @@ type ScenarioGenerationDesign struct {
 
 func (x *ScenarioGenerationDesign) Reset() {
 	*x = ScenarioGenerationDesign{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[15]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1587,7 +1722,7 @@ func (x *ScenarioGenerationDesign) String() string {
 func (*ScenarioGenerationDesign) ProtoMessage() {}
 
 func (x *ScenarioGenerationDesign) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[15]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1600,7 +1735,7 @@ func (x *ScenarioGenerationDesign) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioGenerationDesign.ProtoReflect.Descriptor instead.
 func (*ScenarioGenerationDesign) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{15}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ScenarioGenerationDesign) GetId() string {
@@ -1657,7 +1792,7 @@ type ScenarioRuntimeData struct {
 
 func (x *ScenarioRuntimeData) Reset() {
 	*x = ScenarioRuntimeData{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[16]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1669,7 +1804,7 @@ func (x *ScenarioRuntimeData) String() string {
 func (*ScenarioRuntimeData) ProtoMessage() {}
 
 func (x *ScenarioRuntimeData) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[16]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1682,7 +1817,7 @@ func (x *ScenarioRuntimeData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioRuntimeData.ProtoReflect.Descriptor instead.
 func (*ScenarioRuntimeData) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{16}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ScenarioRuntimeData) GetStatus() string {
@@ -1802,7 +1937,7 @@ type ScenarioProcessRecord struct {
 
 func (x *ScenarioProcessRecord) Reset() {
 	*x = ScenarioProcessRecord{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[17]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1814,7 +1949,7 @@ func (x *ScenarioProcessRecord) String() string {
 func (*ScenarioProcessRecord) ProtoMessage() {}
 
 func (x *ScenarioProcessRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[17]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1827,7 +1962,7 @@ func (x *ScenarioProcessRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioProcessRecord.ProtoReflect.Descriptor instead.
 func (*ScenarioProcessRecord) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{17}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ScenarioProcessRecord) GetPid() int32 {
@@ -1939,7 +2074,7 @@ type ScenarioPortSingle struct {
 
 func (x *ScenarioPortSingle) Reset() {
 	*x = ScenarioPortSingle{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[18]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1951,7 +2086,7 @@ func (x *ScenarioPortSingle) String() string {
 func (*ScenarioPortSingle) ProtoMessage() {}
 
 func (x *ScenarioPortSingle) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[18]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1964,7 +2099,7 @@ func (x *ScenarioPortSingle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioPortSingle.ProtoReflect.Descriptor instead.
 func (*ScenarioPortSingle) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{18}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ScenarioPortSingle) GetSuccess() bool {
@@ -2039,7 +2174,7 @@ type ScenarioPortList struct {
 
 func (x *ScenarioPortList) Reset() {
 	*x = ScenarioPortList{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[19]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2051,7 +2186,7 @@ func (x *ScenarioPortList) String() string {
 func (*ScenarioPortList) ProtoMessage() {}
 
 func (x *ScenarioPortList) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[19]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2064,7 +2199,7 @@ func (x *ScenarioPortList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioPortList.ProtoReflect.Descriptor instead.
 func (*ScenarioPortList) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{19}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ScenarioPortList) GetSuccess() bool {
@@ -2129,7 +2264,7 @@ type ScenarioSetupResponse struct {
 
 func (x *ScenarioSetupResponse) Reset() {
 	*x = ScenarioSetupResponse{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[20]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2141,7 +2276,7 @@ func (x *ScenarioSetupResponse) String() string {
 func (*ScenarioSetupResponse) ProtoMessage() {}
 
 func (x *ScenarioSetupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[20]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2154,7 +2289,7 @@ func (x *ScenarioSetupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioSetupResponse.ProtoReflect.Descriptor instead.
 func (*ScenarioSetupResponse) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{20}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ScenarioSetupResponse) GetSuccess() bool {
@@ -2205,7 +2340,7 @@ type ScenarioSetupSteps struct {
 
 func (x *ScenarioSetupSteps) Reset() {
 	*x = ScenarioSetupSteps{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[21]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2217,7 +2352,7 @@ func (x *ScenarioSetupSteps) String() string {
 func (*ScenarioSetupSteps) ProtoMessage() {}
 
 func (x *ScenarioSetupSteps) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[21]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2230,7 +2365,7 @@ func (x *ScenarioSetupSteps) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioSetupSteps.ProtoReflect.Descriptor instead.
 func (*ScenarioSetupSteps) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{21}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ScenarioSetupSteps) GetExecuted() int32 {
@@ -2261,7 +2396,7 @@ type ScenarioLogsResponse struct {
 
 func (x *ScenarioLogsResponse) Reset() {
 	*x = ScenarioLogsResponse{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[22]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2273,7 +2408,7 @@ func (x *ScenarioLogsResponse) String() string {
 func (*ScenarioLogsResponse) ProtoMessage() {}
 
 func (x *ScenarioLogsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[22]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2286,7 +2421,7 @@ func (x *ScenarioLogsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioLogsResponse.ProtoReflect.Descriptor instead.
 func (*ScenarioLogsResponse) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{22}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ScenarioLogsResponse) GetSuccess() bool {
@@ -2331,7 +2466,7 @@ type ScenarioBatchResponse struct {
 
 func (x *ScenarioBatchResponse) Reset() {
 	*x = ScenarioBatchResponse{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[23]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2343,7 +2478,7 @@ func (x *ScenarioBatchResponse) String() string {
 func (*ScenarioBatchResponse) ProtoMessage() {}
 
 func (x *ScenarioBatchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[23]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2356,7 +2491,7 @@ func (x *ScenarioBatchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioBatchResponse.ProtoReflect.Descriptor instead.
 func (*ScenarioBatchResponse) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{23}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ScenarioBatchResponse) GetSuccess() bool {
@@ -2390,7 +2525,7 @@ type ScenarioBatchData struct {
 
 func (x *ScenarioBatchData) Reset() {
 	*x = ScenarioBatchData{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[24]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2402,7 +2537,7 @@ func (x *ScenarioBatchData) String() string {
 func (*ScenarioBatchData) ProtoMessage() {}
 
 func (x *ScenarioBatchData) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[24]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2415,7 +2550,7 @@ func (x *ScenarioBatchData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioBatchData.ProtoReflect.Descriptor instead.
 func (*ScenarioBatchData) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{24}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ScenarioBatchData) GetStarted() []*ScenarioLifecycleItem {
@@ -2452,7 +2587,7 @@ type ScenarioBatchFailure struct {
 
 func (x *ScenarioBatchFailure) Reset() {
 	*x = ScenarioBatchFailure{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[25]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2464,7 +2599,7 @@ func (x *ScenarioBatchFailure) String() string {
 func (*ScenarioBatchFailure) ProtoMessage() {}
 
 func (x *ScenarioBatchFailure) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[25]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2477,7 +2612,7 @@ func (x *ScenarioBatchFailure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioBatchFailure.ProtoReflect.Descriptor instead.
 func (*ScenarioBatchFailure) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{25}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ScenarioBatchFailure) GetName() string {
@@ -2508,7 +2643,7 @@ type ScenarioLifecycleResponse struct {
 
 func (x *ScenarioLifecycleResponse) Reset() {
 	*x = ScenarioLifecycleResponse{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[26]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2520,7 +2655,7 @@ func (x *ScenarioLifecycleResponse) String() string {
 func (*ScenarioLifecycleResponse) ProtoMessage() {}
 
 func (x *ScenarioLifecycleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[26]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2533,7 +2668,7 @@ func (x *ScenarioLifecycleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioLifecycleResponse.ProtoReflect.Descriptor instead.
 func (*ScenarioLifecycleResponse) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{26}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ScenarioLifecycleResponse) GetSuccess() bool {
@@ -2581,7 +2716,7 @@ type ScenarioLifecycleItem struct {
 
 func (x *ScenarioLifecycleItem) Reset() {
 	*x = ScenarioLifecycleItem{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[27]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2593,7 +2728,7 @@ func (x *ScenarioLifecycleItem) String() string {
 func (*ScenarioLifecycleItem) ProtoMessage() {}
 
 func (x *ScenarioLifecycleItem) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[27]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2606,7 +2741,7 @@ func (x *ScenarioLifecycleItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioLifecycleItem.ProtoReflect.Descriptor instead.
 func (*ScenarioLifecycleItem) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{27}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ScenarioLifecycleItem) GetName() string {
@@ -2701,7 +2836,7 @@ type ScenarioWaitResponse struct {
 
 func (x *ScenarioWaitResponse) Reset() {
 	*x = ScenarioWaitResponse{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[28]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2713,7 +2848,7 @@ func (x *ScenarioWaitResponse) String() string {
 func (*ScenarioWaitResponse) ProtoMessage() {}
 
 func (x *ScenarioWaitResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[28]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2726,7 +2861,7 @@ func (x *ScenarioWaitResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioWaitResponse.ProtoReflect.Descriptor instead.
 func (*ScenarioWaitResponse) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{28}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ScenarioWaitResponse) GetSuccess() bool {
@@ -2798,7 +2933,7 @@ type ScenarioEndpoint struct {
 
 func (x *ScenarioEndpoint) Reset() {
 	*x = ScenarioEndpoint{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[29]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2810,7 +2945,7 @@ func (x *ScenarioEndpoint) String() string {
 func (*ScenarioEndpoint) ProtoMessage() {}
 
 func (x *ScenarioEndpoint) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[29]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2823,7 +2958,7 @@ func (x *ScenarioEndpoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioEndpoint.ProtoReflect.Descriptor instead.
 func (*ScenarioEndpoint) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{29}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ScenarioEndpoint) GetName() string {
@@ -2876,7 +3011,7 @@ type ScenarioEnvValidationResponse struct {
 
 func (x *ScenarioEnvValidationResponse) Reset() {
 	*x = ScenarioEnvValidationResponse{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[30]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2888,7 +3023,7 @@ func (x *ScenarioEnvValidationResponse) String() string {
 func (*ScenarioEnvValidationResponse) ProtoMessage() {}
 
 func (x *ScenarioEnvValidationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[30]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2901,7 +3036,7 @@ func (x *ScenarioEnvValidationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioEnvValidationResponse.ProtoReflect.Descriptor instead.
 func (*ScenarioEnvValidationResponse) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{30}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ScenarioEnvValidationResponse) GetSuccess() bool {
@@ -2938,7 +3073,7 @@ type ScenarioEnvValidationReport struct {
 
 func (x *ScenarioEnvValidationReport) Reset() {
 	*x = ScenarioEnvValidationReport{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[31]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2950,7 +3085,7 @@ func (x *ScenarioEnvValidationReport) String() string {
 func (*ScenarioEnvValidationReport) ProtoMessage() {}
 
 func (x *ScenarioEnvValidationReport) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[31]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2963,7 +3098,7 @@ func (x *ScenarioEnvValidationReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioEnvValidationReport.ProtoReflect.Descriptor instead.
 func (*ScenarioEnvValidationReport) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{31}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ScenarioEnvValidationReport) GetScenario() string {
@@ -3014,7 +3149,7 @@ type ScenarioValidationIssue struct {
 
 func (x *ScenarioValidationIssue) Reset() {
 	*x = ScenarioValidationIssue{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[32]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3026,7 +3161,7 @@ func (x *ScenarioValidationIssue) String() string {
 func (*ScenarioValidationIssue) ProtoMessage() {}
 
 func (x *ScenarioValidationIssue) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[32]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3039,7 +3174,7 @@ func (x *ScenarioValidationIssue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioValidationIssue.ProtoReflect.Descriptor instead.
 func (*ScenarioValidationIssue) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{32}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ScenarioValidationIssue) GetSeverity() string {
@@ -3074,7 +3209,7 @@ type ScenarioResourceReport struct {
 
 func (x *ScenarioResourceReport) Reset() {
 	*x = ScenarioResourceReport{}
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[33]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3086,7 +3221,7 @@ func (x *ScenarioResourceReport) String() string {
 func (*ScenarioResourceReport) ProtoMessage() {}
 
 func (x *ScenarioResourceReport) ProtoReflect() protoreflect.Message {
-	mi := &file_cli_v1_scenario_status_proto_msgTypes[33]
+	mi := &file_cli_v1_scenario_status_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3099,7 +3234,7 @@ func (x *ScenarioResourceReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioResourceReport.ProtoReflect.Descriptor instead.
 func (*ScenarioResourceReport) Descriptor() ([]byte, []int) {
-	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{33}
+	return file_cli_v1_scenario_status_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ScenarioResourceReport) GetName() string {
@@ -3143,7 +3278,7 @@ const file_cli_v1_scenario_status_proto_rawDesc = "" +
 	"\x15ScenarioStatusSummary\x12'\n" +
 	"\x0ftotal_scenarios\x18\x01 \x01(\x05R\x0etotalScenarios\x12\x18\n" +
 	"\arunning\x18\x02 \x01(\x05R\arunning\x12\x18\n" +
-	"\astopped\x18\x03 \x01(\x05R\astopped\"\xa4\x06\n" +
+	"\astopped\x18\x03 \x01(\x05R\astopped\"\xe8\x06\n" +
 	"\x12ScenarioStatusItem\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12 \n" +
@@ -3163,11 +3298,18 @@ const file_cli_v1_scenario_status_proto_rawDesc = "" +
 	"\x0ebuild_identity\x18\x0e \x01(\tR\rbuildIdentity\x12,\n" +
 	"\x12runtime_release_id\x18\x0f \x01(\tR\x10runtimeReleaseId\x12?\n" +
 	"\x1cruntime_release_operation_id\x18\x10 \x01(\tR\x19runtimeReleaseOperationId\x12,\n" +
-	"\x12start_operation_id\x18\x11 \x01(\tR\x10startOperationId\x1a8\n" +
+	"\x12start_operation_id\x18\x11 \x01(\tR\x10startOperationId\x12B\n" +
+	"\vnext_action\x18\x12 \x01(\v2!.vrooli.cli.v1.ScenarioNextActionR\n" +
+	"nextAction\x1a8\n" +
 	"\n" +
 	"PortsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"\xff\x05\n" +
+	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"\x93\x01\n" +
+	"\x12ScenarioNextAction\x129\n" +
+	"\x04kind\x18\x01 \x01(\x0e2%.vrooli.cli.v1.ScenarioNextActionKindR\x04kind\x12\x1f\n" +
+	"\vreason_code\x18\x02 \x01(\tR\n" +
+	"reasonCode\x12!\n" +
+	"\foperation_id\x18\x03 \x01(\tR\voperationId\"\xff\x05\n" +
 	"\x16ScenarioStartOperation\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12\x1a\n" +
 	"\bscenario\x18\x02 \x01(\tR\bscenario\x12\x18\n" +
@@ -3414,7 +3556,15 @@ const file_cli_v1_scenario_status_proto_rawDesc = "" +
 	"\bwarnings\x18\x04 \x03(\tR\bwarnings\x1a9\n" +
 	"\vValuesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B=Z;github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1;cliv1b\x06proto3"
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*\xa9\x02\n" +
+	"\x16ScenarioNextActionKind\x12)\n" +
+	"%SCENARIO_NEXT_ACTION_KIND_UNSPECIFIED\x10\x00\x12%\n" +
+	"!SCENARIO_NEXT_ACTION_KIND_OBSERVE\x10\x01\x12\"\n" +
+	"\x1eSCENARIO_NEXT_ACTION_KIND_WAIT\x10\x02\x12#\n" +
+	"\x1fSCENARIO_NEXT_ACTION_KIND_START\x10\x03\x12#\n" +
+	"\x1fSCENARIO_NEXT_ACTION_KIND_RETRY\x10\x04\x12%\n" +
+	"!SCENARIO_NEXT_ACTION_KIND_UNKNOWN\x10\x05\x12(\n" +
+	"$SCENARIO_NEXT_ACTION_KIND_RETRY_STOP\x10\x06B=Z;github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1;cliv1b\x06proto3"
 
 var (
 	file_cli_v1_scenario_status_proto_rawDescOnce sync.Once
@@ -3428,100 +3578,105 @@ func file_cli_v1_scenario_status_proto_rawDescGZIP() []byte {
 	return file_cli_v1_scenario_status_proto_rawDescData
 }
 
-var file_cli_v1_scenario_status_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
+var file_cli_v1_scenario_status_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_cli_v1_scenario_status_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
 var file_cli_v1_scenario_status_proto_goTypes = []any{
-	(*ScenarioStatusListResponse)(nil),    // 0: vrooli.cli.v1.ScenarioStatusListResponse
-	(*ScenarioStatusSummary)(nil),         // 1: vrooli.cli.v1.ScenarioStatusSummary
-	(*ScenarioStatusItem)(nil),            // 2: vrooli.cli.v1.ScenarioStatusItem
-	(*ScenarioStartOperation)(nil),        // 3: vrooli.cli.v1.ScenarioStartOperation
-	(*ScenarioStartOperationStep)(nil),    // 4: vrooli.cli.v1.ScenarioStartOperationStep
-	(*ScenarioStatusSingle)(nil),          // 5: vrooli.cli.v1.ScenarioStatusSingle
-	(*ScenarioAuthenticationStatus)(nil),  // 6: vrooli.cli.v1.ScenarioAuthenticationStatus
-	(*ScenarioProcessAuthentication)(nil), // 7: vrooli.cli.v1.ScenarioProcessAuthentication
-	(*ScenarioInfoResponse)(nil),          // 8: vrooli.cli.v1.ScenarioInfoResponse
-	(*ScenarioInfoData)(nil),              // 9: vrooli.cli.v1.ScenarioInfoData
-	(*ScenarioBranding)(nil),              // 10: vrooli.cli.v1.ScenarioBranding
-	(*ScenarioInfoPortSummary)(nil),       // 11: vrooli.cli.v1.ScenarioInfoPortSummary
-	(*ScenarioInfoPhaseSummary)(nil),      // 12: vrooli.cli.v1.ScenarioInfoPhaseSummary
-	(*ScenarioGenerationMetadata)(nil),    // 13: vrooli.cli.v1.ScenarioGenerationMetadata
-	(*ScenarioGenerationTemplate)(nil),    // 14: vrooli.cli.v1.ScenarioGenerationTemplate
-	(*ScenarioGenerationDesign)(nil),      // 15: vrooli.cli.v1.ScenarioGenerationDesign
-	(*ScenarioRuntimeData)(nil),           // 16: vrooli.cli.v1.ScenarioRuntimeData
-	(*ScenarioProcessRecord)(nil),         // 17: vrooli.cli.v1.ScenarioProcessRecord
-	(*ScenarioPortSingle)(nil),            // 18: vrooli.cli.v1.ScenarioPortSingle
-	(*ScenarioPortList)(nil),              // 19: vrooli.cli.v1.ScenarioPortList
-	(*ScenarioSetupResponse)(nil),         // 20: vrooli.cli.v1.ScenarioSetupResponse
-	(*ScenarioSetupSteps)(nil),            // 21: vrooli.cli.v1.ScenarioSetupSteps
-	(*ScenarioLogsResponse)(nil),          // 22: vrooli.cli.v1.ScenarioLogsResponse
-	(*ScenarioBatchResponse)(nil),         // 23: vrooli.cli.v1.ScenarioBatchResponse
-	(*ScenarioBatchData)(nil),             // 24: vrooli.cli.v1.ScenarioBatchData
-	(*ScenarioBatchFailure)(nil),          // 25: vrooli.cli.v1.ScenarioBatchFailure
-	(*ScenarioLifecycleResponse)(nil),     // 26: vrooli.cli.v1.ScenarioLifecycleResponse
-	(*ScenarioLifecycleItem)(nil),         // 27: vrooli.cli.v1.ScenarioLifecycleItem
-	(*ScenarioWaitResponse)(nil),          // 28: vrooli.cli.v1.ScenarioWaitResponse
-	(*ScenarioEndpoint)(nil),              // 29: vrooli.cli.v1.ScenarioEndpoint
-	(*ScenarioEnvValidationResponse)(nil), // 30: vrooli.cli.v1.ScenarioEnvValidationResponse
-	(*ScenarioEnvValidationReport)(nil),   // 31: vrooli.cli.v1.ScenarioEnvValidationReport
-	(*ScenarioValidationIssue)(nil),       // 32: vrooli.cli.v1.ScenarioValidationIssue
-	(*ScenarioResourceReport)(nil),        // 33: vrooli.cli.v1.ScenarioResourceReport
-	nil,                                   // 34: vrooli.cli.v1.ScenarioStatusItem.PortsEntry
-	nil,                                   // 35: vrooli.cli.v1.ScenarioStartOperationStep.EvidenceEntry
-	nil,                                   // 36: vrooli.cli.v1.ScenarioRuntimeData.PortsEntry
-	nil,                                   // 37: vrooli.cli.v1.ScenarioPortList.MetadataEntry
-	nil,                                   // 38: vrooli.cli.v1.ScenarioLifecycleItem.PortsEntry
-	nil,                                   // 39: vrooli.cli.v1.ScenarioEnvValidationReport.ValuesEntry
-	nil,                                   // 40: vrooli.cli.v1.ScenarioResourceReport.ValuesEntry
-	(*DiscoveryFailure)(nil),              // 41: vrooli.cli.v1.DiscoveryFailure
-	(*ScenarioPort)(nil),                  // 42: vrooli.cli.v1.ScenarioPort
-	(*structpb.Value)(nil),                // 43: google.protobuf.Value
+	(ScenarioNextActionKind)(0),           // 0: vrooli.cli.v1.ScenarioNextActionKind
+	(*ScenarioStatusListResponse)(nil),    // 1: vrooli.cli.v1.ScenarioStatusListResponse
+	(*ScenarioStatusSummary)(nil),         // 2: vrooli.cli.v1.ScenarioStatusSummary
+	(*ScenarioStatusItem)(nil),            // 3: vrooli.cli.v1.ScenarioStatusItem
+	(*ScenarioNextAction)(nil),            // 4: vrooli.cli.v1.ScenarioNextAction
+	(*ScenarioStartOperation)(nil),        // 5: vrooli.cli.v1.ScenarioStartOperation
+	(*ScenarioStartOperationStep)(nil),    // 6: vrooli.cli.v1.ScenarioStartOperationStep
+	(*ScenarioStatusSingle)(nil),          // 7: vrooli.cli.v1.ScenarioStatusSingle
+	(*ScenarioAuthenticationStatus)(nil),  // 8: vrooli.cli.v1.ScenarioAuthenticationStatus
+	(*ScenarioProcessAuthentication)(nil), // 9: vrooli.cli.v1.ScenarioProcessAuthentication
+	(*ScenarioInfoResponse)(nil),          // 10: vrooli.cli.v1.ScenarioInfoResponse
+	(*ScenarioInfoData)(nil),              // 11: vrooli.cli.v1.ScenarioInfoData
+	(*ScenarioBranding)(nil),              // 12: vrooli.cli.v1.ScenarioBranding
+	(*ScenarioInfoPortSummary)(nil),       // 13: vrooli.cli.v1.ScenarioInfoPortSummary
+	(*ScenarioInfoPhaseSummary)(nil),      // 14: vrooli.cli.v1.ScenarioInfoPhaseSummary
+	(*ScenarioGenerationMetadata)(nil),    // 15: vrooli.cli.v1.ScenarioGenerationMetadata
+	(*ScenarioGenerationTemplate)(nil),    // 16: vrooli.cli.v1.ScenarioGenerationTemplate
+	(*ScenarioGenerationDesign)(nil),      // 17: vrooli.cli.v1.ScenarioGenerationDesign
+	(*ScenarioRuntimeData)(nil),           // 18: vrooli.cli.v1.ScenarioRuntimeData
+	(*ScenarioProcessRecord)(nil),         // 19: vrooli.cli.v1.ScenarioProcessRecord
+	(*ScenarioPortSingle)(nil),            // 20: vrooli.cli.v1.ScenarioPortSingle
+	(*ScenarioPortList)(nil),              // 21: vrooli.cli.v1.ScenarioPortList
+	(*ScenarioSetupResponse)(nil),         // 22: vrooli.cli.v1.ScenarioSetupResponse
+	(*ScenarioSetupSteps)(nil),            // 23: vrooli.cli.v1.ScenarioSetupSteps
+	(*ScenarioLogsResponse)(nil),          // 24: vrooli.cli.v1.ScenarioLogsResponse
+	(*ScenarioBatchResponse)(nil),         // 25: vrooli.cli.v1.ScenarioBatchResponse
+	(*ScenarioBatchData)(nil),             // 26: vrooli.cli.v1.ScenarioBatchData
+	(*ScenarioBatchFailure)(nil),          // 27: vrooli.cli.v1.ScenarioBatchFailure
+	(*ScenarioLifecycleResponse)(nil),     // 28: vrooli.cli.v1.ScenarioLifecycleResponse
+	(*ScenarioLifecycleItem)(nil),         // 29: vrooli.cli.v1.ScenarioLifecycleItem
+	(*ScenarioWaitResponse)(nil),          // 30: vrooli.cli.v1.ScenarioWaitResponse
+	(*ScenarioEndpoint)(nil),              // 31: vrooli.cli.v1.ScenarioEndpoint
+	(*ScenarioEnvValidationResponse)(nil), // 32: vrooli.cli.v1.ScenarioEnvValidationResponse
+	(*ScenarioEnvValidationReport)(nil),   // 33: vrooli.cli.v1.ScenarioEnvValidationReport
+	(*ScenarioValidationIssue)(nil),       // 34: vrooli.cli.v1.ScenarioValidationIssue
+	(*ScenarioResourceReport)(nil),        // 35: vrooli.cli.v1.ScenarioResourceReport
+	nil,                                   // 36: vrooli.cli.v1.ScenarioStatusItem.PortsEntry
+	nil,                                   // 37: vrooli.cli.v1.ScenarioStartOperationStep.EvidenceEntry
+	nil,                                   // 38: vrooli.cli.v1.ScenarioRuntimeData.PortsEntry
+	nil,                                   // 39: vrooli.cli.v1.ScenarioPortList.MetadataEntry
+	nil,                                   // 40: vrooli.cli.v1.ScenarioLifecycleItem.PortsEntry
+	nil,                                   // 41: vrooli.cli.v1.ScenarioEnvValidationReport.ValuesEntry
+	nil,                                   // 42: vrooli.cli.v1.ScenarioResourceReport.ValuesEntry
+	(*DiscoveryFailure)(nil),              // 43: vrooli.cli.v1.DiscoveryFailure
+	(*ScenarioPort)(nil),                  // 44: vrooli.cli.v1.ScenarioPort
+	(*structpb.Value)(nil),                // 45: google.protobuf.Value
 }
 var file_cli_v1_scenario_status_proto_depIdxs = []int32{
-	1,  // 0: vrooli.cli.v1.ScenarioStatusListResponse.summary:type_name -> vrooli.cli.v1.ScenarioStatusSummary
-	2,  // 1: vrooli.cli.v1.ScenarioStatusListResponse.scenarios:type_name -> vrooli.cli.v1.ScenarioStatusItem
-	41, // 2: vrooli.cli.v1.ScenarioStatusListResponse.discovery_failures:type_name -> vrooli.cli.v1.DiscoveryFailure
-	34, // 3: vrooli.cli.v1.ScenarioStatusItem.ports:type_name -> vrooli.cli.v1.ScenarioStatusItem.PortsEntry
-	42, // 4: vrooli.cli.v1.ScenarioStatusItem.port_bindings:type_name -> vrooli.cli.v1.ScenarioPort
-	43, // 5: vrooli.cli.v1.ScenarioStatusItem.health_status:type_name -> google.protobuf.Value
-	3,  // 6: vrooli.cli.v1.ScenarioStatusItem.start_operation:type_name -> vrooli.cli.v1.ScenarioStartOperation
-	4,  // 7: vrooli.cli.v1.ScenarioStartOperation.steps:type_name -> vrooli.cli.v1.ScenarioStartOperationStep
-	35, // 8: vrooli.cli.v1.ScenarioStartOperationStep.evidence:type_name -> vrooli.cli.v1.ScenarioStartOperationStep.EvidenceEntry
-	2,  // 9: vrooli.cli.v1.ScenarioStatusSingle.scenario:type_name -> vrooli.cli.v1.ScenarioStatusItem
-	9,  // 10: vrooli.cli.v1.ScenarioStatusSingle.info:type_name -> vrooli.cli.v1.ScenarioInfoData
-	16, // 11: vrooli.cli.v1.ScenarioStatusSingle.runtime:type_name -> vrooli.cli.v1.ScenarioRuntimeData
-	6,  // 12: vrooli.cli.v1.ScenarioStatusSingle.authentication:type_name -> vrooli.cli.v1.ScenarioAuthenticationStatus
-	7,  // 13: vrooli.cli.v1.ScenarioAuthenticationStatus.processes:type_name -> vrooli.cli.v1.ScenarioProcessAuthentication
-	9,  // 14: vrooli.cli.v1.ScenarioInfoResponse.scenario:type_name -> vrooli.cli.v1.ScenarioInfoData
-	16, // 15: vrooli.cli.v1.ScenarioInfoResponse.runtime:type_name -> vrooli.cli.v1.ScenarioRuntimeData
-	11, // 16: vrooli.cli.v1.ScenarioInfoData.ports:type_name -> vrooli.cli.v1.ScenarioInfoPortSummary
-	12, // 17: vrooli.cli.v1.ScenarioInfoData.phases:type_name -> vrooli.cli.v1.ScenarioInfoPhaseSummary
-	13, // 18: vrooli.cli.v1.ScenarioInfoData.generation:type_name -> vrooli.cli.v1.ScenarioGenerationMetadata
-	10, // 19: vrooli.cli.v1.ScenarioInfoData.branding:type_name -> vrooli.cli.v1.ScenarioBranding
-	14, // 20: vrooli.cli.v1.ScenarioGenerationMetadata.template:type_name -> vrooli.cli.v1.ScenarioGenerationTemplate
-	15, // 21: vrooli.cli.v1.ScenarioGenerationMetadata.design:type_name -> vrooli.cli.v1.ScenarioGenerationDesign
-	36, // 22: vrooli.cli.v1.ScenarioRuntimeData.ports:type_name -> vrooli.cli.v1.ScenarioRuntimeData.PortsEntry
-	17, // 23: vrooli.cli.v1.ScenarioRuntimeData.process_records:type_name -> vrooli.cli.v1.ScenarioProcessRecord
-	42, // 24: vrooli.cli.v1.ScenarioRuntimeData.list_ports:type_name -> vrooli.cli.v1.ScenarioPort
-	42, // 25: vrooli.cli.v1.ScenarioPortList.ports:type_name -> vrooli.cli.v1.ScenarioPort
-	37, // 26: vrooli.cli.v1.ScenarioPortList.metadata:type_name -> vrooli.cli.v1.ScenarioPortList.MetadataEntry
-	21, // 27: vrooli.cli.v1.ScenarioSetupResponse.steps:type_name -> vrooli.cli.v1.ScenarioSetupSteps
-	24, // 28: vrooli.cli.v1.ScenarioBatchResponse.data:type_name -> vrooli.cli.v1.ScenarioBatchData
-	27, // 29: vrooli.cli.v1.ScenarioBatchData.started:type_name -> vrooli.cli.v1.ScenarioLifecycleItem
-	25, // 30: vrooli.cli.v1.ScenarioBatchData.failed:type_name -> vrooli.cli.v1.ScenarioBatchFailure
-	27, // 31: vrooli.cli.v1.ScenarioLifecycleResponse.scenarios:type_name -> vrooli.cli.v1.ScenarioLifecycleItem
-	38, // 32: vrooli.cli.v1.ScenarioLifecycleItem.ports:type_name -> vrooli.cli.v1.ScenarioLifecycleItem.PortsEntry
-	29, // 33: vrooli.cli.v1.ScenarioLifecycleItem.endpoints:type_name -> vrooli.cli.v1.ScenarioEndpoint
-	3,  // 34: vrooli.cli.v1.ScenarioLifecycleItem.operation:type_name -> vrooli.cli.v1.ScenarioStartOperation
-	3,  // 35: vrooli.cli.v1.ScenarioWaitResponse.operation:type_name -> vrooli.cli.v1.ScenarioStartOperation
-	31, // 36: vrooli.cli.v1.ScenarioEnvValidationResponse.report:type_name -> vrooli.cli.v1.ScenarioEnvValidationReport
-	39, // 37: vrooli.cli.v1.ScenarioEnvValidationReport.values:type_name -> vrooli.cli.v1.ScenarioEnvValidationReport.ValuesEntry
-	32, // 38: vrooli.cli.v1.ScenarioEnvValidationReport.issues:type_name -> vrooli.cli.v1.ScenarioValidationIssue
-	33, // 39: vrooli.cli.v1.ScenarioEnvValidationReport.resource_reports:type_name -> vrooli.cli.v1.ScenarioResourceReport
-	40, // 40: vrooli.cli.v1.ScenarioResourceReport.values:type_name -> vrooli.cli.v1.ScenarioResourceReport.ValuesEntry
-	41, // [41:41] is the sub-list for method output_type
-	41, // [41:41] is the sub-list for method input_type
-	41, // [41:41] is the sub-list for extension type_name
-	41, // [41:41] is the sub-list for extension extendee
-	0,  // [0:41] is the sub-list for field type_name
+	2,  // 0: vrooli.cli.v1.ScenarioStatusListResponse.summary:type_name -> vrooli.cli.v1.ScenarioStatusSummary
+	3,  // 1: vrooli.cli.v1.ScenarioStatusListResponse.scenarios:type_name -> vrooli.cli.v1.ScenarioStatusItem
+	43, // 2: vrooli.cli.v1.ScenarioStatusListResponse.discovery_failures:type_name -> vrooli.cli.v1.DiscoveryFailure
+	36, // 3: vrooli.cli.v1.ScenarioStatusItem.ports:type_name -> vrooli.cli.v1.ScenarioStatusItem.PortsEntry
+	44, // 4: vrooli.cli.v1.ScenarioStatusItem.port_bindings:type_name -> vrooli.cli.v1.ScenarioPort
+	45, // 5: vrooli.cli.v1.ScenarioStatusItem.health_status:type_name -> google.protobuf.Value
+	5,  // 6: vrooli.cli.v1.ScenarioStatusItem.start_operation:type_name -> vrooli.cli.v1.ScenarioStartOperation
+	4,  // 7: vrooli.cli.v1.ScenarioStatusItem.next_action:type_name -> vrooli.cli.v1.ScenarioNextAction
+	0,  // 8: vrooli.cli.v1.ScenarioNextAction.kind:type_name -> vrooli.cli.v1.ScenarioNextActionKind
+	6,  // 9: vrooli.cli.v1.ScenarioStartOperation.steps:type_name -> vrooli.cli.v1.ScenarioStartOperationStep
+	37, // 10: vrooli.cli.v1.ScenarioStartOperationStep.evidence:type_name -> vrooli.cli.v1.ScenarioStartOperationStep.EvidenceEntry
+	3,  // 11: vrooli.cli.v1.ScenarioStatusSingle.scenario:type_name -> vrooli.cli.v1.ScenarioStatusItem
+	11, // 12: vrooli.cli.v1.ScenarioStatusSingle.info:type_name -> vrooli.cli.v1.ScenarioInfoData
+	18, // 13: vrooli.cli.v1.ScenarioStatusSingle.runtime:type_name -> vrooli.cli.v1.ScenarioRuntimeData
+	8,  // 14: vrooli.cli.v1.ScenarioStatusSingle.authentication:type_name -> vrooli.cli.v1.ScenarioAuthenticationStatus
+	9,  // 15: vrooli.cli.v1.ScenarioAuthenticationStatus.processes:type_name -> vrooli.cli.v1.ScenarioProcessAuthentication
+	11, // 16: vrooli.cli.v1.ScenarioInfoResponse.scenario:type_name -> vrooli.cli.v1.ScenarioInfoData
+	18, // 17: vrooli.cli.v1.ScenarioInfoResponse.runtime:type_name -> vrooli.cli.v1.ScenarioRuntimeData
+	13, // 18: vrooli.cli.v1.ScenarioInfoData.ports:type_name -> vrooli.cli.v1.ScenarioInfoPortSummary
+	14, // 19: vrooli.cli.v1.ScenarioInfoData.phases:type_name -> vrooli.cli.v1.ScenarioInfoPhaseSummary
+	15, // 20: vrooli.cli.v1.ScenarioInfoData.generation:type_name -> vrooli.cli.v1.ScenarioGenerationMetadata
+	12, // 21: vrooli.cli.v1.ScenarioInfoData.branding:type_name -> vrooli.cli.v1.ScenarioBranding
+	16, // 22: vrooli.cli.v1.ScenarioGenerationMetadata.template:type_name -> vrooli.cli.v1.ScenarioGenerationTemplate
+	17, // 23: vrooli.cli.v1.ScenarioGenerationMetadata.design:type_name -> vrooli.cli.v1.ScenarioGenerationDesign
+	38, // 24: vrooli.cli.v1.ScenarioRuntimeData.ports:type_name -> vrooli.cli.v1.ScenarioRuntimeData.PortsEntry
+	19, // 25: vrooli.cli.v1.ScenarioRuntimeData.process_records:type_name -> vrooli.cli.v1.ScenarioProcessRecord
+	44, // 26: vrooli.cli.v1.ScenarioRuntimeData.list_ports:type_name -> vrooli.cli.v1.ScenarioPort
+	44, // 27: vrooli.cli.v1.ScenarioPortList.ports:type_name -> vrooli.cli.v1.ScenarioPort
+	39, // 28: vrooli.cli.v1.ScenarioPortList.metadata:type_name -> vrooli.cli.v1.ScenarioPortList.MetadataEntry
+	23, // 29: vrooli.cli.v1.ScenarioSetupResponse.steps:type_name -> vrooli.cli.v1.ScenarioSetupSteps
+	26, // 30: vrooli.cli.v1.ScenarioBatchResponse.data:type_name -> vrooli.cli.v1.ScenarioBatchData
+	29, // 31: vrooli.cli.v1.ScenarioBatchData.started:type_name -> vrooli.cli.v1.ScenarioLifecycleItem
+	27, // 32: vrooli.cli.v1.ScenarioBatchData.failed:type_name -> vrooli.cli.v1.ScenarioBatchFailure
+	29, // 33: vrooli.cli.v1.ScenarioLifecycleResponse.scenarios:type_name -> vrooli.cli.v1.ScenarioLifecycleItem
+	40, // 34: vrooli.cli.v1.ScenarioLifecycleItem.ports:type_name -> vrooli.cli.v1.ScenarioLifecycleItem.PortsEntry
+	31, // 35: vrooli.cli.v1.ScenarioLifecycleItem.endpoints:type_name -> vrooli.cli.v1.ScenarioEndpoint
+	5,  // 36: vrooli.cli.v1.ScenarioLifecycleItem.operation:type_name -> vrooli.cli.v1.ScenarioStartOperation
+	5,  // 37: vrooli.cli.v1.ScenarioWaitResponse.operation:type_name -> vrooli.cli.v1.ScenarioStartOperation
+	33, // 38: vrooli.cli.v1.ScenarioEnvValidationResponse.report:type_name -> vrooli.cli.v1.ScenarioEnvValidationReport
+	41, // 39: vrooli.cli.v1.ScenarioEnvValidationReport.values:type_name -> vrooli.cli.v1.ScenarioEnvValidationReport.ValuesEntry
+	34, // 40: vrooli.cli.v1.ScenarioEnvValidationReport.issues:type_name -> vrooli.cli.v1.ScenarioValidationIssue
+	35, // 41: vrooli.cli.v1.ScenarioEnvValidationReport.resource_reports:type_name -> vrooli.cli.v1.ScenarioResourceReport
+	42, // 42: vrooli.cli.v1.ScenarioResourceReport.values:type_name -> vrooli.cli.v1.ScenarioResourceReport.ValuesEntry
+	43, // [43:43] is the sub-list for method output_type
+	43, // [43:43] is the sub-list for method input_type
+	43, // [43:43] is the sub-list for extension type_name
+	43, // [43:43] is the sub-list for extension extendee
+	0,  // [0:43] is the sub-list for field type_name
 }
 
 func init() { file_cli_v1_scenario_status_proto_init() }
@@ -3536,13 +3691,14 @@ func file_cli_v1_scenario_status_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cli_v1_scenario_status_proto_rawDesc), len(file_cli_v1_scenario_status_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   41,
+			NumEnums:      1,
+			NumMessages:   42,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
 		GoTypes:           file_cli_v1_scenario_status_proto_goTypes,
 		DependencyIndexes: file_cli_v1_scenario_status_proto_depIdxs,
+		EnumInfos:         file_cli_v1_scenario_status_proto_enumTypes,
 		MessageInfos:      file_cli_v1_scenario_status_proto_msgTypes,
 	}.Build()
 	File_cli_v1_scenario_status_proto = out.File

@@ -279,10 +279,15 @@ message ListJobsRequest {
   // Maximum number of jobs to return, newest first. 0 applies the server
   // default.
   int32 limit = 1;
+  // Opaque cursor returned by the preceding page. Empty starts at the newest
+  // job. The server orders by creation time and id for stable pagination.
+  string cursor = 2;
 }
 
 message ListJobsResponse {
   repeated Job jobs = 1;
+  // Opaque cursor for the next page; empty when the result is complete.
+  string next_cursor = 2;
 }
 
 message CancelJobRequest {

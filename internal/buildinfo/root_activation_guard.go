@@ -117,6 +117,67 @@ func AcquireRootBundleWorkflow(ctx context.Context, home string) (func(), error)
 	})
 }
 
+// AcquireRootBundleMutationWorkflow admits an ordinary mutation of the root
+// executable bundle only when no exact enrolled prior-bundle restore is
+// pending. Recovery owners use AcquireRootBundleWorkflow directly so they can
+// replay the saved bundle for that same coordinator identity.
+func AcquireRootBundleMutationWorkflow(ctx context.Context, home string) (func(), error) {
+	return acquireRootBundleMutationWorkflow(ctx, home, "")
+}
+
+// AcquireRootBundleMutationWorkflowForCandidate admits the one exact candidate
+// bound by a durable pre-handoff restore intent; it does not admit unrelated
+// mutations or coordinator requests.
+func AcquireRootBundleMutationWorkflowForCandidate(ctx context.Context, home, candidateSHA string) (func(), error) {
+	return acquireRootBundleMutationWorkflow(ctx, home, candidateSHA)
+}
+
+func acquireRootBundleMutationWorkflow(ctx context.Context, home, candidateSHA string) (func(), error) {
+	release, err := AcquireRootBundleWorkflow(ctx, home)
+	if err != nil {
+		return nil, err
+	}
+	bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
+	if err != nil {
+		release()
+		return nil, err
+	}
+	if err := GuardRootBundleRestoreWorkflowForCandidate(ctx, filepath.Join(bin, "vrooli"), candidateSHA); err != nil {
+		release()
+		return nil, fmt.Errorf("resume the pending root CLI refresh before starting another root bundle mutation: %w", err)
+	}
+	return release, nil
+}
+
+// AcquireVerifiedRootBundleMutationWorkflow reacquires ordinary root bundle
+// mutation authority after an enrolled coordinator handoff and proves that
+// the exact verified candidate is still installed before returning the lock.
+func AcquireVerifiedRootBundleMutationWorkflow(ctx context.Context, home, executable string, update RootUpdateResult) (func(), error) {
+	release, err := AcquireRootBundleMutationWorkflow(ctx, home)
+	if err != nil {
+		return nil, err
+	}
+	if err := verifyCurrentEnrolledRootUpdate(ctx, home, executable, update); err != nil {
+		release()
+		return nil, err
+	}
+	return release, nil
+}
+
+// AcquireRootBundleMutationWorkflowForTarget keeps scratch installs outside
+// the canonical root workflow while applying the same pending-restore guard
+// to aliases of the installed root.
+func AcquireRootBundleMutationWorkflowForTarget(ctx context.Context, executable string) (func(), error) {
+	home, canonical, err := canonicalRootTarget(executable)
+	if err != nil {
+		return nil, err
+	}
+	if !canonical {
+		return func() {}, nil
+	}
+	return AcquireRootBundleMutationWorkflow(ctx, home)
+}
+
 // AcquireRootBundleWorkflowForTarget serializes only canonical root bundles;
 // unrelated scratch installations do not share the operator workflow.
 func AcquireRootBundleWorkflowForTarget(ctx context.Context, executable string) (func(), error) {
@@ -128,6 +189,12 @@ func AcquireRootBundleWorkflowForTarget(ctx context.Context, executable string) 
 		return func() {}, nil
 	}
 	return AcquireRootBundleWorkflow(ctx, home)
+}
+
+// CanonicalRootHome reports whether executable is the canonical installed root
+// image or a physical parent alias, and returns its runtime home when it is.
+func CanonicalRootHome(executable string) (string, bool, error) {
+	return canonicalRootTarget(executable)
 }
 
 // GuardRootActivationOperation checks admitted activation state without the

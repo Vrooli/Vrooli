@@ -5,11 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
-
-	manifestpkg "github.com/vrooli/vrooli/internal/resources/manifest"
 
 	engine "github.com/vrooli/vrooli/internal/capacity"
 	"github.com/vrooli/vrooli/internal/config"
@@ -75,7 +72,7 @@ func (s Service) Reconcile(ctx context.Context) (ReconcileOutput, error) {
 		return ReconcileOutput{}, fmt.Errorf("capacity sensing unavailable: %w", err)
 	}
 	inventory := buildProcessInventory(ctx, snapshot, s.attributor())
-	// Opportunistic, debounced sweep (§8.6) reusing the snapshot we just took, so
+	// Opportunistic, debounced sweep reusing the snapshot we just took, so
 	// reconcile classifies against presence-refreshed/expired claims rather than a
 	// ledger that still lists a dead resident. Best-effort on a cursor-backed store.
 	if cursor, ok := any(store).(engine.SweepCursorStore); ok {
@@ -85,7 +82,7 @@ func (s Service) Reconcile(ctx context.Context) (ReconcileOutput, error) {
 	if err != nil {
 		return ReconcileOutput{}, err
 	}
-	findings := engine.Reconcile(ctx, snapshot, ledger, s.attributor(), policy)
+	findings := engine.Reconcile(ctx, snapshot, ledger, s.attributor(), policy, s.sizer(ctx, store, policy))
 	// A declaration without a claim is actionable only when its resource is
 	// actually resident. Installed-but-stopped resources cannot hold VRAM and
 	// must not create a permanent warning; observed-but-unclaimed residents are
@@ -222,7 +219,9 @@ func (s Service) Sweep(ctx context.Context) (SweepOutput, error) {
 		return SweepOutput{}, fmt.Errorf("capacity sensing unavailable: %w", err)
 	}
 	now := s.now()
-	result, err := engine.SweepWithFootprints(ctx, store, snapshot, s.attributor(), policy, now, s.footprintResolver(ctx))
+	// Footprints are recorded by the always-on maintenance sweep alone, so a
+	// footprint's sample count keeps one cadence.
+	result, err := engine.Sweep(ctx, store, snapshot, s.attributor(), policy, now)
 	if err != nil {
 		return SweepOutput{}, err
 	}
@@ -237,20 +236,18 @@ func (s Service) Sweep(ctx context.Context) (SweepOutput, error) {
 	for _, c := range result.Expired {
 		out.Expired = append(out.Expired, SweepView{ClaimID: c.ClaimID, OwnerID: c.OwnerID, Status: c.Status})
 	}
-	// Claim-on-observe adoption (§Phase 6): adopt declared-but-unclaimed residents
+	// Claim-on-observe adoption: adopt declared-but-unclaimed residents
 	// into the ledger from their resource.json capacity block (idempotent,
 	// declared-only, advisory-safe). Skipped when no source root resolves.
 	if root := s.sourceRoot(); root != "" {
-		loadSpec := func(name string) (engine.ResourceClaimSpec, bool, error) {
-			return engine.LoadResourceClaimSpec(root, name)
-		}
+		loadSpec := s.sizer(ctx, store, policy).SpecLoader(root)
 		if adopted, adoptErr := engine.AdoptObservedResidents(ctx, store, snapshot, s.attributor(), policy, loadSpec, now); adoptErr == nil {
 			for _, c := range adopted {
 				out.Adopted = append(out.Adopted, SweepView{ClaimID: c.ClaimID, OwnerID: c.OwnerID, Status: c.Status})
 			}
 		}
 	}
-	// Advisory idle-unload candidates (§Phase 3): report (never actuate) which
+	// Idle-unload candidates: report (never actuate) which
 	// active claims are idle beyond their idle_unload_ttl. PlanIdleUnload is a pure
 	// planner; the CLI verb only surfaces the would-unload — actuation lives in the
 	// always-on maintenance pass under enforce=on.
@@ -262,103 +259,30 @@ func (s Service) Sweep(ctx context.Context) (SweepOutput, error) {
 	return out, nil
 }
 
-func (s Service) footprintResolver(ctx context.Context) engine.FootprintResolver {
+// sizer loads what sizing reads for this service: the declarations under its
+// source root, the store's footprints, and the operator's choices.
+func (s Service) sizer(ctx context.Context, store Store, policy engine.Policy) engine.Sizer {
 	root := s.sourceRoot()
-	if root == "" {
-		return nil
+	var choices func(context.Context) (map[string]engine.FitResourceChoice, error)
+	if root != "" {
+		choices = func(ctx context.Context) (map[string]engine.FitResourceChoice, error) {
+			doc, err := s.operatorState(ctx, root)
+			if err != nil {
+				return nil, err
+			}
+			return doc.CapacityChoices(), nil
+		}
 	}
-	doc, stateErr := operatorstate.New(operatorstate.Config{RepoRoot: root}).Load(ctx)
-	return func(claim engine.CapacityClaim) (engine.FootprintIdentity, error) {
-		resourceManifest, err := manifestpkg.Load(manifestpkg.DefaultPath(root, claim.OwnerID))
-		if err != nil {
-			return engine.FootprintIdentity{}, err
-		}
-		rung := "dynamic"
-		seed := claim.AmountBytes
-		if claim.DegradeProfile != nil {
-			for _, step := range claim.DegradeProfile.Steps {
-				if step.AmountBytes == claim.AmountBytes {
-					rung, seed = step.Label, step.AmountBytes
-					break
-				}
-			}
-		}
-		values := make(map[string]any)
-		if stateErr == nil {
-			if choice, ok := doc.Resources[claim.OwnerID]; ok && choice.Capacity != nil {
-				values = choice.Capacity.Tunables
-			}
-		}
-		if resourceManifest.Acceleration == nil {
-			return engine.FootprintIdentity{}, fmt.Errorf("resource %q has no acceleration declaration", claim.OwnerID)
-		}
-		parts := make([]string, 0, len(resourceManifest.Acceleration.Capacity.Tunables))
-		for _, tunable := range resourceManifest.Acceleration.Capacity.Tunables {
-			if !tunable.EffectiveScalesFootprint() {
-				continue
-			}
-			value := tunable.Default
-			if override, ok := values[tunable.Name]; ok {
-				if err := tunable.ValidateValue(override); err != nil {
-					return engine.FootprintIdentity{}, err
-				}
-				value = override
-			}
-			parts = append(parts, fmt.Sprintf("%s=%v", tunable.Name, value))
-		}
-		sort.Strings(parts)
-		gpu := 0
-		if claim.GPUIndex != nil {
-			gpu = *claim.GPUIndex
-		}
-		return engine.FootprintIdentity{
-			Resource: claim.OwnerID, Rung: rung, TunablesKey: strings.Join(parts, ";"),
-			GPUIndex: gpu, SeedBytes: seed,
-		}, nil
-	}
+	return engine.NewSizer(ctx, store, root, choices, policy)
 }
 
-// RecommendRequest narrows the right-sizing scan.
-type RecommendRequest struct {
-	OwnerID string
-}
-
-// RecommendOutput is the advisory right-sizing suggestion set.
-type RecommendOutput struct {
-	Recommendations []engine.Recommendation `json:"recommendations"`
-}
-
-// Recommend compares active VRAM claims' declared reservations against their
-// observed peaks and returns advisory right-sizing suggestions (§Phase 4). It
-// never applies anything (contract C7) and stays silent for claims without
-// enough observed data. It runs an opportunistic, debounced sweep first so the
-// peaks it reads are fresh.
-func (s Service) Recommend(ctx context.Context, req RecommendRequest) (RecommendOutput, error) {
-	store, err := s.openStore(ctx)
-	if err != nil {
-		return RecommendOutput{}, err
+// operatorState reads the operator's document through the injected seam, or
+// the canonical operator-state service.
+func (s Service) operatorState(ctx context.Context, root string) (operatorstate.Document, error) {
+	if s.LoadOperatorState != nil {
+		return s.LoadOperatorState(ctx, root)
 	}
-	defer store.Close()
-	policy, err := store.GetPolicy(ctx)
-	if err != nil {
-		return RecommendOutput{}, err
-	}
-	// Best-effort fresh sample before reading peaks (cursor-backed + sensing only).
-	_, _, _ = engine.MaybeSweepWithFootprints(ctx, store, s.source(), s.attributor(), policy, s.now, s.footprintResolver(ctx))
-	filter := engine.ClaimFilter{OwnerID: req.OwnerID, Statuses: engine.ActiveClaimStatuses()}
-	claims, err := store.ListClaims(ctx, filter)
-	if err != nil {
-		return RecommendOutput{}, err
-	}
-	footprintStore, ok := store.(engine.FootprintRepository)
-	if !ok {
-		return RecommendOutput{}, fmt.Errorf("capacity store does not support durable footprints")
-	}
-	footprints, err := footprintStore.ListFootprints(ctx, engine.FootprintFilter{})
-	if err != nil {
-		return RecommendOutput{}, err
-	}
-	return RecommendOutput{Recommendations: engine.RecommendWithFootprints(claims, footprints, policy, s.footprintResolver(ctx))}, nil
+	return operatorstate.New(operatorstate.Config{RepoRoot: root}).Effective(ctx)
 }
 
 // GCOutput reports what terminal-claim GC pruned.
@@ -370,7 +294,7 @@ type GCOutput struct {
 
 // GC prunes terminal (released/expired/preempted) claims older than the
 // terminal_retention lever. It is always safe — it frees no live capacity, only
-// trimming dead history (plan §Phase 1). A retention of 0 disables GC.
+// trimming dead history. A retention of 0 disables GC.
 func (s Service) GC(ctx context.Context) (GCOutput, error) {
 	store, err := s.openStore(ctx)
 	if err != nil {

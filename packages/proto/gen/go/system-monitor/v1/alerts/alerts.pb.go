@@ -382,8 +382,11 @@ type ListAlertsResponse struct {
 	// Whether monitoring is active. When false the evaluator does not run and
 	// the alert list is not a statement about current host health.
 	MonitoringActive bool `protobuf:"varint,5,opt,name=monitoring_active,json=monitoringActive,proto3" json:"monitoring_active,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Configured seconds between evaluator passes. Clients can use this with
+	// evaluated_at to disclose when an otherwise successful response is stale.
+	EvaluationIntervalSeconds int32 `protobuf:"varint,6,opt,name=evaluation_interval_seconds,json=evaluationIntervalSeconds,proto3" json:"evaluation_interval_seconds,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *ListAlertsResponse) Reset() {
@@ -449,6 +452,13 @@ func (x *ListAlertsResponse) GetMonitoringActive() bool {
 		return x.MonitoringActive
 	}
 	return false
+}
+
+func (x *ListAlertsResponse) GetEvaluationIntervalSeconds() int32 {
+	if x != nil {
+		return x.EvaluationIntervalSeconds
+	}
+	return 0
 }
 
 // AcknowledgeAlertRequest acknowledges one alert.
@@ -585,13 +595,14 @@ const file_system_monitor_v1_alerts_alerts_proto_rawDesc = "" +
 	"\x11ListAlertsRequest\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12%\n" +
 	"\x0einclude_events\x18\x02 \x01(\bR\rincludeEvents\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\x05R\x05limit\"\xab\x02\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"\xeb\x02\n" +
 	"\x12ListAlertsResponse\x12>\n" +
 	"\x06alerts\x18\x01 \x03(\v2&.vrooli.system_monitor.v1.alerts.AlertR\x06alerts\x12@\n" +
 	"\x05rules\x18\x02 \x03(\v2*.vrooli.system_monitor.v1.alerts.RuleStateR\x05rules\x12=\n" +
 	"\fevaluated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\vevaluatedAt\x12'\n" +
 	"\x0fsustain_seconds\x18\x04 \x01(\x05R\x0esustainSeconds\x12+\n" +
-	"\x11monitoring_active\x18\x05 \x01(\bR\x10monitoringActive\"D\n" +
+	"\x11monitoring_active\x18\x05 \x01(\bR\x10monitoringActive\x12>\n" +
+	"\x1bevaluation_interval_seconds\x18\x06 \x01(\x05R\x19evaluationIntervalSeconds\"D\n" +
 	"\x17AcknowledgeAlertRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\backed_by\x18\x02 \x01(\tR\aackedBy\"X\n" +

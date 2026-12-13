@@ -26,6 +26,10 @@ import (
 // operatorCallerEvidence is replaced in tests.
 var operatorCallerEvidence = agentscope.CallerSessionEvidence
 
+// rollbackVerifiedRootUpdate is replaced in tests to cover the fixed watchdog
+// receipt contract without invoking host service-manager effects.
+var rollbackVerifiedRootUpdate = runtimeapp.RollbackVerifiedRootUpdate
+
 // These fixed modes are separate from pressure reporting. A report-only run
 // never executes root activation, enrollment, reconciliation or restoration.
 func runCoreActivationCommand(args []string, stdout, stderr io.Writer) (bool, int) {
@@ -33,7 +37,7 @@ func runCoreActivationCommand(args []string, stdout, stderr io.Writer) (bool, in
 		return false, 0
 	}
 	mode := args[0]
-	if mode != "--core-update-capability" && mode != "--core-update-execute" && mode != "--reconcile-core-updates" && mode != "--submit-core-update" && mode != "--submit-enrolled-core-update" && mode != "--retry-core-update" && mode != "--enroll-core-updates" && mode != "--disable-core-updates" {
+	if mode != "--core-update-capability" && mode != "--core-update-execute" && mode != "--reconcile-core-updates" && mode != "--submit-core-update" && mode != "--submit-enrolled-core-update" && mode != "--retry-core-update" && mode != "--rollback-verified-core-update" && mode != "--enroll-core-updates" && mode != "--disable-core-updates" {
 		return false, 0
 	}
 	if mode == "--core-update-capability" && len(args) == 1 {
@@ -59,7 +63,7 @@ func runCoreActivationCommand(args []string, stdout, stderr io.Writer) (bool, in
 		}
 		return true, 0
 	}
-	if mode == "--core-update-capability" || (mode == "--core-update-execute" || mode == "--submit-core-update" || mode == "--retry-core-update" || mode == "--submit-enrolled-core-update") && len(args) != 3 || (mode == "--reconcile-core-updates" || mode == "--enroll-core-updates" || mode == "--disable-core-updates") && len(args) != 1 {
+	if mode == "--core-update-capability" || (mode == "--core-update-execute" || mode == "--submit-core-update" || mode == "--retry-core-update" || mode == "--submit-enrolled-core-update" || mode == "--rollback-verified-core-update") && len(args) != 3 || (mode == "--reconcile-core-updates" || mode == "--enroll-core-updates" || mode == "--disable-core-updates") && len(args) != 1 {
 		_, _ = fmt.Fprintln(stderr, "invalid fixed root update invocation")
 		return true, 2
 	}
@@ -109,6 +113,11 @@ func runCoreActivationCommand(args []string, stdout, stderr io.Writer) (bool, in
 			return true, 1
 		}
 		return true, 0
+	}
+	if mode == "--rollback-verified-core-update" {
+		ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+		defer cancel()
+		return true, runVerifiedCoreUpdateRollback(ctx, home, args[1], args[2], stdout, stderr)
 	}
 	if mode == "--submit-core-update" || mode == "--retry-core-update" || mode == "--submit-enrolled-core-update" {
 		ctx, cancel := context.WithTimeout(ctx, 8*time.Minute)
@@ -198,6 +207,26 @@ func runCoreActivationCommand(args []string, stdout, stderr io.Writer) (bool, in
 		return true, 1
 	}
 	return true, 0
+}
+
+func runVerifiedCoreUpdateRollback(ctx context.Context, home, id, candidateSHA string, stdout, stderr io.Writer) int {
+	record, err := rollbackVerifiedRootUpdate(ctx, home, id, candidateSHA)
+	if record.ID != "" {
+		_ = json.NewEncoder(stdout).Encode(struct {
+			ID           string               `json:"id"`
+			Phase        coreactivation.Phase `json:"phase"`
+			FailureClass string               `json:"failure_class"`
+		}{record.ID, record.Phase, record.FailureClass})
+	}
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "verified root update rollback did not complete:", err)
+		return 1
+	}
+	if record.ID != id || record.CandidateSHA != candidateSHA || record.Phase != coreactivation.FailedRestored || record.FailureClass != coreactivation.FailurePostVerificationPublication {
+		_, _ = fmt.Fprintln(stderr, "verified root update rollback returned a mismatched terminal receipt")
+		return 1
+	}
+	return 0
 }
 
 // boundedRefusalReason keeps a refusal receipt within the installer's 8 KiB

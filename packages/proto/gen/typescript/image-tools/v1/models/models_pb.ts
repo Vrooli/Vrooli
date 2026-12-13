@@ -391,7 +391,7 @@ export const StateOverrideSchema: GenMessage<StateOverride> = /*@__PURE__*/
  * Geometry is the canvas a model can actually draw well — a property of the
  * weights, answered by the scenario that owns the model registry.
  *
- * It is on the wire because callers were otherwise guessing it. Backdrop Studio
+ * It is on the wire because callers were otherwise guessing it. Graphics Studio
  * carried three constants named for Stable Diffusion 1.5 and applied them to
  * whichever model the selector chose, which on an SDXL or FLUX host discards
  * half the trained resolution and quantises to a stride the model does not use.

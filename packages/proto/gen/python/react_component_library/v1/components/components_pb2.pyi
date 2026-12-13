@@ -682,6 +682,26 @@ class DeleteComponentContentResponse(_message.Message):
     sha256: str
     def __init__(self, source_path: _Optional[str] = ..., sha256: _Optional[str] = ...) -> None: ...
 
+class GenerateComponentStoriesRequest(_message.Message):
+    __slots__ = ("component_id",)
+    COMPONENT_ID_FIELD_NUMBER: _ClassVar[int]
+    component_id: str
+    def __init__(self, component_id: _Optional[str] = ...) -> None: ...
+
+class GenerateComponentStoriesResponse(_message.Message):
+    __slots__ = ("component_id", "version", "story_json", "source_path", "story_count")
+    COMPONENT_ID_FIELD_NUMBER: _ClassVar[int]
+    VERSION_FIELD_NUMBER: _ClassVar[int]
+    STORY_JSON_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_PATH_FIELD_NUMBER: _ClassVar[int]
+    STORY_COUNT_FIELD_NUMBER: _ClassVar[int]
+    component_id: str
+    version: str
+    story_json: str
+    source_path: str
+    story_count: int
+    def __init__(self, component_id: _Optional[str] = ..., version: _Optional[str] = ..., story_json: _Optional[str] = ..., source_path: _Optional[str] = ..., story_count: _Optional[int] = ...) -> None: ...
+
 class ComponentVersion(_message.Message):
     __slots__ = ("id", "component_id", "library_id", "version", "status", "source_path", "content_sha256", "changelog_md", "indexed_at", "released_at", "files", "parity_report", "kit_compatibility")
     ID_FIELD_NUMBER: _ClassVar[int]

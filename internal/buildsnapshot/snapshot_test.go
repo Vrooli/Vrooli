@@ -79,9 +79,9 @@ func TestCreateCapturesTheCompilerInputsByteForByte(t *testing.T) {
 	if !retention.IsBuildSnapshotTemporaryName(snapshot.Dir) {
 		t.Fatalf("snapshot did not use the governed producer name: %q", snapshot.Dir)
 	}
-	marker, err := snapshot.hold.Stat()
-	if err != nil || marker.Name() != retention.BuildSnapshotTemporaryMarker || marker.Size() != 0 ||
-		(runtime.GOOS != "windows" && marker.Mode().Perm() != 0o600) {
+	markerPath := filepath.Join(snapshot.Dir, retention.BuildSnapshotTemporaryMarker)
+	marker, err := os.Stat(markerPath)
+	if err != nil || marker.Size() != 0 || (runtime.GOOS != "windows" && marker.Mode().Perm() != 0o600) || !snapshot.HasActiveDeclaration() {
 		t.Fatalf("active snapshot lacks its held producer declaration: %v %v", marker, err)
 	}
 	if _, err := os.Stat(filepath.Join(snapshot.Dir, "generated.go")); err != nil {
@@ -123,8 +123,8 @@ func TestCreateCapturesTheCompilerInputsByteForByte(t *testing.T) {
 	if _, err := os.Stat(snapshot.Dir); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("snapshot directory survived removal: %v", err)
 	}
-	if _, err := snapshot.hold.Stat(); !errors.Is(err, os.ErrClosed) {
-		t.Fatalf("removing the snapshot did not release its active declaration: %v", err)
+	if snapshot.HasActiveDeclaration() {
+		t.Fatal("removing the snapshot did not release its active declaration")
 	}
 }
 

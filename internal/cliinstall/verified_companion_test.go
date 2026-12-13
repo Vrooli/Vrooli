@@ -760,6 +760,111 @@ func TestInterruptedOrdinaryBundleFencesAndResumesRetainedBytes(t *testing.T) {
 	}
 }
 
+func TestPreparedBundleInstallCannotSupersedePendingEnrolledRestore(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("SUDO_USER", "")
+	bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(bin, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(bin, "vrooli")
+	if err := os.WriteFile(root, []byte("serving root"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	snapshotDir := filepath.Join(bin, ".vrooli-prior-bundle-test")
+	if err := os.MkdirAll(snapshotDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	snapshot := filepath.Join(snapshotDir, "vrooli")
+	if err := os.WriteFile(snapshot, []byte("saved serving root"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	releaseWorkflow, err := buildinfo.AcquireRootBundleWorkflow(context.Background(), home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	update := buildinfo.RootUpdateResult{ID: "restore-update-identity", CandidateSHA: strings.Repeat("a", 64)}
+	if err := buildinfo.BeginEnrolledBundleRestoreIntent(context.Background(), root, snapshotDir, []string{snapshot, "", ""}, update); err != nil {
+		releaseWorkflow()
+		t.Fatal(err)
+	}
+	releaseWorkflow()
+
+	err = InstallPreparedBundle(t.TempDir(), bin, "")
+	var pending buildinfo.EnrolledBundleRestorePendingError
+	if !errors.As(err, &pending) || pending.CoordinatorID != update.ID {
+		t.Fatalf("prepared install did not preserve pending coordinator identity %q: %v", update.ID, err)
+	}
+	candidate := filepath.Join(t.TempDir(), "vrooli")
+	if err := os.WriteFile(candidate, []byte("replacement root"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	currentSHA, err := installedImageSHA(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, install := range map[string]func() error{
+		"atomic install":          func() error { return AtomicInstall(candidate, root) },
+		"expected atomic install": func() error { return AtomicInstallExpected(candidate, root, currentSHA) },
+	} {
+		err := install()
+		if !errors.As(err, &pending) || pending.CoordinatorID != update.ID {
+			t.Fatalf("%s bypassed pending coordinator identity %q: %v", name, update.ID, err)
+		}
+	}
+	if got, err := os.ReadFile(root); err != nil || string(got) != "serving root" {
+		t.Fatalf("pending restore guard changed serving root: %q (%v)", got, err)
+	}
+}
+
+func TestEnrolledPreparedRootHandoffReleasesWorkflowForCoordinator(t *testing.T) {
+	home := t.TempDir()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	parentRelease, err := buildinfo.AcquireRootBundleWorkflow(ctx, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var order []string
+	update := buildinfo.RootUpdateResult{ID: "verified-update", CandidateSHA: strings.Repeat("b", 64)}
+	got, reacquired, err := handoffRootUpdateWithoutWorkflowLock(
+		ctx,
+		parentRelease,
+		func(ctx context.Context) (buildinfo.RootUpdateResult, error) {
+			childRelease, err := buildinfo.AcquireRootBundleMutationWorkflow(ctx, home)
+			if err != nil {
+				return buildinfo.RootUpdateResult{}, fmt.Errorf("coordinator could not acquire released workflow: %w", err)
+			}
+			childRelease()
+			order = append(order, "coordinator")
+			return update, nil
+		},
+		func(ctx context.Context, observed buildinfo.RootUpdateResult) (func(), error) {
+			if observed != update {
+				return nil, fmt.Errorf("handoff identity changed: got %+v, want %+v", observed, update)
+			}
+			release, err := buildinfo.AcquireRootBundleMutationWorkflow(ctx, home)
+			if err != nil {
+				return nil, err
+			}
+			order = append(order, "reacquired")
+			return release, nil
+		},
+	)
+	if err != nil {
+		parentRelease()
+		t.Fatalf("coordinator handoff deadlocked or failed: %v", err)
+	}
+	if got != update || strings.Join(order, ",") != "coordinator,reacquired" {
+		t.Fatalf("handoff identity/order = %+v / %v", got, order)
+	}
+	reacquired()
+}
+
 func TestAbortOrdinaryBundleRequiresUnchangedPrior(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

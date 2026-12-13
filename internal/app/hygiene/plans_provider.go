@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/vrooli/api-core/demand"
 	"github.com/vrooli/vrooli/internal/tuning"
 
 	plansapp "github.com/vrooli/vrooli/internal/app/plans"
@@ -51,23 +52,25 @@ type PlanReconcileItem struct {
 }
 
 type plansProvider struct {
-	root              string
-	reconciler        PlanReconciler
-	unavailableReason string
+	root           string
+	reconciler     PlanReconciler
+	statusSnapshot *gitStatusSnapshot
+	demandClient   demand.LeaseClient
 }
 
 func (p plansProvider) ID() string { return plansProviderID }
 
-func (p plansProvider) Budget() time.Duration { return tuning.CredentialServiceTimeout() }
+func (p plansProvider) Budget() time.Duration { return tuning.HygienePlanProviderBudget() }
 
 func (p plansProvider) Run(ctx context.Context, req Request, report *Report) error {
-	if p.reconciler == nil {
-		reason := p.unavailableReason
-		if reason == "" {
-			reason = "plan-manager reconciler is not configured"
+	reconciler := p.reconciler
+	if reconciler == nil {
+		var err error
+		reconciler, err = NewDefaultPlanReconciler(ctx, p.demandClient)
+		if err != nil {
+			p.runStaticFallback(ctx, report, req.RequirePlanProvider, err.Error())
+			return nil
 		}
-		p.runStaticFallback(report, req.RequirePlanProvider, reason)
-		return nil
 	}
 	runReq := PlanReconcileRequest{
 		DryRun:          !(req.FixSafe && req.Plans),
@@ -78,10 +81,10 @@ func (p plansProvider) Run(ctx context.Context, req Request, report *Report) err
 		IncludeArchived: false,
 		WorkspaceRoot:   p.root,
 	}
-	reconcile, err := p.reconciler.ReconcilePlans(ctx, runReq)
+	reconcile, err := reconciler.ReconcilePlans(ctx, runReq)
 	if err != nil {
 		if planManagerDegraded(err) {
-			p.runStaticFallback(report, req.RequirePlanProvider, err.Error())
+			p.runStaticFallback(ctx, report, req.RequirePlanProvider, err.Error())
 			return nil
 		}
 		p.reportCanonicalFailure(report, err)
@@ -227,25 +230,27 @@ func (p plansProvider) applyReconcile(report *Report, _ Request, reconcile PlanR
 	}
 }
 
-func (p plansProvider) runStaticFallback(report *Report, required bool, reason string) {
-	candidates, err := DetectPlanCandidates(p.root)
-	if err != nil {
-		report.addCheck("plan_candidates", false, SeverityError, err.Error())
-		report.addFinding(Finding{
-			Severity:   SeverityError,
-			Code:       "plan_candidate_scan",
-			Message:    err.Error(),
-			Fixability: FixabilityManual,
-			NextActions: []Action{{
-				Code:    "inspect_plan_candidate_scan",
-				Message: "Inspect the plan-candidate scan error and rerun hygiene.",
-			}},
-		})
-		return
+func (p plansProvider) runStaticFallback(ctx context.Context, report *Report, required bool, reason string) {
+	var candidates []PlanCandidate
+	var err error
+	if p.statusSnapshot != nil {
+		var statuses map[string]string
+		statuses, err = p.statusSnapshot.entries(ctx)
+		if err == nil {
+			candidates = detectPlanCandidates(p.root, statuses)
+		}
+	} else {
+		candidates, err = DetectPlanCandidates(p.root)
 	}
-	report.PlanCandidates = candidates
+	if err != nil {
+		reason = fmt.Sprintf("%s; static candidate scan failed: %v", reason, err)
+	} else {
+		report.PlanCandidates = candidates
+	}
 	message := "plan-manager unavailable; canonical plan hygiene verification was skipped"
-	if len(candidates) > 0 {
+	if err != nil {
+		message = "plan-manager unavailable; static candidate scan also failed"
+	} else if len(candidates) > 0 {
 		message = fmt.Sprintf("plan-manager unavailable; static scan found %d likely scratch plan candidates", len(candidates))
 	}
 	action := Action{

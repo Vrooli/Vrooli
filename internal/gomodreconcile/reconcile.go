@@ -15,7 +15,7 @@
 // cheaply; Converge computes the full converged state on a scratch copy; and
 // Convergence.Write installs it. Deciding whether a converged state may be
 // written without a new dependency decision belongs to the governance gate in
-// internal/dependencygovernance, not here.
+// Scenario Dependency Analyzer, not here.
 //
 // The go command stays authoritative for module semantics (`go mod edit`,
 // `go mod tidy`); golang.org/x/mod only parses go.mod files and orders go.sum.
@@ -37,7 +37,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"sync"
 
 	repocontract "github.com/vrooli/repo-contract-go"
 	"golang.org/x/mod/modfile"
@@ -45,11 +44,6 @@ import (
 
 // Topology maps an in-repo Go module path to its absolute on-disk directory.
 type Topology map[string]string
-
-var topologyCache = struct {
-	sync.Mutex
-	byRoot map[string]Topology
-}{byRoot: map[string]Topology{}}
 
 // goModView is the subset of `go mod edit -json` output we consume.
 type goModView struct {
@@ -88,16 +82,6 @@ type MissingReplace struct {
 // reconcilable surfaces.
 func LoadTopology(repoRoot string) (Topology, error) {
 	repoRoot = filepath.Clean(repoRoot)
-	topologyCache.Lock()
-	if cached, ok := topologyCache.byRoot[repoRoot]; ok {
-		out := make(Topology, len(cached))
-		for path, dir := range cached {
-			out[path] = dir
-		}
-		topologyCache.Unlock()
-		return out, nil
-	}
-	topologyCache.Unlock()
 	topo := make(Topology)
 	// The repository-root Go module owns the control plane even though the
 	// contract exposes cmd/ and internal/ as its concrete source targets. Add
@@ -107,19 +91,23 @@ func LoadTopology(repoRoot string) (Topology, error) {
 	if modulePath := readModulePath(filepath.Join(repoRoot, "go.mod")); modulePath != "" {
 		topo[modulePath] = repoRoot
 	}
-	targetRoots, err := reconcilableTargetRoots(repoRoot)
+	contract, err := repocontract.LoadDefault(repoRoot)
+	if err != nil {
+		return nil, fmt.Errorf("load repository contract for Go module topology: %w", err)
+	}
+	targetRoots, err := reconcilableTargetRoots(contract, repoRoot)
 	if err != nil {
 		return nil, err
 	}
 	skipDir := map[string]struct{}{
-		".git": {}, "node_modules": {}, "vendor": {}, "data": {},
+		"data": {},
 		"dist": {}, "build": {}, ".cache": {},
 		// Retained snapshots are evidence, not source module providers. A
 		// scenario target contains its docs too, so the target-root check alone
 		// cannot distinguish an archived go.mod from a production module.
 		"docs": {}, "testdata": {}, "evidence": {}, ".vrooli": {},
 	}
-	err = filepath.WalkDir(repoRoot, func(path string, d fs.DirEntry, err error) error {
+	err = contract.WalkSource(repoRoot, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
 		}
@@ -149,9 +137,6 @@ func LoadTopology(repoRoot string) (Topology, error) {
 	if err != nil {
 		return nil, err
 	}
-	topologyCache.Lock()
-	topologyCache.byRoot[repoRoot] = topo
-	topologyCache.Unlock()
 	return topo, nil
 }
 
@@ -160,11 +145,7 @@ func LoadTopology(repoRoot string) (Topology, error) {
 // not Go module roots; source-bearing target kinds are the only roots relevant
 // to dependency reconciliation. In particular, template modules are not
 // targets and must never enter the topology.
-func reconcilableTargetRoots(repoRoot string) ([]string, error) {
-	contract, err := repocontract.LoadDefault(repoRoot)
-	if err != nil {
-		return nil, fmt.Errorf("load repository contract for Go module topology: %w", err)
-	}
+func reconcilableTargetRoots(contract *repocontract.Contract, repoRoot string) ([]string, error) {
 	targets, err := contract.EnumerateTargets(repoRoot)
 	if err != nil {
 		return nil, fmt.Errorf("enumerate repository targets for Go module topology: %w", err)

@@ -51,33 +51,16 @@ func RootHandler[C any](stdout, stderr func(C) io.Writer, globals func(C) rootcl
 		if _, manifestBound := manifestLifecycleCommands[args[0]]; !manifestBound || manifestdispatch.WantsHelp(args[1:]) {
 			return handler(ctx, args[1:])
 		}
-		manifest, err := cliapp.ParseManifest(climanifest.Bytes())
-		if err != nil {
-			return err
-		}
-		group := manifest.FindGroup("scenario")
-		if group == nil {
-			return fmt.Errorf("cli manifest: scenario group not found")
-		}
-		bindings := make(map[string]func(cliapp.RunContext) error, len(group.Commands))
-		for _, command := range group.Commands {
-			boundHandler, exists := lookup(command.Name)
+		loadedGroup, err := cliapp.LoadFromManifestByName(climanifest.Bytes(), "scenario", func(name string) func(cliapp.RunContext) error {
+			boundHandler, exists := lookup(name)
 			if !exists {
-				return fmt.Errorf("cli manifest: scenario command %q has no registered handler", command.Name)
+				return nil
 			}
-			bindingKey := command.Binding.BindingKey()
-			if command.Binding.Kind == "local" {
-				bindingKey = command.Binding.Handler
-				if bindingKey == "" {
-					bindingKey = command.Name
-				}
-			}
-			bindings[bindingKey] = func(runCtx cliapp.RunContext) error {
+			return func(runCtx cliapp.RunContext) error {
 				legacyArgs := manifestdispatch.WithJSON(manifestdispatch.LegacyArgs(runCtx), runCtx.JSON())
 				return boundHandler(ctx, legacyArgs)
 			}
-		}
-		loadedGroup, err := cliapp.LoadFromManifest(climanifest.Bytes(), "scenario", bindings)
+		})
 		if err != nil {
 			return err
 		}
@@ -213,7 +196,7 @@ func buildScenarioReadHandlers[C any](deps rootcli.HandlerDeps[C]) map[CommandID
 					return StatusResponse{}, err
 				}
 				resp, err := StatusResponseFrom(format, func(req StatusRequest) (scenarioapp.StatusResponse, error) {
-					return service.Status(scenarioapp.StatusRequest(req))
+					return service.StatusContext(rootcli.ResolveOperationContext(deps, ctx), scenarioapp.StatusRequest(req))
 				}, req)
 				return resp, err
 			},
@@ -292,11 +275,17 @@ func scenarioWaitHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Handler[C] 
 				if req.TimeoutSeconds > 0 {
 					args = []string{"--timeout", strconv.Itoa(req.TimeoutSeconds)}
 				}
+				if req.OperationID != "" {
+					args = append(args, "--operation-id", req.OperationID)
+				}
 				payload, callErr := callRemoteScenario(deps, ctx, node, remoteScenario, "scenario wait", args, true)
 				if callErr != nil {
 					return WaitResponse{}, lifecycleFailureError(deps, ctx, "wait", []string{req.Name}, callErr)
 				}
 				resp, decodeErr := decodeRemoteWait(payload)
+				if decodeErr == nil && req.OperationID != "" && (resp.Operation == nil || resp.Operation.OperationID != req.OperationID) {
+					decodeErr = fmt.Errorf("remote wait did not return requested operation %q", req.OperationID)
+				}
 				if decodeErr != nil {
 					return WaitResponse{}, lifecycleFailureError(deps, ctx, "wait", []string{req.Name}, decodeErr)
 				}
@@ -307,59 +296,43 @@ func scenarioWaitHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Handler[C] 
 				return WaitResponse{}, err
 			}
 			stderr := deps.Stderr(ctx)
-			if message, parked := ParkScenarioWait(stderr, req.Name); parked {
-				return WaitResponse{Scenario: req.Name, ParkedMessage: message}, nil
+			// The park producer is keyed by instance only. A pinned wait must
+			// observe the exact record inline instead of following a later start.
+			if req.OperationID == "" {
+				if message, parked := ParkScenarioWait(stderr, req.Name); parked {
+					return WaitResponse{Scenario: req.Name, ParkedMessage: message}, nil
+				}
 			}
 			WarnIfEagerScenarioWait(stderr, req.Name, time.Now())
 			service := NewRunnerService(runner)
-			appReq := scenarioapp.WaitRequest{Name: req.Name, TimeoutSeconds: req.TimeoutSeconds}
-			if format != cliout.FormatJSON {
-				out := deps.Stdout(ctx)
-				appReq.OnTransition = func(view lifecycle.StartOperationView) {
+			id := req.OperationID
+			req.OnTransition = func(view lifecycle.StartOperationView) {
+				id = view.OperationID
+				if format != cliout.FormatJSON {
 					if line := view.TransitionLine(); line != "" {
-						fmt.Fprintln(out, line)
+						fmt.Fprintln(deps.Stdout(ctx), line)
 					}
 				}
 			}
-
-			type waitResult struct {
-				resp scenarioapp.WaitResponse
-				err  error
+			waitCtx, stop := signal.NotifyContext(rootcli.ResolveOperationContext(deps, ctx), os.Interrupt)
+			defer stop()
+			resp, err := service.WaitContext(waitCtx, req)
+			if resp.Operation != nil {
+				id = resp.Operation.OperationID
 			}
-			resultCh := make(chan waitResult, 1)
-			go func() {
-				resp, err := service.Wait(appReq)
-				resultCh <- waitResult{resp, err}
-			}()
-			sigCh := make(chan os.Signal, 1)
-			signal.Notify(sigCh, os.Interrupt)
-			defer signal.Stop(sigCh)
-			var resp scenarioapp.WaitResponse
-			select {
-			case r := <-resultCh:
-				if r.err != nil {
-					return WaitResponse{}, r.err
-				}
-				resp = r.resp
-			case <-sigCh:
-				fmt.Fprintf(stderr, "detached from scenario wait; the start (if any) continues — re-attach with `vrooli scenario wait %s --json`\n", req.Name)
+			if errors.Is(waitCtx.Err(), context.Canceled) && err != nil {
+				fmt.Fprintf(stderr, "detached from scenario wait; the start (if any) continues — re-attach with `%s`\n", ScenarioWaitCommand(req.Name, id))
 				return WaitResponse{Scenario: req.Name, Verdict: WaitVerdictDetached, Source: "detached"}, nil
 			}
+			if err != nil {
+				return WaitResponse{}, err
+			}
 			if resp.Verdict == lifecycle.WaitVerdictTimeout {
-				fmt.Fprintf(stderr, "scenario wait: timeout ceiling elapsed after %ds; the start is still running — re-attach with `vrooli scenario wait %s --json` (size --timeout as ETA + 75%% buffer)\n", resp.WaitedSeconds, req.Name)
+				fmt.Fprintf(stderr, "scenario wait: timeout ceiling elapsed after %ds; the start is still running — re-attach with `%s` (size --timeout as ETA + 75%% buffer)\n", resp.WaitedSeconds, ScenarioWaitCommand(req.Name, id))
 			} else {
 				ClearScenarioWaitAttempt(req.Name)
 			}
-			return WaitResponse{
-				Success:       resp.Success,
-				Scenario:      resp.Scenario,
-				Verdict:       resp.Verdict,
-				ExitCode:      resp.ExitCode,
-				Source:        resp.Source,
-				WaitedSeconds: resp.WaitedSeconds,
-				Error:         resp.Error,
-				Operation:     resp.Operation,
-			}, nil
+			return resp, nil
 		},
 		RenderWaitResponse,
 	)
@@ -880,7 +853,7 @@ func remoteOperationView(operation *cliv1.ScenarioStartOperation) *lifecycle.Sta
 	}
 	view := &lifecycle.StartOperationView{
 		OperationID: operation.GetOperationId(), Scenario: operation.GetScenario(), Variant: operation.GetVariant(),
-		Operation: operation.GetOperation(), Status: operation.GetStatus(), Verdict: operation.GetVerdict(),
+		Operation: operation.GetOperation(), Status: scenarioruntime.StartOperationStatus(operation.GetStatus()), Verdict: operation.GetVerdict(),
 		Error: operation.GetError(), CurrentStep: operation.GetCurrentStep(), DependencyCurrent: operation.GetDependencyCurrent(),
 		DependencyIndex: int(operation.GetDependencyIndex()), DependencyTotal: int(operation.GetDependencyTotal()),
 		ElapsedSeconds: int(operation.GetElapsedSeconds()), ETAKnown: operation.GetEtaKnown(), ETASeconds: int(operation.GetEtaSeconds()),

@@ -149,6 +149,64 @@ class Candidate(_message.Message):
     capability_declaration: CapabilityDeclaration
     def __init__(self, source_revision: _Optional[str] = ..., profile_revision: _Optional[str] = ..., build_inputs: _Optional[_Mapping[str, str]] = ..., dependency_lock_digest: _Optional[str] = ..., policy_digest: _Optional[str] = ..., artifacts: _Optional[_Iterable[_Union[CandidateArtifact, _Mapping]]] = ..., candidate_id: _Optional[str] = ..., capability_declaration: _Optional[_Union[CapabilityDeclaration, _Mapping]] = ...) -> None: ...
 
+class CandidateIntent(_message.Message):
+    __slots__ = ("scenario", "profile_id", "candidate_commit", "profile_revision", "policy_digest", "capability_declaration", "targets", "channel", "policy_version", "destination_revision_id", "authorization_epoch", "source_release_digest", "expected_linux_signer_ref")
+    SCENARIO_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_ID_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_COMMIT_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_REVISION_FIELD_NUMBER: _ClassVar[int]
+    POLICY_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    CAPABILITY_DECLARATION_FIELD_NUMBER: _ClassVar[int]
+    TARGETS_FIELD_NUMBER: _ClassVar[int]
+    CHANNEL_FIELD_NUMBER: _ClassVar[int]
+    POLICY_VERSION_FIELD_NUMBER: _ClassVar[int]
+    DESTINATION_REVISION_ID_FIELD_NUMBER: _ClassVar[int]
+    AUTHORIZATION_EPOCH_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_RELEASE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_LINUX_SIGNER_REF_FIELD_NUMBER: _ClassVar[int]
+    scenario: str
+    profile_id: str
+    candidate_commit: str
+    profile_revision: str
+    policy_digest: str
+    capability_declaration: CapabilityDeclaration
+    targets: _containers.RepeatedCompositeFieldContainer[TargetIdentity]
+    channel: str
+    policy_version: int
+    destination_revision_id: str
+    authorization_epoch: int
+    source_release_digest: str
+    expected_linux_signer_ref: str
+    def __init__(self, scenario: _Optional[str] = ..., profile_id: _Optional[str] = ..., candidate_commit: _Optional[str] = ..., profile_revision: _Optional[str] = ..., policy_digest: _Optional[str] = ..., capability_declaration: _Optional[_Union[CapabilityDeclaration, _Mapping]] = ..., targets: _Optional[_Iterable[_Union[TargetIdentity, _Mapping]]] = ..., channel: _Optional[str] = ..., policy_version: _Optional[int] = ..., destination_revision_id: _Optional[str] = ..., authorization_epoch: _Optional[int] = ..., source_release_digest: _Optional[str] = ..., expected_linux_signer_ref: _Optional[str] = ...) -> None: ...
+
+class CandidateIntentRecord(_message.Message):
+    __slots__ = ("candidate_intent_id", "intent", "created_at")
+    CANDIDATE_INTENT_ID_FIELD_NUMBER: _ClassVar[int]
+    INTENT_FIELD_NUMBER: _ClassVar[int]
+    CREATED_AT_FIELD_NUMBER: _ClassVar[int]
+    candidate_intent_id: str
+    intent: CandidateIntent
+    created_at: _timestamp_pb2.Timestamp
+    def __init__(self, candidate_intent_id: _Optional[str] = ..., intent: _Optional[_Union[CandidateIntent, _Mapping]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+
+class CandidatePreparationContext(_message.Message):
+    __slots__ = ("profile_id", "scenario", "profile_version", "profile_revision", "policy_version", "policy_digest", "linux_signer_ref")
+    PROFILE_ID_FIELD_NUMBER: _ClassVar[int]
+    SCENARIO_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_VERSION_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_REVISION_FIELD_NUMBER: _ClassVar[int]
+    POLICY_VERSION_FIELD_NUMBER: _ClassVar[int]
+    POLICY_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    LINUX_SIGNER_REF_FIELD_NUMBER: _ClassVar[int]
+    profile_id: str
+    scenario: str
+    profile_version: int
+    profile_revision: str
+    policy_version: int
+    policy_digest: str
+    linux_signer_ref: str
+    def __init__(self, profile_id: _Optional[str] = ..., scenario: _Optional[str] = ..., profile_version: _Optional[int] = ..., profile_revision: _Optional[str] = ..., policy_version: _Optional[int] = ..., policy_digest: _Optional[str] = ..., linux_signer_ref: _Optional[str] = ...) -> None: ...
+
 class DestinationRevision(_message.Message):
     __slots__ = ("kind", "destination_id", "configuration_digest", "channel", "expected_channel_revision", "destination_revision_id")
     KIND_FIELD_NUMBER: _ClassVar[int]
@@ -230,7 +288,7 @@ class ClientUpdateReceipt(_message.Message):
     def __init__(self, candidate_id: _Optional[str] = ..., predecessor_ref: _Optional[str] = ..., successor_digest: _Optional[str] = ..., target_id: _Optional[str] = ..., verified_version: _Optional[str] = ..., outcome: _Optional[_Union[ReceiptOutcome, str]] = ..., producer: _Optional[str] = ..., external_receipt: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class RecoveryReceipt(_message.Message):
-    __slots__ = ("release_id", "candidate_id", "destination_revision_id", "deployment_id", "action", "outcome", "health", "external_receipt", "observed_at", "dry_run", "bundle_sha256")
+    __slots__ = ("release_id", "candidate_id", "destination_revision_id", "deployment_id", "action", "outcome", "health", "external_receipt", "observed_at", "dry_run", "bundle_sha256", "release_digest")
     RELEASE_ID_FIELD_NUMBER: _ClassVar[int]
     CANDIDATE_ID_FIELD_NUMBER: _ClassVar[int]
     DESTINATION_REVISION_ID_FIELD_NUMBER: _ClassVar[int]
@@ -242,6 +300,7 @@ class RecoveryReceipt(_message.Message):
     OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
     DRY_RUN_FIELD_NUMBER: _ClassVar[int]
     BUNDLE_SHA256_FIELD_NUMBER: _ClassVar[int]
+    RELEASE_DIGEST_FIELD_NUMBER: _ClassVar[int]
     release_id: str
     candidate_id: str
     destination_revision_id: str
@@ -253,7 +312,8 @@ class RecoveryReceipt(_message.Message):
     observed_at: _timestamp_pb2.Timestamp
     dry_run: bool
     bundle_sha256: str
-    def __init__(self, release_id: _Optional[str] = ..., candidate_id: _Optional[str] = ..., destination_revision_id: _Optional[str] = ..., deployment_id: _Optional[str] = ..., action: _Optional[str] = ..., outcome: _Optional[str] = ..., health: _Optional[str] = ..., external_receipt: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., dry_run: _Optional[bool] = ..., bundle_sha256: _Optional[str] = ...) -> None: ...
+    release_digest: str
+    def __init__(self, release_id: _Optional[str] = ..., candidate_id: _Optional[str] = ..., destination_revision_id: _Optional[str] = ..., deployment_id: _Optional[str] = ..., action: _Optional[str] = ..., outcome: _Optional[str] = ..., health: _Optional[str] = ..., external_receipt: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., dry_run: _Optional[bool] = ..., bundle_sha256: _Optional[str] = ..., release_digest: _Optional[str] = ...) -> None: ...
 
 class ReleaseOperation(_message.Message):
     __slots__ = ("operation_id", "release_id", "profile_id", "idempotency_key", "status", "active_stage", "error", "created_at", "updated_at", "completed_at", "cloud_step", "cloud_spend_quote_idempotency_key", "cloud_compute_manager_instance_id", "cloud_acquire_idempotency_key", "cloud_acquire_region", "cloud_acquire_receipt", "cloud_teardown_receipt", "cloud_lease_renewal_receipt")
@@ -394,7 +454,7 @@ class CloudLeaseRenewalReceipt(_message.Message):
     def __init__(self, schema_version: _Optional[int] = ..., operation_id: _Optional[str] = ..., release_id: _Optional[str] = ..., profile_id: _Optional[str] = ..., renewal_idempotency_key: _Optional[str] = ..., acquisition_receipt_sha256: _Optional[str] = ..., compute_manager_instance_id: _Optional[str] = ..., old_expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., new_expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., quote_idempotency_key: _Optional[str] = ..., quote_fingerprint: _Optional[str] = ..., authorization_fact: _Optional[str] = ..., state: _Optional[_Union[CloudLeaseRenewalState, str]] = ..., reason: _Optional[str] = ..., persisted_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., compute_manager_provider: _Optional[str] = ..., compute_manager_provider_instance_id: _Optional[str] = ..., requested_until: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., compute_manager_receipt: _Optional[_Union[_instance_pb2.RenewalReceipt, _Mapping]] = ...) -> None: ...
 
 class ReleaseCloudStep(_message.Message):
-    __slots__ = ("operation_id", "fence", "request_key", "request_digest", "state", "deployment_id", "owner_operation_id", "receipt_json", "reason", "updated_at", "verification_receipt_json", "recovery_idempotency_key", "recovery_owner_operation_id", "recovery_state", "recovery_preview_ref", "recovery_receipt_json", "recovery_reason", "verification_key", "verification_request_digest", "verification_state", "verification_attempted_at", "managed_dns_state", "managed_dns_reason", "managed_dns_evidence_sha256")
+    __slots__ = ("operation_id", "fence", "request_key", "request_digest", "state", "deployment_id", "owner_operation_id", "receipt_json", "reason", "updated_at", "verification_receipt_json", "recovery_idempotency_key", "recovery_owner_operation_id", "recovery_state", "recovery_preview_ref", "recovery_receipt_json", "recovery_reason", "verification_key", "verification_request_digest", "verification_state", "verification_attempted_at", "managed_dns_state", "managed_dns_reason", "managed_dns_evidence_sha256", "target_verification_receipt_json", "target_verification_key", "target_verification_request_digest", "target_verification_state", "target_verification_attempted_at", "recovery_release_digest", "recovery_target_verification_receipt_json", "recovery_target_verification_key", "recovery_target_verification_request_digest", "recovery_target_verification_state", "recovery_target_verification_attempted_at")
     OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
     FENCE_FIELD_NUMBER: _ClassVar[int]
     REQUEST_KEY_FIELD_NUMBER: _ClassVar[int]
@@ -419,6 +479,17 @@ class ReleaseCloudStep(_message.Message):
     MANAGED_DNS_STATE_FIELD_NUMBER: _ClassVar[int]
     MANAGED_DNS_REASON_FIELD_NUMBER: _ClassVar[int]
     MANAGED_DNS_EVIDENCE_SHA256_FIELD_NUMBER: _ClassVar[int]
+    TARGET_VERIFICATION_RECEIPT_JSON_FIELD_NUMBER: _ClassVar[int]
+    TARGET_VERIFICATION_KEY_FIELD_NUMBER: _ClassVar[int]
+    TARGET_VERIFICATION_REQUEST_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    TARGET_VERIFICATION_STATE_FIELD_NUMBER: _ClassVar[int]
+    TARGET_VERIFICATION_ATTEMPTED_AT_FIELD_NUMBER: _ClassVar[int]
+    RECOVERY_RELEASE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    RECOVERY_TARGET_VERIFICATION_RECEIPT_JSON_FIELD_NUMBER: _ClassVar[int]
+    RECOVERY_TARGET_VERIFICATION_KEY_FIELD_NUMBER: _ClassVar[int]
+    RECOVERY_TARGET_VERIFICATION_REQUEST_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    RECOVERY_TARGET_VERIFICATION_STATE_FIELD_NUMBER: _ClassVar[int]
+    RECOVERY_TARGET_VERIFICATION_ATTEMPTED_AT_FIELD_NUMBER: _ClassVar[int]
     operation_id: str
     fence: int
     request_key: str
@@ -443,7 +514,18 @@ class ReleaseCloudStep(_message.Message):
     managed_dns_state: str
     managed_dns_reason: str
     managed_dns_evidence_sha256: str
-    def __init__(self, operation_id: _Optional[str] = ..., fence: _Optional[int] = ..., request_key: _Optional[str] = ..., request_digest: _Optional[str] = ..., state: _Optional[str] = ..., deployment_id: _Optional[str] = ..., owner_operation_id: _Optional[str] = ..., receipt_json: _Optional[str] = ..., reason: _Optional[str] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., verification_receipt_json: _Optional[str] = ..., recovery_idempotency_key: _Optional[str] = ..., recovery_owner_operation_id: _Optional[str] = ..., recovery_state: _Optional[str] = ..., recovery_preview_ref: _Optional[str] = ..., recovery_receipt_json: _Optional[str] = ..., recovery_reason: _Optional[str] = ..., verification_key: _Optional[str] = ..., verification_request_digest: _Optional[str] = ..., verification_state: _Optional[str] = ..., verification_attempted_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., managed_dns_state: _Optional[str] = ..., managed_dns_reason: _Optional[str] = ..., managed_dns_evidence_sha256: _Optional[str] = ...) -> None: ...
+    target_verification_receipt_json: str
+    target_verification_key: str
+    target_verification_request_digest: str
+    target_verification_state: str
+    target_verification_attempted_at: _timestamp_pb2.Timestamp
+    recovery_release_digest: str
+    recovery_target_verification_receipt_json: str
+    recovery_target_verification_key: str
+    recovery_target_verification_request_digest: str
+    recovery_target_verification_state: str
+    recovery_target_verification_attempted_at: _timestamp_pb2.Timestamp
+    def __init__(self, operation_id: _Optional[str] = ..., fence: _Optional[int] = ..., request_key: _Optional[str] = ..., request_digest: _Optional[str] = ..., state: _Optional[str] = ..., deployment_id: _Optional[str] = ..., owner_operation_id: _Optional[str] = ..., receipt_json: _Optional[str] = ..., reason: _Optional[str] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., verification_receipt_json: _Optional[str] = ..., recovery_idempotency_key: _Optional[str] = ..., recovery_owner_operation_id: _Optional[str] = ..., recovery_state: _Optional[str] = ..., recovery_preview_ref: _Optional[str] = ..., recovery_receipt_json: _Optional[str] = ..., recovery_reason: _Optional[str] = ..., verification_key: _Optional[str] = ..., verification_request_digest: _Optional[str] = ..., verification_state: _Optional[str] = ..., verification_attempted_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., managed_dns_state: _Optional[str] = ..., managed_dns_reason: _Optional[str] = ..., managed_dns_evidence_sha256: _Optional[str] = ..., target_verification_receipt_json: _Optional[str] = ..., target_verification_key: _Optional[str] = ..., target_verification_request_digest: _Optional[str] = ..., target_verification_state: _Optional[str] = ..., target_verification_attempted_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., recovery_release_digest: _Optional[str] = ..., recovery_target_verification_receipt_json: _Optional[str] = ..., recovery_target_verification_key: _Optional[str] = ..., recovery_target_verification_request_digest: _Optional[str] = ..., recovery_target_verification_state: _Optional[str] = ..., recovery_target_verification_attempted_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class ReconcileCloudRecoveryOperationRequest(_message.Message):
     __slots__ = ("operation_id",)
@@ -782,7 +864,7 @@ class RecoverReleaseResponse(_message.Message):
     def __init__(self, release_id: _Optional[str] = ..., dry_run: _Optional[bool] = ..., receipt: _Optional[_Union[RecoveryReceipt, _Mapping]] = ...) -> None: ...
 
 class StartReleaseRequest(_message.Message):
-    __slots__ = ("profile_id", "channel", "git_commit_hash", "artifact_digest", "candidate_id", "destination_revision_id", "authorization_epoch", "idempotency_key", "readiness_review_key", "release_version", "release_notes", "platforms", "cloud_manifest_json", "cloud_deployment_name", "cloud_bundle_path", "cloud_bundle_sha256", "cloud_bundle_size_bytes", "cloud_run_preflight", "cloud_spend_quote_idempotency_key", "cloud_compute_manager_instance_id", "cloud_acquire_compute", "cloud_acquire_region")
+    __slots__ = ("profile_id", "channel", "git_commit_hash", "artifact_digest", "candidate_id", "destination_revision_id", "authorization_epoch", "idempotency_key", "readiness_review_key", "release_version", "release_notes", "platforms", "cloud_manifest_json", "cloud_deployment_name", "cloud_bundle_path", "cloud_bundle_sha256", "cloud_bundle_size_bytes", "cloud_run_preflight", "cloud_spend_quote_idempotency_key", "cloud_compute_manager_instance_id", "cloud_acquire_compute", "cloud_acquire_region", "cloud_reviewed_plan_digest", "cloud_existing_deployment_id", "cloud_target_id", "cloud_data_compatibility")
     PROFILE_ID_FIELD_NUMBER: _ClassVar[int]
     CHANNEL_FIELD_NUMBER: _ClassVar[int]
     GIT_COMMIT_HASH_FIELD_NUMBER: _ClassVar[int]
@@ -805,6 +887,10 @@ class StartReleaseRequest(_message.Message):
     CLOUD_COMPUTE_MANAGER_INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
     CLOUD_ACQUIRE_COMPUTE_FIELD_NUMBER: _ClassVar[int]
     CLOUD_ACQUIRE_REGION_FIELD_NUMBER: _ClassVar[int]
+    CLOUD_REVIEWED_PLAN_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    CLOUD_EXISTING_DEPLOYMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    CLOUD_TARGET_ID_FIELD_NUMBER: _ClassVar[int]
+    CLOUD_DATA_COMPATIBILITY_FIELD_NUMBER: _ClassVar[int]
     profile_id: str
     channel: str
     git_commit_hash: str
@@ -827,7 +913,11 @@ class StartReleaseRequest(_message.Message):
     cloud_compute_manager_instance_id: str
     cloud_acquire_compute: bool
     cloud_acquire_region: str
-    def __init__(self, profile_id: _Optional[str] = ..., channel: _Optional[str] = ..., git_commit_hash: _Optional[str] = ..., artifact_digest: _Optional[str] = ..., candidate_id: _Optional[str] = ..., destination_revision_id: _Optional[str] = ..., authorization_epoch: _Optional[int] = ..., idempotency_key: _Optional[str] = ..., readiness_review_key: _Optional[str] = ..., release_version: _Optional[str] = ..., release_notes: _Optional[str] = ..., platforms: _Optional[_Iterable[str]] = ..., cloud_manifest_json: _Optional[str] = ..., cloud_deployment_name: _Optional[str] = ..., cloud_bundle_path: _Optional[str] = ..., cloud_bundle_sha256: _Optional[str] = ..., cloud_bundle_size_bytes: _Optional[int] = ..., cloud_run_preflight: _Optional[bool] = ..., cloud_spend_quote_idempotency_key: _Optional[str] = ..., cloud_compute_manager_instance_id: _Optional[str] = ..., cloud_acquire_compute: _Optional[bool] = ..., cloud_acquire_region: _Optional[str] = ...) -> None: ...
+    cloud_reviewed_plan_digest: str
+    cloud_existing_deployment_id: str
+    cloud_target_id: str
+    cloud_data_compatibility: str
+    def __init__(self, profile_id: _Optional[str] = ..., channel: _Optional[str] = ..., git_commit_hash: _Optional[str] = ..., artifact_digest: _Optional[str] = ..., candidate_id: _Optional[str] = ..., destination_revision_id: _Optional[str] = ..., authorization_epoch: _Optional[int] = ..., idempotency_key: _Optional[str] = ..., readiness_review_key: _Optional[str] = ..., release_version: _Optional[str] = ..., release_notes: _Optional[str] = ..., platforms: _Optional[_Iterable[str]] = ..., cloud_manifest_json: _Optional[str] = ..., cloud_deployment_name: _Optional[str] = ..., cloud_bundle_path: _Optional[str] = ..., cloud_bundle_sha256: _Optional[str] = ..., cloud_bundle_size_bytes: _Optional[int] = ..., cloud_run_preflight: _Optional[bool] = ..., cloud_spend_quote_idempotency_key: _Optional[str] = ..., cloud_compute_manager_instance_id: _Optional[str] = ..., cloud_acquire_compute: _Optional[bool] = ..., cloud_acquire_region: _Optional[str] = ..., cloud_reviewed_plan_digest: _Optional[str] = ..., cloud_existing_deployment_id: _Optional[str] = ..., cloud_target_id: _Optional[str] = ..., cloud_data_compatibility: _Optional[str] = ...) -> None: ...
 
 class StartReleaseResponse(_message.Message):
     __slots__ = ("operation_id", "release_id", "status", "release", "operation")

@@ -74,7 +74,7 @@ class Benchmarks(_message.Message):
     def __init__(self, wer: _Optional[float] = ..., sim: _Optional[float] = ..., rtf: _Optional[float] = ..., notes: _Optional[str] = ...) -> None: ...
 
 class ModelRecord(_message.Message):
-    __slots__ = ("id", "name", "provider_ids", "engine_ids", "capability", "runtime", "languages", "size_mb_approx", "params", "license", "commercial_use", "license_notes", "source_url", "source_repo", "readiness", "roles", "default_eligible", "is_default", "allow_default", "hardware", "benchmarks", "notes", "engine_defaults", "runtime_model_id", "artifact_resource", "artifact_name")
+    __slots__ = ("id", "name", "provider_ids", "engine_ids", "capability", "runtime", "languages", "size_mb_approx", "params", "license", "commercial_use", "license_notes", "source_url", "source_repo", "readiness", "roles", "default_eligible", "is_default", "allow_default", "hardware", "benchmarks", "notes", "engine_defaults", "runtime_model_id", "artifact_resource", "artifact_name", "qualification_status", "qualification_note")
     ID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     PROVIDER_IDS_FIELD_NUMBER: _ClassVar[int]
@@ -101,6 +101,8 @@ class ModelRecord(_message.Message):
     RUNTIME_MODEL_ID_FIELD_NUMBER: _ClassVar[int]
     ARTIFACT_RESOURCE_FIELD_NUMBER: _ClassVar[int]
     ARTIFACT_NAME_FIELD_NUMBER: _ClassVar[int]
+    QUALIFICATION_STATUS_FIELD_NUMBER: _ClassVar[int]
+    QUALIFICATION_NOTE_FIELD_NUMBER: _ClassVar[int]
     id: str
     name: str
     provider_ids: _containers.RepeatedScalarFieldContainer[str]
@@ -127,7 +129,9 @@ class ModelRecord(_message.Message):
     runtime_model_id: str
     artifact_resource: str
     artifact_name: str
-    def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., provider_ids: _Optional[_Iterable[str]] = ..., engine_ids: _Optional[_Iterable[str]] = ..., capability: _Optional[str] = ..., runtime: _Optional[str] = ..., languages: _Optional[_Iterable[str]] = ..., size_mb_approx: _Optional[float] = ..., params: _Optional[str] = ..., license: _Optional[str] = ..., commercial_use: _Optional[_Union[CommercialUse, str]] = ..., license_notes: _Optional[str] = ..., source_url: _Optional[str] = ..., source_repo: _Optional[str] = ..., readiness: _Optional[_Union[Readiness, str]] = ..., roles: _Optional[_Iterable[str]] = ..., default_eligible: _Optional[bool] = ..., is_default: _Optional[bool] = ..., allow_default: _Optional[bool] = ..., hardware: _Optional[_Union[Hardware, _Mapping]] = ..., benchmarks: _Optional[_Union[Benchmarks, _Mapping]] = ..., notes: _Optional[str] = ..., engine_defaults: _Optional[_Iterable[str]] = ..., runtime_model_id: _Optional[str] = ..., artifact_resource: _Optional[str] = ..., artifact_name: _Optional[str] = ...) -> None: ...
+    qualification_status: str
+    qualification_note: str
+    def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., provider_ids: _Optional[_Iterable[str]] = ..., engine_ids: _Optional[_Iterable[str]] = ..., capability: _Optional[str] = ..., runtime: _Optional[str] = ..., languages: _Optional[_Iterable[str]] = ..., size_mb_approx: _Optional[float] = ..., params: _Optional[str] = ..., license: _Optional[str] = ..., commercial_use: _Optional[_Union[CommercialUse, str]] = ..., license_notes: _Optional[str] = ..., source_url: _Optional[str] = ..., source_repo: _Optional[str] = ..., readiness: _Optional[_Union[Readiness, str]] = ..., roles: _Optional[_Iterable[str]] = ..., default_eligible: _Optional[bool] = ..., is_default: _Optional[bool] = ..., allow_default: _Optional[bool] = ..., hardware: _Optional[_Union[Hardware, _Mapping]] = ..., benchmarks: _Optional[_Union[Benchmarks, _Mapping]] = ..., notes: _Optional[str] = ..., engine_defaults: _Optional[_Iterable[str]] = ..., runtime_model_id: _Optional[str] = ..., artifact_resource: _Optional[str] = ..., artifact_name: _Optional[str] = ..., qualification_status: _Optional[str] = ..., qualification_note: _Optional[str] = ...) -> None: ...
 
 class ListModelsRequest(_message.Message):
     __slots__ = ("capability", "language", "commercial_only", "only_ready", "platform")

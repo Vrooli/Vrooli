@@ -1,7 +1,7 @@
 package lifecycle
 
 import (
-	"fmt"
+	"hash/crc32"
 	"net"
 	"os"
 	"os/exec"
@@ -10,18 +10,43 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 
+	testkitgo "github.com/vrooli/repo-contract-go/repocontracttest"
 	testresource "github.com/vrooli/vrooli/internal/resources/resourcestest"
 	"github.com/vrooli/vrooli/internal/scenario"
 	testscenario "github.com/vrooli/vrooli/internal/scenario/scenariotest"
 )
 
-var lifecycleFixturePorts = struct {
-	sync.Mutex
-	used map[string]map[int]struct{}
-}{used: make(map[string]map[int]struct{})}
+// reserveFixtureAPIPort keeps a cross-process reservation through build, stop
+// and replacement. The TCP socket must be released for the real launcher, so
+// cooperating tests hold its UDP counterpart until cleanup. The kernel also
+// releases the reservation if a test process dies.
+func reserveFixtureAPIPort(t *testing.T, root string) int {
+	t.Helper()
+	const first, count = 15000, 5000
+	seed := int(crc32.ChecksumIEEE([]byte(root)) % count)
+	for offset := range count {
+		port := first + (seed+offset)%count
+		address := "127.0.0.1:" + strconv.Itoa(port)
+		lease, err := net.ListenPacket("udp4", address)
+		if err != nil {
+			continue
+		}
+		probe, err := net.Listen("tcp4", address)
+		if err != nil {
+			_ = lease.Close()
+			continue
+		}
+		t.Cleanup(func() { _ = lease.Close() })
+		if err := probe.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return port
+	}
+	t.Fatal("no free lifecycle fixture API port")
+	return 0
+}
 
 func writeLifecycleFixture(t *testing.T, root, name string) {
 	t.Helper()
@@ -43,40 +68,8 @@ func writeLifecycleFixtureManifest(t *testing.T, root string, manifest scenario.
 	if strings.TrimSpace(manifest.Service.Name) == "" {
 		t.Fatalf("fixture manifest is missing service name")
 	}
-	// The real lifecycle allocator must never be coupled to a shared fixed
-	// port. Allocate the fixture's API port from the OS and release it before
-	// the runner starts; the runner then exercises its normal declared-port
-	// path with an isolated value.
 	if apiPort, ok := manifest.Ports["api"]; ok && apiPort.Port == nil && apiPort.Range == "22000-22010" {
-		var listener net.Listener
-		var err error
-		lifecycleFixturePorts.Lock()
-		defer lifecycleFixturePorts.Unlock()
-		used := lifecycleFixturePorts.used[root]
-		if used == nil {
-			used = make(map[int]struct{})
-			lifecycleFixturePorts.used[root] = used
-		}
-		// Port 0 is OS allocated, but Linux places it in the ephemeral band,
-		// which the repository deliberately rejects for scenario APIs. Ask the
-		// OS to bind candidates in the canonical API band instead.
-		for port := 15000; port <= 19999; port++ {
-			if _, alreadyUsed := used[port]; alreadyUsed {
-				continue
-			}
-			listener, err = net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))
-			if err == nil {
-				used[port] = struct{}{}
-				break
-			}
-		}
-		if err != nil || listener == nil {
-			t.Fatalf("allocate lifecycle fixture port in API band: %v", err)
-		}
-		port := listener.Addr().(*net.TCPAddr).Port
-		if err := listener.Close(); err != nil {
-			t.Fatalf("release lifecycle fixture port %d: %v", port, err)
-		}
+		port := reserveFixtureAPIPort(t, root)
 		apiPort.Range = ""
 		apiPort.Port = &port
 		manifest.Ports["api"] = apiPort
@@ -112,7 +105,9 @@ func writeLifecycleFixtureManifest(t *testing.T, root string, manifest scenario.
 			t.Fatal("resolve lifecycle fixture module path")
 		}
 		repoRoot := filepath.Clean(filepath.Join(filepath.Dir(helperFile), "../.."))
-		fixtureModule := fmt.Sprintf("module fixture\n\ngo 1.25.0\n\nrequire (\n\tconnectrpc.com/connect v1.19.2\n\tgithub.com/vrooli/vrooli/packages/proto v0.0.0\n)\n\nreplace github.com/vrooli/vrooli/packages/proto => %s\n", filepath.Join(repoRoot, "packages", "proto"))
+		fixtureProtoRoot := filepath.Join(apiDir, ".fixture-proto")
+		copyFixtureProtoSources(t, filepath.Join(repoRoot, "packages", "proto"), fixtureProtoRoot)
+		fixtureModule := "module fixture\n\ngo 1.25.0\n\nrequire (\n\tconnectrpc.com/connect v1.19.2\n\tgithub.com/vrooli/vrooli/packages/proto v0.0.0\n)\n\nreplace github.com/vrooli/vrooli/packages/proto => ./.fixture-proto\n"
 		if err := os.WriteFile(filepath.Join(apiDir, "go.mod"), []byte(fixtureModule), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -170,6 +165,7 @@ func main() {
  mux.Handle("/common.v1.LifecycleMaintenanceService/", handler)
  _ = http.ListenAndServe("127.0.0.1:"+os.Getenv("API_PORT"), mux)
 }
+
 `
 		if err := os.WriteFile(filepath.Join(apiDir, "main.go"), []byte(mainSource), 0o600); err != nil {
 			t.Fatal(err)
@@ -179,6 +175,41 @@ func main() {
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("fixture dependency resolution: %v\n%s", err, out)
 		}
+	}
+}
+
+// copyFixtureProtoSources gives lifecycle fixtures a self-contained local
+// replacement. Pointing fixtures at the operator's checkout made a temporary
+// repository appear to depend on a source tree outside its freeze boundary.
+func copyFixtureProtoSources(t *testing.T, sourceRoot, fixtureRoot string) {
+	t.Helper()
+	testkitgo.WriteFile(t, filepath.Join(fixtureRoot, "go.mod"), "module github.com/vrooli/vrooli/packages/proto\n\ngo 1.25.0\n\nrequire (\n\tbuf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.11-20251209175733-2a1774d88802.1\n\tconnectrpc.com/connect v1.19.2\n\tgoogle.golang.org/protobuf v1.36.11\n)\n")
+	data, err := os.ReadFile(filepath.Join(sourceRoot, "go.sum"))
+	if err != nil {
+		t.Fatalf("read proto fixture checksums: %v", err)
+	}
+	testkitgo.WriteFile(t, filepath.Join(fixtureRoot, "go.sum"), string(data))
+	source := filepath.Join(sourceRoot, "gen", "go", "common", "v1")
+	err = filepath.WalkDir(source, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.IsDir() || filepath.Ext(path) != ".go" {
+			return nil
+		}
+		rel, err := filepath.Rel(sourceRoot, path)
+		if err != nil {
+			return err
+		}
+		content, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		testkitgo.WriteFile(t, filepath.Join(fixtureRoot, rel), string(content))
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("copy generated proto fixture: %v", err)
 	}
 }
 

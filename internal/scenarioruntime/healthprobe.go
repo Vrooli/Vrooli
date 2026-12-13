@@ -32,6 +32,9 @@ type HealthProbe struct {
 }
 
 type HealthProbeInput struct {
+	// ArtifactChecks maps selected probe indices to the components whose
+	// responses must be retained for promotion.
+	ArtifactChecks                    map[int]string
 	InstanceID                        string
 	Scenario                          string
 	HealthConfig                      *scenario.HealthConfig
@@ -76,9 +79,19 @@ func (p HealthProbe) Probe(ctx context.Context, in HealthProbeInput) HealthSnaps
 	var runtimeReleaseOperationID string
 	var startOperationID string
 
-	for _, check := range in.HealthConfig.Checks {
+	var bundle artifactResponses
+	if len(in.ArtifactChecks) > 1 {
+		bundle.Responses = make(map[string]json.RawMessage)
+	}
+	for index, check := range in.HealthConfig.Checks {
 		result := p.performCheck(ctx, client, check, in.Ports, in.ExpectedBuildIdentity, in.ExpectedRuntimeReleaseID, in.ExpectedRuntimeReleaseOperationID, in.ExpectedStartOperationID, in.AllowUnprovenIdentity)
-		if result.responseJSON != "" && responseJSON == "" {
+		if component, bound := in.ArtifactChecks[index]; bound {
+			if len(in.ArtifactChecks) == 1 {
+				responseJSON = result.responseJSON
+			} else if json.Valid([]byte(result.responseJSON)) {
+				bundle.Responses[component] = json.RawMessage(result.responseJSON)
+			}
+		} else if len(in.ArtifactChecks) == 0 && result.responseJSON != "" && responseJSON == "" {
 			responseJSON = result.responseJSON
 		}
 		if result.schemaValid != nil && schemaValid == nil {
@@ -162,6 +175,14 @@ func (p HealthProbe) Probe(ctx context.Context, in HealthProbeInput) HealthSnaps
 	snapshot.Readiness = readiness
 	snapshot.LatencyMillis = &latency
 	snapshot.SchemaValid = schemaValid
+	if bundle.Responses != nil {
+		encoded, err := json.Marshal(bundle)
+		if err != nil {
+			snapshot.Status = HealthStatusUnhealthy
+			failures = append(failures, err.Error())
+		}
+		responseJSON = string(encoded)
+	}
 	snapshot.ResponseJSON = responseJSON
 	snapshot.Error = boundString(strings.Join(failures, "; "), healthprobeParameterA)
 	snapshot.BuildIdentity = buildIdentity

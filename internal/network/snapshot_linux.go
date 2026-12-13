@@ -19,7 +19,16 @@ var (
 	procNetTCPv6Path = "/proc/net/tcp6"
 )
 
-// captureTCPListenerSnapshot builds the global listening-port set from
+func captureTCPListenerSnapshot(opts CaptureOptions) TCPListenerSnapshot {
+	if !opts.AttributeProcesses {
+		if ports, ok := diagnosticListenerPorts(); ok {
+			return TCPListenerSnapshot{Known: true, Tool: "sock_diag", Ports: ports}
+		}
+	}
+	return captureProcListenerSnapshot(opts)
+}
+
+// captureProcListenerSnapshot builds the global listening-port set from
 // /proc/net/tcp{,6} — kernel-global, permission-free, fork-free. PID
 // attribution is optional enrichment via a single `ss -ltnpH` invocation;
 // when ss is absent or unprivileged the ports stay Known with empty
@@ -31,7 +40,7 @@ var (
 // claims on known-absent listeners. The only tolerated gap is a missing
 // /proc/net/tcp6 (ENOENT — IPv6 disabled), because then no IPv6 listener can
 // exist for the snapshot to miss.
-func captureTCPListenerSnapshot(opts CaptureOptions) TCPListenerSnapshot {
+func captureProcListenerSnapshot(opts CaptureOptions) TCPListenerSnapshot {
 	ports := make(map[int][]SnapshotListener)
 	dataV4, err := os.ReadFile(procNetTCPv4Path)
 	if err != nil {

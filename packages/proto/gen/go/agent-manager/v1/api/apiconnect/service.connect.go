@@ -241,6 +241,12 @@ const (
 	// AgentManagerServiceGetRunProcedure is the fully-qualified name of the AgentManagerService's
 	// GetRun RPC.
 	AgentManagerServiceGetRunProcedure = "/agent_manager.v1.AgentManagerService/GetRun"
+	// AgentManagerServiceVerifyRunArtifactsProcedure is the fully-qualified name of the
+	// AgentManagerService's VerifyRunArtifacts RPC.
+	AgentManagerServiceVerifyRunArtifactsProcedure = "/agent_manager.v1.AgentManagerService/VerifyRunArtifacts"
+	// AgentManagerServiceStoreRunArtifactProcedure is the fully-qualified name of the
+	// AgentManagerService's StoreRunArtifact RPC.
+	AgentManagerServiceStoreRunArtifactProcedure = "/agent_manager.v1.AgentManagerService/StoreRunArtifact"
 	// AgentManagerServiceGetRunDiffProcedure is the fully-qualified name of the AgentManagerService's
 	// GetRunDiff RPC.
 	AgentManagerServiceGetRunDiffProcedure = "/agent_manager.v1.AgentManagerService/GetRunDiff"
@@ -286,6 +292,9 @@ const (
 	// AgentManagerServiceGetRunTreeProcedure is the fully-qualified name of the AgentManagerService's
 	// GetRunTree RPC.
 	AgentManagerServiceGetRunTreeProcedure = "/agent_manager.v1.AgentManagerService/GetRunTree"
+	// AgentManagerServiceGetRunTreeEffortWindowProcedure is the fully-qualified name of the
+	// AgentManagerService's GetRunTreeEffortWindow RPC.
+	AgentManagerServiceGetRunTreeEffortWindowProcedure = "/agent_manager.v1.AgentManagerService/GetRunTreeEffortWindow"
 	// AgentManagerServiceGetRunTreeByWebConsoleThreadProcedure is the fully-qualified name of the
 	// AgentManagerService's GetRunTreeByWebConsoleThread RPC.
 	AgentManagerServiceGetRunTreeByWebConsoleThreadProcedure = "/agent_manager.v1.AgentManagerService/GetRunTreeByWebConsoleThread"
@@ -451,6 +460,13 @@ type AgentManagerServiceClient interface {
 	GetRuntimeActivity(context.Context, *connect.Request[api.GetRuntimeActivityRequest]) (*connect.Response[api.GetRuntimeActivityResponse], error)
 	// GetRun retrieves a run by ID.
 	GetRun(context.Context, *connect.Request[api.GetRunRequest]) (*connect.Response[api.GetRunResponse], error)
+	// Verify caller-supplied artifact hashes for one exact run. At most 100
+	// references are accepted; each payload is streamed with a 64 MiB cap.
+	// Oversize or unreadable content is reported as UNKNOWN with a reason.
+	VerifyRunArtifacts(context.Context, *connect.Request[api.VerifyRunArtifactsRequest]) (*connect.Response[api.VerifyRunArtifactsResponse], error)
+	// Store exact bytes as an artifact for the authenticated active run. The
+	// run ID is derived from the verified identity token, never from this body.
+	StoreRunArtifact(context.Context, *connect.Request[api.StoreRunArtifactRequest]) (*connect.Response[api.StoreRunArtifactResponse], error)
 	// GetRunDiff returns verified change evidence for one run.
 	GetRunDiff(context.Context, *connect.Request[api.GetRunDiffRequest]) (*connect.Response[api.GetRunDiffResponse], error)
 	// ApproveRun applies the existing owner approval policy to one run.
@@ -494,6 +510,8 @@ type AgentManagerServiceClient interface {
 	// GetRunTree returns a run and its descendants with runtime identity,
 	// per-run ledger dwell, mode provenance and explicit measurement coverage.
 	GetRunTree(context.Context, *connect.Request[api.GetRunTreeRequest]) (*connect.Response[api.RunTree], error)
+	// Returns active effort clipped to the requested bounded UTC window.
+	GetRunTreeEffortWindow(context.Context, *connect.Request[api.GetRunTreeEffortWindowRequest]) (*connect.Response[api.RunTree], error)
 	// GetRunTreeByWebConsoleThread resolves one native run from its exact
 	// persisted Web Console session and runner thread association. Zero or
 	// multiple matches are returned as explicit resolution states.
@@ -960,6 +978,18 @@ func NewAgentManagerServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(agentManagerServiceMethods.ByName("GetRun")),
 			connect.WithClientOptions(opts...),
 		),
+		verifyRunArtifacts: connect.NewClient[api.VerifyRunArtifactsRequest, api.VerifyRunArtifactsResponse](
+			httpClient,
+			baseURL+AgentManagerServiceVerifyRunArtifactsProcedure,
+			connect.WithSchema(agentManagerServiceMethods.ByName("VerifyRunArtifacts")),
+			connect.WithClientOptions(opts...),
+		),
+		storeRunArtifact: connect.NewClient[api.StoreRunArtifactRequest, api.StoreRunArtifactResponse](
+			httpClient,
+			baseURL+AgentManagerServiceStoreRunArtifactProcedure,
+			connect.WithSchema(agentManagerServiceMethods.ByName("StoreRunArtifact")),
+			connect.WithClientOptions(opts...),
+		),
 		getRunDiff: connect.NewClient[api.GetRunDiffRequest, api.GetRunDiffResponse](
 			httpClient,
 			baseURL+AgentManagerServiceGetRunDiffProcedure,
@@ -1048,6 +1078,12 @@ func NewAgentManagerServiceClient(httpClient connect.HTTPClient, baseURL string,
 			httpClient,
 			baseURL+AgentManagerServiceGetRunTreeProcedure,
 			connect.WithSchema(agentManagerServiceMethods.ByName("GetRunTree")),
+			connect.WithClientOptions(opts...),
+		),
+		getRunTreeEffortWindow: connect.NewClient[api.GetRunTreeEffortWindowRequest, api.RunTree](
+			httpClient,
+			baseURL+AgentManagerServiceGetRunTreeEffortWindowProcedure,
+			connect.WithSchema(agentManagerServiceMethods.ByName("GetRunTreeEffortWindow")),
 			connect.WithClientOptions(opts...),
 		),
 		getRunTreeByWebConsoleThread: connect.NewClient[api.GetRunTreeByWebConsoleThreadRequest, api.GetRunTreeByWebConsoleThreadResponse](
@@ -1226,6 +1262,8 @@ type agentManagerServiceClient struct {
 	detachRun                        *connect.Client[api.DetachRunRequest, api.DetachRunResponse]
 	getRuntimeActivity               *connect.Client[api.GetRuntimeActivityRequest, api.GetRuntimeActivityResponse]
 	getRun                           *connect.Client[api.GetRunRequest, api.GetRunResponse]
+	verifyRunArtifacts               *connect.Client[api.VerifyRunArtifactsRequest, api.VerifyRunArtifactsResponse]
+	storeRunArtifact                 *connect.Client[api.StoreRunArtifactRequest, api.StoreRunArtifactResponse]
 	getRunDiff                       *connect.Client[api.GetRunDiffRequest, api.GetRunDiffResponse]
 	approveRun                       *connect.Client[api.ApproveRunRequest, api.ApproveRunResponse]
 	rejectRun                        *connect.Client[api.RejectRunRequest, api.RejectRunResponse]
@@ -1241,6 +1279,7 @@ type agentManagerServiceClient struct {
 	waitRun                          *connect.Client[api.WaitRunRequest, api.WaitRunResponse]
 	waitRunChildren                  *connect.Client[api.WaitRunChildrenRequest, api.WaitRunChildrenResponse]
 	getRunTree                       *connect.Client[api.GetRunTreeRequest, api.RunTree]
+	getRunTreeEffortWindow           *connect.Client[api.GetRunTreeEffortWindowRequest, api.RunTree]
 	getRunTreeByWebConsoleThread     *connect.Client[api.GetRunTreeByWebConsoleThreadRequest, api.GetRunTreeByWebConsoleThreadResponse]
 	getRunEvents                     *connect.Client[api.GetRunEventsRequest, api.GetRunEventsResponse]
 	probeRunner                      *connect.Client[api.ProbeRunnerRequest, api.ProbeRunnerResponse]
@@ -1608,6 +1647,16 @@ func (c *agentManagerServiceClient) GetRun(ctx context.Context, req *connect.Req
 	return c.getRun.CallUnary(ctx, req)
 }
 
+// VerifyRunArtifacts calls agent_manager.v1.AgentManagerService.VerifyRunArtifacts.
+func (c *agentManagerServiceClient) VerifyRunArtifacts(ctx context.Context, req *connect.Request[api.VerifyRunArtifactsRequest]) (*connect.Response[api.VerifyRunArtifactsResponse], error) {
+	return c.verifyRunArtifacts.CallUnary(ctx, req)
+}
+
+// StoreRunArtifact calls agent_manager.v1.AgentManagerService.StoreRunArtifact.
+func (c *agentManagerServiceClient) StoreRunArtifact(ctx context.Context, req *connect.Request[api.StoreRunArtifactRequest]) (*connect.Response[api.StoreRunArtifactResponse], error) {
+	return c.storeRunArtifact.CallUnary(ctx, req)
+}
+
 // GetRunDiff calls agent_manager.v1.AgentManagerService.GetRunDiff.
 func (c *agentManagerServiceClient) GetRunDiff(ctx context.Context, req *connect.Request[api.GetRunDiffRequest]) (*connect.Response[api.GetRunDiffResponse], error) {
 	return c.getRunDiff.CallUnary(ctx, req)
@@ -1681,6 +1730,11 @@ func (c *agentManagerServiceClient) WaitRunChildren(ctx context.Context, req *co
 // GetRunTree calls agent_manager.v1.AgentManagerService.GetRunTree.
 func (c *agentManagerServiceClient) GetRunTree(ctx context.Context, req *connect.Request[api.GetRunTreeRequest]) (*connect.Response[api.RunTree], error) {
 	return c.getRunTree.CallUnary(ctx, req)
+}
+
+// GetRunTreeEffortWindow calls agent_manager.v1.AgentManagerService.GetRunTreeEffortWindow.
+func (c *agentManagerServiceClient) GetRunTreeEffortWindow(ctx context.Context, req *connect.Request[api.GetRunTreeEffortWindowRequest]) (*connect.Response[api.RunTree], error) {
+	return c.getRunTreeEffortWindow.CallUnary(ctx, req)
 }
 
 // GetRunTreeByWebConsoleThread calls
@@ -1884,6 +1938,13 @@ type AgentManagerServiceHandler interface {
 	GetRuntimeActivity(context.Context, *connect.Request[api.GetRuntimeActivityRequest]) (*connect.Response[api.GetRuntimeActivityResponse], error)
 	// GetRun retrieves a run by ID.
 	GetRun(context.Context, *connect.Request[api.GetRunRequest]) (*connect.Response[api.GetRunResponse], error)
+	// Verify caller-supplied artifact hashes for one exact run. At most 100
+	// references are accepted; each payload is streamed with a 64 MiB cap.
+	// Oversize or unreadable content is reported as UNKNOWN with a reason.
+	VerifyRunArtifacts(context.Context, *connect.Request[api.VerifyRunArtifactsRequest]) (*connect.Response[api.VerifyRunArtifactsResponse], error)
+	// Store exact bytes as an artifact for the authenticated active run. The
+	// run ID is derived from the verified identity token, never from this body.
+	StoreRunArtifact(context.Context, *connect.Request[api.StoreRunArtifactRequest]) (*connect.Response[api.StoreRunArtifactResponse], error)
 	// GetRunDiff returns verified change evidence for one run.
 	GetRunDiff(context.Context, *connect.Request[api.GetRunDiffRequest]) (*connect.Response[api.GetRunDiffResponse], error)
 	// ApproveRun applies the existing owner approval policy to one run.
@@ -1927,6 +1988,8 @@ type AgentManagerServiceHandler interface {
 	// GetRunTree returns a run and its descendants with runtime identity,
 	// per-run ledger dwell, mode provenance and explicit measurement coverage.
 	GetRunTree(context.Context, *connect.Request[api.GetRunTreeRequest]) (*connect.Response[api.RunTree], error)
+	// Returns active effort clipped to the requested bounded UTC window.
+	GetRunTreeEffortWindow(context.Context, *connect.Request[api.GetRunTreeEffortWindowRequest]) (*connect.Response[api.RunTree], error)
 	// GetRunTreeByWebConsoleThread resolves one native run from its exact
 	// persisted Web Console session and runner thread association. Zero or
 	// multiple matches are returned as explicit resolution states.
@@ -2389,6 +2452,18 @@ func NewAgentManagerServiceHandler(svc AgentManagerServiceHandler, opts ...conne
 		connect.WithSchema(agentManagerServiceMethods.ByName("GetRun")),
 		connect.WithHandlerOptions(opts...),
 	)
+	agentManagerServiceVerifyRunArtifactsHandler := connect.NewUnaryHandler(
+		AgentManagerServiceVerifyRunArtifactsProcedure,
+		svc.VerifyRunArtifacts,
+		connect.WithSchema(agentManagerServiceMethods.ByName("VerifyRunArtifacts")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentManagerServiceStoreRunArtifactHandler := connect.NewUnaryHandler(
+		AgentManagerServiceStoreRunArtifactProcedure,
+		svc.StoreRunArtifact,
+		connect.WithSchema(agentManagerServiceMethods.ByName("StoreRunArtifact")),
+		connect.WithHandlerOptions(opts...),
+	)
 	agentManagerServiceGetRunDiffHandler := connect.NewUnaryHandler(
 		AgentManagerServiceGetRunDiffProcedure,
 		svc.GetRunDiff,
@@ -2477,6 +2552,12 @@ func NewAgentManagerServiceHandler(svc AgentManagerServiceHandler, opts ...conne
 		AgentManagerServiceGetRunTreeProcedure,
 		svc.GetRunTree,
 		connect.WithSchema(agentManagerServiceMethods.ByName("GetRunTree")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentManagerServiceGetRunTreeEffortWindowHandler := connect.NewUnaryHandler(
+		AgentManagerServiceGetRunTreeEffortWindowProcedure,
+		svc.GetRunTreeEffortWindow,
+		connect.WithSchema(agentManagerServiceMethods.ByName("GetRunTreeEffortWindow")),
 		connect.WithHandlerOptions(opts...),
 	)
 	agentManagerServiceGetRunTreeByWebConsoleThreadHandler := connect.NewUnaryHandler(
@@ -2721,6 +2802,10 @@ func NewAgentManagerServiceHandler(svc AgentManagerServiceHandler, opts ...conne
 			agentManagerServiceGetRuntimeActivityHandler.ServeHTTP(w, r)
 		case AgentManagerServiceGetRunProcedure:
 			agentManagerServiceGetRunHandler.ServeHTTP(w, r)
+		case AgentManagerServiceVerifyRunArtifactsProcedure:
+			agentManagerServiceVerifyRunArtifactsHandler.ServeHTTP(w, r)
+		case AgentManagerServiceStoreRunArtifactProcedure:
+			agentManagerServiceStoreRunArtifactHandler.ServeHTTP(w, r)
 		case AgentManagerServiceGetRunDiffProcedure:
 			agentManagerServiceGetRunDiffHandler.ServeHTTP(w, r)
 		case AgentManagerServiceApproveRunProcedure:
@@ -2751,6 +2836,8 @@ func NewAgentManagerServiceHandler(svc AgentManagerServiceHandler, opts ...conne
 			agentManagerServiceWaitRunChildrenHandler.ServeHTTP(w, r)
 		case AgentManagerServiceGetRunTreeProcedure:
 			agentManagerServiceGetRunTreeHandler.ServeHTTP(w, r)
+		case AgentManagerServiceGetRunTreeEffortWindowProcedure:
+			agentManagerServiceGetRunTreeEffortWindowHandler.ServeHTTP(w, r)
 		case AgentManagerServiceGetRunTreeByWebConsoleThreadProcedure:
 			agentManagerServiceGetRunTreeByWebConsoleThreadHandler.ServeHTTP(w, r)
 		case AgentManagerServiceGetRunEventsProcedure:
@@ -3070,6 +3157,14 @@ func (UnimplementedAgentManagerServiceHandler) GetRun(context.Context, *connect.
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agent_manager.v1.AgentManagerService.GetRun is not implemented"))
 }
 
+func (UnimplementedAgentManagerServiceHandler) VerifyRunArtifacts(context.Context, *connect.Request[api.VerifyRunArtifactsRequest]) (*connect.Response[api.VerifyRunArtifactsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agent_manager.v1.AgentManagerService.VerifyRunArtifacts is not implemented"))
+}
+
+func (UnimplementedAgentManagerServiceHandler) StoreRunArtifact(context.Context, *connect.Request[api.StoreRunArtifactRequest]) (*connect.Response[api.StoreRunArtifactResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agent_manager.v1.AgentManagerService.StoreRunArtifact is not implemented"))
+}
+
 func (UnimplementedAgentManagerServiceHandler) GetRunDiff(context.Context, *connect.Request[api.GetRunDiffRequest]) (*connect.Response[api.GetRunDiffResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agent_manager.v1.AgentManagerService.GetRunDiff is not implemented"))
 }
@@ -3128,6 +3223,10 @@ func (UnimplementedAgentManagerServiceHandler) WaitRunChildren(context.Context, 
 
 func (UnimplementedAgentManagerServiceHandler) GetRunTree(context.Context, *connect.Request[api.GetRunTreeRequest]) (*connect.Response[api.RunTree], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agent_manager.v1.AgentManagerService.GetRunTree is not implemented"))
+}
+
+func (UnimplementedAgentManagerServiceHandler) GetRunTreeEffortWindow(context.Context, *connect.Request[api.GetRunTreeEffortWindowRequest]) (*connect.Response[api.RunTree], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agent_manager.v1.AgentManagerService.GetRunTreeEffortWindow is not implemented"))
 }
 
 func (UnimplementedAgentManagerServiceHandler) GetRunTreeByWebConsoleThread(context.Context, *connect.Request[api.GetRunTreeByWebConsoleThreadRequest]) (*connect.Response[api.GetRunTreeByWebConsoleThreadResponse], error) {

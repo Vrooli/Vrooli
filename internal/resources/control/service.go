@@ -194,6 +194,13 @@ func (s *Service) ListStatusesReport(fast bool, onlyEnabled bool) (StatusReport,
 }
 
 func (s *Service) Status(name string, fast bool) (Status, error) {
+	return s.StatusContext(context.Background(), name, fast)
+}
+
+func (s *Service) StatusContext(ctx context.Context, name string, fast bool) (Status, error) {
+	if err := ctx.Err(); err != nil {
+		return Status{}, err
+	}
 	if err := s.validateActiveResource(name, true); err != nil {
 		return Status{}, err
 	}
@@ -210,7 +217,7 @@ func (s *Service) Status(name string, fast bool) (Status, error) {
 			Message:    fmt.Sprintf("resource %q not found", name),
 		}
 	}
-	return s.StatusForResource(*item, fast)
+	return s.StatusForResourceContext(ctx, *item, fast)
 }
 
 // Run preserves contextless compatibility; operation-owned callers use RunContext.
@@ -408,14 +415,21 @@ func (s *Service) StopAll(stdout, stderr io.Writer) (batchcontrol.StopReport, er
 
 //nolint:gocyclo // resource status combines driver selection, health, lifecycle, and fast-path outcomes.
 func (s *Service) StatusForResource(item catalog.Resource, fast bool) (Status, error) {
+	return s.StatusForResourceContext(context.Background(), item, fast)
+}
+
+func (s *Service) StatusForResourceContext(ctx context.Context, item catalog.Resource, fast bool) (Status, error) {
+	if err := ctx.Err(); err != nil {
+		return Status{}, err
+	}
 	if item.ManifestPath != "" && item.ControlMode == "manifest-native" {
 		manifest, err := s.LoadManifestFn(item.ManifestPath)
 		if err != nil {
 			return Status{}, err
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), tuning.ResourceControlTimeout())
+		probeCtx, cancel := context.WithTimeout(ctx, tuning.ResourceControlTimeout())
 		defer cancel()
-		return s.DriverStatusFn(ctx, item, manifest, fast)
+		return s.DriverStatusFn(probeCtx, item, manifest, fast)
 	}
 
 	status := Status{
@@ -434,19 +448,22 @@ func (s *Service) StatusForResource(item catalog.Resource, fast bool) (Status, e
 		return status, nil
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), tuning.ResourceControlTimeout())
+	probeCtx, cancel := context.WithTimeout(ctx, tuning.ResourceControlTimeout())
 	defer cancel()
 	origCmd := cmd
-	cmd = shell.NewCommandContext(ctx, origCmd.Path, origCmd.Args[1:]...)
+	cmd = shell.NewCommandContext(probeCtx, origCmd.Path, origCmd.Args[1:]...)
 	cmd.Dir = origCmd.Dir
 	cmd.Env = origCmd.Env
 
-	result := s.RunCommandFn(ctx, cmd)
-	if errors.Is(ctx.Err(), context.DeadlineExceeded) || errors.Is(result.Err, context.DeadlineExceeded) {
+	result := s.RunCommandFn(probeCtx, cmd)
+	if ctx.Err() != nil {
+		return Status{}, ctx.Err()
+	}
+	if errors.Is(probeCtx.Err(), context.DeadlineExceeded) || errors.Is(result.Err, context.DeadlineExceeded) {
 		status.StatusCode = StatusCodeTimeout
 		status.Message = "resource status command timed out"
-		if ctx.Err() != nil {
-			status.ProbeError = ctx.Err().Error()
+		if probeCtx.Err() != nil {
+			status.ProbeError = probeCtx.Err().Error()
 		} else if result.Err != nil {
 			status.ProbeError = result.Err.Error()
 		}

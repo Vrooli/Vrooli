@@ -28,6 +28,7 @@ func TestDependencySourceDriftKeepsServingOwner(t *testing.T) {
 		opts   StartOptions
 	}{
 		{name: "optional", policy: "optional"},
+		{name: "implicit"},
 		{name: "reuse_running", policy: scenario.DependencyFreshnessPolicyReuseRunning},
 		{name: "explicit_restart", policy: scenario.DependencyFreshnessPolicyRestartWhenStale, opts: StartOptions{restartAfterStop: true}},
 		{name: "agent_manager_explicit_restart", policy: scenario.DependencyFreshnessPolicyRestartWhenStale, opts: StartOptions{stopFirst: true}},
@@ -299,5 +300,23 @@ func TestApplyFreshnessPolicyArbitrationReusesWhenOwnerMaintenanceUnavailable(t 
 				t.Fatalf("unexpected stale-policy event: %+v", capture.events)
 			}
 		})
+	}
+}
+
+func TestDependencyRefreshProtectsLeaseAfterEdgeRemoved(t *testing.T) {
+	ctx := t.Context()
+	root, home := t.TempDir(), t.TempDir()
+	store, err := scenarioruntime.NewSQLiteStore(ctx, scenarioruntime.Config{HomeDir: home})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	seedDependencyDemand(t, ctx, store, "consumer", "dependency")
+	r := newLifecycleRunnerForTest(t, root, home, nil)
+	if r.dependencyHasOtherLiveConsumers(ctx, "dependency", scenario.Scenario{Slug: "consumer"}) {
+		t.Fatal("own lease blocked refresh")
+	}
+	if !r.dependencyHasOtherLiveConsumers(ctx, "dependency", scenario.Scenario{Slug: "consumer", Variant: "shadow"}) {
+		t.Fatal("another variant ignored live consumer lease")
 	}
 }

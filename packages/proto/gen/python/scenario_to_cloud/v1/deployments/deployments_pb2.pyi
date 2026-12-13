@@ -12,6 +12,132 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
 
+class PreviewDeploymentUpdateRequest(_message.Message):
+    __slots__ = ("deployment_id", "target_id", "candidate_id", "manifest_json", "candidate_bundle_sha256", "candidate_bundle_size_bytes", "candidate_bundle_path", "data_compatibility", "candidate_release_digest", "candidate_source_revision")
+    DEPLOYMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    TARGET_ID_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_ID_FIELD_NUMBER: _ClassVar[int]
+    MANIFEST_JSON_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_BUNDLE_SHA256_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_BUNDLE_SIZE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_BUNDLE_PATH_FIELD_NUMBER: _ClassVar[int]
+    DATA_COMPATIBILITY_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_RELEASE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_SOURCE_REVISION_FIELD_NUMBER: _ClassVar[int]
+    deployment_id: str
+    target_id: str
+    candidate_id: str
+    manifest_json: str
+    candidate_bundle_sha256: str
+    candidate_bundle_size_bytes: int
+    candidate_bundle_path: str
+    data_compatibility: str
+    candidate_release_digest: str
+    candidate_source_revision: str
+    def __init__(self, deployment_id: _Optional[str] = ..., target_id: _Optional[str] = ..., candidate_id: _Optional[str] = ..., manifest_json: _Optional[str] = ..., candidate_bundle_sha256: _Optional[str] = ..., candidate_bundle_size_bytes: _Optional[int] = ..., candidate_bundle_path: _Optional[str] = ..., data_compatibility: _Optional[str] = ..., candidate_release_digest: _Optional[str] = ..., candidate_source_revision: _Optional[str] = ...) -> None: ...
+
+class DeploymentUpdatePreview(_message.Message):
+    __slots__ = ("schema_version", "deployment_id", "target_id", "target_fingerprint", "deployment_fence", "current_bundle_sha256", "current_release_digest", "candidate_id", "candidate_manifest_digest", "candidate_bundle_sha256", "candidate_bundle_size_bytes", "plan_digest", "preview_json", "change_summary", "data_effects", "downtime_summary", "recovery_summary", "data_compatibility", "data_compatibility_evidence", "current_deployment_observed_at", "candidate_release_digest", "candidate_source_revision", "candidate_source_dirty", "candidate_release_trust_mode", "candidate_release_signer_key_id")
+    SCHEMA_VERSION_FIELD_NUMBER: _ClassVar[int]
+    DEPLOYMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    TARGET_ID_FIELD_NUMBER: _ClassVar[int]
+    TARGET_FINGERPRINT_FIELD_NUMBER: _ClassVar[int]
+    DEPLOYMENT_FENCE_FIELD_NUMBER: _ClassVar[int]
+    CURRENT_BUNDLE_SHA256_FIELD_NUMBER: _ClassVar[int]
+    CURRENT_RELEASE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_ID_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_MANIFEST_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_BUNDLE_SHA256_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_BUNDLE_SIZE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    PLAN_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    PREVIEW_JSON_FIELD_NUMBER: _ClassVar[int]
+    CHANGE_SUMMARY_FIELD_NUMBER: _ClassVar[int]
+    DATA_EFFECTS_FIELD_NUMBER: _ClassVar[int]
+    DOWNTIME_SUMMARY_FIELD_NUMBER: _ClassVar[int]
+    RECOVERY_SUMMARY_FIELD_NUMBER: _ClassVar[int]
+    DATA_COMPATIBILITY_FIELD_NUMBER: _ClassVar[int]
+    DATA_COMPATIBILITY_EVIDENCE_FIELD_NUMBER: _ClassVar[int]
+    CURRENT_DEPLOYMENT_OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_RELEASE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_SOURCE_REVISION_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_SOURCE_DIRTY_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_RELEASE_TRUST_MODE_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_RELEASE_SIGNER_KEY_ID_FIELD_NUMBER: _ClassVar[int]
+    schema_version: str
+    deployment_id: str
+    target_id: str
+    target_fingerprint: str
+    deployment_fence: int
+    current_bundle_sha256: str
+    current_release_digest: str
+    candidate_id: str
+    candidate_manifest_digest: str
+    candidate_bundle_sha256: str
+    candidate_bundle_size_bytes: int
+    plan_digest: str
+    preview_json: str
+    change_summary: str
+    data_effects: _containers.RepeatedScalarFieldContainer[str]
+    downtime_summary: str
+    recovery_summary: str
+    data_compatibility: str
+    data_compatibility_evidence: str
+    current_deployment_observed_at: str
+    candidate_release_digest: str
+    candidate_source_revision: str
+    candidate_source_dirty: bool
+    candidate_release_trust_mode: str
+    candidate_release_signer_key_id: str
+    def __init__(self, schema_version: _Optional[str] = ..., deployment_id: _Optional[str] = ..., target_id: _Optional[str] = ..., target_fingerprint: _Optional[str] = ..., deployment_fence: _Optional[int] = ..., current_bundle_sha256: _Optional[str] = ..., current_release_digest: _Optional[str] = ..., candidate_id: _Optional[str] = ..., candidate_manifest_digest: _Optional[str] = ..., candidate_bundle_sha256: _Optional[str] = ..., candidate_bundle_size_bytes: _Optional[int] = ..., plan_digest: _Optional[str] = ..., preview_json: _Optional[str] = ..., change_summary: _Optional[str] = ..., data_effects: _Optional[_Iterable[str]] = ..., downtime_summary: _Optional[str] = ..., recovery_summary: _Optional[str] = ..., data_compatibility: _Optional[str] = ..., data_compatibility_evidence: _Optional[str] = ..., current_deployment_observed_at: _Optional[str] = ..., candidate_release_digest: _Optional[str] = ..., candidate_source_revision: _Optional[str] = ..., candidate_source_dirty: _Optional[bool] = ..., candidate_release_trust_mode: _Optional[str] = ..., candidate_release_signer_key_id: _Optional[str] = ...) -> None: ...
+
+class ApplyDeploymentUpdateRequest(_message.Message):
+    __slots__ = ("candidate", "reviewed_plan_digest", "request_key", "run_preflight", "expected_target_fingerprint", "expected_deployment_fence", "expected_current_bundle_sha256", "expected_current_release_digest")
+    CANDIDATE_FIELD_NUMBER: _ClassVar[int]
+    REVIEWED_PLAN_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_KEY_FIELD_NUMBER: _ClassVar[int]
+    RUN_PREFLIGHT_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_TARGET_FINGERPRINT_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_DEPLOYMENT_FENCE_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_CURRENT_BUNDLE_SHA256_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_CURRENT_RELEASE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    candidate: PreviewDeploymentUpdateRequest
+    reviewed_plan_digest: str
+    request_key: str
+    run_preflight: bool
+    expected_target_fingerprint: str
+    expected_deployment_fence: int
+    expected_current_bundle_sha256: str
+    expected_current_release_digest: str
+    def __init__(self, candidate: _Optional[_Union[PreviewDeploymentUpdateRequest, _Mapping]] = ..., reviewed_plan_digest: _Optional[str] = ..., request_key: _Optional[str] = ..., run_preflight: _Optional[bool] = ..., expected_target_fingerprint: _Optional[str] = ..., expected_deployment_fence: _Optional[int] = ..., expected_current_bundle_sha256: _Optional[str] = ..., expected_current_release_digest: _Optional[str] = ...) -> None: ...
+
+class DeploymentUpdateAdmission(_message.Message):
+    __slots__ = ("schema_version", "deployment_id", "operation_id", "candidate_id", "target_id", "target_fingerprint", "deployment_fence", "plan_digest", "request_key", "state", "replayed", "candidate_release_digest")
+    SCHEMA_VERSION_FIELD_NUMBER: _ClassVar[int]
+    DEPLOYMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_ID_FIELD_NUMBER: _ClassVar[int]
+    TARGET_ID_FIELD_NUMBER: _ClassVar[int]
+    TARGET_FINGERPRINT_FIELD_NUMBER: _ClassVar[int]
+    DEPLOYMENT_FENCE_FIELD_NUMBER: _ClassVar[int]
+    PLAN_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_KEY_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    REPLAYED_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_RELEASE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    schema_version: str
+    deployment_id: str
+    operation_id: str
+    candidate_id: str
+    target_id: str
+    target_fingerprint: str
+    deployment_fence: int
+    plan_digest: str
+    request_key: str
+    state: str
+    replayed: bool
+    candidate_release_digest: str
+    def __init__(self, schema_version: _Optional[str] = ..., deployment_id: _Optional[str] = ..., operation_id: _Optional[str] = ..., candidate_id: _Optional[str] = ..., target_id: _Optional[str] = ..., target_fingerprint: _Optional[str] = ..., deployment_fence: _Optional[int] = ..., plan_digest: _Optional[str] = ..., request_key: _Optional[str] = ..., state: _Optional[str] = ..., replayed: _Optional[bool] = ..., candidate_release_digest: _Optional[str] = ...) -> None: ...
+
 class PreviewDeploymentRecoveryRequest(_message.Message):
     __slots__ = ("deployment_id", "action", "expected_current_bundle_sha256", "expected_current_release_digest", "last_good_release_digest", "review_ref", "data_compatibility", "idempotency_key")
     DEPLOYMENT_ID_FIELD_NUMBER: _ClassVar[int]
@@ -99,7 +225,7 @@ class FindDeploymentRecoveryOperationRequest(_message.Message):
     def __init__(self, deployment_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ...) -> None: ...
 
 class DeploymentRecoveryOperation(_message.Message):
-    __slots__ = ("schema_version", "deployment_id", "operation_id", "idempotency_key", "action", "status", "expected_current_bundle_sha256", "last_good_release_digest", "review_ref", "preview_ref", "data_compatibility", "receipt_json", "error")
+    __slots__ = ("schema_version", "deployment_id", "operation_id", "idempotency_key", "action", "status", "expected_current_bundle_sha256", "last_good_release_digest", "review_ref", "preview_ref", "data_compatibility", "receipt_json", "error", "release_digest")
     SCHEMA_VERSION_FIELD_NUMBER: _ClassVar[int]
     DEPLOYMENT_ID_FIELD_NUMBER: _ClassVar[int]
     OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
@@ -113,6 +239,7 @@ class DeploymentRecoveryOperation(_message.Message):
     DATA_COMPATIBILITY_FIELD_NUMBER: _ClassVar[int]
     RECEIPT_JSON_FIELD_NUMBER: _ClassVar[int]
     ERROR_FIELD_NUMBER: _ClassVar[int]
+    RELEASE_DIGEST_FIELD_NUMBER: _ClassVar[int]
     schema_version: str
     deployment_id: str
     operation_id: str
@@ -126,7 +253,8 @@ class DeploymentRecoveryOperation(_message.Message):
     data_compatibility: str
     receipt_json: str
     error: str
-    def __init__(self, schema_version: _Optional[str] = ..., deployment_id: _Optional[str] = ..., operation_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., action: _Optional[str] = ..., status: _Optional[str] = ..., expected_current_bundle_sha256: _Optional[str] = ..., last_good_release_digest: _Optional[str] = ..., review_ref: _Optional[str] = ..., preview_ref: _Optional[str] = ..., data_compatibility: _Optional[str] = ..., receipt_json: _Optional[str] = ..., error: _Optional[str] = ...) -> None: ...
+    release_digest: str
+    def __init__(self, schema_version: _Optional[str] = ..., deployment_id: _Optional[str] = ..., operation_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., action: _Optional[str] = ..., status: _Optional[str] = ..., expected_current_bundle_sha256: _Optional[str] = ..., last_good_release_digest: _Optional[str] = ..., review_ref: _Optional[str] = ..., preview_ref: _Optional[str] = ..., data_compatibility: _Optional[str] = ..., receipt_json: _Optional[str] = ..., error: _Optional[str] = ..., release_digest: _Optional[str] = ...) -> None: ...
 
 class CreateDeploymentRequest(_message.Message):
     __slots__ = ("name", "manifest_json", "bundle_path", "bundle_sha256", "bundle_size_bytes")

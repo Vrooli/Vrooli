@@ -17,6 +17,7 @@ import (
 	"time"
 
 	platform "github.com/vrooli/platform-go"
+	"github.com/vrooli/vrooli/internal/tuning"
 	"github.com/vrooli/vrooli/packages/capacity"
 )
 
@@ -107,7 +108,7 @@ func ExecuteWithDiskLease(ctx context.Context, requestFile, out, leaseFile strin
 	if err != nil {
 		return Receipt{}, err
 	}
-	return withRenderAdmissionAndDisk(ctx, req.MemoryMiB, newRenderBroker, capacity.RecommendedLeaseHeartbeatInterval(), diskPaths, leaseFile, func(workCtx context.Context) (Receipt, error) {
+	return withRenderAdmissionAndDisk(ctx, req.MemoryMiB, newRenderBroker, capacity.Maintain, diskPaths, leaseFile, func(workCtx context.Context) (Receipt, error) {
 		return execute(workCtx, req, out, dir, installation, runContained)
 	})
 }
@@ -132,7 +133,7 @@ func readDiskJobCredential(ctx context.Context, path string) (capacity.DiskJobCr
 	if err != nil {
 		return capacity.DiskJobCredential{}, err
 	}
-	if info.Mode().Perm() != 0o600 {
+	if info.Mode().Perm() != tuning.PermSecret {
 		return capacity.DiskJobCredential{}, errors.New("lease credential file must be a regular private file with mode 0600")
 	}
 	raw, err := io.ReadAll(contextReader{ctx: ctx, reader: io.LimitReader(f, 4097)})
@@ -146,7 +147,7 @@ func readDiskJobCredential(ctx context.Context, path string) (capacity.DiskJobCr
 	if err != nil {
 		return capacity.DiskJobCredential{}, err
 	}
-	if !os.SameFile(info, infoAfter) || infoAfter.Mode().Perm() != 0o600 {
+	if !os.SameFile(info, infoAfter) || infoAfter.Mode().Perm() != tuning.PermSecret {
 		return capacity.DiskJobCredential{}, errors.New("lease credential file identity or permissions changed while reading")
 	}
 	var file privateDiskJobCredential
@@ -328,7 +329,7 @@ func verifyExecutablesContext(ctx context.Context, req Request) error {
 		if err != nil {
 			return err
 		}
-		if !info.Mode().IsRegular() || info.Mode()&0o111 == 0 {
+		if !info.Mode().IsRegular() || info.Mode()&tuning.PermExecuteMask == 0 {
 			return fmt.Errorf("%s is not executable", name)
 		}
 	}
@@ -419,7 +420,7 @@ func execute(ctx context.Context, req Request, out, toolDir string, installation
 	}
 	parent := filepath.Dir(out)
 	// Refuse publication into source or tool trees, including via parent symlinks.
-	if err = os.MkdirAll(parent, 0o700); err != nil {
+	if err = os.MkdirAll(parent, tuning.PermPrivateDir); err != nil {
 		return receipt, err
 	}
 	parent, err = filepath.EvalSymlinks(parent)
@@ -463,15 +464,15 @@ func execute(ctx context.Context, req Request, out, toolDir string, installation
 			receipt.ElapsedSeconds = time.Since(receipt.StartedAt).Seconds()
 		}
 		b, _ := json.MarshalIndent(receipt, "", "  ")
-		_ = os.WriteFile(filepath.Join(candidate, "receipt.json"), append(b, '\n'), 0o600)
+		_ = os.WriteFile(filepath.Join(candidate, "receipt.json"), append(b, '\n'), tuning.PermSecret)
 	}()
 	inputDir := filepath.Join(candidate, "inputs")
-	if err = os.Mkdir(inputDir, 0o700); err != nil {
+	if err = os.Mkdir(inputDir, tuning.PermPrivateDir); err != nil {
 		return receipt, err
 	}
 	for _, in := range req.Inputs {
 		dest := filepath.Join(inputDir, filepath.FromSlash(in.Path))
-		if err = os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
+		if err = os.MkdirAll(filepath.Dir(dest), tuning.PermPrivateDir); err != nil {
 			return receipt, err
 		}
 		if err = copyInputContext(ctx, filepath.Join(req.InputDir, in.Path), dest, in.SHA256); err != nil {
@@ -484,12 +485,12 @@ func execute(ctx context.Context, req Request, out, toolDir string, installation
 		return receipt, err
 	}
 	for _, name := range []string{"tmp", "home", "runtime"} {
-		if err = os.Mkdir(filepath.Join(candidate, name), 0o700); err != nil {
+		if err = os.Mkdir(filepath.Join(candidate, name), tuning.PermPrivateDir); err != nil {
 			return receipt, err
 		}
 	}
 	for _, name := range []string{"cache", "config", "data"} {
-		if err = os.Mkdir(filepath.Join(candidate, "home", name), 0o700); err != nil {
+		if err = os.Mkdir(filepath.Join(candidate, "home", name), tuning.PermPrivateDir); err != nil {
 			return receipt, err
 		}
 	}
@@ -529,7 +530,7 @@ func execute(ctx context.Context, req Request, out, toolDir string, installation
 	}()
 	profile := fixedRenderProfile()
 	receipt = Receipt{Version: 1, Status: "running", Key: key, Installation: installation, Profile: profile, Request: req, StartedAt: started.UTC(), ToolVersions: map[string]string{}, Limits: []string{"Technical verification only; no aesthetic or listening acceptance", "Executable hashes do not pin all host shared libraries", "Linux containment only; no portable browser acquisition", "Temporary disk is sampled every second at 4 GiB; this is not a filesystem quota", "Receipt binds local declared bytes; browser network is not isolated. Reviewed local-only asset evidence is required", "512 tasks per owned scope and one capture worker; extraction concurrency and native FFmpeg automatic thread pools are not independently bounded by this owner", "Task-denial counters are sampled on owned scopes; missing or collected counters are unknown, never zero", "The owner wall deadline is enforced; HyperFrames 0.8.112 forwards extraction configuration, but this profile sets no separate FFmpeg process timeout"}}
-	logFile, err := os.OpenFile(filepath.Join(candidate, "render.log"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	logFile, err := os.OpenFile(filepath.Join(candidate, "render.log"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, tuning.PermSecret)
 	if err != nil {
 		return receipt, err
 	}
@@ -598,10 +599,10 @@ func execute(ctx context.Context, req Request, out, toolDir string, installation
 	receipt.Status = "completed"
 	receipt.ElapsedSeconds = time.Since(started).Seconds()
 	b, _ := json.MarshalIndent(receipt, "", "  ")
-	if err = os.WriteFile(filepath.Join(candidate, "receipt.json"), append(b, '\n'), 0o600); err != nil {
+	if err = os.WriteFile(filepath.Join(candidate, "receipt.json"), append(b, '\n'), tuning.PermSecret); err != nil {
 		return receipt, err
 	}
-	if err = os.WriteFile(filepath.Join(candidate, "probe.json"), probe.Bytes(), 0o600); err != nil {
+	if err = os.WriteFile(filepath.Join(candidate, "probe.json"), probe.Bytes(), tuning.PermSecret); err != nil {
 		return receipt, err
 	}
 	if err = logFile.Close(); err != nil {
@@ -648,7 +649,7 @@ func copyInputContext(ctx context.Context, source, dest, want string) error {
 		return err
 	}
 	defer f.Close()
-	o, err := os.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	o, err := os.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_WRONLY, tuning.PermSecret)
 	if err != nil {
 		return err
 	}

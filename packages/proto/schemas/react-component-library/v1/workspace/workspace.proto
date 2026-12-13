@@ -14,8 +14,14 @@ service WorkspaceService {
   rpc GetWorkspace(GetWorkspaceRequest) returns (GetWorkspaceResponse);
   // CreateWorkspace creates an authored workspace at revision 1.
   rpc CreateWorkspace(CreateWorkspaceRequest) returns (CreateWorkspaceResponse);
+  // CreateWorkspaceWithAsset atomically creates an aggregate and its first image.
+  rpc CreateWorkspaceWithAsset(CreateWorkspaceWithAssetRequest) returns (CreateWorkspaceWithAssetResponse);
   // SaveWorkspace replaces the aggregate and appends a revision snapshot.
   rpc SaveWorkspace(SaveWorkspaceRequest) returns (SaveWorkspaceResponse);
+  // SaveWorkspaceWithAsset commits an aggregate revision and one reference
+  // image in the same owner transaction. It is used when source lineage and
+  // the image evidence describe one refreshed import revision.
+  rpc SaveWorkspaceWithAsset(SaveWorkspaceWithAssetRequest) returns (SaveWorkspaceWithAssetResponse);
   // DeleteWorkspace removes the aggregate and its revisions.
   rpc DeleteWorkspace(DeleteWorkspaceRequest) returns (DeleteWorkspaceResponse);
   // ForkWorkspace copies a workspace into an editable fork and keeps origin provenance.
@@ -31,6 +37,7 @@ service WorkspaceService {
   rpc ListWorkspaceAssets(ListWorkspaceAssetsRequest) returns (ListWorkspaceAssetsResponse);
   rpc ListAllWorkspaceAssets(ListAllWorkspaceAssetsRequest) returns (ListAllWorkspaceAssetsResponse);
   rpc CreateWorkspaceAsset(CreateWorkspaceAssetRequest) returns (CreateWorkspaceAssetResponse);
+  rpc SetWorkspaceAssetRights(SetWorkspaceAssetRightsRequest) returns (SetWorkspaceAssetRightsResponse);
   rpc DeleteWorkspaceAsset(DeleteWorkspaceAssetRequest) returns (DeleteWorkspaceAssetResponse);
   rpc CaptureWorkspaceState(CaptureWorkspaceStateRequest) returns (CaptureWorkspaceStateResponse);
   rpc GetWorkspaceStateCapture(GetWorkspaceStateCaptureRequest) returns (CaptureWorkspaceStateResponse);
@@ -113,6 +120,33 @@ message WorkspacePage {
   // Opaque client-owned page composition JSON.
   string spec_json = 6;
   repeated WorkspaceDisplay displays = 7;
+  // Optional provenance for the source used to import this editable page.
+  // This is descriptive data only; readers must not fetch source_uri implicitly.
+  WorkspacePageSourceIdentity source_identity = 8;
+}
+
+enum WorkspacePageSourceKind {
+  WORKSPACE_PAGE_SOURCE_KIND_UNSPECIFIED = 0;
+  WORKSPACE_PAGE_SOURCE_KIND_EXTERNAL_URL = 1;
+}
+
+// WorkspacePageSourceIdentity binds an editable page to the exact captured
+// source and capture evidence from which it was imported. Refresh is always
+// an explicit operation by the authoring owner.
+message WorkspacePageSourceIdentity {
+  string schema_version = 1;
+  WorkspacePageSourceKind kind = 2;
+  string source_uri = 3;
+  string source_revision = 4;
+  string source_digest_sha256 = 5;
+  string capture_id = 6;
+  string capture_manifest_sha256 = 7;
+  string captured_at = 8;
+  string source_build_id = 9;
+  // SHA-256 of the RCL-mapped page spec at import/refresh time. This baseline
+  // is distinct from source_digest_sha256, which hashes frozen upstream HTML.
+  // Refresh compares the current mapped spec with this value before replacing it.
+  string mapped_page_digest_sha256 = 10;
 }
 
 message WorkspaceDisplay {
@@ -206,6 +240,22 @@ message CreateWorkspaceResponse {
   Workspace workspace = 1;
 }
 
+message CreateWorkspaceWithAssetRequest {
+  CreateWorkspaceRequest workspace = 1;
+  string asset_name = 2;
+  string asset_mime = 3;
+  bytes asset_data = 4;
+  string asset_fidelity = 5;
+  // Stable per-import token. Replaying the same key and payload returns the
+  // original workspace and asset instead of creating duplicates.
+  string idempotency_key = 6;
+}
+
+message CreateWorkspaceWithAssetResponse {
+  Workspace workspace = 1;
+  WorkspaceAsset asset = 2;
+}
+
 message SaveWorkspaceRequest {
   Workspace workspace = 1;
   // Required optimistic-concurrency base revision.
@@ -216,6 +266,25 @@ message SaveWorkspaceRequest {
 
 message SaveWorkspaceResponse {
   Workspace workspace = 1;
+}
+
+message SaveWorkspaceWithAssetRequest {
+  Workspace workspace = 1;
+  // Required optimistic-concurrency base revision.
+  int32 base_revision = 2;
+  // Recorded on the revision snapshot.
+  string actor = 3;
+  // Reference image committed with the workspace. Bytes are stored by the
+  // workspace owner; they are not interpreted as a screenshot/capture here.
+  string asset_name = 4;
+  string asset_mime = 5;
+  bytes asset_data = 6;
+  string asset_fidelity = 7;
+}
+
+message SaveWorkspaceWithAssetResponse {
+  Workspace workspace = 1;
+  WorkspaceAsset asset = 2;
 }
 
 message DeleteWorkspaceRequest {
@@ -315,13 +384,49 @@ message AssistWorkspaceResponse {
 message WorkspaceAsset {
   string id = 1; string workspace_id = 2; string name = 3; string mime = 4; int64 bytes = 5;
   int32 width = 6; int32 height = 7; string fidelity = 8; string added_at = 9; string url = 10;
+  WorkspaceAssetRights rights = 11;
+  string sha256 = 12;
+  int32 rights_revision = 13;
 }
+enum WorkspaceAssetRightsStatus {
+  WORKSPACE_ASSET_RIGHTS_STATUS_UNSPECIFIED = 0;
+  // The material may be used to inspect or compose against, but not shipped.
+  WORKSPACE_ASSET_RIGHTS_STATUS_REFERENCE_ONLY = 1;
+  // A person has recorded permission for the declared scenario use.
+  WORKSPACE_ASSET_RIGHTS_STATUS_CLEARED_FOR_SCENARIO = 2;
+  // The material must not be reused or shipped.
+  WORKSPACE_ASSET_RIGHTS_STATUS_PROHIBITED = 3;
+}
+
+// WorkspaceAssetRights is the per-material rights assertion and provenance.
+// It records a person's declaration; it is not an automated legal review.
+message WorkspaceAssetRights {
+  WorkspaceAssetRightsStatus status = 1;
+  string source_locator = 2;
+  string source_revision = 3;
+  string license_id = 4;
+  string license_url = 5;
+  string attribution = 6;
+  repeated string allowed_uses = 7;
+  string recorded_by = 8;
+  string recorded_at = 9;
+  string schema_version = 10;
+}
+
 message ListWorkspaceAssetsRequest { string workspace_id = 1; }
 message ListWorkspaceAssetsResponse { repeated WorkspaceAsset assets = 1; }
 message ListAllWorkspaceAssetsRequest {}
 message ListAllWorkspaceAssetsResponse { repeated WorkspaceAsset assets = 1; }
 message CreateWorkspaceAssetRequest { string workspace_id = 1; string name = 2; string mime = 3; bytes data = 4; string fidelity = 5; }
 message CreateWorkspaceAssetResponse { WorkspaceAsset asset = 1; }
+message SetWorkspaceAssetRightsRequest {
+  string workspace_id = 1;
+  string asset_id = 2;
+  int32 base_revision = 3;
+  string actor = 4;
+  WorkspaceAssetRights rights = 5;
+}
+message SetWorkspaceAssetRightsResponse { WorkspaceAsset asset = 1; }
 message DeleteWorkspaceAssetRequest { string workspace_id = 1; string asset_id = 2; }
 message DeleteWorkspaceAssetResponse { bool deleted = 1; }
 

@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package vrooli.web_console.v1.errors;
 
+import "buf/validate/validate.proto";
+
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/errors;errors_v1";
 
 // =============================================================================
@@ -13,21 +15,73 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/
 // @stability stable
 //
 // Connect-RPC methods use Connect's canonical error envelope and code set.
-// Deliberate REST exceptions (multipart uploads, ops probes, third-party
-// callbacks, WebSocket upgrade endpoints) return this shape for non-2xx
-// responses. UI and CLI REST clients decode via fromJson / protojson.Unmarshal
-// and surface the typed `code` + `message` to callers.
+// Catalog-backed REST endpoints return this shape for non-2xx responses.
+// Legacy REST endpoints may keep their existing body while exposing diagnostic
+// headers. UI and CLI clients can use the stable `code` + `message` fields;
+// clients that do not need action guidance can ignore the added fields.
 //
 // Codes are short snake_case strings categorising the failure
 // ("invalid_request", "not_found", "internal"). Keep wire-side codes in sync
 // with the writer that emits them in api/.
 //
-// `details` is reserved for structured field-violation reporting once a
-// validation framework lands; ship empty for now.
+// `details` carries stable, machine-readable error-specific values such as an
+// operation ID needed to replay an uncertain action or a URL for recovery.
+// Do not put secrets, provider diagnostics, or free-form internal errors here.
+// Category and recovery describe the failure; retry is true only when replay
+// is safe for this action.
 // =============================================================================
 
 message ErrorEnvelope {
   string code = 1;
   string message = 2;
   map<string, string> details = 3;
+  string category = 4;
+  string recovery = 5;
+  bool retry = 6;
+}
+
+// ClientFailureReport is the bounded browser-to-API shape used when an
+// operation failed before it could receive a server request reference (or
+// failed after an upgrade, where the request had already succeeded).
+message ClientFailureReport {
+  string event_id = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 96
+    pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+  }];
+  string operation = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 128
+    pattern: "^[A-Za-z0-9][A-Za-z0-9._:/{}*-]*$"
+  }];
+  string code = 3 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 80
+    pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+  }];
+  string category = 4 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 32
+    pattern: "^[a-z][a-z0-9_]*$"
+  }];
+  optional bool retry = 5 [(buf.validate.field).required = true];
+  optional int32 status = 6 [(buf.validate.field).int32 = {
+    gte: 100
+    lte: 599
+  }];
+  optional string request_id = 7 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 128
+    pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+  }];
+  optional string operation_id = 8 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 128
+    pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+  }];
+  optional string resource_id = 9 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 128
+    pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+  }];
 }

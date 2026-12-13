@@ -41,6 +41,7 @@ func TestRepositoryContractDelegatesTheGoBuildCacheToThisOwner(t *testing.T) {
 		Storage struct {
 			Roots []struct {
 				ID                  string   `json:"id"`
+				Root                string   `json:"root"`
 				Tier                string   `json:"tier"`
 				MaxBytes            string   `json:"max_bytes"`
 				OwnerReclaimCommand []string `json:"owner_reclaim_command"`
@@ -63,6 +64,9 @@ func TestRepositoryContractDelegatesTheGoBuildCacheToThisOwner(t *testing.T) {
 		found = true
 		if got := strings.Join(root.OwnerReclaimCommand, " "); got != OwnerCommand || root.Tier != "safe_with_owner" || len(root.ToolPruneCommand) != 0 {
 			t.Errorf("go-build-cache root = %+v, want tier safe_with_owner reclaimed only by %q", root, OwnerCommand)
+		}
+		if root.Root != "$GOCACHE" {
+			t.Errorf("go-build-cache root = %q, want the effective Go cache owner token", root.Root)
 		}
 		if declared, err := retention.ParseBytes(root.MaxBytes); err != nil || declared != policy.BudgetBytes {
 			t.Errorf("contract max_bytes %q disagrees with the owner budget %d bytes", root.MaxBytes, policy.BudgetBytes)

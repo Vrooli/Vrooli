@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/vrooli/vrooli/packages/capacity"
@@ -25,7 +26,7 @@ type InvocationAdmission struct {
 }
 
 type renderBroker interface {
-	Acquire(context.Context, string, int64, int64) (capacity.Lease, capacity.Verdict, error)
+	Admit(context.Context, capacity.Work) (capacity.RenewableLease, capacity.Verdict, error)
 	ReserveDiskJob(context.Context, capacity.DiskJobRequest) (capacity.DiskJobLease, error)
 	AttachDiskJobLease(context.Context, capacity.DiskJobCredential) (capacity.DiskJobLease, error)
 	Close() error
@@ -37,16 +38,51 @@ func newRenderBroker(ctx context.Context) (renderBroker, error) {
 	return capacity.NewBroker(ctx, "")
 }
 
-var errOwnedCleanup = errors.New("owned render cleanup is unverified")
+// renewalMaintainer keeps a lease renewed while work runs. Production uses
+// capacity.Maintain; tests shorten the cadence.
+type renewalMaintainer func(context.Context, capacity.RenewableLease) *capacity.Scope
 
-func withRenderAdmission(ctx context.Context, memoryMiB int, factory renderBrokerFactory, interval time.Duration, work func(context.Context) (Receipt, error)) (result Receipt, resultErr error) {
-	return withRenderAdmissionAndDisk(ctx, memoryMiB, factory, interval, nil, "", work)
+// renderLease renews the render's RAM/CPU claim and, once attached, its disk
+// job lease, under one heartbeat.
+type renderLease struct {
+	capacity.RenewableLease
+	admission *InvocationAdmission
+	mu        sync.Mutex
+	disk      capacity.DiskJobLease
 }
 
-func withRenderAdmissionAndDisk(ctx context.Context, memoryMiB int, factory renderBrokerFactory, interval time.Duration, diskPaths []capacity.DiskJobPath, diskLeaseFile string, work func(context.Context) (Receipt, error)) (result Receipt, resultErr error) {
+// attachDisk starts renewing disk. The heartbeat goroutine then owns
+// admission.DiskJob until the scope's renewal is stopped.
+func (l *renderLease) attachDisk(disk capacity.DiskJobLease) {
+	l.mu.Lock()
+	l.disk = disk
+	l.mu.Unlock()
+}
+
+func (l *renderLease) Heartbeat(ctx context.Context) error {
+	err := l.RenewableLease.Heartbeat(ctx)
+	l.mu.Lock()
+	disk := l.disk
+	l.mu.Unlock()
+	if err != nil || disk == nil {
+		return err
+	}
+	err = disk.Heartbeat(ctx)
+	reservation := disk.Reservation()
+	l.admission.DiskJob = &reservation
+	return err
+}
+
+var errOwnedCleanup = errors.New("owned render cleanup is unverified")
+
+func withRenderAdmission(ctx context.Context, memoryMiB int, factory renderBrokerFactory, maintain renewalMaintainer, work func(context.Context) (Receipt, error)) (result Receipt, resultErr error) {
+	return withRenderAdmissionAndDisk(ctx, memoryMiB, factory, maintain, nil, "", work)
+}
+
+func withRenderAdmissionAndDisk(ctx context.Context, memoryMiB int, factory renderBrokerFactory, maintain renewalMaintainer, diskPaths []capacity.DiskJobPath, diskLeaseFile string, work func(context.Context) (Receipt, error)) (result Receipt, resultErr error) {
 	a := &InvocationAdmission{RAMBytes: int64(memoryMiB) << 20, CPUMilli: 2000, Verdict: "unavailable", Release: "not_acquired"}
 	defer func() { result.Admission = a }()
-	if memoryMiB < 1024 || memoryMiB > 16384 || interval <= 0 {
+	if memoryMiB < 1024 || memoryMiB > 16384 || maintain == nil {
 		return result, errors.New("invalid render admission budget")
 	}
 	var nonce [16]byte
@@ -62,33 +98,45 @@ func withRenderAdmissionAndDisk(ctx context.Context, memoryMiB int, factory rend
 		return result, errors.New("render capacity broker is nil")
 	}
 	defer func() { resultErr = errors.Join(resultErr, b.Close()) }()
-	l, v, err := b.Acquire(ctx, a.OwnerID, a.RAMBytes, a.CPUMilli)
+	lease, v, err := b.Admit(ctx, capacity.Work{OwnerID: a.OwnerID, Demand: capacity.Demand{RAMBytes: a.RAMBytes, CPUMilli: a.CPUMilli}})
 	a.Verdict, a.Reason = v.Kind, v.Reason
-	if l != nil {
-		a.Release = "pending"
-		defer func() {
-			if errors.Is(resultErr, errOwnedCleanup) {
-				a.Release = "retained_until_expiry_cleanup_unverified"
-				return
-			}
-			cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-			defer cancel()
-			if e := l.Release(cleanup); e != nil {
-				a.Release = "failed"
-				resultErr = errors.Join(resultErr, fmt.Errorf("release render capacity: %w", e))
-			} else {
-				a.Release = "released"
-			}
-		}()
-	}
 	if err != nil {
 		return result, fmt.Errorf("render capacity acquisition: %w", err)
 	}
-	if v.Kind != "grant" || l == nil {
+	if lease == nil {
 		return result, fmt.Errorf("render capacity %s: %s; retry when capacity is available", v.Kind, v.Reason)
 	}
+	a.Release = "pending"
+	renewal := &renderLease{RenewableLease: lease, admission: a}
+	scope := maintain(ctx, renewal)
 	var diskLease capacity.DiskJobLease
 	ownsDiskLease := false
+	// One ordered cleanup: stop renewing, complete the disk job this
+	// invocation owns, then release the RAM/CPU claim. Unverified owned
+	// cleanup retains both until they expire.
+	defer func() {
+		scope.StopRenew()
+		retain := errors.Is(resultErr, errOwnedCleanup)
+		if ownsDiskLease && !retain {
+			completeCtx, completeCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			defer completeCancel()
+			if completed, completeErr := diskLease.Complete(completeCtx); completeErr != nil {
+				resultErr = errors.Join(resultErr, fmt.Errorf("complete render disk admission: %w", completeErr))
+			} else {
+				a.DiskJob = &completed
+			}
+		}
+		if retain {
+			a.Release = "retained_until_expiry_cleanup_unverified"
+			return
+		}
+		if e := scope.Release(context.WithoutCancel(ctx)); e != nil {
+			a.Release = "failed"
+			resultErr = errors.Join(resultErr, fmt.Errorf("release render capacity: %w", e))
+		} else {
+			a.Release = "released"
+		}
+	}()
 	if diskLeaseFile != "" {
 		credential, credentialErr := readDiskJobCredential(ctx, diskLeaseFile)
 		if credentialErr != nil {
@@ -113,21 +161,6 @@ func withRenderAdmissionAndDisk(ctx context.Context, memoryMiB int, factory rend
 	if diskLease != nil {
 		reservation := diskLease.Reservation()
 		a.DiskJob = &reservation
-		if ownsDiskLease {
-			defer func() {
-				if errors.Is(resultErr, errOwnedCleanup) {
-					return
-				}
-				completeCtx, completeCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-				defer completeCancel()
-				completed, completeErr := diskLease.Complete(completeCtx)
-				if completeErr != nil {
-					resultErr = errors.Join(resultErr, fmt.Errorf("complete render disk admission: %w", completeErr))
-					return
-				}
-				a.DiskJob = &completed
-			}()
-		}
 		if len(diskPaths) > 0 {
 			updated, extendErr := diskLease.Extend(ctx, diskPaths)
 			if extendErr != nil {
@@ -144,52 +177,9 @@ func withRenderAdmissionAndDisk(ctx context.Context, memoryMiB int, factory rend
 	if err := ctx.Err(); err != nil {
 		return result, err
 	}
-	renewable, ok := l.(capacity.RenewableLease)
-	if !ok {
-		return result, errors.New("render capacity lease cannot renew")
-	}
-	workCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	stop := make(chan struct{})
-	done := make(chan error, 1)
-	go func() {
-		tick := time.NewTicker(interval)
-		defer tick.Stop()
-		for {
-			select {
-			case <-stop:
-				done <- nil
-				return
-			case <-workCtx.Done():
-				done <- nil
-				return
-			case <-tick.C:
-				renewCtx, end := context.WithTimeout(workCtx, 5*time.Second)
-				err := renewable.Heartbeat(renewCtx)
-				if err == nil && diskLease != nil {
-					err = diskLease.Heartbeat(renewCtx)
-					reservation := diskLease.Reservation()
-					a.DiskJob = &reservation
-				}
-				end()
-				if err != nil {
-					// Normal completion cancels any in-flight heartbeat.
-					select {
-					case <-stop:
-						done <- nil
-						return
-					default:
-					}
-					cancel()
-					done <- fmt.Errorf("render capacity renewal: %w", err)
-					return
-				}
-			}
-		}
-	}()
-	result, resultErr = work(workCtx)
-	close(stop)
-	cancel()
-	resultErr = errors.Join(resultErr, ctx.Err(), <-done)
+	renewal.attachDisk(diskLease)
+	result, resultErr = work(scope.Context())
+	scope.StopRenew()
+	resultErr = errors.Join(resultErr, ctx.Err(), scope.Lost())
 	return result, resultErr
 }

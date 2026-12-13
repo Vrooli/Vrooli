@@ -311,7 +311,11 @@ type FindingMaturity struct {
 	CleanRequirement    CleanRequirement `protobuf:"varint,5,opt,name=clean_requirement,json=cleanRequirement,proto3,enum=common.v1.CleanRequirement" json:"clean_requirement,omitempty"`
 	// Provider-local capability ladder that owns this finding, when the provider
 	// declares multiple ladders in `.vrooli/maturity.json`.
-	CapabilityId  string `protobuf:"bytes,6,opt,name=capability_id,json=capabilityId,proto3" json:"capability_id,omitempty"`
+	CapabilityId string `protobuf:"bytes,6,opt,name=capability_id,json=capabilityId,proto3" json:"capability_id,omitempty"`
+	// Versioned owner-binding declaration. Absent means the producer did not
+	// record this contract (unknown); a present declaration with no owner means
+	// the source explicitly left the finding unbound.
+	TriageBinding *FindingTriageBinding `protobuf:"bytes,7,opt,name=triage_binding,json=triageBinding,proto3" json:"triage_binding,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -388,6 +392,136 @@ func (x *FindingMaturity) GetCapabilityId() string {
 	return ""
 }
 
+func (x *FindingMaturity) GetTriageBinding() *FindingTriageBinding {
+	if x != nil {
+		return x.TriageBinding
+	}
+	return nil
+}
+
+// FindingTriageBinding records source-declared ownership candidates. Test
+// Genie resolves these references against the corresponding owner catalogs;
+// the declaration itself is not proof that any reference is valid.
+type FindingTriageBinding struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SchemaVersion string                 `protobuf:"bytes,1,opt,name=schema_version,json=schemaVersion,proto3" json:"schema_version,omitempty"`
+	Owner         *FindingTriageOwner    `protobuf:"bytes,2,opt,name=owner,proto3" json:"owner,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FindingTriageBinding) Reset() {
+	*x = FindingTriageBinding{}
+	mi := &file_common_v1_maturity_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FindingTriageBinding) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FindingTriageBinding) ProtoMessage() {}
+
+func (x *FindingTriageBinding) ProtoReflect() protoreflect.Message {
+	mi := &file_common_v1_maturity_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FindingTriageBinding.ProtoReflect.Descriptor instead.
+func (*FindingTriageBinding) Descriptor() ([]byte, []int) {
+	return file_common_v1_maturity_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *FindingTriageBinding) GetSchemaVersion() string {
+	if x != nil {
+		return x.SchemaVersion
+	}
+	return ""
+}
+
+func (x *FindingTriageBinding) GetOwner() *FindingTriageOwner {
+	if x != nil {
+		return x.Owner
+	}
+	return nil
+}
+
+type FindingTriageOwner struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SkillId       string                 `protobuf:"bytes,1,opt,name=skill_id,json=skillId,proto3" json:"skill_id,omitempty"`
+	MemberRef     string                 `protobuf:"bytes,2,opt,name=member_ref,json=memberRef,proto3" json:"member_ref,omitempty"`
+	ProfileKey    string                 `protobuf:"bytes,3,opt,name=profile_key,json=profileKey,proto3" json:"profile_key,omitempty"`
+	RoleRef       string                 `protobuf:"bytes,4,opt,name=role_ref,json=roleRef,proto3" json:"role_ref,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FindingTriageOwner) Reset() {
+	*x = FindingTriageOwner{}
+	mi := &file_common_v1_maturity_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FindingTriageOwner) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FindingTriageOwner) ProtoMessage() {}
+
+func (x *FindingTriageOwner) ProtoReflect() protoreflect.Message {
+	mi := &file_common_v1_maturity_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FindingTriageOwner.ProtoReflect.Descriptor instead.
+func (*FindingTriageOwner) Descriptor() ([]byte, []int) {
+	return file_common_v1_maturity_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *FindingTriageOwner) GetSkillId() string {
+	if x != nil {
+		return x.SkillId
+	}
+	return ""
+}
+
+func (x *FindingTriageOwner) GetMemberRef() string {
+	if x != nil {
+		return x.MemberRef
+	}
+	return ""
+}
+
+func (x *FindingTriageOwner) GetProfileKey() string {
+	if x != nil {
+		return x.ProfileKey
+	}
+	return ""
+}
+
+func (x *FindingTriageOwner) GetRoleRef() string {
+	if x != nil {
+		return x.RoleRef
+	}
+	return ""
+}
+
 // AssessmentFinding is the shared finding projection used by the assessment.
 // Provider responses may still expose richer native findings in parallel.
 type AssessmentFinding struct {
@@ -416,7 +550,7 @@ type AssessmentFinding struct {
 
 func (x *AssessmentFinding) Reset() {
 	*x = AssessmentFinding{}
-	mi := &file_common_v1_maturity_proto_msgTypes[2]
+	mi := &file_common_v1_maturity_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -428,7 +562,7 @@ func (x *AssessmentFinding) String() string {
 func (*AssessmentFinding) ProtoMessage() {}
 
 func (x *AssessmentFinding) ProtoReflect() protoreflect.Message {
-	mi := &file_common_v1_maturity_proto_msgTypes[2]
+	mi := &file_common_v1_maturity_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -441,7 +575,7 @@ func (x *AssessmentFinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssessmentFinding.ProtoReflect.Descriptor instead.
 func (*AssessmentFinding) Descriptor() ([]byte, []int) {
-	return file_common_v1_maturity_proto_rawDescGZIP(), []int{2}
+	return file_common_v1_maturity_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *AssessmentFinding) GetCode() string {
@@ -536,7 +670,7 @@ type AssessmentEvidence struct {
 
 func (x *AssessmentEvidence) Reset() {
 	*x = AssessmentEvidence{}
-	mi := &file_common_v1_maturity_proto_msgTypes[3]
+	mi := &file_common_v1_maturity_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -548,7 +682,7 @@ func (x *AssessmentEvidence) String() string {
 func (*AssessmentEvidence) ProtoMessage() {}
 
 func (x *AssessmentEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_common_v1_maturity_proto_msgTypes[3]
+	mi := &file_common_v1_maturity_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -561,7 +695,7 @@ func (x *AssessmentEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssessmentEvidence.ProtoReflect.Descriptor instead.
 func (*AssessmentEvidence) Descriptor() ([]byte, []int) {
-	return file_common_v1_maturity_proto_rawDescGZIP(), []int{3}
+	return file_common_v1_maturity_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *AssessmentEvidence) GetKind() string {
@@ -607,7 +741,7 @@ type LocalMaturityAssessment struct {
 
 func (x *LocalMaturityAssessment) Reset() {
 	*x = LocalMaturityAssessment{}
-	mi := &file_common_v1_maturity_proto_msgTypes[4]
+	mi := &file_common_v1_maturity_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -619,7 +753,7 @@ func (x *LocalMaturityAssessment) String() string {
 func (*LocalMaturityAssessment) ProtoMessage() {}
 
 func (x *LocalMaturityAssessment) ProtoReflect() protoreflect.Message {
-	mi := &file_common_v1_maturity_proto_msgTypes[4]
+	mi := &file_common_v1_maturity_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -632,7 +766,7 @@ func (x *LocalMaturityAssessment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LocalMaturityAssessment.ProtoReflect.Descriptor instead.
 func (*LocalMaturityAssessment) Descriptor() ([]byte, []int) {
-	return file_common_v1_maturity_proto_rawDescGZIP(), []int{4}
+	return file_common_v1_maturity_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *LocalMaturityAssessment) GetCurrentLevel() string {
@@ -701,7 +835,7 @@ type CapabilityMaturityAssessment struct {
 
 func (x *CapabilityMaturityAssessment) Reset() {
 	*x = CapabilityMaturityAssessment{}
-	mi := &file_common_v1_maturity_proto_msgTypes[5]
+	mi := &file_common_v1_maturity_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -713,7 +847,7 @@ func (x *CapabilityMaturityAssessment) String() string {
 func (*CapabilityMaturityAssessment) ProtoMessage() {}
 
 func (x *CapabilityMaturityAssessment) ProtoReflect() protoreflect.Message {
-	mi := &file_common_v1_maturity_proto_msgTypes[5]
+	mi := &file_common_v1_maturity_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -726,7 +860,7 @@ func (x *CapabilityMaturityAssessment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CapabilityMaturityAssessment.ProtoReflect.Descriptor instead.
 func (*CapabilityMaturityAssessment) Descriptor() ([]byte, []int) {
-	return file_common_v1_maturity_proto_rawDescGZIP(), []int{5}
+	return file_common_v1_maturity_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CapabilityMaturityAssessment) GetId() string {
@@ -854,7 +988,7 @@ type PriorityFocus struct {
 
 func (x *PriorityFocus) Reset() {
 	*x = PriorityFocus{}
-	mi := &file_common_v1_maturity_proto_msgTypes[6]
+	mi := &file_common_v1_maturity_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -866,7 +1000,7 @@ func (x *PriorityFocus) String() string {
 func (*PriorityFocus) ProtoMessage() {}
 
 func (x *PriorityFocus) ProtoReflect() protoreflect.Message {
-	mi := &file_common_v1_maturity_proto_msgTypes[6]
+	mi := &file_common_v1_maturity_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -879,7 +1013,7 @@ func (x *PriorityFocus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PriorityFocus.ProtoReflect.Descriptor instead.
 func (*PriorityFocus) Descriptor() ([]byte, []int) {
-	return file_common_v1_maturity_proto_rawDescGZIP(), []int{6}
+	return file_common_v1_maturity_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *PriorityFocus) GetCapabilityId() string {
@@ -935,7 +1069,7 @@ type PhasePresentationFinding struct {
 
 func (x *PhasePresentationFinding) Reset() {
 	*x = PhasePresentationFinding{}
-	mi := &file_common_v1_maturity_proto_msgTypes[7]
+	mi := &file_common_v1_maturity_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -947,7 +1081,7 @@ func (x *PhasePresentationFinding) String() string {
 func (*PhasePresentationFinding) ProtoMessage() {}
 
 func (x *PhasePresentationFinding) ProtoReflect() protoreflect.Message {
-	mi := &file_common_v1_maturity_proto_msgTypes[7]
+	mi := &file_common_v1_maturity_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -960,7 +1094,7 @@ func (x *PhasePresentationFinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PhasePresentationFinding.ProtoReflect.Descriptor instead.
 func (*PhasePresentationFinding) Descriptor() ([]byte, []int) {
-	return file_common_v1_maturity_proto_rawDescGZIP(), []int{7}
+	return file_common_v1_maturity_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *PhasePresentationFinding) GetCode() string {
@@ -1042,7 +1176,7 @@ type PhaseCapabilityPresentation struct {
 
 func (x *PhaseCapabilityPresentation) Reset() {
 	*x = PhaseCapabilityPresentation{}
-	mi := &file_common_v1_maturity_proto_msgTypes[8]
+	mi := &file_common_v1_maturity_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1054,7 +1188,7 @@ func (x *PhaseCapabilityPresentation) String() string {
 func (*PhaseCapabilityPresentation) ProtoMessage() {}
 
 func (x *PhaseCapabilityPresentation) ProtoReflect() protoreflect.Message {
-	mi := &file_common_v1_maturity_proto_msgTypes[8]
+	mi := &file_common_v1_maturity_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1067,7 +1201,7 @@ func (x *PhaseCapabilityPresentation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PhaseCapabilityPresentation.ProtoReflect.Descriptor instead.
 func (*PhaseCapabilityPresentation) Descriptor() ([]byte, []int) {
-	return file_common_v1_maturity_proto_rawDescGZIP(), []int{8}
+	return file_common_v1_maturity_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *PhaseCapabilityPresentation) GetId() string {
@@ -1191,7 +1325,7 @@ type PhasePresentation struct {
 
 func (x *PhasePresentation) Reset() {
 	*x = PhasePresentation{}
-	mi := &file_common_v1_maturity_proto_msgTypes[9]
+	mi := &file_common_v1_maturity_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1203,7 +1337,7 @@ func (x *PhasePresentation) String() string {
 func (*PhasePresentation) ProtoMessage() {}
 
 func (x *PhasePresentation) ProtoReflect() protoreflect.Message {
-	mi := &file_common_v1_maturity_proto_msgTypes[9]
+	mi := &file_common_v1_maturity_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1216,7 +1350,7 @@ func (x *PhasePresentation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PhasePresentation.ProtoReflect.Descriptor instead.
 func (*PhasePresentation) Descriptor() ([]byte, []int) {
-	return file_common_v1_maturity_proto_rawDescGZIP(), []int{9}
+	return file_common_v1_maturity_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *PhasePresentation) GetContractVersion() string {
@@ -1373,7 +1507,7 @@ type MaturityAssessment struct {
 
 func (x *MaturityAssessment) Reset() {
 	*x = MaturityAssessment{}
-	mi := &file_common_v1_maturity_proto_msgTypes[10]
+	mi := &file_common_v1_maturity_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1385,7 +1519,7 @@ func (x *MaturityAssessment) String() string {
 func (*MaturityAssessment) ProtoMessage() {}
 
 func (x *MaturityAssessment) ProtoReflect() protoreflect.Message {
-	mi := &file_common_v1_maturity_proto_msgTypes[10]
+	mi := &file_common_v1_maturity_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1398,7 +1532,7 @@ func (x *MaturityAssessment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MaturityAssessment.ProtoReflect.Descriptor instead.
 func (*MaturityAssessment) Descriptor() ([]byte, []int) {
-	return file_common_v1_maturity_proto_rawDescGZIP(), []int{10}
+	return file_common_v1_maturity_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *MaturityAssessment) GetScenario() string {
@@ -1520,7 +1654,7 @@ const file_common_v1_maturity_proto_rawDesc = "" +
 	"\fstatus_label\x18\x06 \x01(\tR\vstatusLabel\x12-\n" +
 	"\x12capability_summary\x18\a \x01(\tR\x11capabilitySummary\x12\x1f\n" +
 	"\vnext_unlock\x18\b \x01(\tR\n" +
-	"nextUnlock\"\xb1\x02\n" +
+	"nextUnlock\"\xf9\x02\n" +
 	"\x0fFindingMaturity\x12\x1f\n" +
 	"\vlocal_level\x18\x01 \x01(\tR\n" +
 	"localLevel\x12<\n" +
@@ -1528,7 +1662,18 @@ const file_common_v1_maturity_proto_rawDesc = "" +
 	"\tdimension\x18\x03 \x01(\tR\tdimension\x122\n" +
 	"\x15recommended_skill_ids\x18\x04 \x03(\tR\x13recommendedSkillIds\x12H\n" +
 	"\x11clean_requirement\x18\x05 \x01(\x0e2\x1b.common.v1.CleanRequirementR\x10cleanRequirement\x12#\n" +
-	"\rcapability_id\x18\x06 \x01(\tR\fcapabilityId\"\xa5\x03\n" +
+	"\rcapability_id\x18\x06 \x01(\tR\fcapabilityId\x12F\n" +
+	"\x0etriage_binding\x18\a \x01(\v2\x1f.common.v1.FindingTriageBindingR\rtriageBinding\"r\n" +
+	"\x14FindingTriageBinding\x12%\n" +
+	"\x0eschema_version\x18\x01 \x01(\tR\rschemaVersion\x123\n" +
+	"\x05owner\x18\x02 \x01(\v2\x1d.common.v1.FindingTriageOwnerR\x05owner\"\x8a\x01\n" +
+	"\x12FindingTriageOwner\x12\x19\n" +
+	"\bskill_id\x18\x01 \x01(\tR\askillId\x12\x1d\n" +
+	"\n" +
+	"member_ref\x18\x02 \x01(\tR\tmemberRef\x12\x1f\n" +
+	"\vprofile_key\x18\x03 \x01(\tR\n" +
+	"profileKey\x12\x19\n" +
+	"\brole_ref\x18\x04 \x01(\tR\aroleRef\"\xa5\x03\n" +
 	"\x11AssessmentFinding\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x1a\n" +
 	"\bseverity\x18\x02 \x01(\tR\bseverity\x12\x14\n" +
@@ -1700,57 +1845,61 @@ func file_common_v1_maturity_proto_rawDescGZIP() []byte {
 }
 
 var file_common_v1_maturity_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_common_v1_maturity_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_common_v1_maturity_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_common_v1_maturity_proto_goTypes = []any{
 	(GlobalImpact)(0),                    // 0: common.v1.GlobalImpact
 	(CleanRequirement)(0),                // 1: common.v1.CleanRequirement
 	(FixAffordance)(0),                   // 2: common.v1.FixAffordance
 	(*LocalMaturityLevel)(nil),           // 3: common.v1.LocalMaturityLevel
 	(*FindingMaturity)(nil),              // 4: common.v1.FindingMaturity
-	(*AssessmentFinding)(nil),            // 5: common.v1.AssessmentFinding
-	(*AssessmentEvidence)(nil),           // 6: common.v1.AssessmentEvidence
-	(*LocalMaturityAssessment)(nil),      // 7: common.v1.LocalMaturityAssessment
-	(*CapabilityMaturityAssessment)(nil), // 8: common.v1.CapabilityMaturityAssessment
-	(*PriorityFocus)(nil),                // 9: common.v1.PriorityFocus
-	(*PhasePresentationFinding)(nil),     // 10: common.v1.PhasePresentationFinding
-	(*PhaseCapabilityPresentation)(nil),  // 11: common.v1.PhaseCapabilityPresentation
-	(*PhasePresentation)(nil),            // 12: common.v1.PhasePresentation
-	(*MaturityAssessment)(nil),           // 13: common.v1.MaturityAssessment
-	nil,                                  // 14: common.v1.CapabilityMaturityAssessment.FindingsByGlobalImpactEntry
-	nil,                                  // 15: common.v1.CapabilityMaturityAssessment.FindingsBySeverityEntry
-	nil,                                  // 16: common.v1.CapabilityMaturityAssessment.FindingsByCleanRequirementEntry
-	nil,                                  // 17: common.v1.MaturityAssessment.FindingsByGlobalImpactEntry
-	nil,                                  // 18: common.v1.MaturityAssessment.FindingsBySeverityEntry
-	nil,                                  // 19: common.v1.MaturityAssessment.FindingsByCleanRequirementEntry
-	(*ValidationTarget)(nil),             // 20: common.v1.ValidationTarget
+	(*FindingTriageBinding)(nil),         // 5: common.v1.FindingTriageBinding
+	(*FindingTriageOwner)(nil),           // 6: common.v1.FindingTriageOwner
+	(*AssessmentFinding)(nil),            // 7: common.v1.AssessmentFinding
+	(*AssessmentEvidence)(nil),           // 8: common.v1.AssessmentEvidence
+	(*LocalMaturityAssessment)(nil),      // 9: common.v1.LocalMaturityAssessment
+	(*CapabilityMaturityAssessment)(nil), // 10: common.v1.CapabilityMaturityAssessment
+	(*PriorityFocus)(nil),                // 11: common.v1.PriorityFocus
+	(*PhasePresentationFinding)(nil),     // 12: common.v1.PhasePresentationFinding
+	(*PhaseCapabilityPresentation)(nil),  // 13: common.v1.PhaseCapabilityPresentation
+	(*PhasePresentation)(nil),            // 14: common.v1.PhasePresentation
+	(*MaturityAssessment)(nil),           // 15: common.v1.MaturityAssessment
+	nil,                                  // 16: common.v1.CapabilityMaturityAssessment.FindingsByGlobalImpactEntry
+	nil,                                  // 17: common.v1.CapabilityMaturityAssessment.FindingsBySeverityEntry
+	nil,                                  // 18: common.v1.CapabilityMaturityAssessment.FindingsByCleanRequirementEntry
+	nil,                                  // 19: common.v1.MaturityAssessment.FindingsByGlobalImpactEntry
+	nil,                                  // 20: common.v1.MaturityAssessment.FindingsBySeverityEntry
+	nil,                                  // 21: common.v1.MaturityAssessment.FindingsByCleanRequirementEntry
+	(*ValidationTarget)(nil),             // 22: common.v1.ValidationTarget
 }
 var file_common_v1_maturity_proto_depIdxs = []int32{
 	0,  // 0: common.v1.FindingMaturity.global_impact:type_name -> common.v1.GlobalImpact
 	1,  // 1: common.v1.FindingMaturity.clean_requirement:type_name -> common.v1.CleanRequirement
-	4,  // 2: common.v1.AssessmentFinding.maturity:type_name -> common.v1.FindingMaturity
-	20, // 3: common.v1.AssessmentFinding.subject:type_name -> common.v1.ValidationTarget
-	6,  // 4: common.v1.AssessmentFinding.evidence:type_name -> common.v1.AssessmentEvidence
-	3,  // 5: common.v1.LocalMaturityAssessment.levels:type_name -> common.v1.LocalMaturityLevel
-	3,  // 6: common.v1.CapabilityMaturityAssessment.levels:type_name -> common.v1.LocalMaturityLevel
-	14, // 7: common.v1.CapabilityMaturityAssessment.findings_by_global_impact:type_name -> common.v1.CapabilityMaturityAssessment.FindingsByGlobalImpactEntry
-	15, // 8: common.v1.CapabilityMaturityAssessment.findings_by_severity:type_name -> common.v1.CapabilityMaturityAssessment.FindingsBySeverityEntry
-	16, // 9: common.v1.CapabilityMaturityAssessment.findings_by_clean_requirement:type_name -> common.v1.CapabilityMaturityAssessment.FindingsByCleanRequirementEntry
-	2,  // 10: common.v1.PhasePresentationFinding.fix_affordance:type_name -> common.v1.FixAffordance
-	10, // 11: common.v1.PhaseCapabilityPresentation.findings:type_name -> common.v1.PhasePresentationFinding
-	11, // 12: common.v1.PhasePresentation.capabilities:type_name -> common.v1.PhaseCapabilityPresentation
-	7,  // 13: common.v1.MaturityAssessment.local:type_name -> common.v1.LocalMaturityAssessment
-	5,  // 14: common.v1.MaturityAssessment.findings:type_name -> common.v1.AssessmentFinding
-	17, // 15: common.v1.MaturityAssessment.findings_by_global_impact:type_name -> common.v1.MaturityAssessment.FindingsByGlobalImpactEntry
-	18, // 16: common.v1.MaturityAssessment.findings_by_severity:type_name -> common.v1.MaturityAssessment.FindingsBySeverityEntry
-	19, // 17: common.v1.MaturityAssessment.findings_by_clean_requirement:type_name -> common.v1.MaturityAssessment.FindingsByCleanRequirementEntry
-	8,  // 18: common.v1.MaturityAssessment.capabilities:type_name -> common.v1.CapabilityMaturityAssessment
-	9,  // 19: common.v1.MaturityAssessment.highest_priority_capability:type_name -> common.v1.PriorityFocus
-	12, // 20: common.v1.MaturityAssessment.presentation:type_name -> common.v1.PhasePresentation
-	21, // [21:21] is the sub-list for method output_type
-	21, // [21:21] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	5,  // 2: common.v1.FindingMaturity.triage_binding:type_name -> common.v1.FindingTriageBinding
+	6,  // 3: common.v1.FindingTriageBinding.owner:type_name -> common.v1.FindingTriageOwner
+	4,  // 4: common.v1.AssessmentFinding.maturity:type_name -> common.v1.FindingMaturity
+	22, // 5: common.v1.AssessmentFinding.subject:type_name -> common.v1.ValidationTarget
+	8,  // 6: common.v1.AssessmentFinding.evidence:type_name -> common.v1.AssessmentEvidence
+	3,  // 7: common.v1.LocalMaturityAssessment.levels:type_name -> common.v1.LocalMaturityLevel
+	3,  // 8: common.v1.CapabilityMaturityAssessment.levels:type_name -> common.v1.LocalMaturityLevel
+	16, // 9: common.v1.CapabilityMaturityAssessment.findings_by_global_impact:type_name -> common.v1.CapabilityMaturityAssessment.FindingsByGlobalImpactEntry
+	17, // 10: common.v1.CapabilityMaturityAssessment.findings_by_severity:type_name -> common.v1.CapabilityMaturityAssessment.FindingsBySeverityEntry
+	18, // 11: common.v1.CapabilityMaturityAssessment.findings_by_clean_requirement:type_name -> common.v1.CapabilityMaturityAssessment.FindingsByCleanRequirementEntry
+	2,  // 12: common.v1.PhasePresentationFinding.fix_affordance:type_name -> common.v1.FixAffordance
+	12, // 13: common.v1.PhaseCapabilityPresentation.findings:type_name -> common.v1.PhasePresentationFinding
+	13, // 14: common.v1.PhasePresentation.capabilities:type_name -> common.v1.PhaseCapabilityPresentation
+	9,  // 15: common.v1.MaturityAssessment.local:type_name -> common.v1.LocalMaturityAssessment
+	7,  // 16: common.v1.MaturityAssessment.findings:type_name -> common.v1.AssessmentFinding
+	19, // 17: common.v1.MaturityAssessment.findings_by_global_impact:type_name -> common.v1.MaturityAssessment.FindingsByGlobalImpactEntry
+	20, // 18: common.v1.MaturityAssessment.findings_by_severity:type_name -> common.v1.MaturityAssessment.FindingsBySeverityEntry
+	21, // 19: common.v1.MaturityAssessment.findings_by_clean_requirement:type_name -> common.v1.MaturityAssessment.FindingsByCleanRequirementEntry
+	10, // 20: common.v1.MaturityAssessment.capabilities:type_name -> common.v1.CapabilityMaturityAssessment
+	11, // 21: common.v1.MaturityAssessment.highest_priority_capability:type_name -> common.v1.PriorityFocus
+	14, // 22: common.v1.MaturityAssessment.presentation:type_name -> common.v1.PhasePresentation
+	23, // [23:23] is the sub-list for method output_type
+	23, // [23:23] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_common_v1_maturity_proto_init() }
@@ -1765,7 +1914,7 @@ func file_common_v1_maturity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_common_v1_maturity_proto_rawDesc), len(file_common_v1_maturity_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   17,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

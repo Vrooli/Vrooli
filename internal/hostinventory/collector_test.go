@@ -408,6 +408,37 @@ func TestParseNvidiaDetailedGPUCSV(t *testing.T) {
 	}
 }
 
+func TestParseNvidiaDetailedGPUCSVPreservesSignalValidity(t *testing.T) {
+	rows, warnings, err := ParseNvidiaDetailedGPUCSV("0, RTX, GPU-1, 555, N/A, 101, N/A, 32, invalid, 40, NaN, 450, -1, 10000\n")
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("parse = %#v, warnings=%v, err=%v", rows, warnings, err)
+	}
+	gpu := rows[0]
+	if gpu.UtilizationStatus != "unsupported" || gpu.MemoryUtilizationStatus != "failed" || gpu.VRAMTotalStatus != "unsupported" || gpu.VRAMUsedStatus != "measured" {
+		t.Fatalf("percentage/memory states = %+v", gpu)
+	}
+	if gpu.TemperatureStatus != "failed" || gpu.FanSpeedStatus != "measured" || gpu.PowerDrawStatus != "failed" || gpu.SMClockStatus != "failed" {
+		t.Fatalf("optional states = %+v", gpu)
+	}
+	if gpu.DedicatedVRAMBytes() != 0 || gpu.DedicatedVRAMUsedBytes() != gpu.VRAMUsedBytes {
+		t.Fatalf("invalid or missing VRAM totals passed capacity projection: %+v", gpu)
+	}
+	if len(warnings) < 4 {
+		t.Fatalf("invalid fields did not produce warnings: %v", warnings)
+	}
+}
+
+func TestParseNvidiaDetailedGPUCSVKeepsMeasuredZero(t *testing.T) {
+	rows, _, err := ParseNvidiaDetailedGPUCSV("0, RTX, GPU-1, 555, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0\n")
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("parse = %#v, err=%v", rows, err)
+	}
+	gpu := rows[0]
+	if gpu.UtilizationStatus != "measured" || gpu.UtilizationPercent != 0 || gpu.MemoryUtilizationStatus != "measured" || gpu.VRAMTotalStatus != "measured" || gpu.VRAMUsedStatus != "measured" || gpu.TemperatureStatus != "measured" || gpu.TemperatureC == nil || *gpu.TemperatureC != 0 {
+		t.Fatalf("measured zeros lost their evidence: %+v", gpu)
+	}
+}
+
 func TestParseNvidiaComputeCapabilityCSV(t *testing.T) {
 	got := ParseNvidiaComputeCapabilityCSV("0, 8.9\n1, N/A\nmalformed\n")
 	if len(got) != 1 || got[0] != "8.9" {
@@ -520,7 +551,7 @@ func TestParseLinuxMeminfoPreservesSlabAccountingAndAbsence(t *testing.T) {
 		{"missing", "", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			mem, _, err := ParseLinuxMeminfo("MemTotal: 64000 kB\n" + tc.extra)
+			mem, _, err := ParseLinuxMeminfo("MemTotal: 64000 kB\nMemAvailable: 32000 kB\n" + tc.extra)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -543,6 +574,30 @@ func TestParseLinuxMeminfoPreservesSlabAccountingAndAbsence(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestParseLinuxMeminfoRejectsMissingOrInvalidAvailableMemory(t *testing.T) {
+	for name, input := range map[string]string{
+		"missing available":         "MemTotal: 100 kB\n",
+		"available exceeds total":   "MemTotal: 100 kB\nMemAvailable: 101 kB\n",
+		"byte conversion overflows": "MemTotal: 18014398509481984 kB\nMemAvailable: 1 kB\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, _, err := ParseLinuxMeminfo(input); err == nil {
+				t.Fatal("ParseLinuxMeminfo() accepted invalid memory capacity")
+			}
+		})
+	}
+}
+
+func TestParseLinuxMeminfoAcceptsMeasuredZeroAvailableMemory(t *testing.T) {
+	mem, _, err := ParseLinuxMeminfo("MemTotal: 100 kB\nMemAvailable: 0 kB\n")
+	if err != nil {
+		t.Fatalf("ParseLinuxMeminfo() error = %v", err)
+	}
+	if mem.TotalBytes != 100*1024 || mem.AvailableBytes != 0 {
+		t.Fatalf("memory = %#v, want measured zero availability", mem)
 	}
 }
 

@@ -45,6 +45,12 @@ const (
 	// DeploymentsServiceListDeploymentsProcedure is the fully-qualified name of the
 	// DeploymentsService's ListDeployments RPC.
 	DeploymentsServiceListDeploymentsProcedure = "/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/ListDeployments"
+	// DeploymentsServicePreviewDeploymentUpdateProcedure is the fully-qualified name of the
+	// DeploymentsService's PreviewDeploymentUpdate RPC.
+	DeploymentsServicePreviewDeploymentUpdateProcedure = "/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/PreviewDeploymentUpdate"
+	// DeploymentsServiceApplyDeploymentUpdateProcedure is the fully-qualified name of the
+	// DeploymentsService's ApplyDeploymentUpdate RPC.
+	DeploymentsServiceApplyDeploymentUpdateProcedure = "/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/ApplyDeploymentUpdate"
 	// DeploymentsServiceStartDeploymentRecoveryProcedure is the fully-qualified name of the
 	// DeploymentsService's StartDeploymentRecovery RPC.
 	DeploymentsServiceStartDeploymentRecoveryProcedure = "/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/StartDeploymentRecovery"
@@ -71,6 +77,13 @@ type DeploymentsServiceClient interface {
 	GetDeployment(context.Context, *connect.Request[deployments.GetDeploymentRequest]) (*connect.Response[deployments.GetDeploymentResponse], error)
 	// ListDeployments returns summaries, newest first.
 	ListDeployments(context.Context, *connect.Request[deployments.ListDeploymentsRequest]) (*connect.Response[deployments.ListDeploymentsResponse], error)
+	// PreviewDeploymentUpdate compiles an exact proposed manifest and candidate
+	// bundle against one existing target. It is read-only and creates no owner
+	// operation; the caller binds review/authorization to the returned digest.
+	PreviewDeploymentUpdate(context.Context, *connect.Request[deployments.PreviewDeploymentUpdateRequest]) (*connect.Response[deployments.DeploymentUpdatePreview], error)
+	// ApplyDeploymentUpdate atomically stores the reviewed candidate and admits
+	// one durable operation after recomputing the exact candidate plan.
+	ApplyDeploymentUpdate(context.Context, *connect.Request[deployments.ApplyDeploymentUpdateRequest]) (*connect.Response[deployments.DeploymentUpdateAdmission], error)
 	// StartDeploymentRecovery admits a reviewed rollback/repair through the
 	// same owner operation table used by the REST recovery route. The
 	// idempotency key is unique per deployment and bound to every release,
@@ -127,6 +140,18 @@ func NewDeploymentsServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(deploymentsServiceMethods.ByName("ListDeployments")),
 			connect.WithClientOptions(opts...),
 		),
+		previewDeploymentUpdate: connect.NewClient[deployments.PreviewDeploymentUpdateRequest, deployments.DeploymentUpdatePreview](
+			httpClient,
+			baseURL+DeploymentsServicePreviewDeploymentUpdateProcedure,
+			connect.WithSchema(deploymentsServiceMethods.ByName("PreviewDeploymentUpdate")),
+			connect.WithClientOptions(opts...),
+		),
+		applyDeploymentUpdate: connect.NewClient[deployments.ApplyDeploymentUpdateRequest, deployments.DeploymentUpdateAdmission](
+			httpClient,
+			baseURL+DeploymentsServiceApplyDeploymentUpdateProcedure,
+			connect.WithSchema(deploymentsServiceMethods.ByName("ApplyDeploymentUpdate")),
+			connect.WithClientOptions(opts...),
+		),
 		startDeploymentRecovery: connect.NewClient[deployments.StartDeploymentRecoveryRequest, deployments.DeploymentRecoveryOperation](
 			httpClient,
 			baseURL+DeploymentsServiceStartDeploymentRecoveryProcedure,
@@ -160,6 +185,8 @@ type deploymentsServiceClient struct {
 	resolveDeployment               *connect.Client[deployments.ResolveDeploymentRequest, deployments.ResolveDeploymentResponse]
 	getDeployment                   *connect.Client[deployments.GetDeploymentRequest, deployments.GetDeploymentResponse]
 	listDeployments                 *connect.Client[deployments.ListDeploymentsRequest, deployments.ListDeploymentsResponse]
+	previewDeploymentUpdate         *connect.Client[deployments.PreviewDeploymentUpdateRequest, deployments.DeploymentUpdatePreview]
+	applyDeploymentUpdate           *connect.Client[deployments.ApplyDeploymentUpdateRequest, deployments.DeploymentUpdateAdmission]
 	startDeploymentRecovery         *connect.Client[deployments.StartDeploymentRecoveryRequest, deployments.DeploymentRecoveryOperation]
 	previewDeploymentRecovery       *connect.Client[deployments.PreviewDeploymentRecoveryRequest, deployments.DeploymentRecoveryPreview]
 	getDeploymentRecoveryOperation  *connect.Client[deployments.GetDeploymentRecoveryOperationRequest, deployments.DeploymentRecoveryOperation]
@@ -186,6 +213,18 @@ func (c *deploymentsServiceClient) GetDeployment(ctx context.Context, req *conne
 // ListDeployments calls vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.ListDeployments.
 func (c *deploymentsServiceClient) ListDeployments(ctx context.Context, req *connect.Request[deployments.ListDeploymentsRequest]) (*connect.Response[deployments.ListDeploymentsResponse], error) {
 	return c.listDeployments.CallUnary(ctx, req)
+}
+
+// PreviewDeploymentUpdate calls
+// vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.PreviewDeploymentUpdate.
+func (c *deploymentsServiceClient) PreviewDeploymentUpdate(ctx context.Context, req *connect.Request[deployments.PreviewDeploymentUpdateRequest]) (*connect.Response[deployments.DeploymentUpdatePreview], error) {
+	return c.previewDeploymentUpdate.CallUnary(ctx, req)
+}
+
+// ApplyDeploymentUpdate calls
+// vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.ApplyDeploymentUpdate.
+func (c *deploymentsServiceClient) ApplyDeploymentUpdate(ctx context.Context, req *connect.Request[deployments.ApplyDeploymentUpdateRequest]) (*connect.Response[deployments.DeploymentUpdateAdmission], error) {
+	return c.applyDeploymentUpdate.CallUnary(ctx, req)
 }
 
 // StartDeploymentRecovery calls
@@ -224,6 +263,13 @@ type DeploymentsServiceHandler interface {
 	GetDeployment(context.Context, *connect.Request[deployments.GetDeploymentRequest]) (*connect.Response[deployments.GetDeploymentResponse], error)
 	// ListDeployments returns summaries, newest first.
 	ListDeployments(context.Context, *connect.Request[deployments.ListDeploymentsRequest]) (*connect.Response[deployments.ListDeploymentsResponse], error)
+	// PreviewDeploymentUpdate compiles an exact proposed manifest and candidate
+	// bundle against one existing target. It is read-only and creates no owner
+	// operation; the caller binds review/authorization to the returned digest.
+	PreviewDeploymentUpdate(context.Context, *connect.Request[deployments.PreviewDeploymentUpdateRequest]) (*connect.Response[deployments.DeploymentUpdatePreview], error)
+	// ApplyDeploymentUpdate atomically stores the reviewed candidate and admits
+	// one durable operation after recomputing the exact candidate plan.
+	ApplyDeploymentUpdate(context.Context, *connect.Request[deployments.ApplyDeploymentUpdateRequest]) (*connect.Response[deployments.DeploymentUpdateAdmission], error)
 	// StartDeploymentRecovery admits a reviewed rollback/repair through the
 	// same owner operation table used by the REST recovery route. The
 	// idempotency key is unique per deployment and bound to every release,
@@ -275,6 +321,18 @@ func NewDeploymentsServiceHandler(svc DeploymentsServiceHandler, opts ...connect
 		connect.WithSchema(deploymentsServiceMethods.ByName("ListDeployments")),
 		connect.WithHandlerOptions(opts...),
 	)
+	deploymentsServicePreviewDeploymentUpdateHandler := connect.NewUnaryHandler(
+		DeploymentsServicePreviewDeploymentUpdateProcedure,
+		svc.PreviewDeploymentUpdate,
+		connect.WithSchema(deploymentsServiceMethods.ByName("PreviewDeploymentUpdate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	deploymentsServiceApplyDeploymentUpdateHandler := connect.NewUnaryHandler(
+		DeploymentsServiceApplyDeploymentUpdateProcedure,
+		svc.ApplyDeploymentUpdate,
+		connect.WithSchema(deploymentsServiceMethods.ByName("ApplyDeploymentUpdate")),
+		connect.WithHandlerOptions(opts...),
+	)
 	deploymentsServiceStartDeploymentRecoveryHandler := connect.NewUnaryHandler(
 		DeploymentsServiceStartDeploymentRecoveryProcedure,
 		svc.StartDeploymentRecovery,
@@ -309,6 +367,10 @@ func NewDeploymentsServiceHandler(svc DeploymentsServiceHandler, opts ...connect
 			deploymentsServiceGetDeploymentHandler.ServeHTTP(w, r)
 		case DeploymentsServiceListDeploymentsProcedure:
 			deploymentsServiceListDeploymentsHandler.ServeHTTP(w, r)
+		case DeploymentsServicePreviewDeploymentUpdateProcedure:
+			deploymentsServicePreviewDeploymentUpdateHandler.ServeHTTP(w, r)
+		case DeploymentsServiceApplyDeploymentUpdateProcedure:
+			deploymentsServiceApplyDeploymentUpdateHandler.ServeHTTP(w, r)
 		case DeploymentsServiceStartDeploymentRecoveryProcedure:
 			deploymentsServiceStartDeploymentRecoveryHandler.ServeHTTP(w, r)
 		case DeploymentsServicePreviewDeploymentRecoveryProcedure:
@@ -340,6 +402,14 @@ func (UnimplementedDeploymentsServiceHandler) GetDeployment(context.Context, *co
 
 func (UnimplementedDeploymentsServiceHandler) ListDeployments(context.Context, *connect.Request[deployments.ListDeploymentsRequest]) (*connect.Response[deployments.ListDeploymentsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.ListDeployments is not implemented"))
+}
+
+func (UnimplementedDeploymentsServiceHandler) PreviewDeploymentUpdate(context.Context, *connect.Request[deployments.PreviewDeploymentUpdateRequest]) (*connect.Response[deployments.DeploymentUpdatePreview], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.PreviewDeploymentUpdate is not implemented"))
+}
+
+func (UnimplementedDeploymentsServiceHandler) ApplyDeploymentUpdate(context.Context, *connect.Request[deployments.ApplyDeploymentUpdateRequest]) (*connect.Response[deployments.DeploymentUpdateAdmission], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.ApplyDeploymentUpdate is not implemented"))
 }
 
 func (UnimplementedDeploymentsServiceHandler) StartDeploymentRecovery(context.Context, *connect.Request[deployments.StartDeploymentRecoveryRequest]) (*connect.Response[deployments.DeploymentRecoveryOperation], error) {

@@ -154,18 +154,60 @@ class QualityResult(_message.Message):
     height_px: int
     def __init__(self, overall_score: _Optional[float] = ..., sharpness: _Optional[float] = ..., blurry: _Optional[bool] = ..., brightness: _Optional[float] = ..., contrast: _Optional[float] = ..., exposure: _Optional[str] = ..., notes: _Optional[_Iterable[str]] = ..., width_px: _Optional[int] = ..., height_px: _Optional[int] = ...) -> None: ...
 
+class FaceLandmark(_message.Message):
+    __slots__ = ("x", "y")
+    X_FIELD_NUMBER: _ClassVar[int]
+    Y_FIELD_NUMBER: _ClassVar[int]
+    x: float
+    y: float
+    def __init__(self, x: _Optional[float] = ..., y: _Optional[float] = ...) -> None: ...
+
+class FaceBoundingBox(_message.Message):
+    __slots__ = ("x", "y", "width", "height")
+    X_FIELD_NUMBER: _ClassVar[int]
+    Y_FIELD_NUMBER: _ClassVar[int]
+    WIDTH_FIELD_NUMBER: _ClassVar[int]
+    HEIGHT_FIELD_NUMBER: _ClassVar[int]
+    x: float
+    y: float
+    width: float
+    height: float
+    def __init__(self, x: _Optional[float] = ..., y: _Optional[float] = ..., width: _Optional[float] = ..., height: _Optional[float] = ...) -> None: ...
+
+class DetectedFace(_message.Message):
+    __slots__ = ("box", "score", "landmarks")
+    BOX_FIELD_NUMBER: _ClassVar[int]
+    SCORE_FIELD_NUMBER: _ClassVar[int]
+    LANDMARKS_FIELD_NUMBER: _ClassVar[int]
+    box: FaceBoundingBox
+    score: float
+    landmarks: _containers.RepeatedCompositeFieldContainer[FaceLandmark]
+    def __init__(self, box: _Optional[_Union[FaceBoundingBox, _Mapping]] = ..., score: _Optional[float] = ..., landmarks: _Optional[_Iterable[_Union[FaceLandmark, _Mapping]]] = ...) -> None: ...
+
+class FaceDetectionResult(_message.Message):
+    __slots__ = ("image_width", "image_height", "faces")
+    IMAGE_WIDTH_FIELD_NUMBER: _ClassVar[int]
+    IMAGE_HEIGHT_FIELD_NUMBER: _ClassVar[int]
+    FACES_FIELD_NUMBER: _ClassVar[int]
+    image_width: int
+    image_height: int
+    faces: _containers.RepeatedCompositeFieldContainer[DetectedFace]
+    def __init__(self, image_width: _Optional[int] = ..., image_height: _Optional[int] = ..., faces: _Optional[_Iterable[_Union[DetectedFace, _Mapping]]] = ...) -> None: ...
+
 class AnalyzeResponse(_message.Message):
-    __slots__ = ("job_id", "ocr", "nsfw", "probe", "duplicate", "quality")
+    __slots__ = ("job_id", "ocr", "nsfw", "probe", "duplicate", "quality", "face_detection")
     JOB_ID_FIELD_NUMBER: _ClassVar[int]
     OCR_FIELD_NUMBER: _ClassVar[int]
     NSFW_FIELD_NUMBER: _ClassVar[int]
     PROBE_FIELD_NUMBER: _ClassVar[int]
     DUPLICATE_FIELD_NUMBER: _ClassVar[int]
     QUALITY_FIELD_NUMBER: _ClassVar[int]
+    FACE_DETECTION_FIELD_NUMBER: _ClassVar[int]
     job_id: str
     ocr: OCRResult
     nsfw: NSFWResult
     probe: ProbeResult
     duplicate: DuplicateResult
     quality: QualityResult
-    def __init__(self, job_id: _Optional[str] = ..., ocr: _Optional[_Union[OCRResult, _Mapping]] = ..., nsfw: _Optional[_Union[NSFWResult, _Mapping]] = ..., probe: _Optional[_Union[ProbeResult, _Mapping]] = ..., duplicate: _Optional[_Union[DuplicateResult, _Mapping]] = ..., quality: _Optional[_Union[QualityResult, _Mapping]] = ...) -> None: ...
+    face_detection: FaceDetectionResult
+    def __init__(self, job_id: _Optional[str] = ..., ocr: _Optional[_Union[OCRResult, _Mapping]] = ..., nsfw: _Optional[_Union[NSFWResult, _Mapping]] = ..., probe: _Optional[_Union[ProbeResult, _Mapping]] = ..., duplicate: _Optional[_Union[DuplicateResult, _Mapping]] = ..., quality: _Optional[_Union[QualityResult, _Mapping]] = ..., face_detection: _Optional[_Union[FaceDetectionResult, _Mapping]] = ...) -> None: ...

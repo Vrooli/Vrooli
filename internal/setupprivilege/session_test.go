@@ -150,10 +150,10 @@ func TestAppArmorProfileRequestsAreClosedAndReuseWorker(t *testing.T) {
 	input := strings.NewReader("{\"version\":1,\"kind\":\"install-apparmor-profile\",\"profile_id\":\"bubblewrap-userns\"}\n" +
 		"{\"version\":1,\"kind\":\"install-apparmor-profile\",\"profile_id\":\"workspace-sandbox-userns\"}\n")
 	var output bytes.Buffer
-	err := runWorker(input, &output, nil, nil, nil, nil, func(_ context.Context, id string) error {
+	err := runWorker(input, &output, WorkerHandlers{AppArmorProfile: func(_ context.Context, id string) error {
 		calls = append(calls, id)
 		return nil
-	}, nil, nil, nil)
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +172,9 @@ func TestAppArmorProfileRequestRejectsOpenFieldsAndUnknownIDs(t *testing.T) {
 		t.Run(input, func(t *testing.T) {
 			var output bytes.Buffer
 			calls := 0
-			err := runWorker(strings.NewReader(input+"\n"), &output, nil, nil, nil, nil, func(context.Context, string) error { calls++; return nil }, nil, nil, nil)
+			err := runWorker(strings.NewReader(input+"\n"), &output, WorkerHandlers{
+				AppArmorProfile: func(context.Context, string) error { calls++; return nil },
+			})
 			if err == nil && (calls != 0 || !strings.Contains(output.String(), `"ok":false`)) {
 				t.Fatalf("open request accepted: calls=%d response=%s", calls, output.String())
 			}
@@ -195,8 +197,9 @@ func TestWorkerTPMCredentialGrantIsParameterFree(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
 			var output bytes.Buffer
-			err := runWorker(strings.NewReader(tc.payload+"\n"), &output, nil, nil, nil, nil, nil, nil, nil,
-				func(context.Context) error { calls++; return nil })
+			err := runWorker(strings.NewReader(tc.payload+"\n"), &output, WorkerHandlers{
+				TPMCredentialAccess: func(context.Context) error { calls++; return nil },
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -228,7 +231,50 @@ func TestWorkerRemoteSessionProtectionIsParameterFree(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
 			var output bytes.Buffer
-			err := runWorkerOperations(context.Background(), strings.NewReader(tc.payload+"\n"), &output, nil, nil, nil, nil, nil, nil, nil, nil, func(context.Context) error { calls++; return nil })
+			err := runWorkerOperations(context.Background(), strings.NewReader(tc.payload+"\n"), &output, WorkerHandlers{
+				RemoteSessionProtection: func(context.Context) error { calls++; return nil },
+			})
+			if err != nil {
+				if tc.want {
+					t.Fatal(err)
+				}
+				if calls != 0 {
+					t.Fatalf("rejected request dispatched %d times", calls)
+				}
+				return
+			}
+			var got response
+			if err := json.Unmarshal(output.Bytes(), &got); err != nil {
+				t.Fatal(err)
+			}
+			wantCalls := 0
+			if tc.want {
+				wantCalls = 1
+			}
+			if got.OK != tc.want || calls != wantCalls {
+				t.Fatalf("response=%+v calls=%d, want success=%v", got, calls, tc.want)
+			}
+		})
+	}
+}
+
+func TestWorkerNATProtectionIsParameterFree(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		payload string
+		want    bool
+	}{
+		{name: "valid", payload: `{"version":1,"kind":"apply-nat-protection"}`, want: true},
+		{name: "rejects caller-selected rule", payload: `{"version":1,"kind":"apply-nat-protection","rule":"-A OUTPUT"}`},
+		{name: "rejects unrelated worker field", payload: `{"version":1,"kind":"apply-nat-protection","manager":"apt"}`},
+		{name: "rejects command", payload: `{"version":1,"kind":"apply-nat-protection","command":"sh"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			var output bytes.Buffer
+			err := runWorkerOperations(context.Background(), strings.NewReader(tc.payload+"\n"), &output, WorkerHandlers{
+				NATProtection: func(context.Context) error { calls++; return nil },
+			})
 			if err != nil {
 				if tc.want {
 					t.Fatal(err)
@@ -270,8 +316,9 @@ func TestWorkerDNSResolutionOperationIsParameterFree(t *testing.T) {
 				calls++
 				return "restart warning", nil
 			}
-			err := runWorkerOperationsWithDNS(context.Background(), strings.NewReader(tc.payload+"\n"), &output,
-				nil, nil, nil, nil, nil, nil, nil, nil, nil, callback)
+			err := runWorkerOperations(context.Background(), strings.NewReader(tc.payload+"\n"), &output, WorkerHandlers{
+				DNSResolution: callback,
+			})
 			if err != nil {
 				if tc.want {
 					t.Fatal(err)
@@ -291,6 +338,106 @@ func TestWorkerDNSResolutionOperationIsParameterFree(t *testing.T) {
 			}
 			if got.OK != tc.want || calls != wantCalls || (tc.want && got.Warning != "restart warning") {
 				t.Fatalf("response=%+v calls=%d, want success=%v", got, calls, tc.want)
+			}
+		})
+	}
+}
+
+func TestWorkerClockSyncOperationAllowsOnlyFixedMethod(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		payload string
+		want    bool
+	}{
+		{name: "hwclock", payload: `{"version":1,"kind":"sync-clock","clock_sync_method":"hwclock"}`, want: true},
+		{name: "rejects command fields", payload: `{"version":1,"kind":"sync-clock","clock_sync_method":"hwclock","command":"sh"}`},
+		{name: "rejects arbitrary method", payload: `{"version":1,"kind":"sync-clock","clock_sync_method":"sh"}`},
+		{name: "rejects missing method", payload: `{"version":1,"kind":"sync-clock"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			var gotMethod hostreqkit.ClockSyncMethod
+			var output bytes.Buffer
+			callback := func(_ context.Context, method hostreqkit.ClockSyncMethod) error {
+				calls++
+				gotMethod = method
+				return nil
+			}
+			err := runWorkerOperations(context.Background(), strings.NewReader(tc.payload+"\n"), &output, WorkerHandlers{
+				ClockSync: callback,
+			})
+			if err != nil {
+				if tc.want || calls != 0 {
+					t.Fatalf("run worker: %v (calls=%d, want success=%v)", err, calls, tc.want)
+				}
+				return
+			}
+			var got response
+			if err := json.Unmarshal(output.Bytes(), &got); err != nil {
+				t.Fatal(err)
+			}
+			wantCalls := 0
+			if tc.want {
+				wantCalls = 1
+			}
+			if got.OK != tc.want || calls != wantCalls || (tc.want && gotMethod != hostreqkit.ClockSyncHwclock) {
+				t.Fatalf("response=%+v calls=%d method=%q, want success=%v", got, calls, gotMethod, tc.want)
+			}
+		})
+	}
+}
+
+func TestWorkerLogVolumeBoundsAcceptsOnlySettingsAndReportsCallbackFailure(t *testing.T) {
+	settings := hostreqkit.LogVolumeBoundsSettings{MaxSize: "512M", EmergencyMultiplier: 4, RateLimitInterval: 10, RateLimitBurst: 2000}
+	valid := `{"version":1,"kind":"apply-log-volume-bounds","log_volume_bounds":{"max_size":"512M","emergency_multiplier":4,"rate_limit_interval_seconds":10,"rate_limit_burst":2000}}`
+	for _, tc := range []struct {
+		name, payload string
+		fail          bool
+		wantOK        bool
+	}{
+		{name: "valid settings", payload: valid, wantOK: true},
+		{name: "rejects command", payload: `{"version":1,"kind":"apply-log-volume-bounds","log_volume_bounds":{"max_size":"512M","emergency_multiplier":4,"rate_limit_interval_seconds":10,"rate_limit_burst":2000},"command":"sh"}`},
+		{name: "rejects path", payload: `{"version":1,"kind":"apply-log-volume-bounds","log_volume_bounds":{"max_size":"512M","emergency_multiplier":4,"rate_limit_interval_seconds":10,"rate_limit_burst":2000,"path":"/etc/evil"}}`},
+		{name: "rejects out-of-range setting", payload: `{"version":1,"kind":"apply-log-volume-bounds","log_volume_bounds":{"max_size":"512M","emergency_multiplier":1,"rate_limit_interval_seconds":10,"rate_limit_burst":2000}}`},
+		{name: "rejects zero max size", payload: `{"version":1,"kind":"apply-log-volume-bounds","log_volume_bounds":{"max_size":"0","emergency_multiplier":4,"rate_limit_interval_seconds":10,"rate_limit_burst":2000}}`},
+		{name: "rejects unit multiplication overflow", payload: `{"version":1,"kind":"apply-log-volume-bounds","log_volume_bounds":{"max_size":"9007199254740992G","emergency_multiplier":4,"rate_limit_interval_seconds":10,"rate_limit_burst":2000}}`},
+		{name: "rejects multiplier product overflow", payload: `{"version":1,"kind":"apply-log-volume-bounds","log_volume_bounds":{"max_size":"512M","emergency_multiplier":9223372036854775807,"rate_limit_interval_seconds":10,"rate_limit_burst":2000}}`},
+		{name: "callback failure", payload: valid, fail: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			var gotSettings hostreqkit.LogVolumeBoundsSettings
+			var output bytes.Buffer
+			callback := func(_ context.Context, got hostreqkit.LogVolumeBoundsSettings) error {
+				calls++
+				gotSettings = got
+				if tc.fail {
+					return errors.New("owner reported ExecutionFailed")
+				}
+				return nil
+			}
+			err := runWorkerOperations(context.Background(), strings.NewReader(tc.payload+"\n"), &output, WorkerHandlers{
+				LogVolumeBounds: callback,
+			})
+			if err != nil {
+				if tc.wantOK || tc.fail || calls != 0 {
+					t.Fatalf("run worker: %v (calls=%d)", err, calls)
+				}
+				return
+			}
+			var got response
+			if err := json.Unmarshal(output.Bytes(), &got); err != nil {
+				t.Fatal(err)
+			}
+			wantCalls := 0
+			if tc.wantOK || tc.fail {
+				wantCalls = 1
+			}
+			if got.OK != tc.wantOK || calls != wantCalls {
+				t.Fatalf("response=%+v calls=%d, want success=%v", got, calls, tc.wantOK)
+			}
+			if tc.wantOK && gotSettings != settings {
+				t.Fatalf("settings = %+v, want %+v", gotSettings, settings)
 			}
 		})
 	}
@@ -318,12 +465,13 @@ func TestWorkerA2AssetCommitIsClosedAndTyped(t *testing.T) {
 	var gotToken string
 	var gotMetadata A2AssetReceipt
 	var output bytes.Buffer
-	err = runWorker(strings.NewReader(string(validBytes)+"\n"), &output, nil, nil, nil, nil, nil, nil, nil, nil,
-		func(_ context.Context, token string, receipt A2AssetReceipt) error {
+	err = runWorker(strings.NewReader(string(validBytes)+"\n"), &output, WorkerHandlers{
+		A2AssetCommit: func(_ context.Context, token string, receipt A2AssetReceipt) error {
 			calls++
 			gotToken, gotMetadata = token, receipt
 			return nil
-		})
+		},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -340,8 +488,9 @@ func TestWorkerA2AssetCommitIsClosedAndTyped(t *testing.T) {
 			payload := strings.TrimSuffix(string(validBytes), "}") + suffix
 			called := false
 			var out bytes.Buffer
-			workerErr := runWorker(strings.NewReader(payload+"\n"), &out, nil, nil, nil, nil, nil, nil, nil, nil,
-				func(context.Context, string, A2AssetReceipt) error { called = true; return nil })
+			workerErr := runWorker(strings.NewReader(payload+"\n"), &out, WorkerHandlers{
+				A2AssetCommit: func(context.Context, string, A2AssetReceipt) error { called = true; return nil },
+			})
 			if workerErr == nil && (called || !strings.Contains(out.String(), `"ok":false`)) {
 				t.Fatalf("open A2 request accepted: called=%v response=%s", called, out.String())
 			}
@@ -414,34 +563,31 @@ func TestWorkerDispatchesOnlyTypedOperationsAndKeepsSessionOpen(t *testing.T) {
 	}, "\n")
 	var output bytes.Buffer
 	var calls []string
-	err := runWorker(strings.NewReader(input), &output,
-		func(_ context.Context, manager, pkg string, stdout, stderr io.Writer) error {
+	err := runWorker(strings.NewReader(input), &output, WorkerHandlers{
+		PackageInstall: func(_ context.Context, manager, pkg string, stdout, stderr io.Writer) error {
 			calls = append(calls, manager+":"+pkg)
 			_, _ = io.WriteString(stdout, "package output")
 			return nil
 		},
-		func(_ context.Context, repo string, key []byte, source string) error {
+		RepositoryInstall: func(_ context.Context, repo string, key []byte, source string) error {
 			calls = append(calls, "repo:"+repo+":"+string(key)+":"+source)
 			return nil
 		},
-		func(_ context.Context, root string) (privilegebroker.SetupStatus, error) {
+		BrokerInstall: func(_ context.Context, root string) (privilegebroker.SetupStatus, error) {
 			calls = append(calls, "broker:"+root)
 			return privilegebroker.SetupStatus{Available: true, Supported: true}, nil
 		},
-		func(_ context.Context, tools, safeguards []string) error {
+		OnboardingApplyGrant: func(_ context.Context, tools, safeguards []string) error {
 			calls = append(calls, "grant:"+strings.Join(tools, ",")+":"+strings.Join(safeguards, ","))
 			return nil
 		},
-		func(_ context.Context, id string) error {
+		AppArmorProfile: func(_ context.Context, id string) error {
 			if _, ok := apparmorprofiles.Lookup(id); !ok {
 				return errors.New("unexpected profile")
 			}
 			return nil
 		},
-		nil,
-		nil,
-		nil,
-	)
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -470,12 +616,12 @@ func TestWorkerDispatchesOnlyTypedOperationsAndKeepsSessionOpen(t *testing.T) {
 
 func TestWorkerBoundsCapturedPackageOutput(t *testing.T) {
 	var output bytes.Buffer
-	err := runWorker(strings.NewReader(`{"version":1,"kind":"install-package","manager":"apt","package":"git"}`), &output,
-		func(_ context.Context, _, _ string, stdout, _ io.Writer) error {
+	err := runWorker(strings.NewReader(`{"version":1,"kind":"install-package","manager":"apt","package":"git"}`), &output, WorkerHandlers{
+		PackageInstall: func(_ context.Context, _, _ string, stdout, _ io.Writer) error {
 			_, _ = io.WriteString(stdout, strings.Repeat("x", maxOutputBytes+1))
 			return nil
-		}, nil, nil, nil, nil, nil, nil, nil,
-	)
+		},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -489,8 +635,9 @@ func TestWorkerBoundsCapturedPackageOutput(t *testing.T) {
 }
 
 func TestWorkerRejectsUnknownJSONFields(t *testing.T) {
-	err := runWorker(strings.NewReader(`{"version":1,"kind":"install-onboarding-apply-grant","content":"arbitrary policy","tools":["git"]}`), &bytes.Buffer{},
-		func(context.Context, string, string, io.Writer, io.Writer) error { return nil }, nil, nil, nil, nil, nil, nil, nil)
+	err := runWorker(strings.NewReader(`{"version":1,"kind":"install-onboarding-apply-grant","content":"arbitrary policy","tools":["git"]}`), &bytes.Buffer{}, WorkerHandlers{
+		PackageInstall: func(context.Context, string, string, io.Writer, io.Writer) error { return nil },
+	})
 	if err == nil {
 		t.Fatalf("expected protocol decoding error, got %v", err)
 	}
@@ -502,14 +649,15 @@ func TestWorkerHostHardeningRequestIsClosedAndTyped(t *testing.T) {
 		t.Helper()
 		var got response
 		out := &bytes.Buffer{}
-		err := runWorker(strings.NewReader(payload+"\n"), out, nil, nil, nil, nil, nil,
-			func(_ context.Context, policy hostreqkit.HostHardeningPolicy) error {
+		err := runWorker(strings.NewReader(payload+"\n"), out, WorkerHandlers{
+			HostHardening: func(_ context.Context, policy hostreqkit.HostHardeningPolicy) error {
 				called = true
 				if policy.OopsPolicy != "log-and-continue" || policy.SoftlockupPolicy != "warn" || policy.HungTaskTimeout != 30 {
 					t.Fatalf("unexpected policy: %+v", policy)
 				}
 				return nil
-			}, nil, nil)
+			},
+		})
 		if err != nil {
 			t.Fatalf("run worker: %v", err)
 		}
@@ -555,11 +703,12 @@ func TestWorkerObservabilityRequestIsClosedAndIdentityBound(t *testing.T) {
 	invoke := func(payload string) response {
 		t.Helper()
 		var out bytes.Buffer
-		err := runWorker(strings.NewReader(payload+"\n"), &out, nil, nil, nil, nil, nil, nil,
-			func(_ context.Context, target observabilityinstall.Target, user string, retention int) error {
+		err := runWorker(strings.NewReader(payload+"\n"), &out, WorkerHandlers{
+			ObservabilityInstall: func(_ context.Context, target observabilityinstall.Target, user string, retention int) error {
 				calls = append(calls, fmt.Sprintf("%d:%s:%d", target, user, retention))
 				return nil
-			}, nil)
+			},
+		})
 		if strings.Contains(payload, `"path"`) {
 			if err == nil {
 				t.Fatal("unknown path field decoded")
@@ -600,13 +749,13 @@ func TestSetupPrivilegeSessionHelperProcess(t *testing.T) {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	err := runWorkerContext(ctx, os.Stdin, os.Stdout,
-		func(_ context.Context, _, pkg string, stdout, _ io.Writer) error {
+	err := runWorkerOperations(ctx, os.Stdin, os.Stdout, WorkerHandlers{
+		PackageInstall: func(_ context.Context, _, pkg string, stdout, _ io.Writer) error {
 			_, _ = io.WriteString(stdout, "installed:"+pkg+"\n")
 			return nil
 		},
-		func(context.Context, string, []byte, string) error { return nil },
-		func(_ context.Context, root string) (privilegebroker.SetupStatus, error) {
+		RepositoryInstall: func(context.Context, string, []byte, string) error { return nil },
+		BrokerInstall: func(_ context.Context, root string) (privilegebroker.SetupStatus, error) {
 			if os.Getenv(helperWaitForCancelEnv) == "1" {
 				<-ctx.Done()
 				return privilegebroker.SetupStatus{}, ctx.Err()
@@ -618,32 +767,43 @@ func TestSetupPrivilegeSessionHelperProcess(t *testing.T) {
 			}
 			return privilegebroker.SetupStatus{Available: true, Supported: root == "/repo"}, nil
 		},
-		func(_ context.Context, tools, safeguards []string) error {
+		OnboardingApplyGrant: func(_ context.Context, tools, safeguards []string) error {
 			if strings.Join(tools, ",") != "git" || strings.Join(safeguards, ",") != "clock" {
 				return errors.New("unexpected grant")
 			}
 			return nil
 		},
-		func(_ context.Context, id string) error {
+		AppArmorProfile: func(_ context.Context, id string) error {
 			if _, ok := apparmorprofiles.Lookup(id); !ok {
 				return errors.New("unexpected profile")
 			}
 			return nil
 		},
-		nil,
-		func(_ context.Context, target observabilityinstall.Target, targetUser string, retention int) error {
+		ObservabilityInstall: func(_ context.Context, target observabilityinstall.Target, targetUser string, retention int) error {
 			if targetUser != hostreqkit.InvokingUser() {
 				return errors.New("unexpected observability target user")
 			}
 			return observabilityinstall.ValidateSetupRequest(target, retention)
 		},
-		func(context.Context) error {
+		TPMCredentialAccess: func(context.Context) error {
 			if marker := os.Getenv(helperTPMGrantMarkerEnv); marker != "" {
 				return os.WriteFile(marker, []byte("called"), 0o600)
 			}
 			return nil
 		},
-		func(_ context.Context, token string, _ A2AssetReceipt) error {
+		ClockSync: func(_ context.Context, method hostreqkit.ClockSyncMethod) error {
+			if !method.Valid() {
+				return errors.New("unexpected clock method")
+			}
+			return nil
+		},
+		LogVolumeBounds: func(_ context.Context, settings hostreqkit.LogVolumeBoundsSettings) error {
+			if settings != (hostreqkit.LogVolumeBoundsSettings{MaxSize: "512M", EmergencyMultiplier: 4, RateLimitInterval: 10, RateLimitBurst: 2000}) {
+				return errors.New("unexpected log-volume settings")
+			}
+			return nil
+		},
+		A2AssetCommit: func(_ context.Context, token string, _ A2AssetReceipt) error {
 			if token != strings.Repeat("a", 32) {
 				return errors.New("unexpected A2 asset staging token")
 			}
@@ -652,7 +812,7 @@ func TestSetupPrivilegeSessionHelperProcess(t *testing.T) {
 			}
 			return nil
 		},
-	)
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -793,6 +953,14 @@ func TestSessionKeepsOneTypedWorkerForSelectedOperations(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := session.GrantTPMCredentialAccess(); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.SyncClock(context.Background(), hostreqkit.ClockSyncNtpdate); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.ApplyLogVolumeBounds(context.Background(), hostreqkit.LogVolumeBoundsSettings{
+		MaxSize: "512M", EmergencyMultiplier: 4, RateLimitInterval: 10, RateLimitBurst: 2000,
+	}); err != nil {
 		t.Fatal(err)
 	}
 	a2Receipt := A2AssetReceipt{

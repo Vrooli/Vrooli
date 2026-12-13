@@ -33,7 +33,7 @@ type StartOperationView struct {
 	Operation        string `json:"operation"`
 	// Status is running|succeeded|failed|abandoned. A stored "running" whose
 	// initiator PID is dead is reported abandoned.
-	Status string `json:"status"`
+	Status scenarioruntime.StartOperationStatus `json:"status"`
 	// InitiatorPID is the orchestrating process recorded on the operation, 0
 	// when the record carries none. Surfaced so a reader that sees an
 	// in-flight operation can name the same process the lock-contention error

@@ -63,6 +63,36 @@ class CommissionRunTreeReadState(int, metaclass=_enum_type_wrapper.EnumTypeWrapp
     COMMISSION_RUN_TREE_READ_STATE_AVAILABLE: _ClassVar[CommissionRunTreeReadState]
     COMMISSION_RUN_TREE_READ_STATE_UNAVAILABLE: _ClassVar[CommissionRunTreeReadState]
 
+class SupervisionActorBindingState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    SUPERVISION_ACTOR_BINDING_STATE_UNSPECIFIED: _ClassVar[SupervisionActorBindingState]
+    SUPERVISION_ACTOR_BINDING_STATE_EXACT_COMMISSION_ROOT: _ClassVar[SupervisionActorBindingState]
+    SUPERVISION_ACTOR_BINDING_STATE_EXACT_MANAGED_RUN: _ClassVar[SupervisionActorBindingState]
+    SUPERVISION_ACTOR_BINDING_STATE_UNKNOWN: _ClassVar[SupervisionActorBindingState]
+    SUPERVISION_ACTOR_BINDING_STATE_NOT_IN_COMMISSION_TREE: _ClassVar[SupervisionActorBindingState]
+    SUPERVISION_ACTOR_BINDING_STATE_TREE_TRUNCATED: _ClassVar[SupervisionActorBindingState]
+    SUPERVISION_ACTOR_BINDING_STATE_AMBIGUOUS: _ClassVar[SupervisionActorBindingState]
+
+class SupervisionSubjectBindingState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    SUPERVISION_SUBJECT_BINDING_STATE_UNSPECIFIED: _ClassVar[SupervisionSubjectBindingState]
+    SUPERVISION_SUBJECT_BINDING_STATE_UNKNOWN: _ClassVar[SupervisionSubjectBindingState]
+    SUPERVISION_SUBJECT_BINDING_STATE_NOT_READ: _ClassVar[SupervisionSubjectBindingState]
+    SUPERVISION_SUBJECT_BINDING_STATE_EXACT_DIRECT_CHILD: _ClassVar[SupervisionSubjectBindingState]
+    SUPERVISION_SUBJECT_BINDING_STATE_NOT_DIRECT_CHILD: _ClassVar[SupervisionSubjectBindingState]
+    SUPERVISION_SUBJECT_BINDING_STATE_TREE_TRUNCATED: _ClassVar[SupervisionSubjectBindingState]
+    SUPERVISION_SUBJECT_BINDING_STATE_AMBIGUOUS: _ClassVar[SupervisionSubjectBindingState]
+
+class ChildEvidenceState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    CHILD_EVIDENCE_STATE_UNSPECIFIED: _ClassVar[ChildEvidenceState]
+    CHILD_EVIDENCE_STATE_UNKNOWN: _ClassVar[ChildEvidenceState]
+    CHILD_EVIDENCE_STATE_VERIFIED: _ClassVar[ChildEvidenceState]
+    CHILD_EVIDENCE_STATE_INVALID: _ClassVar[ChildEvidenceState]
+    CHILD_EVIDENCE_STATE_AMBIGUOUS: _ClassVar[ChildEvidenceState]
+    CHILD_EVIDENCE_STATE_AVAILABLE: _ClassVar[ChildEvidenceState]
+    CHILD_EVIDENCE_STATE_FAILED: _ClassVar[ChildEvidenceState]
+
 class ChangeSubject(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     CHANGE_SUBJECT_UNSPECIFIED: _ClassVar[ChangeSubject]
@@ -106,6 +136,27 @@ COMMISSION_RUN_TREE_READ_STATE_UNSPECIFIED: CommissionRunTreeReadState
 COMMISSION_RUN_TREE_READ_STATE_NOT_ATTEMPTED: CommissionRunTreeReadState
 COMMISSION_RUN_TREE_READ_STATE_AVAILABLE: CommissionRunTreeReadState
 COMMISSION_RUN_TREE_READ_STATE_UNAVAILABLE: CommissionRunTreeReadState
+SUPERVISION_ACTOR_BINDING_STATE_UNSPECIFIED: SupervisionActorBindingState
+SUPERVISION_ACTOR_BINDING_STATE_EXACT_COMMISSION_ROOT: SupervisionActorBindingState
+SUPERVISION_ACTOR_BINDING_STATE_EXACT_MANAGED_RUN: SupervisionActorBindingState
+SUPERVISION_ACTOR_BINDING_STATE_UNKNOWN: SupervisionActorBindingState
+SUPERVISION_ACTOR_BINDING_STATE_NOT_IN_COMMISSION_TREE: SupervisionActorBindingState
+SUPERVISION_ACTOR_BINDING_STATE_TREE_TRUNCATED: SupervisionActorBindingState
+SUPERVISION_ACTOR_BINDING_STATE_AMBIGUOUS: SupervisionActorBindingState
+SUPERVISION_SUBJECT_BINDING_STATE_UNSPECIFIED: SupervisionSubjectBindingState
+SUPERVISION_SUBJECT_BINDING_STATE_UNKNOWN: SupervisionSubjectBindingState
+SUPERVISION_SUBJECT_BINDING_STATE_NOT_READ: SupervisionSubjectBindingState
+SUPERVISION_SUBJECT_BINDING_STATE_EXACT_DIRECT_CHILD: SupervisionSubjectBindingState
+SUPERVISION_SUBJECT_BINDING_STATE_NOT_DIRECT_CHILD: SupervisionSubjectBindingState
+SUPERVISION_SUBJECT_BINDING_STATE_TREE_TRUNCATED: SupervisionSubjectBindingState
+SUPERVISION_SUBJECT_BINDING_STATE_AMBIGUOUS: SupervisionSubjectBindingState
+CHILD_EVIDENCE_STATE_UNSPECIFIED: ChildEvidenceState
+CHILD_EVIDENCE_STATE_UNKNOWN: ChildEvidenceState
+CHILD_EVIDENCE_STATE_VERIFIED: ChildEvidenceState
+CHILD_EVIDENCE_STATE_INVALID: ChildEvidenceState
+CHILD_EVIDENCE_STATE_AMBIGUOUS: ChildEvidenceState
+CHILD_EVIDENCE_STATE_AVAILABLE: ChildEvidenceState
+CHILD_EVIDENCE_STATE_FAILED: ChildEvidenceState
 CHANGE_SUBJECT_UNSPECIFIED: ChangeSubject
 CHANGE_SUBJECT_COMMISSION: ChangeSubject
 CHANGE_SUBJECT_TOPIC: ChangeSubject
@@ -341,7 +392,7 @@ class ReviewTouch(_message.Message):
     def __init__(self, review_id: _Optional[str] = ..., file: _Optional[_Union[_evidence_pb2.FileFact, _Mapping]] = ...) -> None: ...
 
 class TopicSummary(_message.Message):
-    __slots__ = ("topic", "title", "commission_ids", "mission", "mission_check", "live_commission_ids", "paused_commission_ids", "limited_commission_ids", "halted_commission_ids", "aliases", "last_research_write", "last_review", "workspace_files")
+    __slots__ = ("topic", "title", "commission_ids", "mission", "mission_check", "live_commission_ids", "paused_commission_ids", "limited_commission_ids", "halted_commission_ids", "aliases", "last_research_write", "last_review", "workspace_files", "unreadable")
     TOPIC_FIELD_NUMBER: _ClassVar[int]
     TITLE_FIELD_NUMBER: _ClassVar[int]
     COMMISSION_IDS_FIELD_NUMBER: _ClassVar[int]
@@ -355,6 +406,7 @@ class TopicSummary(_message.Message):
     LAST_RESEARCH_WRITE_FIELD_NUMBER: _ClassVar[int]
     LAST_REVIEW_FIELD_NUMBER: _ClassVar[int]
     WORKSPACE_FILES_FIELD_NUMBER: _ClassVar[int]
+    UNREADABLE_FIELD_NUMBER: _ClassVar[int]
     topic: str
     title: _evidence_pb2.DerivedText
     commission_ids: _containers.RepeatedScalarFieldContainer[str]
@@ -368,7 +420,8 @@ class TopicSummary(_message.Message):
     last_research_write: ResearchWrite
     last_review: ReviewTouch
     workspace_files: TopicWorkspaceFiles
-    def __init__(self, topic: _Optional[str] = ..., title: _Optional[_Union[_evidence_pb2.DerivedText, _Mapping]] = ..., commission_ids: _Optional[_Iterable[str]] = ..., mission: _Optional[_Union[_evidence_pb2.FileFact, _Mapping]] = ..., mission_check: _Optional[_Union[MissionCheck, _Mapping]] = ..., live_commission_ids: _Optional[_Iterable[str]] = ..., paused_commission_ids: _Optional[_Iterable[str]] = ..., limited_commission_ids: _Optional[_Iterable[str]] = ..., halted_commission_ids: _Optional[_Iterable[str]] = ..., aliases: _Optional[_Iterable[str]] = ..., last_research_write: _Optional[_Union[ResearchWrite, _Mapping]] = ..., last_review: _Optional[_Union[ReviewTouch, _Mapping]] = ..., workspace_files: _Optional[_Union[TopicWorkspaceFiles, _Mapping]] = ...) -> None: ...
+    unreadable: _containers.RepeatedCompositeFieldContainer[_evidence_pb2.Evidence]
+    def __init__(self, topic: _Optional[str] = ..., title: _Optional[_Union[_evidence_pb2.DerivedText, _Mapping]] = ..., commission_ids: _Optional[_Iterable[str]] = ..., mission: _Optional[_Union[_evidence_pb2.FileFact, _Mapping]] = ..., mission_check: _Optional[_Union[MissionCheck, _Mapping]] = ..., live_commission_ids: _Optional[_Iterable[str]] = ..., paused_commission_ids: _Optional[_Iterable[str]] = ..., limited_commission_ids: _Optional[_Iterable[str]] = ..., halted_commission_ids: _Optional[_Iterable[str]] = ..., aliases: _Optional[_Iterable[str]] = ..., last_research_write: _Optional[_Union[ResearchWrite, _Mapping]] = ..., last_review: _Optional[_Union[ReviewTouch, _Mapping]] = ..., workspace_files: _Optional[_Union[TopicWorkspaceFiles, _Mapping]] = ..., unreadable: _Optional[_Iterable[_Union[_evidence_pb2.Evidence, _Mapping]]] = ...) -> None: ...
 
 class TopicOptionalFile(_message.Message):
     __slots__ = ("file", "evidence")
@@ -533,6 +586,317 @@ class GetCommissionRunTreeResponse(_message.Message):
     tree: _service_pb2.RunTree
     observed_at: _timestamp_pb2.Timestamp
     def __init__(self, commission_id: _Optional[str] = ..., binding_state: _Optional[_Union[CommissionRunBindingState, str]] = ..., candidate_count: _Optional[int] = ..., root_run_id: _Optional[str] = ..., tree_read_state: _Optional[_Union[CommissionRunTreeReadState, str]] = ..., reason: _Optional[str] = ..., tree: _Optional[_Union[_service_pb2.RunTree, _Mapping]] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+
+class GetCommissionSupervisionHierarchyRequest(_message.Message):
+    __slots__ = ("id",)
+    ID_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    def __init__(self, id: _Optional[str] = ...) -> None: ...
+
+class SupervisionHierarchyActor(_message.Message):
+    __slots__ = ("actor_run_id", "parent_run_id", "actor_home_read_state", "reason", "episodes")
+    ACTOR_RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    PARENT_RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    ACTOR_HOME_READ_STATE_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    EPISODES_FIELD_NUMBER: _ClassVar[int]
+    actor_run_id: str
+    parent_run_id: str
+    actor_home_read_state: str
+    reason: str
+    episodes: _containers.RepeatedCompositeFieldContainer[GetSupervisionEpisodeManagerEffortWindowResponse]
+    def __init__(self, actor_run_id: _Optional[str] = ..., parent_run_id: _Optional[str] = ..., actor_home_read_state: _Optional[str] = ..., reason: _Optional[str] = ..., episodes: _Optional[_Iterable[_Union[GetSupervisionEpisodeManagerEffortWindowResponse, _Mapping]]] = ...) -> None: ...
+
+class GetCommissionSupervisionHierarchyResponse(_message.Message):
+    __slots__ = ("commission_id", "binding_state", "candidate_count", "root_run_id", "tree_read_state", "reason", "tree", "actors", "observed_at")
+    COMMISSION_ID_FIELD_NUMBER: _ClassVar[int]
+    BINDING_STATE_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_COUNT_FIELD_NUMBER: _ClassVar[int]
+    ROOT_RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    TREE_READ_STATE_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    TREE_FIELD_NUMBER: _ClassVar[int]
+    ACTORS_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    commission_id: str
+    binding_state: CommissionRunBindingState
+    candidate_count: int
+    root_run_id: str
+    tree_read_state: CommissionRunTreeReadState
+    reason: str
+    tree: _service_pb2.RunTree
+    actors: _containers.RepeatedCompositeFieldContainer[SupervisionHierarchyActor]
+    observed_at: _timestamp_pb2.Timestamp
+    def __init__(self, commission_id: _Optional[str] = ..., binding_state: _Optional[_Union[CommissionRunBindingState, str]] = ..., candidate_count: _Optional[int] = ..., root_run_id: _Optional[str] = ..., tree_read_state: _Optional[_Union[CommissionRunTreeReadState, str]] = ..., reason: _Optional[str] = ..., tree: _Optional[_Union[_service_pb2.RunTree, _Mapping]] = ..., actors: _Optional[_Iterable[_Union[SupervisionHierarchyActor, _Mapping]]] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+
+class GetManagedChildResultRequest(_message.Message):
+    __slots__ = ("commission_id", "child_run_id", "contract_id")
+    COMMISSION_ID_FIELD_NUMBER: _ClassVar[int]
+    CHILD_RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    CONTRACT_ID_FIELD_NUMBER: _ClassVar[int]
+    commission_id: str
+    child_run_id: str
+    contract_id: str
+    def __init__(self, commission_id: _Optional[str] = ..., child_run_id: _Optional[str] = ..., contract_id: _Optional[str] = ...) -> None: ...
+
+class ChildResultGateTarget(_message.Message):
+    __slots__ = ("check_id", "target")
+    CHECK_ID_FIELD_NUMBER: _ClassVar[int]
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    check_id: str
+    target: str
+    def __init__(self, check_id: _Optional[str] = ..., target: _Optional[str] = ...) -> None: ...
+
+class ChildResultArtifactRef(_message.Message):
+    __slots__ = ("ref", "sha256")
+    REF_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    ref: str
+    sha256: str
+    def __init__(self, ref: _Optional[str] = ..., sha256: _Optional[str] = ...) -> None: ...
+
+class ChildResultDimensionArtifactRef(_message.Message):
+    __slots__ = ("dimension_id", "ref", "sha256")
+    DIMENSION_ID_FIELD_NUMBER: _ClassVar[int]
+    REF_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    dimension_id: str
+    ref: str
+    sha256: str
+    def __init__(self, dimension_id: _Optional[str] = ..., ref: _Optional[str] = ..., sha256: _Optional[str] = ...) -> None: ...
+
+class ChildResultGateReceiptRef(_message.Message):
+    __slots__ = ("check_id", "target", "ref", "sha256")
+    CHECK_ID_FIELD_NUMBER: _ClassVar[int]
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    REF_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    check_id: str
+    target: str
+    ref: str
+    sha256: str
+    def __init__(self, check_id: _Optional[str] = ..., target: _Optional[str] = ..., ref: _Optional[str] = ..., sha256: _Optional[str] = ...) -> None: ...
+
+class ChildResultGateReceiptVerification(_message.Message):
+    __slots__ = ("check_id", "target", "ref", "sha256", "state", "reason", "result", "value", "measured_at", "contract_revision_sha256")
+    CHECK_ID_FIELD_NUMBER: _ClassVar[int]
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    REF_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    RESULT_FIELD_NUMBER: _ClassVar[int]
+    VALUE_FIELD_NUMBER: _ClassVar[int]
+    MEASURED_AT_FIELD_NUMBER: _ClassVar[int]
+    CONTRACT_REVISION_SHA256_FIELD_NUMBER: _ClassVar[int]
+    check_id: str
+    target: str
+    ref: str
+    sha256: str
+    state: ChildEvidenceState
+    reason: str
+    result: str
+    value: int
+    measured_at: str
+    contract_revision_sha256: str
+    def __init__(self, check_id: _Optional[str] = ..., target: _Optional[str] = ..., ref: _Optional[str] = ..., sha256: _Optional[str] = ..., state: _Optional[_Union[ChildEvidenceState, str]] = ..., reason: _Optional[str] = ..., result: _Optional[str] = ..., value: _Optional[int] = ..., measured_at: _Optional[str] = ..., contract_revision_sha256: _Optional[str] = ...) -> None: ...
+
+class ChildResultArtifactVerification(_message.Message):
+    __slots__ = ("ref", "sha256", "state", "reason", "actual_sha256", "content_size")
+    REF_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    ACTUAL_SHA256_FIELD_NUMBER: _ClassVar[int]
+    CONTENT_SIZE_FIELD_NUMBER: _ClassVar[int]
+    ref: str
+    sha256: str
+    state: ChildEvidenceState
+    reason: str
+    actual_sha256: str
+    content_size: int
+    def __init__(self, ref: _Optional[str] = ..., sha256: _Optional[str] = ..., state: _Optional[_Union[ChildEvidenceState, str]] = ..., reason: _Optional[str] = ..., actual_sha256: _Optional[str] = ..., content_size: _Optional[int] = ...) -> None: ...
+
+class ChildResultDimensionEvidenceVerification(_message.Message):
+    __slots__ = ("dimension_id", "ref", "sha256", "state", "reason", "landing_result")
+    DIMENSION_ID_FIELD_NUMBER: _ClassVar[int]
+    REF_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    LANDING_RESULT_FIELD_NUMBER: _ClassVar[int]
+    dimension_id: str
+    ref: str
+    sha256: str
+    state: ChildEvidenceState
+    reason: str
+    landing_result: str
+    def __init__(self, dimension_id: _Optional[str] = ..., ref: _Optional[str] = ..., sha256: _Optional[str] = ..., state: _Optional[_Union[ChildEvidenceState, str]] = ..., reason: _Optional[str] = ..., landing_result: _Optional[str] = ...) -> None: ...
+
+class GetManagedChildResultResponse(_message.Message):
+    __slots__ = ("commission_id", "root_run_id", "child_run_id", "parent_run_id", "contract_id", "contract_revision_sha256", "tree_read_state", "lineage_state", "binding_state", "result_state", "report_valid", "gate_evidence_state", "conformance_state", "submitted_pairs", "submitted_artifacts", "submitted_gate_receipts", "reasons", "observed_at", "submitted_dimension_artifacts", "gate_receipt_verifications", "artifact_evidence_state", "artifact_verifications", "dimension_evidence_verifications")
+    COMMISSION_ID_FIELD_NUMBER: _ClassVar[int]
+    ROOT_RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    CHILD_RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    PARENT_RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    CONTRACT_ID_FIELD_NUMBER: _ClassVar[int]
+    CONTRACT_REVISION_SHA256_FIELD_NUMBER: _ClassVar[int]
+    TREE_READ_STATE_FIELD_NUMBER: _ClassVar[int]
+    LINEAGE_STATE_FIELD_NUMBER: _ClassVar[int]
+    BINDING_STATE_FIELD_NUMBER: _ClassVar[int]
+    RESULT_STATE_FIELD_NUMBER: _ClassVar[int]
+    REPORT_VALID_FIELD_NUMBER: _ClassVar[int]
+    GATE_EVIDENCE_STATE_FIELD_NUMBER: _ClassVar[int]
+    CONFORMANCE_STATE_FIELD_NUMBER: _ClassVar[int]
+    SUBMITTED_PAIRS_FIELD_NUMBER: _ClassVar[int]
+    SUBMITTED_ARTIFACTS_FIELD_NUMBER: _ClassVar[int]
+    SUBMITTED_GATE_RECEIPTS_FIELD_NUMBER: _ClassVar[int]
+    REASONS_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    SUBMITTED_DIMENSION_ARTIFACTS_FIELD_NUMBER: _ClassVar[int]
+    GATE_RECEIPT_VERIFICATIONS_FIELD_NUMBER: _ClassVar[int]
+    ARTIFACT_EVIDENCE_STATE_FIELD_NUMBER: _ClassVar[int]
+    ARTIFACT_VERIFICATIONS_FIELD_NUMBER: _ClassVar[int]
+    DIMENSION_EVIDENCE_VERIFICATIONS_FIELD_NUMBER: _ClassVar[int]
+    commission_id: str
+    root_run_id: str
+    child_run_id: str
+    parent_run_id: str
+    contract_id: str
+    contract_revision_sha256: str
+    tree_read_state: CommissionRunTreeReadState
+    lineage_state: ChildEvidenceState
+    binding_state: ChildEvidenceState
+    result_state: ChildEvidenceState
+    report_valid: bool
+    gate_evidence_state: ChildEvidenceState
+    conformance_state: ChildEvidenceState
+    submitted_pairs: _containers.RepeatedCompositeFieldContainer[ChildResultGateTarget]
+    submitted_artifacts: _containers.RepeatedCompositeFieldContainer[ChildResultArtifactRef]
+    submitted_gate_receipts: _containers.RepeatedCompositeFieldContainer[ChildResultGateReceiptRef]
+    reasons: _containers.RepeatedScalarFieldContainer[str]
+    observed_at: _timestamp_pb2.Timestamp
+    submitted_dimension_artifacts: _containers.RepeatedCompositeFieldContainer[ChildResultDimensionArtifactRef]
+    gate_receipt_verifications: _containers.RepeatedCompositeFieldContainer[ChildResultGateReceiptVerification]
+    artifact_evidence_state: ChildEvidenceState
+    artifact_verifications: _containers.RepeatedCompositeFieldContainer[ChildResultArtifactVerification]
+    dimension_evidence_verifications: _containers.RepeatedCompositeFieldContainer[ChildResultDimensionEvidenceVerification]
+    def __init__(self, commission_id: _Optional[str] = ..., root_run_id: _Optional[str] = ..., child_run_id: _Optional[str] = ..., parent_run_id: _Optional[str] = ..., contract_id: _Optional[str] = ..., contract_revision_sha256: _Optional[str] = ..., tree_read_state: _Optional[_Union[CommissionRunTreeReadState, str]] = ..., lineage_state: _Optional[_Union[ChildEvidenceState, str]] = ..., binding_state: _Optional[_Union[ChildEvidenceState, str]] = ..., result_state: _Optional[_Union[ChildEvidenceState, str]] = ..., report_valid: _Optional[bool] = ..., gate_evidence_state: _Optional[_Union[ChildEvidenceState, str]] = ..., conformance_state: _Optional[_Union[ChildEvidenceState, str]] = ..., submitted_pairs: _Optional[_Iterable[_Union[ChildResultGateTarget, _Mapping]]] = ..., submitted_artifacts: _Optional[_Iterable[_Union[ChildResultArtifactRef, _Mapping]]] = ..., submitted_gate_receipts: _Optional[_Iterable[_Union[ChildResultGateReceiptRef, _Mapping]]] = ..., reasons: _Optional[_Iterable[str]] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., submitted_dimension_artifacts: _Optional[_Iterable[_Union[ChildResultDimensionArtifactRef, _Mapping]]] = ..., gate_receipt_verifications: _Optional[_Iterable[_Union[ChildResultGateReceiptVerification, _Mapping]]] = ..., artifact_evidence_state: _Optional[_Union[ChildEvidenceState, str]] = ..., artifact_verifications: _Optional[_Iterable[_Union[ChildResultArtifactVerification, _Mapping]]] = ..., dimension_evidence_verifications: _Optional[_Iterable[_Union[ChildResultDimensionEvidenceVerification, _Mapping]]] = ...) -> None: ...
+
+class GetCommissionRunTreeEffortWindowRequest(_message.Message):
+    __slots__ = ("id", "to")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    FROM_FIELD_NUMBER: _ClassVar[int]
+    TO_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    to: _timestamp_pb2.Timestamp
+    def __init__(self, id: _Optional[str] = ..., to: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., **kwargs) -> None: ...
+
+class GetCommissionRunTreeEffortWindowResponse(_message.Message):
+    __slots__ = ("commission_id", "binding_state", "candidate_count", "root_run_id", "tree_read_state", "reason", "tree", "observed_at", "to")
+    COMMISSION_ID_FIELD_NUMBER: _ClassVar[int]
+    BINDING_STATE_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_COUNT_FIELD_NUMBER: _ClassVar[int]
+    ROOT_RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    TREE_READ_STATE_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    TREE_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    FROM_FIELD_NUMBER: _ClassVar[int]
+    TO_FIELD_NUMBER: _ClassVar[int]
+    commission_id: str
+    binding_state: CommissionRunBindingState
+    candidate_count: int
+    root_run_id: str
+    tree_read_state: CommissionRunTreeReadState
+    reason: str
+    tree: _service_pb2.RunTree
+    observed_at: _timestamp_pb2.Timestamp
+    to: _timestamp_pb2.Timestamp
+    def __init__(self, commission_id: _Optional[str] = ..., binding_state: _Optional[_Union[CommissionRunBindingState, str]] = ..., candidate_count: _Optional[int] = ..., root_run_id: _Optional[str] = ..., tree_read_state: _Optional[_Union[CommissionRunTreeReadState, str]] = ..., reason: _Optional[str] = ..., tree: _Optional[_Union[_service_pb2.RunTree, _Mapping]] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., to: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., **kwargs) -> None: ...
+
+class GetSupervisionEpisodeManagerEffortWindowRequest(_message.Message):
+    __slots__ = ("id", "episode", "actor_run_id")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    EPISODE_FIELD_NUMBER: _ClassVar[int]
+    ACTOR_RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    episode: str
+    actor_run_id: str
+    def __init__(self, id: _Optional[str] = ..., episode: _Optional[str] = ..., actor_run_id: _Optional[str] = ...) -> None: ...
+
+class GetSupervisionEpisodeManagerEffortWindowResponse(_message.Message):
+    __slots__ = ("commission_id", "episode", "subject", "role", "mode", "status", "binding_state", "manager_run_id", "tree_read_state", "reason", "tree", "observed_at", "to", "candidate_count", "subject_run_id", "subject_binding_state", "subject_node", "actor_run_id", "actor_binding_state", "mode_dwell")
+    COMMISSION_ID_FIELD_NUMBER: _ClassVar[int]
+    EPISODE_FIELD_NUMBER: _ClassVar[int]
+    SUBJECT_FIELD_NUMBER: _ClassVar[int]
+    ROLE_FIELD_NUMBER: _ClassVar[int]
+    MODE_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    BINDING_STATE_FIELD_NUMBER: _ClassVar[int]
+    MANAGER_RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    TREE_READ_STATE_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    TREE_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    FROM_FIELD_NUMBER: _ClassVar[int]
+    TO_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_COUNT_FIELD_NUMBER: _ClassVar[int]
+    SUBJECT_RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    SUBJECT_BINDING_STATE_FIELD_NUMBER: _ClassVar[int]
+    SUBJECT_NODE_FIELD_NUMBER: _ClassVar[int]
+    ACTOR_RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    ACTOR_BINDING_STATE_FIELD_NUMBER: _ClassVar[int]
+    MODE_DWELL_FIELD_NUMBER: _ClassVar[int]
+    commission_id: str
+    episode: str
+    subject: str
+    role: str
+    mode: str
+    status: str
+    binding_state: CommissionRunBindingState
+    manager_run_id: str
+    tree_read_state: CommissionRunTreeReadState
+    reason: str
+    tree: _service_pb2.RunTree
+    observed_at: _timestamp_pb2.Timestamp
+    to: _timestamp_pb2.Timestamp
+    candidate_count: int
+    subject_run_id: str
+    subject_binding_state: SupervisionSubjectBindingState
+    subject_node: _service_pb2.RunTreeNode
+    actor_run_id: str
+    actor_binding_state: SupervisionActorBindingState
+    mode_dwell: SupervisionModeDwell
+    def __init__(self, commission_id: _Optional[str] = ..., episode: _Optional[str] = ..., subject: _Optional[str] = ..., role: _Optional[str] = ..., mode: _Optional[str] = ..., status: _Optional[str] = ..., binding_state: _Optional[_Union[CommissionRunBindingState, str]] = ..., manager_run_id: _Optional[str] = ..., tree_read_state: _Optional[_Union[CommissionRunTreeReadState, str]] = ..., reason: _Optional[str] = ..., tree: _Optional[_Union[_service_pb2.RunTree, _Mapping]] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., to: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., candidate_count: _Optional[int] = ..., subject_run_id: _Optional[str] = ..., subject_binding_state: _Optional[_Union[SupervisionSubjectBindingState, str]] = ..., subject_node: _Optional[_Union[_service_pb2.RunTreeNode, _Mapping]] = ..., actor_run_id: _Optional[str] = ..., actor_binding_state: _Optional[_Union[SupervisionActorBindingState, str]] = ..., mode_dwell: _Optional[_Union[SupervisionModeDwell, _Mapping]] = ..., **kwargs) -> None: ...
+
+class SupervisionModeDwell(_message.Message):
+    __slots__ = ("state", "goal", "mode", "elapsed_seconds", "allocation_seconds", "remaining_seconds", "episode_count", "fallback_used", "overdue", "overrun_seconds", "allocation_state", "reason")
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    GOAL_FIELD_NUMBER: _ClassVar[int]
+    MODE_FIELD_NUMBER: _ClassVar[int]
+    ELAPSED_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    ALLOCATION_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    REMAINING_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    EPISODE_COUNT_FIELD_NUMBER: _ClassVar[int]
+    FALLBACK_USED_FIELD_NUMBER: _ClassVar[int]
+    OVERDUE_FIELD_NUMBER: _ClassVar[int]
+    OVERRUN_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    ALLOCATION_STATE_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    state: str
+    goal: str
+    mode: str
+    elapsed_seconds: int
+    allocation_seconds: int
+    remaining_seconds: int
+    episode_count: int
+    fallback_used: bool
+    overdue: bool
+    overrun_seconds: int
+    allocation_state: str
+    reason: str
+    def __init__(self, state: _Optional[str] = ..., goal: _Optional[str] = ..., mode: _Optional[str] = ..., elapsed_seconds: _Optional[int] = ..., allocation_seconds: _Optional[int] = ..., remaining_seconds: _Optional[int] = ..., episode_count: _Optional[int] = ..., fallback_used: _Optional[bool] = ..., overdue: _Optional[bool] = ..., overrun_seconds: _Optional[int] = ..., allocation_state: _Optional[str] = ..., reason: _Optional[str] = ...) -> None: ...
 
 class RetainedSupervisionReview(_message.Message):
     __slots__ = ("deadline", "subjects")

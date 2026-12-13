@@ -12,7 +12,7 @@ func jsonPathExistsWithDeps(filePath, spec string, deps hostProbeDeps) (bool, er
 		return false, nil
 	}
 
-	data, err := deps.readFile(filePath)
+	data, err := deps.read(filePath)
 	if err != nil {
 		return false, nil
 	}

@@ -19,11 +19,8 @@ var AccelReprobeModes = []string{AccelReprobeOff, AccelReprobeReport, AccelRepro
 var PolicyKeys = []string{
 	"tracking_threshold",
 	"idle_grace",
-	"default_heartbeat_ttl",
 	"reconcile_warn_threshold",
 	"enforce",
-	"preempt_enabled",
-	"auto_stop_allowlist",
 	"sweep_interval",
 	"degrade_debounce",
 	"upshift_headroom",
@@ -31,9 +28,13 @@ var PolicyKeys = []string{
 	"terminal_retention",
 	"observed_peak_halflife",
 	"default_idle_unload_ttl",
-	"recommend_headroom",
+	"sizing_headroom",
+	"sizing_settle_samples",
 	"swap_pressure_threshold",
 	"accel_reprobe",
+	"usage_retention",
+	"quiet_hours",
+	"disk_floor",
 }
 
 // Get returns the string value of a policy key (for `policy get`).
@@ -43,16 +44,10 @@ func (p Policy) Get(key string) (string, error) {
 		return strconv.FormatInt(p.TrackingThreshold, 10), nil
 	case "idle_grace":
 		return p.IdleGrace.String(), nil
-	case "default_heartbeat_ttl":
-		return p.DefaultHeartbeatTTL.String(), nil
 	case "reconcile_warn_threshold":
 		return strconv.FormatInt(p.ReconcileWarnThreshold, 10), nil
 	case "enforce":
 		return p.Enforce, nil
-	case "preempt_enabled":
-		return strconv.FormatBool(p.PreemptEnabled), nil
-	case "auto_stop_allowlist":
-		return strings.Join(p.AutoStopAllowlist, ","), nil
 	case "sweep_interval":
 		return p.SweepInterval.String(), nil
 	case "degrade_debounce":
@@ -67,12 +62,20 @@ func (p Policy) Get(key string) (string, error) {
 		return p.ObservedPeakHalflife.String(), nil
 	case "default_idle_unload_ttl":
 		return p.DefaultIdleUnloadTTL.String(), nil
-	case "recommend_headroom":
-		return strconv.Itoa(p.RecommendHeadroomPct), nil
+	case "sizing_headroom":
+		return strconv.Itoa(p.SizingHeadroomPct), nil
+	case "sizing_settle_samples":
+		return strconv.Itoa(p.SizingSettleSamples), nil
 	case "swap_pressure_threshold":
 		return strconv.Itoa(p.SwapPressureThresholdPct), nil
 	case "accel_reprobe":
 		return p.EffectiveAccelReprobe(), nil
+	case "usage_retention":
+		return p.UsageRetention.String(), nil
+	case "quiet_hours":
+		return p.QuietHours, nil
+	case "disk_floor":
+		return strconv.FormatInt(p.DiskFloorBytes, 10), nil
 	default:
 		return "", fmt.Errorf("%w: unknown policy key %q", ErrInvalidClaim, key)
 	}
@@ -97,12 +100,6 @@ func (p Policy) withKey(key, value string) (Policy, error) {
 			return p, fmt.Errorf("%w: idle_grace must be a non-negative duration", ErrInvalidClaim)
 		}
 		out.IdleGrace = d
-	case "default_heartbeat_ttl":
-		d, err := time.ParseDuration(strings.TrimSpace(value))
-		if err != nil || d <= 0 {
-			return p, fmt.Errorf("%w: default_heartbeat_ttl must be a positive duration", ErrInvalidClaim)
-		}
-		out.DefaultHeartbeatTTL = d
 	case "reconcile_warn_threshold":
 		n, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
 		if err != nil || n < 0 {
@@ -115,14 +112,6 @@ func (p Policy) withKey(key, value string) (Policy, error) {
 			return p, fmt.Errorf("%w: enforce must be one of off|advisory|on", ErrInvalidClaim)
 		}
 		out.Enforce = v
-	case "preempt_enabled":
-		b, err := strconv.ParseBool(strings.TrimSpace(value))
-		if err != nil {
-			return p, fmt.Errorf("%w: preempt_enabled must be a boolean", ErrInvalidClaim)
-		}
-		out.PreemptEnabled = b
-	case "auto_stop_allowlist":
-		out.AutoStopAllowlist = splitCSV(value)
 	case "sweep_interval":
 		d, err := time.ParseDuration(strings.TrimSpace(value))
 		if err != nil || d <= 0 {
@@ -179,12 +168,36 @@ func (p Policy) withKey(key, value string) (Policy, error) {
 			return p, fmt.Errorf("%w: accel_reprobe must be one of %v", ErrInvalidClaim, AccelReprobeModes)
 		}
 		out.AccelReprobe = mode
-	case "recommend_headroom":
+	case "sizing_headroom":
 		n, err := strconv.Atoi(strings.TrimSpace(value))
 		if err != nil || n < 0 {
-			return p, fmt.Errorf("%w: recommend_headroom must be a non-negative integer percent", ErrInvalidClaim)
+			return p, fmt.Errorf("%w: sizing_headroom must be a non-negative integer percent", ErrInvalidClaim)
 		}
-		out.RecommendHeadroomPct = n
+		out.SizingHeadroomPct = n
+	case "sizing_settle_samples":
+		n, err := strconv.Atoi(strings.TrimSpace(value))
+		if err != nil || n < 1 {
+			return p, fmt.Errorf("%w: sizing_settle_samples must be a positive integer", ErrInvalidClaim)
+		}
+		out.SizingSettleSamples = n
+	case "usage_retention":
+		d, err := time.ParseDuration(strings.TrimSpace(value))
+		if err != nil || d < 7*24*time.Hour {
+			return p, fmt.Errorf("%w: usage_retention must be a duration of at least one week (168h)", ErrInvalidClaim)
+		}
+		out.UsageRetention = d
+	case "quiet_hours":
+		window, err := ParseQuietHours(value)
+		if err != nil {
+			return p, fmt.Errorf("%w: %v", ErrInvalidClaim, err)
+		}
+		out.QuietHours = window.String()
+	case "disk_floor":
+		n, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+		if err != nil || n <= DiskJobMetadataFloorBytes {
+			return p, fmt.Errorf("%w: disk_floor must be an integer byte count above the %d-byte metadata floor", ErrInvalidClaim, DiskJobMetadataFloorBytes)
+		}
+		out.DiskFloorBytes = n
 	default:
 		return p, fmt.Errorf("%w: unknown policy key %q", ErrInvalidClaim, key)
 	}
@@ -216,20 +229,6 @@ func ParsePriorityTier(name string) int {
 	default:
 		return PriorityBatch
 	}
-}
-
-func splitCSV(value string) []string {
-	parts := strings.Split(value, ",")
-	out := make([]string, 0, len(parts))
-	for _, p := range parts {
-		if t := strings.TrimSpace(p); t != "" {
-			out = append(out, t)
-		}
-	}
-	if len(out) == 0 {
-		return nil
-	}
-	return out
 }
 
 // EffectiveAccelReprobe resolves an unset accel_reprobe to the report default,

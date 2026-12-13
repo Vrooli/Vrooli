@@ -91,6 +91,36 @@ func TestRollbackCompatibilityRequiresBothCompiledContracts(t *testing.T) {
 	}
 }
 
+func TestRuntimeHomeOwnerPolicyChangeExplainsOrdinaryInstallRefusal(t *testing.T) {
+	prior := &cliv1.CliVersion{
+		BuildIdentity:                 strings.Repeat("a", 64),
+		RuntimeHomeContractSha256:     strings.Repeat("b", 64),
+		PersistentStateContractSha256: strings.Repeat("c", 64),
+	}
+	candidate := proto.Clone(prior).(*cliv1.CliVersion)
+	candidate.BuildIdentity = strings.Repeat("d", 64)
+	candidate.RuntimeHomeContractSha256 = strings.Repeat("e", 64)
+
+	err := QualifyRollbackIdentities(prior, candidate)
+	if !errors.Is(err, ErrConflict) || !errors.Is(err, ErrRuntimeHomeContractChanged) {
+		t.Fatalf("runtime-home owner/policy mismatch was not classified as a conflict: %v", err)
+	}
+	if errors.Is(err, ErrStateContractChanged) {
+		t.Fatalf("runtime-home authority change was misclassified as a persistent-state format change: %v", err)
+	}
+	for _, want := range []string{
+		"runtime-home contract",
+		"entry owner/policy",
+		"ordinary install cannot proceed",
+		"rollback would restore the serving image's runtime-home authority",
+		"operator-gated root rebaseline can cross this boundary only after explicit review",
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("refusal %q does not explain %q", err, want)
+		}
+	}
+}
+
 func TestStateContractRefusalExplanationNamesWhyItCannotCompare(t *testing.T) {
 	refusal := QualifyRollbackIdentities(
 		&cliv1.CliVersion{BuildIdentity: strings.Repeat("a", 64), RuntimeHomeContractSha256: strings.Repeat("b", 64), PersistentStateContractSha256: strings.Repeat("c", 64)},

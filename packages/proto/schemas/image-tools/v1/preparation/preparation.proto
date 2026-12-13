@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package vrooli.image_tools.v1.preparation;
 
-import "image-tools/v1/ai/ai.proto";
+import "image-tools/v1/shared/inpaint.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/preparation;preparation_v1";
 
@@ -182,6 +182,6 @@ message RepairAssessment {
 message AssessRepairRequest {
   string mask_ref = 1;
   // Optional proposed crop controls; no inference is dispatched.
-  vrooli.image_tools.v1.ai.InpaintParams inpaint = 2;
+  vrooli.image_tools.v1.shared.InpaintParams inpaint = 2;
 }
 message AssessRepairResponse { RepairAssessment assessment = 1; }

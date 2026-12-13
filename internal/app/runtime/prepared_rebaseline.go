@@ -54,19 +54,22 @@ const rebaselineReceiptSchemaVersion = 1
 // rebaselineReceipt is audit evidence retained beside the prior images. It is
 // never read back as authority.
 type rebaselineReceipt struct {
-	SchemaVersion     int      `json:"schema_version"`
-	ID                string   `json:"id"`
-	CreatedUnixNano   int64    `json:"created_unix_nano"`
-	Source            string   `json:"source"`
-	ServingSHA        string   `json:"serving_sha256"`
-	ServingBuild      string   `json:"serving_build_identity"`
-	ServingContract   string   `json:"serving_state_contract"`
-	WatchdogSHA       string   `json:"watchdog_sha256,omitempty"`
-	UnitSHA           string   `json:"supervisor_unit_sha256,omitempty"`
-	CandidateSHA      string   `json:"candidate_sha256"`
-	CandidateBuild    string   `json:"candidate_build_identity"`
-	CandidateContract string   `json:"candidate_state_contract"`
-	Changes           []string `json:"changes"`
+	SchemaVersion         int      `json:"schema_version"`
+	ID                    string   `json:"id"`
+	CreatedUnixNano       int64    `json:"created_unix_nano"`
+	Source                string   `json:"source"`
+	ServingSHA            string   `json:"serving_sha256"`
+	ServingBuild          string   `json:"serving_build_identity"`
+	ServingContract       string   `json:"serving_state_contract"`
+	ServingHomeContract   string   `json:"serving_runtime_home_contract"`
+	WatchdogSHA           string   `json:"watchdog_sha256,omitempty"`
+	UnitSHA               string   `json:"supervisor_unit_sha256,omitempty"`
+	CandidateSHA          string   `json:"candidate_sha256"`
+	CandidateBuild        string   `json:"candidate_build_identity"`
+	CandidateContract     string   `json:"candidate_state_contract"`
+	CandidateHomeContract string   `json:"candidate_runtime_home_contract"`
+	RuntimeHomeChanged    bool     `json:"runtime_home_changed"`
+	Changes               []string `json:"changes"`
 }
 
 // pause atomically records the restore intent with the disabled enrollment.
@@ -109,12 +112,19 @@ func (e rebaselineEffects) qualifyAndRetain(ctx context.Context, home string, la
 			return "", fmt.Errorf("%w; `make install` installs it directly because automatic root updates are not enrolled", ErrRebaselineNotRequired)
 		}
 		// Forced: the caller already decided, so the transition proceeds.
+	} else if errors.Is(qualification, coreactivation.ErrRuntimeHomeContractChanged) {
+		// The operator-gated plan presents state-owner changes and runtime-home
+		// authority digests before any host mutation.
 	} else if !errors.Is(qualification, coreactivation.ErrStateContractChanged) {
-		return "", fmt.Errorf("root rebaseline only crosses persistent-state contract changes: %w", coreactivation.ExplainRollbackRefusal(ctx, qualification, layout.Executable, request.Candidate))
+		return "", fmt.Errorf("root rebaseline cannot review this compatibility blocker: %w", coreactivation.ExplainRollbackRefusal(ctx, qualification, layout.Executable, request.Candidate))
 	}
 	attempt.identities(serving.GetPersistentStateContractSha256(), candidate.GetPersistentStateContractSha256())
 	attempt.attributeLater(layout.Executable, request.Candidate)
-	attempt.event("qualification", "state_contract_changed")
+	qualificationKind := "state_contract_changed"
+	if errors.Is(qualification, coreactivation.ErrRuntimeHomeContractChanged) {
+		qualificationKind = "runtime_home_contract_changed"
+	}
+	attempt.event("qualification", qualificationKind)
 	var token [8]byte
 	if _, err := rand.Read(token[:]); err != nil {
 		return "", err
@@ -125,13 +135,15 @@ func (e rebaselineEffects) qualifyAndRetain(ctx context.Context, home string, la
 		CreatedUnixNano: now.UnixNano(), Source: request.Source,
 		ServingSHA: servingSHA, ServingBuild: serving.GetBuildIdentity(), ServingContract: serving.GetPersistentStateContractSha256(),
 		CandidateSHA: candidateSHA, CandidateBuild: candidate.GetBuildIdentity(), CandidateContract: candidate.GetPersistentStateContractSha256(),
-		Changes: e.explain(ctx, layout.Executable, request.Candidate),
+		ServingHomeContract: serving.GetRuntimeHomeContractSha256(), CandidateHomeContract: candidate.GetRuntimeHomeContractSha256(),
+		RuntimeHomeChanged: errors.Is(qualification, coreactivation.ErrRuntimeHomeContractChanged),
+		Changes:            e.explain(ctx, layout.Executable, request.Candidate),
 	}
 	if err := e.verifyPrivateCandidate(ctx, request.Candidate, candidateSHA); err != nil {
 		return "", err
 	}
 	dir := filepath.Join(transitions, receipt.ID)
-	confirmed, err := request.Confirm(RebaselinePlan{ServingSHA: servingSHA, CandidateSHA: candidateSHA, WatchdogSHA: watchdogSHA, ServingBuild: receipt.ServingBuild, ServingContract: receipt.ServingContract, CandidateBuild: receipt.CandidateBuild, CandidateContract: receipt.CandidateContract, Changes: receipt.Changes, RetainedDir: dir})
+	confirmed, err := request.Confirm(RebaselinePlan{RuntimeHomeChanged: errors.Is(qualification, coreactivation.ErrRuntimeHomeContractChanged), ServingSHA: servingSHA, CandidateSHA: candidateSHA, WatchdogSHA: watchdogSHA, ServingBuild: receipt.ServingBuild, ServingContract: receipt.ServingContract, ServingRuntimeHomeContract: serving.GetRuntimeHomeContractSha256(), CandidateBuild: receipt.CandidateBuild, CandidateContract: receipt.CandidateContract, CandidateRuntimeHomeContract: candidate.GetRuntimeHomeContractSha256(), Changes: receipt.Changes, RetainedDir: dir})
 	if err != nil {
 		return "", err
 	}

@@ -49,7 +49,7 @@ func TestExitedProducerLeaseIsHeldUntilItsDeadlineThenSettledUnverified(t *testi
 	}
 	_ = producer.Wait()
 
-	clock.Advance(diskReservationTTL - time.Minute)
+	clock.Advance(OperationLeaseTTL - time.Minute)
 	if _, _, err := store.ReserveDiskJob(ctx, big); !errors.Is(err, ErrDiskAdmissionDenied) {
 		t.Fatalf("an exited owner's lease was released before its deadline: %v", err)
 	}

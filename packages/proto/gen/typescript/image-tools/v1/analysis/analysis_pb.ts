@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file image-tools/v1/analysis/analysis.proto.
  */
 export const file_image_tools_v1_analysis_analysis: GenFile = /*@__PURE__*/
-  fileDesc("CiZpbWFnZS10b29scy92MS9hbmFseXNpcy9hbmFseXNpcy5wcm90bxIednJvb2xpLmltYWdlX3Rvb2xzLnYxLmFuYWx5c2lzImYKFUFuYWx5c2lzT3BlcmF0aW9uSW5mbxIMCgRuYW1lGAEgASgJEg8KB3N1bW1hcnkYAiABKAkSFAoMbW9kZWxfYmFja2VkGAMgASgIEhgKEGRlZmF1bHRfbW9kZWxfaWQYBCABKAkiHwodTGlzdEFuYWx5c2lzT3BlcmF0aW9uc1JlcXVlc3QiawoeTGlzdEFuYWx5c2lzT3BlcmF0aW9uc1Jlc3BvbnNlEkkKCm9wZXJhdGlvbnMYASADKAsyNS52cm9vbGkuaW1hZ2VfdG9vbHMudjEuYW5hbHlzaXMuQW5hbHlzaXNPcGVyYXRpb25JbmZvIkIKC0JvdW5kaW5nQm94EgkKAXgYASABKAUSCQoBeRgCIAEoBRINCgV3aWR0aBgDIAEoBRIOCgZoZWlnaHQYBCABKAUiZgoIT0NSQmxvY2sSDAoEdGV4dBgBIAEoCRISCgpjb25maWRlbmNlGAIgASgBEjgKA2JveBgDIAEoCzIrLnZyb29saS5pbWFnZV90b29scy52MS5hbmFseXNpcy5Cb3VuZGluZ0JveCJqCglPQ1JSZXN1bHQSEQoJZnVsbF90ZXh0GAEgASgJEjgKBmJsb2NrcxgCIAMoCzIoLnZyb29saS5pbWFnZV90b29scy52MS5hbmFseXNpcy5PQ1JCbG9jaxIQCghsYW5ndWFnZRgDIAEoCSIsCgxOU0ZXQ2F0ZWdvcnkSDQoFbGFiZWwYASABKAkSDQoFc2NvcmUYAiABKAEiuAEKCk5TRldSZXN1bHQSDAoEbnNmdxgBIAEoCBINCgVzY29yZRgCIAEoARINCgVsYWJlbBgDIAEoCRIRCgl0aHJlc2hvbGQYBCABKAESQAoKY2F0ZWdvcmllcxgFIAMoCzIsLnZyb29saS5pbWFnZV90b29scy52MS5hbmFseXNpcy5OU0ZXQ2F0ZWdvcnkSFAoMcmVjYWxsX3Njb3JlGAYgASgBEhMKC3JlYXNvbl9jb2RlGAcgASgJIi4KDURvbWluYW50Q29sb3ISCwoDaGV4GAEgASgJEhAKCGZyYWN0aW9uGAIgASgBIqECCgtQcm9iZVJlc3VsdBINCgV3aWR0aBgBIAEoBRIOCgZoZWlnaHQYAiABKAUSDgoGZm9ybWF0GAMgASgJEhMKC2NvbG9yX21vZGVsGAQgASgJEhEKCWhhc19hbHBoYRgFIAEoCBITCgtmcmFtZV9jb3VudBgGIAEoBRISCgptZWdhcGl4ZWxzGAcgASgBEhIKCnNpemVfYnl0ZXMYCCABKAMSEAoIaGFzX2V4aWYYCSABKAgSDwoHaGFzX2dwcxgKIAEoCBITCgtvcmllbnRhdGlvbhgLIAEoBRJGCg9kb21pbmFudF9jb2xvcnMYDCADKAsyLS52cm9vbGkuaW1hZ2VfdG9vbHMudjEuYW5hbHlzaXMuRG9taW5hbnRDb2xvciJKCg9EdXBsaWNhdGVSZXN1bHQSEQoJcGhhc2hfaGV4GAEgASgJEhEKCWFoYXNoX2hleBgCIAEoCRIRCgloYXNoX2JpdHMYAyABKAUitQEKDVF1YWxpdHlSZXN1bHQSFQoNb3ZlcmFsbF9zY29yZRgBIAEoARIRCglzaGFycG5lc3MYAiABKAESDgoGYmx1cnJ5GAMgASgIEhIKCmJyaWdodG5lc3MYBCABKAESEAoIY29udHJhc3QYBSABKAESEAoIZXhwb3N1cmUYBiABKAkSDQoFbm90ZXMYByADKAkSEAoId2lkdGhfcHgYCCABKAUSEQoJaGVpZ2h0X3B4GAkgASgFIucCCg9BbmFseXplUmVzcG9uc2USDgoGam9iX2lkGAEgASgJEjgKA29jchgCIAEoCzIpLnZyb29saS5pbWFnZV90b29scy52MS5hbmFseXNpcy5PQ1JSZXN1bHRIABI6CgRuc2Z3GAMgASgLMioudnJvb2xpLmltYWdlX3Rvb2xzLnYxLmFuYWx5c2lzLk5TRldSZXN1bHRIABI8CgVwcm9iZRgEIAEoCzIrLnZyb29saS5pbWFnZV90b29scy52MS5hbmFseXNpcy5Qcm9iZVJlc3VsdEgAEkQKCWR1cGxpY2F0ZRgFIAEoCzIvLnZyb29saS5pbWFnZV90b29scy52MS5hbmFseXNpcy5EdXBsaWNhdGVSZXN1bHRIABJACgdxdWFsaXR5GAYgASgLMi0udnJvb2xpLmltYWdlX3Rvb2xzLnYxLmFuYWx5c2lzLlF1YWxpdHlSZXN1bHRIAEIICgZyZXN1bHQyqwEKD0FuYWx5c2lzU2VydmljZRKXAQoWTGlzdEFuYWx5c2lzT3BlcmF0aW9ucxI9LnZyb29saS5pbWFnZV90b29scy52MS5hbmFseXNpcy5MaXN0QW5hbHlzaXNPcGVyYXRpb25zUmVxdWVzdBo+LnZyb29saS5pbWFnZV90b29scy52MS5hbmFseXNpcy5MaXN0QW5hbHlzaXNPcGVyYXRpb25zUmVzcG9uc2VCVFpSZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9pbWFnZS10b29scy92MS9hbmFseXNpczthbmFseXNpc192MWIGcHJvdG8z");
+  fileDesc("CiZpbWFnZS10b29scy92MS9hbmFseXNpcy9hbmFseXNpcy5wcm90bxIednJvb2xpLmltYWdlX3Rvb2xzLnYxLmFuYWx5c2lzImYKFUFuYWx5c2lzT3BlcmF0aW9uSW5mbxIMCgRuYW1lGAEgASgJEg8KB3N1bW1hcnkYAiABKAkSFAoMbW9kZWxfYmFja2VkGAMgASgIEhgKEGRlZmF1bHRfbW9kZWxfaWQYBCABKAkiHwodTGlzdEFuYWx5c2lzT3BlcmF0aW9uc1JlcXVlc3QiawoeTGlzdEFuYWx5c2lzT3BlcmF0aW9uc1Jlc3BvbnNlEkkKCm9wZXJhdGlvbnMYASADKAsyNS52cm9vbGkuaW1hZ2VfdG9vbHMudjEuYW5hbHlzaXMuQW5hbHlzaXNPcGVyYXRpb25JbmZvIkIKC0JvdW5kaW5nQm94EgkKAXgYASABKAUSCQoBeRgCIAEoBRINCgV3aWR0aBgDIAEoBRIOCgZoZWlnaHQYBCABKAUiZgoIT0NSQmxvY2sSDAoEdGV4dBgBIAEoCRISCgpjb25maWRlbmNlGAIgASgBEjgKA2JveBgDIAEoCzIrLnZyb29saS5pbWFnZV90b29scy52MS5hbmFseXNpcy5Cb3VuZGluZ0JveCJqCglPQ1JSZXN1bHQSEQoJZnVsbF90ZXh0GAEgASgJEjgKBmJsb2NrcxgCIAMoCzIoLnZyb29saS5pbWFnZV90b29scy52MS5hbmFseXNpcy5PQ1JCbG9jaxIQCghsYW5ndWFnZRgDIAEoCSIsCgxOU0ZXQ2F0ZWdvcnkSDQoFbGFiZWwYASABKAkSDQoFc2NvcmUYAiABKAEiuAEKCk5TRldSZXN1bHQSDAoEbnNmdxgBIAEoCBINCgVzY29yZRgCIAEoARINCgVsYWJlbBgDIAEoCRIRCgl0aHJlc2hvbGQYBCABKAESQAoKY2F0ZWdvcmllcxgFIAMoCzIsLnZyb29saS5pbWFnZV90b29scy52MS5hbmFseXNpcy5OU0ZXQ2F0ZWdvcnkSFAoMcmVjYWxsX3Njb3JlGAYgASgBEhMKC3JlYXNvbl9jb2RlGAcgASgJIi4KDURvbWluYW50Q29sb3ISCwoDaGV4GAEgASgJEhAKCGZyYWN0aW9uGAIgASgBIqECCgtQcm9iZVJlc3VsdBINCgV3aWR0aBgBIAEoBRIOCgZoZWlnaHQYAiABKAUSDgoGZm9ybWF0GAMgASgJEhMKC2NvbG9yX21vZGVsGAQgASgJEhEKCWhhc19hbHBoYRgFIAEoCBITCgtmcmFtZV9jb3VudBgGIAEoBRISCgptZWdhcGl4ZWxzGAcgASgBEhIKCnNpemVfYnl0ZXMYCCABKAMSEAoIaGFzX2V4aWYYCSABKAgSDwoHaGFzX2dwcxgKIAEoCBITCgtvcmllbnRhdGlvbhgLIAEoBRJGCg9kb21pbmFudF9jb2xvcnMYDCADKAsyLS52cm9vbGkuaW1hZ2VfdG9vbHMudjEuYW5hbHlzaXMuRG9taW5hbnRDb2xvciJKCg9EdXBsaWNhdGVSZXN1bHQSEQoJcGhhc2hfaGV4GAEgASgJEhEKCWFoYXNoX2hleBgCIAEoCRIRCgloYXNoX2JpdHMYAyABKAUitQEKDVF1YWxpdHlSZXN1bHQSFQoNb3ZlcmFsbF9zY29yZRgBIAEoARIRCglzaGFycG5lc3MYAiABKAESDgoGYmx1cnJ5GAMgASgIEhIKCmJyaWdodG5lc3MYBCABKAESEAoIY29udHJhc3QYBSABKAESEAoIZXhwb3N1cmUYBiABKAkSDQoFbm90ZXMYByADKAkSEAoId2lkdGhfcHgYCCABKAUSEQoJaGVpZ2h0X3B4GAkgASgFIiQKDEZhY2VMYW5kbWFyaxIJCgF4GAEgASgBEgkKAXkYAiABKAEiRgoPRmFjZUJvdW5kaW5nQm94EgkKAXgYASABKAESCQoBeRgCIAEoARINCgV3aWR0aBgDIAEoARIOCgZoZWlnaHQYBCABKAEinAEKDERldGVjdGVkRmFjZRI8CgNib3gYASABKAsyLy52cm9vbGkuaW1hZ2VfdG9vbHMudjEuYW5hbHlzaXMuRmFjZUJvdW5kaW5nQm94Eg0KBXNjb3JlGAIgASgBEj8KCWxhbmRtYXJrcxgDIAMoCzIsLnZyb29saS5pbWFnZV90b29scy52MS5hbmFseXNpcy5GYWNlTGFuZG1hcmsifQoTRmFjZURldGVjdGlvblJlc3VsdBITCgtpbWFnZV93aWR0aBgBIAEoBRIUCgxpbWFnZV9oZWlnaHQYAiABKAUSOwoFZmFjZXMYAyADKAsyLC52cm9vbGkuaW1hZ2VfdG9vbHMudjEuYW5hbHlzaXMuRGV0ZWN0ZWRGYWNlIrYDCg9BbmFseXplUmVzcG9uc2USDgoGam9iX2lkGAEgASgJEjgKA29jchgCIAEoCzIpLnZyb29saS5pbWFnZV90b29scy52MS5hbmFseXNpcy5PQ1JSZXN1bHRIABI6CgRuc2Z3GAMgASgLMioudnJvb2xpLmltYWdlX3Rvb2xzLnYxLmFuYWx5c2lzLk5TRldSZXN1bHRIABI8CgVwcm9iZRgEIAEoCzIrLnZyb29saS5pbWFnZV90b29scy52MS5hbmFseXNpcy5Qcm9iZVJlc3VsdEgAEkQKCWR1cGxpY2F0ZRgFIAEoCzIvLnZyb29saS5pbWFnZV90b29scy52MS5hbmFseXNpcy5EdXBsaWNhdGVSZXN1bHRIABJACgdxdWFsaXR5GAYgASgLMi0udnJvb2xpLmltYWdlX3Rvb2xzLnYxLmFuYWx5c2lzLlF1YWxpdHlSZXN1bHRIABJNCg5mYWNlX2RldGVjdGlvbhgHIAEoCzIzLnZyb29saS5pbWFnZV90b29scy52MS5hbmFseXNpcy5GYWNlRGV0ZWN0aW9uUmVzdWx0SABCCAoGcmVzdWx0MqsBCg9BbmFseXNpc1NlcnZpY2USlwEKFkxpc3RBbmFseXNpc09wZXJhdGlvbnMSPS52cm9vbGkuaW1hZ2VfdG9vbHMudjEuYW5hbHlzaXMuTGlzdEFuYWx5c2lzT3BlcmF0aW9uc1JlcXVlc3QaPi52cm9vbGkuaW1hZ2VfdG9vbHMudjEuYW5hbHlzaXMuTGlzdEFuYWx5c2lzT3BlcmF0aW9uc1Jlc3BvbnNlQlRaUmdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vaW1hZ2UtdG9vbHMvdjEvYW5hbHlzaXM7YW5hbHlzaXNfdjFiBnByb3RvMw");
 
 /**
  * AnalysisOperationInfo describes one analysis operation for discovery.
@@ -506,6 +506,121 @@ export const QualityResultSchema: GenMessage<QualityResult> = /*@__PURE__*/
   messageDesc(file_image_tools_v1_analysis_analysis, 11);
 
 /**
+ * FaceLandmark is an anonymous facial feature point in source-image pixels.
+ *
+ * @generated from message vrooli.image_tools.v1.analysis.FaceLandmark
+ */
+export type FaceLandmark = Message<"vrooli.image_tools.v1.analysis.FaceLandmark"> & {
+  /**
+   * @generated from field: double x = 1;
+   */
+  x: number;
+
+  /**
+   * @generated from field: double y = 2;
+   */
+  y: number;
+};
+
+/**
+ * Describes the message vrooli.image_tools.v1.analysis.FaceLandmark.
+ * Use `create(FaceLandmarkSchema)` to create a new message.
+ */
+export const FaceLandmarkSchema: GenMessage<FaceLandmark> = /*@__PURE__*/
+  messageDesc(file_image_tools_v1_analysis_analysis, 12);
+
+/**
+ * @generated from message vrooli.image_tools.v1.analysis.FaceBoundingBox
+ */
+export type FaceBoundingBox = Message<"vrooli.image_tools.v1.analysis.FaceBoundingBox"> & {
+  /**
+   * @generated from field: double x = 1;
+   */
+  x: number;
+
+  /**
+   * @generated from field: double y = 2;
+   */
+  y: number;
+
+  /**
+   * @generated from field: double width = 3;
+   */
+  width: number;
+
+  /**
+   * @generated from field: double height = 4;
+   */
+  height: number;
+};
+
+/**
+ * Describes the message vrooli.image_tools.v1.analysis.FaceBoundingBox.
+ * Use `create(FaceBoundingBoxSchema)` to create a new message.
+ */
+export const FaceBoundingBoxSchema: GenMessage<FaceBoundingBox> = /*@__PURE__*/
+  messageDesc(file_image_tools_v1_analysis_analysis, 13);
+
+/**
+ * DetectedFace contains location and detector confidence only. It carries no
+ * identity embedding or cross-image identifier.
+ *
+ * @generated from message vrooli.image_tools.v1.analysis.DetectedFace
+ */
+export type DetectedFace = Message<"vrooli.image_tools.v1.analysis.DetectedFace"> & {
+  /**
+   * @generated from field: vrooli.image_tools.v1.analysis.FaceBoundingBox box = 1;
+   */
+  box?: FaceBoundingBox | undefined;
+
+  /**
+   * @generated from field: double score = 2;
+   */
+  score: number;
+
+  /**
+   * @generated from field: repeated vrooli.image_tools.v1.analysis.FaceLandmark landmarks = 3;
+   */
+  landmarks: FaceLandmark[];
+};
+
+/**
+ * Describes the message vrooli.image_tools.v1.analysis.DetectedFace.
+ * Use `create(DetectedFaceSchema)` to create a new message.
+ */
+export const DetectedFaceSchema: GenMessage<DetectedFace> = /*@__PURE__*/
+  messageDesc(file_image_tools_v1_analysis_analysis, 14);
+
+/**
+ * FaceDetectionResult contains anonymous YuNet detections for one image.
+ *
+ * @generated from message vrooli.image_tools.v1.analysis.FaceDetectionResult
+ */
+export type FaceDetectionResult = Message<"vrooli.image_tools.v1.analysis.FaceDetectionResult"> & {
+  /**
+   * @generated from field: int32 image_width = 1;
+   */
+  imageWidth: number;
+
+  /**
+   * @generated from field: int32 image_height = 2;
+   */
+  imageHeight: number;
+
+  /**
+   * @generated from field: repeated vrooli.image_tools.v1.analysis.DetectedFace faces = 3;
+   */
+  faces: DetectedFace[];
+};
+
+/**
+ * Describes the message vrooli.image_tools.v1.analysis.FaceDetectionResult.
+ * Use `create(FaceDetectionResultSchema)` to create a new message.
+ */
+export const FaceDetectionResultSchema: GenMessage<FaceDetectionResult> = /*@__PURE__*/
+  messageDesc(file_image_tools_v1_analysis_analysis, 15);
+
+/**
  * AnalyzeResponse is the protojson body returned by the analyze edge: the
  * durable job id plus exactly one structured result matching the {operation}.
  *
@@ -550,6 +665,12 @@ export type AnalyzeResponse = Message<"vrooli.image_tools.v1.analysis.AnalyzeRes
      */
     value: QualityResult;
     case: "quality";
+  } | {
+    /**
+     * @generated from field: vrooli.image_tools.v1.analysis.FaceDetectionResult face_detection = 7;
+     */
+    value: FaceDetectionResult;
+    case: "faceDetection";
   } | { case: undefined; value?: undefined };
 };
 
@@ -558,7 +679,7 @@ export type AnalyzeResponse = Message<"vrooli.image_tools.v1.analysis.AnalyzeRes
  * Use `create(AnalyzeResponseSchema)` to create a new message.
  */
 export const AnalyzeResponseSchema: GenMessage<AnalyzeResponse> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_analysis_analysis, 12);
+  messageDesc(file_image_tools_v1_analysis_analysis, 16);
 
 /**
  * @generated from service vrooli.image_tools.v1.analysis.AnalysisService

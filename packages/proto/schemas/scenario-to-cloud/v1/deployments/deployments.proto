@@ -46,6 +46,13 @@ service DeploymentsService {
   rpc GetDeployment(GetDeploymentRequest) returns (GetDeploymentResponse);
   // ListDeployments returns summaries, newest first.
   rpc ListDeployments(ListDeploymentsRequest) returns (ListDeploymentsResponse);
+  // PreviewDeploymentUpdate compiles an exact proposed manifest and candidate
+  // bundle against one existing target. It is read-only and creates no owner
+  // operation; the caller binds review/authorization to the returned digest.
+  rpc PreviewDeploymentUpdate(PreviewDeploymentUpdateRequest) returns (DeploymentUpdatePreview);
+  // ApplyDeploymentUpdate atomically stores the reviewed candidate and admits
+  // one durable operation after recomputing the exact candidate plan.
+  rpc ApplyDeploymentUpdate(ApplyDeploymentUpdateRequest) returns (DeploymentUpdateAdmission);
   // StartDeploymentRecovery admits a reviewed rollback/repair through the
   // same owner operation table used by the REST recovery route. The
   // idempotency key is unique per deployment and bound to every release,
@@ -64,6 +71,80 @@ service DeploymentsService {
   // FindDeploymentRecoveryOperation reconciles a lost Start response by the
   // original stable idempotency key, scoped to one deployment.
   rpc FindDeploymentRecoveryOperation(FindDeploymentRecoveryOperationRequest) returns (DeploymentRecoveryOperation);
+}
+
+message PreviewDeploymentUpdateRequest {
+  // @format uuid
+  string deployment_id = 1 [(buf.validate.field).string.min_len = 1];
+  // Exact current target key (host:<host>, machine:<id>, or compute-manager:<id>).
+  string target_id = 2 [(buf.validate.field).string.min_len = 1];
+  string candidate_id = 3 [(buf.validate.field).string.min_len = 1];
+  // Proposed manifest; the owner validates and normalizes it without storing it.
+  string manifest_json = 4 [(buf.validate.field).string.min_len = 1];
+  string candidate_bundle_sha256 = 5 [(buf.validate.field).string.min_len = 1];
+  int64 candidate_bundle_size_bytes = 6 [(buf.validate.field).int64.gt = 0];
+  // Optional local bundle path; when present the owner verifies bytes against
+  // candidate_bundle_sha256 and candidate_bundle_size_bytes before compilation.
+  string candidate_bundle_path = 7;
+  // Caller declaration only; this is not independently verified compatibility evidence.
+  string data_compatibility = 8 [(buf.validate.field).string.min_len = 1];
+  // Immutable release reference. When set, the owner resolves and verifies its bundle internally.
+  string candidate_release_digest = 9;
+  string candidate_source_revision = 10;
+}
+
+message DeploymentUpdatePreview {
+  string schema_version = 1;
+  string deployment_id = 2;
+  string target_id = 3;
+  string target_fingerprint = 4;
+  uint64 deployment_fence = 5;
+  string current_bundle_sha256 = 6;
+  string current_release_digest = 7;
+  string candidate_id = 8;
+  string candidate_manifest_digest = 9;
+  string candidate_bundle_sha256 = 10;
+  int64 candidate_bundle_size_bytes = 11;
+  string plan_digest = 12;
+  string preview_json = 13;
+  string change_summary = 14;
+  repeated string data_effects = 15;
+  string downtime_summary = 16;
+  string recovery_summary = 17;
+  string data_compatibility = 18;
+  string data_compatibility_evidence = 19;
+  string current_deployment_observed_at = 20;
+  string candidate_release_digest = 21;
+  string candidate_source_revision = 22;
+  bool candidate_source_dirty = 23;
+  string candidate_release_trust_mode = 24;
+  string candidate_release_signer_key_id = 25;
+}
+
+message ApplyDeploymentUpdateRequest {
+  PreviewDeploymentUpdateRequest candidate = 1;
+  string reviewed_plan_digest = 2 [(buf.validate.field).string.min_len = 1];
+  string request_key = 3 [(buf.validate.field).string.min_len = 1];
+  bool run_preflight = 4;
+  string expected_target_fingerprint = 5 [(buf.validate.field).string.min_len = 1];
+  uint64 expected_deployment_fence = 6;
+  string expected_current_bundle_sha256 = 7 [(buf.validate.field).string.min_len = 1];
+  string expected_current_release_digest = 8 [(buf.validate.field).string.min_len = 1];
+}
+
+message DeploymentUpdateAdmission {
+  string schema_version = 1;
+  string deployment_id = 2;
+  string operation_id = 3;
+  string candidate_id = 4;
+  string target_id = 5;
+  string target_fingerprint = 6;
+  uint64 deployment_fence = 7;
+  string plan_digest = 8;
+  string request_key = 9;
+  string state = 10;
+  bool replayed = 11;
+  string candidate_release_digest = 12;
 }
 
 message PreviewDeploymentRecoveryRequest {
@@ -148,6 +229,8 @@ message DeploymentRecoveryOperation {
   // Typed JSON payload of the terminal owner receipt, empty while pending.
   string receipt_json = 12;
   string error = 13;
+  // Release identity recovered by the owner, copied from the immutable binding.
+  string release_digest = 14;
 }
 
 message CreateDeploymentRequest {

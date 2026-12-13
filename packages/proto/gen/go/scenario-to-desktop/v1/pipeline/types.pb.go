@@ -524,8 +524,11 @@ type DeployConfig struct {
 	ReadinessReviewKey    string `protobuf:"bytes,14,opt,name=readiness_review_key,json=readinessReviewKey,proto3" json:"readiness_review_key,omitempty"`
 	// Detached Linux signature identity from the approved artifact manifest.
 	AppimageSignatures map[string]*AppImageSignatureIdentity `protobuf:"bytes,15,rep,name=appimage_signatures,json=appimageSignatures,proto3" json:"appimage_signatures,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Exact preapproval qualification identity supplied by the release owner.
+	// Its target list scopes this binding to the finalized platform artifacts.
+	CandidateQualification *CandidateQualificationBinding `protobuf:"bytes,16,opt,name=candidate_qualification,json=candidateQualification,proto3" json:"candidate_qualification,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *DeployConfig) Reset() {
@@ -663,6 +666,779 @@ func (x *DeployConfig) GetAppimageSignatures() map[string]*AppImageSignatureIden
 	return nil
 }
 
+func (x *DeployConfig) GetCandidateQualification() *CandidateQualificationBinding {
+	if x != nil {
+		return x.CandidateQualification
+	}
+	return nil
+}
+
+type CandidateQualificationBinding struct {
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	Scenario               string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	ProfileId              string                 `protobuf:"bytes,2,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
+	CandidateCommit        string                 `protobuf:"bytes,3,opt,name=candidate_commit,json=candidateCommit,proto3" json:"candidate_commit,omitempty"`
+	ArtifactManifestDigest string                 `protobuf:"bytes,4,opt,name=artifact_manifest_digest,json=artifactManifestDigest,proto3" json:"artifact_manifest_digest,omitempty"`
+	Targets                []string               `protobuf:"bytes,5,rep,name=targets,proto3" json:"targets,omitempty"`
+	Channel                string                 `protobuf:"bytes,6,opt,name=channel,proto3" json:"channel,omitempty"`
+	PolicyVersion          int32                  `protobuf:"varint,7,opt,name=policy_version,json=policyVersion,proto3" json:"policy_version,omitempty"`
+	CandidateId            string                 `protobuf:"bytes,8,opt,name=candidate_id,json=candidateId,proto3" json:"candidate_id,omitempty"`
+	DestinationRevisionId  string                 `protobuf:"bytes,9,opt,name=destination_revision_id,json=destinationRevisionId,proto3" json:"destination_revision_id,omitempty"`
+	AuthorizationEpoch     uint64                 `protobuf:"varint,10,opt,name=authorization_epoch,json=authorizationEpoch,proto3" json:"authorization_epoch,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *CandidateQualificationBinding) Reset() {
+	*x = CandidateQualificationBinding{}
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CandidateQualificationBinding) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CandidateQualificationBinding) ProtoMessage() {}
+
+func (x *CandidateQualificationBinding) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CandidateQualificationBinding.ProtoReflect.Descriptor instead.
+func (*CandidateQualificationBinding) Descriptor() ([]byte, []int) {
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *CandidateQualificationBinding) GetScenario() string {
+	if x != nil {
+		return x.Scenario
+	}
+	return ""
+}
+
+func (x *CandidateQualificationBinding) GetProfileId() string {
+	if x != nil {
+		return x.ProfileId
+	}
+	return ""
+}
+
+func (x *CandidateQualificationBinding) GetCandidateCommit() string {
+	if x != nil {
+		return x.CandidateCommit
+	}
+	return ""
+}
+
+func (x *CandidateQualificationBinding) GetArtifactManifestDigest() string {
+	if x != nil {
+		return x.ArtifactManifestDigest
+	}
+	return ""
+}
+
+func (x *CandidateQualificationBinding) GetTargets() []string {
+	if x != nil {
+		return x.Targets
+	}
+	return nil
+}
+
+func (x *CandidateQualificationBinding) GetChannel() string {
+	if x != nil {
+		return x.Channel
+	}
+	return ""
+}
+
+func (x *CandidateQualificationBinding) GetPolicyVersion() int32 {
+	if x != nil {
+		return x.PolicyVersion
+	}
+	return 0
+}
+
+func (x *CandidateQualificationBinding) GetCandidateId() string {
+	if x != nil {
+		return x.CandidateId
+	}
+	return ""
+}
+
+func (x *CandidateQualificationBinding) GetDestinationRevisionId() string {
+	if x != nil {
+		return x.DestinationRevisionId
+	}
+	return ""
+}
+
+func (x *CandidateQualificationBinding) GetAuthorizationEpoch() uint64 {
+	if x != nil {
+		return x.AuthorizationEpoch
+	}
+	return 0
+}
+
+// CandidateIntent is the DM-owned immutable pre-build identity. The final
+// artifact manifest is intentionally absent until S2D has built the bytes.
+type CandidateIntent struct {
+	state                  protoimpl.MessageState          `protogen:"open.v1"`
+	Scenario               string                          `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	ProfileId              string                          `protobuf:"bytes,2,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
+	CandidateCommit        string                          `protobuf:"bytes,3,opt,name=candidate_commit,json=candidateCommit,proto3" json:"candidate_commit,omitempty"`
+	Targets                []*CandidateTargetIdentity      `protobuf:"bytes,4,rep,name=targets,proto3" json:"targets,omitempty"`
+	Channel                string                          `protobuf:"bytes,5,opt,name=channel,proto3" json:"channel,omitempty"`
+	PolicyVersion          int32                           `protobuf:"varint,6,opt,name=policy_version,json=policyVersion,proto3" json:"policy_version,omitempty"`
+	DestinationRevisionId  string                          `protobuf:"bytes,7,opt,name=destination_revision_id,json=destinationRevisionId,proto3" json:"destination_revision_id,omitempty"`
+	AuthorizationEpoch     uint64                          `protobuf:"varint,8,opt,name=authorization_epoch,json=authorizationEpoch,proto3" json:"authorization_epoch,omitempty"`
+	SourceReleaseDigest    string                          `protobuf:"bytes,9,opt,name=source_release_digest,json=sourceReleaseDigest,proto3" json:"source_release_digest,omitempty"`
+	ProfileRevision        string                          `protobuf:"bytes,10,opt,name=profile_revision,json=profileRevision,proto3" json:"profile_revision,omitempty"`
+	PolicyDigest           string                          `protobuf:"bytes,11,opt,name=policy_digest,json=policyDigest,proto3" json:"policy_digest,omitempty"`
+	CapabilityDeclaration  *CandidateCapabilityDeclaration `protobuf:"bytes,12,opt,name=capability_declaration,json=capabilityDeclaration,proto3" json:"capability_declaration,omitempty"`
+	ExpectedLinuxSignerRef string                          `protobuf:"bytes,13,opt,name=expected_linux_signer_ref,json=expectedLinuxSignerRef,proto3" json:"expected_linux_signer_ref,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *CandidateIntent) Reset() {
+	*x = CandidateIntent{}
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CandidateIntent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CandidateIntent) ProtoMessage() {}
+
+func (x *CandidateIntent) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CandidateIntent.ProtoReflect.Descriptor instead.
+func (*CandidateIntent) Descriptor() ([]byte, []int) {
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *CandidateIntent) GetScenario() string {
+	if x != nil {
+		return x.Scenario
+	}
+	return ""
+}
+
+func (x *CandidateIntent) GetProfileId() string {
+	if x != nil {
+		return x.ProfileId
+	}
+	return ""
+}
+
+func (x *CandidateIntent) GetCandidateCommit() string {
+	if x != nil {
+		return x.CandidateCommit
+	}
+	return ""
+}
+
+func (x *CandidateIntent) GetTargets() []*CandidateTargetIdentity {
+	if x != nil {
+		return x.Targets
+	}
+	return nil
+}
+
+func (x *CandidateIntent) GetChannel() string {
+	if x != nil {
+		return x.Channel
+	}
+	return ""
+}
+
+func (x *CandidateIntent) GetPolicyVersion() int32 {
+	if x != nil {
+		return x.PolicyVersion
+	}
+	return 0
+}
+
+func (x *CandidateIntent) GetDestinationRevisionId() string {
+	if x != nil {
+		return x.DestinationRevisionId
+	}
+	return ""
+}
+
+func (x *CandidateIntent) GetAuthorizationEpoch() uint64 {
+	if x != nil {
+		return x.AuthorizationEpoch
+	}
+	return 0
+}
+
+func (x *CandidateIntent) GetSourceReleaseDigest() string {
+	if x != nil {
+		return x.SourceReleaseDigest
+	}
+	return ""
+}
+
+func (x *CandidateIntent) GetProfileRevision() string {
+	if x != nil {
+		return x.ProfileRevision
+	}
+	return ""
+}
+
+func (x *CandidateIntent) GetPolicyDigest() string {
+	if x != nil {
+		return x.PolicyDigest
+	}
+	return ""
+}
+
+func (x *CandidateIntent) GetCapabilityDeclaration() *CandidateCapabilityDeclaration {
+	if x != nil {
+		return x.CapabilityDeclaration
+	}
+	return nil
+}
+
+func (x *CandidateIntent) GetExpectedLinuxSignerRef() string {
+	if x != nil {
+		return x.ExpectedLinuxSignerRef
+	}
+	return ""
+}
+
+type CandidateBuildIdentity struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	DependencyLockDigest string                 `protobuf:"bytes,1,opt,name=dependency_lock_digest,json=dependencyLockDigest,proto3" json:"dependency_lock_digest,omitempty"`
+	BuildInputs          map[string]string      `protobuf:"bytes,2,rep,name=build_inputs,json=buildInputs,proto3" json:"build_inputs,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *CandidateBuildIdentity) Reset() {
+	*x = CandidateBuildIdentity{}
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CandidateBuildIdentity) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CandidateBuildIdentity) ProtoMessage() {}
+
+func (x *CandidateBuildIdentity) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CandidateBuildIdentity.ProtoReflect.Descriptor instead.
+func (*CandidateBuildIdentity) Descriptor() ([]byte, []int) {
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *CandidateBuildIdentity) GetDependencyLockDigest() string {
+	if x != nil {
+		return x.DependencyLockDigest
+	}
+	return ""
+}
+
+func (x *CandidateBuildIdentity) GetBuildInputs() map[string]string {
+	if x != nil {
+		return x.BuildInputs
+	}
+	return nil
+}
+
+type CandidateTargetIdentity struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Platform      string                 `protobuf:"bytes,2,opt,name=platform,proto3" json:"platform,omitempty"`
+	Os            string                 `protobuf:"bytes,3,opt,name=os,proto3" json:"os,omitempty"`
+	Architecture  string                 `protobuf:"bytes,4,opt,name=architecture,proto3" json:"architecture,omitempty"`
+	Format        string                 `protobuf:"bytes,5,opt,name=format,proto3" json:"format,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CandidateTargetIdentity) Reset() {
+	*x = CandidateTargetIdentity{}
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CandidateTargetIdentity) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CandidateTargetIdentity) ProtoMessage() {}
+
+func (x *CandidateTargetIdentity) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CandidateTargetIdentity.ProtoReflect.Descriptor instead.
+func (*CandidateTargetIdentity) Descriptor() ([]byte, []int) {
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *CandidateTargetIdentity) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CandidateTargetIdentity) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *CandidateTargetIdentity) GetOs() string {
+	if x != nil {
+		return x.Os
+	}
+	return ""
+}
+
+func (x *CandidateTargetIdentity) GetArchitecture() string {
+	if x != nil {
+		return x.Architecture
+	}
+	return ""
+}
+
+func (x *CandidateTargetIdentity) GetFormat() string {
+	if x != nil {
+		return x.Format
+	}
+	return ""
+}
+
+type CandidateCapabilityDeclaration struct {
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	SupportOwner          string                 `protobuf:"bytes,1,opt,name=support_owner,json=supportOwner,proto3" json:"support_owner,omitempty"`
+	IncidentOwner         string                 `protobuf:"bytes,2,opt,name=incident_owner,json=incidentOwner,proto3" json:"incident_owner,omitempty"`
+	CustomerContact       string                 `protobuf:"bytes,3,opt,name=customer_contact,json=customerContact,proto3" json:"customer_contact,omitempty"`
+	ReleaseAuthority      string                 `protobuf:"bytes,4,opt,name=release_authority,json=releaseAuthority,proto3" json:"release_authority,omitempty"`
+	RollbackAuthority     string                 `protobuf:"bytes,5,opt,name=rollback_authority,json=rollbackAuthority,proto3" json:"rollback_authority,omitempty"`
+	DegradedModeAuthority string                 `protobuf:"bytes,6,opt,name=degraded_mode_authority,json=degradedModeAuthority,proto3" json:"degraded_mode_authority,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *CandidateCapabilityDeclaration) Reset() {
+	*x = CandidateCapabilityDeclaration{}
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CandidateCapabilityDeclaration) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CandidateCapabilityDeclaration) ProtoMessage() {}
+
+func (x *CandidateCapabilityDeclaration) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CandidateCapabilityDeclaration.ProtoReflect.Descriptor instead.
+func (*CandidateCapabilityDeclaration) Descriptor() ([]byte, []int) {
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *CandidateCapabilityDeclaration) GetSupportOwner() string {
+	if x != nil {
+		return x.SupportOwner
+	}
+	return ""
+}
+
+func (x *CandidateCapabilityDeclaration) GetIncidentOwner() string {
+	if x != nil {
+		return x.IncidentOwner
+	}
+	return ""
+}
+
+func (x *CandidateCapabilityDeclaration) GetCustomerContact() string {
+	if x != nil {
+		return x.CustomerContact
+	}
+	return ""
+}
+
+func (x *CandidateCapabilityDeclaration) GetReleaseAuthority() string {
+	if x != nil {
+		return x.ReleaseAuthority
+	}
+	return ""
+}
+
+func (x *CandidateCapabilityDeclaration) GetRollbackAuthority() string {
+	if x != nil {
+		return x.RollbackAuthority
+	}
+	return ""
+}
+
+func (x *CandidateCapabilityDeclaration) GetDegradedModeAuthority() string {
+	if x != nil {
+		return x.DegradedModeAuthority
+	}
+	return ""
+}
+
+type MaterializeCandidateArtifactRequest struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	CandidateIntentId string                 `protobuf:"bytes,1,opt,name=candidate_intent_id,json=candidateIntentId,proto3" json:"candidate_intent_id,omitempty"`
+	Intent            *CandidateIntent       `protobuf:"bytes,2,opt,name=intent,proto3" json:"intent,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *MaterializeCandidateArtifactRequest) Reset() {
+	*x = MaterializeCandidateArtifactRequest{}
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MaterializeCandidateArtifactRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MaterializeCandidateArtifactRequest) ProtoMessage() {}
+
+func (x *MaterializeCandidateArtifactRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MaterializeCandidateArtifactRequest.ProtoReflect.Descriptor instead.
+func (*MaterializeCandidateArtifactRequest) Descriptor() ([]byte, []int) {
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *MaterializeCandidateArtifactRequest) GetCandidateIntentId() string {
+	if x != nil {
+		return x.CandidateIntentId
+	}
+	return ""
+}
+
+func (x *MaterializeCandidateArtifactRequest) GetIntent() *CandidateIntent {
+	if x != nil {
+		return x.Intent
+	}
+	return nil
+}
+
+type CandidateArtifactRef struct {
+	state           protoimpl.MessageState   `protogen:"open.v1"`
+	TargetIdentity  *CandidateTargetIdentity `protobuf:"bytes,1,opt,name=target_identity,json=targetIdentity,proto3" json:"target_identity,omitempty"`
+	ObjectId        string                   `protobuf:"bytes,2,opt,name=object_id,json=objectId,proto3" json:"object_id,omitempty"`
+	Sha256          string                   `protobuf:"bytes,3,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	Size            int64                    `protobuf:"varint,4,opt,name=size,proto3" json:"size,omitempty"`
+	CreatedAt       *timestamppb.Timestamp   `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	SignatureDigest string                   `protobuf:"bytes,6,opt,name=signature_digest,json=signatureDigest,proto3" json:"signature_digest,omitempty"`
+	SignerRef       string                   `protobuf:"bytes,7,opt,name=signer_ref,json=signerRef,proto3" json:"signer_ref,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *CandidateArtifactRef) Reset() {
+	*x = CandidateArtifactRef{}
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CandidateArtifactRef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CandidateArtifactRef) ProtoMessage() {}
+
+func (x *CandidateArtifactRef) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CandidateArtifactRef.ProtoReflect.Descriptor instead.
+func (*CandidateArtifactRef) Descriptor() ([]byte, []int) {
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *CandidateArtifactRef) GetTargetIdentity() *CandidateTargetIdentity {
+	if x != nil {
+		return x.TargetIdentity
+	}
+	return nil
+}
+
+func (x *CandidateArtifactRef) GetObjectId() string {
+	if x != nil {
+		return x.ObjectId
+	}
+	return ""
+}
+
+func (x *CandidateArtifactRef) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+func (x *CandidateArtifactRef) GetSize() int64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *CandidateArtifactRef) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *CandidateArtifactRef) GetSignatureDigest() string {
+	if x != nil {
+		return x.SignatureDigest
+	}
+	return ""
+}
+
+func (x *CandidateArtifactRef) GetSignerRef() string {
+	if x != nil {
+		return x.SignerRef
+	}
+	return ""
+}
+
+type CandidateSourceProvenance struct {
+	state                       protoimpl.MessageState `protogen:"open.v1"`
+	ReleaseDigest               string                 `protobuf:"bytes,1,opt,name=release_digest,json=releaseDigest,proto3" json:"release_digest,omitempty"`
+	SourceCommit                string                 `protobuf:"bytes,2,opt,name=source_commit,json=sourceCommit,proto3" json:"source_commit,omitempty"`
+	SourceSnapshot              string                 `protobuf:"bytes,3,opt,name=source_snapshot,json=sourceSnapshot,proto3" json:"source_snapshot,omitempty"`
+	SourceContentManifestSha256 string                 `protobuf:"bytes,4,opt,name=source_content_manifest_sha256,json=sourceContentManifestSha256,proto3" json:"source_content_manifest_sha256,omitempty"`
+	BundleSha256                string                 `protobuf:"bytes,5,opt,name=bundle_sha256,json=bundleSha256,proto3" json:"bundle_sha256,omitempty"`
+	unknownFields               protoimpl.UnknownFields
+	sizeCache                   protoimpl.SizeCache
+}
+
+func (x *CandidateSourceProvenance) Reset() {
+	*x = CandidateSourceProvenance{}
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CandidateSourceProvenance) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CandidateSourceProvenance) ProtoMessage() {}
+
+func (x *CandidateSourceProvenance) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CandidateSourceProvenance.ProtoReflect.Descriptor instead.
+func (*CandidateSourceProvenance) Descriptor() ([]byte, []int) {
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *CandidateSourceProvenance) GetReleaseDigest() string {
+	if x != nil {
+		return x.ReleaseDigest
+	}
+	return ""
+}
+
+func (x *CandidateSourceProvenance) GetSourceCommit() string {
+	if x != nil {
+		return x.SourceCommit
+	}
+	return ""
+}
+
+func (x *CandidateSourceProvenance) GetSourceSnapshot() string {
+	if x != nil {
+		return x.SourceSnapshot
+	}
+	return ""
+}
+
+func (x *CandidateSourceProvenance) GetSourceContentManifestSha256() string {
+	if x != nil {
+		return x.SourceContentManifestSha256
+	}
+	return ""
+}
+
+func (x *CandidateSourceProvenance) GetBundleSha256() string {
+	if x != nil {
+		return x.BundleSha256
+	}
+	return ""
+}
+
+type MaterializeCandidateArtifactResponse struct {
+	state               protoimpl.MessageState     `protogen:"open.v1"`
+	CandidateIntentId   string                     `protobuf:"bytes,1,opt,name=candidate_intent_id,json=candidateIntentId,proto3" json:"candidate_intent_id,omitempty"`
+	Intent              *CandidateIntent           `protobuf:"bytes,2,opt,name=intent,proto3" json:"intent,omitempty"`
+	Source              *CandidateSourceProvenance `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
+	Artifacts           []*CandidateArtifactRef    `protobuf:"bytes,4,rep,name=artifacts,proto3" json:"artifacts,omitempty"`
+	SourceBuildIdentity *CandidateBuildIdentity    `protobuf:"bytes,5,opt,name=source_build_identity,json=sourceBuildIdentity,proto3" json:"source_build_identity,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *MaterializeCandidateArtifactResponse) Reset() {
+	*x = MaterializeCandidateArtifactResponse{}
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MaterializeCandidateArtifactResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MaterializeCandidateArtifactResponse) ProtoMessage() {}
+
+func (x *MaterializeCandidateArtifactResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MaterializeCandidateArtifactResponse.ProtoReflect.Descriptor instead.
+func (*MaterializeCandidateArtifactResponse) Descriptor() ([]byte, []int) {
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *MaterializeCandidateArtifactResponse) GetCandidateIntentId() string {
+	if x != nil {
+		return x.CandidateIntentId
+	}
+	return ""
+}
+
+func (x *MaterializeCandidateArtifactResponse) GetIntent() *CandidateIntent {
+	if x != nil {
+		return x.Intent
+	}
+	return nil
+}
+
+func (x *MaterializeCandidateArtifactResponse) GetSource() *CandidateSourceProvenance {
+	if x != nil {
+		return x.Source
+	}
+	return nil
+}
+
+func (x *MaterializeCandidateArtifactResponse) GetArtifacts() []*CandidateArtifactRef {
+	if x != nil {
+		return x.Artifacts
+	}
+	return nil
+}
+
+func (x *MaterializeCandidateArtifactResponse) GetSourceBuildIdentity() *CandidateBuildIdentity {
+	if x != nil {
+		return x.SourceBuildIdentity
+	}
+	return nil
+}
+
 type AppImageSignatureIdentity struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Digest        string                 `protobuf:"bytes,1,opt,name=digest,proto3" json:"digest,omitempty"`
@@ -673,7 +1449,7 @@ type AppImageSignatureIdentity struct {
 
 func (x *AppImageSignatureIdentity) Reset() {
 	*x = AppImageSignatureIdentity{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[3]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -685,7 +1461,7 @@ func (x *AppImageSignatureIdentity) String() string {
 func (*AppImageSignatureIdentity) ProtoMessage() {}
 
 func (x *AppImageSignatureIdentity) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[3]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -698,7 +1474,7 @@ func (x *AppImageSignatureIdentity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppImageSignatureIdentity.ProtoReflect.Descriptor instead.
 func (*AppImageSignatureIdentity) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{3}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *AppImageSignatureIdentity) GetDigest() string {
@@ -738,7 +1514,7 @@ type StageResult struct {
 
 func (x *StageResult) Reset() {
 	*x = StageResult{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[4]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -750,7 +1526,7 @@ func (x *StageResult) String() string {
 func (*StageResult) ProtoMessage() {}
 
 func (x *StageResult) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[4]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -763,7 +1539,7 @@ func (x *StageResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StageResult.ProtoReflect.Descriptor instead.
 func (*StageResult) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{4}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *StageResult) GetStage() shared.StageName {
@@ -836,7 +1612,7 @@ type StageDetails struct {
 
 func (x *StageDetails) Reset() {
 	*x = StageDetails{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[5]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -848,7 +1624,7 @@ func (x *StageDetails) String() string {
 func (*StageDetails) ProtoMessage() {}
 
 func (x *StageDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[5]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -861,7 +1637,7 @@ func (x *StageDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StageDetails.ProtoReflect.Descriptor instead.
 func (*StageDetails) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{5}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *StageDetails) GetKind() isStageDetails_Kind {
@@ -993,7 +1769,7 @@ type ResourceDeploymentPlan struct {
 
 func (x *ResourceDeploymentPlan) Reset() {
 	*x = ResourceDeploymentPlan{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[6]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1005,7 +1781,7 @@ func (x *ResourceDeploymentPlan) String() string {
 func (*ResourceDeploymentPlan) ProtoMessage() {}
 
 func (x *ResourceDeploymentPlan) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[6]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1018,7 +1794,7 @@ func (x *ResourceDeploymentPlan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceDeploymentPlan.ProtoReflect.Descriptor instead.
 func (*ResourceDeploymentPlan) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{6}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ResourceDeploymentPlan) GetSchemaVersion() string {
@@ -1075,7 +1851,7 @@ type HostRequirementPlanItem struct {
 
 func (x *HostRequirementPlanItem) Reset() {
 	*x = HostRequirementPlanItem{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[7]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1087,7 +1863,7 @@ func (x *HostRequirementPlanItem) String() string {
 func (*HostRequirementPlanItem) ProtoMessage() {}
 
 func (x *HostRequirementPlanItem) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[7]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1100,7 +1876,7 @@ func (x *HostRequirementPlanItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HostRequirementPlanItem.ProtoReflect.Descriptor instead.
 func (*HostRequirementPlanItem) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{7}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *HostRequirementPlanItem) GetName() string {
@@ -1205,7 +1981,7 @@ type ResourceDeploymentPlanItem struct {
 
 func (x *ResourceDeploymentPlanItem) Reset() {
 	*x = ResourceDeploymentPlanItem{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[8]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1217,7 +1993,7 @@ func (x *ResourceDeploymentPlanItem) String() string {
 func (*ResourceDeploymentPlanItem) ProtoMessage() {}
 
 func (x *ResourceDeploymentPlanItem) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[8]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1230,7 +2006,7 @@ func (x *ResourceDeploymentPlanItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceDeploymentPlanItem.ProtoReflect.Descriptor instead.
 func (*ResourceDeploymentPlanItem) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{8}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ResourceDeploymentPlanItem) GetRequestedResource() string {
@@ -1362,7 +2138,7 @@ type ResourceDeploymentFallback struct {
 
 func (x *ResourceDeploymentFallback) Reset() {
 	*x = ResourceDeploymentFallback{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[9]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1374,7 +2150,7 @@ func (x *ResourceDeploymentFallback) String() string {
 func (*ResourceDeploymentFallback) ProtoMessage() {}
 
 func (x *ResourceDeploymentFallback) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[9]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1387,7 +2163,7 @@ func (x *ResourceDeploymentFallback) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceDeploymentFallback.ProtoReflect.Descriptor instead.
 func (*ResourceDeploymentFallback) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{9}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ResourceDeploymentFallback) GetResource() string {
@@ -1414,7 +2190,7 @@ type ResourceDeploymentArtifact struct {
 
 func (x *ResourceDeploymentArtifact) Reset() {
 	*x = ResourceDeploymentArtifact{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[10]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1426,7 +2202,7 @@ func (x *ResourceDeploymentArtifact) String() string {
 func (*ResourceDeploymentArtifact) ProtoMessage() {}
 
 func (x *ResourceDeploymentArtifact) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[10]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1439,7 +2215,7 @@ func (x *ResourceDeploymentArtifact) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceDeploymentArtifact.ProtoReflect.Descriptor instead.
 func (*ResourceDeploymentArtifact) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{10}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ResourceDeploymentArtifact) GetName() string {
@@ -1476,7 +2252,7 @@ type ResourceDeploymentService struct {
 
 func (x *ResourceDeploymentService) Reset() {
 	*x = ResourceDeploymentService{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[11]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1488,7 +2264,7 @@ func (x *ResourceDeploymentService) String() string {
 func (*ResourceDeploymentService) ProtoMessage() {}
 
 func (x *ResourceDeploymentService) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[11]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1501,7 +2277,7 @@ func (x *ResourceDeploymentService) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceDeploymentService.ProtoReflect.Descriptor instead.
 func (*ResourceDeploymentService) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{11}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ResourceDeploymentService) GetProviderPolicy() *ResourceProviderPolicy {
@@ -1602,7 +2378,7 @@ type ResourceProviderPolicy struct {
 
 func (x *ResourceProviderPolicy) Reset() {
 	*x = ResourceProviderPolicy{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[12]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1614,7 +2390,7 @@ func (x *ResourceProviderPolicy) String() string {
 func (*ResourceProviderPolicy) ProtoMessage() {}
 
 func (x *ResourceProviderPolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[12]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1627,7 +2403,7 @@ func (x *ResourceProviderPolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceProviderPolicy.ProtoReflect.Descriptor instead.
 func (*ResourceProviderPolicy) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{12}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ResourceProviderPolicy) GetDefaultMode() string {
@@ -1682,7 +2458,7 @@ type ResourceDeploymentServiceConfig struct {
 
 func (x *ResourceDeploymentServiceConfig) Reset() {
 	*x = ResourceDeploymentServiceConfig{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[13]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1694,7 +2470,7 @@ func (x *ResourceDeploymentServiceConfig) String() string {
 func (*ResourceDeploymentServiceConfig) ProtoMessage() {}
 
 func (x *ResourceDeploymentServiceConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[13]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1707,7 +2483,7 @@ func (x *ResourceDeploymentServiceConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceDeploymentServiceConfig.ProtoReflect.Descriptor instead.
 func (*ResourceDeploymentServiceConfig) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{13}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ResourceDeploymentServiceConfig) GetPath() string {
@@ -1734,7 +2510,7 @@ type ResourceDeploymentServicePort struct {
 
 func (x *ResourceDeploymentServicePort) Reset() {
 	*x = ResourceDeploymentServicePort{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[14]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1746,7 +2522,7 @@ func (x *ResourceDeploymentServicePort) String() string {
 func (*ResourceDeploymentServicePort) ProtoMessage() {}
 
 func (x *ResourceDeploymentServicePort) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[14]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1759,7 +2535,7 @@ func (x *ResourceDeploymentServicePort) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceDeploymentServicePort.ProtoReflect.Descriptor instead.
 func (*ResourceDeploymentServicePort) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{14}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ResourceDeploymentServicePort) GetName() string {
@@ -1788,7 +2564,7 @@ type ResourceDeploymentHealthCheck struct {
 
 func (x *ResourceDeploymentHealthCheck) Reset() {
 	*x = ResourceDeploymentHealthCheck{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[15]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1800,7 +2576,7 @@ func (x *ResourceDeploymentHealthCheck) String() string {
 func (*ResourceDeploymentHealthCheck) ProtoMessage() {}
 
 func (x *ResourceDeploymentHealthCheck) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[15]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1813,7 +2589,7 @@ func (x *ResourceDeploymentHealthCheck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceDeploymentHealthCheck.ProtoReflect.Descriptor instead.
 func (*ResourceDeploymentHealthCheck) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{15}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ResourceDeploymentHealthCheck) GetType() string {
@@ -1859,7 +2635,7 @@ type BundleStageDetails struct {
 
 func (x *BundleStageDetails) Reset() {
 	*x = BundleStageDetails{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[16]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1871,7 +2647,7 @@ func (x *BundleStageDetails) String() string {
 func (*BundleStageDetails) ProtoMessage() {}
 
 func (x *BundleStageDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[16]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1884,7 +2660,7 @@ func (x *BundleStageDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BundleStageDetails.ProtoReflect.Descriptor instead.
 func (*BundleStageDetails) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{16}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *BundleStageDetails) GetBundleDir() string {
@@ -1949,7 +2725,7 @@ type BundleSizeWarning struct {
 
 func (x *BundleSizeWarning) Reset() {
 	*x = BundleSizeWarning{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[17]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1961,7 +2737,7 @@ func (x *BundleSizeWarning) String() string {
 func (*BundleSizeWarning) ProtoMessage() {}
 
 func (x *BundleSizeWarning) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[17]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1974,7 +2750,7 @@ func (x *BundleSizeWarning) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BundleSizeWarning.ProtoReflect.Descriptor instead.
 func (*BundleSizeWarning) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{17}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *BundleSizeWarning) GetLevel() string {
@@ -2023,7 +2799,7 @@ type BundleLargeFile struct {
 
 func (x *BundleLargeFile) Reset() {
 	*x = BundleLargeFile{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[18]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2035,7 +2811,7 @@ func (x *BundleLargeFile) String() string {
 func (*BundleLargeFile) ProtoMessage() {}
 
 func (x *BundleLargeFile) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[18]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2048,7 +2824,7 @@ func (x *BundleLargeFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BundleLargeFile.ProtoReflect.Descriptor instead.
 func (*BundleLargeFile) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{18}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *BundleLargeFile) GetPath() string {
@@ -2082,7 +2858,7 @@ type DeployStageDetails struct {
 
 func (x *DeployStageDetails) Reset() {
 	*x = DeployStageDetails{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[19]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2094,7 +2870,7 @@ func (x *DeployStageDetails) String() string {
 func (*DeployStageDetails) ProtoMessage() {}
 
 func (x *DeployStageDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[19]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2107,7 +2883,7 @@ func (x *DeployStageDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeployStageDetails.ProtoReflect.Descriptor instead.
 func (*DeployStageDetails) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{19}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *DeployStageDetails) GetArtifacts() []*DeployArtifactResult {
@@ -2131,13 +2907,14 @@ type DeployArtifactResult struct {
 	Sha512            string                 `protobuf:"bytes,3,opt,name=sha512,proto3" json:"sha512,omitempty"`
 	DestinationObject string                 `protobuf:"bytes,4,opt,name=destination_object,json=destinationObject,proto3" json:"destination_object,omitempty"`
 	TargetId          string                 `protobuf:"bytes,5,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	CustodyObjectId   string                 `protobuf:"bytes,6,opt,name=custody_object_id,json=custodyObjectId,proto3" json:"custody_object_id,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
 
 func (x *DeployArtifactResult) Reset() {
 	*x = DeployArtifactResult{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[20]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2149,7 +2926,7 @@ func (x *DeployArtifactResult) String() string {
 func (*DeployArtifactResult) ProtoMessage() {}
 
 func (x *DeployArtifactResult) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[20]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2162,7 +2939,7 @@ func (x *DeployArtifactResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeployArtifactResult.ProtoReflect.Descriptor instead.
 func (*DeployArtifactResult) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{20}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *DeployArtifactResult) GetArtifactId() int64 {
@@ -2196,6 +2973,13 @@ func (x *DeployArtifactResult) GetDestinationObject() string {
 func (x *DeployArtifactResult) GetTargetId() string {
 	if x != nil {
 		return x.TargetId
+	}
+	return ""
+}
+
+func (x *DeployArtifactResult) GetCustodyObjectId() string {
+	if x != nil {
+		return x.CustodyObjectId
 	}
 	return ""
 }
@@ -2251,7 +3035,7 @@ type PipelineStatus struct {
 
 func (x *PipelineStatus) Reset() {
 	*x = PipelineStatus{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[21]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2263,7 +3047,7 @@ func (x *PipelineStatus) String() string {
 func (*PipelineStatus) ProtoMessage() {}
 
 func (x *PipelineStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[21]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2276,7 +3060,7 @@ func (x *PipelineStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PipelineStatus.ProtoReflect.Descriptor instead.
 func (*PipelineStatus) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{21}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *PipelineStatus) GetPipelineId() string {
@@ -2420,7 +3204,7 @@ type PipelineRunRequest struct {
 
 func (x *PipelineRunRequest) Reset() {
 	*x = PipelineRunRequest{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[22]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2432,7 +3216,7 @@ func (x *PipelineRunRequest) String() string {
 func (*PipelineRunRequest) ProtoMessage() {}
 
 func (x *PipelineRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[22]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2445,7 +3229,7 @@ func (x *PipelineRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PipelineRunRequest.ProtoReflect.Descriptor instead.
 func (*PipelineRunRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{22}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *PipelineRunRequest) GetConfig() *PipelineConfig {
@@ -2518,7 +3302,7 @@ type PipelineRunResponse struct {
 
 func (x *PipelineRunResponse) Reset() {
 	*x = PipelineRunResponse{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[23]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2530,7 +3314,7 @@ func (x *PipelineRunResponse) String() string {
 func (*PipelineRunResponse) ProtoMessage() {}
 
 func (x *PipelineRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[23]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2543,7 +3327,7 @@ func (x *PipelineRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PipelineRunResponse.ProtoReflect.Descriptor instead.
 func (*PipelineRunResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{23}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *PipelineRunResponse) GetPipelineId() string {
@@ -2569,7 +3353,7 @@ type PipelineGetRequest struct {
 
 func (x *PipelineGetRequest) Reset() {
 	*x = PipelineGetRequest{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[24]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2581,7 +3365,7 @@ func (x *PipelineGetRequest) String() string {
 func (*PipelineGetRequest) ProtoMessage() {}
 
 func (x *PipelineGetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[24]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2594,7 +3378,7 @@ func (x *PipelineGetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PipelineGetRequest.ProtoReflect.Descriptor instead.
 func (*PipelineGetRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{24}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *PipelineGetRequest) GetPipelineId() string {
@@ -2614,7 +3398,7 @@ type PipelineWaitRequest struct {
 
 func (x *PipelineWaitRequest) Reset() {
 	*x = PipelineWaitRequest{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[25]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2626,7 +3410,7 @@ func (x *PipelineWaitRequest) String() string {
 func (*PipelineWaitRequest) ProtoMessage() {}
 
 func (x *PipelineWaitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[25]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2639,7 +3423,7 @@ func (x *PipelineWaitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PipelineWaitRequest.ProtoReflect.Descriptor instead.
 func (*PipelineWaitRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{25}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *PipelineWaitRequest) GetPipelineId() string {
@@ -2666,7 +3450,7 @@ type PipelineResumeRequest struct {
 
 func (x *PipelineResumeRequest) Reset() {
 	*x = PipelineResumeRequest{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[26]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2678,7 +3462,7 @@ func (x *PipelineResumeRequest) String() string {
 func (*PipelineResumeRequest) ProtoMessage() {}
 
 func (x *PipelineResumeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[26]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2691,7 +3475,7 @@ func (x *PipelineResumeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PipelineResumeRequest.ProtoReflect.Descriptor instead.
 func (*PipelineResumeRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{26}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *PipelineResumeRequest) GetPipelineId() string {
@@ -2717,7 +3501,7 @@ type PipelineCancelRequest struct {
 
 func (x *PipelineCancelRequest) Reset() {
 	*x = PipelineCancelRequest{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[27]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2729,7 +3513,7 @@ func (x *PipelineCancelRequest) String() string {
 func (*PipelineCancelRequest) ProtoMessage() {}
 
 func (x *PipelineCancelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[27]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2742,7 +3526,7 @@ func (x *PipelineCancelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PipelineCancelRequest.ProtoReflect.Descriptor instead.
 func (*PipelineCancelRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{27}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *PipelineCancelRequest) GetPipelineId() string {
@@ -2764,7 +3548,7 @@ type PipelineListRequest struct {
 
 func (x *PipelineListRequest) Reset() {
 	*x = PipelineListRequest{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[28]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2776,7 +3560,7 @@ func (x *PipelineListRequest) String() string {
 func (*PipelineListRequest) ProtoMessage() {}
 
 func (x *PipelineListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[28]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2789,7 +3573,7 @@ func (x *PipelineListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PipelineListRequest.ProtoReflect.Descriptor instead.
 func (*PipelineListRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{28}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *PipelineListRequest) GetScenarioName() string {
@@ -2833,7 +3617,7 @@ type PipelineCancelResponse struct {
 
 func (x *PipelineCancelResponse) Reset() {
 	*x = PipelineCancelResponse{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[29]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2845,7 +3629,7 @@ func (x *PipelineCancelResponse) String() string {
 func (*PipelineCancelResponse) ProtoMessage() {}
 
 func (x *PipelineCancelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[29]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2858,7 +3642,7 @@ func (x *PipelineCancelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PipelineCancelResponse.ProtoReflect.Descriptor instead.
 func (*PipelineCancelResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{29}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *PipelineCancelResponse) GetStatus() string {
@@ -2894,7 +3678,7 @@ type PipelineResumeResponse struct {
 
 func (x *PipelineResumeResponse) Reset() {
 	*x = PipelineResumeResponse{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[30]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2906,7 +3690,7 @@ func (x *PipelineResumeResponse) String() string {
 func (*PipelineResumeResponse) ProtoMessage() {}
 
 func (x *PipelineResumeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[30]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2919,7 +3703,7 @@ func (x *PipelineResumeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PipelineResumeResponse.ProtoReflect.Descriptor instead.
 func (*PipelineResumeResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{30}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *PipelineResumeResponse) GetPipelineId() string {
@@ -2978,7 +3762,7 @@ type PipelineListItem struct {
 
 func (x *PipelineListItem) Reset() {
 	*x = PipelineListItem{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[31]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2990,7 +3774,7 @@ func (x *PipelineListItem) String() string {
 func (*PipelineListItem) ProtoMessage() {}
 
 func (x *PipelineListItem) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[31]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3003,7 +3787,7 @@ func (x *PipelineListItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PipelineListItem.ProtoReflect.Descriptor instead.
 func (*PipelineListItem) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{31}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *PipelineListItem) GetPipelineId() string {
@@ -3082,7 +3866,7 @@ type PipelineListResponse struct {
 
 func (x *PipelineListResponse) Reset() {
 	*x = PipelineListResponse{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[32]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3094,7 +3878,7 @@ func (x *PipelineListResponse) String() string {
 func (*PipelineListResponse) ProtoMessage() {}
 
 func (x *PipelineListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[32]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3107,7 +3891,7 @@ func (x *PipelineListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PipelineListResponse.ProtoReflect.Descriptor instead.
 func (*PipelineListResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{32}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *PipelineListResponse) GetPipelines() []*PipelineListItem {
@@ -3135,7 +3919,7 @@ type ScenarioPipelineRequest struct {
 
 func (x *ScenarioPipelineRequest) Reset() {
 	*x = ScenarioPipelineRequest{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[33]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3147,7 +3931,7 @@ func (x *ScenarioPipelineRequest) String() string {
 func (*ScenarioPipelineRequest) ProtoMessage() {}
 
 func (x *ScenarioPipelineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[33]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3160,7 +3944,7 @@ func (x *ScenarioPipelineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioPipelineRequest.ProtoReflect.Descriptor instead.
 func (*ScenarioPipelineRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{33}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ScenarioPipelineRequest) GetScenarioName() string {
@@ -3181,7 +3965,7 @@ type GetActivePipelineRequest struct {
 
 func (x *GetActivePipelineRequest) Reset() {
 	*x = GetActivePipelineRequest{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[34]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3193,7 +3977,7 @@ func (x *GetActivePipelineRequest) String() string {
 func (*GetActivePipelineRequest) ProtoMessage() {}
 
 func (x *GetActivePipelineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[34]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3206,7 +3990,7 @@ func (x *GetActivePipelineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetActivePipelineRequest.ProtoReflect.Descriptor instead.
 func (*GetActivePipelineRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{34}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *GetActivePipelineRequest) GetScenarioName() string {
@@ -3233,7 +4017,7 @@ type ActivePipelineResponse struct {
 
 func (x *ActivePipelineResponse) Reset() {
 	*x = ActivePipelineResponse{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[35]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3245,7 +4029,7 @@ func (x *ActivePipelineResponse) String() string {
 func (*ActivePipelineResponse) ProtoMessage() {}
 
 func (x *ActivePipelineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[35]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3258,7 +4042,7 @@ func (x *ActivePipelineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivePipelineResponse.ProtoReflect.Descriptor instead.
 func (*ActivePipelineResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{35}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ActivePipelineResponse) GetPipeline() *PipelineStatus {
@@ -3285,7 +4069,7 @@ type CreatePipelineRequest struct {
 
 func (x *CreatePipelineRequest) Reset() {
 	*x = CreatePipelineRequest{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[36]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3297,7 +4081,7 @@ func (x *CreatePipelineRequest) String() string {
 func (*CreatePipelineRequest) ProtoMessage() {}
 
 func (x *CreatePipelineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[36]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3310,7 +4094,7 @@ func (x *CreatePipelineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePipelineRequest.ProtoReflect.Descriptor instead.
 func (*CreatePipelineRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{36}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *CreatePipelineRequest) GetScenarioName() string {
@@ -3337,7 +4121,7 @@ type CreatePipelineResponse struct {
 
 func (x *CreatePipelineResponse) Reset() {
 	*x = CreatePipelineResponse{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[37]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3349,7 +4133,7 @@ func (x *CreatePipelineResponse) String() string {
 func (*CreatePipelineResponse) ProtoMessage() {}
 
 func (x *CreatePipelineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[37]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3362,7 +4146,7 @@ func (x *CreatePipelineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePipelineResponse.ProtoReflect.Descriptor instead.
 func (*CreatePipelineResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{37}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *CreatePipelineResponse) GetPipeline() *PipelineStatus {
@@ -3389,7 +4173,7 @@ type ResetPipelineResponse struct {
 
 func (x *ResetPipelineResponse) Reset() {
 	*x = ResetPipelineResponse{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[38]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3401,7 +4185,7 @@ func (x *ResetPipelineResponse) String() string {
 func (*ResetPipelineResponse) ProtoMessage() {}
 
 func (x *ResetPipelineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[38]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3414,7 +4198,7 @@ func (x *ResetPipelineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetPipelineResponse.ProtoReflect.Descriptor instead.
 func (*ResetPipelineResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{38}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ResetPipelineResponse) GetArchivedPipelineId() string {
@@ -3441,7 +4225,7 @@ type PipelineHistoryRequest struct {
 
 func (x *PipelineHistoryRequest) Reset() {
 	*x = PipelineHistoryRequest{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[39]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3453,7 +4237,7 @@ func (x *PipelineHistoryRequest) String() string {
 func (*PipelineHistoryRequest) ProtoMessage() {}
 
 func (x *PipelineHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[39]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3466,7 +4250,7 @@ func (x *PipelineHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PipelineHistoryRequest.ProtoReflect.Descriptor instead.
 func (*PipelineHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{39}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *PipelineHistoryRequest) GetScenarioName() string {
@@ -3493,7 +4277,7 @@ type PipelineHistoryResponse struct {
 
 func (x *PipelineHistoryResponse) Reset() {
 	*x = PipelineHistoryResponse{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[40]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3505,7 +4289,7 @@ func (x *PipelineHistoryResponse) String() string {
 func (*PipelineHistoryResponse) ProtoMessage() {}
 
 func (x *PipelineHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[40]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3518,7 +4302,7 @@ func (x *PipelineHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PipelineHistoryResponse.ProtoReflect.Descriptor instead.
 func (*PipelineHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{40}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *PipelineHistoryResponse) GetPipelines() []*PipelineStatus {
@@ -3545,7 +4329,7 @@ type StartActivePipelineRequest struct {
 
 func (x *StartActivePipelineRequest) Reset() {
 	*x = StartActivePipelineRequest{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[41]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3557,7 +4341,7 @@ func (x *StartActivePipelineRequest) String() string {
 func (*StartActivePipelineRequest) ProtoMessage() {}
 
 func (x *StartActivePipelineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[41]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3570,7 +4354,7 @@ func (x *StartActivePipelineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartActivePipelineRequest.ProtoReflect.Descriptor instead.
 func (*StartActivePipelineRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{41}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *StartActivePipelineRequest) GetScenarioName() string {
@@ -3598,7 +4382,7 @@ type StartActivePipelineResponse struct {
 
 func (x *StartActivePipelineResponse) Reset() {
 	*x = StartActivePipelineResponse{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[42]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3610,7 +4394,7 @@ func (x *StartActivePipelineResponse) String() string {
 func (*StartActivePipelineResponse) ProtoMessage() {}
 
 func (x *StartActivePipelineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[42]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3623,7 +4407,7 @@ func (x *StartActivePipelineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartActivePipelineResponse.ProtoReflect.Descriptor instead.
 func (*StartActivePipelineResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{42}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *StartActivePipelineResponse) GetPipeline() *PipelineStatus {
@@ -3654,7 +4438,7 @@ type BundleCleanRequest struct {
 
 func (x *BundleCleanRequest) Reset() {
 	*x = BundleCleanRequest{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[43]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3666,7 +4450,7 @@ func (x *BundleCleanRequest) String() string {
 func (*BundleCleanRequest) ProtoMessage() {}
 
 func (x *BundleCleanRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[43]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3679,7 +4463,7 @@ func (x *BundleCleanRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BundleCleanRequest.ProtoReflect.Descriptor instead.
 func (*BundleCleanRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{43}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *BundleCleanRequest) GetScenarioName() string {
@@ -3716,7 +4500,7 @@ type BundleCleanResponse struct {
 
 func (x *BundleCleanResponse) Reset() {
 	*x = BundleCleanResponse{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[44]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3728,7 +4512,7 @@ func (x *BundleCleanResponse) String() string {
 func (*BundleCleanResponse) ProtoMessage() {}
 
 func (x *BundleCleanResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[44]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3741,7 +4525,7 @@ func (x *BundleCleanResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BundleCleanResponse.ProtoReflect.Descriptor instead.
 func (*BundleCleanResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{44}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *BundleCleanResponse) GetScenarioName() string {
@@ -3804,7 +4588,7 @@ type GenerateResponse struct {
 
 func (x *GenerateResponse) Reset() {
 	*x = GenerateResponse{}
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[45]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3816,7 +4600,7 @@ func (x *GenerateResponse) String() string {
 func (*GenerateResponse) ProtoMessage() {}
 
 func (x *GenerateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[45]
+	mi := &file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3829,7 +4613,7 @@ func (x *GenerateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateResponse.ProtoReflect.Descriptor instead.
 func (*GenerateResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{45}
+	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *GenerateResponse) GetPipelineId() string {
@@ -3966,7 +4750,7 @@ const file_scenario_to_desktop_v1_pipeline_types_proto_rawDesc = "" +
 	"\x18shared_runtime_readiness\x18\x01 \x01(\bR\x16sharedRuntimeReadiness\x125\n" +
 	"\x17secure_custom_scheme_ui\x18\x02 \x01(\bR\x14secureCustomSchemeUi\x123\n" +
 	"\x16v8_snapshot_code_cache\x18\x03 \x01(\bR\x13v8SnapshotCodeCache\x12%\n" +
-	"\x0eelectron_fuses\x18\x04 \x01(\bR\relectronFuses\"\xc8\x06\n" +
+	"\x0eelectron_fuses\x18\x04 \x01(\bR\relectronFuses\"\xc8\a\n" +
 	"\fDeployConfig\x12\x1f\n" +
 	"\vtarget_name\x18\x01 \x01(\tR\n" +
 	"targetName\x12#\n" +
@@ -3986,10 +4770,84 @@ const file_scenario_to_desktop_v1_pipeline_types_proto_rawDesc = "" +
 	"\x17destination_revision_id\x18\f \x01(\tR\x15destinationRevisionId\x12/\n" +
 	"\x13authorization_epoch\x18\r \x01(\x04R\x12authorizationEpoch\x120\n" +
 	"\x14readiness_review_key\x18\x0e \x01(\tR\x12readinessReviewKey\x12}\n" +
-	"\x13appimage_signatures\x18\x0f \x03(\v2L.vrooli.scenario_to_desktop.v1.pipeline.DeployConfig.AppimageSignaturesEntryR\x12appimageSignatures\x1a\x88\x01\n" +
+	"\x13appimage_signatures\x18\x0f \x03(\v2L.vrooli.scenario_to_desktop.v1.pipeline.DeployConfig.AppimageSignaturesEntryR\x12appimageSignatures\x12~\n" +
+	"\x17candidate_qualification\x18\x10 \x01(\v2E.vrooli.scenario_to_desktop.v1.pipeline.CandidateQualificationBindingR\x16candidateQualification\x1a\x88\x01\n" +
 	"\x17AppimageSignaturesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12W\n" +
-	"\x05value\x18\x02 \x01(\v2A.vrooli.scenario_to_desktop.v1.pipeline.AppImageSignatureIdentityR\x05value:\x028\x01\"R\n" +
+	"\x05value\x18\x02 \x01(\v2A.vrooli.scenario_to_desktop.v1.pipeline.AppImageSignatureIdentityR\x05value:\x028\x01\"\xa6\x03\n" +
+	"\x1dCandidateQualificationBinding\x12\x1a\n" +
+	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x1d\n" +
+	"\n" +
+	"profile_id\x18\x02 \x01(\tR\tprofileId\x12)\n" +
+	"\x10candidate_commit\x18\x03 \x01(\tR\x0fcandidateCommit\x128\n" +
+	"\x18artifact_manifest_digest\x18\x04 \x01(\tR\x16artifactManifestDigest\x12\x18\n" +
+	"\atargets\x18\x05 \x03(\tR\atargets\x12\x18\n" +
+	"\achannel\x18\x06 \x01(\tR\achannel\x12%\n" +
+	"\x0epolicy_version\x18\a \x01(\x05R\rpolicyVersion\x12!\n" +
+	"\fcandidate_id\x18\b \x01(\tR\vcandidateId\x126\n" +
+	"\x17destination_revision_id\x18\t \x01(\tR\x15destinationRevisionId\x12/\n" +
+	"\x13authorization_epoch\x18\n" +
+	" \x01(\x04R\x12authorizationEpoch\"\xba\x05\n" +
+	"\x0fCandidateIntent\x12\x1a\n" +
+	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x1d\n" +
+	"\n" +
+	"profile_id\x18\x02 \x01(\tR\tprofileId\x12)\n" +
+	"\x10candidate_commit\x18\x03 \x01(\tR\x0fcandidateCommit\x12Y\n" +
+	"\atargets\x18\x04 \x03(\v2?.vrooli.scenario_to_desktop.v1.pipeline.CandidateTargetIdentityR\atargets\x12\x18\n" +
+	"\achannel\x18\x05 \x01(\tR\achannel\x12%\n" +
+	"\x0epolicy_version\x18\x06 \x01(\x05R\rpolicyVersion\x126\n" +
+	"\x17destination_revision_id\x18\a \x01(\tR\x15destinationRevisionId\x12/\n" +
+	"\x13authorization_epoch\x18\b \x01(\x04R\x12authorizationEpoch\x122\n" +
+	"\x15source_release_digest\x18\t \x01(\tR\x13sourceReleaseDigest\x12)\n" +
+	"\x10profile_revision\x18\n" +
+	" \x01(\tR\x0fprofileRevision\x12#\n" +
+	"\rpolicy_digest\x18\v \x01(\tR\fpolicyDigest\x12}\n" +
+	"\x16capability_declaration\x18\f \x01(\v2F.vrooli.scenario_to_desktop.v1.pipeline.CandidateCapabilityDeclarationR\x15capabilityDeclaration\x129\n" +
+	"\x19expected_linux_signer_ref\x18\r \x01(\tR\x16expectedLinuxSignerRef\"\x82\x02\n" +
+	"\x16CandidateBuildIdentity\x124\n" +
+	"\x16dependency_lock_digest\x18\x01 \x01(\tR\x14dependencyLockDigest\x12r\n" +
+	"\fbuild_inputs\x18\x02 \x03(\v2O.vrooli.scenario_to_desktop.v1.pipeline.CandidateBuildIdentity.BuildInputsEntryR\vbuildInputs\x1a>\n" +
+	"\x10BuildInputsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x91\x01\n" +
+	"\x17CandidateTargetIdentity\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
+	"\bplatform\x18\x02 \x01(\tR\bplatform\x12\x0e\n" +
+	"\x02os\x18\x03 \x01(\tR\x02os\x12\"\n" +
+	"\farchitecture\x18\x04 \x01(\tR\farchitecture\x12\x16\n" +
+	"\x06format\x18\x05 \x01(\tR\x06format\"\xab\x02\n" +
+	"\x1eCandidateCapabilityDeclaration\x12#\n" +
+	"\rsupport_owner\x18\x01 \x01(\tR\fsupportOwner\x12%\n" +
+	"\x0eincident_owner\x18\x02 \x01(\tR\rincidentOwner\x12)\n" +
+	"\x10customer_contact\x18\x03 \x01(\tR\x0fcustomerContact\x12+\n" +
+	"\x11release_authority\x18\x04 \x01(\tR\x10releaseAuthority\x12-\n" +
+	"\x12rollback_authority\x18\x05 \x01(\tR\x11rollbackAuthority\x126\n" +
+	"\x17degraded_mode_authority\x18\x06 \x01(\tR\x15degradedModeAuthority\"\xa6\x01\n" +
+	"#MaterializeCandidateArtifactRequest\x12.\n" +
+	"\x13candidate_intent_id\x18\x01 \x01(\tR\x11candidateIntentId\x12O\n" +
+	"\x06intent\x18\x02 \x01(\v27.vrooli.scenario_to_desktop.v1.pipeline.CandidateIntentR\x06intent\"\xce\x02\n" +
+	"\x14CandidateArtifactRef\x12h\n" +
+	"\x0ftarget_identity\x18\x01 \x01(\v2?.vrooli.scenario_to_desktop.v1.pipeline.CandidateTargetIdentityR\x0etargetIdentity\x12\x1b\n" +
+	"\tobject_id\x18\x02 \x01(\tR\bobjectId\x12\x16\n" +
+	"\x06sha256\x18\x03 \x01(\tR\x06sha256\x12\x12\n" +
+	"\x04size\x18\x04 \x01(\x03R\x04size\x129\n" +
+	"\n" +
+	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12)\n" +
+	"\x10signature_digest\x18\x06 \x01(\tR\x0fsignatureDigest\x12\x1d\n" +
+	"\n" +
+	"signer_ref\x18\a \x01(\tR\tsignerRef\"\xfa\x01\n" +
+	"\x19CandidateSourceProvenance\x12%\n" +
+	"\x0erelease_digest\x18\x01 \x01(\tR\rreleaseDigest\x12#\n" +
+	"\rsource_commit\x18\x02 \x01(\tR\fsourceCommit\x12'\n" +
+	"\x0fsource_snapshot\x18\x03 \x01(\tR\x0esourceSnapshot\x12C\n" +
+	"\x1esource_content_manifest_sha256\x18\x04 \x01(\tR\x1bsourceContentManifestSha256\x12#\n" +
+	"\rbundle_sha256\x18\x05 \x01(\tR\fbundleSha256\"\xd2\x03\n" +
+	"$MaterializeCandidateArtifactResponse\x12.\n" +
+	"\x13candidate_intent_id\x18\x01 \x01(\tR\x11candidateIntentId\x12O\n" +
+	"\x06intent\x18\x02 \x01(\v27.vrooli.scenario_to_desktop.v1.pipeline.CandidateIntentR\x06intent\x12Y\n" +
+	"\x06source\x18\x03 \x01(\v2A.vrooli.scenario_to_desktop.v1.pipeline.CandidateSourceProvenanceR\x06source\x12Z\n" +
+	"\tartifacts\x18\x04 \x03(\v2<.vrooli.scenario_to_desktop.v1.pipeline.CandidateArtifactRefR\tartifacts\x12r\n" +
+	"\x15source_build_identity\x18\x05 \x01(\v2>.vrooli.scenario_to_desktop.v1.pipeline.CandidateBuildIdentityR\x13sourceBuildIdentity\"R\n" +
 	"\x19AppImageSignatureIdentity\x12\x16\n" +
 	"\x06digest\x18\x01 \x01(\tR\x06digest\x12\x1d\n" +
 	"\n" +
@@ -4143,14 +5001,15 @@ const file_scenario_to_desktop_v1_pipeline_types_proto_rawDesc = "" +
 	"\tartifacts\x18\x01 \x03(\v2<.vrooli.scenario_to_desktop.v1.pipeline.DeployArtifactResultR\tartifacts\x12\"\n" +
 	"\n" +
 	"update_url\x18\x02 \x01(\tH\x00R\tupdateUrl\x88\x01\x01B\r\n" +
-	"\v_update_url\"\xe7\x01\n" +
+	"\v_update_url\"\x93\x02\n" +
 	"\x14DeployArtifactResult\x12\x1f\n" +
 	"\vartifact_id\x18\x01 \x01(\x03R\n" +
 	"artifactId\x12J\n" +
 	"\bplatform\x18\x02 \x01(\x0e2..vrooli.scenario_to_desktop.v1.shared.PlatformR\bplatform\x12\x16\n" +
 	"\x06sha512\x18\x03 \x01(\tR\x06sha512\x12-\n" +
 	"\x12destination_object\x18\x04 \x01(\tR\x11destinationObject\x12\x1b\n" +
-	"\ttarget_id\x18\x05 \x01(\tR\btargetId\"\x9f\v\n" +
+	"\ttarget_id\x18\x05 \x01(\tR\btargetId\x12*\n" +
+	"\x11custody_object_id\x18\x06 \x01(\tR\x0fcustodyObjectId\"\x9f\v\n" +
 	"\x0ePipelineStatus\x12\x1f\n" +
 	"\vpipeline_id\x18\x01 \x01(\tR\n" +
 	"pipelineId\x12#\n" +
@@ -4325,7 +5184,7 @@ const file_scenario_to_desktop_v1_pipeline_types_proto_rawDesc = "" +
 	"\r_desktop_pathB\x14\n" +
 	"\x12_detected_metadataB\x17\n" +
 	"\x15_install_instructionsB\x0f\n" +
-	"\r_test_command2\x8a\x0e\n" +
+	"\r_test_command2\xc6\x0f\n" +
 	"\x0fPipelineService\x12~\n" +
 	"\x03Run\x12:.vrooli.scenario_to_desktop.v1.pipeline.PipelineRunRequest\x1a;.vrooli.scenario_to_desktop.v1.pipeline.PipelineRunResponse\x12y\n" +
 	"\x03Get\x12:.vrooli.scenario_to_desktop.v1.pipeline.PipelineGetRequest\x1a6.vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus\x12{\n" +
@@ -4340,7 +5199,8 @@ const file_scenario_to_desktop_v1_pipeline_types_proto_rawDesc = "" +
 	"\n" +
 	"GetHistory\x12>.vrooli.scenario_to_desktop.v1.pipeline.PipelineHistoryRequest\x1a?.vrooli.scenario_to_desktop.v1.pipeline.PipelineHistoryResponse\x12\x96\x01\n" +
 	"\vStartActive\x12B.vrooli.scenario_to_desktop.v1.pipeline.StartActivePipelineRequest\x1aC.vrooli.scenario_to_desktop.v1.pipeline.StartActivePipelineResponse\x12\x86\x01\n" +
-	"\vCleanBundle\x12:.vrooli.scenario_to_desktop.v1.pipeline.BundleCleanRequest\x1a;.vrooli.scenario_to_desktop.v1.pipeline.BundleCleanResponseBYZWgithub.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/pipeline;pipelineb\x06proto3"
+	"\vCleanBundle\x12:.vrooli.scenario_to_desktop.v1.pipeline.BundleCleanRequest\x1a;.vrooli.scenario_to_desktop.v1.pipeline.BundleCleanResponse\x12\xb9\x01\n" +
+	"\x1cMaterializeCandidateArtifact\x12K.vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactRequest\x1aL.vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactResponseBYZWgithub.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/pipeline;pipelineb\x06proto3"
 
 var (
 	file_scenario_to_desktop_v1_pipeline_types_proto_rawDescOnce sync.Once
@@ -4354,179 +5214,202 @@ func file_scenario_to_desktop_v1_pipeline_types_proto_rawDescGZIP() []byte {
 	return file_scenario_to_desktop_v1_pipeline_types_proto_rawDescData
 }
 
-var file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
+var file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes = make([]protoimpl.MessageInfo, 64)
 var file_scenario_to_desktop_v1_pipeline_types_proto_goTypes = []any{
-	(*PipelineConfig)(nil),                  // 0: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig
-	(*ElectronOptimizationProfile)(nil),     // 1: vrooli.scenario_to_desktop.v1.pipeline.ElectronOptimizationProfile
-	(*DeployConfig)(nil),                    // 2: vrooli.scenario_to_desktop.v1.pipeline.DeployConfig
-	(*AppImageSignatureIdentity)(nil),       // 3: vrooli.scenario_to_desktop.v1.pipeline.AppImageSignatureIdentity
-	(*StageResult)(nil),                     // 4: vrooli.scenario_to_desktop.v1.pipeline.StageResult
-	(*StageDetails)(nil),                    // 5: vrooli.scenario_to_desktop.v1.pipeline.StageDetails
-	(*ResourceDeploymentPlan)(nil),          // 6: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlan
-	(*HostRequirementPlanItem)(nil),         // 7: vrooli.scenario_to_desktop.v1.pipeline.HostRequirementPlanItem
-	(*ResourceDeploymentPlanItem)(nil),      // 8: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlanItem
-	(*ResourceDeploymentFallback)(nil),      // 9: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentFallback
-	(*ResourceDeploymentArtifact)(nil),      // 10: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentArtifact
-	(*ResourceDeploymentService)(nil),       // 11: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService
-	(*ResourceProviderPolicy)(nil),          // 12: vrooli.scenario_to_desktop.v1.pipeline.ResourceProviderPolicy
-	(*ResourceDeploymentServiceConfig)(nil), // 13: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentServiceConfig
-	(*ResourceDeploymentServicePort)(nil),   // 14: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentServicePort
-	(*ResourceDeploymentHealthCheck)(nil),   // 15: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentHealthCheck
-	(*BundleStageDetails)(nil),              // 16: vrooli.scenario_to_desktop.v1.pipeline.BundleStageDetails
-	(*BundleSizeWarning)(nil),               // 17: vrooli.scenario_to_desktop.v1.pipeline.BundleSizeWarning
-	(*BundleLargeFile)(nil),                 // 18: vrooli.scenario_to_desktop.v1.pipeline.BundleLargeFile
-	(*DeployStageDetails)(nil),              // 19: vrooli.scenario_to_desktop.v1.pipeline.DeployStageDetails
-	(*DeployArtifactResult)(nil),            // 20: vrooli.scenario_to_desktop.v1.pipeline.DeployArtifactResult
-	(*PipelineStatus)(nil),                  // 21: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
-	(*PipelineRunRequest)(nil),              // 22: vrooli.scenario_to_desktop.v1.pipeline.PipelineRunRequest
-	(*PipelineRunResponse)(nil),             // 23: vrooli.scenario_to_desktop.v1.pipeline.PipelineRunResponse
-	(*PipelineGetRequest)(nil),              // 24: vrooli.scenario_to_desktop.v1.pipeline.PipelineGetRequest
-	(*PipelineWaitRequest)(nil),             // 25: vrooli.scenario_to_desktop.v1.pipeline.PipelineWaitRequest
-	(*PipelineResumeRequest)(nil),           // 26: vrooli.scenario_to_desktop.v1.pipeline.PipelineResumeRequest
-	(*PipelineCancelRequest)(nil),           // 27: vrooli.scenario_to_desktop.v1.pipeline.PipelineCancelRequest
-	(*PipelineListRequest)(nil),             // 28: vrooli.scenario_to_desktop.v1.pipeline.PipelineListRequest
-	(*PipelineCancelResponse)(nil),          // 29: vrooli.scenario_to_desktop.v1.pipeline.PipelineCancelResponse
-	(*PipelineResumeResponse)(nil),          // 30: vrooli.scenario_to_desktop.v1.pipeline.PipelineResumeResponse
-	(*PipelineListItem)(nil),                // 31: vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem
-	(*PipelineListResponse)(nil),            // 32: vrooli.scenario_to_desktop.v1.pipeline.PipelineListResponse
-	(*ScenarioPipelineRequest)(nil),         // 33: vrooli.scenario_to_desktop.v1.pipeline.ScenarioPipelineRequest
-	(*GetActivePipelineRequest)(nil),        // 34: vrooli.scenario_to_desktop.v1.pipeline.GetActivePipelineRequest
-	(*ActivePipelineResponse)(nil),          // 35: vrooli.scenario_to_desktop.v1.pipeline.ActivePipelineResponse
-	(*CreatePipelineRequest)(nil),           // 36: vrooli.scenario_to_desktop.v1.pipeline.CreatePipelineRequest
-	(*CreatePipelineResponse)(nil),          // 37: vrooli.scenario_to_desktop.v1.pipeline.CreatePipelineResponse
-	(*ResetPipelineResponse)(nil),           // 38: vrooli.scenario_to_desktop.v1.pipeline.ResetPipelineResponse
-	(*PipelineHistoryRequest)(nil),          // 39: vrooli.scenario_to_desktop.v1.pipeline.PipelineHistoryRequest
-	(*PipelineHistoryResponse)(nil),         // 40: vrooli.scenario_to_desktop.v1.pipeline.PipelineHistoryResponse
-	(*StartActivePipelineRequest)(nil),      // 41: vrooli.scenario_to_desktop.v1.pipeline.StartActivePipelineRequest
-	(*StartActivePipelineResponse)(nil),     // 42: vrooli.scenario_to_desktop.v1.pipeline.StartActivePipelineResponse
-	(*BundleCleanRequest)(nil),              // 43: vrooli.scenario_to_desktop.v1.pipeline.BundleCleanRequest
-	(*BundleCleanResponse)(nil),             // 44: vrooli.scenario_to_desktop.v1.pipeline.BundleCleanResponse
-	(*GenerateResponse)(nil),                // 45: vrooli.scenario_to_desktop.v1.pipeline.GenerateResponse
-	nil,                                     // 46: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.PreflightSecretsEntry
-	nil,                                     // 47: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.ExpectedArtifactDigestsEntry
-	nil,                                     // 48: vrooli.scenario_to_desktop.v1.pipeline.DeployConfig.AppimageSignaturesEntry
-	nil,                                     // 49: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.EnvironmentEntry
-	nil,                                     // 50: vrooli.scenario_to_desktop.v1.pipeline.ResourceProviderPolicy.TargetDefaultsEntry
-	nil,                                     // 51: vrooli.scenario_to_desktop.v1.pipeline.BundleStageDetails.RuntimeBinariesEntry
-	nil,                                     // 52: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.StagesEntry
-	nil,                                     // 53: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.FinalArtifactsEntry
-	(shared.Platform)(0),                    // 54: vrooli.scenario_to_desktop.v1.shared.Platform
-	(shared.DeploymentMode)(0),              // 55: vrooli.scenario_to_desktop.v1.shared.DeploymentMode
-	(shared.Framework)(0),                   // 56: vrooli.scenario_to_desktop.v1.shared.Framework
-	(shared.TemplateType)(0),                // 57: vrooli.scenario_to_desktop.v1.shared.TemplateType
-	(shared.StageName)(0),                   // 58: vrooli.scenario_to_desktop.v1.shared.StageName
-	(*shared.UpdateConfig)(nil),             // 59: vrooli.scenario_to_desktop.v1.shared.UpdateConfig
-	(*domain.NativeExtension)(nil),          // 60: vrooli.scenario_to_desktop.v1.domain.NativeExtension
-	(shared.StageStatus)(0),                 // 61: vrooli.scenario_to_desktop.v1.shared.StageStatus
-	(*timestamppb.Timestamp)(nil),           // 62: google.protobuf.Timestamp
-	(*shared.PreflightResponse)(nil),        // 63: vrooli.scenario_to_desktop.v1.shared.PreflightResponse
-	(*shared.BuildStatusResponse)(nil),      // 64: vrooli.scenario_to_desktop.v1.shared.BuildStatusResponse
-	(*shared.SmokeTestStatusResponse)(nil),  // 65: vrooli.scenario_to_desktop.v1.shared.SmokeTestStatusResponse
-	(*shared.ScenarioMetadata)(nil),         // 66: vrooli.scenario_to_desktop.v1.shared.ScenarioMetadata
+	(*PipelineConfig)(nil),                       // 0: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig
+	(*ElectronOptimizationProfile)(nil),          // 1: vrooli.scenario_to_desktop.v1.pipeline.ElectronOptimizationProfile
+	(*DeployConfig)(nil),                         // 2: vrooli.scenario_to_desktop.v1.pipeline.DeployConfig
+	(*CandidateQualificationBinding)(nil),        // 3: vrooli.scenario_to_desktop.v1.pipeline.CandidateQualificationBinding
+	(*CandidateIntent)(nil),                      // 4: vrooli.scenario_to_desktop.v1.pipeline.CandidateIntent
+	(*CandidateBuildIdentity)(nil),               // 5: vrooli.scenario_to_desktop.v1.pipeline.CandidateBuildIdentity
+	(*CandidateTargetIdentity)(nil),              // 6: vrooli.scenario_to_desktop.v1.pipeline.CandidateTargetIdentity
+	(*CandidateCapabilityDeclaration)(nil),       // 7: vrooli.scenario_to_desktop.v1.pipeline.CandidateCapabilityDeclaration
+	(*MaterializeCandidateArtifactRequest)(nil),  // 8: vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactRequest
+	(*CandidateArtifactRef)(nil),                 // 9: vrooli.scenario_to_desktop.v1.pipeline.CandidateArtifactRef
+	(*CandidateSourceProvenance)(nil),            // 10: vrooli.scenario_to_desktop.v1.pipeline.CandidateSourceProvenance
+	(*MaterializeCandidateArtifactResponse)(nil), // 11: vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactResponse
+	(*AppImageSignatureIdentity)(nil),            // 12: vrooli.scenario_to_desktop.v1.pipeline.AppImageSignatureIdentity
+	(*StageResult)(nil),                          // 13: vrooli.scenario_to_desktop.v1.pipeline.StageResult
+	(*StageDetails)(nil),                         // 14: vrooli.scenario_to_desktop.v1.pipeline.StageDetails
+	(*ResourceDeploymentPlan)(nil),               // 15: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlan
+	(*HostRequirementPlanItem)(nil),              // 16: vrooli.scenario_to_desktop.v1.pipeline.HostRequirementPlanItem
+	(*ResourceDeploymentPlanItem)(nil),           // 17: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlanItem
+	(*ResourceDeploymentFallback)(nil),           // 18: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentFallback
+	(*ResourceDeploymentArtifact)(nil),           // 19: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentArtifact
+	(*ResourceDeploymentService)(nil),            // 20: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService
+	(*ResourceProviderPolicy)(nil),               // 21: vrooli.scenario_to_desktop.v1.pipeline.ResourceProviderPolicy
+	(*ResourceDeploymentServiceConfig)(nil),      // 22: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentServiceConfig
+	(*ResourceDeploymentServicePort)(nil),        // 23: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentServicePort
+	(*ResourceDeploymentHealthCheck)(nil),        // 24: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentHealthCheck
+	(*BundleStageDetails)(nil),                   // 25: vrooli.scenario_to_desktop.v1.pipeline.BundleStageDetails
+	(*BundleSizeWarning)(nil),                    // 26: vrooli.scenario_to_desktop.v1.pipeline.BundleSizeWarning
+	(*BundleLargeFile)(nil),                      // 27: vrooli.scenario_to_desktop.v1.pipeline.BundleLargeFile
+	(*DeployStageDetails)(nil),                   // 28: vrooli.scenario_to_desktop.v1.pipeline.DeployStageDetails
+	(*DeployArtifactResult)(nil),                 // 29: vrooli.scenario_to_desktop.v1.pipeline.DeployArtifactResult
+	(*PipelineStatus)(nil),                       // 30: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
+	(*PipelineRunRequest)(nil),                   // 31: vrooli.scenario_to_desktop.v1.pipeline.PipelineRunRequest
+	(*PipelineRunResponse)(nil),                  // 32: vrooli.scenario_to_desktop.v1.pipeline.PipelineRunResponse
+	(*PipelineGetRequest)(nil),                   // 33: vrooli.scenario_to_desktop.v1.pipeline.PipelineGetRequest
+	(*PipelineWaitRequest)(nil),                  // 34: vrooli.scenario_to_desktop.v1.pipeline.PipelineWaitRequest
+	(*PipelineResumeRequest)(nil),                // 35: vrooli.scenario_to_desktop.v1.pipeline.PipelineResumeRequest
+	(*PipelineCancelRequest)(nil),                // 36: vrooli.scenario_to_desktop.v1.pipeline.PipelineCancelRequest
+	(*PipelineListRequest)(nil),                  // 37: vrooli.scenario_to_desktop.v1.pipeline.PipelineListRequest
+	(*PipelineCancelResponse)(nil),               // 38: vrooli.scenario_to_desktop.v1.pipeline.PipelineCancelResponse
+	(*PipelineResumeResponse)(nil),               // 39: vrooli.scenario_to_desktop.v1.pipeline.PipelineResumeResponse
+	(*PipelineListItem)(nil),                     // 40: vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem
+	(*PipelineListResponse)(nil),                 // 41: vrooli.scenario_to_desktop.v1.pipeline.PipelineListResponse
+	(*ScenarioPipelineRequest)(nil),              // 42: vrooli.scenario_to_desktop.v1.pipeline.ScenarioPipelineRequest
+	(*GetActivePipelineRequest)(nil),             // 43: vrooli.scenario_to_desktop.v1.pipeline.GetActivePipelineRequest
+	(*ActivePipelineResponse)(nil),               // 44: vrooli.scenario_to_desktop.v1.pipeline.ActivePipelineResponse
+	(*CreatePipelineRequest)(nil),                // 45: vrooli.scenario_to_desktop.v1.pipeline.CreatePipelineRequest
+	(*CreatePipelineResponse)(nil),               // 46: vrooli.scenario_to_desktop.v1.pipeline.CreatePipelineResponse
+	(*ResetPipelineResponse)(nil),                // 47: vrooli.scenario_to_desktop.v1.pipeline.ResetPipelineResponse
+	(*PipelineHistoryRequest)(nil),               // 48: vrooli.scenario_to_desktop.v1.pipeline.PipelineHistoryRequest
+	(*PipelineHistoryResponse)(nil),              // 49: vrooli.scenario_to_desktop.v1.pipeline.PipelineHistoryResponse
+	(*StartActivePipelineRequest)(nil),           // 50: vrooli.scenario_to_desktop.v1.pipeline.StartActivePipelineRequest
+	(*StartActivePipelineResponse)(nil),          // 51: vrooli.scenario_to_desktop.v1.pipeline.StartActivePipelineResponse
+	(*BundleCleanRequest)(nil),                   // 52: vrooli.scenario_to_desktop.v1.pipeline.BundleCleanRequest
+	(*BundleCleanResponse)(nil),                  // 53: vrooli.scenario_to_desktop.v1.pipeline.BundleCleanResponse
+	(*GenerateResponse)(nil),                     // 54: vrooli.scenario_to_desktop.v1.pipeline.GenerateResponse
+	nil,                                          // 55: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.PreflightSecretsEntry
+	nil,                                          // 56: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.ExpectedArtifactDigestsEntry
+	nil,                                          // 57: vrooli.scenario_to_desktop.v1.pipeline.DeployConfig.AppimageSignaturesEntry
+	nil,                                          // 58: vrooli.scenario_to_desktop.v1.pipeline.CandidateBuildIdentity.BuildInputsEntry
+	nil,                                          // 59: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.EnvironmentEntry
+	nil,                                          // 60: vrooli.scenario_to_desktop.v1.pipeline.ResourceProviderPolicy.TargetDefaultsEntry
+	nil,                                          // 61: vrooli.scenario_to_desktop.v1.pipeline.BundleStageDetails.RuntimeBinariesEntry
+	nil,                                          // 62: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.StagesEntry
+	nil,                                          // 63: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.FinalArtifactsEntry
+	(shared.Platform)(0),                         // 64: vrooli.scenario_to_desktop.v1.shared.Platform
+	(shared.DeploymentMode)(0),                   // 65: vrooli.scenario_to_desktop.v1.shared.DeploymentMode
+	(shared.Framework)(0),                        // 66: vrooli.scenario_to_desktop.v1.shared.Framework
+	(shared.TemplateType)(0),                     // 67: vrooli.scenario_to_desktop.v1.shared.TemplateType
+	(shared.StageName)(0),                        // 68: vrooli.scenario_to_desktop.v1.shared.StageName
+	(*shared.UpdateConfig)(nil),                  // 69: vrooli.scenario_to_desktop.v1.shared.UpdateConfig
+	(*domain.NativeExtension)(nil),               // 70: vrooli.scenario_to_desktop.v1.domain.NativeExtension
+	(*timestamppb.Timestamp)(nil),                // 71: google.protobuf.Timestamp
+	(shared.StageStatus)(0),                      // 72: vrooli.scenario_to_desktop.v1.shared.StageStatus
+	(*shared.PreflightResponse)(nil),             // 73: vrooli.scenario_to_desktop.v1.shared.PreflightResponse
+	(*shared.BuildStatusResponse)(nil),           // 74: vrooli.scenario_to_desktop.v1.shared.BuildStatusResponse
+	(*shared.SmokeTestStatusResponse)(nil),       // 75: vrooli.scenario_to_desktop.v1.shared.SmokeTestStatusResponse
+	(*shared.ScenarioMetadata)(nil),              // 76: vrooli.scenario_to_desktop.v1.shared.ScenarioMetadata
 }
 var file_scenario_to_desktop_v1_pipeline_types_proto_depIdxs = []int32{
 	1,  // 0: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.optimization_profile:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ElectronOptimizationProfile
-	54, // 1: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.platforms:type_name -> vrooli.scenario_to_desktop.v1.shared.Platform
-	55, // 2: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.deployment_mode:type_name -> vrooli.scenario_to_desktop.v1.shared.DeploymentMode
-	56, // 3: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.framework:type_name -> vrooli.scenario_to_desktop.v1.shared.Framework
-	57, // 4: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.template_type:type_name -> vrooli.scenario_to_desktop.v1.shared.TemplateType
-	46, // 5: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.preflight_secrets:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.PreflightSecretsEntry
-	58, // 6: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.stop_after_stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
-	58, // 7: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.resume_from_stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
-	58, // 8: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.stages:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
-	59, // 9: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.update_config:type_name -> vrooli.scenario_to_desktop.v1.shared.UpdateConfig
-	60, // 10: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.native_extension:type_name -> vrooli.scenario_to_desktop.v1.domain.NativeExtension
-	47, // 11: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.expected_artifact_digests:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.ExpectedArtifactDigestsEntry
+	64, // 1: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.platforms:type_name -> vrooli.scenario_to_desktop.v1.shared.Platform
+	65, // 2: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.deployment_mode:type_name -> vrooli.scenario_to_desktop.v1.shared.DeploymentMode
+	66, // 3: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.framework:type_name -> vrooli.scenario_to_desktop.v1.shared.Framework
+	67, // 4: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.template_type:type_name -> vrooli.scenario_to_desktop.v1.shared.TemplateType
+	55, // 5: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.preflight_secrets:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.PreflightSecretsEntry
+	68, // 6: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.stop_after_stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
+	68, // 7: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.resume_from_stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
+	68, // 8: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.stages:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
+	69, // 9: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.update_config:type_name -> vrooli.scenario_to_desktop.v1.shared.UpdateConfig
+	70, // 10: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.native_extension:type_name -> vrooli.scenario_to_desktop.v1.domain.NativeExtension
+	56, // 11: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.expected_artifact_digests:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.ExpectedArtifactDigestsEntry
 	2,  // 12: vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig.deploy:type_name -> vrooli.scenario_to_desktop.v1.pipeline.DeployConfig
-	48, // 13: vrooli.scenario_to_desktop.v1.pipeline.DeployConfig.appimage_signatures:type_name -> vrooli.scenario_to_desktop.v1.pipeline.DeployConfig.AppimageSignaturesEntry
-	58, // 14: vrooli.scenario_to_desktop.v1.pipeline.StageResult.stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
-	61, // 15: vrooli.scenario_to_desktop.v1.pipeline.StageResult.status:type_name -> vrooli.scenario_to_desktop.v1.shared.StageStatus
-	62, // 16: vrooli.scenario_to_desktop.v1.pipeline.StageResult.started_at:type_name -> google.protobuf.Timestamp
-	62, // 17: vrooli.scenario_to_desktop.v1.pipeline.StageResult.completed_at:type_name -> google.protobuf.Timestamp
-	5,  // 18: vrooli.scenario_to_desktop.v1.pipeline.StageResult.details:type_name -> vrooli.scenario_to_desktop.v1.pipeline.StageDetails
-	6,  // 19: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.resolve_deployment:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlan
-	16, // 20: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.bundle:type_name -> vrooli.scenario_to_desktop.v1.pipeline.BundleStageDetails
-	63, // 21: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.preflight:type_name -> vrooli.scenario_to_desktop.v1.shared.PreflightResponse
-	45, // 22: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.generate:type_name -> vrooli.scenario_to_desktop.v1.pipeline.GenerateResponse
-	64, // 23: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.build:type_name -> vrooli.scenario_to_desktop.v1.shared.BuildStatusResponse
-	65, // 24: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.smoke_test:type_name -> vrooli.scenario_to_desktop.v1.shared.SmokeTestStatusResponse
-	19, // 25: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.deploy:type_name -> vrooli.scenario_to_desktop.v1.pipeline.DeployStageDetails
-	8,  // 26: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlan.resources:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlanItem
-	7,  // 27: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlan.host_requirements:type_name -> vrooli.scenario_to_desktop.v1.pipeline.HostRequirementPlanItem
-	9,  // 28: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlanItem.selected_fallback:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentFallback
-	10, // 29: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlanItem.files:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentArtifact
-	11, // 30: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlanItem.service:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService
-	12, // 31: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.provider_policy:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceProviderPolicy
-	49, // 32: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.environment:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.EnvironmentEntry
-	14, // 33: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.ports:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentServicePort
-	15, // 34: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.health_checks:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentHealthCheck
-	10, // 35: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.files:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentArtifact
-	13, // 36: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.config:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentServiceConfig
-	50, // 37: vrooli.scenario_to_desktop.v1.pipeline.ResourceProviderPolicy.target_defaults:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceProviderPolicy.TargetDefaultsEntry
-	51, // 38: vrooli.scenario_to_desktop.v1.pipeline.BundleStageDetails.runtime_binaries:type_name -> vrooli.scenario_to_desktop.v1.pipeline.BundleStageDetails.RuntimeBinariesEntry
-	17, // 39: vrooli.scenario_to_desktop.v1.pipeline.BundleStageDetails.size_warning:type_name -> vrooli.scenario_to_desktop.v1.pipeline.BundleSizeWarning
-	18, // 40: vrooli.scenario_to_desktop.v1.pipeline.BundleSizeWarning.large_files:type_name -> vrooli.scenario_to_desktop.v1.pipeline.BundleLargeFile
-	20, // 41: vrooli.scenario_to_desktop.v1.pipeline.DeployStageDetails.artifacts:type_name -> vrooli.scenario_to_desktop.v1.pipeline.DeployArtifactResult
-	54, // 42: vrooli.scenario_to_desktop.v1.pipeline.DeployArtifactResult.platform:type_name -> vrooli.scenario_to_desktop.v1.shared.Platform
-	61, // 43: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.status:type_name -> vrooli.scenario_to_desktop.v1.shared.StageStatus
-	58, // 44: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.current_stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
-	52, // 45: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.stages:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.StagesEntry
-	58, // 46: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.stage_order:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
-	0,  // 47: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.config:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig
-	62, // 48: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.started_at:type_name -> google.protobuf.Timestamp
-	62, // 49: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.completed_at:type_name -> google.protobuf.Timestamp
-	53, // 50: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.final_artifacts:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.FinalArtifactsEntry
-	58, // 51: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.stopped_after_stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
-	0,  // 52: vrooli.scenario_to_desktop.v1.pipeline.PipelineRunRequest.config:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig
-	0,  // 53: vrooli.scenario_to_desktop.v1.pipeline.PipelineResumeRequest.config:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig
-	62, // 54: vrooli.scenario_to_desktop.v1.pipeline.PipelineListRequest.since:type_name -> google.protobuf.Timestamp
-	58, // 55: vrooli.scenario_to_desktop.v1.pipeline.PipelineResumeResponse.resume_from_stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
-	61, // 56: vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem.status:type_name -> vrooli.scenario_to_desktop.v1.shared.StageStatus
-	58, // 57: vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem.current_stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
-	62, // 58: vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem.created_at:type_name -> google.protobuf.Timestamp
-	62, // 59: vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem.updated_at:type_name -> google.protobuf.Timestamp
-	62, // 60: vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem.completed_at:type_name -> google.protobuf.Timestamp
-	31, // 61: vrooli.scenario_to_desktop.v1.pipeline.PipelineListResponse.pipelines:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem
-	21, // 62: vrooli.scenario_to_desktop.v1.pipeline.ActivePipelineResponse.pipeline:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
-	0,  // 63: vrooli.scenario_to_desktop.v1.pipeline.CreatePipelineRequest.config:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig
-	21, // 64: vrooli.scenario_to_desktop.v1.pipeline.CreatePipelineResponse.pipeline:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
-	21, // 65: vrooli.scenario_to_desktop.v1.pipeline.PipelineHistoryResponse.pipelines:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
-	0,  // 66: vrooli.scenario_to_desktop.v1.pipeline.StartActivePipelineRequest.config_overrides:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig
-	21, // 67: vrooli.scenario_to_desktop.v1.pipeline.StartActivePipelineResponse.pipeline:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
-	66, // 68: vrooli.scenario_to_desktop.v1.pipeline.GenerateResponse.detected_metadata:type_name -> vrooli.scenario_to_desktop.v1.shared.ScenarioMetadata
-	3,  // 69: vrooli.scenario_to_desktop.v1.pipeline.DeployConfig.AppimageSignaturesEntry.value:type_name -> vrooli.scenario_to_desktop.v1.pipeline.AppImageSignatureIdentity
-	4,  // 70: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.StagesEntry.value:type_name -> vrooli.scenario_to_desktop.v1.pipeline.StageResult
-	22, // 71: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Run:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineRunRequest
-	24, // 72: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Get:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineGetRequest
-	25, // 73: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Wait:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineWaitRequest
-	24, // 74: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetReleaseGate:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineGetRequest
-	26, // 75: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Resume:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineResumeRequest
-	27, // 76: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Cancel:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineCancelRequest
-	28, // 77: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.List:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineListRequest
-	34, // 78: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetActive:input_type -> vrooli.scenario_to_desktop.v1.pipeline.GetActivePipelineRequest
-	36, // 79: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.CreateActive:input_type -> vrooli.scenario_to_desktop.v1.pipeline.CreatePipelineRequest
-	33, // 80: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.ResetActive:input_type -> vrooli.scenario_to_desktop.v1.pipeline.ScenarioPipelineRequest
-	39, // 81: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetHistory:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineHistoryRequest
-	41, // 82: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.StartActive:input_type -> vrooli.scenario_to_desktop.v1.pipeline.StartActivePipelineRequest
-	43, // 83: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.CleanBundle:input_type -> vrooli.scenario_to_desktop.v1.pipeline.BundleCleanRequest
-	23, // 84: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Run:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineRunResponse
-	21, // 85: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Get:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
-	21, // 86: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Wait:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
-	21, // 87: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetReleaseGate:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
-	30, // 88: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Resume:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineResumeResponse
-	29, // 89: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Cancel:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineCancelResponse
-	32, // 90: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.List:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineListResponse
-	35, // 91: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetActive:output_type -> vrooli.scenario_to_desktop.v1.pipeline.ActivePipelineResponse
-	37, // 92: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.CreateActive:output_type -> vrooli.scenario_to_desktop.v1.pipeline.CreatePipelineResponse
-	38, // 93: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.ResetActive:output_type -> vrooli.scenario_to_desktop.v1.pipeline.ResetPipelineResponse
-	40, // 94: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetHistory:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineHistoryResponse
-	42, // 95: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.StartActive:output_type -> vrooli.scenario_to_desktop.v1.pipeline.StartActivePipelineResponse
-	44, // 96: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.CleanBundle:output_type -> vrooli.scenario_to_desktop.v1.pipeline.BundleCleanResponse
-	84, // [84:97] is the sub-list for method output_type
-	71, // [71:84] is the sub-list for method input_type
-	71, // [71:71] is the sub-list for extension type_name
-	71, // [71:71] is the sub-list for extension extendee
-	0,  // [0:71] is the sub-list for field type_name
+	57, // 13: vrooli.scenario_to_desktop.v1.pipeline.DeployConfig.appimage_signatures:type_name -> vrooli.scenario_to_desktop.v1.pipeline.DeployConfig.AppimageSignaturesEntry
+	3,  // 14: vrooli.scenario_to_desktop.v1.pipeline.DeployConfig.candidate_qualification:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateQualificationBinding
+	6,  // 15: vrooli.scenario_to_desktop.v1.pipeline.CandidateIntent.targets:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateTargetIdentity
+	7,  // 16: vrooli.scenario_to_desktop.v1.pipeline.CandidateIntent.capability_declaration:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateCapabilityDeclaration
+	58, // 17: vrooli.scenario_to_desktop.v1.pipeline.CandidateBuildIdentity.build_inputs:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateBuildIdentity.BuildInputsEntry
+	4,  // 18: vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactRequest.intent:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateIntent
+	6,  // 19: vrooli.scenario_to_desktop.v1.pipeline.CandidateArtifactRef.target_identity:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateTargetIdentity
+	71, // 20: vrooli.scenario_to_desktop.v1.pipeline.CandidateArtifactRef.created_at:type_name -> google.protobuf.Timestamp
+	4,  // 21: vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactResponse.intent:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateIntent
+	10, // 22: vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactResponse.source:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateSourceProvenance
+	9,  // 23: vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactResponse.artifacts:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateArtifactRef
+	5,  // 24: vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactResponse.source_build_identity:type_name -> vrooli.scenario_to_desktop.v1.pipeline.CandidateBuildIdentity
+	68, // 25: vrooli.scenario_to_desktop.v1.pipeline.StageResult.stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
+	72, // 26: vrooli.scenario_to_desktop.v1.pipeline.StageResult.status:type_name -> vrooli.scenario_to_desktop.v1.shared.StageStatus
+	71, // 27: vrooli.scenario_to_desktop.v1.pipeline.StageResult.started_at:type_name -> google.protobuf.Timestamp
+	71, // 28: vrooli.scenario_to_desktop.v1.pipeline.StageResult.completed_at:type_name -> google.protobuf.Timestamp
+	14, // 29: vrooli.scenario_to_desktop.v1.pipeline.StageResult.details:type_name -> vrooli.scenario_to_desktop.v1.pipeline.StageDetails
+	15, // 30: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.resolve_deployment:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlan
+	25, // 31: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.bundle:type_name -> vrooli.scenario_to_desktop.v1.pipeline.BundleStageDetails
+	73, // 32: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.preflight:type_name -> vrooli.scenario_to_desktop.v1.shared.PreflightResponse
+	54, // 33: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.generate:type_name -> vrooli.scenario_to_desktop.v1.pipeline.GenerateResponse
+	74, // 34: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.build:type_name -> vrooli.scenario_to_desktop.v1.shared.BuildStatusResponse
+	75, // 35: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.smoke_test:type_name -> vrooli.scenario_to_desktop.v1.shared.SmokeTestStatusResponse
+	28, // 36: vrooli.scenario_to_desktop.v1.pipeline.StageDetails.deploy:type_name -> vrooli.scenario_to_desktop.v1.pipeline.DeployStageDetails
+	17, // 37: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlan.resources:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlanItem
+	16, // 38: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlan.host_requirements:type_name -> vrooli.scenario_to_desktop.v1.pipeline.HostRequirementPlanItem
+	18, // 39: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlanItem.selected_fallback:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentFallback
+	19, // 40: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlanItem.files:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentArtifact
+	20, // 41: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentPlanItem.service:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService
+	21, // 42: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.provider_policy:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceProviderPolicy
+	59, // 43: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.environment:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.EnvironmentEntry
+	23, // 44: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.ports:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentServicePort
+	24, // 45: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.health_checks:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentHealthCheck
+	19, // 46: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.files:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentArtifact
+	22, // 47: vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentService.config:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceDeploymentServiceConfig
+	60, // 48: vrooli.scenario_to_desktop.v1.pipeline.ResourceProviderPolicy.target_defaults:type_name -> vrooli.scenario_to_desktop.v1.pipeline.ResourceProviderPolicy.TargetDefaultsEntry
+	61, // 49: vrooli.scenario_to_desktop.v1.pipeline.BundleStageDetails.runtime_binaries:type_name -> vrooli.scenario_to_desktop.v1.pipeline.BundleStageDetails.RuntimeBinariesEntry
+	26, // 50: vrooli.scenario_to_desktop.v1.pipeline.BundleStageDetails.size_warning:type_name -> vrooli.scenario_to_desktop.v1.pipeline.BundleSizeWarning
+	27, // 51: vrooli.scenario_to_desktop.v1.pipeline.BundleSizeWarning.large_files:type_name -> vrooli.scenario_to_desktop.v1.pipeline.BundleLargeFile
+	29, // 52: vrooli.scenario_to_desktop.v1.pipeline.DeployStageDetails.artifacts:type_name -> vrooli.scenario_to_desktop.v1.pipeline.DeployArtifactResult
+	64, // 53: vrooli.scenario_to_desktop.v1.pipeline.DeployArtifactResult.platform:type_name -> vrooli.scenario_to_desktop.v1.shared.Platform
+	72, // 54: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.status:type_name -> vrooli.scenario_to_desktop.v1.shared.StageStatus
+	68, // 55: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.current_stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
+	62, // 56: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.stages:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.StagesEntry
+	68, // 57: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.stage_order:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
+	0,  // 58: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.config:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig
+	71, // 59: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.started_at:type_name -> google.protobuf.Timestamp
+	71, // 60: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.completed_at:type_name -> google.protobuf.Timestamp
+	63, // 61: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.final_artifacts:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.FinalArtifactsEntry
+	68, // 62: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.stopped_after_stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
+	0,  // 63: vrooli.scenario_to_desktop.v1.pipeline.PipelineRunRequest.config:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig
+	0,  // 64: vrooli.scenario_to_desktop.v1.pipeline.PipelineResumeRequest.config:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig
+	71, // 65: vrooli.scenario_to_desktop.v1.pipeline.PipelineListRequest.since:type_name -> google.protobuf.Timestamp
+	68, // 66: vrooli.scenario_to_desktop.v1.pipeline.PipelineResumeResponse.resume_from_stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
+	72, // 67: vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem.status:type_name -> vrooli.scenario_to_desktop.v1.shared.StageStatus
+	68, // 68: vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem.current_stage:type_name -> vrooli.scenario_to_desktop.v1.shared.StageName
+	71, // 69: vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem.created_at:type_name -> google.protobuf.Timestamp
+	71, // 70: vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem.updated_at:type_name -> google.protobuf.Timestamp
+	71, // 71: vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem.completed_at:type_name -> google.protobuf.Timestamp
+	40, // 72: vrooli.scenario_to_desktop.v1.pipeline.PipelineListResponse.pipelines:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineListItem
+	30, // 73: vrooli.scenario_to_desktop.v1.pipeline.ActivePipelineResponse.pipeline:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
+	0,  // 74: vrooli.scenario_to_desktop.v1.pipeline.CreatePipelineRequest.config:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig
+	30, // 75: vrooli.scenario_to_desktop.v1.pipeline.CreatePipelineResponse.pipeline:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
+	30, // 76: vrooli.scenario_to_desktop.v1.pipeline.PipelineHistoryResponse.pipelines:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
+	0,  // 77: vrooli.scenario_to_desktop.v1.pipeline.StartActivePipelineRequest.config_overrides:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineConfig
+	30, // 78: vrooli.scenario_to_desktop.v1.pipeline.StartActivePipelineResponse.pipeline:type_name -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
+	76, // 79: vrooli.scenario_to_desktop.v1.pipeline.GenerateResponse.detected_metadata:type_name -> vrooli.scenario_to_desktop.v1.shared.ScenarioMetadata
+	12, // 80: vrooli.scenario_to_desktop.v1.pipeline.DeployConfig.AppimageSignaturesEntry.value:type_name -> vrooli.scenario_to_desktop.v1.pipeline.AppImageSignatureIdentity
+	13, // 81: vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus.StagesEntry.value:type_name -> vrooli.scenario_to_desktop.v1.pipeline.StageResult
+	31, // 82: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Run:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineRunRequest
+	33, // 83: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Get:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineGetRequest
+	34, // 84: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Wait:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineWaitRequest
+	33, // 85: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetReleaseGate:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineGetRequest
+	35, // 86: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Resume:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineResumeRequest
+	36, // 87: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Cancel:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineCancelRequest
+	37, // 88: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.List:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineListRequest
+	43, // 89: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetActive:input_type -> vrooli.scenario_to_desktop.v1.pipeline.GetActivePipelineRequest
+	45, // 90: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.CreateActive:input_type -> vrooli.scenario_to_desktop.v1.pipeline.CreatePipelineRequest
+	42, // 91: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.ResetActive:input_type -> vrooli.scenario_to_desktop.v1.pipeline.ScenarioPipelineRequest
+	48, // 92: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetHistory:input_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineHistoryRequest
+	50, // 93: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.StartActive:input_type -> vrooli.scenario_to_desktop.v1.pipeline.StartActivePipelineRequest
+	52, // 94: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.CleanBundle:input_type -> vrooli.scenario_to_desktop.v1.pipeline.BundleCleanRequest
+	8,  // 95: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.MaterializeCandidateArtifact:input_type -> vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactRequest
+	32, // 96: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Run:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineRunResponse
+	30, // 97: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Get:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
+	30, // 98: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Wait:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
+	30, // 99: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetReleaseGate:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus
+	39, // 100: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Resume:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineResumeResponse
+	38, // 101: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.Cancel:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineCancelResponse
+	41, // 102: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.List:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineListResponse
+	44, // 103: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetActive:output_type -> vrooli.scenario_to_desktop.v1.pipeline.ActivePipelineResponse
+	46, // 104: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.CreateActive:output_type -> vrooli.scenario_to_desktop.v1.pipeline.CreatePipelineResponse
+	47, // 105: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.ResetActive:output_type -> vrooli.scenario_to_desktop.v1.pipeline.ResetPipelineResponse
+	49, // 106: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.GetHistory:output_type -> vrooli.scenario_to_desktop.v1.pipeline.PipelineHistoryResponse
+	51, // 107: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.StartActive:output_type -> vrooli.scenario_to_desktop.v1.pipeline.StartActivePipelineResponse
+	53, // 108: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.CleanBundle:output_type -> vrooli.scenario_to_desktop.v1.pipeline.BundleCleanResponse
+	11, // 109: vrooli.scenario_to_desktop.v1.pipeline.PipelineService.MaterializeCandidateArtifact:output_type -> vrooli.scenario_to_desktop.v1.pipeline.MaterializeCandidateArtifactResponse
+	96, // [96:110] is the sub-list for method output_type
+	82, // [82:96] is the sub-list for method input_type
+	82, // [82:82] is the sub-list for extension type_name
+	82, // [82:82] is the sub-list for extension extendee
+	0,  // [0:82] is the sub-list for field type_name
 }
 
 func init() { file_scenario_to_desktop_v1_pipeline_types_proto_init() }
@@ -4535,8 +5418,8 @@ func file_scenario_to_desktop_v1_pipeline_types_proto_init() {
 		return
 	}
 	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[0].OneofWrappers = []any{}
-	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[4].OneofWrappers = []any{}
-	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[5].OneofWrappers = []any{
+	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[13].OneofWrappers = []any{}
+	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[14].OneofWrappers = []any{
 		(*StageDetails_ResolveDeployment)(nil),
 		(*StageDetails_Bundle)(nil),
 		(*StageDetails_Preflight)(nil),
@@ -4545,35 +5428,35 @@ func file_scenario_to_desktop_v1_pipeline_types_proto_init() {
 		(*StageDetails_SmokeTest)(nil),
 		(*StageDetails_Deploy)(nil),
 	}
-	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[7].OneofWrappers = []any{}
-	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[8].OneofWrappers = []any{}
-	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[11].OneofWrappers = []any{}
 	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[16].OneofWrappers = []any{}
-	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[19].OneofWrappers = []any{}
-	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[21].OneofWrappers = []any{}
-	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[23].OneofWrappers = []any{}
+	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[17].OneofWrappers = []any{}
+	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[20].OneofWrappers = []any{}
+	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[25].OneofWrappers = []any{}
 	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[28].OneofWrappers = []any{}
-	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[29].OneofWrappers = []any{}
 	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[30].OneofWrappers = []any{}
-	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[31].OneofWrappers = []any{}
 	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[32].OneofWrappers = []any{}
-	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[35].OneofWrappers = []any{}
-	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[36].OneofWrappers = []any{}
 	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[37].OneofWrappers = []any{}
 	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[38].OneofWrappers = []any{}
 	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[39].OneofWrappers = []any{}
+	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[40].OneofWrappers = []any{}
 	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[41].OneofWrappers = []any{}
-	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[42].OneofWrappers = []any{}
-	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[43].OneofWrappers = []any{}
 	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[44].OneofWrappers = []any{}
 	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[45].OneofWrappers = []any{}
+	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[46].OneofWrappers = []any{}
+	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[47].OneofWrappers = []any{}
+	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[48].OneofWrappers = []any{}
+	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[50].OneofWrappers = []any{}
+	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[51].OneofWrappers = []any{}
+	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[52].OneofWrappers = []any{}
+	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[53].OneofWrappers = []any{}
+	file_scenario_to_desktop_v1_pipeline_types_proto_msgTypes[54].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_scenario_to_desktop_v1_pipeline_types_proto_rawDesc), len(file_scenario_to_desktop_v1_pipeline_types_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   54,
+			NumMessages:   64,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

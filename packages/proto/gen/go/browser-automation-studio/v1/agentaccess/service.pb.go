@@ -1453,6 +1453,9 @@ type TraceEvent struct {
 	ActionSucceeded    bool                      `protobuf:"varint,7,opt,name=action_succeeded,json=actionSucceeded,proto3" json:"action_succeeded,omitempty"`
 	Parameters         []*TraceParameter         `protobuf:"bytes,8,rep,name=parameters,proto3" json:"parameters,omitempty"`
 	UnpromotableReason string                    `protobuf:"bytes,9,opt,name=unpromotable_reason,json=unpromotableReason,proto3" json:"unpromotable_reason,omitempty"`
+	PermissionClass    string                    `protobuf:"bytes,10,opt,name=permission_class,json=permissionClass,proto3" json:"permission_class,omitempty"`
+	EffectClass        string                    `protobuf:"bytes,11,opt,name=effect_class,json=effectClass,proto3" json:"effect_class,omitempty"`
+	TargetOrigin       string                    `protobuf:"bytes,12,opt,name=target_origin,json=targetOrigin,proto3" json:"target_origin,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -1546,6 +1549,27 @@ func (x *TraceEvent) GetParameters() []*TraceParameter {
 func (x *TraceEvent) GetUnpromotableReason() string {
 	if x != nil {
 		return x.UnpromotableReason
+	}
+	return ""
+}
+
+func (x *TraceEvent) GetPermissionClass() string {
+	if x != nil {
+		return x.PermissionClass
+	}
+	return ""
+}
+
+func (x *TraceEvent) GetEffectClass() string {
+	if x != nil {
+		return x.EffectClass
+	}
+	return ""
+}
+
+func (x *TraceEvent) GetTargetOrigin() string {
+	if x != nil {
+		return x.TargetOrigin
 	}
 	return ""
 }
@@ -2436,7 +2460,7 @@ const file_browser_automation_studio_v1_agentaccess_service_proto_rawDesc = "" +
 	"\aresults\x18\x03 \x03(\v2=.browser_automation_studio.v1.agentaccess.RunTaskActionResultR\aresults\"1\n" +
 	"\x10ReadTraceRequest\x12\x1d\n" +
 	"\n" +
-	"session_id\x18\x01 \x01(\tR\tsessionId\"\xa9\x03\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\"\x9c\x04\n" +
 	"\n" +
 	"TraceEvent\x12\x1a\n" +
 	"\bsequence\x18\x01 \x01(\x04R\bsequence\x12\x12\n" +
@@ -2450,7 +2474,11 @@ const file_browser_automation_studio_v1_agentaccess_service_proto_rawDesc = "" +
 	"\n" +
 	"parameters\x18\b \x03(\v28.browser_automation_studio.v1.agentaccess.TraceParameterR\n" +
 	"parameters\x12/\n" +
-	"\x13unpromotable_reason\x18\t \x01(\tR\x12unpromotableReason\"8\n" +
+	"\x13unpromotable_reason\x18\t \x01(\tR\x12unpromotableReason\x12)\n" +
+	"\x10permission_class\x18\n" +
+	" \x01(\tR\x0fpermissionClass\x12!\n" +
+	"\feffect_class\x18\v \x01(\tR\veffectClass\x12#\n" +
+	"\rtarget_origin\x18\f \x01(\tR\ftargetOrigin\"8\n" +
 	"\x0eTraceParameter\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\"\xc2\x01\n" +

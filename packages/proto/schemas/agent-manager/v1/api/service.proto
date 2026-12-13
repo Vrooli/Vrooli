@@ -327,6 +327,15 @@ service AgentManagerService {
     option (google.api.http) = {get: "/api/v1/runs/{run_id}"};
   }
 
+  // Verify caller-supplied artifact hashes for one exact run. At most 100
+  // references are accepted; each payload is streamed with a 64 MiB cap.
+  // Oversize or unreadable content is reported as UNKNOWN with a reason.
+  rpc VerifyRunArtifacts(VerifyRunArtifactsRequest) returns (VerifyRunArtifactsResponse);
+
+  // Store exact bytes as an artifact for the authenticated active run. The
+  // run ID is derived from the verified identity token, never from this body.
+  rpc StoreRunArtifact(StoreRunArtifactRequest) returns (StoreRunArtifactResponse);
+
   // GetRunDiff returns verified change evidence for one run.
   rpc GetRunDiff(GetRunDiffRequest) returns (GetRunDiffResponse) {
     option (google.api.http) = {get: "/api/v1/runs/{run_id}/diff"};
@@ -423,6 +432,8 @@ service AgentManagerService {
   // GetRunTree returns a run and its descendants with runtime identity,
   // per-run ledger dwell, mode provenance and explicit measurement coverage.
   rpc GetRunTree(GetRunTreeRequest) returns (RunTree);
+  // Returns active effort clipped to the requested bounded UTC window.
+  rpc GetRunTreeEffortWindow(GetRunTreeEffortWindowRequest) returns (RunTree);
 
   // GetRunTreeByWebConsoleThread resolves one native run from its exact
   // persisted Web Console session and runner thread association. Zero or
@@ -1217,6 +1228,16 @@ message CreateRunRequest {
     min_len: 2
     max_len: 4096
   }];
+
+  // Opaque contracts this run declares for future direct children. Accepted
+  // only on the private authorized managed-parent path.
+  repeated AdmissionContractSnapshot admission_contracts = 20
+      [(buf.validate.field).repeated.max_items = 8];
+  // Bind this child to exactly one declaration made by parent_run_id.
+  optional string parent_contract_id = 21 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 128
+  }];
 }
 
 // RunIdentityScopeRequest narrows an owner-authenticated CreateRun request.
@@ -1321,6 +1342,62 @@ message GetRunRequest {
 message GetRunResponse {
   // The run.
   Run run = 1;
+}
+
+// VerifyRunArtifactsRequest identifies one exact run and a bounded set of
+// artifact UUID/SHA-256 pairs. The operation returns no storage paths or bytes.
+message VerifyRunArtifactsRequest {
+  string run_id = 1 [(buf.validate.field).string.uuid = true];
+  repeated ArtifactChecksumRef artifacts = 2 [(buf.validate.field).repeated = {min_items: 1, max_items: 100}];
+}
+
+// StoreRunArtifactRequest carries bytes and presentation metadata only. Run
+// ownership comes from the verified active Agent Manager run identity header.
+message StoreRunArtifactRequest {
+  string type = 1 [(buf.validate.field).string = {in: ["log", "validation", "summary", "other"]}];
+  string name = 2 [(buf.validate.field).string.pattern = "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"];
+  bytes content = 3 [(buf.validate.field).bytes.max_len = 67108864];
+}
+
+// StoreRunArtifactResponse returns only the exact reference and integrity facts.
+message StoreRunArtifactResponse {
+  string artifact_id = 1;
+  string sha256 = 2;
+  int64 content_size = 3;
+}
+
+message ArtifactChecksumRef {
+  string artifact_id = 1 [(buf.validate.field).string.uuid = true];
+  string sha256 = 2 [(buf.validate.field).string.pattern = "^[0-9a-fA-F]{64}$"];
+}
+
+message VerifyRunArtifactsResponse {
+  repeated ArtifactVerificationResult results = 1;
+}
+
+message ArtifactVerificationResult {
+  string artifact_id = 1;
+  ArtifactVerificationStatus status = 2;
+  ArtifactVerificationReason reason = 3;
+  // Actual digest and size are populated only when the content was readable
+  // and within the verification byte cap.
+  string actual_sha256 = 4;
+  int64 content_size = 5;
+}
+
+enum ArtifactVerificationStatus {
+  ARTIFACT_VERIFICATION_STATUS_UNSPECIFIED = 0;
+  ARTIFACT_VERIFICATION_STATUS_VERIFIED = 1;
+  ARTIFACT_VERIFICATION_STATUS_MISMATCH = 2;
+  ARTIFACT_VERIFICATION_STATUS_UNKNOWN = 3;
+}
+
+enum ArtifactVerificationReason {
+  ARTIFACT_VERIFICATION_REASON_NONE = 0;
+  ARTIFACT_VERIFICATION_REASON_MISSING = 1;
+  ARTIFACT_VERIFICATION_REASON_WRONG_RUN = 2;
+  ARTIFACT_VERIFICATION_REASON_OVERSIZE = 3;
+  ARTIFACT_VERIFICATION_REASON_UNREADABLE = 4;
 }
 
 // GetRunReportRequest identifies the run whose bounded diagnostic projection
@@ -1563,6 +1640,14 @@ message GetRunTreeRequest {
   string run_id = 1 [(buf.validate.field).string.uuid = true];
 }
 
+// Reads retained hierarchy effort over the half-open window [from,to).
+message GetRunTreeEffortWindowRequest {
+  // @format uuid
+  string run_id = 1 [(buf.validate.field).string.uuid = true];
+  google.protobuf.Timestamp from = 2 [(buf.validate.field).required = true];
+  google.protobuf.Timestamp to = 3 [(buf.validate.field).required = true];
+}
+
 // GetRunTreeByWebConsoleThreadRequest identifies a native Agent Manager run
 // through the exact Web Console session and runner thread retained at launch.
 message GetRunTreeByWebConsoleThreadRequest {
@@ -1636,6 +1721,13 @@ message RunTreeNode {
   string measurement_coverage = 28;
   // Empty for complete measurements; otherwise a stable reason code.
   string measurement_reason = 29;
+  // Windowed active effort; absent unless fresh retained reports support it.
+  optional int64 effort_active_ms = 30;
+  string effort_coverage = 31;
+  string effort_freshness = 32;
+  string effort_reason = 33;
+  repeated AdmissionContractSnapshot admission_contracts = 34;
+  optional AdmissionContractBinding admission_contract_binding = 35;
 }
 
 message RunTree {
@@ -1645,6 +1737,16 @@ message RunTree {
   bool truncated = 3;
   // runExecution.maxChildDepth at read time.
   int32 max_child_depth = 4;
+  // Present only for GetRunTreeEffortWindow.
+  optional google.protobuf.Timestamp effort_from = 5;
+  optional google.protobuf.Timestamp effort_to = 6;
+  // Additive active effort across runs; absent when no run is measured.
+  optional int64 effort_active_ms = 7;
+  // complete, partial or unknown; missing effort is never represented as zero.
+  string effort_coverage = 8;
+  // fresh, stale, missing, unavailable or mixed.
+  string effort_freshness = 9;
+  string effort_reason = 10;
 }
 
 // ListRunsResponse returns a list of runs.

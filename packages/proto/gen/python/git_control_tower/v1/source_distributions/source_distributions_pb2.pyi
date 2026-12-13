@@ -37,7 +37,7 @@ class GetDistributionDetailsRequest(_message.Message):
     def __init__(self, distribution_id: _Optional[str] = ...) -> None: ...
 
 class Distribution(_message.Message):
-    __slots__ = ("distribution_id", "scenario", "source_digest", "closure_digest", "recipe_digest", "policy_digest", "artifact_id", "artifact_digest", "verification_status", "verification_receipt", "deployment_manager_decision", "publication_status", "destination", "destination_revision", "readback_receipt", "drift_state", "source_of_truth", "source_timestamp", "freshness", "updated_at", "workflow_url")
+    __slots__ = ("distribution_id", "scenario", "source_digest", "closure_digest", "recipe_digest", "policy_digest", "artifact_id", "artifact_digest", "verification_status", "verification_receipt", "deployment_manager_decision", "publication_status", "destination", "destination_revision", "readback_receipt", "drift_state", "source_of_truth", "source_timestamp", "freshness", "updated_at", "workflow_url", "target_kind", "target_id", "layout_profile")
     DISTRIBUTION_ID_FIELD_NUMBER: _ClassVar[int]
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     SOURCE_DIGEST_FIELD_NUMBER: _ClassVar[int]
@@ -59,6 +59,9 @@ class Distribution(_message.Message):
     FRESHNESS_FIELD_NUMBER: _ClassVar[int]
     UPDATED_AT_FIELD_NUMBER: _ClassVar[int]
     WORKFLOW_URL_FIELD_NUMBER: _ClassVar[int]
+    TARGET_KIND_FIELD_NUMBER: _ClassVar[int]
+    TARGET_ID_FIELD_NUMBER: _ClassVar[int]
+    LAYOUT_PROFILE_FIELD_NUMBER: _ClassVar[int]
     distribution_id: str
     scenario: str
     source_digest: str
@@ -80,7 +83,10 @@ class Distribution(_message.Message):
     freshness: str
     updated_at: str
     workflow_url: str
-    def __init__(self, distribution_id: _Optional[str] = ..., scenario: _Optional[str] = ..., source_digest: _Optional[str] = ..., closure_digest: _Optional[str] = ..., recipe_digest: _Optional[str] = ..., policy_digest: _Optional[str] = ..., artifact_id: _Optional[str] = ..., artifact_digest: _Optional[str] = ..., verification_status: _Optional[str] = ..., verification_receipt: _Optional[str] = ..., deployment_manager_decision: _Optional[str] = ..., publication_status: _Optional[str] = ..., destination: _Optional[str] = ..., destination_revision: _Optional[str] = ..., readback_receipt: _Optional[str] = ..., drift_state: _Optional[str] = ..., source_of_truth: _Optional[str] = ..., source_timestamp: _Optional[str] = ..., freshness: _Optional[str] = ..., updated_at: _Optional[str] = ..., workflow_url: _Optional[str] = ...) -> None: ...
+    target_kind: str
+    target_id: str
+    layout_profile: str
+    def __init__(self, distribution_id: _Optional[str] = ..., scenario: _Optional[str] = ..., source_digest: _Optional[str] = ..., closure_digest: _Optional[str] = ..., recipe_digest: _Optional[str] = ..., policy_digest: _Optional[str] = ..., artifact_id: _Optional[str] = ..., artifact_digest: _Optional[str] = ..., verification_status: _Optional[str] = ..., verification_receipt: _Optional[str] = ..., deployment_manager_decision: _Optional[str] = ..., publication_status: _Optional[str] = ..., destination: _Optional[str] = ..., destination_revision: _Optional[str] = ..., readback_receipt: _Optional[str] = ..., drift_state: _Optional[str] = ..., source_of_truth: _Optional[str] = ..., source_timestamp: _Optional[str] = ..., freshness: _Optional[str] = ..., updated_at: _Optional[str] = ..., workflow_url: _Optional[str] = ..., target_kind: _Optional[str] = ..., target_id: _Optional[str] = ..., layout_profile: _Optional[str] = ...) -> None: ...
 
 class DistributionDetails(_message.Message):
     __slots__ = ("distribution", "contents", "exclusions", "unresolved_obligations", "runtime_requirements", "handoff", "drift", "available", "unavailable_reason")

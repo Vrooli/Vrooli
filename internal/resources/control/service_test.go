@@ -84,6 +84,42 @@ func TestStatusForResourceCategorizesInvalidPayload(t *testing.T) {
 	}
 }
 
+func TestStatusForResourceContextCancelsBlockedProbe(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	entered := make(chan struct{})
+	service := Service{
+		CommandForResourceFn: func(name string, args ...string) (*exec.Cmd, error) {
+			return exec.Command("fixture-status"), nil
+		},
+		RunCommandFn: func(ctx context.Context, _ *exec.Cmd) CommandResult {
+			close(entered)
+			<-ctx.Done()
+			return CommandResult{Err: ctx.Err()}
+		},
+	}
+	item := catalogpkg.Resource{Name: "fixture", Exists: true, DeclaresCLI: true, CLIInstalled: true}
+	done := make(chan error, 1)
+	go func() {
+		_, err := service.StatusForResourceContext(ctx, item, true)
+		done <- err
+	}()
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("status probe did not start")
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("StatusForResourceContext error = %v, want context.Canceled", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("status probe did not stop after cancellation")
+	}
+}
+
 func TestStartAllUsesBestEffortForDegradedStoppedResources(t *testing.T) {
 	var operations []string
 	service := Service{

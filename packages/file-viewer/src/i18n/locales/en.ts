@@ -45,6 +45,8 @@ export const en = {
     disableWordWrap: "Disable word wrap",
     download: "Download",
     emptyFile: "This file is empty.",
+    largeHtmlNotice: "This page may take extra memory and time to load.",
+    openLargeHtml: "Open preview",
     textUnavailable: "This file exceeds the text preview limit. Download the original to view it.",
     enableWordWrap: "Enable word wrap",
     filePreviewFallback: "File preview",

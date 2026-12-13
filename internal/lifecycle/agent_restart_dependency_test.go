@@ -6,19 +6,11 @@ import (
 	"io"
 	"testing"
 
-	internalcapacity "github.com/vrooli/vrooli/internal/capacity"
 	"github.com/vrooli/vrooli/internal/resources"
 	resourcecontrol "github.com/vrooli/vrooli/internal/resources/control"
 	resourcemanifest "github.com/vrooli/vrooli/internal/resources/manifest"
 	"github.com/vrooli/vrooli/internal/scenario"
-	publiccapacity "github.com/vrooli/vrooli/packages/capacity"
 )
-
-func allowRestartFixtureBuilds(runner *Runner) {
-	runner.buildAdmissionFactory = func(context.Context, string) (buildAdmissionBroker, error) {
-		return &buildAdmissionFakeBroker{lease: &buildAdmissionFakeLease{}, verdict: publiccapacity.Verdict{Kind: internalcapacity.VerdictGrant}}, nil
-	}
-}
 
 // A healthy optional model service must not pull models while its execution
 // owner is offline. The resource check is made while the old owner still runs.
@@ -33,7 +25,7 @@ func TestAgentManagerRestartPreparesDependenciesBeforeStopping(t *testing.T) {
 	var ensureCalls, resourceStarts int
 	var unhealthy bool
 	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.resourceStatus = func(name string, _ bool) (resourcecontrol.Status, error) {
+		deps.resourceStatus = func(_ context.Context, name string, _ bool) (resourcecontrol.Status, error) {
 			events = append(events, "resource-status")
 			healthy := !unhealthy
 			return resourcecontrol.Status{Resource: resources.Resource{Name: name}, Running: healthy, Healthy: &healthy}, nil
@@ -41,10 +33,9 @@ func TestAgentManagerRestartPreparesDependenciesBeforeStopping(t *testing.T) {
 		deps.resourceManifest = func(string) (resourcemanifest.ResourceManifest, error) {
 			return resourcemanifest.ResourceManifest{Capabilities: resourcemanifest.ResourceManifestCapabilities{SupportsEnsure: true}}, nil
 		}
-		deps.runResourceCLI = func(string, []string, io.Writer, io.Writer) error { ensureCalls++; return nil }
-		deps.runResource = func(string, []string, io.Writer, io.Writer) error { resourceStarts++; return nil }
+		deps.runResourceCLI = func(context.Context, string, []string, io.Writer, io.Writer) error { ensureCalls++; return nil }
+		deps.runResource = func(context.Context, string, []string, io.Writer, io.Writer) error { resourceStarts++; return nil }
 	})
-	allowRestartFixtureBuilds(runner)
 	if _, err := runner.Start("agent-manager", StartOptions{}); err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +81,7 @@ func TestAgentManagerRestartLeavesOwnerServingWhenRequiredDependencyReadFails(t 
 	writeLifecycleFixtureManifest(t, root, manifest)
 	unavailable := false
 	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.resourceStatus = func(name string, _ bool) (resourcecontrol.Status, error) {
+		deps.resourceStatus = func(_ context.Context, name string, _ bool) (resourcecontrol.Status, error) {
 			if unavailable {
 				return resourcecontrol.Status{}, errors.New("resource observation failed")
 			}
@@ -98,7 +89,6 @@ func TestAgentManagerRestartLeavesOwnerServingWhenRequiredDependencyReadFails(t 
 			return resourcecontrol.Status{Resource: resources.Resource{Name: name}, Running: true, Healthy: &healthy}, nil
 		}
 	})
-	allowRestartFixtureBuilds(runner)
 	if _, err := runner.Start("agent-manager", StartOptions{}); err != nil {
 		t.Fatal(err)
 	}

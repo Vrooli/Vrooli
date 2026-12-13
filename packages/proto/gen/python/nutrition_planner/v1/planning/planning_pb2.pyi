@@ -490,7 +490,7 @@ class ExportGroceriesPDFResponse(_message.Message):
     def __init__(self, filename: _Optional[str] = ..., content: _Optional[bytes] = ..., revision: _Optional[int] = ...) -> None: ...
 
 class ShoppingLine(_message.Message):
-    __slots__ = ("key", "label", "need", "stock", "missing", "package_count", "price", "source_recipe_ids", "checked", "portion_cost", "checkout_total", "actual_spend", "have_this", "actual_quantity", "actual_unit", "actual_price", "purchase_omitted", "manual", "aisle", "manual_fulfilled", "manual_removed", "pickup", "remaining_to_pick_up", "pickup_unit", "pickup_amount", "available_stock")
+    __slots__ = ("key", "label", "need", "stock", "missing", "package_count", "price", "source_recipe_ids", "checked", "portion_cost", "checkout_total", "actual_spend", "have_this", "actual_quantity", "actual_unit", "actual_price", "purchase_omitted", "manual", "aisle", "manual_fulfilled", "manual_removed", "pickup", "remaining_to_pick_up", "pickup_unit", "pickup_amount", "available_stock", "pickup_mismatch")
     KEY_FIELD_NUMBER: _ClassVar[int]
     LABEL_FIELD_NUMBER: _ClassVar[int]
     NEED_FIELD_NUMBER: _ClassVar[int]
@@ -517,6 +517,7 @@ class ShoppingLine(_message.Message):
     PICKUP_UNIT_FIELD_NUMBER: _ClassVar[int]
     PICKUP_AMOUNT_FIELD_NUMBER: _ClassVar[int]
     AVAILABLE_STOCK_FIELD_NUMBER: _ClassVar[int]
+    PICKUP_MISMATCH_FIELD_NUMBER: _ClassVar[int]
     key: str
     label: str
     need: str
@@ -543,10 +544,11 @@ class ShoppingLine(_message.Message):
     pickup_unit: str
     pickup_amount: str
     available_stock: str
-    def __init__(self, key: _Optional[str] = ..., label: _Optional[str] = ..., need: _Optional[str] = ..., stock: _Optional[str] = ..., missing: _Optional[str] = ..., package_count: _Optional[str] = ..., price: _Optional[str] = ..., source_recipe_ids: _Optional[_Iterable[str]] = ..., checked: _Optional[bool] = ..., portion_cost: _Optional[str] = ..., checkout_total: _Optional[str] = ..., actual_spend: _Optional[str] = ..., have_this: _Optional[bool] = ..., actual_quantity: _Optional[str] = ..., actual_unit: _Optional[str] = ..., actual_price: _Optional[str] = ..., purchase_omitted: _Optional[bool] = ..., manual: _Optional[bool] = ..., aisle: _Optional[str] = ..., manual_fulfilled: _Optional[str] = ..., manual_removed: _Optional[bool] = ..., pickup: _Optional[_Union[ShoppingPickup, _Mapping]] = ..., remaining_to_pick_up: _Optional[str] = ..., pickup_unit: _Optional[str] = ..., pickup_amount: _Optional[str] = ..., available_stock: _Optional[str] = ...) -> None: ...
+    pickup_mismatch: bool
+    def __init__(self, key: _Optional[str] = ..., label: _Optional[str] = ..., need: _Optional[str] = ..., stock: _Optional[str] = ..., missing: _Optional[str] = ..., package_count: _Optional[str] = ..., price: _Optional[str] = ..., source_recipe_ids: _Optional[_Iterable[str]] = ..., checked: _Optional[bool] = ..., portion_cost: _Optional[str] = ..., checkout_total: _Optional[str] = ..., actual_spend: _Optional[str] = ..., have_this: _Optional[bool] = ..., actual_quantity: _Optional[str] = ..., actual_unit: _Optional[str] = ..., actual_price: _Optional[str] = ..., purchase_omitted: _Optional[bool] = ..., manual: _Optional[bool] = ..., aisle: _Optional[str] = ..., manual_fulfilled: _Optional[str] = ..., manual_removed: _Optional[bool] = ..., pickup: _Optional[_Union[ShoppingPickup, _Mapping]] = ..., remaining_to_pick_up: _Optional[str] = ..., pickup_unit: _Optional[str] = ..., pickup_amount: _Optional[str] = ..., available_stock: _Optional[str] = ..., pickup_mismatch: _Optional[bool] = ...) -> None: ...
 
 class GetShoppingPreviewResponse(_message.Message):
-    __slots__ = ("revision", "lines", "latest_purchase_review", "aisle_order", "manual_history", "purchase_lookup", "added_quantities", "preparations", "actual_spend")
+    __slots__ = ("revision", "lines", "latest_purchase_review", "aisle_order", "manual_history", "purchase_lookup", "added_quantities", "preparations", "actual_spend", "demand_changes")
     REVISION_FIELD_NUMBER: _ClassVar[int]
     LINES_FIELD_NUMBER: _ClassVar[int]
     LATEST_PURCHASE_REVIEW_FIELD_NUMBER: _ClassVar[int]
@@ -556,6 +558,7 @@ class GetShoppingPreviewResponse(_message.Message):
     ADDED_QUANTITIES_FIELD_NUMBER: _ClassVar[int]
     PREPARATIONS_FIELD_NUMBER: _ClassVar[int]
     ACTUAL_SPEND_FIELD_NUMBER: _ClassVar[int]
+    DEMAND_CHANGES_FIELD_NUMBER: _ClassVar[int]
     revision: int
     lines: _containers.RepeatedCompositeFieldContainer[ShoppingLine]
     latest_purchase_review: ShoppingPurchaseReview
@@ -565,7 +568,26 @@ class GetShoppingPreviewResponse(_message.Message):
     added_quantities: _containers.RepeatedCompositeFieldContainer[ShoppingAddedQuantity]
     preparations: _containers.RepeatedCompositeFieldContainer[ShoppingPreparation]
     actual_spend: ShoppingActualSpend
-    def __init__(self, revision: _Optional[int] = ..., lines: _Optional[_Iterable[_Union[ShoppingLine, _Mapping]]] = ..., latest_purchase_review: _Optional[_Union[ShoppingPurchaseReview, _Mapping]] = ..., aisle_order: _Optional[_Iterable[str]] = ..., manual_history: _Optional[_Iterable[_Union[ShoppingLine, _Mapping]]] = ..., purchase_lookup: _Optional[_Union[ShoppingPurchaseLookup, _Mapping]] = ..., added_quantities: _Optional[_Iterable[_Union[ShoppingAddedQuantity, _Mapping]]] = ..., preparations: _Optional[_Iterable[_Union[ShoppingPreparation, _Mapping]]] = ..., actual_spend: _Optional[_Union[ShoppingActualSpend, _Mapping]] = ...) -> None: ...
+    demand_changes: _containers.RepeatedCompositeFieldContainer[ShoppingDemandChange]
+    def __init__(self, revision: _Optional[int] = ..., lines: _Optional[_Iterable[_Union[ShoppingLine, _Mapping]]] = ..., latest_purchase_review: _Optional[_Union[ShoppingPurchaseReview, _Mapping]] = ..., aisle_order: _Optional[_Iterable[str]] = ..., manual_history: _Optional[_Iterable[_Union[ShoppingLine, _Mapping]]] = ..., purchase_lookup: _Optional[_Union[ShoppingPurchaseLookup, _Mapping]] = ..., added_quantities: _Optional[_Iterable[_Union[ShoppingAddedQuantity, _Mapping]]] = ..., preparations: _Optional[_Iterable[_Union[ShoppingPreparation, _Mapping]]] = ..., actual_spend: _Optional[_Union[ShoppingActualSpend, _Mapping]] = ..., demand_changes: _Optional[_Iterable[_Union[ShoppingDemandChange, _Mapping]]] = ...) -> None: ...
+
+class ShoppingDemandChange(_message.Message):
+    __slots__ = ("line_key", "label", "kind", "before_need", "after_need", "change_amount", "unit")
+    LINE_KEY_FIELD_NUMBER: _ClassVar[int]
+    LABEL_FIELD_NUMBER: _ClassVar[int]
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    BEFORE_NEED_FIELD_NUMBER: _ClassVar[int]
+    AFTER_NEED_FIELD_NUMBER: _ClassVar[int]
+    CHANGE_AMOUNT_FIELD_NUMBER: _ClassVar[int]
+    UNIT_FIELD_NUMBER: _ClassVar[int]
+    line_key: str
+    label: str
+    kind: str
+    before_need: str
+    after_need: str
+    change_amount: str
+    unit: str
+    def __init__(self, line_key: _Optional[str] = ..., label: _Optional[str] = ..., kind: _Optional[str] = ..., before_need: _Optional[str] = ..., after_need: _Optional[str] = ..., change_amount: _Optional[str] = ..., unit: _Optional[str] = ...) -> None: ...
 
 class ShoppingActualSpend(_message.Message):
     __slots__ = ("known_amount", "priced_lines", "total_lines")
@@ -690,16 +712,20 @@ class SetShoppingCheckedResponse(_message.Message):
     def __init__(self, checked: _Optional[bool] = ...) -> None: ...
 
 class ShoppingPickup(_message.Message):
-    __slots__ = ("id", "amount", "unit", "stock_compatible")
+    __slots__ = ("id", "amount", "unit", "stock_compatible", "planned_need", "planned_unit")
     ID_FIELD_NUMBER: _ClassVar[int]
     AMOUNT_FIELD_NUMBER: _ClassVar[int]
     UNIT_FIELD_NUMBER: _ClassVar[int]
     STOCK_COMPATIBLE_FIELD_NUMBER: _ClassVar[int]
+    PLANNED_NEED_FIELD_NUMBER: _ClassVar[int]
+    PLANNED_UNIT_FIELD_NUMBER: _ClassVar[int]
     id: str
     amount: str
     unit: str
     stock_compatible: bool
-    def __init__(self, id: _Optional[str] = ..., amount: _Optional[str] = ..., unit: _Optional[str] = ..., stock_compatible: _Optional[bool] = ...) -> None: ...
+    planned_need: str
+    planned_unit: str
+    def __init__(self, id: _Optional[str] = ..., amount: _Optional[str] = ..., unit: _Optional[str] = ..., stock_compatible: _Optional[bool] = ..., planned_need: _Optional[str] = ..., planned_unit: _Optional[str] = ...) -> None: ...
 
 class SetShoppingPickupRequest(_message.Message):
     __slots__ = ("workspace_id", "line_key", "pickup_id", "expected_pickup_id", "amount", "unit", "expected_plan_revision")
@@ -946,22 +972,44 @@ class MealPreference(_message.Message):
     def __init__(self, recipe_id: _Optional[str] = ..., recipe_name: _Optional[str] = ..., excluded: _Optional[bool] = ..., learned_signal: _Optional[str] = ..., cooldown_until: _Optional[str] = ..., recent_effort_feedback: _Optional[_Union[RecentEffortFeedback, _Mapping]] = ...) -> None: ...
 
 class GetMealPreferencesResponse(_message.Message):
-    __slots__ = ("cooldown_days", "meals")
+    __slots__ = ("cooldown_days", "meals", "quick_active_minutes", "cross_slot_frequency", "slot_pairs")
     COOLDOWN_DAYS_FIELD_NUMBER: _ClassVar[int]
     MEALS_FIELD_NUMBER: _ClassVar[int]
+    QUICK_ACTIVE_MINUTES_FIELD_NUMBER: _ClassVar[int]
+    CROSS_SLOT_FREQUENCY_FIELD_NUMBER: _ClassVar[int]
+    SLOT_PAIRS_FIELD_NUMBER: _ClassVar[int]
     cooldown_days: int
     meals: _containers.RepeatedCompositeFieldContainer[MealPreference]
-    def __init__(self, cooldown_days: _Optional[int] = ..., meals: _Optional[_Iterable[_Union[MealPreference, _Mapping]]] = ...) -> None: ...
+    quick_active_minutes: int
+    cross_slot_frequency: int
+    slot_pairs: _containers.RepeatedCompositeFieldContainer[MealSlotPairPreference]
+    def __init__(self, cooldown_days: _Optional[int] = ..., meals: _Optional[_Iterable[_Union[MealPreference, _Mapping]]] = ..., quick_active_minutes: _Optional[int] = ..., cross_slot_frequency: _Optional[int] = ..., slot_pairs: _Optional[_Iterable[_Union[MealSlotPairPreference, _Mapping]]] = ...) -> None: ...
+
+class MealSlotPairPreference(_message.Message):
+    __slots__ = ("suggested_slot", "target_slot", "frequency")
+    SUGGESTED_SLOT_FIELD_NUMBER: _ClassVar[int]
+    TARGET_SLOT_FIELD_NUMBER: _ClassVar[int]
+    FREQUENCY_FIELD_NUMBER: _ClassVar[int]
+    suggested_slot: str
+    target_slot: str
+    frequency: int
+    def __init__(self, suggested_slot: _Optional[str] = ..., target_slot: _Optional[str] = ..., frequency: _Optional[int] = ...) -> None: ...
 
 class UpdateMealPreferencesRequest(_message.Message):
-    __slots__ = ("workspace_id", "cooldown_days", "reset_learned")
+    __slots__ = ("workspace_id", "cooldown_days", "reset_learned", "quick_active_minutes", "cross_slot_frequency", "slot_pairs")
     WORKSPACE_ID_FIELD_NUMBER: _ClassVar[int]
     COOLDOWN_DAYS_FIELD_NUMBER: _ClassVar[int]
     RESET_LEARNED_FIELD_NUMBER: _ClassVar[int]
+    QUICK_ACTIVE_MINUTES_FIELD_NUMBER: _ClassVar[int]
+    CROSS_SLOT_FREQUENCY_FIELD_NUMBER: _ClassVar[int]
+    SLOT_PAIRS_FIELD_NUMBER: _ClassVar[int]
     workspace_id: str
     cooldown_days: int
     reset_learned: bool
-    def __init__(self, workspace_id: _Optional[str] = ..., cooldown_days: _Optional[int] = ..., reset_learned: _Optional[bool] = ...) -> None: ...
+    quick_active_minutes: int
+    cross_slot_frequency: int
+    slot_pairs: _containers.RepeatedCompositeFieldContainer[MealSlotPairPreference]
+    def __init__(self, workspace_id: _Optional[str] = ..., cooldown_days: _Optional[int] = ..., reset_learned: _Optional[bool] = ..., quick_active_minutes: _Optional[int] = ..., cross_slot_frequency: _Optional[int] = ..., slot_pairs: _Optional[_Iterable[_Union[MealSlotPairPreference, _Mapping]]] = ...) -> None: ...
 
 class AddManualShoppingItemRequest(_message.Message):
     __slots__ = ("workspace_id", "line_key", "label", "amount", "unit", "aisle")

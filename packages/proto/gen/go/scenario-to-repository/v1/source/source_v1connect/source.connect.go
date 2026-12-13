@@ -33,6 +33,9 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// SourceRepositoryServiceListSourceTargetsProcedure is the fully-qualified name of the
+	// SourceRepositoryService's ListSourceTargets RPC.
+	SourceRepositoryServiceListSourceTargetsProcedure = "/vrooli.scenario_to_repository.v1.source.SourceRepositoryService/ListSourceTargets"
 	// SourceRepositoryServiceAnalyzeClosureProcedure is the fully-qualified name of the
 	// SourceRepositoryService's AnalyzeClosure RPC.
 	SourceRepositoryServiceAnalyzeClosureProcedure = "/vrooli.scenario_to_repository.v1.source.SourceRepositoryService/AnalyzeClosure"
@@ -68,6 +71,7 @@ const (
 // SourceRepositoryServiceClient is a client for the
 // vrooli.scenario_to_repository.v1.source.SourceRepositoryService service.
 type SourceRepositoryServiceClient interface {
+	ListSourceTargets(context.Context, *connect.Request[source.ListSourceTargetsRequest]) (*connect.Response[source.ListSourceTargetsResponse], error)
 	AnalyzeClosure(context.Context, *connect.Request[source.AnalyzeClosureRequest]) (*connect.Response[source.ClosureResponse], error)
 	AssembleExport(context.Context, *connect.Request[source.AssembleExportRequest]) (*connect.Response[source.ArtifactResponse], error)
 	VerifyExport(context.Context, *connect.Request[source.VerifyExportRequest]) (*connect.Response[source.VerificationResponse], error)
@@ -94,6 +98,12 @@ func NewSourceRepositoryServiceClient(httpClient connect.HTTPClient, baseURL str
 	baseURL = strings.TrimRight(baseURL, "/")
 	sourceRepositoryServiceMethods := source.File_scenario_to_repository_v1_source_source_proto.Services().ByName("SourceRepositoryService").Methods()
 	return &sourceRepositoryServiceClient{
+		listSourceTargets: connect.NewClient[source.ListSourceTargetsRequest, source.ListSourceTargetsResponse](
+			httpClient,
+			baseURL+SourceRepositoryServiceListSourceTargetsProcedure,
+			connect.WithSchema(sourceRepositoryServiceMethods.ByName("ListSourceTargets")),
+			connect.WithClientOptions(opts...),
+		),
 		analyzeClosure: connect.NewClient[source.AnalyzeClosureRequest, source.ClosureResponse](
 			httpClient,
 			baseURL+SourceRepositoryServiceAnalyzeClosureProcedure,
@@ -159,6 +169,7 @@ func NewSourceRepositoryServiceClient(httpClient connect.HTTPClient, baseURL str
 
 // sourceRepositoryServiceClient implements SourceRepositoryServiceClient.
 type sourceRepositoryServiceClient struct {
+	listSourceTargets       *connect.Client[source.ListSourceTargetsRequest, source.ListSourceTargetsResponse]
 	analyzeClosure          *connect.Client[source.AnalyzeClosureRequest, source.ClosureResponse]
 	assembleExport          *connect.Client[source.AssembleExportRequest, source.ArtifactResponse]
 	verifyExport            *connect.Client[source.VerifyExportRequest, source.VerificationResponse]
@@ -169,6 +180,12 @@ type sourceRepositoryServiceClient struct {
 	getDistributionContents *connect.Client[source.GetDistributionContentsRequest, source.DistributionContentsResponse]
 	getPublicationHandoff   *connect.Client[source.GetPublicationHandoffRequest, source.PublicationHandoffResponse]
 	getDistributionDrift    *connect.Client[source.GetDistributionDriftRequest, source.DistributionDriftResponse]
+}
+
+// ListSourceTargets calls
+// vrooli.scenario_to_repository.v1.source.SourceRepositoryService.ListSourceTargets.
+func (c *sourceRepositoryServiceClient) ListSourceTargets(ctx context.Context, req *connect.Request[source.ListSourceTargetsRequest]) (*connect.Response[source.ListSourceTargetsResponse], error) {
+	return c.listSourceTargets.CallUnary(ctx, req)
 }
 
 // AnalyzeClosure calls
@@ -233,6 +250,7 @@ func (c *sourceRepositoryServiceClient) GetDistributionDrift(ctx context.Context
 // SourceRepositoryServiceHandler is an implementation of the
 // vrooli.scenario_to_repository.v1.source.SourceRepositoryService service.
 type SourceRepositoryServiceHandler interface {
+	ListSourceTargets(context.Context, *connect.Request[source.ListSourceTargetsRequest]) (*connect.Response[source.ListSourceTargetsResponse], error)
 	AnalyzeClosure(context.Context, *connect.Request[source.AnalyzeClosureRequest]) (*connect.Response[source.ClosureResponse], error)
 	AssembleExport(context.Context, *connect.Request[source.AssembleExportRequest]) (*connect.Response[source.ArtifactResponse], error)
 	VerifyExport(context.Context, *connect.Request[source.VerifyExportRequest]) (*connect.Response[source.VerificationResponse], error)
@@ -254,6 +272,12 @@ type SourceRepositoryServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewSourceRepositoryServiceHandler(svc SourceRepositoryServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	sourceRepositoryServiceMethods := source.File_scenario_to_repository_v1_source_source_proto.Services().ByName("SourceRepositoryService").Methods()
+	sourceRepositoryServiceListSourceTargetsHandler := connect.NewUnaryHandler(
+		SourceRepositoryServiceListSourceTargetsProcedure,
+		svc.ListSourceTargets,
+		connect.WithSchema(sourceRepositoryServiceMethods.ByName("ListSourceTargets")),
+		connect.WithHandlerOptions(opts...),
+	)
 	sourceRepositoryServiceAnalyzeClosureHandler := connect.NewUnaryHandler(
 		SourceRepositoryServiceAnalyzeClosureProcedure,
 		svc.AnalyzeClosure,
@@ -316,6 +340,8 @@ func NewSourceRepositoryServiceHandler(svc SourceRepositoryServiceHandler, opts 
 	)
 	return "/vrooli.scenario_to_repository.v1.source.SourceRepositoryService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case SourceRepositoryServiceListSourceTargetsProcedure:
+			sourceRepositoryServiceListSourceTargetsHandler.ServeHTTP(w, r)
 		case SourceRepositoryServiceAnalyzeClosureProcedure:
 			sourceRepositoryServiceAnalyzeClosureHandler.ServeHTTP(w, r)
 		case SourceRepositoryServiceAssembleExportProcedure:
@@ -344,6 +370,10 @@ func NewSourceRepositoryServiceHandler(svc SourceRepositoryServiceHandler, opts 
 
 // UnimplementedSourceRepositoryServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedSourceRepositoryServiceHandler struct{}
+
+func (UnimplementedSourceRepositoryServiceHandler) ListSourceTargets(context.Context, *connect.Request[source.ListSourceTargetsRequest]) (*connect.Response[source.ListSourceTargetsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.scenario_to_repository.v1.source.SourceRepositoryService.ListSourceTargets is not implemented"))
+}
 
 func (UnimplementedSourceRepositoryServiceHandler) AnalyzeClosure(context.Context, *connect.Request[source.AnalyzeClosureRequest]) (*connect.Response[source.ClosureResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.scenario_to_repository.v1.source.SourceRepositoryService.AnalyzeClosure is not implemented"))

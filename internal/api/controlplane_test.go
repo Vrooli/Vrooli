@@ -42,14 +42,22 @@ func TestScenarioStatusMapsNewerRegistryToActionablePrecondition(t *testing.T) {
 func TestScenarioStatusPreservesManagedBuildIdentityAcrossTypedProjection(t *testing.T) {
 	const identity = "sha256:managed-build"
 	got := statusSingleMessage(scenarioapp.StatusSingleOutput{
-		Scenario: scenarioapp.StatusItemOutput{BuildIdentity: identity},
-		Runtime:  scenarioapp.InfoRuntimeData{BuildIdentity: identity},
+		Scenario: scenarioapp.StatusItemOutput{
+			BuildIdentity: identity,
+			NextAction:    scenarioapp.NextAction{Kind: scenarioapp.NextActionWait, ReasonCode: scenarioapp.NextActionReasonOperationInProgress, OperationID: "op-starting"},
+		},
+		Runtime: scenarioapp.InfoRuntimeData{BuildIdentity: identity},
 	})
 	if got.GetScenario().GetBuildIdentity() != identity {
 		t.Fatalf("scenario build_identity = %q, want %q", got.GetScenario().GetBuildIdentity(), identity)
 	}
 	if got.GetRuntime().GetBuildIdentity() != identity {
 		t.Fatalf("runtime build_identity = %q, want %q", got.GetRuntime().GetBuildIdentity(), identity)
+	}
+	nextAction := got.GetScenario().GetNextAction()
+	if nextAction == nil || nextAction.GetKind() != cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_WAIT ||
+		nextAction.GetReasonCode() != string(scenarioapp.NextActionReasonOperationInProgress) || nextAction.GetOperationId() != "op-starting" {
+		t.Fatalf("next_action = %+v, want canonical wait action", nextAction)
 	}
 }
 
@@ -324,8 +332,11 @@ func TestScenarioLifecycleRPCCeiling(t *testing.T) {
 				select {
 				case ctx := <-ops.observed:
 					if seconds == 0 {
-						if ctx != nil {
-							t.Fatal("zero ceiling changed the default context")
+						if ctx == nil {
+							t.Fatal("request context was not propagated")
+						}
+						if _, ok := ctx.Deadline(); ok {
+							t.Fatal("zero ceiling added a deadline")
 						}
 						return
 					}
@@ -372,6 +383,97 @@ func TestScenarioLifecycleRPCCeilingExpires(t *testing.T) {
 				t.Fatalf("operation error = %v", operationCtx.Err())
 			}
 		})
+	}
+}
+
+func TestScenarioLifecycleRPCCancellationReachesOperation(t *testing.T) {
+	for _, action := range []string{"start", "restart"} {
+		t.Run(action, func(t *testing.T) {
+			ops := &ceilingScenarioOps{observed: make(chan context.Context, 1), awaitDeadline: true}
+			_, handler := cliv1connect.NewScenarioControlPlaneServiceHandler(&scenarioControlPlaneHandler{lifecycleOperations: ops})
+			server := httptest.NewServer(handler)
+			defer server.Close()
+			client := cliv1connect.NewScenarioControlPlaneServiceClient(server.Client(), server.URL)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			finished := make(chan error, 1)
+			go func() {
+				var err error
+				if action == "start" {
+					_, err = client.StartScenario(ctx, connect.NewRequest(&cliv1.StartScenarioRequest{Name: "test"}))
+				} else {
+					_, err = client.RestartScenario(ctx, connect.NewRequest(&cliv1.RestartScenarioRequest{Name: "test"}))
+				}
+				finished <- err
+			}()
+
+			operationCtx := <-ops.observed
+			cancel()
+			select {
+			case err := <-finished:
+				if connect.CodeOf(err) != connect.CodeCanceled {
+					t.Fatalf("RPC error = %v, want canceled", err)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("lifecycle RPC did not return after caller cancellation")
+			}
+			select {
+			case <-operationCtx.Done():
+			case <-time.After(5 * time.Second):
+				t.Fatal("server lifecycle context did not observe caller cancellation")
+			}
+			if operationCtx.Err() != context.Canceled {
+				t.Fatalf("operation context error = %v, want canceled", operationCtx.Err())
+			}
+		})
+	}
+}
+
+type cancellationStopRunner struct {
+	scenarioapp.PhaseRunner
+	observed chan context.Context
+}
+
+func (r *cancellationStopRunner) Stop(_ string, opts lifecycle.StopOptions) error {
+	r.observed <- opts.Context
+	<-opts.Context.Done()
+	return opts.Context.Err()
+}
+
+func TestScenarioStopRPCCancellationReachesOperation(t *testing.T) {
+	runner := &cancellationStopRunner{observed: make(chan context.Context, 1)}
+	_, handler := cliv1connect.NewScenarioControlPlaneServiceHandler(&scenarioControlPlaneHandler{
+		app:         &App{},
+		phaseRunner: runner,
+	})
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	client := cliv1connect.NewScenarioControlPlaneServiceClient(server.Client(), server.URL)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	finished := make(chan error, 1)
+	go func() {
+		_, err := client.StopScenario(ctx, connect.NewRequest(&cliv1.StopScenarioRequest{Name: "test"}))
+		finished <- err
+	}()
+
+	operationCtx := <-runner.observed
+	cancel()
+	select {
+	case err := <-finished:
+		if connect.CodeOf(err) != connect.CodeCanceled {
+			t.Fatalf("RPC error = %v, want canceled", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("stop RPC did not return after caller cancellation")
+	}
+	select {
+	case <-operationCtx.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("server stop context did not observe caller cancellation")
+	}
+	if operationCtx.Err() != context.Canceled {
+		t.Fatalf("operation context error = %v, want canceled", operationCtx.Err())
 	}
 }
 
@@ -490,12 +592,15 @@ type freshnessRunner struct {
 	name string
 }
 
-func (r *freshnessRunner) WaitScenario(name string, opts lifecycle.WaitOptions) (lifecycle.WaitOutcome, error) {
+func (r *freshnessRunner) WaitScenarioContext(_ context.Context, name string, opts lifecycle.WaitOptions) (lifecycle.WaitOutcome, error) {
 	r.name = name
+	if opts.OperationID != "attempt-1" {
+		return lifecycle.WaitOutcome{}, fmt.Errorf("unexpected operation %q", opts.OperationID)
+	}
 	if opts.Timeout != 17*time.Second {
 		return lifecycle.WaitOutcome{}, fmt.Errorf("timeout %s, want 17s", opts.Timeout)
 	}
-	return lifecycle.WaitOutcome{Scenario: name, Attached: true, Verdict: lifecycle.WaitVerdictTimeout, TimedOut: true, Waited: 17 * time.Second}, nil
+	return lifecycle.WaitOutcome{Scenario: name, Attached: true, Verdict: lifecycle.WaitVerdictTimeout, TimedOut: true, Waited: 17 * time.Second, Operation: &lifecycle.StartOperationView{OperationID: opts.OperationID}}, nil
 }
 
 func (r *freshnessRunner) FreshnessReportByName(name, customPath string) (lifecycle.FreshnessReport, error) {
@@ -563,11 +668,11 @@ func TestScenarioWaitRPCValidatesCeilingAndReturnsTypedTimeout(t *testing.T) {
 			t.Fatalf("timeout %d error = %v", seconds, err)
 		}
 	}
-	response, err := client.WaitScenario(context.Background(), connect.NewRequest(&cliv1.WaitScenarioRequest{Name: "fixture", TimeoutSeconds: 17}))
+	response, err := client.WaitScenario(context.Background(), connect.NewRequest(&cliv1.WaitScenarioRequest{Name: "fixture", OperationId: "attempt-1", TimeoutSeconds: 17}))
 	if err != nil {
 		t.Fatalf("WaitScenario: %v", err)
 	}
-	if runner.name != "fixture" || response.Msg.GetScenario() != "fixture" || response.Msg.GetVerdict() != "timeout" || response.Msg.GetExitCode() != 124 || response.Msg.GetWaitedSeconds() != 17 {
+	if runner.name != "fixture" || response.Msg.GetScenario() != "fixture" || response.Msg.GetVerdict() != "timeout" || response.Msg.GetExitCode() != 124 || response.Msg.GetWaitedSeconds() != 17 || response.Msg.GetOperation().GetOperationId() != "attempt-1" {
 		t.Fatalf("wait result = %+v, runner target = %q", response.Msg, runner.name)
 	}
 }

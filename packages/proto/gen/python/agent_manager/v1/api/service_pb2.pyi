@@ -42,6 +42,21 @@ class WorkflowReconcileStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper)
     WORKFLOW_RECONCILE_STATUS_SKIPPED: _ClassVar[WorkflowReconcileStatus]
     WORKFLOW_RECONCILE_STATUS_FAILED_VALIDATION: _ClassVar[WorkflowReconcileStatus]
 
+class ArtifactVerificationStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    ARTIFACT_VERIFICATION_STATUS_UNSPECIFIED: _ClassVar[ArtifactVerificationStatus]
+    ARTIFACT_VERIFICATION_STATUS_VERIFIED: _ClassVar[ArtifactVerificationStatus]
+    ARTIFACT_VERIFICATION_STATUS_MISMATCH: _ClassVar[ArtifactVerificationStatus]
+    ARTIFACT_VERIFICATION_STATUS_UNKNOWN: _ClassVar[ArtifactVerificationStatus]
+
+class ArtifactVerificationReason(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    ARTIFACT_VERIFICATION_REASON_NONE: _ClassVar[ArtifactVerificationReason]
+    ARTIFACT_VERIFICATION_REASON_MISSING: _ClassVar[ArtifactVerificationReason]
+    ARTIFACT_VERIFICATION_REASON_WRONG_RUN: _ClassVar[ArtifactVerificationReason]
+    ARTIFACT_VERIFICATION_REASON_OVERSIZE: _ClassVar[ArtifactVerificationReason]
+    ARTIFACT_VERIFICATION_REASON_UNREADABLE: _ClassVar[ArtifactVerificationReason]
+
 class RunTreeResolution(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     RUN_TREE_RESOLUTION_UNSPECIFIED: _ClassVar[RunTreeResolution]
@@ -68,6 +83,15 @@ WORKFLOW_RECONCILE_STATUS_ACTIVATED: WorkflowReconcileStatus
 WORKFLOW_RECONCILE_STATUS_UNCHANGED: WorkflowReconcileStatus
 WORKFLOW_RECONCILE_STATUS_SKIPPED: WorkflowReconcileStatus
 WORKFLOW_RECONCILE_STATUS_FAILED_VALIDATION: WorkflowReconcileStatus
+ARTIFACT_VERIFICATION_STATUS_UNSPECIFIED: ArtifactVerificationStatus
+ARTIFACT_VERIFICATION_STATUS_VERIFIED: ArtifactVerificationStatus
+ARTIFACT_VERIFICATION_STATUS_MISMATCH: ArtifactVerificationStatus
+ARTIFACT_VERIFICATION_STATUS_UNKNOWN: ArtifactVerificationStatus
+ARTIFACT_VERIFICATION_REASON_NONE: ArtifactVerificationReason
+ARTIFACT_VERIFICATION_REASON_MISSING: ArtifactVerificationReason
+ARTIFACT_VERIFICATION_REASON_WRONG_RUN: ArtifactVerificationReason
+ARTIFACT_VERIFICATION_REASON_OVERSIZE: ArtifactVerificationReason
+ARTIFACT_VERIFICATION_REASON_UNREADABLE: ArtifactVerificationReason
 RUN_TREE_RESOLUTION_UNSPECIFIED: RunTreeResolution
 RUN_TREE_RESOLUTION_EXACT: RunTreeResolution
 RUN_TREE_RESOLUTION_NO_MATCH: RunTreeResolution
@@ -746,7 +770,7 @@ class ProfileRef(_message.Message):
     def __init__(self, profile_key: _Optional[str] = ..., defaults: _Optional[_Union[_profile_pb2.AgentProfile, _Mapping]] = ..., update_existing: _Optional[bool] = ...) -> None: ...
 
 class CreateRunRequest(_message.Message):
-    __slots__ = ("task_id", "agent_profile_id", "tag", "run_mode", "inline_config", "force", "idempotency_key", "profile_ref", "prompt", "existing_sandbox_id", "environment", "conversation_id", "parent_run_id", "execution_mode", "work_references", "requested_scopes", "execution_preferences", "target_instances", "charter_path")
+    __slots__ = ("task_id", "agent_profile_id", "tag", "run_mode", "inline_config", "force", "idempotency_key", "profile_ref", "prompt", "existing_sandbox_id", "environment", "conversation_id", "parent_run_id", "execution_mode", "work_references", "requested_scopes", "execution_preferences", "target_instances", "charter_path", "admission_contracts", "parent_contract_id")
     class EnvironmentEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -773,6 +797,8 @@ class CreateRunRequest(_message.Message):
     EXECUTION_PREFERENCES_FIELD_NUMBER: _ClassVar[int]
     TARGET_INSTANCES_FIELD_NUMBER: _ClassVar[int]
     CHARTER_PATH_FIELD_NUMBER: _ClassVar[int]
+    ADMISSION_CONTRACTS_FIELD_NUMBER: _ClassVar[int]
+    PARENT_CONTRACT_ID_FIELD_NUMBER: _ClassVar[int]
     task_id: str
     agent_profile_id: str
     tag: str
@@ -792,7 +818,9 @@ class CreateRunRequest(_message.Message):
     execution_preferences: _profile_pb2.ExecutionPreferences
     target_instances: _containers.RepeatedScalarFieldContainer[str]
     charter_path: str
-    def __init__(self, task_id: _Optional[str] = ..., agent_profile_id: _Optional[str] = ..., tag: _Optional[str] = ..., run_mode: _Optional[_Union[_types_pb2.RunMode, str]] = ..., inline_config: _Optional[_Union[_profile_pb2.RunConfigOverrides, _Mapping]] = ..., force: _Optional[bool] = ..., idempotency_key: _Optional[str] = ..., profile_ref: _Optional[_Union[ProfileRef, _Mapping]] = ..., prompt: _Optional[str] = ..., existing_sandbox_id: _Optional[str] = ..., environment: _Optional[_Mapping[str, str]] = ..., conversation_id: _Optional[str] = ..., parent_run_id: _Optional[str] = ..., execution_mode: _Optional[_Union[_types_pb2.ExecutionMode, str]] = ..., work_references: _Optional[_Iterable[_Union[_envelope_pb2.WorkReference, _Mapping]]] = ..., requested_scopes: _Optional[_Union[RunIdentityScopeRequest, _Mapping]] = ..., execution_preferences: _Optional[_Union[_profile_pb2.ExecutionPreferences, _Mapping]] = ..., target_instances: _Optional[_Iterable[str]] = ..., charter_path: _Optional[str] = ...) -> None: ...
+    admission_contracts: _containers.RepeatedCompositeFieldContainer[_run_pb2.AdmissionContractSnapshot]
+    parent_contract_id: str
+    def __init__(self, task_id: _Optional[str] = ..., agent_profile_id: _Optional[str] = ..., tag: _Optional[str] = ..., run_mode: _Optional[_Union[_types_pb2.RunMode, str]] = ..., inline_config: _Optional[_Union[_profile_pb2.RunConfigOverrides, _Mapping]] = ..., force: _Optional[bool] = ..., idempotency_key: _Optional[str] = ..., profile_ref: _Optional[_Union[ProfileRef, _Mapping]] = ..., prompt: _Optional[str] = ..., existing_sandbox_id: _Optional[str] = ..., environment: _Optional[_Mapping[str, str]] = ..., conversation_id: _Optional[str] = ..., parent_run_id: _Optional[str] = ..., execution_mode: _Optional[_Union[_types_pb2.ExecutionMode, str]] = ..., work_references: _Optional[_Iterable[_Union[_envelope_pb2.WorkReference, _Mapping]]] = ..., requested_scopes: _Optional[_Union[RunIdentityScopeRequest, _Mapping]] = ..., execution_preferences: _Optional[_Union[_profile_pb2.ExecutionPreferences, _Mapping]] = ..., target_instances: _Optional[_Iterable[str]] = ..., charter_path: _Optional[str] = ..., admission_contracts: _Optional[_Iterable[_Union[_run_pb2.AdmissionContractSnapshot, _Mapping]]] = ..., parent_contract_id: _Optional[str] = ...) -> None: ...
 
 class RunIdentityScopeRequest(_message.Message):
     __slots__ = ("scopes", "expected_owner_subject")
@@ -875,6 +903,62 @@ class GetRunResponse(_message.Message):
     RUN_FIELD_NUMBER: _ClassVar[int]
     run: _run_pb2.Run
     def __init__(self, run: _Optional[_Union[_run_pb2.Run, _Mapping]] = ...) -> None: ...
+
+class VerifyRunArtifactsRequest(_message.Message):
+    __slots__ = ("run_id", "artifacts")
+    RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    ARTIFACTS_FIELD_NUMBER: _ClassVar[int]
+    run_id: str
+    artifacts: _containers.RepeatedCompositeFieldContainer[ArtifactChecksumRef]
+    def __init__(self, run_id: _Optional[str] = ..., artifacts: _Optional[_Iterable[_Union[ArtifactChecksumRef, _Mapping]]] = ...) -> None: ...
+
+class StoreRunArtifactRequest(_message.Message):
+    __slots__ = ("type", "name", "content")
+    TYPE_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    CONTENT_FIELD_NUMBER: _ClassVar[int]
+    type: str
+    name: str
+    content: bytes
+    def __init__(self, type: _Optional[str] = ..., name: _Optional[str] = ..., content: _Optional[bytes] = ...) -> None: ...
+
+class StoreRunArtifactResponse(_message.Message):
+    __slots__ = ("artifact_id", "sha256", "content_size")
+    ARTIFACT_ID_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    CONTENT_SIZE_FIELD_NUMBER: _ClassVar[int]
+    artifact_id: str
+    sha256: str
+    content_size: int
+    def __init__(self, artifact_id: _Optional[str] = ..., sha256: _Optional[str] = ..., content_size: _Optional[int] = ...) -> None: ...
+
+class ArtifactChecksumRef(_message.Message):
+    __slots__ = ("artifact_id", "sha256")
+    ARTIFACT_ID_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    artifact_id: str
+    sha256: str
+    def __init__(self, artifact_id: _Optional[str] = ..., sha256: _Optional[str] = ...) -> None: ...
+
+class VerifyRunArtifactsResponse(_message.Message):
+    __slots__ = ("results",)
+    RESULTS_FIELD_NUMBER: _ClassVar[int]
+    results: _containers.RepeatedCompositeFieldContainer[ArtifactVerificationResult]
+    def __init__(self, results: _Optional[_Iterable[_Union[ArtifactVerificationResult, _Mapping]]] = ...) -> None: ...
+
+class ArtifactVerificationResult(_message.Message):
+    __slots__ = ("artifact_id", "status", "reason", "actual_sha256", "content_size")
+    ARTIFACT_ID_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    ACTUAL_SHA256_FIELD_NUMBER: _ClassVar[int]
+    CONTENT_SIZE_FIELD_NUMBER: _ClassVar[int]
+    artifact_id: str
+    status: ArtifactVerificationStatus
+    reason: ArtifactVerificationReason
+    actual_sha256: str
+    content_size: int
+    def __init__(self, artifact_id: _Optional[str] = ..., status: _Optional[_Union[ArtifactVerificationStatus, str]] = ..., reason: _Optional[_Union[ArtifactVerificationReason, str]] = ..., actual_sha256: _Optional[str] = ..., content_size: _Optional[int] = ...) -> None: ...
 
 class GetRunReportRequest(_message.Message):
     __slots__ = ("run_id",)
@@ -1157,6 +1241,15 @@ class GetRunTreeRequest(_message.Message):
     run_id: str
     def __init__(self, run_id: _Optional[str] = ...) -> None: ...
 
+class GetRunTreeEffortWindowRequest(_message.Message):
+    __slots__ = ("run_id", "to")
+    RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    FROM_FIELD_NUMBER: _ClassVar[int]
+    TO_FIELD_NUMBER: _ClassVar[int]
+    run_id: str
+    to: _timestamp_pb2.Timestamp
+    def __init__(self, run_id: _Optional[str] = ..., to: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., **kwargs) -> None: ...
+
 class GetRunTreeByWebConsoleThreadRequest(_message.Message):
     __slots__ = ("web_console_session_id", "thread_id")
     WEB_CONSOLE_SESSION_ID_FIELD_NUMBER: _ClassVar[int]
@@ -1178,7 +1271,7 @@ class GetRunTreeByWebConsoleThreadResponse(_message.Message):
     def __init__(self, resolution: _Optional[_Union[RunTreeResolution, str]] = ..., candidate_count: _Optional[int] = ..., root_run_id: _Optional[str] = ..., tree: _Optional[_Union[RunTree, _Mapping]] = ...) -> None: ...
 
 class RunTreeNode(_message.Message):
-    __slots__ = ("run_id", "parent_run_id", "depth", "status", "label", "runner", "model", "goal_delivery", "started_at", "ended_at", "elapsed_seconds", "weighted_tokens", "weighted_tokens_known", "orphaned", "charter_path", "children", "owner_expires_at", "step_back", "goal_id", "goal_identity_known", "usage_mode_id", "usage_mode_relation", "usage_mode_source", "usage_mode_basis", "active_ms", "wall_ms", "ledger_freshness", "measurement_coverage", "measurement_reason")
+    __slots__ = ("run_id", "parent_run_id", "depth", "status", "label", "runner", "model", "goal_delivery", "started_at", "ended_at", "elapsed_seconds", "weighted_tokens", "weighted_tokens_known", "orphaned", "charter_path", "children", "owner_expires_at", "step_back", "goal_id", "goal_identity_known", "usage_mode_id", "usage_mode_relation", "usage_mode_source", "usage_mode_basis", "active_ms", "wall_ms", "ledger_freshness", "measurement_coverage", "measurement_reason", "effort_active_ms", "effort_coverage", "effort_freshness", "effort_reason", "admission_contracts", "admission_contract_binding")
     RUN_ID_FIELD_NUMBER: _ClassVar[int]
     PARENT_RUN_ID_FIELD_NUMBER: _ClassVar[int]
     DEPTH_FIELD_NUMBER: _ClassVar[int]
@@ -1208,6 +1301,12 @@ class RunTreeNode(_message.Message):
     LEDGER_FRESHNESS_FIELD_NUMBER: _ClassVar[int]
     MEASUREMENT_COVERAGE_FIELD_NUMBER: _ClassVar[int]
     MEASUREMENT_REASON_FIELD_NUMBER: _ClassVar[int]
+    EFFORT_ACTIVE_MS_FIELD_NUMBER: _ClassVar[int]
+    EFFORT_COVERAGE_FIELD_NUMBER: _ClassVar[int]
+    EFFORT_FRESHNESS_FIELD_NUMBER: _ClassVar[int]
+    EFFORT_REASON_FIELD_NUMBER: _ClassVar[int]
+    ADMISSION_CONTRACTS_FIELD_NUMBER: _ClassVar[int]
+    ADMISSION_CONTRACT_BINDING_FIELD_NUMBER: _ClassVar[int]
     run_id: str
     parent_run_id: str
     depth: int
@@ -1237,19 +1336,37 @@ class RunTreeNode(_message.Message):
     ledger_freshness: str
     measurement_coverage: str
     measurement_reason: str
-    def __init__(self, run_id: _Optional[str] = ..., parent_run_id: _Optional[str] = ..., depth: _Optional[int] = ..., status: _Optional[_Union[_types_pb2.RunStatus, str]] = ..., label: _Optional[str] = ..., runner: _Optional[str] = ..., model: _Optional[str] = ..., goal_delivery: _Optional[str] = ..., started_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., ended_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., elapsed_seconds: _Optional[int] = ..., weighted_tokens: _Optional[float] = ..., weighted_tokens_known: _Optional[bool] = ..., orphaned: _Optional[bool] = ..., charter_path: _Optional[str] = ..., children: _Optional[_Iterable[_Union[RunTreeNode, _Mapping]]] = ..., owner_expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., step_back: _Optional[_Iterable[_Union[_effort_pb2.StepBackTrigger, _Mapping]]] = ..., goal_id: _Optional[str] = ..., goal_identity_known: _Optional[bool] = ..., usage_mode_id: _Optional[str] = ..., usage_mode_relation: _Optional[str] = ..., usage_mode_source: _Optional[str] = ..., usage_mode_basis: _Optional[str] = ..., active_ms: _Optional[int] = ..., wall_ms: _Optional[int] = ..., ledger_freshness: _Optional[str] = ..., measurement_coverage: _Optional[str] = ..., measurement_reason: _Optional[str] = ...) -> None: ...
+    effort_active_ms: int
+    effort_coverage: str
+    effort_freshness: str
+    effort_reason: str
+    admission_contracts: _containers.RepeatedCompositeFieldContainer[_run_pb2.AdmissionContractSnapshot]
+    admission_contract_binding: _run_pb2.AdmissionContractBinding
+    def __init__(self, run_id: _Optional[str] = ..., parent_run_id: _Optional[str] = ..., depth: _Optional[int] = ..., status: _Optional[_Union[_types_pb2.RunStatus, str]] = ..., label: _Optional[str] = ..., runner: _Optional[str] = ..., model: _Optional[str] = ..., goal_delivery: _Optional[str] = ..., started_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., ended_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., elapsed_seconds: _Optional[int] = ..., weighted_tokens: _Optional[float] = ..., weighted_tokens_known: _Optional[bool] = ..., orphaned: _Optional[bool] = ..., charter_path: _Optional[str] = ..., children: _Optional[_Iterable[_Union[RunTreeNode, _Mapping]]] = ..., owner_expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., step_back: _Optional[_Iterable[_Union[_effort_pb2.StepBackTrigger, _Mapping]]] = ..., goal_id: _Optional[str] = ..., goal_identity_known: _Optional[bool] = ..., usage_mode_id: _Optional[str] = ..., usage_mode_relation: _Optional[str] = ..., usage_mode_source: _Optional[str] = ..., usage_mode_basis: _Optional[str] = ..., active_ms: _Optional[int] = ..., wall_ms: _Optional[int] = ..., ledger_freshness: _Optional[str] = ..., measurement_coverage: _Optional[str] = ..., measurement_reason: _Optional[str] = ..., effort_active_ms: _Optional[int] = ..., effort_coverage: _Optional[str] = ..., effort_freshness: _Optional[str] = ..., effort_reason: _Optional[str] = ..., admission_contracts: _Optional[_Iterable[_Union[_run_pb2.AdmissionContractSnapshot, _Mapping]]] = ..., admission_contract_binding: _Optional[_Union[_run_pb2.AdmissionContractBinding, _Mapping]] = ...) -> None: ...
 
 class RunTree(_message.Message):
-    __slots__ = ("root", "node_count", "truncated", "max_child_depth")
+    __slots__ = ("root", "node_count", "truncated", "max_child_depth", "effort_from", "effort_to", "effort_active_ms", "effort_coverage", "effort_freshness", "effort_reason")
     ROOT_FIELD_NUMBER: _ClassVar[int]
     NODE_COUNT_FIELD_NUMBER: _ClassVar[int]
     TRUNCATED_FIELD_NUMBER: _ClassVar[int]
     MAX_CHILD_DEPTH_FIELD_NUMBER: _ClassVar[int]
+    EFFORT_FROM_FIELD_NUMBER: _ClassVar[int]
+    EFFORT_TO_FIELD_NUMBER: _ClassVar[int]
+    EFFORT_ACTIVE_MS_FIELD_NUMBER: _ClassVar[int]
+    EFFORT_COVERAGE_FIELD_NUMBER: _ClassVar[int]
+    EFFORT_FRESHNESS_FIELD_NUMBER: _ClassVar[int]
+    EFFORT_REASON_FIELD_NUMBER: _ClassVar[int]
     root: RunTreeNode
     node_count: int
     truncated: bool
     max_child_depth: int
-    def __init__(self, root: _Optional[_Union[RunTreeNode, _Mapping]] = ..., node_count: _Optional[int] = ..., truncated: _Optional[bool] = ..., max_child_depth: _Optional[int] = ...) -> None: ...
+    effort_from: _timestamp_pb2.Timestamp
+    effort_to: _timestamp_pb2.Timestamp
+    effort_active_ms: int
+    effort_coverage: str
+    effort_freshness: str
+    effort_reason: str
+    def __init__(self, root: _Optional[_Union[RunTreeNode, _Mapping]] = ..., node_count: _Optional[int] = ..., truncated: _Optional[bool] = ..., max_child_depth: _Optional[int] = ..., effort_from: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., effort_to: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., effort_active_ms: _Optional[int] = ..., effort_coverage: _Optional[str] = ..., effort_freshness: _Optional[str] = ..., effort_reason: _Optional[str] = ...) -> None: ...
 
 class ListRunsResponse(_message.Message):
     __slots__ = ("runs", "total", "has_more")

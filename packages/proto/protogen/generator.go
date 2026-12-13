@@ -87,7 +87,23 @@ func New(config Config) (*Generator, error) {
 	if config.PublishArtifacts && strings.TrimSpace(config.ArtifactRoot) == "" {
 		config.ArtifactRoot = ResolveArtifactRoot()
 	}
+	if config.PublishArtifacts && pathWithin(config.RepoRoot, config.ArtifactRoot) {
+		return nil, fmt.Errorf("protogen: artifact root %q is inside the repository checkout; use the external runtime artifact root or a private sandbox root", config.ArtifactRoot)
+	}
 	return &Generator{cfg: config}, nil
+}
+
+func pathWithin(root, candidate string) bool {
+	rootAbs, rootErr := filepath.Abs(root)
+	candidateAbs, candidateErr := filepath.Abs(candidate)
+	if rootErr != nil || candidateErr != nil {
+		return false
+	}
+	relative, err := filepath.Rel(rootAbs, candidateAbs)
+	if err != nil {
+		return false
+	}
+	return relative == "." || (relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)))
 }
 
 func DefaultConfig(repoRoot string) Config {

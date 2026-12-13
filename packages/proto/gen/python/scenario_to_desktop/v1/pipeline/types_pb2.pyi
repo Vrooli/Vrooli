@@ -123,7 +123,7 @@ class ElectronOptimizationProfile(_message.Message):
     def __init__(self, shared_runtime_readiness: _Optional[bool] = ..., secure_custom_scheme_ui: _Optional[bool] = ..., v8_snapshot_code_cache: _Optional[bool] = ..., electron_fuses: _Optional[bool] = ...) -> None: ...
 
 class DeployConfig(_message.Message):
-    __slots__ = ("target_name", "scenario_name", "remote_profile", "app_key", "update_url", "release_id", "channel", "deployment_manager_profile_id", "gate_timeout", "gate_poll_interval", "candidate_id", "destination_revision_id", "authorization_epoch", "readiness_review_key", "appimage_signatures")
+    __slots__ = ("target_name", "scenario_name", "remote_profile", "app_key", "update_url", "release_id", "channel", "deployment_manager_profile_id", "gate_timeout", "gate_poll_interval", "candidate_id", "destination_revision_id", "authorization_epoch", "readiness_review_key", "appimage_signatures", "candidate_qualification")
     class AppimageSignaturesEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -146,6 +146,7 @@ class DeployConfig(_message.Message):
     AUTHORIZATION_EPOCH_FIELD_NUMBER: _ClassVar[int]
     READINESS_REVIEW_KEY_FIELD_NUMBER: _ClassVar[int]
     APPIMAGE_SIGNATURES_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_QUALIFICATION_FIELD_NUMBER: _ClassVar[int]
     target_name: str
     scenario_name: str
     remote_profile: str
@@ -161,7 +162,161 @@ class DeployConfig(_message.Message):
     authorization_epoch: int
     readiness_review_key: str
     appimage_signatures: _containers.MessageMap[str, AppImageSignatureIdentity]
-    def __init__(self, target_name: _Optional[str] = ..., scenario_name: _Optional[str] = ..., remote_profile: _Optional[str] = ..., app_key: _Optional[str] = ..., update_url: _Optional[str] = ..., release_id: _Optional[str] = ..., channel: _Optional[str] = ..., deployment_manager_profile_id: _Optional[str] = ..., gate_timeout: _Optional[str] = ..., gate_poll_interval: _Optional[str] = ..., candidate_id: _Optional[str] = ..., destination_revision_id: _Optional[str] = ..., authorization_epoch: _Optional[int] = ..., readiness_review_key: _Optional[str] = ..., appimage_signatures: _Optional[_Mapping[str, AppImageSignatureIdentity]] = ...) -> None: ...
+    candidate_qualification: CandidateQualificationBinding
+    def __init__(self, target_name: _Optional[str] = ..., scenario_name: _Optional[str] = ..., remote_profile: _Optional[str] = ..., app_key: _Optional[str] = ..., update_url: _Optional[str] = ..., release_id: _Optional[str] = ..., channel: _Optional[str] = ..., deployment_manager_profile_id: _Optional[str] = ..., gate_timeout: _Optional[str] = ..., gate_poll_interval: _Optional[str] = ..., candidate_id: _Optional[str] = ..., destination_revision_id: _Optional[str] = ..., authorization_epoch: _Optional[int] = ..., readiness_review_key: _Optional[str] = ..., appimage_signatures: _Optional[_Mapping[str, AppImageSignatureIdentity]] = ..., candidate_qualification: _Optional[_Union[CandidateQualificationBinding, _Mapping]] = ...) -> None: ...
+
+class CandidateQualificationBinding(_message.Message):
+    __slots__ = ("scenario", "profile_id", "candidate_commit", "artifact_manifest_digest", "targets", "channel", "policy_version", "candidate_id", "destination_revision_id", "authorization_epoch")
+    SCENARIO_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_ID_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_COMMIT_FIELD_NUMBER: _ClassVar[int]
+    ARTIFACT_MANIFEST_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    TARGETS_FIELD_NUMBER: _ClassVar[int]
+    CHANNEL_FIELD_NUMBER: _ClassVar[int]
+    POLICY_VERSION_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_ID_FIELD_NUMBER: _ClassVar[int]
+    DESTINATION_REVISION_ID_FIELD_NUMBER: _ClassVar[int]
+    AUTHORIZATION_EPOCH_FIELD_NUMBER: _ClassVar[int]
+    scenario: str
+    profile_id: str
+    candidate_commit: str
+    artifact_manifest_digest: str
+    targets: _containers.RepeatedScalarFieldContainer[str]
+    channel: str
+    policy_version: int
+    candidate_id: str
+    destination_revision_id: str
+    authorization_epoch: int
+    def __init__(self, scenario: _Optional[str] = ..., profile_id: _Optional[str] = ..., candidate_commit: _Optional[str] = ..., artifact_manifest_digest: _Optional[str] = ..., targets: _Optional[_Iterable[str]] = ..., channel: _Optional[str] = ..., policy_version: _Optional[int] = ..., candidate_id: _Optional[str] = ..., destination_revision_id: _Optional[str] = ..., authorization_epoch: _Optional[int] = ...) -> None: ...
+
+class CandidateIntent(_message.Message):
+    __slots__ = ("scenario", "profile_id", "candidate_commit", "targets", "channel", "policy_version", "destination_revision_id", "authorization_epoch", "source_release_digest", "profile_revision", "policy_digest", "capability_declaration", "expected_linux_signer_ref")
+    SCENARIO_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_ID_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_COMMIT_FIELD_NUMBER: _ClassVar[int]
+    TARGETS_FIELD_NUMBER: _ClassVar[int]
+    CHANNEL_FIELD_NUMBER: _ClassVar[int]
+    POLICY_VERSION_FIELD_NUMBER: _ClassVar[int]
+    DESTINATION_REVISION_ID_FIELD_NUMBER: _ClassVar[int]
+    AUTHORIZATION_EPOCH_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_RELEASE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_REVISION_FIELD_NUMBER: _ClassVar[int]
+    POLICY_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    CAPABILITY_DECLARATION_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_LINUX_SIGNER_REF_FIELD_NUMBER: _ClassVar[int]
+    scenario: str
+    profile_id: str
+    candidate_commit: str
+    targets: _containers.RepeatedCompositeFieldContainer[CandidateTargetIdentity]
+    channel: str
+    policy_version: int
+    destination_revision_id: str
+    authorization_epoch: int
+    source_release_digest: str
+    profile_revision: str
+    policy_digest: str
+    capability_declaration: CandidateCapabilityDeclaration
+    expected_linux_signer_ref: str
+    def __init__(self, scenario: _Optional[str] = ..., profile_id: _Optional[str] = ..., candidate_commit: _Optional[str] = ..., targets: _Optional[_Iterable[_Union[CandidateTargetIdentity, _Mapping]]] = ..., channel: _Optional[str] = ..., policy_version: _Optional[int] = ..., destination_revision_id: _Optional[str] = ..., authorization_epoch: _Optional[int] = ..., source_release_digest: _Optional[str] = ..., profile_revision: _Optional[str] = ..., policy_digest: _Optional[str] = ..., capability_declaration: _Optional[_Union[CandidateCapabilityDeclaration, _Mapping]] = ..., expected_linux_signer_ref: _Optional[str] = ...) -> None: ...
+
+class CandidateBuildIdentity(_message.Message):
+    __slots__ = ("dependency_lock_digest", "build_inputs")
+    class BuildInputsEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: str
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[str] = ...) -> None: ...
+    DEPENDENCY_LOCK_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    BUILD_INPUTS_FIELD_NUMBER: _ClassVar[int]
+    dependency_lock_digest: str
+    build_inputs: _containers.ScalarMap[str, str]
+    def __init__(self, dependency_lock_digest: _Optional[str] = ..., build_inputs: _Optional[_Mapping[str, str]] = ...) -> None: ...
+
+class CandidateTargetIdentity(_message.Message):
+    __slots__ = ("id", "platform", "os", "architecture", "format")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    PLATFORM_FIELD_NUMBER: _ClassVar[int]
+    OS_FIELD_NUMBER: _ClassVar[int]
+    ARCHITECTURE_FIELD_NUMBER: _ClassVar[int]
+    FORMAT_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    platform: str
+    os: str
+    architecture: str
+    format: str
+    def __init__(self, id: _Optional[str] = ..., platform: _Optional[str] = ..., os: _Optional[str] = ..., architecture: _Optional[str] = ..., format: _Optional[str] = ...) -> None: ...
+
+class CandidateCapabilityDeclaration(_message.Message):
+    __slots__ = ("support_owner", "incident_owner", "customer_contact", "release_authority", "rollback_authority", "degraded_mode_authority")
+    SUPPORT_OWNER_FIELD_NUMBER: _ClassVar[int]
+    INCIDENT_OWNER_FIELD_NUMBER: _ClassVar[int]
+    CUSTOMER_CONTACT_FIELD_NUMBER: _ClassVar[int]
+    RELEASE_AUTHORITY_FIELD_NUMBER: _ClassVar[int]
+    ROLLBACK_AUTHORITY_FIELD_NUMBER: _ClassVar[int]
+    DEGRADED_MODE_AUTHORITY_FIELD_NUMBER: _ClassVar[int]
+    support_owner: str
+    incident_owner: str
+    customer_contact: str
+    release_authority: str
+    rollback_authority: str
+    degraded_mode_authority: str
+    def __init__(self, support_owner: _Optional[str] = ..., incident_owner: _Optional[str] = ..., customer_contact: _Optional[str] = ..., release_authority: _Optional[str] = ..., rollback_authority: _Optional[str] = ..., degraded_mode_authority: _Optional[str] = ...) -> None: ...
+
+class MaterializeCandidateArtifactRequest(_message.Message):
+    __slots__ = ("candidate_intent_id", "intent")
+    CANDIDATE_INTENT_ID_FIELD_NUMBER: _ClassVar[int]
+    INTENT_FIELD_NUMBER: _ClassVar[int]
+    candidate_intent_id: str
+    intent: CandidateIntent
+    def __init__(self, candidate_intent_id: _Optional[str] = ..., intent: _Optional[_Union[CandidateIntent, _Mapping]] = ...) -> None: ...
+
+class CandidateArtifactRef(_message.Message):
+    __slots__ = ("target_identity", "object_id", "sha256", "size", "created_at", "signature_digest", "signer_ref")
+    TARGET_IDENTITY_FIELD_NUMBER: _ClassVar[int]
+    OBJECT_ID_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    SIZE_FIELD_NUMBER: _ClassVar[int]
+    CREATED_AT_FIELD_NUMBER: _ClassVar[int]
+    SIGNATURE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    SIGNER_REF_FIELD_NUMBER: _ClassVar[int]
+    target_identity: CandidateTargetIdentity
+    object_id: str
+    sha256: str
+    size: int
+    created_at: _timestamp_pb2.Timestamp
+    signature_digest: str
+    signer_ref: str
+    def __init__(self, target_identity: _Optional[_Union[CandidateTargetIdentity, _Mapping]] = ..., object_id: _Optional[str] = ..., sha256: _Optional[str] = ..., size: _Optional[int] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., signature_digest: _Optional[str] = ..., signer_ref: _Optional[str] = ...) -> None: ...
+
+class CandidateSourceProvenance(_message.Message):
+    __slots__ = ("release_digest", "source_commit", "source_snapshot", "source_content_manifest_sha256", "bundle_sha256")
+    RELEASE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_COMMIT_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_SNAPSHOT_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_CONTENT_MANIFEST_SHA256_FIELD_NUMBER: _ClassVar[int]
+    BUNDLE_SHA256_FIELD_NUMBER: _ClassVar[int]
+    release_digest: str
+    source_commit: str
+    source_snapshot: str
+    source_content_manifest_sha256: str
+    bundle_sha256: str
+    def __init__(self, release_digest: _Optional[str] = ..., source_commit: _Optional[str] = ..., source_snapshot: _Optional[str] = ..., source_content_manifest_sha256: _Optional[str] = ..., bundle_sha256: _Optional[str] = ...) -> None: ...
+
+class MaterializeCandidateArtifactResponse(_message.Message):
+    __slots__ = ("candidate_intent_id", "intent", "source", "artifacts", "source_build_identity")
+    CANDIDATE_INTENT_ID_FIELD_NUMBER: _ClassVar[int]
+    INTENT_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    ARTIFACTS_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_BUILD_IDENTITY_FIELD_NUMBER: _ClassVar[int]
+    candidate_intent_id: str
+    intent: CandidateIntent
+    source: CandidateSourceProvenance
+    artifacts: _containers.RepeatedCompositeFieldContainer[CandidateArtifactRef]
+    source_build_identity: CandidateBuildIdentity
+    def __init__(self, candidate_intent_id: _Optional[str] = ..., intent: _Optional[_Union[CandidateIntent, _Mapping]] = ..., source: _Optional[_Union[CandidateSourceProvenance, _Mapping]] = ..., artifacts: _Optional[_Iterable[_Union[CandidateArtifactRef, _Mapping]]] = ..., source_build_identity: _Optional[_Union[CandidateBuildIdentity, _Mapping]] = ...) -> None: ...
 
 class AppImageSignatureIdentity(_message.Message):
     __slots__ = ("digest", "signer_ref")
@@ -445,18 +600,20 @@ class DeployStageDetails(_message.Message):
     def __init__(self, artifacts: _Optional[_Iterable[_Union[DeployArtifactResult, _Mapping]]] = ..., update_url: _Optional[str] = ...) -> None: ...
 
 class DeployArtifactResult(_message.Message):
-    __slots__ = ("artifact_id", "platform", "sha512", "destination_object", "target_id")
+    __slots__ = ("artifact_id", "platform", "sha512", "destination_object", "target_id", "custody_object_id")
     ARTIFACT_ID_FIELD_NUMBER: _ClassVar[int]
     PLATFORM_FIELD_NUMBER: _ClassVar[int]
     SHA512_FIELD_NUMBER: _ClassVar[int]
     DESTINATION_OBJECT_FIELD_NUMBER: _ClassVar[int]
     TARGET_ID_FIELD_NUMBER: _ClassVar[int]
+    CUSTODY_OBJECT_ID_FIELD_NUMBER: _ClassVar[int]
     artifact_id: int
     platform: _common_pb2.Platform
     sha512: str
     destination_object: str
     target_id: str
-    def __init__(self, artifact_id: _Optional[int] = ..., platform: _Optional[_Union[_common_pb2.Platform, str]] = ..., sha512: _Optional[str] = ..., destination_object: _Optional[str] = ..., target_id: _Optional[str] = ...) -> None: ...
+    custody_object_id: str
+    def __init__(self, artifact_id: _Optional[int] = ..., platform: _Optional[_Union[_common_pb2.Platform, str]] = ..., sha512: _Optional[str] = ..., destination_object: _Optional[str] = ..., target_id: _Optional[str] = ..., custody_object_id: _Optional[str] = ...) -> None: ...
 
 class PipelineStatus(_message.Message):
     __slots__ = ("pipeline_id", "scenario_name", "status", "current_stage", "progress_percent", "progress_message", "current_state", "stages", "stage_order", "config", "started_at", "completed_at", "error", "final_artifacts", "stopped_after_stage", "parent_pipeline_id", "idempotency_key")

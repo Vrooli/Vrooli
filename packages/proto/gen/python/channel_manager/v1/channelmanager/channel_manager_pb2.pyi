@@ -125,23 +125,25 @@ class GetEligibilityResponse(_message.Message):
     def __init__(self, eligibility: _Optional[str] = ...) -> None: ...
 
 class SubmitReleaseRequest(_message.Message):
-    __slots__ = ("identity_id", "lane", "draft_id", "idempotency_key", "asset_ids", "disclosure_visible")
+    __slots__ = ("identity_id", "lane", "draft_id", "idempotency_key", "asset_ids", "disclosure_visible", "draft_revision_id")
     IDENTITY_ID_FIELD_NUMBER: _ClassVar[int]
     LANE_FIELD_NUMBER: _ClassVar[int]
     DRAFT_ID_FIELD_NUMBER: _ClassVar[int]
     IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     ASSET_IDS_FIELD_NUMBER: _ClassVar[int]
     DISCLOSURE_VISIBLE_FIELD_NUMBER: _ClassVar[int]
+    DRAFT_REVISION_ID_FIELD_NUMBER: _ClassVar[int]
     identity_id: str
     lane: str
     draft_id: str
     idempotency_key: str
     asset_ids: _containers.RepeatedScalarFieldContainer[str]
     disclosure_visible: bool
-    def __init__(self, identity_id: _Optional[str] = ..., lane: _Optional[str] = ..., draft_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., asset_ids: _Optional[_Iterable[str]] = ..., disclosure_visible: _Optional[bool] = ...) -> None: ...
+    draft_revision_id: str
+    def __init__(self, identity_id: _Optional[str] = ..., lane: _Optional[str] = ..., draft_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., asset_ids: _Optional[_Iterable[str]] = ..., disclosure_visible: _Optional[bool] = ..., draft_revision_id: _Optional[str] = ...) -> None: ...
 
 class ReleaseReceipt(_message.Message):
-    __slots__ = ("id", "draft_id", "action_id", "status", "platform_post_id", "published_url", "first_comment_status")
+    __slots__ = ("id", "draft_id", "action_id", "status", "platform_post_id", "published_url", "first_comment_status", "draft_revision_id")
     ID_FIELD_NUMBER: _ClassVar[int]
     DRAFT_ID_FIELD_NUMBER: _ClassVar[int]
     ACTION_ID_FIELD_NUMBER: _ClassVar[int]
@@ -149,6 +151,7 @@ class ReleaseReceipt(_message.Message):
     PLATFORM_POST_ID_FIELD_NUMBER: _ClassVar[int]
     PUBLISHED_URL_FIELD_NUMBER: _ClassVar[int]
     FIRST_COMMENT_STATUS_FIELD_NUMBER: _ClassVar[int]
+    DRAFT_REVISION_ID_FIELD_NUMBER: _ClassVar[int]
     id: str
     draft_id: str
     action_id: str
@@ -156,7 +159,8 @@ class ReleaseReceipt(_message.Message):
     platform_post_id: str
     published_url: str
     first_comment_status: str
-    def __init__(self, id: _Optional[str] = ..., draft_id: _Optional[str] = ..., action_id: _Optional[str] = ..., status: _Optional[str] = ..., platform_post_id: _Optional[str] = ..., published_url: _Optional[str] = ..., first_comment_status: _Optional[str] = ...) -> None: ...
+    draft_revision_id: str
+    def __init__(self, id: _Optional[str] = ..., draft_id: _Optional[str] = ..., action_id: _Optional[str] = ..., status: _Optional[str] = ..., platform_post_id: _Optional[str] = ..., published_url: _Optional[str] = ..., first_comment_status: _Optional[str] = ..., draft_revision_id: _Optional[str] = ...) -> None: ...
 
 class SubmitReleaseResponse(_message.Message):
     __slots__ = ("receipt",)

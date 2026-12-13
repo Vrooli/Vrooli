@@ -15,7 +15,6 @@ import (
 	engine "github.com/vrooli/vrooli/internal/capacity"
 	"github.com/vrooli/vrooli/internal/hostinventory"
 	"github.com/vrooli/vrooli/internal/hostpressure"
-	"github.com/vrooli/vrooli/packages/capacity/companion"
 )
 
 func testService(t *testing.T, snap hostinventory.Snapshot, attr engine.Attributor) Service {
@@ -44,6 +43,7 @@ func gpuSnapshot(totalGiB, usedGiB int64) hostinventory.Snapshot {
 	return hostinventory.Snapshot{GPUs: []hostinventory.GPU{{
 		Index: 0, Name: "Test", Source: "nvidia-smi",
 		VRAMBytes: uint64(gib(totalGiB)), VRAMUsedBytes: uint64(gib(usedGiB)),
+		VRAMTotalStatus: "measured", VRAMUsedStatus: "measured",
 	}}}
 }
 
@@ -142,45 +142,6 @@ func TestPlacementTableIsReadOnlyAndReportsUnmappedLiveClaims(t *testing.T) {
 	}
 	if len(out.Rows) != 1 || out.Rows[0].ClaimID != claim.ClaimID || out.Rows[0].Role != "unmapped:ollama" || out.Rows[0].EvidenceStatus != engine.PlacementEvidenceMissing {
 		t.Fatalf("unqualified live claim should appear as an explicit evidence gap: %+v", out)
-	}
-}
-
-func TestDiskReservationListExposesLegacyAdmissionRows(t *testing.T) {
-	ctx := context.Background()
-	dbPath := filepath.Join(t.TempDir(), "capacity.db")
-	root := t.TempDir()
-	// This test exercises list visibility of legacy leases, not the production
-	// host-floor policy. The test may run on a machine already below 120 GiB;
-	// give its isolated ledger an explicit test-only floor so fixture creation is
-	// independent of ambient free disk while production keeps the real floor.
-	testDiskFloor := int64(0)
-	now := time.Date(2026, 11, 10, 22, 0, 0, 0, time.UTC)
-	svc := Service{OpenStore: func(ctx context.Context) (Store, error) {
-		return engine.NewSQLiteStore(ctx, engine.Config{DBPath: dbPath, Clock: clockFunc(func() time.Time { return now }), MinimumDiskFloorBytes: &testDiskFloor})
-	}}
-
-	store, err := engine.NewSQLiteStore(ctx, engine.Config{DBPath: dbPath, Clock: clockFunc(func() time.Time { return now }), MinimumDiskFloorBytes: &testDiskFloor})
-	if err != nil {
-		t.Fatal(err)
-	}
-	first, err := store.ReserveDisk(ctx, "foreign:legacy-job", root, 1024, 0)
-	if err != nil {
-		t.Fatalf("ReserveDisk() error = %v", err)
-	}
-	if _, err := store.ReserveDisk(ctx, "other:legacy-job", root, 2048, 0); err != nil {
-		t.Fatalf("second ReserveDisk() error = %v", err)
-	}
-	if err := store.Close(); err != nil {
-		t.Fatal(err)
-	}
-	now = now.Add(20 * time.Minute) // deadline elapsed; cleanup is still unverified.
-
-	rows, err := svc.DiskReservationList(ctx, engine.DiskReservationFilter{ActiveOnly: true, OwnerID: "foreign:legacy-job"})
-	if err != nil {
-		t.Fatalf("DiskReservationList() error = %v", err)
-	}
-	if len(rows) != 1 || rows[0].ID != first.ID || rows[0].PeakBytes != 1024 || rows[0].FilesystemID == "" || rows[0].Status != "active" || !rows[0].ExpiresAt.Before(now) {
-		t.Fatalf("DiskReservationList() = %+v, want the filtered active legacy receipt", rows)
 	}
 }
 
@@ -339,11 +300,20 @@ func TestServiceClaimEnforceActuatesIdleProfile(t *testing.T) {
 		OpenStore: func(ctx context.Context) (Store, error) {
 			return engine.NewSQLiteStore(ctx, engine.Config{DBPath: dbPath, Clock: clockFunc(clk)})
 		},
-		Source: engine.StaticSource{Inventory: hostinventory.Snapshot{GPUs: []hostinventory.GPU{{
-			Index: 0, Name: "Test", Source: "nvidia-smi", VRAMBytes: uint64(gib(16)), VRAMUsedBytes: uint64(15*gib(1) + gib(1)/2),
-		}}}},
-		Exec:  exec,
-		Clock: clk,
+		// The reranker's process is attributed to it, so its use is read as part
+		// of the 15.5 GiB the device shows and not charged a second time.
+		Source: engine.StaticSource{Inventory: hostinventory.Snapshot{
+			GPUs: []hostinventory.GPU{{
+				Index: 0, Name: "Test", Source: "nvidia-smi", VRAMBytes: uint64(gib(16)), VRAMUsedBytes: uint64(15*gib(1) + gib(1)/2),
+				VRAMTotalStatus: "measured", VRAMUsedStatus: "measured",
+			}},
+			GPUProcesses:    []hostinventory.GPUProcess{{GPUIndex: 0, PID: 77, ProcessName: "reranker", UsedBytes: 1447034880}},
+			ProbeStatuses:   map[string]string{"nvidia_gpu": "ok", "nvidia_gpu_processes": "ok"},
+			FieldProvenance: map[string]hostinventory.Provenance{"gpu_processes": {ObservedAt: now.Add(2 * time.Second)}},
+		}},
+		Attributor: stubAttributor{77: {OwnerID: "reranker"}},
+		Exec:       exec,
+		Clock:      clk,
 	}
 	profile := `{"steps":[{"label":"large","amount_bytes":1447034880},{"label":"small","amount_bytes":633339904}],"apply":{"verb":"models","argv":["activate","--model","{label}"]},"upshift":true}`
 	t.Setenv("VROOLI_CAPACITY_ENFORCE", engine.EnforceOn)
@@ -423,7 +393,7 @@ func TestServicePolicyRoundTrip(t *testing.T) {
 func TestServiceReconcileNamesUnclaimedConsumers(t *testing.T) {
 	ctx := context.Background()
 	snap := hostinventory.Snapshot{
-		GPUs:         []hostinventory.GPU{{Index: 0, Name: "Test", Source: "nvidia-smi", VRAMBytes: uint64(gib(16))}},
+		GPUs:         []hostinventory.GPU{{Index: 0, Name: "Test", Source: "nvidia-smi", VRAMBytes: uint64(gib(16)), VRAMTotalStatus: "measured", VRAMUsedStatus: "measured"}},
 		GPUProcesses: []hostinventory.GPUProcess{{GPUIndex: 0, PID: 4242, ProcessName: "python", UsedBytes: uint64(gib(7))}},
 	}
 	attr := stubAttributor{4242: engine.Attribution{ContainerName: "/vrooli-whisper-1", OwnerID: "whisper"}}
@@ -484,7 +454,7 @@ func TestProcessInventoryRequiresSensorOwnerAndDeviceAccounting(t *testing.T) {
 func TestServiceSweepRefreshesObservedResidentClaim(t *testing.T) {
 	ctx := context.Background()
 	snap := hostinventory.Snapshot{
-		GPUs:         []hostinventory.GPU{{Index: 0, Name: "Test", Source: "nvidia-smi", VRAMBytes: uint64(gib(16))}},
+		GPUs:         []hostinventory.GPU{{Index: 0, Name: "Test", Source: "nvidia-smi", VRAMBytes: uint64(gib(16)), VRAMTotalStatus: "measured", VRAMUsedStatus: "measured"}},
 		GPUProcesses: []hostinventory.GPUProcess{{GPUIndex: 0, PID: 4242, ProcessName: "whisper", UsedBytes: uint64(gib(3))}},
 	}
 	attr := stubAttributor{4242: engine.Attribution{ContainerName: "/vrooli-whisper-1", OwnerID: "whisper"}}
@@ -663,7 +633,7 @@ func TestServiceClaimUsesPresenceBeforeResidentExpiry(t *testing.T) {
 	}
 }
 
-func TestDefaultVRAMClaimNativeJSONSupportsExactCompanionSelection(t *testing.T) {
+func TestDefaultVRAMClaimNativeJSONCarriesTheCanonicalDevice(t *testing.T) {
 	ctx := context.Background()
 	svc := testService(t, gpuSnapshot(16, 0), nil)
 	out, err := svc.Claim(ctx, ClaimRequest{OwnerKind: "resource", OwnerID: "model", ResourceKind: "vram", PreferredBytes: gib(4), FloorBytes: gib(4)})
@@ -686,30 +656,19 @@ func TestDefaultVRAMClaimNativeJSONSupportsExactCompanionSelection(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	wire, err := json.Marshal(list)
-	if err != nil {
-		t.Fatal(err)
-	}
-	reporter := companion.Reporter{Resource: "model", Exec: func(_ context.Context, _ string, args ...string) ([]byte, error) {
-		if args[1] != "list" {
-			t.Fatalf("unexpected mutation: %v", args)
-		}
-		return wire, nil
-	}}
-	selected, ok := reporter.ActiveClaim(ctx)
-	if !ok || selected.ClaimID != out.Claim.ClaimID || selected.GPUIndex == nil || *selected.GPUIndex != 0 {
-		t.Fatalf("actual native default GPU row refused by exact companion: selected=%+v ok=%v json=%s", selected, ok, wire)
+	if len(list.Claims) != 1 || list.Claims[0].GPUIndex == nil || *list.Claims[0].GPUIndex != 0 {
+		t.Fatalf("listing omitted the canonical device of a lifecycle row: %+v", list.Claims)
 	}
 	if out.Claim.GPUIndex == nil || *out.Claim.GPUIndex != 0 {
 		t.Fatalf("claim mutation projection omitted canonical device: %+v", out.Claim)
 	}
 	for _, kind := range []string{"ram", "cpu"} {
-		if got := viewClaim(engine.CapacityClaim{ResourceKind: kind}, engine.DefaultPolicy(), time.Now()); got.GPUIndex != nil {
+		if got := viewClaim(engine.CapacityClaim{ResourceKind: kind}, engine.DefaultPolicy(), time.Now(), nil); got.GPUIndex != nil {
 			t.Fatalf("%s unexpectedly gained GPU: %+v", kind, got)
 		}
 	}
 	one := 1
-	if got := viewClaim(engine.CapacityClaim{ResourceKind: "vram", GPUIndex: &one}, engine.DefaultPolicy(), time.Now()); got.GPUIndex == nil || *got.GPUIndex != 1 {
+	if got := viewClaim(engine.CapacityClaim{ResourceKind: "vram", GPUIndex: &one}, engine.DefaultPolicy(), time.Now(), nil); got.GPUIndex == nil || *got.GPUIndex != 1 {
 		t.Fatalf("explicit device changed: %+v", got)
 	}
 }
@@ -765,5 +724,55 @@ func TestServiceClaimUnknownSensingDoesNotGrant(t *testing.T) {
 	}
 	if out.Verdict.Kind != engine.VerdictDeny || out.Claim.Status != engine.StatusReserved {
 		t.Fatalf("unknown sensing became grant: %+v", out)
+	}
+}
+
+// --holder-pid binds the claim to a long-running producer: the claim records
+// that process as its holder and the JSON view shows holder_pid only when set.
+func TestServiceClaimRecordsAHolderOnlyWhenAsked(t *testing.T) {
+	ctx := context.Background()
+	svc := testService(t, gpuSnapshot(16, 4), nil)
+	held, err := svc.Claim(ctx, ClaimRequest{
+		OwnerKind: engine.OwnerKindOp, OwnerID: "image-tools:job-1", ResourceKind: engine.ResourceKindVRAM,
+		PreferredBytes: gib(2), FloorBytes: gib(2), HolderPID: os.Getpid(),
+	})
+	if err != nil {
+		t.Fatalf("Claim() with holder: %v", err)
+	}
+	if held.Claim.HolderPID != os.Getpid() {
+		t.Fatalf("holder_pid = %d, want %d", held.Claim.HolderPID, os.Getpid())
+	}
+	plain, err := svc.Claim(ctx, ClaimRequest{
+		OwnerKind: engine.OwnerKindOp, OwnerID: "image-tools:job-2", ResourceKind: engine.ResourceKindVRAM,
+		PreferredBytes: gib(2), FloorBytes: gib(2),
+	})
+	if err != nil {
+		t.Fatalf("Claim() without holder: %v", err)
+	}
+	if plain.Claim.HolderPID != 0 {
+		t.Fatalf("claim without --holder-pid recorded holder %d", plain.Claim.HolderPID)
+	}
+	list, err := svc.List(ctx, ListRequest{ActiveOnly: true})
+	if err != nil || len(list.Claims) != 2 {
+		t.Fatalf("List() = %+v, %v", list.Claims, err)
+	}
+	for _, view := range list.Claims {
+		raw, err := json.Marshal(view)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := view.OwnerID == "image-tools:job-1"
+		if got := strings.Contains(string(raw), fmt.Sprintf(`"holder_pid":%d`, os.Getpid())); got != want {
+			t.Fatalf("%s JSON = %s; holder_pid shown=%t, want %t", view.OwnerID, raw, got, want)
+		}
+		if !want && strings.Contains(string(raw), "holder_pid") {
+			t.Fatalf("%s JSON shows an unset holder: %s", view.OwnerID, raw)
+		}
+	}
+	if _, err := svc.Claim(ctx, ClaimRequest{
+		OwnerKind: engine.OwnerKindOp, OwnerID: "image-tools:job-3", ResourceKind: engine.ResourceKindVRAM,
+		PreferredBytes: gib(2), FloorBytes: gib(2), HolderPID: 1<<31 - 1,
+	}); err == nil || !strings.Contains(err.Error(), "--holder-pid") {
+		t.Fatalf("Claim() with an unreadable holder pid = %v, want a --holder-pid error", err)
 	}
 }

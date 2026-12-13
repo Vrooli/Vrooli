@@ -1,6 +1,7 @@
 package lifecycle
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,13 +11,16 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/vrooli/cli-core/cliutil"
+	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/scenario"
+	"github.com/vrooli/vrooli/internal/shell"
 )
 
 const goExecutablePath = "/usr/bin/go"
@@ -33,29 +37,98 @@ func cannedGoList(payload []byte, listErr error, goFound bool) hostProbeDeps {
 			return "", exec.ErrNotFound
 		},
 		goListJSON: func(string) ([]byte, error) { return payload, listErr },
+		readFile: func(path string) ([]byte, error) {
+			data, err := os.ReadFile(path)
+			if err == nil {
+				return data, nil
+			}
+			if strings.HasSuffix(path, ".sum") {
+				return nil, os.ErrNotExist
+			}
+			if strings.HasSuffix(path, ".mod") {
+				return []byte("module fixture\n"), nil
+			}
+			return []byte(filepath.ToSlash(path)), nil
+		},
 	}
 }
 
 const goListFixture = `
-{"Dir":"/repo/scenarios/x/api","Module":{"Dir":"/repo/scenarios/x/api","GoMod":"/repo/scenarios/x/api/go.mod"}}
-{"Dir":"/repo/packages/api-core/foo","Module":{"Dir":"/repo/packages/api-core","GoMod":"/repo/packages/api-core/go.mod"}}
-{"Dir":"/usr/lib/go/src/fmt","Standard":true}
-{"Dir":"/home/u/go/pkg/mod/github.com/x@v1/bar","Module":{"GoMod":"/home/u/go/pkg/mod/github.com/x@v1/go.mod"}}
+{"ImportPath":"example.test/scenario","Dir":"/repo/scenarios/x/api","GoFiles":["main.go"],"Module":{"Path":"example.test/scenario","Dir":"/repo/scenarios/x/api","GoMod":"/repo/scenarios/x/api/go.mod"}}
+{"ImportPath":"example.test/api-core/foo","Dir":"/repo/packages/api-core/foo","GoFiles":["foo.go"],"Module":{"Path":"example.test/api-core","Dir":"/repo/packages/api-core","GoMod":"/repo/packages/api-core/go.mod"}}
+{"ImportPath":"fmt","Dir":"/usr/lib/go/src/fmt","Standard":true}
+{"ImportPath":"github.com/x/bar","Dir":"/home/u/go/pkg/mod/github.com/x@v1/bar","GoFiles":["bar.go"],"Module":{"Path":"github.com/x","GoMod":"/home/u/go/pkg/mod/github.com/x@v1/go.mod"}}
 `
 
+// freshGoListFixture gives the shared resolver a real module root and real
+// metadata paths. The resolver asks the selected Go toolchain for effective
+// settings even when package-list JSON is supplied by this test seam.
+func freshGoListFixture(t *testing.T) (string, string, string, []byte) {
+	t.Helper()
+	root := t.TempDir()
+	componentDir := filepath.Join(root, "scenarios", "x", "api")
+	sharedDir := filepath.Join(root, "packages", "api-core")
+	externalRoot := t.TempDir()
+	externalDir := filepath.Join(externalRoot, "bar")
+	for _, dir := range []string{componentDir, sharedDir, externalDir} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for path, content := range map[string]string{
+		filepath.Join(componentDir, "go.mod"):     "module example.test/scenario\n\ngo 1.24\n",
+		filepath.Join(componentDir, "main.go"):    "package main\nfunc main() {}\n",
+		filepath.Join(root, "packages", "go.mod"): "module example.test/api-core\n\ngo 1.24\n",
+		filepath.Join(sharedDir, "foo.go"):        "package foo\n",
+		filepath.Join(externalRoot, "go.mod"):     "module github.com/x\n\ngo 1.24\n",
+		filepath.Join(externalDir, "bar.go"):      "package bar\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fmtDir := filepath.Join(runtime.GOROOT(), "src", "fmt")
+	packages := []map[string]any{
+		{"ImportPath": "example.test/scenario", "Dir": componentDir, "GoFiles": []string{"main.go"}, "Module": map[string]any{"Path": "example.test/scenario", "Dir": componentDir, "GoMod": filepath.Join(componentDir, "go.mod")}},
+		{"ImportPath": "example.test/api-core/foo", "Dir": sharedDir, "GoFiles": []string{"foo.go"}, "Module": map[string]any{"Path": "example.test/api-core", "Dir": filepath.Join(root, "packages"), "GoMod": filepath.Join(root, "packages", "go.mod")}},
+		{"ImportPath": "fmt", "Dir": fmtDir, "GoFiles": []string{"fmt.go"}, "Standard": true},
+		{"ImportPath": "github.com/x/bar", "Dir": externalDir, "GoFiles": []string{"bar.go"}, "Module": map[string]any{"Path": "github.com/x", "Dir": externalRoot, "GoMod": filepath.Join(externalRoot, "go.mod")}},
+	}
+	var stream bytes.Buffer
+	for _, pkg := range packages {
+		wire, err := json.Marshal(pkg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stream.Write(wire)
+		stream.WriteByte('\n')
+	}
+	return root, componentDir, externalRoot, stream.Bytes()
+}
+
 func TestGoListFreshnessInputs_PreciseClosure(t *testing.T) {
-	got, ok := goListFreshnessInputs("/repo/scenarios/x/api", "/repo", cannedGoList([]byte(goListFixture), nil, true))
+	root, componentDir, externalRoot, payload := freshGoListFixture(t)
+	got, ok := goListFreshnessInputs(componentDir, root, cannedGoList(payload, nil, true))
 	if !ok {
-		t.Fatal("expected adapter to succeed")
+		_, err := goListFreshnessProjectionForInvocationContext(context.Background(), goBuildInvocation{Dir: componentDir, Package: ".", Target: filepath.Join(componentDir, "api"), BuildArgv: goModuleBuildArgv(), Env: lifecycleStepEnv(phasesSetup, map[string]string{"GOWORK": "off"})}, root, cannedGoList(payload, nil, true))
+		t.Fatalf("expected adapter to succeed: %v", err)
+	}
+	externalRel, err := filepath.Rel(root, externalRoot)
+	if err != nil {
+		t.Fatal(err)
 	}
 	want := []string{
-		"packages/api-core/foo",
-		"packages/api-core/go.mod",
-		"packages/api-core/go.sum",
-		"scenarios/x/api",
+		filepath.ToSlash(filepath.Join(externalRel, "bar", "bar.go")),
+		filepath.ToSlash(filepath.Join(externalRel, "go.mod")),
+		"packages/api-core/foo.go",
+		"packages/go.mod",
+		"scenarios/x/api/main.go",
 		"scenarios/x/api/go.mod",
-		"scenarios/x/api/go.sum",
 	}
+	slices.Sort(want)
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("inputs mismatch:\n got=%v\nwant=%v", got, want)
 	}
@@ -108,6 +181,32 @@ func TestGoListFreshnessInputsContextCancelsResolver(t *testing.T) {
 	}
 }
 
+func TestGoListFreshnessProjectionPropagatesCancellationToCompilerResolver(t *testing.T) {
+	root, componentDir, _, payload := freshGoListFixture(t)
+	started := make(chan buildinfo.GoCompilerInputOptions, 1)
+	deps := cannedGoList(payload, nil, true)
+	deps.resolveCompilerInputClosure = func(options buildinfo.GoCompilerInputOptions) (buildinfo.GoCompilerInputClosure, error) {
+		started <- options
+		<-options.Context.Done()
+		return buildinfo.GoCompilerInputClosure{}, options.Context.Err()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	invocation := goBuildInvocation{Dir: componentDir, Package: ".", Target: filepath.Join(componentDir, "api"), BuildArgv: goModuleBuildArgv(), Env: lifecycleStepEnv(phasesSetup, map[string]string{"GOWORK": "off"})}
+	go func() {
+		_, err := goListFreshnessProjectionForInvocationContext(ctx, invocation, root, deps)
+		done <- err
+	}()
+	options := <-started
+	if options.Context != ctx {
+		t.Fatal("compiler closure resolver received a different context")
+	}
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled closure resolution error = %v, want context.Canceled", err)
+	}
+}
+
 func TestFreshnessReportByNameContextReturnsWhenAlreadyCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -129,7 +228,7 @@ func TestClosureCache_HitSkipsGoList(t *testing.T) {
 	if err := os.WriteFile(sourcePath, []byte("package main\n\nfunc main() {}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	payload := []byte(fmt.Sprintf("{\"Dir\":%q,\"Module\":{\"Dir\":%q,\"GoMod\":%q}}\n", dir, dir, filepath.Join(dir, "go.mod")))
+	payload := []byte(fmt.Sprintf("{\"ImportPath\":\"example.test/cache\",\"Dir\":%q,\"GoFiles\":[\"main.go\"],\"Module\":{\"Path\":\"example.test/cache\",\"Dir\":%q,\"GoMod\":%q}}\n", dir, dir, filepath.Join(dir, "go.mod")))
 	calls := 0
 	reads := make(map[string]int)
 	deps := hostProbeDeps{
@@ -166,13 +265,16 @@ func TestClosureCache_MissOnGoModChange(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\nfunc main() {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	calls := 0
 	deps := hostProbeDeps{
 		readFile: os.ReadFile,
 		lookPath: func(string) (string, error) { return goExecutablePath, nil },
 		goListJSON: func(string) ([]byte, error) {
 			calls++
-			return []byte(fmt.Sprintf("{\"Dir\":%q,\"Module\":{\"Dir\":%q,\"GoMod\":%q}}\n", dir, dir, filepath.Join(dir, "go.mod"))), nil
+			return []byte(fmt.Sprintf("{\"ImportPath\":\"example.test/cache\",\"Dir\":%q,\"GoFiles\":[\"main.go\"],\"Module\":{\"Path\":\"example.test/cache\",\"Dir\":%q,\"GoMod\":%q}}\n", dir, dir, filepath.Join(dir, "go.mod"))), nil
 		},
 	}
 	if _, ok := goListFreshnessInputs(dir, dir, deps); !ok {
@@ -205,7 +307,7 @@ func TestClosureCache_MissOnSourceImportChange(t *testing.T) {
 		lookPath: func(string) (string, error) { return goExecutablePath, nil },
 		goListJSON: func(string) ([]byte, error) {
 			calls++
-			return []byte(fmt.Sprintf("{\"Dir\":%q,\"Module\":{\"Dir\":%q,\"GoMod\":%q}}\n", dir, dir, filepath.Join(dir, "go.mod"))), nil
+			return []byte(fmt.Sprintf("{\"ImportPath\":\"example.test/cache\",\"Dir\":%q,\"GoFiles\":[\"main.go\"],\"Module\":{\"Path\":\"example.test/cache\",\"Dir\":%q,\"GoMod\":%q}}\n", dir, dir, filepath.Join(dir, "go.mod"))), nil
 		},
 	}
 	if _, ok := goListFreshnessInputs(dir, dir, deps); !ok {
@@ -247,7 +349,9 @@ func TestClosureCache_ModuleDigestCoversNestedCompilerSources(t *testing.T) {
 	}
 	deps := hostProbeDeps{readFile: os.ReadFile, walkDir: filepath.WalkDir}
 	inputs := []string{"scenarios/demo/api", "scenarios/demo/api/internal/worker"}
-	key := func() string { return closureCacheKey(dir, root, "go version test", inputs, deps) }
+	key := func() string {
+		return newClosureFingerprinter(deps).cacheKey(dir, root, "go version test", inputs, deps)
+	}
 	base := key()
 	if err := os.WriteFile(filepath.Join(nested, "worker.go"), []byte("package worker\nfunc changed() {}\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -297,7 +401,9 @@ func TestClosureCache_IncompleteModuleWalkKeepsPackageFallback(t *testing.T) {
 		},
 	}
 	inputs := []string{"scenarios/demo/api", "scenarios/demo/api/internal/worker"}
-	key := func() string { return closureCacheKey(dir, root, "go version test", inputs, deps) }
+	key := func() string {
+		return newClosureFingerprinter(deps).cacheKey(dir, root, "go version test", inputs, deps)
+	}
 	before := key()
 	if err := os.WriteFile(filepath.Join(nested, "worker.go"), []byte("package worker\nfunc changed() {}\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -334,9 +440,9 @@ func TestClosureCache_IgnoresUnrelatedRepositorySource(t *testing.T) {
 		}
 	}
 	payload := []byte(fmt.Sprintf(
-		"{\"Dir\":%q,\"Module\":{\"Dir\":%q,\"GoMod\":%q}}\n{\"Dir\":%q,\"Module\":{\"Dir\":%q,\"GoMod\":%q}}\n",
+		"{\"ImportPath\":\"example.test/component\",\"Dir\":%q,\"GoFiles\":[\"main.go\"],\"Module\":{\"Path\":\"example.test/component\",\"Dir\":%q,\"GoMod\":%q}}\n{\"ImportPath\":\"github.com/vrooli/vrooli/internal/shared\",\"Dir\":%q,\"GoFiles\":[\"shared.go\"],\"Module\":{\"Path\":\"github.com/vrooli/vrooli\",\"Dir\":%q,\"GoMod\":%q,\"Replace\":{\"Path\":\"github.com/vrooli/vrooli\",\"Dir\":%q}}}\n",
 		moduleDir, moduleDir, filepath.Join(moduleDir, "go.mod"),
-		localPackageDir, repoRoot, filepath.Join(repoRoot, "go.mod"),
+		localPackageDir, repoRoot, filepath.Join(repoRoot, "go.mod"), repoRoot,
 	))
 	calls := 0
 	deps := hostProbeDeps{
@@ -387,7 +493,7 @@ func TestGoListFreshnessInputs_Fallbacks(t *testing.T) {
 	}
 }
 
-func TestBuilderFreshnessInputsDoesNotRepeatFailedGoListBeforeFallback(t *testing.T) {
+func TestBuilderFreshnessFailsClosedOnFirstGoListError(t *testing.T) {
 	root := t.TempDir()
 	moduleDir := filepath.Join(root, "scenarios", "demo", "api")
 	if err := os.MkdirAll(moduleDir, 0o755); err != nil {
@@ -412,31 +518,419 @@ func TestBuilderFreshnessInputsDoesNotRepeatFailedGoListBeforeFallback(t *testin
 		},
 	}
 
-	inputs, err := builderFreshnessInputs(context.Background(), root, moduleDir,
-		BuilderSpec{ClosureResolver: closureResolverGoList}, scenario.Component{}, deps)
-	if err != nil {
-		t.Fatalf("builderFreshnessInputs returned error: %v", err)
+	_, err := componentFreshnessArtifacts(filepath.Dir(moduleDir), root, scenario.Component{Build: scenario.ComponentBuild{Kind: "go_module", Dir: "api"}}, deps)
+	if err == nil || !strings.Contains(err.Error(), "controlled go list failure") {
+		t.Fatalf("builderFreshnessInputs error = %v, want fail-closed closure error", err)
 	}
 	if calls != 1 {
-		t.Fatalf("go list calls = %d, want one failed attempt before static fallback", calls)
-	}
-	want := []string{"scenarios/demo/api"}
-	if !reflect.DeepEqual(inputs, want) {
-		t.Fatalf("fallback inputs = %v, want %v", inputs, want)
+		t.Fatalf("go list calls = %d, want one failed attempt", calls)
 	}
 }
 
-// A package directory beneath the repo root that the binary does NOT import must
-// never appear; an out-of-repo (module cache / GOROOT) directory must be dropped.
-func TestGoListFreshnessInputs_DropsOutOfRepo(t *testing.T) {
-	got, ok := goListFreshnessInputs("/repo/scenarios/x/api", "/repo", cannedGoList([]byte(goListFixture), nil, true))
-	if !ok {
-		t.Fatal("expected success")
+// Every compiled package contributes its source, including external module-cache
+// source. Dropping it could make a changed compiler input read as fresh.
+func TestGoListFreshnessInputs_TracksExternalCompilerInputs(t *testing.T) {
+	root, componentDir, _, payload := freshGoListFixture(t)
+	deps := cannedGoList(payload, nil, true)
+	invocation := goBuildInvocation{Dir: componentDir, Package: ".", Target: filepath.Join(componentDir, "api"), BuildArgv: goModuleBuildArgv(), Env: lifecycleStepEnv(phasesSetup, map[string]string{"GOWORK": "off"})}
+	projection, err := goListFreshnessProjectionForInvocationContext(context.Background(), invocation, root, deps)
+	if err != nil {
+		t.Fatalf("resolve closure: %v", err)
 	}
-	for _, in := range got {
-		if in == "" || in[0] == '/' {
-			t.Fatalf("input not repo-relative: %q", in)
+	if !slices.ContainsFunc(projection.AllFiles, func(path string) bool { return strings.HasSuffix(path, "/bar/bar.go") }) {
+		t.Fatalf("external package source missing from compatibility inputs: %v", projection.AllFiles)
+	}
+	if len(projection.ExternalInputs) == 0 || projection.ExternalInputs[0].Digest == "" {
+		t.Fatalf("external compiler inputs lack typed digest records: %+v", projection.ExternalInputs)
+	}
+	if slices.ContainsFunc(projection.RepositoryFiles, func(path string) bool { return strings.HasSuffix(path, "/bar/bar.go") }) {
+		t.Fatalf("external compiler input was represented as a repository source: %v", projection.RepositoryFiles)
+	}
+	if !slices.Contains(projection.RepositoryFiles, "scenarios/x/api/main.go") {
+		t.Fatalf("repository source missing from freshness projection: %v", projection.RepositoryFiles)
+	}
+	if slices.Contains(projection.AllFiles, "../usr/lib/go/src/fmt/fmt.go") {
+		t.Fatalf("standard library source leaked into component inputs: %v", projection.AllFiles)
+	}
+	if projection.AuthorityFingerprint == "" || projection.ClosureFingerprint == "" {
+		t.Fatalf("shared compiler authority fingerprints missing: %+v", projection)
+	}
+}
+
+func TestGoListFreshnessInputs_DifferentVolumeExternalClosureBypassesCache(t *testing.T) {
+	root, componentDir, externalRoot, payload := freshGoListFixture(t)
+	deps := cannedGoList(payload, nil, true)
+	listCalls := 0
+	deps.goListJSON = func(string) ([]byte, error) {
+		listCalls++
+		return payload, nil
+	}
+	deps.relativePath = func(base, target string) (string, error) {
+		if pathUnderRoot(externalRoot, target) {
+			return "", errors.New("injected different-volume path")
 		}
+		return filepath.Rel(base, target)
+	}
+	invocation := goBuildInvocation{Dir: componentDir, Package: ".", Target: filepath.Join(componentDir, "api"), BuildArgv: goModuleBuildArgv(), Env: lifecycleStepEnv(phasesSetup, map[string]string{"GOWORK": "off"})}
+	first, err := goListFreshnessProjectionForInvocationContext(context.Background(), invocation, root, deps)
+	if err != nil {
+		t.Fatalf("resolve cross-volume closure: %v", err)
+	}
+	if !slices.ContainsFunc(first.AllFiles, filepath.IsAbs) {
+		t.Fatalf("fixture did not project an unrepresentable external path: %v", first.AllFiles)
+	}
+	if _, err := os.Stat(closureCachePath(componentDir)); !os.IsNotExist(err) {
+		t.Fatalf("closure cache was written for unrepresentable paths: %v", err)
+	}
+	second, err := goListFreshnessProjectionForInvocationContext(context.Background(), invocation, root, deps)
+	if err != nil {
+		t.Fatalf("resolve repeated cross-volume closure: %v", err)
+	}
+	if listCalls != 2 {
+		t.Fatalf("cross-volume closure was served from cache; go list calls=%d", listCalls)
+	}
+	if err := os.WriteFile(filepath.Join(externalRoot, "bar", "bar.go"), []byte("package bar\nconst Changed = true\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	third, err := goListFreshnessProjectionForInvocationContext(context.Background(), invocation, root, deps)
+	if err != nil {
+		t.Fatalf("resolve mutated cross-volume closure: %v", err)
+	}
+	if listCalls != 3 || third.ClosureFingerprint == second.ClosureFingerprint {
+		t.Fatalf("external source mutation was not re-resolved: calls=%d before=%s after=%s", listCalls, second.ClosureFingerprint, third.ClosureFingerprint)
+	}
+}
+
+func TestGoCompilerClosureResolverFailureIsTypedAndActionable(t *testing.T) {
+	invocation := goBuildInvocation{Dir: "/repo/scenarios/x/api", Package: "./cmd/server", Target: "/repo/scenarios/x/api/server", BuildArgv: []string{"go", "build", "-o", "/tmp/server", "./cmd/server"}, Env: []string{"GOWORK=off"}}
+	deps := hostProbeDeps{
+		lookPath: func(string) (string, error) { return goExecutablePath, nil },
+		goListInvocation: func(context.Context, goBuildInvocation) ([]byte, error) {
+			return nil, errors.New("fixture resolver failure")
+		},
+	}
+	_, err := goListFreshnessProjectionForInvocationContext(context.Background(), invocation, "/repo", deps)
+	var closureErr *goCompilerClosureError
+	if !errors.As(err, &closureErr) {
+		t.Fatalf("error = %T %v; want typed Go compiler closure failure", err, err)
+	}
+	if closureErr.Target != invocation.Target || closureErr.Package != invocation.Package || !strings.Contains(closureErr.Error(), "fixture resolver failure") {
+		t.Fatalf("closure error is not actionable: %+v", closureErr)
+	}
+}
+
+func TestGoBuildInvocationListArgvRetainsPackageSelectionFlags(t *testing.T) {
+	invocation := goBuildInvocation{
+		Dir:     "/repo/scenarios/demo/api",
+		Package: "./cmd/server",
+		Target:  "/repo/scenarios/demo/api/server",
+		BuildArgv: []string{
+			"go", "build", "-trimpath", "-tags", "fast,linux", "-overlay", "overlay.json",
+			"-modfile=go.alt.mod", "-buildvcs=false", "-o", "/tmp/server", "./cmd/server",
+		},
+		Env: []string{"GOWORK=off", "GOFLAGS=-mod=mod"},
+	}
+	got, err := invocation.goListArgv("/usr/bin/go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"/usr/bin/go", "list", "-deps", "-compiled", "-json", "-trimpath", "-tags", "fast,linux",
+		"-overlay", "overlay.json", "-modfile=go.alt.mod", "-buildvcs=false", "./cmd/server",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("go list argv = %q, want %q", got, want)
+	}
+	if invocation.cacheIdentity() == (goBuildInvocation{Dir: invocation.Dir, Package: ".", Target: invocation.Target, BuildArgv: invocation.BuildArgv, Env: invocation.Env}).cacheIdentity() {
+		t.Fatal("package entry must be part of the closure identity")
+	}
+}
+
+func TestGoDriverResolutionMatchesBuildCommandProcessPath(t *testing.T) {
+	fakeBin := t.TempDir()
+	fakeGo := filepath.Join(fakeBin, "go")
+	if err := os.WriteFile(fakeGo, []byte("#!/bin/sh\nexit 99\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	invocation := goBuildInvocation{
+		Dir: filepath.Join(t.TempDir(), "module"), Package: ".", Target: "app",
+		BuildArgv: []string{"go", "build", "-o", "app", "."},
+		Env:       []string{"PATH=" + fakeBin},
+	}
+	want, err := exec.LookPath("go")
+	if err != nil {
+		t.Skip("go toolchain unavailable")
+	}
+	got, err := goDriverForInvocation(invocation, exec.LookPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := shell.NewCommandContext(context.Background(), invocation.BuildArgv[0], invocation.BuildArgv[1:]...)
+	if got != want || command.Path != want || got == fakeGo {
+		t.Fatalf("driver resolution got=%q build-command=%q want lifecycle PATH %q; manifest PATH candidate=%q", got, command.Path, want, fakeGo)
+	}
+}
+
+func TestGoListClosureTracksExternalLocalReplacement(t *testing.T) {
+	repoRoot := t.TempDir()
+	componentDir := filepath.Join(repoRoot, "scenarios", "demo", "api")
+	replaceRoot := t.TempDir()
+	replacePackage := filepath.Join(replaceRoot, "shared")
+	for _, dir := range []string{componentDir, replacePackage} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for path, content := range map[string]string{
+		filepath.Join(componentDir, "go.mod"):      "module example.test/demo\n",
+		filepath.Join(componentDir, "main.go"):     "package main\n",
+		filepath.Join(replaceRoot, "go.mod"):       "module example.test/shared\n",
+		filepath.Join(replacePackage, "shared.go"): "package shared\nfunc Value() int { return 1 }\n",
+	} {
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// go list emits a stream of objects, not a JSON array.
+	var packageStream bytes.Buffer
+	for _, pkg := range []map[string]any{
+		{"ImportPath": "example.test/component", "Dir": componentDir, "GoFiles": []string{"main.go"}, "Module": map[string]any{"Path": "example.test/component", "Dir": componentDir, "GoMod": filepath.Join(componentDir, "go.mod")}},
+		{"ImportPath": "example.test/shared", "Dir": replacePackage, "GoFiles": []string{"shared.go"}, "Module": map[string]any{"Path": "example.test/shared", "Dir": replaceRoot, "GoMod": filepath.Join(replaceRoot, "go.mod"), "Replace": map[string]any{"Dir": replaceRoot}}},
+	} {
+		wire, _ := json.Marshal(pkg)
+		packageStream.Write(wire)
+		packageStream.WriteByte('\n')
+	}
+	calls := 0
+	deps := hostProbeDeps{
+		lookPath: func(string) (string, error) { return goExecutablePath, nil },
+		readFile: os.ReadFile,
+		goListInvocation: func(_ context.Context, actual goBuildInvocation) ([]byte, error) {
+			calls++
+			if actual.Package != "./cmd/server" || !slices.Contains(actual.BuildArgv, "-tags") || !slices.Contains(actual.BuildArgv, "fixture") {
+				t.Fatalf("resolver invocation lost target build context: %+v", actual)
+			}
+			return packageStream.Bytes(), nil
+		},
+	}
+	invocation := goBuildInvocation{Dir: componentDir, Package: "./cmd/server", Target: filepath.Join(componentDir, "server"), BuildArgv: []string{"go", "build", "-tags", "fixture", "-o", filepath.Join(componentDir, "server"), "./cmd/server"}, Env: []string{"GOWORK=off"}}
+	inputs, err := goListFreshnessInputsForInvocationContext(context.Background(), invocation, repoRoot, deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel, err := filepath.Rel(repoRoot, filepath.Join(replacePackage, "shared.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(inputs, filepath.ToSlash(rel)) {
+		t.Fatalf("external local replacement source missing from inputs: %v", inputs)
+	}
+	spec := cliutil.FreshnessSpec{SourceRoot: componentDir, ContextRoot: repoRoot, Inputs: inputs}
+	before, err := cliutil.ComputeFreshnessFingerprint(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(replacePackage, "shared.go"), []byte("package shared\nfunc Value() int { return 2 }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := goListFreshnessInputsForInvocationContext(context.Background(), invocation, repoRoot, deps); err != nil {
+		t.Fatal(err)
+	}
+	after, err := cliutil.ComputeFreshnessFingerprint(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if before == after || calls != 2 {
+		t.Fatalf("external source fingerprint unchanged or closure resolver calls=%d", calls)
+	}
+}
+
+func TestGoListClosureTracksOverlayFilesAndRejectsPackageErrors(t *testing.T) {
+	root := t.TempDir()
+	moduleDir := filepath.Join(root, "api")
+	if err := os.MkdirAll(moduleDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	original := filepath.Join(moduleDir, "main.go")
+	overlaySource := filepath.Join(moduleDir, "generated", "main.go")
+	overlayPath := filepath.Join(moduleDir, "overlay.json")
+	for path, content := range map[string]string{
+		filepath.Join(moduleDir, "go.mod"): "module example.test/overlay\n",
+		original:                           "package main\nfunc main() {}\n",
+		overlaySource:                      "package main\nfunc main() { println(2) }\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	overlayJSON, _ := json.Marshal(map[string]any{"Replace": map[string]string{original: overlaySource}})
+	if err := os.WriteFile(overlayPath, overlayJSON, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	payload := []byte(fmt.Sprintf("{\"ImportPath\":\"example.test/overlay\",\"Dir\":%q,\"CompiledGoFiles\":[%q],\"GoFiles\":[\"main.go\"],\"Module\":{\"Path\":\"example.test/overlay\",\"Dir\":%q,\"GoMod\":%q}}\n", moduleDir, original, moduleDir, filepath.Join(moduleDir, "go.mod")))
+	deps := hostProbeDeps{
+		lookPath: func(string) (string, error) { return goExecutablePath, nil },
+		readFile: os.ReadFile,
+		goListInvocation: func(_ context.Context, actual goBuildInvocation) ([]byte, error) {
+			argv, err := actual.goListArgv(goExecutablePath)
+			if err != nil {
+				return nil, err
+			}
+			if !slices.Contains(argv, "-overlay") || !slices.Contains(argv, overlayPath) || !slices.Contains(argv, "-tags=overlay_test") {
+				t.Fatalf("go list lost overlay or tags: %q", argv)
+			}
+			return payload, nil
+		},
+	}
+	invocation := goBuildInvocation{Dir: moduleDir, Package: ".", Target: filepath.Join(moduleDir, "api"), BuildArgv: []string{"go", "build", "-tags=overlay_test", "-overlay", overlayPath, "-o", filepath.Join(moduleDir, "api"), "."}, Env: []string{"GOWORK=off"}}
+	inputs, err := goListFreshnessInputsForInvocationContext(context.Background(), invocation, root, deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{filepath.ToSlash(filepath.Join("api", "generated", "main.go"))} {
+		if !slices.Contains(inputs, path) {
+			t.Errorf("overlay input %q missing from %v", path, inputs)
+		}
+	}
+	var cached closureCache
+	cacheData, err := os.ReadFile(closureCachePath(moduleDir))
+	if err != nil || json.Unmarshal(cacheData, &cached) != nil {
+		t.Fatalf("read overlay closure cache: %v", err)
+	}
+	if !slices.Contains(cached.Inputs, filepath.ToSlash(filepath.Join("api", "overlay.json"))) || slices.Contains(cached.Files, filepath.ToSlash(filepath.Join("api", "overlay.json"))) {
+		t.Fatalf("overlay descriptor should refresh closure cache but not fingerprint compiler output: %+v", cached)
+	}
+	if slices.Contains(inputs, filepath.ToSlash(filepath.Join("api", "main.go"))) {
+		t.Fatalf("overlaid original should not be treated as the compiled file: %v", inputs)
+	}
+
+	for index, diagnostic := range []string{
+		`{"Dir":"/pkg","GoFiles":["a.go"],"Incomplete":true}`,
+		`{"Dir":"/pkg","GoFiles":["a.go"],"Error":{"Err":"bad package"}}`,
+		`{"Dir":"/pkg","GoFiles":["a.go"],"DepsErrors":[{"Err":"bad dependency"}]}`,
+	} {
+		deps.goListInvocation = func(context.Context, goBuildInvocation) ([]byte, error) { return []byte(diagnostic), nil }
+		diagnosticInvocation := invocation
+		diagnosticInvocation.Target = fmt.Sprintf("%s-error-%d", invocation.Target, index)
+		if _, err := goListFreshnessInputsForInvocationContext(context.Background(), diagnosticInvocation, root, deps); err == nil {
+			t.Errorf("package diagnostic %s was accepted", diagnostic)
+		}
+	}
+}
+
+func TestGoListInvocationMatchesRealPackageTagsAndOverlay(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("go toolchain unavailable")
+	}
+	repoRoot := t.TempDir()
+	moduleDir := filepath.Join(repoRoot, "scenarios", "demo", "api")
+	featureDir := filepath.Join(moduleDir, "feature")
+	commandDir := filepath.Join(moduleDir, "cmd", "server")
+	overlayDir := filepath.Join(moduleDir, "generated")
+	assetsDir := filepath.Join(featureDir, "assets")
+	for _, dir := range []string{featureDir, commandDir, overlayDir, assetsDir} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	original := filepath.Join(featureDir, "fast.go")
+	overlaySource := filepath.Join(overlayDir, "fast.go")
+	overlayPath := filepath.Join(moduleDir, "overlay.json")
+	for path, content := range map[string]string{
+		filepath.Join(moduleDir, "go.mod"):   "module example.test/lifecycle\n\ngo 1.24\n",
+		filepath.Join(commandDir, "main.go"): "package main\nimport \"example.test/lifecycle/feature\"\nfunc main() { _ = feature.Value() }\n",
+		original:                             "//go:build lifecycle_fast\npackage feature\nimport _ \"embed\"\n//go:embed assets/*.txt\nvar asset string\nfunc Value() int { return 1 }\n",
+		filepath.Join(featureDir, "slow.go"): "//go:build !lifecycle_fast\npackage feature\nfunc Value() int { return 0 }\n",
+		overlaySource:                        "//go:build lifecycle_fast\npackage feature\nimport _ \"embed\"\n//go:embed assets/*.txt\nvar asset string\nfunc Value() int { return 2 }\n",
+		filepath.Join(assetsDir, "one.txt"):  "one",
+	} {
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	overlayJSON, _ := json.Marshal(map[string]any{"Replace": map[string]string{original: overlaySource}})
+	if err := os.WriteFile(overlayPath, overlayJSON, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	invocation := goBuildInvocation{
+		Dir:       moduleDir,
+		Package:   "./cmd/server",
+		Target:    filepath.Join(moduleDir, "server"),
+		BuildArgv: []string{"go", "build", "-buildvcs=false", "-tags=lifecycle_fast", "-overlay", overlayPath, "-o", filepath.Join(moduleDir, "server"), "./cmd/server"},
+		Env:       lifecycleStepEnvFrom(os.Environ(), phasesSetup, map[string]string{"GOWORK": "off"}),
+	}
+	deps := defaultHostProbeDeps()
+	deps.cache = &hostProbeCache{}
+	inputs, err := goListFreshnessInputsForInvocationContext(context.Background(), invocation, repoRoot, deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	paths := map[string]bool{}
+	for _, input := range inputs {
+		paths[filepath.ToSlash(input)] = true
+	}
+	for _, mustExist := range []string{
+		"scenarios/demo/api/cmd/server/main.go",
+		"scenarios/demo/api/generated/fast.go",
+	} {
+		if !paths[mustExist] {
+			t.Errorf("exact Go closure missing %q: %v", mustExist, inputs)
+		}
+	}
+	var cached closureCache
+	cacheData, err := os.ReadFile(closureCachePath(moduleDir))
+	if err != nil || json.Unmarshal(cacheData, &cached) != nil {
+		t.Fatalf("read real overlay closure cache: %v", err)
+	}
+	if !slices.Contains(cached.Inputs, "scenarios/demo/api/overlay.json") || slices.Contains(cached.Files, "scenarios/demo/api/overlay.json") {
+		t.Fatalf("overlay descriptor was not separated into cache watches: %+v", cached)
+	}
+	addedEmbed := filepath.Join(assetsDir, "two.txt")
+	if err := os.WriteFile(addedEmbed, []byte("two"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	withAdded, err := goListFreshnessInputsForInvocationContext(context.Background(), invocation, repoRoot, deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(withAdded, "scenarios/demo/api/feature/assets/two.txt") {
+		t.Fatalf("new embed-pattern match was not added: %v", withAdded)
+	}
+	if err := os.Remove(addedEmbed); err != nil {
+		t.Fatal(err)
+	}
+	withRemoved, err := goListFreshnessInputsForInvocationContext(context.Background(), invocation, repoRoot, deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(withRemoved, "scenarios/demo/api/feature/assets/two.txt") {
+		t.Fatalf("removed embed-pattern match remained: %v", withRemoved)
+	}
+	for _, mustNotExist := range []string{
+		"scenarios/demo/api/feature/fast.go",
+		"scenarios/demo/api/feature/slow.go",
+	} {
+		if paths[mustNotExist] {
+			t.Errorf("non-compiler source %q entered closure: %v", mustNotExist, inputs)
+		}
+	}
+	spec := cliutil.FreshnessSpec{SourceRoot: moduleDir, ContextRoot: repoRoot, Inputs: inputs}
+	before, err := cliutil.ComputeFreshnessFingerprint(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(overlaySource, []byte("//go:build lifecycle_fast\npackage feature\nfunc Value() int { return 3 }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	after, err := cliutil.ComputeFreshnessFingerprint(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if before == after {
+		t.Fatal("changing the active overlay source did not invalidate the compiler fingerprint")
 	}
 }
 
@@ -517,7 +1011,7 @@ func TestGoClosureTracksIndependentComponentSourceOutsideRepo(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	payload := []byte(fmt.Sprintf("{\"Dir\":%q,\"Module\":{\"GoMod\":%q}}\n{\"Dir\":%q}\n", component, filepath.Join(component, "go.mod"), dependency))
+	payload := []byte(fmt.Sprintf("{\"ImportPath\":\"example.test/component\",\"Dir\":%q,\"GoFiles\":[\"main.go\"],\"Module\":{\"Path\":\"example.test/component\",\"GoMod\":%q}}\n{\"ImportPath\":\"example.test/dependency\",\"Dir\":%q,\"GoFiles\":[\"shared.go\"]}\n", component, filepath.Join(component, "go.mod"), dependency))
 	deps := cannedGoList(payload, nil, true)
 	deps.readFile = os.ReadFile
 	inputs, ok := goListFreshnessInputs(component, repo, deps)
@@ -550,6 +1044,7 @@ func TestGoClosureExcludesDocsButRetainsEmbeddedAssetsAndNewSources(t *testing.T
 	calls := 0
 	deps := defaultHostProbeDeps()
 	deps.cache = &hostProbeCache{}
+	deps.goListInvocation = nil
 	deps.goListJSONContext = nil
 	deps.goListJSON = func(string) ([]byte, error) {
 		calls++
@@ -566,11 +1061,11 @@ func TestGoClosureExcludesDocsButRetainsEmbeddedAssetsAndNewSources(t *testing.T
 			rel, _ := filepath.Rel(dir, file)
 			embedded = append(embedded, rel)
 		}
-		return json.Marshal(map[string]any{"Dir": dir, "GoFiles": names, "EmbedFiles": embedded, "EmbedPatterns": []string{"assets/*"}, "Module": map[string]string{"Dir": dir, "GoMod": filepath.Join(dir, "go.mod")}})
+		return json.Marshal(map[string]any{"ImportPath": "example.test/api", "Dir": dir, "GoFiles": names, "EmbedFiles": embedded, "EmbedPatterns": []string{"assets/*"}, "Module": map[string]string{"Path": "example.test/api", "Dir": dir, "GoMod": filepath.Join(dir, "go.mod")}})
 	}
 	resolve := func() cliutil.FreshnessSpec {
 		component := scenario.Component{Build: scenario.ComponentBuild{Kind: "go_module", Dir: "api"}}
-		artifacts, err := builderFreshnessContext(context.Background(), root, root, "example", "api", component, builderRegistry["go_module"], deps)
+		artifacts, err := componentFreshnessArtifactsContextWithName(context.Background(), root, root, "example", "api", component, deps)
 		if err != nil || len(artifacts) != 1 {
 			t.Fatalf("builder freshness artifacts: %v, %v", artifacts, err)
 		}

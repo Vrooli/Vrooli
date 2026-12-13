@@ -1202,6 +1202,138 @@ func (*DeleteGroupResponse) Descriptor() ([]byte, []int) {
 	return file_web_console_v1_workspace_workspace_proto_rawDescGZIP(), []int{16}
 }
 
+// RestoreGroupRequest replays a captured group snapshot. Group and role IDs
+// are the identities that existed before deletion, making a retry after a
+// committed-but-lost response recreate the same records instead of duplicates.
+type RestoreGroupRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	OperationKey     string                 `protobuf:"bytes,1,opt,name=operation_key,json=operationKey,proto3" json:"operation_key,omitempty"`
+	Group            *Group                 `protobuf:"bytes,2,opt,name=group,proto3" json:"group,omitempty"`
+	Roles            []*Role                `protobuf:"bytes,3,rep,name=roles,proto3" json:"roles,omitempty"`
+	MemberSessionIds []string               `protobuf:"bytes,4,rep,name=member_session_ids,json=memberSessionIds,proto3" json:"member_session_ids,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *RestoreGroupRequest) Reset() {
+	*x = RestoreGroupRequest{}
+	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreGroupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreGroupRequest) ProtoMessage() {}
+
+func (x *RestoreGroupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreGroupRequest.ProtoReflect.Descriptor instead.
+func (*RestoreGroupRequest) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_workspace_workspace_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *RestoreGroupRequest) GetOperationKey() string {
+	if x != nil {
+		return x.OperationKey
+	}
+	return ""
+}
+
+func (x *RestoreGroupRequest) GetGroup() *Group {
+	if x != nil {
+		return x.Group
+	}
+	return nil
+}
+
+func (x *RestoreGroupRequest) GetRoles() []*Role {
+	if x != nil {
+		return x.Roles
+	}
+	return nil
+}
+
+func (x *RestoreGroupRequest) GetMemberSessionIds() []string {
+	if x != nil {
+		return x.MemberSessionIds
+	}
+	return nil
+}
+
+// RestoreGroupResponse contains canonical persisted state after restoration.
+type RestoreGroupResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Group         *Group                 `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
+	Roles         []*Role                `protobuf:"bytes,2,rep,name=roles,proto3" json:"roles,omitempty"`
+	Panes         []*Pane                `protobuf:"bytes,3,rep,name=panes,proto3" json:"panes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestoreGroupResponse) Reset() {
+	*x = RestoreGroupResponse{}
+	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestoreGroupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestoreGroupResponse) ProtoMessage() {}
+
+func (x *RestoreGroupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestoreGroupResponse.ProtoReflect.Descriptor instead.
+func (*RestoreGroupResponse) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_workspace_workspace_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *RestoreGroupResponse) GetGroup() *Group {
+	if x != nil {
+		return x.Group
+	}
+	return nil
+}
+
+func (x *RestoreGroupResponse) GetRoles() []*Role {
+	if x != nil {
+		return x.Roles
+	}
+	return nil
+}
+
+func (x *RestoreGroupResponse) GetPanes() []*Pane {
+	if x != nil {
+		return x.Panes
+	}
+	return nil
+}
+
 // ListRolesRequest returns every role, ordered by group then sort_order.
 // group_id filters to one group when non-empty.
 type ListRolesRequest struct {
@@ -1213,7 +1345,7 @@ type ListRolesRequest struct {
 
 func (x *ListRolesRequest) Reset() {
 	*x = ListRolesRequest{}
-	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[17]
+	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1225,7 +1357,7 @@ func (x *ListRolesRequest) String() string {
 func (*ListRolesRequest) ProtoMessage() {}
 
 func (x *ListRolesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[17]
+	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1238,7 +1370,7 @@ func (x *ListRolesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRolesRequest.ProtoReflect.Descriptor instead.
 func (*ListRolesRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_workspace_workspace_proto_rawDescGZIP(), []int{17}
+	return file_web_console_v1_workspace_workspace_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ListRolesRequest) GetGroupId() string {
@@ -1257,7 +1389,7 @@ type ListRolesResponse struct {
 
 func (x *ListRolesResponse) Reset() {
 	*x = ListRolesResponse{}
-	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[18]
+	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1269,7 +1401,7 @@ func (x *ListRolesResponse) String() string {
 func (*ListRolesResponse) ProtoMessage() {}
 
 func (x *ListRolesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[18]
+	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1282,7 +1414,7 @@ func (x *ListRolesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRolesResponse.ProtoReflect.Descriptor instead.
 func (*ListRolesResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_workspace_workspace_proto_rawDescGZIP(), []int{18}
+	return file_web_console_v1_workspace_workspace_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListRolesResponse) GetRoles() []*Role {
@@ -1311,7 +1443,7 @@ type CreateRoleRequest struct {
 
 func (x *CreateRoleRequest) Reset() {
 	*x = CreateRoleRequest{}
-	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[19]
+	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1323,7 +1455,7 @@ func (x *CreateRoleRequest) String() string {
 func (*CreateRoleRequest) ProtoMessage() {}
 
 func (x *CreateRoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[19]
+	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1336,7 +1468,7 @@ func (x *CreateRoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRoleRequest.ProtoReflect.Descriptor instead.
 func (*CreateRoleRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_workspace_workspace_proto_rawDescGZIP(), []int{19}
+	return file_web_console_v1_workspace_workspace_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CreateRoleRequest) GetGroupId() string {
@@ -1411,7 +1543,7 @@ type CreateRoleResponse struct {
 
 func (x *CreateRoleResponse) Reset() {
 	*x = CreateRoleResponse{}
-	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[20]
+	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1423,7 +1555,7 @@ func (x *CreateRoleResponse) String() string {
 func (*CreateRoleResponse) ProtoMessage() {}
 
 func (x *CreateRoleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[20]
+	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1436,7 +1568,7 @@ func (x *CreateRoleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRoleResponse.ProtoReflect.Descriptor instead.
 func (*CreateRoleResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_workspace_workspace_proto_rawDescGZIP(), []int{20}
+	return file_web_console_v1_workspace_workspace_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *CreateRoleResponse) GetRole() *Role {
@@ -1477,7 +1609,7 @@ type UpdateRoleRequest struct {
 
 func (x *UpdateRoleRequest) Reset() {
 	*x = UpdateRoleRequest{}
-	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[21]
+	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1489,7 +1621,7 @@ func (x *UpdateRoleRequest) String() string {
 func (*UpdateRoleRequest) ProtoMessage() {}
 
 func (x *UpdateRoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[21]
+	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1502,7 +1634,7 @@ func (x *UpdateRoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRoleRequest.ProtoReflect.Descriptor instead.
 func (*UpdateRoleRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_workspace_workspace_proto_rawDescGZIP(), []int{21}
+	return file_web_console_v1_workspace_workspace_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *UpdateRoleRequest) GetId() string {
@@ -1647,7 +1779,7 @@ type UpdateRoleResponse struct {
 
 func (x *UpdateRoleResponse) Reset() {
 	*x = UpdateRoleResponse{}
-	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[22]
+	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1659,7 +1791,7 @@ func (x *UpdateRoleResponse) String() string {
 func (*UpdateRoleResponse) ProtoMessage() {}
 
 func (x *UpdateRoleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[22]
+	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1672,7 +1804,7 @@ func (x *UpdateRoleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRoleResponse.ProtoReflect.Descriptor instead.
 func (*UpdateRoleResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_workspace_workspace_proto_rawDescGZIP(), []int{22}
+	return file_web_console_v1_workspace_workspace_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *UpdateRoleResponse) GetRole() *Role {
@@ -1692,7 +1824,7 @@ type DeleteRoleRequest struct {
 
 func (x *DeleteRoleRequest) Reset() {
 	*x = DeleteRoleRequest{}
-	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[23]
+	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1704,7 +1836,7 @@ func (x *DeleteRoleRequest) String() string {
 func (*DeleteRoleRequest) ProtoMessage() {}
 
 func (x *DeleteRoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[23]
+	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1717,7 +1849,7 @@ func (x *DeleteRoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRoleRequest.ProtoReflect.Descriptor instead.
 func (*DeleteRoleRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_workspace_workspace_proto_rawDescGZIP(), []int{23}
+	return file_web_console_v1_workspace_workspace_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *DeleteRoleRequest) GetId() string {
@@ -1735,7 +1867,7 @@ type DeleteRoleResponse struct {
 
 func (x *DeleteRoleResponse) Reset() {
 	*x = DeleteRoleResponse{}
-	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[24]
+	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1747,7 +1879,7 @@ func (x *DeleteRoleResponse) String() string {
 func (*DeleteRoleResponse) ProtoMessage() {}
 
 func (x *DeleteRoleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[24]
+	mi := &file_web_console_v1_workspace_workspace_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1760,7 +1892,7 @@ func (x *DeleteRoleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRoleResponse.ProtoReflect.Descriptor instead.
 func (*DeleteRoleResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_workspace_workspace_proto_rawDescGZIP(), []int{24}
+	return file_web_console_v1_workspace_workspace_proto_rawDescGZIP(), []int{26}
 }
 
 var File_web_console_v1_workspace_workspace_proto protoreflect.FileDescriptor
@@ -1874,7 +2006,16 @@ const file_web_console_v1_workspace_workspace_proto_rawDesc = "" +
 	"\x05group\x18\x01 \x01(\v2&.vrooli.web_console.v1.workspace.GroupR\x05group\"$\n" +
 	"\x12DeleteGroupRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x15\n" +
-	"\x13DeleteGroupResponse\"-\n" +
+	"\x13DeleteGroupResponse\"\xe3\x01\n" +
+	"\x13RestoreGroupRequest\x12#\n" +
+	"\roperation_key\x18\x01 \x01(\tR\foperationKey\x12<\n" +
+	"\x05group\x18\x02 \x01(\v2&.vrooli.web_console.v1.workspace.GroupR\x05group\x12;\n" +
+	"\x05roles\x18\x03 \x03(\v2%.vrooli.web_console.v1.workspace.RoleR\x05roles\x12,\n" +
+	"\x12member_session_ids\x18\x04 \x03(\tR\x10memberSessionIds\"\xce\x01\n" +
+	"\x14RestoreGroupResponse\x12<\n" +
+	"\x05group\x18\x01 \x01(\v2&.vrooli.web_console.v1.workspace.GroupR\x05group\x12;\n" +
+	"\x05roles\x18\x02 \x03(\v2%.vrooli.web_console.v1.workspace.RoleR\x05roles\x12;\n" +
+	"\x05panes\x18\x03 \x03(\v2%.vrooli.web_console.v1.workspace.PaneR\x05panes\"-\n" +
 	"\x10ListRolesRequest\x12\x19\n" +
 	"\bgroup_id\x18\x01 \x01(\tR\agroupId\"P\n" +
 	"\x11ListRolesResponse\x12;\n" +
@@ -1925,8 +2066,7 @@ const file_web_console_v1_workspace_workspace_proto_rawDesc = "" +
 	"\x04role\x18\x01 \x01(\v2%.vrooli.web_console.v1.workspace.RoleR\x04role\"#\n" +
 	"\x11DeleteRoleRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x14\n" +
-	"\x12DeleteRoleResponse2\xb2\n" +
-	"\n" +
+	"\x12DeleteRoleResponse2\xaf\v\n" +
 	"\x10WorkspaceService\x12r\n" +
 	"\tGetLayout\x121.vrooli.web_console.v1.workspace.GetLayoutRequest\x1a2.vrooli.web_console.v1.workspace.GetLayoutResponse\x12u\n" +
 	"\n" +
@@ -1937,7 +2077,8 @@ const file_web_console_v1_workspace_workspace_proto_rawDesc = "" +
 	"DeletePane\x122.vrooli.web_console.v1.workspace.DeletePaneRequest\x1a3.vrooli.web_console.v1.workspace.DeletePaneResponse\x12x\n" +
 	"\vCreateGroup\x123.vrooli.web_console.v1.workspace.CreateGroupRequest\x1a4.vrooli.web_console.v1.workspace.CreateGroupResponse\x12x\n" +
 	"\vUpdateGroup\x123.vrooli.web_console.v1.workspace.UpdateGroupRequest\x1a4.vrooli.web_console.v1.workspace.UpdateGroupResponse\x12x\n" +
-	"\vDeleteGroup\x123.vrooli.web_console.v1.workspace.DeleteGroupRequest\x1a4.vrooli.web_console.v1.workspace.DeleteGroupResponse\x12r\n" +
+	"\vDeleteGroup\x123.vrooli.web_console.v1.workspace.DeleteGroupRequest\x1a4.vrooli.web_console.v1.workspace.DeleteGroupResponse\x12{\n" +
+	"\fRestoreGroup\x124.vrooli.web_console.v1.workspace.RestoreGroupRequest\x1a5.vrooli.web_console.v1.workspace.RestoreGroupResponse\x12r\n" +
 	"\tListRoles\x121.vrooli.web_console.v1.workspace.ListRolesRequest\x1a2.vrooli.web_console.v1.workspace.ListRolesResponse\x12u\n" +
 	"\n" +
 	"CreateRole\x122.vrooli.web_console.v1.workspace.CreateRoleRequest\x1a3.vrooli.web_console.v1.workspace.CreateRoleResponse\x12u\n" +
@@ -1958,33 +2099,35 @@ func file_web_console_v1_workspace_workspace_proto_rawDescGZIP() []byte {
 	return file_web_console_v1_workspace_workspace_proto_rawDescData
 }
 
-var file_web_console_v1_workspace_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_web_console_v1_workspace_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_web_console_v1_workspace_workspace_proto_goTypes = []any{
-	(*Pane)(nil),                // 0: vrooli.web_console.v1.workspace.Pane
-	(*Group)(nil),               // 1: vrooli.web_console.v1.workspace.Group
-	(*GetLayoutRequest)(nil),    // 2: vrooli.web_console.v1.workspace.GetLayoutRequest
-	(*Role)(nil),                // 3: vrooli.web_console.v1.workspace.Role
-	(*GetLayoutResponse)(nil),   // 4: vrooli.web_console.v1.workspace.GetLayoutResponse
-	(*SaveLayoutRequest)(nil),   // 5: vrooli.web_console.v1.workspace.SaveLayoutRequest
-	(*SaveLayoutResponse)(nil),  // 6: vrooli.web_console.v1.workspace.SaveLayoutResponse
-	(*UpdatePaneRequest)(nil),   // 7: vrooli.web_console.v1.workspace.UpdatePaneRequest
-	(*UpdatePaneResponse)(nil),  // 8: vrooli.web_console.v1.workspace.UpdatePaneResponse
-	(*DeletePaneRequest)(nil),   // 9: vrooli.web_console.v1.workspace.DeletePaneRequest
-	(*DeletePaneResponse)(nil),  // 10: vrooli.web_console.v1.workspace.DeletePaneResponse
-	(*CreateGroupRequest)(nil),  // 11: vrooli.web_console.v1.workspace.CreateGroupRequest
-	(*CreateGroupResponse)(nil), // 12: vrooli.web_console.v1.workspace.CreateGroupResponse
-	(*UpdateGroupRequest)(nil),  // 13: vrooli.web_console.v1.workspace.UpdateGroupRequest
-	(*UpdateGroupResponse)(nil), // 14: vrooli.web_console.v1.workspace.UpdateGroupResponse
-	(*DeleteGroupRequest)(nil),  // 15: vrooli.web_console.v1.workspace.DeleteGroupRequest
-	(*DeleteGroupResponse)(nil), // 16: vrooli.web_console.v1.workspace.DeleteGroupResponse
-	(*ListRolesRequest)(nil),    // 17: vrooli.web_console.v1.workspace.ListRolesRequest
-	(*ListRolesResponse)(nil),   // 18: vrooli.web_console.v1.workspace.ListRolesResponse
-	(*CreateRoleRequest)(nil),   // 19: vrooli.web_console.v1.workspace.CreateRoleRequest
-	(*CreateRoleResponse)(nil),  // 20: vrooli.web_console.v1.workspace.CreateRoleResponse
-	(*UpdateRoleRequest)(nil),   // 21: vrooli.web_console.v1.workspace.UpdateRoleRequest
-	(*UpdateRoleResponse)(nil),  // 22: vrooli.web_console.v1.workspace.UpdateRoleResponse
-	(*DeleteRoleRequest)(nil),   // 23: vrooli.web_console.v1.workspace.DeleteRoleRequest
-	(*DeleteRoleResponse)(nil),  // 24: vrooli.web_console.v1.workspace.DeleteRoleResponse
+	(*Pane)(nil),                 // 0: vrooli.web_console.v1.workspace.Pane
+	(*Group)(nil),                // 1: vrooli.web_console.v1.workspace.Group
+	(*GetLayoutRequest)(nil),     // 2: vrooli.web_console.v1.workspace.GetLayoutRequest
+	(*Role)(nil),                 // 3: vrooli.web_console.v1.workspace.Role
+	(*GetLayoutResponse)(nil),    // 4: vrooli.web_console.v1.workspace.GetLayoutResponse
+	(*SaveLayoutRequest)(nil),    // 5: vrooli.web_console.v1.workspace.SaveLayoutRequest
+	(*SaveLayoutResponse)(nil),   // 6: vrooli.web_console.v1.workspace.SaveLayoutResponse
+	(*UpdatePaneRequest)(nil),    // 7: vrooli.web_console.v1.workspace.UpdatePaneRequest
+	(*UpdatePaneResponse)(nil),   // 8: vrooli.web_console.v1.workspace.UpdatePaneResponse
+	(*DeletePaneRequest)(nil),    // 9: vrooli.web_console.v1.workspace.DeletePaneRequest
+	(*DeletePaneResponse)(nil),   // 10: vrooli.web_console.v1.workspace.DeletePaneResponse
+	(*CreateGroupRequest)(nil),   // 11: vrooli.web_console.v1.workspace.CreateGroupRequest
+	(*CreateGroupResponse)(nil),  // 12: vrooli.web_console.v1.workspace.CreateGroupResponse
+	(*UpdateGroupRequest)(nil),   // 13: vrooli.web_console.v1.workspace.UpdateGroupRequest
+	(*UpdateGroupResponse)(nil),  // 14: vrooli.web_console.v1.workspace.UpdateGroupResponse
+	(*DeleteGroupRequest)(nil),   // 15: vrooli.web_console.v1.workspace.DeleteGroupRequest
+	(*DeleteGroupResponse)(nil),  // 16: vrooli.web_console.v1.workspace.DeleteGroupResponse
+	(*RestoreGroupRequest)(nil),  // 17: vrooli.web_console.v1.workspace.RestoreGroupRequest
+	(*RestoreGroupResponse)(nil), // 18: vrooli.web_console.v1.workspace.RestoreGroupResponse
+	(*ListRolesRequest)(nil),     // 19: vrooli.web_console.v1.workspace.ListRolesRequest
+	(*ListRolesResponse)(nil),    // 20: vrooli.web_console.v1.workspace.ListRolesResponse
+	(*CreateRoleRequest)(nil),    // 21: vrooli.web_console.v1.workspace.CreateRoleRequest
+	(*CreateRoleResponse)(nil),   // 22: vrooli.web_console.v1.workspace.CreateRoleResponse
+	(*UpdateRoleRequest)(nil),    // 23: vrooli.web_console.v1.workspace.UpdateRoleRequest
+	(*UpdateRoleResponse)(nil),   // 24: vrooli.web_console.v1.workspace.UpdateRoleResponse
+	(*DeleteRoleRequest)(nil),    // 25: vrooli.web_console.v1.workspace.DeleteRoleRequest
+	(*DeleteRoleResponse)(nil),   // 26: vrooli.web_console.v1.workspace.DeleteRoleResponse
 }
 var file_web_console_v1_workspace_workspace_proto_depIdxs = []int32{
 	0,  // 0: vrooli.web_console.v1.workspace.GetLayoutResponse.panes:type_name -> vrooli.web_console.v1.workspace.Pane
@@ -1993,36 +2136,43 @@ var file_web_console_v1_workspace_workspace_proto_depIdxs = []int32{
 	0,  // 3: vrooli.web_console.v1.workspace.UpdatePaneResponse.pane:type_name -> vrooli.web_console.v1.workspace.Pane
 	1,  // 4: vrooli.web_console.v1.workspace.CreateGroupResponse.group:type_name -> vrooli.web_console.v1.workspace.Group
 	1,  // 5: vrooli.web_console.v1.workspace.UpdateGroupResponse.group:type_name -> vrooli.web_console.v1.workspace.Group
-	3,  // 6: vrooli.web_console.v1.workspace.ListRolesResponse.roles:type_name -> vrooli.web_console.v1.workspace.Role
-	3,  // 7: vrooli.web_console.v1.workspace.CreateRoleResponse.role:type_name -> vrooli.web_console.v1.workspace.Role
-	3,  // 8: vrooli.web_console.v1.workspace.UpdateRoleResponse.role:type_name -> vrooli.web_console.v1.workspace.Role
-	2,  // 9: vrooli.web_console.v1.workspace.WorkspaceService.GetLayout:input_type -> vrooli.web_console.v1.workspace.GetLayoutRequest
-	5,  // 10: vrooli.web_console.v1.workspace.WorkspaceService.SaveLayout:input_type -> vrooli.web_console.v1.workspace.SaveLayoutRequest
-	7,  // 11: vrooli.web_console.v1.workspace.WorkspaceService.UpdatePane:input_type -> vrooli.web_console.v1.workspace.UpdatePaneRequest
-	9,  // 12: vrooli.web_console.v1.workspace.WorkspaceService.DeletePane:input_type -> vrooli.web_console.v1.workspace.DeletePaneRequest
-	11, // 13: vrooli.web_console.v1.workspace.WorkspaceService.CreateGroup:input_type -> vrooli.web_console.v1.workspace.CreateGroupRequest
-	13, // 14: vrooli.web_console.v1.workspace.WorkspaceService.UpdateGroup:input_type -> vrooli.web_console.v1.workspace.UpdateGroupRequest
-	15, // 15: vrooli.web_console.v1.workspace.WorkspaceService.DeleteGroup:input_type -> vrooli.web_console.v1.workspace.DeleteGroupRequest
-	17, // 16: vrooli.web_console.v1.workspace.WorkspaceService.ListRoles:input_type -> vrooli.web_console.v1.workspace.ListRolesRequest
-	19, // 17: vrooli.web_console.v1.workspace.WorkspaceService.CreateRole:input_type -> vrooli.web_console.v1.workspace.CreateRoleRequest
-	21, // 18: vrooli.web_console.v1.workspace.WorkspaceService.UpdateRole:input_type -> vrooli.web_console.v1.workspace.UpdateRoleRequest
-	23, // 19: vrooli.web_console.v1.workspace.WorkspaceService.DeleteRole:input_type -> vrooli.web_console.v1.workspace.DeleteRoleRequest
-	4,  // 20: vrooli.web_console.v1.workspace.WorkspaceService.GetLayout:output_type -> vrooli.web_console.v1.workspace.GetLayoutResponse
-	6,  // 21: vrooli.web_console.v1.workspace.WorkspaceService.SaveLayout:output_type -> vrooli.web_console.v1.workspace.SaveLayoutResponse
-	8,  // 22: vrooli.web_console.v1.workspace.WorkspaceService.UpdatePane:output_type -> vrooli.web_console.v1.workspace.UpdatePaneResponse
-	10, // 23: vrooli.web_console.v1.workspace.WorkspaceService.DeletePane:output_type -> vrooli.web_console.v1.workspace.DeletePaneResponse
-	12, // 24: vrooli.web_console.v1.workspace.WorkspaceService.CreateGroup:output_type -> vrooli.web_console.v1.workspace.CreateGroupResponse
-	14, // 25: vrooli.web_console.v1.workspace.WorkspaceService.UpdateGroup:output_type -> vrooli.web_console.v1.workspace.UpdateGroupResponse
-	16, // 26: vrooli.web_console.v1.workspace.WorkspaceService.DeleteGroup:output_type -> vrooli.web_console.v1.workspace.DeleteGroupResponse
-	18, // 27: vrooli.web_console.v1.workspace.WorkspaceService.ListRoles:output_type -> vrooli.web_console.v1.workspace.ListRolesResponse
-	20, // 28: vrooli.web_console.v1.workspace.WorkspaceService.CreateRole:output_type -> vrooli.web_console.v1.workspace.CreateRoleResponse
-	22, // 29: vrooli.web_console.v1.workspace.WorkspaceService.UpdateRole:output_type -> vrooli.web_console.v1.workspace.UpdateRoleResponse
-	24, // 30: vrooli.web_console.v1.workspace.WorkspaceService.DeleteRole:output_type -> vrooli.web_console.v1.workspace.DeleteRoleResponse
-	20, // [20:31] is the sub-list for method output_type
-	9,  // [9:20] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	1,  // 6: vrooli.web_console.v1.workspace.RestoreGroupRequest.group:type_name -> vrooli.web_console.v1.workspace.Group
+	3,  // 7: vrooli.web_console.v1.workspace.RestoreGroupRequest.roles:type_name -> vrooli.web_console.v1.workspace.Role
+	1,  // 8: vrooli.web_console.v1.workspace.RestoreGroupResponse.group:type_name -> vrooli.web_console.v1.workspace.Group
+	3,  // 9: vrooli.web_console.v1.workspace.RestoreGroupResponse.roles:type_name -> vrooli.web_console.v1.workspace.Role
+	0,  // 10: vrooli.web_console.v1.workspace.RestoreGroupResponse.panes:type_name -> vrooli.web_console.v1.workspace.Pane
+	3,  // 11: vrooli.web_console.v1.workspace.ListRolesResponse.roles:type_name -> vrooli.web_console.v1.workspace.Role
+	3,  // 12: vrooli.web_console.v1.workspace.CreateRoleResponse.role:type_name -> vrooli.web_console.v1.workspace.Role
+	3,  // 13: vrooli.web_console.v1.workspace.UpdateRoleResponse.role:type_name -> vrooli.web_console.v1.workspace.Role
+	2,  // 14: vrooli.web_console.v1.workspace.WorkspaceService.GetLayout:input_type -> vrooli.web_console.v1.workspace.GetLayoutRequest
+	5,  // 15: vrooli.web_console.v1.workspace.WorkspaceService.SaveLayout:input_type -> vrooli.web_console.v1.workspace.SaveLayoutRequest
+	7,  // 16: vrooli.web_console.v1.workspace.WorkspaceService.UpdatePane:input_type -> vrooli.web_console.v1.workspace.UpdatePaneRequest
+	9,  // 17: vrooli.web_console.v1.workspace.WorkspaceService.DeletePane:input_type -> vrooli.web_console.v1.workspace.DeletePaneRequest
+	11, // 18: vrooli.web_console.v1.workspace.WorkspaceService.CreateGroup:input_type -> vrooli.web_console.v1.workspace.CreateGroupRequest
+	13, // 19: vrooli.web_console.v1.workspace.WorkspaceService.UpdateGroup:input_type -> vrooli.web_console.v1.workspace.UpdateGroupRequest
+	15, // 20: vrooli.web_console.v1.workspace.WorkspaceService.DeleteGroup:input_type -> vrooli.web_console.v1.workspace.DeleteGroupRequest
+	17, // 21: vrooli.web_console.v1.workspace.WorkspaceService.RestoreGroup:input_type -> vrooli.web_console.v1.workspace.RestoreGroupRequest
+	19, // 22: vrooli.web_console.v1.workspace.WorkspaceService.ListRoles:input_type -> vrooli.web_console.v1.workspace.ListRolesRequest
+	21, // 23: vrooli.web_console.v1.workspace.WorkspaceService.CreateRole:input_type -> vrooli.web_console.v1.workspace.CreateRoleRequest
+	23, // 24: vrooli.web_console.v1.workspace.WorkspaceService.UpdateRole:input_type -> vrooli.web_console.v1.workspace.UpdateRoleRequest
+	25, // 25: vrooli.web_console.v1.workspace.WorkspaceService.DeleteRole:input_type -> vrooli.web_console.v1.workspace.DeleteRoleRequest
+	4,  // 26: vrooli.web_console.v1.workspace.WorkspaceService.GetLayout:output_type -> vrooli.web_console.v1.workspace.GetLayoutResponse
+	6,  // 27: vrooli.web_console.v1.workspace.WorkspaceService.SaveLayout:output_type -> vrooli.web_console.v1.workspace.SaveLayoutResponse
+	8,  // 28: vrooli.web_console.v1.workspace.WorkspaceService.UpdatePane:output_type -> vrooli.web_console.v1.workspace.UpdatePaneResponse
+	10, // 29: vrooli.web_console.v1.workspace.WorkspaceService.DeletePane:output_type -> vrooli.web_console.v1.workspace.DeletePaneResponse
+	12, // 30: vrooli.web_console.v1.workspace.WorkspaceService.CreateGroup:output_type -> vrooli.web_console.v1.workspace.CreateGroupResponse
+	14, // 31: vrooli.web_console.v1.workspace.WorkspaceService.UpdateGroup:output_type -> vrooli.web_console.v1.workspace.UpdateGroupResponse
+	16, // 32: vrooli.web_console.v1.workspace.WorkspaceService.DeleteGroup:output_type -> vrooli.web_console.v1.workspace.DeleteGroupResponse
+	18, // 33: vrooli.web_console.v1.workspace.WorkspaceService.RestoreGroup:output_type -> vrooli.web_console.v1.workspace.RestoreGroupResponse
+	20, // 34: vrooli.web_console.v1.workspace.WorkspaceService.ListRoles:output_type -> vrooli.web_console.v1.workspace.ListRolesResponse
+	22, // 35: vrooli.web_console.v1.workspace.WorkspaceService.CreateRole:output_type -> vrooli.web_console.v1.workspace.CreateRoleResponse
+	24, // 36: vrooli.web_console.v1.workspace.WorkspaceService.UpdateRole:output_type -> vrooli.web_console.v1.workspace.UpdateRoleResponse
+	26, // 37: vrooli.web_console.v1.workspace.WorkspaceService.DeleteRole:output_type -> vrooli.web_console.v1.workspace.DeleteRoleResponse
+	26, // [26:38] is the sub-list for method output_type
+	14, // [14:26] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_web_console_v1_workspace_workspace_proto_init() }
@@ -2036,7 +2186,7 @@ func file_web_console_v1_workspace_workspace_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_web_console_v1_workspace_workspace_proto_rawDesc), len(file_web_console_v1_workspace_workspace_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   25,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

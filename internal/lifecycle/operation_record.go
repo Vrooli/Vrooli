@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/vrooli/vrooli/internal/logx"
@@ -35,12 +37,14 @@ const (
 )
 
 type startOperationRecorder struct {
-	runner   *Runner
-	ctx      context.Context
-	store    scenarioRuntimeStore // nil once disabled by a write failure
-	op       scenarioruntime.StartOperation
-	steps    []scenarioruntime.StartOperationStep
-	scenario string // top-level scenario; dependency-phase events are filtered by it
+	recoveryOf string
+	mu         sync.Mutex
+	runner     *Runner
+	ctx        context.Context
+	store      scenarioRuntimeStore // nil once disabled by a write failure
+	op         scenarioruntime.StartOperation
+	steps      []scenarioruntime.StartOperationStep
+	scenario   string // top-level scenario; dependency-phase events are filtered by it
 	// instanceSlug is InstanceKey{scenario, variant}.Slug(). Stop events carry
 	// the instance slug (scenario@variant for non-live), unlike every other
 	// event, so they are filtered against this instead of scenario.
@@ -59,6 +63,8 @@ func (rec *startOperationRecorder) operationID() string {
 
 func (rec *startOperationRecorder) setProviderFence(fence *providerFence) {
 	if rec != nil {
+		rec.mu.Lock()
+		defer rec.mu.Unlock()
 		rec.providerFence = fence
 	}
 }
@@ -116,7 +122,7 @@ func (r *Runner) beginStartOperationRecord(name string, opts StartOptions) (*sta
 		return nil, nil
 	}
 	rec := &startOperationRecorder{
-		runner: r, ctx: ctx, store: store, op: op, scenario: name,
+		runner: r, ctx: ctx, store: store, op: op, scenario: name, recoveryOf: opts.recoveryOf,
 		instanceSlug: scenarioruntime.InstanceKey{Scenario: name, Variant: opts.Variant}.Slug(),
 		done:         make(chan struct{}),
 		cancelled:    make(chan struct{}),
@@ -139,7 +145,7 @@ func (r *Runner) beginStartOperationRecord(name string, opts StartOptions) (*sta
 }
 
 func requiresDurableLifecycleOperation(opts StartOptions) bool {
-	return opts.providerFenceOperationID != "" || opts.Operation == lifecycleOperationRestart || opts.Operation == lifecycleOperationStop
+	return opts.recoveryOf != "" || opts.providerFenceOperationID != "" || opts.Operation == lifecycleOperationRestart || opts.Operation == lifecycleOperationStop
 }
 
 func operationName(opts StartOptions) string {
@@ -235,7 +241,12 @@ func (rec *startOperationRecorder) ensureTerminalPersisted() error {
 
 //nolint:gocyclo // operation publishing maps event, phase, terminal, and persistence states to one record.
 func (rec *startOperationRecorder) Publish(ev ProgressEvent) {
-	if rec == nil || rec.store == nil {
+	if rec == nil {
+		return
+	}
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	if rec.store == nil {
 		return
 	}
 	switch ev.Kind {
@@ -283,7 +294,7 @@ func (rec *startOperationRecorder) Publish(ev ProgressEvent) {
 		}
 		rec.completeStep(startStepStop, ev.At, scenarioruntime.StartStepDone)
 		rec.op.CurrentStep = startStepDependencies
-	case EventDependencyStarting, EventDependencyReused, EventResourceStarting, EventResourceReused:
+	case EventDependencyStarting, EventDependencyReused, EventResourceStarting, EventResourceReused, EventDependencyCancelled:
 		if ev.Scenario != rec.scenario {
 			return
 		}
@@ -294,6 +305,21 @@ func (rec *startOperationRecorder) Publish(ev ProgressEvent) {
 		rec.op.DependencyCurrent = ev.Dependency
 		rec.op.DependencyIndex = ev.Index
 		rec.op.DependencyTotal = ev.Total
+		if ev.Kind == EventDependencyCancelled {
+			for i := len(rec.steps) - 1; i >= 0; i-- {
+				if rec.steps[i].Name != startStepDependencies || rec.steps[i].Status != scenarioruntime.StartStepRunning {
+					continue
+				}
+				if rec.steps[i].Evidence == nil {
+					rec.steps[i].Evidence = map[string]string{}
+				}
+				rec.steps[i].Evidence["dependency_outcome"] = "cancelled"
+				rec.steps[i].Evidence["dependency_kind"] = string(ev.DependencyKind)
+				rec.steps[i].Evidence["dependency_policy"] = ev.DependencyPolicy
+				rec.steps[i].Evidence["dependency_cause"] = ev.Reason
+				break
+			}
+		}
 	case EventPhaseStarted:
 		if ev.Scenario != rec.scenario {
 			return
@@ -335,6 +361,20 @@ func (rec *startOperationRecorder) Publish(ev ProgressEvent) {
 			"served_start_operation_id":             ev.HealthStartOperationID,
 			"health_verdict":                        ev.Verdict,
 		}
+		// Scenario and resource identifiers are slugs. Persist the optional
+		// failures so attached callers retain the owner's degraded detail.
+		if len(ev.FailedDependencies) > 0 {
+			identity["failed_dependencies"] = strings.Join(ev.FailedDependencies, ",")
+		}
+		if len(ev.FailedResources) > 0 {
+			identity["failed_resources"] = strings.Join(ev.FailedResources, ",")
+		}
+		if ev.AlreadyRunning {
+			rec.completeStep(startStepDependencies, ev.At, scenarioruntime.StartStepDone)
+			identity["action"] = "reuse"
+			identity["freshness"] = string(ev.Freshness)
+			identity["freshness_reason"] = ev.Reason
+		}
 		if ev.RuntimeInstanceID != "" {
 			rec.completeStepWithEvidence(scenarioruntime.StartStepRuntimeIdentity, ev.At, identity)
 		}
@@ -349,17 +389,36 @@ func (rec *startOperationRecorder) Publish(ev ProgressEvent) {
 			return
 		}
 		stage, category := classifyOperationFailure(rec.op.CurrentStep, ev.Err)
+		// The cancellation watcher normally seals a caller-aborted attempt as
+		// abandoned. Under registry I/O pressure, this terminal progress event
+		// can reach the recorder first. Use the owning operation context as the
+		// authority so the persisted terminal state does not depend on goroutine
+		// scheduling or a second registry writer winning the race.
+		operationAbandoned := rec.context().Err() != nil
+		if operationAbandoned {
+			category = lifecycleFailureAbandoned
+		}
 		if ev.FailureStage == "" {
 			ev.FailureStage = stage
 		}
-		if ev.FailureCategory == "" {
+		if operationAbandoned || ev.FailureCategory == "" {
 			ev.FailureCategory = category
 		}
 		rec.failRunningStepsWithEvidence(ev.At, ev.FailureStage, ev.FailureCategory)
 		rec.failRuntimeIdentityStep(ev.At, ev.RollbackSelectionAttempted, ev.RollbackSelectionReleaseID, ev.RollbackSelectionOperationID, ev.RollbackSelectionError)
-		rec.op.Status = scenarioruntime.StartOperationStatusFailed
-		if ev.Err != nil {
-			rec.op.Error = ev.Err.Error()
+		if operationAbandoned {
+			rec.op.Status = scenarioruntime.StartOperationStatusAbandoned
+			switch {
+			case ev.Err == nil || errors.Is(ev.Err, context.Canceled) || errors.Is(ev.Err, context.DeadlineExceeded):
+				rec.op.Error = rec.op.Operation + " cancelled"
+			default:
+				rec.op.Error = ev.Err.Error()
+			}
+		} else {
+			rec.op.Status = scenarioruntime.StartOperationStatusFailed
+			if ev.Err != nil {
+				rec.op.Error = ev.Err.Error()
+			}
 		}
 		at := ev.At.UTC()
 		rec.op.FinishedAt = &at
@@ -421,6 +480,9 @@ func (rec *startOperationRecorder) beginRuntimeIdentityStep(ev ProgressEvent) {
 		"release_selection_operation_id": ev.RuntimeReleaseOperationID,
 		"expected_build_identity":        ev.RuntimeBuildIdentity,
 		"start_operation_id":             rec.op.OperationID,
+	}
+	if rec.recoveryOf != "" {
+		evidence["recovery_of_operation_id"] = rec.recoveryOf
 	}
 	for i := range rec.steps {
 		if rec.steps[i].Name == scenarioruntime.StartStepRuntimeIdentity {

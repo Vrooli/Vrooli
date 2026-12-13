@@ -59,6 +59,16 @@ async function readRepairs(entries, repairsPath) {
     if (!isReleasedPath(path)) {
       throw new Error(`release-repairs.json: ${path} is not a released version; drafts are mutable and take no repair`);
     }
+    // An evicted version has no local release ledger entry. Retain the
+    // historical repair without granting it authority over any local bytes.
+    const match = /^([\w-]+\/[\w-]+)\/versions\/([\d.]+)\/[^/]+$/.exec(path);
+    if (!published.has(path) && match && !existsSync(join(dirname(repairsPath), dirname(path)))) {
+      const manifest = join(dirname(repairsPath), match[1], "component.json");
+      if (existsSync(manifest)) {
+        const { evictedVersions } = JSON.parse(await readFile(manifest, "utf8"));
+        if (Array.isArray(evictedVersions) && evictedVersions.includes(match[2])) continue;
+      }
+    }
     if (published.get(path) !== publishedSha256) {
       throw new Error(`release-repairs.json: ${path} does not match the published digest in released-version-hashes.json`);
     }

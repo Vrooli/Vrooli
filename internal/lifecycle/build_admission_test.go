@@ -18,17 +18,27 @@ import (
 	publiccapacity "github.com/vrooli/vrooli/packages/capacity"
 )
 
-type buildAdmissionFakeBroker struct {
-	lease     publiccapacity.Lease
-	verdict   publiccapacity.Verdict
-	err       error
-	onAcquire func() (publiccapacity.Lease, error)
-	closed    atomic.Int32
+// Fixture builds exercise the real compiler and launch path. Give each one a
+// private grant so unrelated host pressure cannot mask the assertion under
+// test. Broker integration tests and the CLI journey use their own runners.
+func fixtureBuildAdmission(context.Context, string) (buildAdmissionBroker, error) {
+	return &buildAdmissionFakeBroker{
+		lease:   &buildAdmissionFakeLease{},
+		verdict: publiccapacity.Verdict{Kind: internalcapacity.VerdictGrant},
+	}, nil
 }
 
-func (b *buildAdmissionFakeBroker) Acquire(context.Context, string, int64, int64) (publiccapacity.Lease, publiccapacity.Verdict, error) {
-	if b.onAcquire != nil {
-		lease, err := b.onAcquire()
+type buildAdmissionFakeBroker struct {
+	lease   publiccapacity.RenewableLease
+	verdict publiccapacity.Verdict
+	err     error
+	onAdmit func() (publiccapacity.RenewableLease, error)
+	closed  atomic.Int32
+}
+
+func (b *buildAdmissionFakeBroker) Admit(context.Context, publiccapacity.Work) (publiccapacity.RenewableLease, publiccapacity.Verdict, error) {
+	if b.onAdmit != nil {
+		lease, err := b.onAdmit()
 		return lease, b.verdict, err
 	}
 	return b.lease, b.verdict, b.err
@@ -68,7 +78,7 @@ func TestBuildDeclaredComponentsFreshSkipsAdmission(t *testing.T) {
 		factoryCalls.Add(1)
 		return nil, errors.New("fresh component must not open the ledger")
 	}}
-	count, err := runner.buildDeclaredComponents(context.Background(), item, nil, io.Discard, false, map[string]artifactVerdict{})
+	count, err := runner.buildDeclaredComponents(context.Background(), item, nil, io.Discard, componentBuildPlan{verdicts: map[string]artifactVerdict{}})
 	if err != nil || count != 0 {
 		t.Fatalf("fresh build = %d, %v; want skipped without error", count, err)
 	}
@@ -82,7 +92,7 @@ func TestBuildDeclaredComponentsDeniedAdmissionRunsNoCommand(t *testing.T) {
 	item := testBuildScenario(t)
 	broker := &buildAdmissionFakeBroker{verdict: publiccapacity.Verdict{Kind: internalcapacity.VerdictDeny, Reason: "test budget exhausted"}}
 	runner := &Runner{Root: item.Path, Home: t.TempDir(), buildAdmissionFactory: func(context.Context, string) (buildAdmissionBroker, error) { return broker, nil }}
-	_, err := runner.buildDeclaredComponents(context.Background(), item, nil, io.Discard, false, map[string]artifactVerdict{"api": {Stale: true}})
+	_, err := runner.buildDeclaredComponents(context.Background(), item, nil, io.Discard, componentBuildPlan{verdicts: map[string]artifactVerdict{"api": {Stale: true}}})
 	if err == nil || !strings.Contains(err.Error(), "capacity") {
 		t.Fatalf("denied build error = %v, want capacity denial", err)
 	}
@@ -131,7 +141,7 @@ func TestStaleComponentLeaseCoversInstallAndEveryBuildTarget(t *testing.T) {
 	lease := &buildAdmissionFakeLease{onRelease: func() error { return os.Remove(marker) }}
 	broker := &buildAdmissionFakeBroker{
 		verdict: publiccapacity.Verdict{Kind: internalcapacity.VerdictGrant},
-		onAcquire: func() (publiccapacity.Lease, error) {
+		onAdmit: func() (publiccapacity.RenewableLease, error) {
 			if err := os.WriteFile(marker, []byte("held"), 0o600); err != nil {
 				return nil, err
 			}
@@ -139,7 +149,7 @@ func TestStaleComponentLeaseCoversInstallAndEveryBuildTarget(t *testing.T) {
 		},
 	}
 	runner := &Runner{Root: root, Home: t.TempDir(), buildAdmissionFactory: func(context.Context, string) (buildAdmissionBroker, error) { return broker, nil }}
-	count, err := runner.buildDeclaredComponents(context.Background(), item, nil, io.Discard, false, map[string]artifactVerdict{"api": {Stale: true}})
+	count, err := runner.buildDeclaredComponents(context.Background(), item, nil, io.Discard, componentBuildPlan{verdicts: map[string]artifactVerdict{"api": {Stale: true}}})
 	if err != nil || count != 3 {
 		t.Fatalf("build result = %d, %v; want install and two targets under one lease", count, err)
 	}
@@ -160,13 +170,16 @@ func TestBuildAdmissionRenewalFailureCancelsWorkAndReleases(t *testing.T) {
 	lease := &buildAdmissionFakeLease{heartErr: errors.New("stale claim generation")}
 	broker := &buildAdmissionFakeBroker{lease: lease, verdict: publiccapacity.Verdict{Kind: internalcapacity.VerdictGrant}}
 	runner := &Runner{Home: t.TempDir(), buildAdmissionFactory: func(context.Context, string) (buildAdmissionBroker, error) { return broker, nil }}
+	runner.maintainBuildAdmission = func(ctx context.Context, lease publiccapacity.RenewableLease) *publiccapacity.Scope {
+		return publiccapacity.MaintainWithInterval(ctx, lease, time.Millisecond)
+	}
 	workStarted := make(chan struct{})
-	count, err := runner.withBuildAdmissionAtInterval(context.Background(), "scenario", "api", "run", 1, time.Millisecond, func(ctx context.Context) (int, error) {
+	count, err := runner.withBuildAdmission(context.Background(), "scenario", "api", "run", 1, func(ctx context.Context) (int, error) {
 		close(workStarted)
 		<-ctx.Done()
 		return 0, ctx.Err()
 	})
-	if count != 0 || err == nil || !strings.Contains(err.Error(), "renewal failed") {
+	if count != 0 || err == nil || !strings.Contains(err.Error(), "renewal lost") {
 		t.Fatalf("admission result = %d, %v; want canceled work and renewal failure", count, err)
 	}
 	select {

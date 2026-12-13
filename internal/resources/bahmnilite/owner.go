@@ -5,20 +5,17 @@ package bahmnilite
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -67,10 +64,31 @@ type Images struct {
 	Images           []Image `json:"images"`
 }
 type Image struct {
-	Service   string `json:"service"`
-	Reference string `json:"reference"`
-	Bytes     int64  `json:"bytes"`
+	Service   string   `json:"service"`
+	Reference string   `json:"reference"`
+	Bytes     int64    `json:"bytes"`
+	Profiles  []string `json:"profiles,omitempty"`
 }
+
+func (images Images) selectedImages() []Image {
+	selected := make([]Image, 0, len(images.Images))
+	for _, image := range images.Images {
+		if len(image.Profiles) == 0 || contains(image.Profiles, images.Profile) {
+			selected = append(selected, image)
+		}
+	}
+	return selected
+}
+
+func contains(values []string, value string) bool {
+	for _, candidate := range values {
+		if candidate == value {
+			return true
+		}
+	}
+	return false
+}
+
 type Owner struct {
 	Home, ResourceRoot, DataRoot string
 	Images                       Images
@@ -153,13 +171,14 @@ func (o *Owner) compose(ctx context.Context, id string, args ...string) ([]byte,
 }
 func (o *Owner) Acquire(ctx context.Context) (Receipt, error) {
 	missing := false
-	for _, image := range o.Images.Images {
+	selected := o.Images.selectedImages()
+	for _, image := range selected {
 		if _, err := o.runner().Run(ctx, "image", "inspect", image.Reference); err != nil {
 			missing = true
 		}
 	}
 	pull := func() error {
-		for _, image := range o.Images.Images {
+		for _, image := range selected {
 			if _, err := o.runner().Run(ctx, "image", "inspect", image.Reference); err == nil {
 				continue
 			}
@@ -178,7 +197,7 @@ func (o *Owner) Acquire(ctx context.Context) (Receipt, error) {
 	if err != nil {
 		return Receipt{}, err
 	}
-	return Receipt{Status: "images-ready", Version: o.Images.SourceTag, Details: fmt.Sprintf("%d digest-pinned images available from %s@%s", len(o.Images.Images), o.Images.SourceTag, o.Images.SourceCommit)}, nil
+	return Receipt{Status: "images-ready", Version: o.Images.SourceTag, Details: fmt.Sprintf("%d digest-pinned images available from %s@%s", len(selected), o.Images.SourceTag, o.Images.SourceCommit)}, nil
 }
 
 func (o *Owner) withDiskAdmission(ctx context.Context, operation string, paths []capacity.DiskJobPath, fn func() error) error {
@@ -188,7 +207,7 @@ func (o *Owner) withDiskAdmission(ctx context.Context, operation string, paths [
 	}
 	defer store.Close()
 	jobID := fmt.Sprintf("bahmni-lite-%s-%d", operation, time.Now().UTC().UnixNano())
-	receipt, token, err := store.ReserveDiskJob(ctx, capacity.DiskJobRequest{OwnerID: "resource:bahmni-lite", JobID: jobID, Paths: paths, FloorBytes: 120 << 30})
+	receipt, token, err := store.ReserveDiskJob(ctx, capacity.DiskJobRequest{OwnerID: "resource:bahmni-lite", JobID: jobID, Paths: paths})
 	if err != nil {
 		return err
 	}
@@ -218,299 +237,6 @@ func (o *Owner) withDiskAdmission(ctx context.Context, operation string, paths [
 	_, completeErr := store.CompleteDiskJob(ctx, receipt.ID, token, receipt.ProcessID, receipt.ProcessStart)
 	return errors.Join(runErr, heartbeatErr, completeErr)
 }
-func (o *Owner) createEnv(id string) (string, error) {
-	root, env, err := o.paths(id)
-	if err != nil {
-		return "", err
-	}
-	if err = os.MkdirAll(root, 0700); err != nil {
-		return "", err
-	}
-	if st, e := os.Lstat(env); e == nil {
-		if st.Mode()&os.ModeSymlink != 0 || st.Mode().Perm()&0o077 != 0 {
-			return "", errors.New("refusing unsafe instance env file")
-		}
-		return env, nil
-	}
-	// Prevent a re-created secret file from silently attaching to old named volumes.
-	if out, e := o.runner().Run(context.Background(), "volume", "ls", "-q", "--filter", "label="+"com.docker.compose.project="+project(id)); e == nil && strings.TrimSpace(string(out)) != "" {
-		return "", errors.New("Bahmni Lite volumes exist without their private environment file; refusing to guess credentials")
-	}
-	b, err := os.ReadFile(filepath.Join(o.ResourceRoot, "upstream", "env.template"))
-	if err != nil {
-		return "", err
-	}
-	values := map[string]string{"INSTANCE_ID": id, "COMPOSE_PROFILES": "bahmni-lite", "CRATER_ADMIN_EMAIL": "admin@bahmni.local", "CRATER_ADMIN_NAME": "Synthetic Admin", "CRATER_COMPANY_NAME": "Synthetic Clinic", "CRATER_COMPANY_SLUG": "synthetic-clinic"}
-	for _, im := range o.Images.Images {
-		name, tag := strings.SplitN(strings.SplitN(im.Reference, "@", 2)[0], ":", 2)[0], strings.SplitN(strings.SplitN(im.Reference, "@", 2)[0], ":", 2)[1]
-		pinned := tag + "@" + strings.SplitN(im.Reference, "@", 2)[1]
-		for k, v := range imageEnvNames {
-			if v == name {
-				values[k] = pinned
-			}
-		}
-		if im.Service == "openmrsdb" {
-			values["OPENMRS_DB_IMAGE_NAME"] = im.Reference
-		}
-	}
-	values["MYSQL_IMAGE_PIN"] = findImage(o.Images, "craterdb")
-	secretKeys := map[string]bool{}
-	for _, line := range strings.Split(string(b), "\n") {
-		kv := strings.SplitN(line, "=", 2)
-		if len(kv) == 2 && !strings.HasPrefix(strings.TrimSpace(kv[0]), "#") {
-			k := strings.TrimSpace(kv[0])
-			if strings.Contains(strings.ToUpper(k), "PASSWORD") || strings.Contains(strings.ToUpper(k), "TOKEN") {
-				secretKeys[k] = true
-			}
-		}
-	}
-	for k := range secretKeys {
-		if v, ok := values[k]; !ok || v == "" {
-			values[k] = newSecret()
-		}
-	}
-	var lines []string
-	seen := map[string]bool{}
-	for _, line := range strings.Split(string(b), "\n") {
-		trim := strings.TrimSpace(line)
-		if trim == "" || strings.HasPrefix(trim, "#") {
-			lines = append(lines, line)
-			continue
-		}
-		kv := strings.SplitN(line, "=", 2)
-		if len(kv) != 2 {
-			lines = append(lines, line)
-			continue
-		}
-		k := strings.TrimSpace(kv[0])
-		v, ok := values[k]
-		if ok {
-			lines = append(lines, k+"="+quoteEnv(v))
-			seen[k] = true
-		} else {
-			lines = append(lines, line)
-		}
-	}
-	for k, v := range values {
-		if !seen[k] {
-			lines = append(lines, k+"="+quoteEnv(v))
-		}
-	}
-	content := strings.Join(lines, "\n")
-	if err = os.WriteFile(env, []byte(content), 0600); err != nil {
-		return "", err
-	}
-	if err = os.Chmod(env, 0600); err != nil {
-		return "", err
-	}
-	return env, nil
-}
-
-var imageEnvNames = map[string]string{
-	"PROXY_IMAGE_TAG": "bahmni/proxy", "CONFIG_IMAGE_TAG": "bahmni/clinic-config", "BAHMNI_LAB_IMAGE_TAG": "bahmni/bahmni-lab", "OPENMRS_IMAGE_TAG": "bahmni/openmrs", "CRATER_PHP_IMAGE_TAG": "bahmni/crater-php", "CRATER_NGINX_IMAGE_TAG": "bahmni/crater-nginx", "BAHMNI_WEB_IMAGE_TAG": "bahmni/bahmni-web", "IMPLEMENTER_INTERFACE_IMAGE_TAG": "bahmni/implementer-interface", "REPORTS_IMAGE_TAG": "bahmni/reports", "PATIENT_DOCUMENTS_TAG": "bahmni/patient-documents", "APPOINTMENTS_IMAGE_TAG": "bahmni/appointments", "CRATER_ATOMFEED_IMAGE_TAG": "bahmni/crater-atomfeed",
-}
-
-func findImage(images Images, service string) string {
-	for _, im := range images.Images {
-		if im.Service == service {
-			return im.Reference
-		}
-	}
-	return ""
-}
-func quoteEnv(s string) string {
-	return `"` + strings.ReplaceAll(strings.ReplaceAll(s, `\`, `\\`), `"`, `\"`) + `"`
-}
-func newSecret() string {
-	b := make([]byte, 24)
-	if _, err := rand.Read(b); err != nil {
-		return fmt.Sprintf("fallback-%d", time.Now().UnixNano())
-	}
-	return hex.EncodeToString(b)
-}
-func readEnv(path string) (map[string]string, error) {
-	b, e := os.ReadFile(path)
-	if e != nil {
-		return nil, e
-	}
-	m := map[string]string{}
-	for _, line := range strings.Split(string(b), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		k, v, ok := strings.Cut(line, "=")
-		if ok {
-			m[strings.TrimSpace(k)] = strings.Trim(strings.TrimSpace(v), `"'`)
-		}
-	}
-	return m, nil
-}
-func (o *Owner) Start(ctx context.Context, id string) (Receipt, error) {
-	if _, err := o.Acquire(ctx); err != nil {
-		return Receipt{}, err
-	}
-	var result Receipt
-	err := o.withDiskAdmission(ctx, "start-"+id, []capacity.DiskJobPath{{Path: "/var/lib/docker", Role: "Bahmni Lite containers and writable layers", PeakBytes: 2 << 30, DockerRootDir: true}, {Path: o.DataRoot, Role: "Bahmni Lite persistent instance state", PeakBytes: 2 << 30}}, func() error {
-		_, e := o.createEnv(id)
-		if e != nil {
-			return e
-		}
-		if _, e = o.compose(ctx, id, "up", "-d"); e != nil {
-			_, _ = o.compose(ctx, id, "stop")
-			return e
-		}
-		deadline := time.Now().Add(o.ReadyTimeout)
-		if o.ReadyTimeout <= 0 {
-			deadline = time.Now().Add(10 * time.Minute)
-		}
-		for time.Now().Before(deadline) {
-			select {
-			case <-ctx.Done():
-				_, _ = o.compose(context.Background(), id, "stop")
-				return ctx.Err()
-			default:
-			}
-			url, e := o.URL(ctx, id)
-			if e == nil {
-				if healthy, e := o.httpHealthy(ctx, url); e == nil && healthy {
-					services, failed, _ := o.serviceStates(ctx, id)
-					status, health := "healthy", "all-services-and-web-ready"
-					if len(failed) > 0 {
-						status = "degraded"
-						health = "web-ready"
-					}
-					result = Receipt{InstanceID: id, Status: status, Version: o.Images.SourceTag, URL: url, Services: services, Health: health, Details: strings.Join(failed, ",")}
-					return nil
-				}
-			}
-			wait := o.PollEvery
-			if wait <= 0 {
-				wait = 2 * time.Second
-			}
-			time.Sleep(wait)
-		}
-		logs, _ := o.compose(ctx, id, "logs", "--tail", "80", "--no-color")
-		_, env, _ := o.paths(id)
-		values, _ := readEnv(env)
-		_, _ = o.compose(context.Background(), id, "stop")
-		result = Receipt{InstanceID: id, Status: "starting", Version: o.Images.SourceTag, Details: redact(string(logs), values)}
-		return errors.New("Bahmni Lite did not become ready before timeout")
-	})
-	if err != nil {
-		return result, err
-	}
-	return result, nil
-}
-func (o *Owner) runningServices(ctx context.Context, id string) ([]string, error) {
-	out, e := o.compose(ctx, id, "ps", "--services", "--status", "running")
-	if e != nil {
-		return nil, e
-	}
-	var xs []string
-	for _, s := range strings.Fields(string(out)) {
-		xs = append(xs, s)
-	}
-	sort.Strings(xs)
-	return xs, nil
-}
-func (o *Owner) serviceStates(ctx context.Context, id string) ([]string, []string, error) {
-	idsOut, err := o.runner().Run(ctx, "ps", "-aq", "--filter", "label="+resourceLabel+"=bahmni-lite", "--filter", "label="+instanceLabel+"="+id)
-	if err != nil {
-		return nil, nil, err
-	}
-	ids := strings.Fields(string(idsOut))
-	if len(ids) == 0 {
-		return nil, nil, nil
-	}
-	b, err := o.runner().Run(ctx, append([]string{"inspect"}, ids...)...)
-	if err != nil {
-		return nil, nil, err
-	}
-	var rows []inspectContainer
-	if err = json.Unmarshal(b, &rows); err != nil {
-		return nil, nil, err
-	}
-	var running, failed []string
-	for _, row := range rows {
-		service := row.Config.Labels["com.docker.compose.service"]
-		if service == "" {
-			service = strings.TrimPrefix(row.Name, "/")
-		}
-		state := row.State.Status
-		if state == "running" && row.State.Health.Status != "unhealthy" {
-			running = append(running, service)
-		} else {
-			failed = append(failed, service+"="+state)
-		}
-	}
-	sort.Strings(running)
-	sort.Strings(failed)
-	return running, failed, nil
-}
-func (o *Owner) URL(ctx context.Context, id string) (string, error) {
-	out, err := o.compose(ctx, id, "ps", "-q", "proxy")
-	if err != nil {
-		return "", err
-	}
-	ids := strings.Fields(string(out))
-	if len(ids) != 1 {
-		return "", errors.New("expected exactly one owner proxy container")
-	}
-	b, err := o.runner().Run(ctx, "inspect", ids[0])
-	if err != nil {
-		return "", err
-	}
-	var rows []inspectContainer
-	if err = json.Unmarshal(b, &rows); err != nil || len(rows) != 1 {
-		return "", errors.New("could not inspect owner proxy network")
-	}
-	for name, n := range rows[0].NetworkSettings.Networks {
-		_ = name
-		if n.IPAddress != "" {
-			return "https://" + n.IPAddress, nil
-		}
-	}
-	return "", errors.New("owner proxy has no network IP")
-}
-func (o *Owner) httpHealthy(ctx context.Context, url string) (bool, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url+"/bahmni/home/index.html", nil)
-	if err != nil {
-		return false, err
-	}
-	resp, err := o.client().Do(req)
-	if err != nil {
-		return false, err
-	}
-	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
-	return resp.StatusCode >= 200 && resp.StatusCode < 400, nil
-}
-func (o *Owner) Status(ctx context.Context, id string) (Receipt, error) {
-	services, failed, err := o.serviceStates(ctx, id)
-	if err != nil {
-		return Receipt{}, err
-	}
-	if len(services) == 0 && allContainersExited(failed) {
-		return Receipt{InstanceID: id, Status: "stopped", Version: o.Images.SourceTag, Services: []string{}, Health: "stopped", Details: strings.Join(failed, ",")}, nil
-	}
-	if len(services)+len(failed) == 0 {
-		return Receipt{InstanceID: id, Status: "stopped", Version: o.Images.SourceTag}, nil
-	}
-	url, err := o.URL(ctx, id)
-	if err != nil {
-		return Receipt{InstanceID: id, Status: "running", Version: o.Images.SourceTag, Services: services, Details: err.Error()}, nil
-	}
-	ok, e := o.httpHealthy(ctx, url)
-	if e != nil || !ok {
-		return Receipt{InstanceID: id, Status: "degraded", Version: o.Images.SourceTag, URL: url, Services: services, Health: "not-ready", Details: strings.Join(failed, ",")}, nil
-	}
-	if len(failed) > 0 {
-		return Receipt{InstanceID: id, Status: "degraded", Version: o.Images.SourceTag, URL: url, Services: services, Health: "web-ready", Details: strings.Join(failed, ",")}, nil
-	}
-	return Receipt{InstanceID: id, Status: "healthy", Version: o.Images.SourceTag, URL: url, Services: services, Health: "all-services-and-web-ready"}, nil
-}
-
 func allContainersExited(failed []string) bool {
 	if len(failed) == 0 {
 		return false

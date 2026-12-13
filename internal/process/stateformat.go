@@ -6,11 +6,16 @@ import (
 	"github.com/vrooli/vrooli/internal/stateformat"
 )
 
-// processRecordSchemaDigest pins the stored shape of format 1: the per-step
-// record written under each scenario's process directory. The digest is derived
-// from the type, so adding, removing, renaming or retyping a stored field moves
-// it. A deliberate change must bump the version and re-pin; nothing else should.
-const processRecordSchemaDigest = "cf4537cb9c1b5e6642f4202dd2e1286e8b333e34efac84ad300eddcaad61d1b1"
+// processRecordV1SchemaDigest freezes the pre-runtime-generation record shape.
+// processRecordV2SchemaDigest pins the additive runtime-generation field.
+// Digests are derived from the stored type so every shape change is an explicit
+// format decision backed by the v1 downlevel-reader fixture below.
+const (
+	processRecordV1SchemaDigest = "cf4537cb9c1b5e6642f4202dd2e1286e8b333e34efac84ad300eddcaad61d1b1"
+	processRecordV2SchemaDigest = "6184c5d3ba9a1be20a1fb073129d841a42e0e559c0be8c21d76bed46d7649c25"
+)
+
+const additiveFromProcessRecords = 1
 
 // processRecordStatePaths name the record families. The member names are one
 // directory per scenario and one file per step, neither of which is known when
@@ -32,10 +37,14 @@ func StateFormat() (stateformat.Store, error) {
 		return stateformat.Store{}, err
 	}
 	return stateformat.Store{
-		Name:       "process-records",
-		Write:      1,
-		Reads:      []stateformat.Version{1},
-		Schemas:    map[stateformat.Version]string{1: digest},
+		Name:         "process-records",
+		Write:        2,
+		Reads:        []stateformat.Version{1, 2},
+		AdditiveFrom: additiveFromProcessRecords,
+		Schemas: map[stateformat.Version]string{
+			1: processRecordV1SchemaDigest,
+			2: digest,
+		},
 		Vocabulary: stateformat.CanonicalVocabulary(RecordStatusRunning, RecordStatusExitedVerified, launchRefPrefix),
 		StatePaths: []string{processRecordPathPattern, processPIDSidecarPattern},
 	}, nil

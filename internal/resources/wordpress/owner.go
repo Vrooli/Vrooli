@@ -20,7 +20,6 @@ import (
 
 const (
 	ImagePeakBytes          int64 = 5 * 1024 * 1024 * 1024
-	ImageDiskFloorBytes     int64 = 120 * 1024 * 1024 * 1024
 	SnapshotMaxBytes              = 512 << 20
 	ContainerStopSeconds          = 10
 	readinessTimeout              = 90 * time.Second
@@ -89,9 +88,10 @@ func (execRunner) RunOutput(ctx context.Context, writer io.Writer, args ...strin
 	return nil
 }
 
-// DiskAdmission provides shared host capacity admission for image downloads.
+// DiskAdmission provides shared host capacity admission for image downloads:
+// one disk job on Docker's data root, held to the host disk floor.
 type DiskAdmission interface {
-	Reserve(context.Context, string, string, int64, int64) (DiskLease, error)
+	Reserve(ctx context.Context, ownerID, dockerRoot string, peak int64) (DiskLease, error)
 }
 
 // DiskLease remains live for the duration of one image acquisition.
@@ -103,27 +103,32 @@ type DiskLease interface {
 type (
 	capacityAdmission struct{ home string }
 	capacityLease     struct {
-		store *capacity.SQLiteStore
-		id    string
+		store      *capacity.SQLiteStore
+		receipt    capacity.DiskJobReceipt
+		capability string
 	}
 )
 
-func (a capacityAdmission) Reserve(ctx context.Context, ownerID, path string, peak, floor int64) (DiskLease, error) {
+func (a capacityAdmission) Reserve(ctx context.Context, ownerID, dockerRoot string, peak int64) (DiskLease, error) {
 	store, err := capacity.NewSQLiteStore(ctx, capacity.Config{HomeDir: a.home})
 	if err != nil {
 		return nil, fmt.Errorf("open host capacity admission owner: %w", err)
 	}
-	reservation, err := store.ReserveDisk(ctx, ownerID, path, peak, floor)
+	job := fmt.Sprintf("images-%d", time.Now().UTC().UnixNano())
+	receipt, capability, err := store.ReserveDiskJob(ctx, capacity.DiskJobRequest{OwnerID: ownerID, JobID: job, Paths: []capacity.DiskJobPath{{Path: dockerRoot, Role: "pinned WordPress images", PeakBytes: peak, DockerRootDir: true}}})
 	if err != nil {
 		_ = store.Close()
 		return nil, err
 	}
-	return &capacityLease{store: store, id: reservation.ID}, nil
+	return &capacityLease{store: store, receipt: receipt, capability: capability}, nil
 }
 
-func (l *capacityLease) Heartbeat(ctx context.Context) error { return l.store.HeartbeatDisk(ctx, l.id) }
+func (l *capacityLease) Heartbeat(ctx context.Context) error {
+	return l.store.HeartbeatDiskJob(ctx, l.receipt.ID, l.capability, l.receipt.ProcessID, l.receipt.ProcessStart)
+}
 func (l *capacityLease) Release(ctx context.Context) error {
-	return errors.Join(l.store.ReleaseDisk(ctx, l.id), l.store.Close())
+	_, err := l.store.CompleteDiskJob(ctx, l.receipt.ID, l.capability, l.receipt.ProcessID, l.receipt.ProcessStart)
+	return errors.Join(err, l.store.Close())
 }
 
 // Owner owns exactly the three pinned images and containers labeled for a
@@ -205,7 +210,7 @@ func (o *Owner) AcquireImages(ctx context.Context) (ImageReceipt, error) {
 	if o.Admission == nil {
 		return receipt, errors.New("wordpress resource: disk admission owner is unavailable; refusing image acquisition")
 	}
-	lease, err := o.Admission.Reserve(ctx, imageReservationOwner, root, ImagePeakBytes, ImageDiskFloorBytes)
+	lease, err := o.Admission.Reserve(ctx, imageReservationOwner, root, ImagePeakBytes)
 	if err != nil {
 		return receipt, fmt.Errorf("admit WordPress image acquisition on %s: %w", root, err)
 	}

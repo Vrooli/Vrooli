@@ -4,8 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"hash/crc32"
-	"net"
+
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -65,25 +64,7 @@ func TestRetainedRuntimeLaunchSurvivesPoisonedSource(t *testing.T) {
 	root, home := t.TempDir(), t.TempDir()
 	t.Setenv("VROOLI_HOME", home)
 	manifest := lifecycleFixtureManifest("alpha")
-	// Other package-test processes have their own allocator map. Spread this
-	// fixture across the canonical API band instead of racing for port 15000.
-	seed := int(crc32.ChecksumIEEE([]byte(root)) % 4000)
-	allocated := 0
-	for offset := 0; offset < 4000; offset++ {
-		candidate := 16000 + (seed+offset)%4000
-		listener, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(candidate))
-		if err != nil {
-			continue
-		}
-		if err = listener.Close(); err != nil {
-			t.Fatal(err)
-		}
-		allocated = candidate
-		break
-	}
-	if allocated == 0 {
-		t.Fatal("no available fixture API port")
-	}
+	allocated := reserveFixtureAPIPort(t, root)
 	port := manifest.Ports["api"]
 	port.Port = &allocated
 	port.Range = ""

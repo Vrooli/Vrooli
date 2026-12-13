@@ -24,6 +24,9 @@ export type CodeTarget = Message<"vrooli.code_facts.v1.facts.CodeTarget"> & {
   kind: TargetKind;
 
   /**
+   * For CONTROL_PLANE targets, a non-empty path may bound discovery to a
+   * directory inside repo_root. repo_root remains the target and Go module root.
+   *
    * @generated from field: string path = 2;
    */
   path: string;

@@ -18,7 +18,8 @@ import (
 )
 
 type fakeScenarioRuntime struct {
-	started []string
+	started   []string
+	restarted []string
 }
 
 func (f *fakeScenarioRuntime) Lookup(name string) (orchestrator.Detail, bool, error) {
@@ -31,6 +32,41 @@ func (f *fakeScenarioRuntime) Lookup(name string) (orchestrator.Detail, bool, er
 func (f *fakeScenarioRuntime) StartDetailed(name string, opts lifecycle.StartOptions) (orchestrator.StartResult, error) {
 	f.started = append(f.started, name)
 	return orchestrator.StartResult{Scenario: scenariomodel.Scenario{Slug: name}}, nil
+}
+
+func (f *fakeScenarioRuntime) RestartDetailed(name string, opts lifecycle.StartOptions) (orchestrator.StartResult, error) {
+	f.restarted = append(f.restarted, name)
+	return orchestrator.StartResult{Scenario: scenariomodel.Scenario{Slug: name}}, nil
+}
+
+func TestPackageRefreshUsesExplicitRestart(t *testing.T) {
+	for _, tc := range []struct {
+		name             string
+		allow, noRestart bool
+		want             string
+	}{
+		{"authorized", true, false, packageActionRestarted},
+		{"operator declined", true, true, "running_not_restarted"},
+		{"manifest declined", false, false, "running_not_restarted"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			service, runner := &fakeScenarioRuntime{}, &fakeScenarioRunner{}
+			runtime := restartingRefresh(service, runner)
+			runtime.noRestart = tc.noRestart
+			runtime.item.Manifest.Package.Refresh.RestartRunningConsumers = tc.allow
+			got, err := runtime.execute(packagegov.RefreshAction{Action: packagegov.RefreshActionRestartScenario, ConsumerName: "demo"})
+			if err != nil || got != tc.want || len(runner.stopped) != 0 || len(service.started) != 0 {
+				t.Fatalf("status=%q err=%v stop=%v start=%v", got, err, runner.stopped, service.started)
+			}
+			want := ""
+			if tc.want == packageActionRestarted {
+				want = "demo"
+			}
+			if strings.Join(service.restarted, ",") != want {
+				t.Fatalf("restarted %v, want %q", service.restarted, want)
+			}
+		})
+	}
 }
 
 type fakeScenarioRunner struct {

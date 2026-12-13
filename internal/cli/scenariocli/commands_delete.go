@@ -79,7 +79,11 @@ func ParseWaitRequest(globalsJSON bool, args []string) (WaitRequest, error) {
 			return WaitRequest{}, clipolicy.UsageErrorf("scenario wait", "--timeout must be a positive number of seconds, got %q", raw)
 		}
 	}
-	return WaitRequest{Name: slug, TimeoutSeconds: timeoutSeconds, JSON: globalsJSON || parsed.HasFlag("--json")}, nil
+	id := strings.TrimSpace(parsed.FlagValue("--operation-id"))
+	if parsed.HasFlag("--operation-id") && (id == "" || strings.HasPrefix(id, "-")) {
+		return WaitRequest{}, clipolicy.UsageErrorf("scenario wait", "--operation-id requires an operation ID")
+	}
+	return WaitRequest{Name: slug, OperationID: id, TimeoutSeconds: timeoutSeconds, JSON: globalsJSON || parsed.HasFlag("--json")}, nil
 }
 
 func ParseListRequest(globalsJSON bool, args []string) (ListRequest, error) {

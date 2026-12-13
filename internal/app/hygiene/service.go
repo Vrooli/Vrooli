@@ -3,20 +3,19 @@ package hygiene
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 
+	"github.com/vrooli/api-core/demand"
 	"github.com/vrooli/vrooli/internal/shell"
 	"github.com/vrooli/vrooli/internal/tidinessprovider"
-	"github.com/vrooli/vrooli/internal/tuning"
 )
 
 const (
-	serviceParameterA = 4
-
+	gitPorcelainRecordMinLength = 4
 	// statusUntracked is the gitStatuses class for a file git neither tracks
 	// nor ignores.
 	statusUntracked = "untracked"
@@ -30,9 +29,18 @@ type Service struct {
 	StructureProvider         Provider
 	PathAuthorityProvider     Provider
 	TidinessProvider          Provider
+	DemandClient              demand.LeaseClient
 }
 
 func (s Service) Run(req Request) (Report, error) {
+	return s.RunContext(context.Background(), req)
+}
+
+// RunContext runs hygiene under the caller's operation deadline or cancellation.
+func (s Service) RunContext(ctx context.Context, req Request) (Report, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	root := filepath.Clean(strings.TrimSpace(s.Root))
 	if root == "" || root == "." {
 		return Report{}, fmt.Errorf("repo root is required")
@@ -49,36 +57,34 @@ func (s Service) Run(req Request) (Report, error) {
 	}
 	report := Report{Root: root, Success: true}
 
+	providers := make([]Provider, 0, 7)
+	statusSnapshot := &gitStatusSnapshot{root: root}
 	if req.IncludeContract {
-		registry := NewRegistry(s.structureProvider(), s.layoutProvider(), s.pathAuthorityProvider(root))
-		if err := registry.Run(context.Background(), req, &report); err != nil {
-			return Report{}, err
-		}
+		providers = append(providers, s.structureProvider(), s.layoutProvider(statusSnapshot), s.pathAuthorityProvider(root))
 	}
-
 	if req.IncludeTidiness {
-		registry := NewRegistry(s.tidinessProvider())
-		if err := registry.Run(context.Background(), req, &report, tidinessProviderID); err != nil {
-			return Report{}, err
-		}
+		providers = append(providers, s.tidinessProvider())
 	}
-
 	if req.IncludePlans {
-		registry := NewRegistry(s.planProvider())
-		if err := registry.Run(context.Background(), req, &report, plansProviderID); err != nil {
-			return Report{}, err
-		}
+		providers = append(providers, s.planProvider(statusSnapshot))
 	}
-
 	if req.IncludeDrift {
-		registry := NewRegistry(s.sdaFreshnessProvider())
-		if err := registry.Run(context.Background(), req, &report, dependencyFreshnessProviderID); err != nil {
-			return Report{}, err
-		}
+		providers = append(providers, s.sdaFreshnessProvider())
 	}
-
 	if req.IncludeFreshness {
-		s.checkTestFreshness(&report)
+		providers = append(providers, testFreshnessProvider{root: root})
+	}
+	registry := NewRegistry(providers...)
+	var runErr error
+	if req.FixSafe {
+		// Safe fixes may change files other providers inspect, so retain the
+		// ordered execution path while repairs are enabled.
+		runErr = registry.Run(ctx, req, &report)
+	} else {
+		runErr = registry.RunConcurrent(ctx, req, &report)
+	}
+	if runErr != nil {
+		return Report{}, runErr
 	}
 
 	report.finish(req.FailOn)
@@ -92,37 +98,23 @@ func (s Service) pathAuthorityProvider(root string) Provider {
 	return pathAuthorityProvider{root: root}
 }
 
-func (s Service) planProvider() Provider {
-	reconciler := s.PlanReconciler
-	var reconcileErr error
-	if reconciler == nil {
-		ctx, cancel := context.WithTimeout(context.Background(), tuning.HealthCheckTimeout())
-		defer cancel()
-		if resolved, err := NewDefaultPlanReconciler(ctx); err == nil {
-			reconciler = resolved
-		} else {
-			reconcileErr = err
-		}
-	}
-	return plansProvider{root: s.Root, reconciler: reconciler, unavailableReason: errorString(reconcileErr)}
+func (s Service) planProvider(snapshot *gitStatusSnapshot) Provider {
+	return plansProvider{root: s.Root, reconciler: s.PlanReconciler, statusSnapshot: snapshot, demandClient: s.DemandClient}
 }
 
 func (s Service) sdaFreshnessProvider() Provider {
 	return sdaFreshnessProvider{root: s.Root, runner: s.DependencyFreshnessRunner}
 }
 
-func errorString(err error) string {
-	if err == nil {
-		return ""
-	}
-	return err.Error()
-}
-
 func (s Service) tidinessProvider() Provider {
 	if s.TidinessProvider != nil {
 		return s.TidinessProvider
 	}
-	return tidinessProvider{root: s.Root, client: tidinessprovider.NewDefault()}
+	client := tidinessprovider.NewDefault()
+	if s.DemandClient != nil {
+		client.Demand = s.DemandClient
+	}
+	return tidinessProvider{root: s.Root, client: client}
 }
 
 func contractFinding(name, message string) Finding {
@@ -160,7 +152,14 @@ func extractLocations(message string) []string {
 }
 
 func DetectPlanCandidates(root string) ([]PlanCandidate, error) {
-	statuses := gitStatuses(root)
+	statuses, err := gitStatuses(root)
+	if err != nil {
+		return nil, err
+	}
+	return detectPlanCandidates(root, statuses), nil
+}
+
+func detectPlanCandidates(root string, statuses map[string]string) []PlanCandidate {
 	var candidates []PlanCandidate
 	for rel, status := range statuses {
 		if !isPlanCandidatePath(rel) {
@@ -171,47 +170,53 @@ func DetectPlanCandidates(root string) ([]PlanCandidate, error) {
 		}
 		candidates = append(candidates, PlanCandidate{Path: rel, Status: status, Reason: "plan-like file in scratch or plan source location"})
 	}
-	return candidates, nil
+	return candidates
 }
 
-func gitStatuses(root string) map[string]string {
-	out := map[string]string{}
-	cmd := shell.NewCommand("git", "status", "--porcelain=v1", "--untracked-files=all")
+// gitStatusSnapshot lazily captures one consistent working-tree view shared by
+// all checks in a hygiene run that classify changed files.
+type gitStatusSnapshot struct {
+	root     string
+	once     sync.Once
+	statuses map[string]string
+	err      error
+}
+
+func (s *gitStatusSnapshot) entries(ctx context.Context) (map[string]string, error) {
+	if s == nil {
+		return nil, fmt.Errorf("git status snapshot is not configured")
+	}
+	s.once.Do(func() { s.statuses, s.err = gitStatusesContext(ctx, s.root) })
+	return s.statuses, s.err
+}
+
+func gitStatuses(root string) (map[string]string, error) {
+	return gitStatusesContext(context.Background(), root)
+}
+
+func gitStatusesContext(ctx context.Context, root string) (map[string]string, error) {
+	cmd := shell.NewCommandContext(ctx, "git", "status", "--porcelain=v1", "--untracked-files=all", "--no-renames", "-z")
 	cmd.Dir = root
 	data, err := cmd.Output()
-	if err == nil {
-		for _, line := range strings.Split(string(data), "\n") {
-			if len(line) < serviceParameterA {
-				continue
-			}
-			status := strings.TrimSpace(line[:2])
-			path := strings.TrimSpace(line[3:])
-			if strings.Contains(path, " -> ") {
-				parts := strings.Split(path, " -> ")
-				path = parts[len(parts)-1]
-			}
-			path = strings.Trim(path, `"`)
-			class := "modified"
-			if status == "??" {
-				class = statusUntracked
-			} else if strings.Contains(status, "D") {
-				class = "deleted"
-			}
-			out[filepath.ToSlash(path)] = class
-		}
-		return out
+	if err != nil {
+		return nil, fmt.Errorf("read repository status: %w", err)
 	}
-	_ = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return nil
+	statuses := make(map[string]string)
+	for _, record := range strings.Split(string(data), "\x00") {
+		if len(record) < gitPorcelainRecordMinLength {
+			continue
 		}
-		rel, relErr := filepath.Rel(root, path)
-		if relErr == nil {
-			out[filepath.ToSlash(rel)] = ""
+		status := strings.TrimSpace(record[:2])
+		path := record[3:]
+		class := "modified"
+		if status == "??" {
+			class = statusUntracked
+		} else if strings.Contains(status, "D") {
+			class = "deleted"
 		}
-		return nil
-	})
-	return out
+		statuses[filepath.ToSlash(path)] = class
+	}
+	return statuses, nil
 }
 
 func isPlanCandidatePath(rel string) bool {
@@ -219,13 +224,12 @@ func isPlanCandidatePath(rel string) bool {
 	if !strings.EqualFold(filepath.Ext(rel), ".md") {
 		return false
 	}
-	return strings.HasPrefix(rel, "docs/plans/") ||
-		strings.HasPrefix(rel, "plans/") ||
-		strings.HasPrefix(rel, "docs/scratch/") ||
-		strings.HasPrefix(rel, "scratch/") ||
-		(strings.HasPrefix(rel, "scenarios/") && strings.Contains(rel, "/docs/plans/")) ||
-		strings.HasPrefix(rel, ".claude/") ||
-		strings.HasPrefix(rel, ".codex/")
+	for _, root := range planCandidateRoots {
+		if strings.HasPrefix(rel, root) {
+			return true
+		}
+	}
+	return strings.HasPrefix(rel, "scenarios/") && strings.Contains(rel, "/docs/plans/")
 }
 
 // artifactResidueExtensions are file types that are machine output rather than
@@ -249,17 +253,30 @@ var artifactResidueDirs = map[string]struct{}{
 // its file type.
 var artifactResidueRoots = []string{".artifacts/", "coverage/", "evidence/"}
 
+var planCandidateRoots = []string{
+	"docs/plans/", "plans/", "docs/scratch/", "scratch/", ".claude/", ".codex/",
+}
+
 // DetectArtifactResidue reports untracked, unignored files that look like
 // generated run evidence parked in a source tree. These are invisible to every
 // other gate: no manifest lists them, no ignore rule covers them, and no Go
 // code constructs their paths, so nothing else in the repository can see them.
-func DetectArtifactResidue(root string) []string {
+func DetectArtifactResidue(root string) ([]string, error) {
+	statuses, err := gitStatuses(root)
+	if err != nil {
+		return nil, err
+	}
+	return detectArtifactResidue(root, statuses), nil
+}
+
+func detectArtifactResidue(root string, statuses map[string]string) []string {
 	var residue []string
-	for rel, status := range gitStatuses(root) {
+	docs := make(map[string]map[string]bool)
+	for rel, status := range statuses {
 		if status != statusUntracked {
 			continue
 		}
-		if isArtifactResiduePath(rel) {
+		if isArtifactResiduePath(rel) && !declaredDoc(root, filepath.ToSlash(rel), docs) {
 			residue = append(residue, filepath.ToSlash(rel))
 		}
 	}

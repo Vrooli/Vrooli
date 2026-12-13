@@ -4,6 +4,7 @@ package vrooli.test_genie.v1.validation;
 
 import "common/v1/validation_target.proto";
 import "scenario-validation/v1/validation.proto";
+import "buf/validate/validate.proto";
 import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -278,6 +279,63 @@ message ValidationIntent {
   // Optional Code Facts candidate identity and exact source observation. Missing remains UNKNOWN.
   CandidateEvidenceReference candidate_evidence = 23;
   RepositoryTestExecution repository_test_execution = 24;
+  // DM-owned identity binding for reviewed release qualification evidence.
+  ReleaseQualificationIdentity release_qualification = 25;
+  // S2D-issued immutable candidate bytes selected for this qualification. The
+  // release identity digest above is multi-target and is never an artifact digest.
+  S2DCandidateArtifactBinding s2d_candidate_artifact = 26;
+  CloudTargetVerification cloud_target_verification = 27;
+}
+
+// Full S2D response identity required to read one opaque retained object.
+message S2DQualificationIdentity {
+  string scenario = 1;
+  string profile_id = 2;
+  string candidate_commit = 3;
+  string artifact_manifest_digest = 4;
+  string target = 5;
+  string channel = 6;
+  int32 policy_version = 7;
+  string candidate_id = 8;
+  string destination_revision_id = 9;
+  uint64 authorization_epoch = 10;
+}
+
+message S2DCandidateArtifactBinding {
+  string object_id = 1;
+  string target_artifact_digest = 2;
+  string target = 3;
+  string platform = 4;
+  S2DQualificationIdentity qualification = 5;
+  // Immutable S2C release whose verified source bundle is used for LPBS
+  // journey qualification. This is distinct from the S2D artifact manifest.
+  string source_release_digest = 6;
+}
+
+// Exact deployment and release identity for target-bound verification.
+message CloudTargetVerification {
+  string deployment_id = 1;
+  string target_key = 2;
+  string https_origin = 3;
+  string expected_s2c_release_digest = 4;
+  string expected_deployed_bundle_sha256 = 5;
+}
+
+// Exact preapproval Deployment Manager readiness identity this evidence
+// production qualifies. Review and operation IDs are minted later; this full
+// identity tuple resolves to the same review after preparation. Deployment
+// Manager remains authoritative for review and release effects.
+message ReleaseQualificationIdentity {
+  string scenario = 1 [(buf.validate.field).string.min_len = 1];
+  string profile_id = 2 [(buf.validate.field).string.min_len = 1];
+  string candidate_commit = 3 [(buf.validate.field).string.min_len = 1];
+  string artifact_digest = 4 [(buf.validate.field).string.min_len = 1];
+  repeated string targets = 5 [(buf.validate.field).repeated.min_items = 1];
+  string channel = 6 [(buf.validate.field).string.min_len = 1];
+  int32 policy_version = 7 [(buf.validate.field).int32.gt = 0];
+  string candidate_id = 8 [(buf.validate.field).string.min_len = 1];
+  string destination_revision_id = 9 [(buf.validate.field).string.min_len = 1];
+  uint64 authorization_epoch = 10 [(buf.validate.field).uint64.gt = 0];
 }
 
 message PinnedEvidenceProducer {
@@ -303,6 +361,9 @@ message CreateEvidenceProductionRequest {
   string caller_execution_id = 7;
   string plan_id = 8;
   CandidateEvidenceReference candidate_evidence = 9;
+  ReleaseQualificationIdentity release_qualification = 10;
+  S2DCandidateArtifactBinding s2d_candidate_artifact = 11;
+  CloudTargetVerification cloud_target_verification = 12;
 }
 message CreateEvidenceProductionResponse { ValidationReceipt receipt = 1; }
 
@@ -379,6 +440,11 @@ message ValidationReceipt {
   // The exact source candidate bound to this durable run; absent on legacy receipts.
   CandidateEvidenceReference candidate_evidence = 23;
   RepositoryTestExecutionResult repository_test_result = 24;
+  // Copied from the admitted intent and retained on every durable receipt.
+  ReleaseQualificationIdentity release_qualification = 25;
+  // Copied from the admitted intent for durable serialization and replay.
+  S2DCandidateArtifactBinding s2d_candidate_artifact = 26;
+  CloudTargetVerification cloud_target_verification = 27;
 }
 
 // RepositoryTestExecution binds one LM22 source seal to one Workspace

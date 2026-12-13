@@ -45,6 +45,16 @@ func rootHandlerWithCommands[C any](deps rootcli.HandlerDeps[C], commandHandlers
 			showResourceHelp(deps.Stdout(ctx))
 			return nil
 		}
+		// Shared MCP inventory belongs to the root CLI's MCP authority. Let
+		// application contexts that expose it delegate the read-only resource
+		// alias before constructing the resource controller.
+		if args[0] == "mcp" {
+			if handler, ok := any(ctx).(interface {
+				HandleResourceMCP([]string) error
+			}); ok {
+				return handler.HandleResourceMCP(args[1:])
+			}
+		}
 		controller, err := deps.ResourceController(ctx)
 		if err != nil {
 			return err

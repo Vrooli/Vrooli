@@ -1,6 +1,7 @@
 package resources
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"github.com/vrooli/vrooli/internal/artifactlock"
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	resourceenv "github.com/vrooli/vrooli/internal/resources/env"
+	runtimestorage "github.com/vrooli/vrooli/internal/resources/runtime/storage"
 	"github.com/vrooli/vrooli/internal/values"
 )
 
@@ -32,6 +34,17 @@ func resourceEnvForManifest(root, home string, manifest ResourceManifest) ([]str
 	return env, nil
 }
 
+// StoragePaths resolves one resource through the shared runtime storage
+// resolver. Resource-specific owners use this when they need multiple class
+// roots so their path decisions stay aligned with resource CLI environment
+// injection and storage inventory.
+func (c *Controller) StoragePaths(resource string) (runtimestorage.Paths, error) {
+	if c == nil {
+		return runtimestorage.Paths{}, fmt.Errorf("resource storage paths require a controller")
+	}
+	return resourceStoragePaths(resource)
+}
+
 func resourceEnvForResource(root, home, resourceName string) []string {
 	env := resourceEnv(root, home)
 	resourceName = strings.TrimSpace(resourceName)
@@ -45,6 +58,7 @@ func resourceEnvForResource(root, home, resourceName string) []string {
 	env = values.SetEnv(env, "RESOURCE_ROOT", filepath.Join(root, "resources", resourceName))
 	env = values.SetEnv(env, "RESOURCE_CONFIG_DIR", paths.ConfigDir)
 	env = values.SetEnv(env, "RESOURCE_DATA_DIR", paths.DataDir)
+	env = values.SetEnv(env, "RESOURCE_CREDENTIAL_DIR", paths.CredentialDir)
 	env = values.SetEnv(env, "RESOURCE_CACHE_DIR", paths.CacheDir)
 	env = values.SetEnv(env, "RESOURCE_LOGS_DIR", paths.LogsDir)
 	env = values.SetEnv(env, "RESOURCE_STATE_DIR", paths.StateDir)

@@ -28,6 +28,15 @@ This package hosts Protocol Buffers schemas for inter-scenario contracts and the
 - `JsonValue` supports explicit nulls and raw bytes; use these when round-tripping JSON that contains `null` or binary blobs instead of dropping intent or coercing to zero values.
 - `@vrooli/proto-types` ships generated TypeScript sources. TypeScript consumers should use `moduleResolution: "bundler"` (as Vite does) so extensionless generated imports resolve; direct Node ESM/NodeNext loading is not supported by the current `protoc-gen-es` output. CJS consumers should bundle/transpile to ESM.
 
+## Design package interchange
+
+The experimental `common.v1.DesignInterchangePacket` contract lets design
+owners retain their native payload while sharing a bounded semantic projection,
+hash-bound assets/evidence, rights assertions, lineage, and explicit adapter
+dispositions. See [design-interchange-v1.md](docs/design-interchange-v1.md)
+for invariants and current owner adoption status. The shared envelope alone
+does not establish cross-owner conversion.
+
 ## JSON casing & compatibility
 
 - Vrooli APIs/WebSockets expect proto-name JSON (`snake_case`) for structured proto messages. Use generated descriptors and explicit writer options:
@@ -123,7 +132,7 @@ the requested owner's complete import closure automatically, so callers do not
 need to enumerate imported schema owners by hand. The `--changed` path also
 compares each lockfile's recorded output digests, so edited or missing generated
 files are repaired even when the source closure is unchanged. See
-[docs/package-governance.md](/home/matthalloran8/Vrooli/docs/package-governance.md:1)
+[docs/package-governance.md](../../docs/package-governance.md#1)
 for the canonical policy.
 
 `protogen cleanup` is the fleet-wide reconciliation command. It defaults to a
@@ -132,6 +141,16 @@ dry run and discovers generated owner footprints and manifests with no active
 full staged generation so the descriptor, generated languages, and manifests
 converge together. It does not delete individual messages based only on local
 reachability; review those advisory candidates through `proto-health` first.
+
+Runtime artifact snapshots are separate from the committed `gen/` projection.
+The default store is `$HOME/.vrooli/artifacts/proto`; set
+`VROOLI_PROTO_ARTIFACT_ROOT` only for an isolated candidate or sandbox, never
+for a shared checkout-local store; generation rejects artifact roots inside
+the repository. `artifact status` validates active and
+last-known-good selections without creating reader leases. `artifact cleanup`
+collects only expired, unselected snapshots and preserves active, last-known-
+good, and live-leased snapshots. `make clean-staging` removes only abandoned
+protogen staging trees; unlike `make clean`, it leaves `gen/` intact.
 
 ## Language support matrix
 

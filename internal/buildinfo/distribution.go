@@ -7,11 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
+	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/buildflags"
 	"github.com/vrooli/vrooli/internal/clock"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
@@ -79,13 +82,16 @@ type DistributionBuildOptions struct {
 
 // DistributionArtifact is the binary and freshness metadata emitted by a build.
 type DistributionArtifact struct {
-	BinaryPath  string
-	SidecarPath string
-	Fingerprint string
-	Target      DistributionTarget
+	BinaryPath         string
+	SidecarPath        string
+	BuildReceiptPath   string
+	Fingerprint        string
+	ContextFingerprint string
+	Target             DistributionTarget
 }
 
 var distributionRun = shell.Run
+var distributionPublishFile = replaceManagedFile
 
 // BuildDistribution cross-compiles the project-level vrooli CLI and writes the
 // exact freshness fingerprint consumed by CheckStaleness. CGO is disabled for
@@ -113,17 +119,26 @@ func BuildDistribution(ctx context.Context, options DistributionBuildOptions) (D
 	if !filepath.IsAbs(output) {
 		output = filepath.Join(root, output)
 	}
+	if err := rejectCanonicalRootDistributionDestination(output); err != nil {
+		return DistributionArtifact{}, err
+	}
 	if err := os.MkdirAll(filepath.Dir(output), tuning.PermDir); err != nil {
 		return DistributionArtifact{}, fmt.Errorf("create distribution directory: %w", err)
 	}
-
-	report, err := ComputeSourceFingerprintReport(root, FingerprintOptions{
-		RequireExistingTargets: true,
-		RequireGoFiles:         true,
-	}, FingerprintTargetsForExecutable("vrooli")...)
+	// Compile beside the destination so only a complete artifact is published.
+	staged, err := os.CreateTemp(filepath.Dir(output), ".vrooli-distribution-*")
 	if err != nil {
-		return DistributionArtifact{}, fmt.Errorf("compute vrooli fingerprint: %w", err)
+		return DistributionArtifact{}, fmt.Errorf("stage distribution output: %w", err)
 	}
+	stagedOutput := staged.Name()
+	if err := staged.Close(); err != nil {
+		_ = os.Remove(stagedOutput)
+		return DistributionArtifact{}, fmt.Errorf("close staged distribution output: %w", err)
+	}
+	_ = os.Remove(stagedOutput)
+	defer os.Remove(stagedOutput)
+	defer os.Remove(stagedOutput + ".fp")
+	defer os.Remove(VersionedBuildReceiptPath(stagedOutput))
 
 	version := strings.TrimPrefix(strings.TrimSpace(options.Version), "v")
 	if version == "" {
@@ -137,15 +152,6 @@ func BuildDistribution(ctx context.Context, options DistributionBuildOptions) (D
 	if buildTime.IsZero() {
 		buildTime = clock.Real{}.Now()
 	}
-	ldflags := fmt.Sprintf(
-		"-s -w -X github.com/vrooli/vrooli/internal/buildinfo.Fingerprint=%s -X github.com/vrooli/vrooli/internal/buildinfo.GitCommit=%s -X github.com/vrooli/vrooli/internal/buildinfo.BuildTime=%s -X main.vrooliVersion=%s",
-		report.Fingerprint, gitCommit, buildTime.Format(time.RFC3339), version,
-	)
-	runtimeHomeFlag, err := RuntimeHomeBuildFlag(root)
-	if err != nil {
-		return DistributionArtifact{}, fmt.Errorf("freeze distribution runtime-home authority: %w", err)
-	}
-	ldflags += " " + runtimeHomeFlag
 	cgoEnabled, err := distributionCgoSetting(options.Target, options.AllowMissingDarwinKeychain)
 	if err != nil {
 		return DistributionArtifact{}, err
@@ -154,45 +160,174 @@ func BuildDistribution(ctx context.Context, options DistributionBuildOptions) (D
 	env = values.SetEnv(env, "CGO_ENABLED", cgoEnabled)
 	env = values.SetEnv(env, "GOOS", options.Target.OS)
 	env = values.SetEnv(env, "GOARCH", options.Target.Arch)
+	goCommand, err := exec.LookPath("go")
+	if err != nil {
+		return DistributionArtifact{}, fmt.Errorf("resolve Go compiler command: %w", err)
+	}
+	invocation, err := ResolveGoToolchainInvocation(goCommand, env)
+	if err != nil {
+		return DistributionArtifact{}, fmt.Errorf("resolve Go launcher contract: %w", err)
+	}
+	goCommand, env = invocation.Command, invocation.Environment
+	env = shell.ToolchainEnvironment(goCommand, env)
+	goEnvDir, err := os.MkdirTemp("", "vrooli-distribution-goenv-*")
+	if err != nil {
+		return DistributionArtifact{}, fmt.Errorf("stage persistent Go configuration: %w", err)
+	}
+	defer os.RemoveAll(goEnvDir)
+	env, err = PinGoEnvironmentConfig(ctx, root, goCommand, goEnvDir, env)
+	if err != nil {
+		return DistributionArtifact{}, fmt.Errorf("pin persistent Go configuration: %w", err)
+	}
+	goRoot := invocation.GOROOT
+	if goRoot == "" {
+		settings, settingsErr := effectiveGoSettings(ctx, root, goCommand, env, true)
+		if settingsErr != nil {
+			return DistributionArtifact{}, fmt.Errorf("resolve selected GOROOT: %w", settingsErr)
+		}
+		goRoot = settings["GOROOT"]
+	}
 	goFlags := []string{"-trimpath"}
-	if policy, policyErr := buildflags.Load(root); policyErr == nil && len(policy.For("distribution")) > 0 {
+	policy, policyErr := buildflags.Load(root)
+	if policyErr != nil {
+		return DistributionArtifact{}, fmt.Errorf("resolve distribution build-flag policy: %w", policyErr)
+	}
+	if len(policy.For("distribution")) > 0 {
 		goFlags = policy.For("distribution")
 	}
-	buildArgs := append([]string{"build"}, goFlags...)
-	overlayArgs, cleanupOverlay, err := distributionOverlay(root, options.Target)
+	_, plannedOverlays, cleanupOverlay, err := distributionOverlay(root, options.Target)
 	if err != nil {
 		return DistributionArtifact{}, err
 	}
 	defer cleanupOverlay()
+	snapshot, err := CaptureExecutableCompilerInputSnapshot(ctx, root, "vrooli", GoCompilerInputOptions{
+		Context:                     ctx,
+		Root:                        root,
+		GoCommand:                   goCommand,
+		GoCommandAuthorityPath:      invocation.AuthorityPath,
+		Environment:                 env,
+		IncludeRuntimeHomeAuthority: true,
+		Target:                      "./cmd/vrooli",
+		BuildFlags:                  goFlags,
+		Overlays:                    plannedOverlays,
+	}, "")
+	if err != nil {
+		return DistributionArtifact{}, fmt.Errorf("capture distribution compiler inputs: %w", err)
+	}
+	defer snapshot.Remove(context.WithoutCancel(ctx))
+	root = snapshot.Dir
+	goCommand = CompilerSnapshotGoCommand(snapshot.Dir)
+	env = values.SetEnv(env, "GOROOT", filepath.Join(snapshot.Dir, CapturedGoRootDir))
+	env = values.SetEnv(env, "GOMODCACHE", filepath.Join(snapshot.Dir, CapturedModuleCacheDir))
+	env = RebindGoToolchainEnvironment(env, goRoot, snapshot.Dir)
+	goCommandAuthorityPath := ""
+	if invocation.AuthorityPath != "" {
+		goCommandAuthorityPath = CapturedGoLauncherPath(snapshot.Dir)
+	}
+	env = shell.ToolchainEnvironment(goCommand, env)
+	// The same captured repo contract drives build flags, runtime-home linker
+	// data, source fingerprint and the compiler invocation.
+	snapshotPolicy, err := buildflags.Load(root)
+	if err != nil {
+		return DistributionArtifact{}, fmt.Errorf("resolve captured distribution build-flag policy: %w", err)
+	}
+	snapshotFlags := []string{"-trimpath"}
+	if len(snapshotPolicy.For("distribution")) > 0 {
+		snapshotFlags = snapshotPolicy.For("distribution")
+	}
+	if !slices.Equal(snapshotFlags, goFlags) {
+		return DistributionArtifact{}, errors.New("distribution build-flag policy changed while compiler inputs were captured")
+	}
+	runtimeHomeFlag, err := RuntimeHomeBuildFlag(root)
+	if err != nil {
+		return DistributionArtifact{}, fmt.Errorf("freeze distribution runtime-home authority: %w", err)
+	}
+	report, err := ComputeSourceFingerprintReport(root, FingerprintOptions{
+		RequireGoFiles: true,
+	}, FingerprintTargetsForExecutable("vrooli")...)
+	if err != nil {
+		return DistributionArtifact{}, fmt.Errorf("compute captured vrooli fingerprint: %w", err)
+	}
+	overlayArgs, overlays, cleanupSnapshotOverlay, err := distributionOverlay(root, options.Target)
+	if err != nil {
+		return DistributionArtifact{}, err
+	}
+	defer cleanupSnapshotOverlay()
+	buildContext, err := ResolveGoBuildContext(GoBuildContextOptions{
+		Context: ctx,
+		Root:    root, GoCommand: goCommand, GoCommandAuthorityPath: goCommandAuthorityPath, Environment: env, Target: "./cmd/vrooli",
+		BuildFlags: goFlags, Overlays: overlays, IncludeRuntimeHomeAuthority: true,
+	})
+	if err != nil {
+		return DistributionArtifact{}, fmt.Errorf("resolve captured distribution build context: %w", err)
+	}
+	sourceReceipt, err := NewExecutableFingerprintReceipt("vrooli", report.Fingerprint)
+	if err != nil {
+		return DistributionArtifact{}, err
+	}
+	buildReceipt, err := NewExecutableBuildReceipt(sourceReceipt, buildContext)
+	if err != nil {
+		return DistributionArtifact{}, err
+	}
+	ldflags := fmt.Sprintf(
+		"-s -w -X github.com/vrooli/vrooli/internal/buildinfo.Fingerprint=%s -X github.com/vrooli/vrooli/internal/buildinfo.BuildContextFingerprint=%s -X github.com/vrooli/vrooli/internal/buildinfo.GitCommit=%s -X github.com/vrooli/vrooli/internal/buildinfo.BuildTime=%s -X main.vrooliVersion=%s",
+		report.Fingerprint, buildReceipt.ContextFingerprint, gitCommit, buildTime.Format(time.RFC3339), version,
+	)
+	ldflags += " " + runtimeHomeFlag
+	buildArgs := append([]string{"build"}, goFlags...)
 	buildArgs = append(buildArgs, overlayArgs...)
-	buildArgs = append(buildArgs, "-ldflags", ldflags, "-o", output, "./cmd/vrooli")
+	buildArgs = append(buildArgs, "-ldflags", ldflags, "-o", stagedOutput, "./cmd/vrooli")
 	if err := distributionRun(shell.Spec{
 		Context: ctx,
-		Name:    "go",
+		Name:    goCommand,
 		Args:    buildArgs,
 		Dir:     root,
 		Env:     env,
 		Stdout:  options.Stdout,
 		Stderr:  options.Stderr,
 	}); err != nil {
-		_ = os.Remove(output)
 		return DistributionArtifact{}, fmt.Errorf("cross-compile vrooli for %s/%s: %w", options.Target.OS, options.Target.Arch, err)
 	}
-	if err := verifyDarwinKeychainLinked(output, options.Target, options.AllowMissingDarwinKeychain); err != nil {
-		_ = os.Remove(output)
+	if err := verifyDarwinKeychainLinked(stagedOutput, options.Target, options.AllowMissingDarwinKeychain); err != nil {
 		return DistributionArtifact{}, err
 	}
-	if err := WriteSidecarFingerprint(output, report.Fingerprint); err != nil {
-		_ = os.Remove(output)
-		_ = os.Remove(output + ".fp")
-		return DistributionArtifact{}, fmt.Errorf("write distribution fingerprint: %w", err)
+	if err := WriteExecutableBuildReceipt(stagedOutput, buildReceipt); err != nil {
+		return DistributionArtifact{}, fmt.Errorf("stage distribution fingerprint: %w", err)
+	}
+	if err := PublishExecutableBuildBundleContext(ctx, stagedOutput, output); err != nil {
+		return DistributionArtifact{}, fmt.Errorf("publish distribution artifact bundle: %w", err)
 	}
 	return DistributionArtifact{
-		BinaryPath:  output,
-		SidecarPath: output + ".fp",
-		Fingerprint: report.Fingerprint,
-		Target:      options.Target,
+		BinaryPath:         output,
+		SidecarPath:        output + ".fp",
+		BuildReceiptPath:   VersionedBuildReceiptPath(output),
+		Fingerprint:        report.Fingerprint,
+		ContextFingerprint: buildReceipt.ContextFingerprint,
+		Target:             options.Target,
 	}, nil
+}
+
+func rejectCanonicalRootDistributionDestination(output string) error {
+	if filepath.Base(output) != "vrooli" && filepath.Base(output) != "vrooli.exe" {
+		return nil
+	}
+	home, err := homeDirFn()
+	if err != nil {
+		return fmt.Errorf("verify distribution destination is not the serving root: %w", err)
+	}
+	bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
+	if err != nil {
+		return err
+	}
+	if filepath.Clean(filepath.Dir(output)) == filepath.Clean(bin) {
+		return fmt.Errorf("distribution output cannot replace the canonical serving root %s; use the root activation owner", output)
+	}
+	outputParent, outputErr := filepath.EvalSymlinks(filepath.Dir(output))
+	binParent, binErr := filepath.EvalSymlinks(bin)
+	if outputErr == nil && binErr == nil && filepath.Clean(outputParent) == filepath.Clean(binParent) {
+		return fmt.Errorf("distribution output cannot replace the canonical serving root %s through a parent alias; use the root activation owner", output)
+	}
+	return nil
 }
 
 // distributionOverlay substitutes a Windows-only unsupported handler for the
@@ -200,20 +335,20 @@ func BuildDistribution(ctx context.Context, options DistributionBuildOptions) (D
 // of scope, but the release artifact must still compile and report this
 // safeguard as unsupported. The replacement lives beneath internal/buildinfo,
 // so the normal source fingerprint covers it along with every other build input.
-func distributionOverlay(root string, target DistributionTarget) ([]string, func(), error) {
+func distributionOverlay(root string, target DistributionTarget) ([]string, []GoOverlayEntry, func(), error) {
 	if target.OS != string(hostreqspec.PlatformWindows) {
-		return nil, func() {}, nil
+		return nil, nil, func() {}, nil
 	}
 	replaceFrom := filepath.Join(root, "internal", "safeguards", "pstore-observability", "handler.go")
 	replaceWith := filepath.Join(root, "internal", "buildinfo", "testdata", "pstore_observability_windows.go")
 	for _, path := range []string{replaceFrom, replaceWith} {
 		if _, err := os.Stat(path); err != nil {
-			return nil, func() {}, fmt.Errorf("prepare Windows distribution overlay: %w", err)
+			return nil, nil, func() {}, fmt.Errorf("prepare Windows distribution overlay: %w", err)
 		}
 	}
 	overlay, err := os.CreateTemp("", "vrooli-windows-overlay-*.json")
 	if err != nil {
-		return nil, func() {}, fmt.Errorf("create Windows distribution overlay: %w", err)
+		return nil, nil, func() {}, fmt.Errorf("create Windows distribution overlay: %w", err)
 	}
 	cleanup := func() { _ = os.Remove(overlay.Name()) }
 	payload := struct {
@@ -222,13 +357,16 @@ func distributionOverlay(root string, target DistributionTarget) ([]string, func
 	if err := json.NewEncoder(overlay).Encode(payload); err != nil {
 		_ = overlay.Close()
 		cleanup()
-		return nil, func() {}, fmt.Errorf("write Windows distribution overlay: %w", err)
+		return nil, nil, func() {}, fmt.Errorf("write Windows distribution overlay: %w", err)
 	}
 	if err := overlay.Close(); err != nil {
 		cleanup()
-		return nil, func() {}, fmt.Errorf("close Windows distribution overlay: %w", err)
+		return nil, nil, func() {}, fmt.Errorf("close Windows distribution overlay: %w", err)
 	}
-	return []string{"-overlay", overlay.Name()}, cleanup, nil
+	return []string{"-overlay", overlay.Name()}, []GoOverlayEntry{{
+		ReplacedPath:    replaceFrom,
+		ReplacementPath: replaceWith,
+	}}, cleanup, nil
 }
 
 // distributionCgoSetting decides CGO_ENABLED for one target.

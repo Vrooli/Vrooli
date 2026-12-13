@@ -192,16 +192,18 @@ func TestStartBusyLockWithoutStartRecordStaysBusy(t *testing.T) {
 func TestStartAttachesAndReturnsOwnersFailure(t *testing.T) {
 	runner, clock, home := newWaitTestRunner(t, func(int) bool { return true })
 	store := openWaitTestStore(t, home)
-	op := seedRunningStartOperation(t, store, "alpha", 99999)
+	op := seedRunningStartOperation(t, store, "alpha", os.Getpid())
 
-	origLock := lockFileFn
-	defer func() { lockFileFn = origLock }()
-	lockFileFn = func(_ *os.File, nonBlocking bool) (func(), error) {
-		if !nonBlocking {
-			return func() {}, nil
-		}
-		return nil, platform.ErrLockUnavailable
+	ticket, err := runner.startTicket(scenarioruntime.InstanceKey{Scenario: "alpha"}, StartOptions{})
+	if err != nil {
+		t.Fatal(err)
 	}
+	ticket.id = op.OperationID
+	release, err := runner.acquireScenarioLockWithMode("alpha", false, ticket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
 
 	sleeps := 0
 	runner.deps.sleep = func(d time.Duration) {
@@ -218,7 +220,7 @@ func TestStartAttachesAndReturnsOwnersFailure(t *testing.T) {
 		}
 	}
 
-	_, err := runner.Start("alpha", StartOptions{})
+	_, err = runner.Start("alpha", StartOptions{})
 	if err == nil {
 		t.Fatal("expected owner's failure to surface")
 	}
@@ -336,10 +338,7 @@ func TestStartTakesOverAbandonedInFlightStart(t *testing.T) {
 	root := t.TempDir()
 	home := t.TempDir()
 	writeLifecycleFixture(t, root, "alpha")
-	runner, err := NewRunner(root, home, io.Discard, io.Discard)
-	if err != nil {
-		t.Fatalf("NewRunner: %v", err)
-	}
+	runner := newNativeFixtureRunner(t, root, home, io.Discard)
 	runner.deps.isPIDRunning = nil // real liveness; seeded pid below is dead
 	cleanupRunner(t, runner, "alpha", StopOptions{})
 
@@ -370,5 +369,109 @@ func TestStartTakesOverAbandonedInFlightStart(t *testing.T) {
 	final := latestStartOperation(t, home, "alpha")
 	if final.Status != scenarioruntime.StartOperationStatusSucceeded {
 		t.Fatalf("final record = %q, want succeeded from the takeover start", final.Status)
+	}
+}
+
+type countingWaitStore struct {
+	scenarioRuntimeStore
+	estimates, latest, exact int
+}
+
+func (s *countingWaitStore) PhaseDurationEstimates(ctx context.Context, scenario, variant string) (map[string]time.Duration, error) {
+	s.estimates++
+	return s.scenarioRuntimeStore.PhaseDurationEstimates(ctx, scenario, variant)
+}
+func (s *countingWaitStore) GetLatestStartOperation(ctx context.Context, scenario, variant string) (scenarioruntime.StartOperation, error) {
+	s.latest++
+	return s.scenarioRuntimeStore.GetLatestStartOperation(ctx, scenario, variant)
+}
+func (s *countingWaitStore) GetStartOperation(ctx context.Context, id string) (scenarioruntime.StartOperation, error) {
+	s.exact++
+	return s.scenarioRuntimeStore.GetStartOperation(ctx, id)
+}
+
+func TestWaitScenarioOneReaderAcrossDeadlineAndExactReattach(t *testing.T) {
+	runner, clock, home := newWaitTestRunner(t, func(int) bool { return true })
+	writer := openWaitTestStore(t, home)
+	original := seedRunningStartOperation(t, writer, "alpha", 99999)
+	open := runner.runtimeDeps().runtimeRegistry
+	var readers []*countingWaitStore
+	runner.deps.runtimeRegistry = func(ctx context.Context, home string) (scenarioRuntimeStore, error) {
+		store, err := open(ctx, home)
+		if err != nil {
+			return nil, err
+		}
+		reader := &countingWaitStore{scenarioRuntimeStore: store}
+		readers = append(readers, reader)
+		return reader, nil
+	}
+	timeout := 5*time.Second + 123*time.Millisecond
+	result, err := runner.WaitScenario("alpha", WaitOptions{Timeout: timeout})
+	if err != nil || !result.TimedOut || result.Waited != timeout || result.Operation == nil || result.Operation.OperationID != original.OperationID {
+		t.Fatalf("timeout = %+v, %v", result, err)
+	}
+	if len(readers) != 1 || readers[0].estimates != 1 || readers[0].latest != 1 || readers[0].exact != len(clock.sleeps) {
+		t.Fatalf("readers = %d, want one initial record and one exact read per sleep (%d)", len(readers), len(clock.sleeps))
+	}
+	next := seedRunningStartOperation(t, writer, "alpha", 99998)
+	result, err = runner.WaitScenario("alpha", WaitOptions{OperationID: original.OperationID})
+	if err != nil || result.Verdict != WaitVerdictAbandoned || result.Operation == nil || result.Operation.OperationID != original.OperationID || result.Waited != 0 {
+		t.Fatalf("resumed wait = %+v, %v", result, err)
+	}
+	if readers[1].estimates != 0 || readers[1].latest != 0 || readers[1].exact != 1 {
+		t.Fatal("terminal reattach should only read the requested attempt")
+	}
+	current, err := writer.GetLatestStartOperation(t.Context(), "alpha", "")
+	if err != nil || current.OperationID != next.OperationID || current.IsTerminal() {
+		t.Fatalf("successor changed: %+v, %v", current, err)
+	}
+}
+
+func TestWaitScenarioMissingOrMismatchedAttemptCannotFallBack(t *testing.T) {
+	runner, clock, home := newWaitTestRunner(t, func(int) bool { return true })
+	store := openWaitTestStore(t, home)
+	other := seedRunningStartOperation(t, store, "beta", 99999)
+	variant, err := store.BeginStartOperation(t.Context(), scenarioruntime.StartOperation{Scenario: "alpha", Variant: "shadow"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedRunningStartOperation(t, store, "alpha", 99999)
+	for _, id := range []string{"missing", other.OperationID, variant.OperationID} {
+		if out, err := runner.WaitScenario("alpha", WaitOptions{OperationID: id}); err == nil || out.Healthy() || len(clock.sleeps) != 0 {
+			t.Fatalf("wait(%q) = %+v, %v", id, out, err)
+		}
+	}
+}
+
+func TestWaitScenarioRequiresTheAdmittedGeneration(t *testing.T) {
+	view := StartOperationView{OperationID: "reuse-2", Steps: []scenarioruntime.StartOperationStep{{Name: scenarioruntime.StartStepRuntimeIdentity, Status: scenarioruntime.StartStepDone, Evidence: map[string]string{"runtime_instance_id": "instance-1"}}}}
+	if !waitMatchesInstance(view, scenarioruntime.Instance{InstanceID: "instance-1", StartOperationID: "first-start"}) {
+		t.Fatal("reuse must accept the same serving generation")
+	}
+	if waitMatchesInstance(view, scenarioruntime.Instance{InstanceID: "instance-2", StartOperationID: "later-start"}) {
+		t.Fatal("successor instance cannot attest to historical success")
+	}
+	view.Steps = nil
+	if waitMatchesInstance(view, scenarioruntime.Instance{InstanceID: "instance-2", StartOperationID: "later-start"}) {
+		t.Fatal("legacy operation without matching evidence cannot prove pinned success")
+	}
+	if !waitMatchesInstance(view, scenarioruntime.Instance{InstanceID: "instance-2", StartOperationID: view.OperationID}) {
+		t.Fatal("registry operation ID proves the original launch")
+	}
+}
+
+func TestWaitScenarioCancellationDetachesWithoutMutatingOwner(t *testing.T) {
+	runner, clock, home := newWaitTestRunner(t, func(int) bool { return true })
+	store := openWaitTestStore(t, home)
+	op := seedRunningStartOperation(t, store, "alpha", 99999)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	runner.deps.sleep = func(d time.Duration) { clock.Sleep(d); cancel() }
+	if _, err := runner.WaitScenarioContext(ctx, "alpha", WaitOptions{OperationID: op.OperationID}); !errors.Is(err, context.Canceled) || len(clock.sleeps) != 1 {
+		t.Fatalf("cancelled wait = %v, sleeps=%v", err, clock.sleeps)
+	}
+	current, err := store.GetStartOperation(t.Context(), op.OperationID)
+	if err != nil || current.Status != scenarioruntime.StartOperationStatusRunning {
+		t.Fatalf("owner = %+v, %v", current, err)
 	}
 }

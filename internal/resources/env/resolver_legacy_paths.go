@@ -299,6 +299,7 @@ func buildTemplateContext(root, home, resourceName string) map[string]string {
 	if paths, err := resolveResourceStoragePaths(home, resourceName); err == nil {
 		context["RESOURCE_CONFIG_DIR"] = paths.ConfigDir
 		context["RESOURCE_DATA_DIR"] = paths.DataDir
+		context["RESOURCE_CREDENTIAL_DIR"] = paths.CredentialDir
 		context["RESOURCE_CACHE_DIR"] = paths.CacheDir
 		context["RESOURCE_LOGS_DIR"] = paths.LogsDir
 		context["RESOURCE_STATE_DIR"] = paths.StateDir
@@ -338,7 +339,7 @@ func mapsContainsKey(m map[string]manifestpkg.ResourceDerivedTemplate, key strin
 func isKnownTemplateContextVariable(root, resourceName, key string) bool {
 	switch key {
 	case "HOME", "ROOT", buildinfo.SourceRootFallbackEnvVar, "VROOLI_DATA", "RESOURCE_ROOT",
-		"RESOURCE_CONFIG_DIR", "RESOURCE_DATA_DIR", "RESOURCE_CACHE_DIR", "RESOURCE_LOGS_DIR", "RESOURCE_STATE_DIR", "RESOURCE_PROCESS_DIR":
+		"RESOURCE_CONFIG_DIR", "RESOURCE_DATA_DIR", "RESOURCE_CREDENTIAL_DIR", "RESOURCE_CACHE_DIR", "RESOURCE_LOGS_DIR", "RESOURCE_STATE_DIR", "RESOURCE_PROCESS_DIR":
 		return true
 	default:
 		_, ok := buildTemplateContext(root, "", resourceName)[key]

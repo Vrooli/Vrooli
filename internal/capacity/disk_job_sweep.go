@@ -16,8 +16,7 @@ import (
 // 23.6 GB hold refused 2 GB jobs at 197 GB free).
 //
 // Settling never claims cleanup happened. A job is closed as
-// status=reconciled with cleanup_verified=false, a legacy reservation as
-// status=expired. Whatever the owner already wrote shows in the measured free
+// status=reconciled with cleanup_verified=false. Whatever the owner already wrote shows in the measured free
 // bytes of the filesystem, so admission stays correct; only the peak it had
 // reserved but not yet written is released. Verified reconciliation
 // (ReconcileDiskJob, disk-reconcile) is unchanged for owners that can attest
@@ -29,46 +28,41 @@ import (
 // owner whose process is gone before the deadline keeps its lease until the
 // deadline, because detached children of the producer may still be writing.
 
-// settleLapsedDiskLeasesTx closes every active disk job and legacy reservation
-// whose heartbeat deadline has passed, inside the caller's write transaction.
-// It returns the settled job lease ids and the count of legacy reservations.
-func settleLapsedDiskLeasesTx(ctx context.Context, tx *sql.Tx, now time.Time) ([]string, int64, error) {
+// settleLapsedDiskLeasesTx closes every active disk job whose heartbeat
+// deadline has passed, inside the caller's write transaction, and returns the
+// settled job lease ids.
+func settleLapsedDiskLeasesTx(ctx context.Context, tx *sql.Tx, now time.Time) ([]string, error) {
 	at := formatTime(now.UTC())
 	rows, err := tx.QueryContext(ctx, `SELECT job_lease_id FROM capacity_disk_jobs WHERE status='active' AND heartbeat_deadline_at <= ?`, at)
 	if err != nil {
-		return nil, 0, fmt.Errorf("list lapsed disk jobs: %w", err)
+		return nil, fmt.Errorf("list lapsed disk jobs: %w", err)
 	}
 	var ids []string
 	for rows.Next() {
 		var id string
 		if err := rows.Scan(&id); err != nil {
 			_ = rows.Close()
-			return nil, 0, err
+			return nil, err
 		}
 		ids = append(ids, id)
 	}
 	if err := rows.Close(); err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	if err := rows.Err(); err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	var settled []string
 	for _, id := range ids {
 		result, err := tx.ExecContext(ctx, `UPDATE capacity_disk_jobs SET status='reconciled', cleanup_verified=0, updated_at=? WHERE job_lease_id=? AND status='active' AND heartbeat_deadline_at <= ?`, at, id, at)
 		if err != nil {
-			return nil, 0, fmt.Errorf("settle lapsed disk job %s: %w", id, err)
+			return nil, fmt.Errorf("settle lapsed disk job %s: %w", id, err)
 		}
 		if n, raErr := result.RowsAffected(); raErr == nil && n == 1 {
 			settled = append(settled, id)
 		}
 	}
-	legacy, err := tx.ExecContext(ctx, `UPDATE capacity_disk_reservations SET status='expired', updated_at=? WHERE status='active' AND heartbeat_deadline_at <= ?`, at, at)
-	if err != nil {
-		return nil, 0, fmt.Errorf("settle lapsed disk reservations: %w", err)
-	}
-	expired, _ := legacy.RowsAffected()
-	return settled, expired, nil
+	return settled, nil
 }
 
 // SettleLapsedDiskLeases settles every lapsed disk lease and returns the
@@ -81,7 +75,7 @@ func (s *SQLiteStore) SettleLapsedDiskLeases(ctx context.Context) ([]DiskJobRece
 	var ids []string
 	err := s.withRetryableTx(ctx, func(tx *sql.Tx) error {
 		var err error
-		ids, _, err = settleLapsedDiskLeasesTx(ctx, tx, s.now())
+		ids, err = settleLapsedDiskLeasesTx(ctx, tx, s.now())
 		return err
 	})
 	if err != nil {

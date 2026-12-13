@@ -1,19 +1,19 @@
 package lifecycle
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/vrooli/cli-core/cliutil"
+	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/fsx"
 	"github.com/vrooli/vrooli/internal/packagegov"
 )
@@ -22,157 +22,267 @@ func binariesFreshnessInputsContext(ctx context.Context, binaryDir, repoRoot str
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if inputs, ok := goListFreshnessInputsContext(ctx, binaryDir, repoRoot, deps); ok {
-		return inputs, nil
-	}
-	return binariesFreshnessFallbackInputsContext(ctx, binaryDir, repoRoot)
-}
-
-func binariesFreshnessFallbackInputsContext(ctx context.Context, binaryDir, repoRoot string) ([]string, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-
-	inputs := []string{relUnder(repoRoot, binaryDir)}
-	replacePaths, err := localReplaceDirs(filepath.Join(binaryDir, "go.mod"))
+	invocation, err := legacyGoBuildInvocation(repoRoot, binaryDir, binaryDir)
 	if err != nil {
 		return nil, err
 	}
-	for _, replacePath := range replacePaths {
-		resolved := filepath.Clean(filepath.Join(binaryDir, replacePath))
-		if filepath.Clean(repoRoot) == resolved {
-			continue // repo-root replace: excluded here; the go list adapter handles it precisely
-		}
-		inputs = append(inputs, relUnder(repoRoot, resolved))
+	projection, err := goListFreshnessProjectionForInvocationContext(ctx, invocation, repoRoot, deps)
+	if err != nil {
+		return nil, fmt.Errorf("legacy Go closure unavailable: %w", err)
 	}
-	return inputs, nil
+	return projection.RepositoryFiles, nil
 }
 
-// goListPackage is the subset of `go list -json` output the freshness adapter
-// consumes: compiled sources, embedded assets, and the local module contract.
-type goListPackage struct {
-	Dir                                                                                                                                string `json:"Dir"`
-	GoFiles, CgoFiles, CFiles, CXXFiles, MFiles, HFiles, FFiles, SFiles, SwigFiles, SwigCXXFiles, SysoFiles, EmbedFiles, EmbedPatterns []string
-	Standard                                                                                                                           bool `json:"Standard"`
-	Module                                                                                                                             *struct {
-		Dir   string `json:"Dir"`
-		GoMod string `json:"GoMod"`
-	} `json:"Module"`
+func legacyGoBuildInvocation(repoRoot, binaryDir, target string) (goBuildInvocation, error) {
+	argv, err := goModuleBuildArgvForRoot(repoRoot)
+	if err != nil {
+		return goBuildInvocation{}, fmt.Errorf("load legacy Go build flags: %w", err)
+	}
+	return goBuildInvocation{
+		Dir:       binaryDir,
+		Package:   ".",
+		Target:    target,
+		BuildArgv: argv,
+		Env:       lifecycleStepEnv(phasesSetup, map[string]string{"GOWORK": "off"}),
+	}, nil
 }
 
-// goListFreshnessInputs derives the precise input set from the binary's import
-// closure via the goListJSON seam. It returns (inputs, true) only when the seam
-// is wired, the toolchain is present, the command succeeds, and at least one
-// repo-local package is found; otherwise (nil, false) so the caller falls back to
-// the static walk. Inputs are repo-relative: each imported repo-local package
-// compiled source and embedded asset (excluding unrelated documentation), plus the
-// go.mod/go.sum of every repo-local module in the closure (so a dependency bump
-// marks the binary stale). Standard-library and module-cache packages live outside
-// the repo root and are dropped by the under-repo filter.
+// goListFreshnessInputs is the compatibility wrapper for older callers. New
+// component builders pass a goBuildInvocation so package, flags, environment,
+// and target identity all match the build that produced the artifact.
 func goListFreshnessInputs(binaryDir, repoRoot string, deps hostProbeDeps) ([]string, bool) {
 	return goListFreshnessInputsContext(context.Background(), binaryDir, repoRoot, deps)
 }
 
 func goListFreshnessInputsContext(ctx context.Context, binaryDir, repoRoot string, deps hostProbeDeps) ([]string, bool) {
+	invocation := goBuildInvocation{
+		Dir:       binaryDir,
+		Package:   ".",
+		BuildArgv: goModuleBuildArgv(),
+		Env:       lifecycleStepEnv(phasesSetup, map[string]string{"GOWORK": "off"}),
+	}
+	projection, err := goListFreshnessProjectionForInvocationContext(ctx, invocation, repoRoot, deps)
+	return projection.AllFiles, err == nil
+}
+
+func goListFreshnessInputsForInvocationContext(ctx context.Context, invocation goBuildInvocation, repoRoot string, deps hostProbeDeps) ([]string, error) {
+	projection, err := goListFreshnessProjectionForInvocationContext(ctx, invocation, repoRoot, deps)
+	if err != nil {
+		return nil, err
+	}
+	return projection.AllFiles, nil
+}
+
+// goCompilerFreshnessProjection separates repository source inputs from
+// external compiler inputs. External module sources remain bound by the Go
+// compiler closure fingerprint and are cache watches; they are not reported as
+// paths escaping the repository.
+type goCompilerFreshnessProjection struct {
+	InvocationFingerprint string
+	AllFiles              []string
+	RepositoryFiles       []string
+	ExternalInputs        []goExternalCompilerInput
+	ClosureFingerprint    string
+	AuthorityFingerprint  string
+	CompilerFiles         []buildinfo.GoCompilerInputFile
+	Packages              []buildinfo.GoCompilerInputPackage
+	Authorities           []buildinfo.GoCompilerInputAuthority
+	NativeIncludeRoots    []string
+	NativeLinkRoots       []string
+	Overlays              []buildinfo.GoOverlayEntry
+	OverlayDescriptors    []string
+}
+
+// goCompilerClosureError gives freshness callers an actionable failure class
+// while retaining the underlying resolver error for diagnosis.
+type goCompilerClosureError struct {
+	Target  string
+	Package string
+	Cause   error
+}
+
+func (e *goCompilerClosureError) Error() string {
+	return fmt.Sprintf("resolve Go compiler closure for target %q package %q: %v", e.Target, e.Package, e.Cause)
+}
+
+func (e *goCompilerClosureError) Unwrap() error { return e.Cause }
+
+func goListFreshnessProjectionForInvocationContext(ctx context.Context, invocation goBuildInvocation, repoRoot string, deps hostProbeDeps) (goCompilerFreshnessProjection, error) {
+	return resolveGoProjection(ctx, invocation, repoRoot, deps, nil)
+}
+
+func resolveGoProjection(ctx context.Context, invocation goBuildInvocation, repoRoot string, deps hostProbeDeps, watches *closureFingerprinter) (goCompilerFreshnessProjection, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, false
+		return goCompilerFreshnessProjection{}, err
 	}
-	if deps.goListJSON == nil || strings.TrimSpace(repoRoot) == "" {
-		return nil, false
+	if strings.TrimSpace(repoRoot) == "" {
+		return goCompilerFreshnessProjection{}, errors.New("Go import closure requires a context root")
 	}
-	if _, err := deps.lookPath("go"); err != nil {
-		return nil, false
+	lookPath := deps.lookPath
+	if lookPath == nil {
+		lookPath = exec.LookPath
 	}
-	toolchain := hostGoToolchain(deps)
-	cachePath := closureCachePath(binaryDir)
-	readFile := deps.readFile
-	if readFile == nil {
-		readFile = os.ReadFile
+	goBin, err := goDriverForInvocation(invocation, lookPath)
+	if err != nil {
+		return goCompilerFreshnessProjection{}, fmt.Errorf("Go toolchain unavailable for import closure: %w", err)
 	}
-	if cached, ok := readClosureCache(cachePath, toolchain, readFile); ok {
-		if cached.Key == resolvedClosureCacheKey(binaryDir, repoRoot, toolchain, cached, deps) {
-			return cached.Files, true
+	invocation = invocation.normalized()
+	toolDeps := deps
+	toolDeps.lookPath = lookPath
+	toolchain := hostGoToolchain(toolDeps)
+	cachePath := invocation.closureCachePath()
+	readFile := deps.read
+	invocationIdentity := goBuildInvocationFingerprint(invocation, deps)
+	if !deps.disableClosureCache {
+		if cached, ok := readClosureCache(cachePath, toolchain, readFile); ok && cached.Invocation == invocationIdentity && closureCacheInputsRepresentable(cached.Inputs) {
+			if cached.Key == resolvedClosureCacheKey(invocation.Dir, repoRoot, toolchain, cached, deps, watches) {
+				return goCompilerFreshnessProjection{InvocationFingerprint: invocationIdentity, AllFiles: cached.Files, RepositoryFiles: cached.RepositoryFiles, ExternalInputs: cached.ExternalInputs, ClosureFingerprint: cached.Closure, AuthorityFingerprint: cached.Authority}, nil
+			}
 		}
 	}
-	// A durable miss can be caused by a dependency package, outside binaryDir.
-	// Do not reuse a raw go-list entry keyed only by the main module.
-	raw, err := runGoListJSONContext(ctx, binaryDir, deps)
-	if err != nil || len(bytes.TrimSpace(raw)) == 0 {
-		return nil, false
+	flags, err := invocation.goCompilerBuildFlags()
+	if err != nil {
+		return goCompilerFreshnessProjection{}, err
+	}
+	options := buildinfo.GoCompilerInputOptions{Context: ctx, Root: invocation.Dir, GoCommand: goBin, Environment: invocation.Env, ExactEnvironment: true, Target: invocation.Package, BuildFlags: flags, ReadFile: readFile}
+	if deps.goListInvocation != nil || deps.goListJSONContext != nil || deps.goListJSON != nil {
+		raw, err := runGoListInvocationContext(ctx, invocation, deps)
+		if err != nil {
+			return goCompilerFreshnessProjection{}, &goCompilerClosureError{Target: invocation.Target, Package: invocation.Package, Cause: err}
+		}
+		options.PackageListJSON = raw
+	}
+	resolver := deps.resolveCompilerInputClosure
+	if resolver == nil {
+		resolver = buildinfo.ResolveGoCompilerInputClosure
+	}
+	closure, err := resolver(options)
+	if err != nil {
+		return goCompilerFreshnessProjection{}, &goCompilerClosureError{Target: invocation.Target, Package: invocation.Package, Cause: err}
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, false
+		return goCompilerFreshnessProjection{}, err
 	}
-
 	cleanRepo := filepath.Clean(repoRoot)
-	seen := map[string]struct{}{}
-	var inputs []string
-	var watchDirs, embedWatches []string
-	add := func(abs string) {
+	relativeWatchPath := func(path string) string { return relUnderWith(cleanRepo, path, deps.relativePath) }
+	repoSeen, allSeen, watchSeen := map[string]struct{}{}, map[string]struct{}{}, map[string]struct{}{}
+	var repositoryFiles, allFiles, watchInputs, embedWatches []string
+	var externalInputs []goExternalCompilerInput
+	addWatch := func(abs string) {
 		if strings.TrimSpace(abs) == "" {
 			return
 		}
-		clean := repoCanonicalPath(cleanRepo, filepath.Clean(abs))
-		// --path and serving copies may place the component outside the
-		// repository. Its own sources still belong to the build closure;
-		// continue excluding unrelated module-cache packages outside both.
-		if !pathUnderRoot(cleanRepo, clean) && !pathUnderRoot(filepath.Clean(binaryDir), clean) {
-			return
+		for _, alias := range []string{filepath.Clean(abs), canonicalGoSourcePath(cleanRepo, abs)} {
+			rel := relativeWatchPath(alias)
+			if _, ok := watchSeen[rel]; ok {
+				continue
+			}
+			watchSeen[rel] = struct{}{}
+			watchInputs = append(watchInputs, rel)
 		}
-		rel := relUnder(cleanRepo, clean)
-		if _, ok := seen[rel]; ok {
-			return
-		}
-		seen[rel] = struct{}{}
-		inputs = append(inputs, rel)
 	}
-
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	for dec.More() {
-		var pkg goListPackage
-		if err := dec.Decode(&pkg); err != nil {
-			return nil, false // malformed stream: distrust the whole result, fall back
+	addFile := func(abs, logical, digest string, standard bool) {
+		if strings.TrimSpace(abs) == "" {
+			return
 		}
+		addWatch(abs)
+		if standard {
+			return
+		}
+		canonical := canonicalGoSourcePath(cleanRepo, abs)
+		rel := relativeWatchPath(canonical)
+		if _, ok := allSeen[rel]; !ok {
+			allSeen[rel] = struct{}{}
+			allFiles = append(allFiles, rel)
+		}
+		if pathUnderRoot(cleanRepo, canonical) {
+			if _, ok := repoSeen[rel]; !ok {
+				repoSeen[rel] = struct{}{}
+				repositoryFiles = append(repositoryFiles, rel)
+			}
+			return
+		}
+		externalInputs = append(externalInputs, goExternalCompilerInput{LogicalName: logical, Path: filepath.Clean(abs), Digest: digest})
+	}
+	standardPackages := make(map[string]bool)
+	for _, pkg := range closure.Packages {
 		if pkg.Standard {
+			standardPackages[pkg.ImportPath] = true
+		}
+		addWatch(pkg.Directory)
+		addWatch(pkg.ResolvedDirectory)
+		for _, pattern := range pkg.EmbedPatterns {
+			pattern = strings.TrimPrefix(pattern, "all:")
+			embedWatches = append(embedWatches, filepath.Join(pkg.ResolvedDirectory, filepath.FromSlash(pattern)))
+		}
+	}
+	for _, file := range closure.ResolvedFiles {
+		// Toolchain files participate in the shared closure fingerprint and are
+		// watched through typed go-toolchain authorities below. They are not
+		// scenario source inputs and must never be projected as repo-relative
+		// files.
+		if strings.HasPrefix(file.LogicalName, "go-toolchain/") {
 			continue
 		}
-
-		// Keep package directories as graph-cache watches, not build inputs. A new
-		// source file must refresh the closure; an unrelated README must not rebuild.
-		cleanDir := repoCanonicalPath(cleanRepo, filepath.Clean(pkg.Dir))
-		if pathUnderRoot(cleanRepo, cleanDir) || pathUnderRoot(filepath.Clean(binaryDir), cleanDir) {
-			watchDirs = append(watchDirs, relUnder(cleanRepo, cleanDir))
-			compiled := slices.Concat(pkg.GoFiles, pkg.CgoFiles, pkg.CFiles, pkg.CXXFiles, pkg.MFiles, pkg.HFiles, pkg.FFiles, pkg.SFiles, pkg.SwigFiles, pkg.SwigCXXFiles, pkg.SysoFiles, pkg.EmbedFiles)
-			if len(compiled) == 0 {
-				// Incomplete owner data is conservative, never an empty build closure.
-				add(pkg.Dir)
-			} else {
-				for _, name := range compiled {
-					add(filepath.Join(pkg.Dir, name))
-				}
-			}
-			for _, pattern := range pkg.EmbedPatterns {
-				pattern = strings.TrimPrefix(pattern, "all:")
-				embedWatches = append(embedWatches, filepath.Join(cleanDir, filepath.FromSlash(pattern)))
+		standard := false
+		for packagePath := range standardPackages {
+			if strings.HasPrefix(file.LogicalName, packagePath+"/") {
+				standard = true
+				break
 			}
 		}
-		if pkg.Module != nil && strings.TrimSpace(pkg.Module.GoMod) != "" {
-			add(pkg.Module.GoMod)
-			add(filepath.Join(filepath.Dir(pkg.Module.GoMod), "go.sum"))
+		addFile(file.SourcePath, file.LogicalName, file.Digest, standard)
+		if file.ResolvedPath != file.SourcePath {
+			addWatch(file.ResolvedPath)
 		}
 	}
-
-	if len(inputs) == 0 {
-		return nil, false
+	for _, authority := range closure.Authorities {
+		// Persistent compiler settings are watched like the compiler itself.
+		// They are never repository source, and "off" is not a path.
+		if authority.Module == "go-environment" && authority.Digest == "disabled" {
+			continue
+		}
+		if authority.Digest == "absent" || authority.Module == "go-environment" || authority.Module == "go-toolchain" {
+			addWatch(authority.Path)
+			addWatch(authority.ResolvedPath)
+			continue
+		}
+		addFile(authority.Path, authority.Module+"/"+authority.Kind, authority.Digest, false)
+		if authority.ResolvedPath != authority.Path {
+			addWatch(authority.ResolvedPath)
+		}
 	}
-	slices.Sort(inputs)
+	for _, descriptor := range closure.OverlayDescriptors {
+		addWatch(descriptor)
+	}
+	if len(repositoryFiles) == 0 && len(externalInputs) == 0 {
+		return goCompilerFreshnessProjection{}, errors.New("go list resolved no non-standard compiler inputs")
+	}
+	slices.Sort(allFiles)
+	slices.Sort(repositoryFiles)
+	slices.Sort(watchInputs)
+	slices.Sort(embedWatches)
+	slices.SortFunc(externalInputs, func(a, b goExternalCompilerInput) int { return strings.Compare(a.LogicalName, b.LogicalName) })
 	// Cache writes are best-effort. A read-only or interrupted build directory
 	// must still fall back to the in-process result without making freshness
 	// itself fail.
-	cached := closureCache{Version: closureCacheVersion, Inputs: slices.Concat(inputs, watchDirs), Files: inputs, EmbedWatches: embedWatches, Toolchain: toolchain}
-	cached.Key = resolvedClosureCacheKey(binaryDir, repoRoot, toolchain, cached, deps)
-	_ = writeClosureCache(cachePath, cached)
-	return inputs, true
+	cached := closureCache{Version: closureCacheVersion, Inputs: watchInputs, Files: allFiles, RepositoryFiles: repositoryFiles, ExternalInputs: externalInputs, EmbedWatches: embedWatches, Toolchain: toolchain, Invocation: invocationIdentity, Closure: closure.Fingerprint, Authority: closure.AuthorityFingerprint}
+	if !deps.disableClosureCache && closureCacheInputsRepresentable(cached.Inputs) {
+		cached.Key = resolvedClosureCacheKey(invocation.Dir, repoRoot, toolchain, cached, deps, nil)
+		_ = writeClosureCache(cachePath, cached)
+	}
+	return goCompilerFreshnessProjection{InvocationFingerprint: invocationIdentity, AllFiles: allFiles, RepositoryFiles: repositoryFiles, ExternalInputs: externalInputs, ClosureFingerprint: closure.Fingerprint, AuthorityFingerprint: closure.AuthorityFingerprint, CompilerFiles: closure.ResolvedFiles, Packages: closure.Packages, Authorities: closure.Authorities, NativeIncludeRoots: closure.NativeIncludeRoots, NativeLinkRoots: closure.NativeLinkRoots, Overlays: closure.Overlays, OverlayDescriptors: closure.OverlayDescriptors}, nil
+}
+
+func moduleSumPath(goMod string) string {
+	if strings.TrimSpace(goMod) == "" {
+		return ""
+	}
+	base := filepath.Base(goMod)
+	if strings.HasSuffix(base, ".mod") && base != "go.mod" {
+		return strings.TrimSuffix(goMod, ".mod") + ".sum"
+	}
+	return filepath.Join(filepath.Dir(goMod), "go.sum")
 }
 
 func runGoListJSONContext(ctx context.Context, dir string, deps hostProbeDeps) ([]byte, error) {
@@ -185,10 +295,25 @@ func runGoListJSONContext(ctx context.Context, dir string, deps hostProbeDeps) (
 	return nil, errors.New("go list adapter is unavailable")
 }
 
+func runGoListInvocationContext(ctx context.Context, invocation goBuildInvocation, deps hostProbeDeps) ([]byte, error) {
+	if deps.goListInvocation != nil {
+		return deps.goListInvocation(ctx, invocation)
+	}
+	return runGoListJSONContext(ctx, invocation.Dir, deps)
+}
+
 // pathUnderRoot reports whether target is root itself or lives beneath it.
 func pathUnderRoot(root, target string) bool {
 	contained, err := fsx.Within(root, target)
 	return err == nil && contained
+}
+
+func canonicalGoSourcePath(repoRoot, path string) string {
+	path = filepath.Clean(path)
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		return filepath.Clean(resolved)
+	}
+	return repoCanonicalPath(repoRoot, path)
 }
 
 // sharedPackageFreshnessKeyInputs adds the digest of each governed package's
@@ -273,7 +398,7 @@ func generatedPackageFreshnessInputsContext(ctx context.Context, repoRoot, sourc
 		if !isTypeScriptSource(path) {
 			return nil
 		}
-		data, readErr := deps.readFile(path)
+		data, readErr := deps.read(path)
 		if readErr != nil {
 			return readErr
 		}
@@ -301,7 +426,7 @@ func generatedPackageFreshnessInputsContext(ctx context.Context, repoRoot, sourc
 			return nil, false
 		}
 		current := queue[idx]
-		data, err := deps.readFile(current)
+		data, err := deps.read(current)
 		if err != nil {
 			return nil, false
 		}
@@ -360,11 +485,7 @@ func resolveGeneratedPackageImport(dependencyRoot, dependencyName, importerPath,
 // import stable versioned subpaths such as "@vrooli/.../Button/2". Returning
 // false keeps the legacy filesystem fallback for packages without exports.
 func resolveGeneratedPackageExport(dependencyRoot, subpath string, deps hostProbeDeps) (string, bool) {
-	readFile := deps.readFile
-	if readFile == nil {
-		readFile = os.ReadFile
-	}
-	data, err := readFile(filepath.Join(dependencyRoot, "package.json"))
+	data, err := deps.read(filepath.Join(dependencyRoot, "package.json"))
 	if err != nil {
 		return "", false
 	}
@@ -431,11 +552,12 @@ func isTypeScriptSource(path string) bool {
 // it is stale, the machine cause, the offending input (when known), and a
 // preformatted human reason for logs/back-compat callers.
 type artifactVerdict struct {
-	Target      string
-	Stale       bool
-	Cause       string // e.g. "content changed", "source newer", "missing artifact"
-	File        string // offending input rel-path, when known
-	HumanReason string // the human-facing reason string (cause + file)
+	needsWatchUpgrade bool
+	Target            string
+	Stale             bool
+	Cause             string // e.g. "content changed", "source newer", "missing artifact"
+	File              string // offending input rel-path, when known
+	HumanReason       string // the human-facing reason string (cause + file)
 }
 
 // evaluateArtifactFreshness returns the structured freshness verdict for an
@@ -477,7 +599,7 @@ func (r *Runner) evaluateArtifactFreshnessContext(ctx context.Context, art artif
 		if verdict.Stale {
 			return artifactVerdict{Target: art.Target, Stale: true, Cause: verdict.Reason, File: verdict.File, HumanReason: freshnessReason(art.Target, verdict)}, nil
 		}
-		return artifactVerdict{Target: art.Target}, nil
+		return artifactVerdict{Target: art.Target, needsWatchUpgrade: !manifest.WatchRecorded && len(manifest.Files) > 0}, nil
 	}
 
 	return artifactVerdict{Target: art.Target, Stale: true, Cause: "no manifest", File: art.ManifestPath, HumanReason: fmt.Sprintf("%s stale (no manifest)", art.Target)}, nil

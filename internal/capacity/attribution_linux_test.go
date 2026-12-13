@@ -79,7 +79,7 @@ func TestLM16OwnerFixAttributesNativeResourceGPUWorker(t *testing.T) {
 		GPUProcesses: []hostinventory.GPUProcess{{GPUIndex: 0, PID: 4104407, ProcessName: "nemo-speech", UsedBytes: 998244352}},
 	}
 	claim := CapacityClaim{ClaimID: "nemotron-claim", OwnerID: "nemotron-stt", OwnerKind: OwnerKindResource, ResourceKind: ResourceKindVRAM, GPUIndex: gpu(0), AmountBytes: 1610612736, Status: StatusGranted}
-	findings := Reconcile(context.Background(), snapshot, []CapacityClaim{claim}, attr, DefaultPolicy())
+	findings := Reconcile(context.Background(), snapshot, []CapacityClaim{claim}, attr, DefaultPolicy(), nil)
 	if len(findings) != 1 || findings[0].Class != FindingClaimed || findings[0].OwnerID != "nemotron-stt" {
 		t.Fatalf("reconcile findings = %+v, want one claimed nemotron-stt consumer", findings)
 	}

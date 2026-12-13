@@ -2,12 +2,30 @@ from cli.v1 import common_pb2 as _common_pb2
 from cli.v1 import scenario_list_pb2 as _scenario_list_pb2
 from google.protobuf import struct_pb2 as _struct_pb2
 from google.protobuf.internal import containers as _containers
+from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
 from collections.abc import Iterable as _Iterable, Mapping as _Mapping
 from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
+
+class ScenarioNextActionKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    SCENARIO_NEXT_ACTION_KIND_UNSPECIFIED: _ClassVar[ScenarioNextActionKind]
+    SCENARIO_NEXT_ACTION_KIND_OBSERVE: _ClassVar[ScenarioNextActionKind]
+    SCENARIO_NEXT_ACTION_KIND_WAIT: _ClassVar[ScenarioNextActionKind]
+    SCENARIO_NEXT_ACTION_KIND_START: _ClassVar[ScenarioNextActionKind]
+    SCENARIO_NEXT_ACTION_KIND_RETRY: _ClassVar[ScenarioNextActionKind]
+    SCENARIO_NEXT_ACTION_KIND_UNKNOWN: _ClassVar[ScenarioNextActionKind]
+    SCENARIO_NEXT_ACTION_KIND_RETRY_STOP: _ClassVar[ScenarioNextActionKind]
+SCENARIO_NEXT_ACTION_KIND_UNSPECIFIED: ScenarioNextActionKind
+SCENARIO_NEXT_ACTION_KIND_OBSERVE: ScenarioNextActionKind
+SCENARIO_NEXT_ACTION_KIND_WAIT: ScenarioNextActionKind
+SCENARIO_NEXT_ACTION_KIND_START: ScenarioNextActionKind
+SCENARIO_NEXT_ACTION_KIND_RETRY: ScenarioNextActionKind
+SCENARIO_NEXT_ACTION_KIND_UNKNOWN: ScenarioNextActionKind
+SCENARIO_NEXT_ACTION_KIND_RETRY_STOP: ScenarioNextActionKind
 
 class ScenarioStatusListResponse(_message.Message):
     __slots__ = ("success", "summary", "scenarios", "discovery_failures")
@@ -32,7 +50,7 @@ class ScenarioStatusSummary(_message.Message):
     def __init__(self, total_scenarios: _Optional[int] = ..., running: _Optional[int] = ..., stopped: _Optional[int] = ...) -> None: ...
 
 class ScenarioStatusItem(_message.Message):
-    __slots__ = ("name", "display_name", "description", "tags", "status", "processes", "runtime", "started_at", "ports", "port_bindings", "health_status", "health_error", "start_operation", "build_identity", "runtime_release_id", "runtime_release_operation_id", "start_operation_id")
+    __slots__ = ("name", "display_name", "description", "tags", "status", "processes", "runtime", "started_at", "ports", "port_bindings", "health_status", "health_error", "start_operation", "build_identity", "runtime_release_id", "runtime_release_operation_id", "start_operation_id", "next_action")
     class PortsEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -57,6 +75,7 @@ class ScenarioStatusItem(_message.Message):
     RUNTIME_RELEASE_ID_FIELD_NUMBER: _ClassVar[int]
     RUNTIME_RELEASE_OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
     START_OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    NEXT_ACTION_FIELD_NUMBER: _ClassVar[int]
     name: str
     display_name: str
     description: str
@@ -74,7 +93,18 @@ class ScenarioStatusItem(_message.Message):
     runtime_release_id: str
     runtime_release_operation_id: str
     start_operation_id: str
-    def __init__(self, name: _Optional[str] = ..., display_name: _Optional[str] = ..., description: _Optional[str] = ..., tags: _Optional[_Iterable[str]] = ..., status: _Optional[str] = ..., processes: _Optional[int] = ..., runtime: _Optional[str] = ..., started_at: _Optional[str] = ..., ports: _Optional[_Mapping[str, int]] = ..., port_bindings: _Optional[_Iterable[_Union[_scenario_list_pb2.ScenarioPort, _Mapping]]] = ..., health_status: _Optional[_Union[_struct_pb2.Value, _Mapping]] = ..., health_error: _Optional[str] = ..., start_operation: _Optional[_Union[ScenarioStartOperation, _Mapping]] = ..., build_identity: _Optional[str] = ..., runtime_release_id: _Optional[str] = ..., runtime_release_operation_id: _Optional[str] = ..., start_operation_id: _Optional[str] = ...) -> None: ...
+    next_action: ScenarioNextAction
+    def __init__(self, name: _Optional[str] = ..., display_name: _Optional[str] = ..., description: _Optional[str] = ..., tags: _Optional[_Iterable[str]] = ..., status: _Optional[str] = ..., processes: _Optional[int] = ..., runtime: _Optional[str] = ..., started_at: _Optional[str] = ..., ports: _Optional[_Mapping[str, int]] = ..., port_bindings: _Optional[_Iterable[_Union[_scenario_list_pb2.ScenarioPort, _Mapping]]] = ..., health_status: _Optional[_Union[_struct_pb2.Value, _Mapping]] = ..., health_error: _Optional[str] = ..., start_operation: _Optional[_Union[ScenarioStartOperation, _Mapping]] = ..., build_identity: _Optional[str] = ..., runtime_release_id: _Optional[str] = ..., runtime_release_operation_id: _Optional[str] = ..., start_operation_id: _Optional[str] = ..., next_action: _Optional[_Union[ScenarioNextAction, _Mapping]] = ...) -> None: ...
+
+class ScenarioNextAction(_message.Message):
+    __slots__ = ("kind", "reason_code", "operation_id")
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    REASON_CODE_FIELD_NUMBER: _ClassVar[int]
+    OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    kind: ScenarioNextActionKind
+    reason_code: str
+    operation_id: str
+    def __init__(self, kind: _Optional[_Union[ScenarioNextActionKind, str]] = ..., reason_code: _Optional[str] = ..., operation_id: _Optional[str] = ...) -> None: ...
 
 class ScenarioStartOperation(_message.Message):
     __slots__ = ("operation_id", "scenario", "variant", "operation", "status", "verdict", "error", "current_step", "dependency_current", "dependency_index", "dependency_total", "started_at", "finished_at", "elapsed_seconds", "steps", "eta_known", "eta_seconds", "recommended_next_check_seconds", "initiator_pid", "fence_operation_id")

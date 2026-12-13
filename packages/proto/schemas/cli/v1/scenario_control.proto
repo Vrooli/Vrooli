@@ -21,8 +21,10 @@ message GetScenarioStatusRequest {
 
 message WaitScenarioRequest {
   string name = 1;
-  // Positive ceiling in seconds; values above 600 are rejected.
+  // Positive ceiling in seconds. Values above 90 are rejected.
   int32 timeout_seconds = 2;
+  // Omit to select the latest attempt. A supplied ID must belong to this instance.
+  string operation_id = 3;
 }
 
 message GetScenarioDeployReportRequest {

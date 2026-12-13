@@ -36,7 +36,7 @@ class ProjectStatusReport(_message.Message):
     def __init__(self, resources: _Optional[_Iterable[_Union[ProjectResourceStatus, _Mapping]]] = ..., scenarios: _Optional[_Iterable[_Union[ProjectScenarioStatus, _Mapping]]] = ..., maintenance: _Optional[_Union[ProjectProcessSnapshot, _Mapping]] = ..., summary: _Optional[_Mapping[str, int]] = ...) -> None: ...
 
 class ProjectResourceStatus(_message.Message):
-    __slots__ = ("resource", "installed", "running", "healthy", "health", "status_code", "message", "probe_error", "raw")
+    __slots__ = ("resource", "installed", "running", "healthy", "health", "status_code", "message", "probe_error", "raw", "artifact_verification")
     RESOURCE_FIELD_NUMBER: _ClassVar[int]
     INSTALLED_FIELD_NUMBER: _ClassVar[int]
     RUNNING_FIELD_NUMBER: _ClassVar[int]
@@ -46,6 +46,7 @@ class ProjectResourceStatus(_message.Message):
     MESSAGE_FIELD_NUMBER: _ClassVar[int]
     PROBE_ERROR_FIELD_NUMBER: _ClassVar[int]
     RAW_FIELD_NUMBER: _ClassVar[int]
+    ARTIFACT_VERIFICATION_FIELD_NUMBER: _ClassVar[int]
     resource: _resource_list_pb2.Resource
     installed: bool
     running: bool
@@ -55,7 +56,8 @@ class ProjectResourceStatus(_message.Message):
     message: str
     probe_error: str
     raw: _struct_pb2.Value
-    def __init__(self, resource: _Optional[_Union[_resource_list_pb2.Resource, _Mapping]] = ..., installed: _Optional[bool] = ..., running: _Optional[bool] = ..., healthy: _Optional[_Union[_struct_pb2.Value, _Mapping]] = ..., health: _Optional[str] = ..., status_code: _Optional[str] = ..., message: _Optional[str] = ..., probe_error: _Optional[str] = ..., raw: _Optional[_Union[_struct_pb2.Value, _Mapping]] = ...) -> None: ...
+    artifact_verification: str
+    def __init__(self, resource: _Optional[_Union[_resource_list_pb2.Resource, _Mapping]] = ..., installed: _Optional[bool] = ..., running: _Optional[bool] = ..., healthy: _Optional[_Union[_struct_pb2.Value, _Mapping]] = ..., health: _Optional[str] = ..., status_code: _Optional[str] = ..., message: _Optional[str] = ..., probe_error: _Optional[str] = ..., raw: _Optional[_Union[_struct_pb2.Value, _Mapping]] = ..., artifact_verification: _Optional[str] = ...) -> None: ...
 
 class ProjectScenarioStatus(_message.Message):
     __slots__ = ("name", "display_name", "description", "tags", "status", "processes", "started_at", "runtime", "ports", "health_status")

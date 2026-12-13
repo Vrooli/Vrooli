@@ -41,9 +41,9 @@ func (s *SQLiteStore) UpshiftClaim(ctx context.Context, claimID string, generati
 		}
 		result, execErr := tx.ExecContext(ctx, `
 UPDATE capacity_claims
-SET status = ?, amount_bytes = ?, generation = generation + 1, updated_at = ?
+SET amount_changed_at = CASE WHEN amount_bytes = ? THEN amount_changed_at ELSE ? END, status = ?, amount_bytes = ?, generation = generation + 1, updated_at = ?
 WHERE claim_id = ? AND generation = ? AND status IN (?, ?, ?)`,
-			StatusGranted, amountBytes, formatTime(now),
+			amountBytes, formatTime(now), StatusGranted, amountBytes, formatTime(now),
 			claimID, generation, StatusReserved, StatusGranted, StatusDegraded)
 		if execErr != nil {
 			return fmt.Errorf("upshift capacity claim: %w", execErr)
@@ -61,30 +61,6 @@ WHERE claim_id = ? AND generation = ? AND status IN (?, ?, ?)`,
 // the owner is done with it).
 func (s *SQLiteStore) ReleaseClaim(ctx context.Context, claimID string) (CapacityClaim, error) {
 	return s.terminate(ctx, claimID, StatusReleased)
-}
-
-// PreemptClaim records preemption intent only for the planned idle generation.
-// It does not stop the owner or establish that physical memory was released.
-func (s *SQLiteStore) PreemptClaim(ctx context.Context, claimID string, generation int64, reason string) (CapacityClaim, error) {
-	_ = reason
-	var out CapacityClaim
-	err := s.withRetryableTx(ctx, func(tx *sql.Tx) error {
-		unresolved, fenceErr := hasUnresolvedResidencyTransitionTx(ctx, tx, claimID, s.now())
-		if fenceErr != nil {
-			return fenceErr
-		}
-		if unresolved {
-			return ErrResidencyTransitionOpen
-		}
-		result, err := tx.ExecContext(ctx, `UPDATE capacity_claims SET status = ?, generation = generation + 1, updated_at = ?
-WHERE claim_id = ? AND generation = ? AND status IN (?, ?, ?) AND activity_state = ? AND protected = 0`,
-			StatusPreempted, formatTime(s.now()), claimID, generation, StatusReserved, StatusGranted, StatusDegraded, ActivityIdle)
-		if err != nil {
-			return fmt.Errorf("preempt idle capacity claim: %w", err)
-		}
-		return finishMutation(ctx, tx, result, claimID, &out)
-	})
-	return out, err
 }
 
 func (s *SQLiteStore) terminate(ctx context.Context, claimID, status string) (CapacityClaim, error) {
@@ -132,9 +108,9 @@ WHERE claim_id = ? AND status IN (?, ?, ?)`,
 }
 
 // ExpireStaleClaims sweeps active claims whose heartbeat deadline has elapsed to
-// status=expired, returning the expired set. Process-bound operation claims
-// (see dead_owner_claims.go) whose owner process has exited are expired
-// immediately rather than at their deadline.
+// status=expired, returning the expired set. Claims whose holder process is
+// proven gone (see dead_owner_claims.go) are expired immediately rather than
+// at their deadline.
 func (s *SQLiteStore) ExpireStaleClaims(ctx context.Context, at time.Time, proofs AbsenceProofs) ([]CapacityClaim, error) {
 	var expired []CapacityClaim
 	err := s.withRetryableTx(ctx, func(tx *sql.Tx) error {
@@ -180,13 +156,13 @@ WHERE claim_id = ? AND status IN (?, ?, ?)`, StatusExpired, formatTime(now), cla
 			claim.UpdatedAt = now
 			expired = append(expired, claim)
 		}
-		if err := s.expireDeadOwnerClaimsTx(ctx, tx, &expired); err != nil {
+		if err := s.expireDeadHolderClaimsTx(ctx, tx, &expired); err != nil {
 			return err
 		}
 		// Disk leases lapse on the same heartbeat contract as claims, so the
 		// periodic lease-expiry pass settles them too and an unvisited ledger
 		// does not keep counting dead reservations.
-		_, _, err = settleLapsedDiskLeasesTx(ctx, tx, s.now())
+		_, err = settleLapsedDiskLeasesTx(ctx, tx, s.now())
 		return err
 	})
 	if err != nil {
@@ -281,12 +257,14 @@ LIMIT ?`, StatusReserved, StatusGranted, StatusDegraded, cutoff, gcTerminalChunk
 	return res, nil
 }
 
-// RecordObserved persists a usage-sampling result on an active claim (§Phase 2):
+// RecordObserved persists a usage-sampling result on an active claim:
 // the latest observed bytes, the decaying peak, and the sample time. It is pure
 // telemetry — it does NOT bump the generation (so it never invalidates a pending
 // activity report or arbitration decision) and only writes active claims (a
-// terminal claim is never resurrected). Observed usage NEVER feeds Decide
-// (contract C1).
+// terminal claim is never resurrected). The decaying peak never sets a claim's
+// amount; the durable footprint does, through sizing (sizing.go). Observed bytes
+// reach admission only as attribution of what the host already shows
+// (projection.go).
 func (s *SQLiteStore) RecordObserved(ctx context.Context, claimID string, observed, peak int64, at time.Time, absence *AbsenceProof) (CapacityClaim, error) {
 	if strings.TrimSpace(claimID) == "" {
 		return CapacityClaim{}, fmt.Errorf("%w: claim_id is required", ErrInvalidClaim)
@@ -330,6 +308,13 @@ WHERE claim_id = ? AND status IN (?, ?, ?)`,
 	return out, nil
 }
 
+// RecordFootprint folds one observation into its configuration's evidence row.
+// A row holds the high-water mark of measurements. A seed (manifest_default) is
+// a declared amount, not evidence, so the two never mix: the first measurement
+// replaces a seed row outright, peak and sample count, and a seed never changes
+// a measured row. Binaries older than the sizing rule wrote a claim's amount as
+// a seed on every sweep; without this rule one such write hides every smaller
+// measurement behind the amount sizing itself produced.
 func (s *SQLiteStore) RecordFootprint(ctx context.Context, observation FootprintObservation) (Footprint, error) {
 	if strings.TrimSpace(observation.Resource) == "" || strings.TrimSpace(observation.Rung) == "" {
 		return Footprint{}, fmt.Errorf("%w: footprint resource and rung are required", ErrInvalidClaim)
@@ -350,11 +335,16 @@ func (s *SQLiteStore) RecordFootprint(ctx context.Context, observation Footprint
 INSERT INTO capacity_footprints(resource, rung, tunables_key, gpu_index, peak_bytes, samples, first_seen_at, last_seen_at, source)
 VALUES (?, ?, ?, ?, ?, CASE WHEN ? = 'measured' THEN 1 ELSE 0 END, ?, ?, ?)
 ON CONFLICT(resource, rung, tunables_key, gpu_index) DO UPDATE SET
-  peak_bytes = MAX(capacity_footprints.peak_bytes, excluded.peak_bytes),
-  samples = capacity_footprints.samples + CASE WHEN excluded.source = 'measured' THEN 1 ELSE 0 END,
+  peak_bytes = CASE
+    WHEN excluded.source = 'measured' AND capacity_footprints.source <> 'measured' THEN excluded.peak_bytes
+    WHEN excluded.source <> 'measured' AND capacity_footprints.source = 'measured' THEN capacity_footprints.peak_bytes
+    ELSE MAX(capacity_footprints.peak_bytes, excluded.peak_bytes) END,
+  samples = CASE
+    WHEN excluded.source = 'measured' AND capacity_footprints.source <> 'measured' THEN 1
+    WHEN excluded.source = 'measured' THEN capacity_footprints.samples + 1
+    ELSE capacity_footprints.samples END,
   last_seen_at = excluded.last_seen_at,
-  source = CASE WHEN excluded.peak_bytes > capacity_footprints.peak_bytes THEN excluded.source
-    WHEN excluded.peak_bytes = capacity_footprints.peak_bytes AND excluded.source = 'measured' THEN 'measured'
+  source = CASE WHEN excluded.source = 'measured' OR capacity_footprints.source = 'measured' THEN 'measured'
     ELSE capacity_footprints.source END`,
 			observation.Resource, observation.Rung, observation.TunablesKey, observation.GPUIndex,
 			observation.Bytes, observation.Source, formatTime(at), formatTime(at), observation.Source)

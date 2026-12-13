@@ -46,6 +46,9 @@ message Distribution {
   string freshness = 19;
   string updated_at = 20;
   string workflow_url = 21;
+  string target_kind = 22;
+  string target_id = 23;
+  string layout_profile = 24;
 }
 message DistributionDetails {
   Distribution distribution = 1;

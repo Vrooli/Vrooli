@@ -33,6 +33,66 @@ func TestKopiaBackupStoragePolicyRejectsOtherFilesystem(t *testing.T) {
 	}
 }
 
+func TestKopiaCredentialMigrationCopiesForwardWithoutDeletingLegacyMaterial(t *testing.T) {
+	owner, _, _ := fixtureOwner(t)
+	owner.CredentialRoot = filepath.Join(t.TempDir(), "credentials")
+	p, err := owner.paths("demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	repoKey := "kopia-test-repository"
+	legacyConfig := filepath.Join(p.LegacyKopiaRoot, repoKey+".config")
+	if err := os.MkdirAll(filepath.Dir(legacyConfig), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	configBytes := []byte("synthetic private repository config\n")
+	if err := os.WriteFile(legacyConfig, configBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(p.LegacyKopiaSecret), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	passwordBytes := []byte("synthetic-old-password\n")
+	if err := os.WriteFile(p.LegacyKopiaSecret, passwordBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	destination := filepath.Join(p.KopiaRoot, repoKey+".config")
+	if err := owner.migrateKopiaConfig(p, repoKey, destination, filepath.Join(p.Root, repoKey+".config")); err != nil {
+		t.Fatal(err)
+	}
+	password, err := owner.ensureKopiaSecret(p.KopiaSecret, p.LegacyKopiaSecret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if password != strings.TrimSpace(string(passwordBytes)) {
+		t.Fatalf("Kopia password = %q, want copied fixture", password)
+	}
+	for source, target := range map[string]string{legacyConfig: destination, p.LegacyKopiaSecret: p.KopiaSecret} {
+		sourceBytes, err := os.ReadFile(source)
+		if err != nil {
+			t.Fatalf("legacy source %s not preserved: %v", source, err)
+		}
+		targetBytes, err := os.ReadFile(target)
+		if err != nil || string(sourceBytes) != string(targetBytes) {
+			t.Errorf("copied target %s = %q, err=%v; source remains %q", target, targetBytes, err, sourceBytes)
+		}
+		info, err := os.Stat(target)
+		if err != nil {
+			t.Errorf("target %s: %v", target, err)
+		} else if info.Mode().Perm() != 0o600 {
+			t.Errorf("target %s mode=%v, want 0600", target, info.Mode().Perm())
+		}
+	}
+	for _, dir := range []string{p.KopiaRoot, filepath.Dir(p.KopiaSecret)} {
+		info, err := os.Stat(dir)
+		if err != nil {
+			t.Errorf("credential dir %s: %v", dir, err)
+		} else if info.Mode().Perm() != 0o700 {
+			t.Errorf("credential dir %s mode=%v, want 0700", dir, info.Mode().Perm())
+		}
+	}
+}
+
 func TestKopiaBackupReconnectsWithApprovedCache(t *testing.T) {
 	if _, err := exec.LookPath("kopia"); err != nil {
 		t.Skip("Kopia is required for native repository integration")

@@ -343,7 +343,7 @@ describe("HTML text preview", () => {
     render(<Renderer model={model({ kind: "code", resolvedPath: "/tmp/report.html", sizeBytes: 17 * 1024 * 1024, textContentAvailable: false })} text={null} onError={() => {}} {...navProps} />);
     expect(screen.queryByTestId("file-preview-empty")).not.toBeInTheDocument();
     expect(screen.queryByTitle(strings.viewer.htmlPreview)).not.toBeInTheDocument();
-    expect(screen.getByText(strings.viewer.textUnavailable)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /viewer.openLargeHtml.*17 MiB/ })).toBeInTheDocument();
   });
 
   it("installs local pinch handling inside the isolated HTML document", () => {

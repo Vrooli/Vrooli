@@ -38,6 +38,7 @@ const (
 	HomeKeyArtifacts     = "artifacts"
 	HomeKeyEvidence      = "evidence"
 	HomeKeyResearch      = "research"
+	HomeKeyPortfolio     = "portfolio"
 
 	// Scoped (parameterized) runtime-home path keys.
 	ScopedScenarioSecrets  = "scenario_secrets"

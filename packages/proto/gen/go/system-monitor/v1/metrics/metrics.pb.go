@@ -23,744 +23,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// MetricsResponse represents the current system metrics snapshot.
-type MetricsResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Explicit identity for one coherent collection cycle.
-	CycleId string `protobuf:"bytes,11,opt,name=cycle_id,json=cycleId,proto3" json:"cycle_id,omitempty"`
-	// Current CPU usage percentage.
-	CpuUsage float64 `protobuf:"fixed64,1,opt,name=cpu_usage,json=cpuUsage,proto3" json:"cpu_usage,omitempty"`
-	// Current memory usage percentage.
-	MemoryUsage float64 `protobuf:"fixed64,2,opt,name=memory_usage,json=memoryUsage,proto3" json:"memory_usage,omitempty"`
-	// Current number of TCP connections.
-	TcpConnections int32 `protobuf:"varint,3,opt,name=tcp_connections,json=tcpConnections,proto3" json:"tcp_connections,omitempty"`
-	// Current GPU usage percentage (if available).
-	GpuUsage *float64 `protobuf:"fixed64,4,opt,name=gpu_usage,json=gpuUsage,proto3,oneof" json:"gpu_usage,omitempty"`
-	// When these metrics were collected.
-	Timestamp *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
-	// Honest state for each primary metric. The legacy scalar fields above are
-	// retained for wire compatibility while consumers migrate; new consumers
-	// must use these oneof-backed values and never infer absence from zero.
-	Cpu         *MetricValue `protobuf:"bytes,6,opt,name=cpu,proto3" json:"cpu,omitempty"`
-	Memory      *MetricValue `protobuf:"bytes,7,opt,name=memory,proto3" json:"memory,omitempty"`
-	Connections *MetricValue `protobuf:"bytes,8,opt,name=connections,proto3" json:"connections,omitempty"`
-	Gpu         *MetricValue `protobuf:"bytes,9,opt,name=gpu,proto3" json:"gpu,omitempty"`
-	// Complete, fresh per-process GPU inventory required to prove GPU absence.
-	GpuProcesses       *MetricValue         `protobuf:"bytes,15,opt,name=gpu_processes,json=gpuProcesses,proto3" json:"gpu_processes,omitempty"`
-	Disk               *MetricValue         `protobuf:"bytes,10,opt,name=disk,proto3" json:"disk,omitempty"`
-	SwapTraffic        *MetricValue         `protobuf:"bytes,12,opt,name=swap_traffic,json=swapTraffic,proto3" json:"swap_traffic,omitempty"`
-	MajorFaults        *MetricValue         `protobuf:"bytes,13,opt,name=major_faults,json=majorFaults,proto3" json:"major_faults,omitempty"`
-	FragmentationIndex *MetricValue         `protobuf:"bytes,14,opt,name=fragmentation_index,json=fragmentationIndex,proto3" json:"fragmentation_index,omitempty"`
-	KernelMemory       *KernelMemoryMetrics `protobuf:"bytes,29,opt,name=kernel_memory,json=kernelMemory,proto3" json:"kernel_memory,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
-}
-
-func (x *MetricsResponse) Reset() {
-	*x = MetricsResponse{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[0]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MetricsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MetricsResponse) ProtoMessage() {}
-
-func (x *MetricsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[0]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MetricsResponse.ProtoReflect.Descriptor instead.
-func (*MetricsResponse) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{0}
-}
-
-func (x *MetricsResponse) GetCycleId() string {
-	if x != nil {
-		return x.CycleId
-	}
-	return ""
-}
-
-func (x *MetricsResponse) GetCpuUsage() float64 {
-	if x != nil {
-		return x.CpuUsage
-	}
-	return 0
-}
-
-func (x *MetricsResponse) GetMemoryUsage() float64 {
-	if x != nil {
-		return x.MemoryUsage
-	}
-	return 0
-}
-
-func (x *MetricsResponse) GetTcpConnections() int32 {
-	if x != nil {
-		return x.TcpConnections
-	}
-	return 0
-}
-
-func (x *MetricsResponse) GetGpuUsage() float64 {
-	if x != nil && x.GpuUsage != nil {
-		return *x.GpuUsage
-	}
-	return 0
-}
-
-func (x *MetricsResponse) GetTimestamp() *timestamppb.Timestamp {
-	if x != nil {
-		return x.Timestamp
-	}
-	return nil
-}
-
-func (x *MetricsResponse) GetCpu() *MetricValue {
-	if x != nil {
-		return x.Cpu
-	}
-	return nil
-}
-
-func (x *MetricsResponse) GetMemory() *MetricValue {
-	if x != nil {
-		return x.Memory
-	}
-	return nil
-}
-
-func (x *MetricsResponse) GetConnections() *MetricValue {
-	if x != nil {
-		return x.Connections
-	}
-	return nil
-}
-
-func (x *MetricsResponse) GetGpu() *MetricValue {
-	if x != nil {
-		return x.Gpu
-	}
-	return nil
-}
-
-func (x *MetricsResponse) GetGpuProcesses() *MetricValue {
-	if x != nil {
-		return x.GpuProcesses
-	}
-	return nil
-}
-
-func (x *MetricsResponse) GetDisk() *MetricValue {
-	if x != nil {
-		return x.Disk
-	}
-	return nil
-}
-
-func (x *MetricsResponse) GetSwapTraffic() *MetricValue {
-	if x != nil {
-		return x.SwapTraffic
-	}
-	return nil
-}
-
-func (x *MetricsResponse) GetMajorFaults() *MetricValue {
-	if x != nil {
-		return x.MajorFaults
-	}
-	return nil
-}
-
-func (x *MetricsResponse) GetFragmentationIndex() *MetricValue {
-	if x != nil {
-		return x.FragmentationIndex
-	}
-	return nil
-}
-
-func (x *MetricsResponse) GetKernelMemory() *KernelMemoryMetrics {
-	if x != nil {
-		return x.KernelMemory
-	}
-	return nil
-}
-
-// MetricValue carries a measurement or an explicit non-measured state.
-// A zero is a valid measured value; unsupported and failed values are never
-// represented as numeric zero.
-type MetricValue struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Types that are valid to be assigned to State:
-	//
-	//	*MetricValue_Measured
-	//	*MetricValue_UnsupportedReason
-	//	*MetricValue_FailedError
-	//	*MetricValue_StaleReason
-	//	*MetricValue_NotYetSampledReason
-	State isMetricValue_State `protobuf_oneof:"state"`
-	// Source of the measurement or probe mechanism that produced the state.
-	Provenance string `protobuf:"bytes,4,opt,name=provenance,proto3" json:"provenance,omitempty"`
-	// Time at which this individual value was observed.
-	ObservedAt       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
-	CycleId          string                 `protobuf:"bytes,6,opt,name=cycle_id,json=cycleId,proto3" json:"cycle_id,omitempty"`
-	FreshnessSeconds float64                `protobuf:"fixed64,7,opt,name=freshness_seconds,json=freshnessSeconds,proto3" json:"freshness_seconds,omitempty"`
-	Units            string                 `protobuf:"bytes,10,opt,name=units,proto3" json:"units,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *MetricValue) Reset() {
-	*x = MetricValue{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MetricValue) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MetricValue) ProtoMessage() {}
-
-func (x *MetricValue) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MetricValue.ProtoReflect.Descriptor instead.
-func (*MetricValue) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *MetricValue) GetState() isMetricValue_State {
-	if x != nil {
-		return x.State
-	}
-	return nil
-}
-
-func (x *MetricValue) GetMeasured() float64 {
-	if x != nil {
-		if x, ok := x.State.(*MetricValue_Measured); ok {
-			return x.Measured
-		}
-	}
-	return 0
-}
-
-func (x *MetricValue) GetUnsupportedReason() string {
-	if x != nil {
-		if x, ok := x.State.(*MetricValue_UnsupportedReason); ok {
-			return x.UnsupportedReason
-		}
-	}
-	return ""
-}
-
-func (x *MetricValue) GetFailedError() string {
-	if x != nil {
-		if x, ok := x.State.(*MetricValue_FailedError); ok {
-			return x.FailedError
-		}
-	}
-	return ""
-}
-
-func (x *MetricValue) GetStaleReason() string {
-	if x != nil {
-		if x, ok := x.State.(*MetricValue_StaleReason); ok {
-			return x.StaleReason
-		}
-	}
-	return ""
-}
-
-func (x *MetricValue) GetNotYetSampledReason() string {
-	if x != nil {
-		if x, ok := x.State.(*MetricValue_NotYetSampledReason); ok {
-			return x.NotYetSampledReason
-		}
-	}
-	return ""
-}
-
-func (x *MetricValue) GetProvenance() string {
-	if x != nil {
-		return x.Provenance
-	}
-	return ""
-}
-
-func (x *MetricValue) GetObservedAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.ObservedAt
-	}
-	return nil
-}
-
-func (x *MetricValue) GetCycleId() string {
-	if x != nil {
-		return x.CycleId
-	}
-	return ""
-}
-
-func (x *MetricValue) GetFreshnessSeconds() float64 {
-	if x != nil {
-		return x.FreshnessSeconds
-	}
-	return 0
-}
-
-func (x *MetricValue) GetUnits() string {
-	if x != nil {
-		return x.Units
-	}
-	return ""
-}
-
-type isMetricValue_State interface {
-	isMetricValue_State()
-}
-
-type MetricValue_Measured struct {
-	Measured float64 `protobuf:"fixed64,1,opt,name=measured,proto3,oneof"`
-}
-
-type MetricValue_UnsupportedReason struct {
-	UnsupportedReason string `protobuf:"bytes,2,opt,name=unsupported_reason,json=unsupportedReason,proto3,oneof"`
-}
-
-type MetricValue_FailedError struct {
-	FailedError string `protobuf:"bytes,3,opt,name=failed_error,json=failedError,proto3,oneof"`
-}
-
-type MetricValue_StaleReason struct {
-	StaleReason string `protobuf:"bytes,8,opt,name=stale_reason,json=staleReason,proto3,oneof"`
-}
-
-type MetricValue_NotYetSampledReason struct {
-	NotYetSampledReason string `protobuf:"bytes,9,opt,name=not_yet_sampled_reason,json=notYetSampledReason,proto3,oneof"`
-}
-
-func (*MetricValue_Measured) isMetricValue_State() {}
-
-func (*MetricValue_UnsupportedReason) isMetricValue_State() {}
-
-func (*MetricValue_FailedError) isMetricValue_State() {}
-
-func (*MetricValue_StaleReason) isMetricValue_State() {}
-
-func (*MetricValue_NotYetSampledReason) isMetricValue_State() {}
-
-// MetricTimelineSample represents a single sample in a metrics timeline.
-type MetricTimelineSample struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Explicit identity for one coherent collection cycle.
-	CycleId string `protobuf:"bytes,10,opt,name=cycle_id,json=cycleId,proto3" json:"cycle_id,omitempty"`
-	// When this sample was collected.
-	Timestamp *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
-	// CPU usage percentage.
-	CpuUsage float64 `protobuf:"fixed64,2,opt,name=cpu_usage,json=cpuUsage,proto3" json:"cpu_usage,omitempty"`
-	// Memory usage percentage.
-	MemoryUsage float64 `protobuf:"fixed64,3,opt,name=memory_usage,json=memoryUsage,proto3" json:"memory_usage,omitempty"`
-	// Number of TCP connections.
-	TcpConnections int32 `protobuf:"varint,4,opt,name=tcp_connections,json=tcpConnections,proto3" json:"tcp_connections,omitempty"`
-	// GPU usage percentage (if available).
-	GpuUsage *float64 `protobuf:"fixed64,5,opt,name=gpu_usage,json=gpuUsage,proto3,oneof" json:"gpu_usage,omitempty"`
-	// Swap usage percentage. Swap is reported separately from memory because a
-	// host can sit at a healthy memory_usage while swap fills, which is exactly
-	// the condition a single memory series cannot show.
-	SwapUsage                   *float64             `protobuf:"fixed64,11,opt,name=swap_usage,json=swapUsage,proto3,oneof" json:"swap_usage,omitempty"`
-	Cpu                         *MetricValue         `protobuf:"bytes,6,opt,name=cpu,proto3" json:"cpu,omitempty"`
-	Memory                      *MetricValue         `protobuf:"bytes,7,opt,name=memory,proto3" json:"memory,omitempty"`
-	Connections                 *MetricValue         `protobuf:"bytes,8,opt,name=connections,proto3" json:"connections,omitempty"`
-	Gpu                         *MetricValue         `protobuf:"bytes,9,opt,name=gpu,proto3" json:"gpu,omitempty"`
-	Swap                        *MetricValue         `protobuf:"bytes,12,opt,name=swap,proto3" json:"swap,omitempty"`
-	SwapTraffic                 *MetricValue         `protobuf:"bytes,13,opt,name=swap_traffic,json=swapTraffic,proto3" json:"swap_traffic,omitempty"`
-	MajorFaults                 *MetricValue         `protobuf:"bytes,14,opt,name=major_faults,json=majorFaults,proto3" json:"major_faults,omitempty"`
-	FragmentationIndex          *MetricValue         `protobuf:"bytes,15,opt,name=fragmentation_index,json=fragmentationIndex,proto3" json:"fragmentation_index,omitempty"`
-	CpuContextSwitchesPerSecond *MetricValue         `protobuf:"bytes,16,opt,name=cpu_context_switches_per_second,json=cpuContextSwitchesPerSecond,proto3" json:"cpu_context_switches_per_second,omitempty"`
-	CpuInterruptsPerSecond      *MetricValue         `protobuf:"bytes,17,opt,name=cpu_interrupts_per_second,json=cpuInterruptsPerSecond,proto3" json:"cpu_interrupts_per_second,omitempty"`
-	CpuNormalizedLoad_1         *MetricValue         `protobuf:"bytes,18,opt,name=cpu_normalized_load_1,json=cpuNormalizedLoad1,proto3" json:"cpu_normalized_load_1,omitempty"`
-	CpuNormalizedLoad_5         *MetricValue         `protobuf:"bytes,19,opt,name=cpu_normalized_load_5,json=cpuNormalizedLoad5,proto3" json:"cpu_normalized_load_5,omitempty"`
-	CpuRunQueueDepth            *MetricValue         `protobuf:"bytes,20,opt,name=cpu_run_queue_depth,json=cpuRunQueueDepth,proto3" json:"cpu_run_queue_depth,omitempty"`
-	CpuStallSomeAvg10           *MetricValue         `protobuf:"bytes,21,opt,name=cpu_stall_some_avg10,json=cpuStallSomeAvg10,proto3" json:"cpu_stall_some_avg10,omitempty"`
-	CpuStallFullAvg10           *MetricValue         `protobuf:"bytes,22,opt,name=cpu_stall_full_avg10,json=cpuStallFullAvg10,proto3" json:"cpu_stall_full_avg10,omitempty"`
-	CpuCoreImbalanceIndex       *MetricValue         `protobuf:"bytes,23,opt,name=cpu_core_imbalance_index,json=cpuCoreImbalanceIndex,proto3" json:"cpu_core_imbalance_index,omitempty"`
-	CpuModeIowait               *MetricValue         `protobuf:"bytes,24,opt,name=cpu_mode_iowait,json=cpuModeIowait,proto3" json:"cpu_mode_iowait,omitempty"`
-	CpuModeSteal                *MetricValue         `protobuf:"bytes,25,opt,name=cpu_mode_steal,json=cpuModeSteal,proto3" json:"cpu_mode_steal,omitempty"`
-	NetworkEstablishedRate      *MetricValue         `protobuf:"bytes,26,opt,name=network_established_rate,json=networkEstablishedRate,proto3" json:"network_established_rate,omitempty"`
-	NetworkTimeWaitRate         *MetricValue         `protobuf:"bytes,27,opt,name=network_time_wait_rate,json=networkTimeWaitRate,proto3" json:"network_time_wait_rate,omitempty"`
-	NetworkCloseWaitRate        *MetricValue         `protobuf:"bytes,28,opt,name=network_close_wait_rate,json=networkCloseWaitRate,proto3" json:"network_close_wait_rate,omitempty"`
-	KernelMemory                *KernelMemoryMetrics `protobuf:"bytes,29,opt,name=kernel_memory,json=kernelMemory,proto3" json:"kernel_memory,omitempty"`
-	// Disk usage percentage from the disk collector. Its MetricValue state keeps
-	// failed or unavailable observations distinct from a measured zero.
-	DiskUsage *MetricValue `protobuf:"bytes,30,opt,name=disk_usage,json=diskUsage,proto3" json:"disk_usage,omitempty"`
-	// Persisted physical-disk throughput samples. Observation time and state are
-	// carried in MetricValue so unsupported, missed, and measured-zero samples
-	// stay distinguishable after a reload.
-	DiskReadRate  *MetricValue `protobuf:"bytes,31,opt,name=disk_read_rate,json=diskReadRate,proto3" json:"disk_read_rate,omitempty"`
-	DiskWriteRate *MetricValue `protobuf:"bytes,32,opt,name=disk_write_rate,json=diskWriteRate,proto3" json:"disk_write_rate,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *MetricTimelineSample) Reset() {
-	*x = MetricTimelineSample{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MetricTimelineSample) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MetricTimelineSample) ProtoMessage() {}
-
-func (x *MetricTimelineSample) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MetricTimelineSample.ProtoReflect.Descriptor instead.
-func (*MetricTimelineSample) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *MetricTimelineSample) GetCycleId() string {
-	if x != nil {
-		return x.CycleId
-	}
-	return ""
-}
-
-func (x *MetricTimelineSample) GetTimestamp() *timestamppb.Timestamp {
-	if x != nil {
-		return x.Timestamp
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetCpuUsage() float64 {
-	if x != nil {
-		return x.CpuUsage
-	}
-	return 0
-}
-
-func (x *MetricTimelineSample) GetMemoryUsage() float64 {
-	if x != nil {
-		return x.MemoryUsage
-	}
-	return 0
-}
-
-func (x *MetricTimelineSample) GetTcpConnections() int32 {
-	if x != nil {
-		return x.TcpConnections
-	}
-	return 0
-}
-
-func (x *MetricTimelineSample) GetGpuUsage() float64 {
-	if x != nil && x.GpuUsage != nil {
-		return *x.GpuUsage
-	}
-	return 0
-}
-
-func (x *MetricTimelineSample) GetSwapUsage() float64 {
-	if x != nil && x.SwapUsage != nil {
-		return *x.SwapUsage
-	}
-	return 0
-}
-
-func (x *MetricTimelineSample) GetCpu() *MetricValue {
-	if x != nil {
-		return x.Cpu
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetMemory() *MetricValue {
-	if x != nil {
-		return x.Memory
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetConnections() *MetricValue {
-	if x != nil {
-		return x.Connections
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetGpu() *MetricValue {
-	if x != nil {
-		return x.Gpu
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetSwap() *MetricValue {
-	if x != nil {
-		return x.Swap
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetSwapTraffic() *MetricValue {
-	if x != nil {
-		return x.SwapTraffic
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetMajorFaults() *MetricValue {
-	if x != nil {
-		return x.MajorFaults
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetFragmentationIndex() *MetricValue {
-	if x != nil {
-		return x.FragmentationIndex
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetCpuContextSwitchesPerSecond() *MetricValue {
-	if x != nil {
-		return x.CpuContextSwitchesPerSecond
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetCpuInterruptsPerSecond() *MetricValue {
-	if x != nil {
-		return x.CpuInterruptsPerSecond
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetCpuNormalizedLoad_1() *MetricValue {
-	if x != nil {
-		return x.CpuNormalizedLoad_1
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetCpuNormalizedLoad_5() *MetricValue {
-	if x != nil {
-		return x.CpuNormalizedLoad_5
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetCpuRunQueueDepth() *MetricValue {
-	if x != nil {
-		return x.CpuRunQueueDepth
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetCpuStallSomeAvg10() *MetricValue {
-	if x != nil {
-		return x.CpuStallSomeAvg10
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetCpuStallFullAvg10() *MetricValue {
-	if x != nil {
-		return x.CpuStallFullAvg10
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetCpuCoreImbalanceIndex() *MetricValue {
-	if x != nil {
-		return x.CpuCoreImbalanceIndex
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetCpuModeIowait() *MetricValue {
-	if x != nil {
-		return x.CpuModeIowait
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetCpuModeSteal() *MetricValue {
-	if x != nil {
-		return x.CpuModeSteal
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetNetworkEstablishedRate() *MetricValue {
-	if x != nil {
-		return x.NetworkEstablishedRate
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetNetworkTimeWaitRate() *MetricValue {
-	if x != nil {
-		return x.NetworkTimeWaitRate
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetNetworkCloseWaitRate() *MetricValue {
-	if x != nil {
-		return x.NetworkCloseWaitRate
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetKernelMemory() *KernelMemoryMetrics {
-	if x != nil {
-		return x.KernelMemory
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetDiskUsage() *MetricValue {
-	if x != nil {
-		return x.DiskUsage
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetDiskReadRate() *MetricValue {
-	if x != nil {
-		return x.DiskReadRate
-	}
-	return nil
-}
-
-func (x *MetricTimelineSample) GetDiskWriteRate() *MetricValue {
-	if x != nil {
-		return x.DiskWriteRate
-	}
-	return nil
-}
-
-// MetricsTimelineResponse contains a windowed series of metric samples.
-type MetricsTimelineResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Duration of the window in seconds.
-	WindowSeconds int32 `protobuf:"varint,1,opt,name=window_seconds,json=windowSeconds,proto3" json:"window_seconds,omitempty"`
-	// Interval between samples in seconds.
-	SampleIntervalSeconds int32 `protobuf:"varint,2,opt,name=sample_interval_seconds,json=sampleIntervalSeconds,proto3" json:"sample_interval_seconds,omitempty"`
-	// Ordered metric samples.
-	Samples []*MetricTimelineSample `protobuf:"bytes,3,rep,name=samples,proto3" json:"samples,omitempty"`
-	// Exact server-side query interval, independent of sample coverage.
-	WindowStart   *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=window_start,json=windowStart,proto3" json:"window_start,omitempty"`
-	WindowEnd     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=window_end,json=windowEnd,proto3" json:"window_end,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *MetricsTimelineResponse) Reset() {
-	*x = MetricsTimelineResponse{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MetricsTimelineResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MetricsTimelineResponse) ProtoMessage() {}
-
-func (x *MetricsTimelineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MetricsTimelineResponse.ProtoReflect.Descriptor instead.
-func (*MetricsTimelineResponse) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *MetricsTimelineResponse) GetWindowSeconds() int32 {
-	if x != nil {
-		return x.WindowSeconds
-	}
-	return 0
-}
-
-func (x *MetricsTimelineResponse) GetSampleIntervalSeconds() int32 {
-	if x != nil {
-		return x.SampleIntervalSeconds
-	}
-	return 0
-}
-
-func (x *MetricsTimelineResponse) GetSamples() []*MetricTimelineSample {
-	if x != nil {
-		return x.Samples
-	}
-	return nil
-}
-
-func (x *MetricsTimelineResponse) GetWindowStart() *timestamppb.Timestamp {
-	if x != nil {
-		return x.WindowStart
-	}
-	return nil
-}
-
-func (x *MetricsTimelineResponse) GetWindowEnd() *timestamppb.Timestamp {
-	if x != nil {
-		return x.WindowEnd
-	}
-	return nil
-}
-
 // DetailedMetrics contains comprehensive system metrics.
 type DetailedMetrics struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -782,7 +44,7 @@ type DetailedMetrics struct {
 
 func (x *DetailedMetrics) Reset() {
 	*x = DetailedMetrics{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[4]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -794,7 +56,7 @@ func (x *DetailedMetrics) String() string {
 func (*DetailedMetrics) ProtoMessage() {}
 
 func (x *DetailedMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[4]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -807,7 +69,7 @@ func (x *DetailedMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DetailedMetrics.ProtoReflect.Descriptor instead.
 func (*DetailedMetrics) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{4}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *DetailedMetrics) GetCpuDetails() *CPUMetrics {
@@ -881,13 +143,16 @@ type CPUMetrics struct {
 	ThermalTripPointCelsius  *MetricValue             `protobuf:"bytes,22,opt,name=thermal_trip_point_celsius,json=thermalTripPointCelsius,proto3" json:"thermal_trip_point_celsius,omitempty"`
 	TopCpuSecondsProcesses   []*ProcessInfo           `protobuf:"bytes,23,rep,name=top_cpu_seconds_processes,json=topCpuSecondsProcesses,proto3" json:"top_cpu_seconds_processes,omitempty"`
 	HistoricalCpuAttribution *ProcessTimelineResponse `protobuf:"bytes,24,opt,name=historical_cpu_attribution,json=historicalCpuAttribution,proto3" json:"historical_cpu_attribution,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	// Current hottest readable CPU-adjacent thermal sensor value. This does
+	// not by itself prove that the CPU is throttling.
+	ThermalTemperatureCelsius *MetricValue `protobuf:"bytes,25,opt,name=thermal_temperature_celsius,json=thermalTemperatureCelsius,proto3" json:"thermal_temperature_celsius,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *CPUMetrics) Reset() {
 	*x = CPUMetrics{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[5]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -899,7 +164,7 @@ func (x *CPUMetrics) String() string {
 func (*CPUMetrics) ProtoMessage() {}
 
 func (x *CPUMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[5]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -912,7 +177,7 @@ func (x *CPUMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CPUMetrics.ProtoReflect.Descriptor instead.
 func (*CPUMetrics) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{5}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *CPUMetrics) GetUsage() float64 {
@@ -1069,6 +334,13 @@ func (x *CPUMetrics) GetHistoricalCpuAttribution() *ProcessTimelineResponse {
 	return nil
 }
 
+func (x *CPUMetrics) GetThermalTemperatureCelsius() *MetricValue {
+	if x != nil {
+		return x.ThermalTemperatureCelsius
+	}
+	return nil
+}
+
 // MemoryMetrics contains memory-related metrics.
 type MemoryMetrics struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1086,14 +358,17 @@ type MemoryMetrics struct {
 	// Platform-neutral memory-pressure verdict with the raw signals behind it.
 	MemoryPressure *MemoryPressureReading `protobuf:"bytes,9,opt,name=memory_pressure,json=memoryPressure,proto3" json:"memory_pressure,omitempty"`
 	// Linux slab allocation, with explicit per-field platform/collection states.
-	KernelMemory  *KernelMemoryMetrics `protobuf:"bytes,10,opt,name=kernel_memory,json=kernelMemory,proto3" json:"kernel_memory,omitempty"`
+	KernelMemory *KernelMemoryMetrics `protobuf:"bytes,10,opt,name=kernel_memory,json=kernelMemory,proto3" json:"kernel_memory,omitempty"`
+	// Honest state for the legacy usage percentage above. Missing, stale, or
+	// unsupported memory readings must not be inferred from the scalar.
+	UsageState    *MetricValue `protobuf:"bytes,11,opt,name=usage_state,json=usageState,proto3" json:"usage_state,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MemoryMetrics) Reset() {
 	*x = MemoryMetrics{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[6]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1105,7 +380,7 @@ func (x *MemoryMetrics) String() string {
 func (*MemoryMetrics) ProtoMessage() {}
 
 func (x *MemoryMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[6]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1118,7 +393,7 @@ func (x *MemoryMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemoryMetrics.ProtoReflect.Descriptor instead.
 func (*MemoryMetrics) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{6}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *MemoryMetrics) GetUsage() float64 {
@@ -1184,74 +459,9 @@ func (x *MemoryMetrics) GetKernelMemory() *KernelMemoryMetrics {
 	return nil
 }
 
-// KernelMemoryMetrics is allocation accounting, not a memory-pressure or leak verdict.
-// Linux reports /proc/meminfo Slab, SReclaimable and SUnreclaim in bytes.
-// Other platforms report unsupported states. Missing historical samples are
-// not-yet-sampled, and acquisition failures never become measured zero.
-type KernelMemoryMetrics struct {
-	state              protoimpl.MessageState `protogen:"open.v1"`
-	SlabBytes          *MetricValue           `protobuf:"bytes,1,opt,name=slab_bytes,json=slabBytes,proto3" json:"slab_bytes,omitempty"`
-	ReclaimableBytes   *MetricValue           `protobuf:"bytes,2,opt,name=reclaimable_bytes,json=reclaimableBytes,proto3" json:"reclaimable_bytes,omitempty"`
-	UnreclaimableBytes *MetricValue           `protobuf:"bytes,3,opt,name=unreclaimable_bytes,json=unreclaimableBytes,proto3" json:"unreclaimable_bytes,omitempty"`
-	HostTotalBytes     *MetricValue           `protobuf:"bytes,4,opt,name=host_total_bytes,json=hostTotalBytes,proto3" json:"host_total_bytes,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
-}
-
-func (x *KernelMemoryMetrics) Reset() {
-	*x = KernelMemoryMetrics{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *KernelMemoryMetrics) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*KernelMemoryMetrics) ProtoMessage() {}
-
-func (x *KernelMemoryMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[7]
+func (x *MemoryMetrics) GetUsageState() *MetricValue {
 	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use KernelMemoryMetrics.ProtoReflect.Descriptor instead.
-func (*KernelMemoryMetrics) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *KernelMemoryMetrics) GetSlabBytes() *MetricValue {
-	if x != nil {
-		return x.SlabBytes
-	}
-	return nil
-}
-
-func (x *KernelMemoryMetrics) GetReclaimableBytes() *MetricValue {
-	if x != nil {
-		return x.ReclaimableBytes
-	}
-	return nil
-}
-
-func (x *KernelMemoryMetrics) GetUnreclaimableBytes() *MetricValue {
-	if x != nil {
-		return x.UnreclaimableBytes
-	}
-	return nil
-}
-
-func (x *KernelMemoryMetrics) GetHostTotalBytes() *MetricValue {
-	if x != nil {
-		return x.HostTotalBytes
+		return x.UsageState
 	}
 	return nil
 }
@@ -1292,7 +502,7 @@ type MemoryPressureReading struct {
 
 func (x *MemoryPressureReading) Reset() {
 	*x = MemoryPressureReading{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[8]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1304,7 +514,7 @@ func (x *MemoryPressureReading) String() string {
 func (*MemoryPressureReading) ProtoMessage() {}
 
 func (x *MemoryPressureReading) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[8]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1317,7 +527,7 @@ func (x *MemoryPressureReading) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemoryPressureReading.ProtoReflect.Descriptor instead.
 func (*MemoryPressureReading) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{8}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *MemoryPressureReading) GetLevel() string {
@@ -1409,7 +619,7 @@ type MemoryPressureContributor struct {
 
 func (x *MemoryPressureContributor) Reset() {
 	*x = MemoryPressureContributor{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[9]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1421,7 +631,7 @@ func (x *MemoryPressureContributor) String() string {
 func (*MemoryPressureContributor) ProtoMessage() {}
 
 func (x *MemoryPressureContributor) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[9]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1434,7 +644,7 @@ func (x *MemoryPressureContributor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemoryPressureContributor.ProtoReflect.Descriptor instead.
 func (*MemoryPressureContributor) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{9}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *MemoryPressureContributor) GetPid() int32 {
@@ -1509,6 +719,10 @@ type NetworkMetrics struct {
 	PortUsage *PortUsageInfo `protobuf:"bytes,2,opt,name=port_usage,json=portUsage,proto3" json:"port_usage,omitempty"`
 	// Network performance statistics.
 	NetworkStats *NetworkStatistics `protobuf:"bytes,3,opt,name=network_stats,json=networkStats,proto3" json:"network_stats,omitempty"`
+	// The legacy bandwidth scalars above are compatibility fields. These
+	// MetricValues carry the native counter-rate state and observation witness.
+	BandwidthIn  *MetricValue `protobuf:"bytes,15,opt,name=bandwidth_in,json=bandwidthIn,proto3" json:"bandwidth_in,omitempty"`
+	BandwidthOut *MetricValue `protobuf:"bytes,16,opt,name=bandwidth_out,json=bandwidthOut,proto3" json:"bandwidth_out,omitempty"`
 	// Connection pool statuses.
 	ConnectionPools []*ConnectionPool `protobuf:"bytes,4,rep,name=connection_pools,json=connectionPools,proto3" json:"connection_pools,omitempty"`
 	// Native lifecycle rates. A rate is not measured until two valid samples
@@ -1530,7 +744,7 @@ type NetworkMetrics struct {
 
 func (x *NetworkMetrics) Reset() {
 	*x = NetworkMetrics{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[10]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1542,7 +756,7 @@ func (x *NetworkMetrics) String() string {
 func (*NetworkMetrics) ProtoMessage() {}
 
 func (x *NetworkMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[10]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1555,7 +769,7 @@ func (x *NetworkMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NetworkMetrics.ProtoReflect.Descriptor instead.
 func (*NetworkMetrics) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{10}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *NetworkMetrics) GetTcpStates() *TCPConnectionStates {
@@ -1575,6 +789,20 @@ func (x *NetworkMetrics) GetPortUsage() *PortUsageInfo {
 func (x *NetworkMetrics) GetNetworkStats() *NetworkStatistics {
 	if x != nil {
 		return x.NetworkStats
+	}
+	return nil
+}
+
+func (x *NetworkMetrics) GetBandwidthIn() *MetricValue {
+	if x != nil {
+		return x.BandwidthIn
+	}
+	return nil
+}
+
+func (x *NetworkMetrics) GetBandwidthOut() *MetricValue {
+	if x != nil {
+		return x.BandwidthOut
 	}
 	return nil
 }
@@ -1656,148 +884,6 @@ func (x *NetworkMetrics) GetVerdict() *NetworkVerdict {
 	return nil
 }
 
-// NetworkInterface is one native interface row. Byte and packet totals are
-// cumulative counters; the corresponding rate fields are derived values.
-type NetworkInterface struct {
-	state                  protoimpl.MessageState `protogen:"open.v1"`
-	Name                   string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	HardwareAddress        string                 `protobuf:"bytes,2,opt,name=hardware_address,json=hardwareAddress,proto3" json:"hardware_address,omitempty"`
-	Up                     bool                   `protobuf:"varint,3,opt,name=up,proto3" json:"up,omitempty"`
-	ReceivedBytes          *MetricValue           `protobuf:"bytes,4,opt,name=received_bytes,json=receivedBytes,proto3" json:"received_bytes,omitempty"`
-	TransmittedBytes       *MetricValue           `protobuf:"bytes,5,opt,name=transmitted_bytes,json=transmittedBytes,proto3" json:"transmitted_bytes,omitempty"`
-	ReceivedPackets        *MetricValue           `protobuf:"bytes,6,opt,name=received_packets,json=receivedPackets,proto3" json:"received_packets,omitempty"`
-	TransmittedPackets     *MetricValue           `protobuf:"bytes,7,opt,name=transmitted_packets,json=transmittedPackets,proto3" json:"transmitted_packets,omitempty"`
-	ReceiveErrors          *MetricValue           `protobuf:"bytes,8,opt,name=receive_errors,json=receiveErrors,proto3" json:"receive_errors,omitempty"`
-	TransmitErrors         *MetricValue           `protobuf:"bytes,9,opt,name=transmit_errors,json=transmitErrors,proto3" json:"transmit_errors,omitempty"`
-	ReceiveDrops           *MetricValue           `protobuf:"bytes,10,opt,name=receive_drops,json=receiveDrops,proto3" json:"receive_drops,omitempty"`
-	TransmitDrops          *MetricValue           `protobuf:"bytes,11,opt,name=transmit_drops,json=transmitDrops,proto3" json:"transmit_drops,omitempty"`
-	ReceiveBytesPerSecond  *MetricValue           `protobuf:"bytes,12,opt,name=receive_bytes_per_second,json=receiveBytesPerSecond,proto3" json:"receive_bytes_per_second,omitempty"`
-	TransmitBytesPerSecond *MetricValue           `protobuf:"bytes,13,opt,name=transmit_bytes_per_second,json=transmitBytesPerSecond,proto3" json:"transmit_bytes_per_second,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
-}
-
-func (x *NetworkInterface) Reset() {
-	*x = NetworkInterface{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[11]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *NetworkInterface) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*NetworkInterface) ProtoMessage() {}
-
-func (x *NetworkInterface) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[11]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use NetworkInterface.ProtoReflect.Descriptor instead.
-func (*NetworkInterface) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{11}
-}
-
-func (x *NetworkInterface) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *NetworkInterface) GetHardwareAddress() string {
-	if x != nil {
-		return x.HardwareAddress
-	}
-	return ""
-}
-
-func (x *NetworkInterface) GetUp() bool {
-	if x != nil {
-		return x.Up
-	}
-	return false
-}
-
-func (x *NetworkInterface) GetReceivedBytes() *MetricValue {
-	if x != nil {
-		return x.ReceivedBytes
-	}
-	return nil
-}
-
-func (x *NetworkInterface) GetTransmittedBytes() *MetricValue {
-	if x != nil {
-		return x.TransmittedBytes
-	}
-	return nil
-}
-
-func (x *NetworkInterface) GetReceivedPackets() *MetricValue {
-	if x != nil {
-		return x.ReceivedPackets
-	}
-	return nil
-}
-
-func (x *NetworkInterface) GetTransmittedPackets() *MetricValue {
-	if x != nil {
-		return x.TransmittedPackets
-	}
-	return nil
-}
-
-func (x *NetworkInterface) GetReceiveErrors() *MetricValue {
-	if x != nil {
-		return x.ReceiveErrors
-	}
-	return nil
-}
-
-func (x *NetworkInterface) GetTransmitErrors() *MetricValue {
-	if x != nil {
-		return x.TransmitErrors
-	}
-	return nil
-}
-
-func (x *NetworkInterface) GetReceiveDrops() *MetricValue {
-	if x != nil {
-		return x.ReceiveDrops
-	}
-	return nil
-}
-
-func (x *NetworkInterface) GetTransmitDrops() *MetricValue {
-	if x != nil {
-		return x.TransmitDrops
-	}
-	return nil
-}
-
-func (x *NetworkInterface) GetReceiveBytesPerSecond() *MetricValue {
-	if x != nil {
-		return x.ReceiveBytesPerSecond
-	}
-	return nil
-}
-
-func (x *NetworkInterface) GetTransmitBytesPerSecond() *MetricValue {
-	if x != nil {
-		return x.TransmitBytesPerSecond
-	}
-	return nil
-}
-
 // NetworkOwnership is a bounded top-N process/service attribution result.
 type NetworkOwnership struct {
 	state                      protoimpl.MessageState `protogen:"open.v1"`
@@ -1814,7 +900,7 @@ type NetworkOwnership struct {
 
 func (x *NetworkOwnership) Reset() {
 	*x = NetworkOwnership{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[12]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1826,7 +912,7 @@ func (x *NetworkOwnership) String() string {
 func (*NetworkOwnership) ProtoMessage() {}
 
 func (x *NetworkOwnership) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[12]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1839,7 +925,7 @@ func (x *NetworkOwnership) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NetworkOwnership.ProtoReflect.Descriptor instead.
 func (*NetworkOwnership) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{12}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *NetworkOwnership) GetOwners() []*NetworkOwner {
@@ -1903,7 +989,7 @@ type NetworkOwner struct {
 
 func (x *NetworkOwner) Reset() {
 	*x = NetworkOwner{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[13]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1915,7 +1001,7 @@ func (x *NetworkOwner) String() string {
 func (*NetworkOwner) ProtoMessage() {}
 
 func (x *NetworkOwner) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[13]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1928,7 +1014,7 @@ func (x *NetworkOwner) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NetworkOwner.ProtoReflect.Descriptor instead.
 func (*NetworkOwner) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{13}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *NetworkOwner) GetPid() int32 {
@@ -1975,7 +1061,7 @@ type NetworkEndpoint struct {
 
 func (x *NetworkEndpoint) Reset() {
 	*x = NetworkEndpoint{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[14]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1987,7 +1073,7 @@ func (x *NetworkEndpoint) String() string {
 func (*NetworkEndpoint) ProtoMessage() {}
 
 func (x *NetworkEndpoint) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[14]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2000,7 +1086,7 @@ func (x *NetworkEndpoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NetworkEndpoint.ProtoReflect.Descriptor instead.
 func (*NetworkEndpoint) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{14}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *NetworkEndpoint) GetScope() string {
@@ -2058,7 +1144,7 @@ type NetworkCapabilities struct {
 
 func (x *NetworkCapabilities) Reset() {
 	*x = NetworkCapabilities{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[15]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2070,7 +1156,7 @@ func (x *NetworkCapabilities) String() string {
 func (*NetworkCapabilities) ProtoMessage() {}
 
 func (x *NetworkCapabilities) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[15]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2083,7 +1169,7 @@ func (x *NetworkCapabilities) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NetworkCapabilities.ProtoReflect.Descriptor instead.
 func (*NetworkCapabilities) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{15}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *NetworkCapabilities) GetTcpStates() *MetricValue {
@@ -2132,7 +1218,7 @@ type NetworkVerdict struct {
 
 func (x *NetworkVerdict) Reset() {
 	*x = NetworkVerdict{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[16]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2144,7 +1230,7 @@ func (x *NetworkVerdict) String() string {
 func (*NetworkVerdict) ProtoMessage() {}
 
 func (x *NetworkVerdict) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[16]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2157,7 +1243,7 @@ func (x *NetworkVerdict) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NetworkVerdict.ProtoReflect.Descriptor instead.
 func (*NetworkVerdict) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{16}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *NetworkVerdict) GetState() string {
@@ -2200,7 +1286,7 @@ type SystemHealth struct {
 
 func (x *SystemHealth) Reset() {
 	*x = SystemHealth{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[17]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2212,7 +1298,7 @@ func (x *SystemHealth) String() string {
 func (*SystemHealth) ProtoMessage() {}
 
 func (x *SystemHealth) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[17]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2225,7 +1311,7 @@ func (x *SystemHealth) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SystemHealth.ProtoReflect.Descriptor instead.
 func (*SystemHealth) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{17}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SystemHealth) GetFileDescriptors() *FileDescriptorInfo {
@@ -2275,14 +1361,21 @@ type GPUMetrics struct {
 	// GPU driver version.
 	DriverVersion string `protobuf:"bytes,4,opt,name=driver_version,json=driverVersion,proto3" json:"driver_version,omitempty"`
 	// Primary GPU model name.
-	PrimaryModel  string `protobuf:"bytes,5,opt,name=primary_model,json=primaryModel,proto3" json:"primary_model,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	PrimaryModel string `protobuf:"bytes,5,opt,name=primary_model,json=primaryModel,proto3" json:"primary_model,omitempty"`
+	// Evidence state for the average GPU utilization summary.
+	UtilizationState *MetricValue `protobuf:"bytes,6,opt,name=utilization_state,json=utilizationState,proto3" json:"utilization_state,omitempty"`
+	// Evidence state for average device temperature; measured zero is valid.
+	TemperatureState *MetricValue `protobuf:"bytes,7,opt,name=temperature_state,json=temperatureState,proto3" json:"temperature_state,omitempty"`
+	// Aggregate memory values are withheld unless every telemetry device is measured.
+	MemoryUsedState  *MetricValue `protobuf:"bytes,8,opt,name=memory_used_state,json=memoryUsedState,proto3" json:"memory_used_state,omitempty"`
+	MemoryTotalState *MetricValue `protobuf:"bytes,9,opt,name=memory_total_state,json=memoryTotalState,proto3" json:"memory_total_state,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *GPUMetrics) Reset() {
 	*x = GPUMetrics{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[18]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2294,7 +1387,7 @@ func (x *GPUMetrics) String() string {
 func (*GPUMetrics) ProtoMessage() {}
 
 func (x *GPUMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[18]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2307,7 +1400,7 @@ func (x *GPUMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GPUMetrics.ProtoReflect.Descriptor instead.
 func (*GPUMetrics) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{18}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GPUMetrics) GetSummary() *GPUSummary {
@@ -2345,6 +1438,34 @@ func (x *GPUMetrics) GetPrimaryModel() string {
 	return ""
 }
 
+func (x *GPUMetrics) GetUtilizationState() *MetricValue {
+	if x != nil {
+		return x.UtilizationState
+	}
+	return nil
+}
+
+func (x *GPUMetrics) GetTemperatureState() *MetricValue {
+	if x != nil {
+		return x.TemperatureState
+	}
+	return nil
+}
+
+func (x *GPUMetrics) GetMemoryUsedState() *MetricValue {
+	if x != nil {
+		return x.MemoryUsedState
+	}
+	return nil
+}
+
+func (x *GPUMetrics) GetMemoryTotalState() *MetricValue {
+	if x != nil {
+		return x.MemoryTotalState
+	}
+	return nil
+}
+
 // GPUSummary aggregates metrics across all GPU devices.
 type GPUSummary struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2366,7 +1487,7 @@ type GPUSummary struct {
 
 func (x *GPUSummary) Reset() {
 	*x = GPUSummary{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[19]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2378,7 +1499,7 @@ func (x *GPUSummary) String() string {
 func (*GPUSummary) ProtoMessage() {}
 
 func (x *GPUSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[19]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2391,7 +1512,7 @@ func (x *GPUSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GPUSummary.ProtoReflect.Descriptor instead.
 func (*GPUSummary) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{19}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GPUSummary) GetTotalUtilizationPercent() float64 {
@@ -2473,7 +1594,7 @@ type GPUDeviceMetrics struct {
 
 func (x *GPUDeviceMetrics) Reset() {
 	*x = GPUDeviceMetrics{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[20]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2485,7 +1606,7 @@ func (x *GPUDeviceMetrics) String() string {
 func (*GPUDeviceMetrics) ProtoMessage() {}
 
 func (x *GPUDeviceMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[20]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2498,7 +1619,7 @@ func (x *GPUDeviceMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GPUDeviceMetrics.ProtoReflect.Descriptor instead.
 func (*GPUDeviceMetrics) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{20}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GPUDeviceMetrics) GetIndex() int32 {
@@ -2618,7 +1739,7 @@ type GPUProcessInfo struct {
 
 func (x *GPUProcessInfo) Reset() {
 	*x = GPUProcessInfo{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[21]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2630,7 +1751,7 @@ func (x *GPUProcessInfo) String() string {
 func (*GPUProcessInfo) ProtoMessage() {}
 
 func (x *GPUProcessInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[21]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2643,7 +1764,7 @@ func (x *GPUProcessInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GPUProcessInfo.ProtoReflect.Descriptor instead.
 func (*GPUProcessInfo) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{21}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GPUProcessInfo) GetPid() int32 {
@@ -2712,7 +1833,7 @@ type ProcessInfo struct {
 
 func (x *ProcessInfo) Reset() {
 	*x = ProcessInfo{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[22]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2724,7 +1845,7 @@ func (x *ProcessInfo) String() string {
 func (*ProcessInfo) ProtoMessage() {}
 
 func (x *ProcessInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[22]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2737,7 +1858,7 @@ func (x *ProcessInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProcessInfo.ProtoReflect.Descriptor instead.
 func (*ProcessInfo) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{22}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ProcessInfo) GetPid() int32 {
@@ -2844,7 +1965,7 @@ type PagingMetrics struct {
 
 func (x *PagingMetrics) Reset() {
 	*x = PagingMetrics{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[23]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2856,7 +1977,7 @@ func (x *PagingMetrics) String() string {
 func (*PagingMetrics) ProtoMessage() {}
 
 func (x *PagingMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[23]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2869,7 +1990,7 @@ func (x *PagingMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PagingMetrics.ProtoReflect.Descriptor instead.
 func (*PagingMetrics) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{23}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *PagingMetrics) GetSwapInPerSecond() *MetricValue {
@@ -2920,7 +2041,7 @@ type FragmentationMetrics struct {
 
 func (x *FragmentationMetrics) Reset() {
 	*x = FragmentationMetrics{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[24]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2932,7 +2053,7 @@ func (x *FragmentationMetrics) String() string {
 func (*FragmentationMetrics) ProtoMessage() {}
 
 func (x *FragmentationMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[24]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2945,7 +2066,7 @@ func (x *FragmentationMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FragmentationMetrics.ProtoReflect.Descriptor instead.
 func (*FragmentationMetrics) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{24}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *FragmentationMetrics) GetMaxFreeOrder() *MetricValue {
@@ -2997,13 +2118,14 @@ type TCPConnectionStates struct {
 	LastAck       int32                  `protobuf:"varint,9,opt,name=last_ack,json=lastAck,proto3" json:"last_ack,omitempty"`
 	Listen        int32                  `protobuf:"varint,10,opt,name=listen,proto3" json:"listen,omitempty"`
 	Total         int32                  `protobuf:"varint,11,opt,name=total,proto3" json:"total,omitempty"`
+	NewSynRecv    int32                  `protobuf:"varint,12,opt,name=new_syn_recv,json=newSynRecv,proto3" json:"new_syn_recv,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TCPConnectionStates) Reset() {
 	*x = TCPConnectionStates{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[25]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3015,7 +2137,7 @@ func (x *TCPConnectionStates) String() string {
 func (*TCPConnectionStates) ProtoMessage() {}
 
 func (x *TCPConnectionStates) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[25]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3028,7 +2150,7 @@ func (x *TCPConnectionStates) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TCPConnectionStates.ProtoReflect.Descriptor instead.
 func (*TCPConnectionStates) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{25}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *TCPConnectionStates) GetEstablished() int32 {
@@ -3108,6 +2230,13 @@ func (x *TCPConnectionStates) GetTotal() int32 {
 	return 0
 }
 
+func (x *TCPConnectionStates) GetNewSynRecv() int32 {
+	if x != nil {
+		return x.NewSynRecv
+	}
+	return 0
+}
+
 // ConnectionPool represents a connection pool's status.
 type ConnectionPool struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -3131,7 +2260,7 @@ type ConnectionPool struct {
 
 func (x *ConnectionPool) Reset() {
 	*x = ConnectionPool{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[26]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3143,7 +2272,7 @@ func (x *ConnectionPool) String() string {
 func (*ConnectionPool) ProtoMessage() {}
 
 func (x *ConnectionPool) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[26]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3156,7 +2285,7 @@ func (x *ConnectionPool) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectionPool.ProtoReflect.Descriptor instead.
 func (*ConnectionPool) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{26}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ConnectionPool) GetName() string {
@@ -3227,7 +2356,7 @@ type NetworkStatistics struct {
 
 func (x *NetworkStatistics) Reset() {
 	*x = NetworkStatistics{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[27]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3239,7 +2368,7 @@ func (x *NetworkStatistics) String() string {
 func (*NetworkStatistics) ProtoMessage() {}
 
 func (x *NetworkStatistics) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[27]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3252,7 +2381,7 @@ func (x *NetworkStatistics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NetworkStatistics.ProtoReflect.Descriptor instead.
 func (*NetworkStatistics) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{27}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *NetworkStatistics) GetBandwidthInMbps() float64 {
@@ -3309,7 +2438,7 @@ type ServiceHealth struct {
 
 func (x *ServiceHealth) Reset() {
 	*x = ServiceHealth{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[28]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3321,7 +2450,7 @@ func (x *ServiceHealth) String() string {
 func (*ServiceHealth) ProtoMessage() {}
 
 func (x *ServiceHealth) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[28]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3334,7 +2463,7 @@ func (x *ServiceHealth) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServiceHealth.ProtoReflect.Descriptor instead.
 func (*ServiceHealth) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{28}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ServiceHealth) GetName() string {
@@ -3387,7 +2516,7 @@ type CertificateInfo struct {
 
 func (x *CertificateInfo) Reset() {
 	*x = CertificateInfo{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[29]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3399,7 +2528,7 @@ func (x *CertificateInfo) String() string {
 func (*CertificateInfo) ProtoMessage() {}
 
 func (x *CertificateInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[29]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3412,7 +2541,7 @@ func (x *CertificateInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CertificateInfo.ProtoReflect.Descriptor instead.
 func (*CertificateInfo) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{29}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *CertificateInfo) GetDomain() string {
@@ -3444,14 +2573,16 @@ type SwapInfo struct {
 	// Total swap in bytes.
 	Total int64 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
 	// Swap usage percentage.
-	Percent       float64 `protobuf:"fixed64,3,opt,name=percent,proto3" json:"percent,omitempty"`
+	Percent float64 `protobuf:"fixed64,3,opt,name=percent,proto3" json:"percent,omitempty"`
+	// Explicit native state and provenance for the swap-usage percentage.
+	State         *MetricValue `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SwapInfo) Reset() {
 	*x = SwapInfo{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[30]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3463,7 +2594,7 @@ func (x *SwapInfo) String() string {
 func (*SwapInfo) ProtoMessage() {}
 
 func (x *SwapInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[30]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3476,7 +2607,7 @@ func (x *SwapInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SwapInfo.ProtoReflect.Descriptor instead.
 func (*SwapInfo) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{30}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *SwapInfo) GetUsed() int64 {
@@ -3500,6 +2631,13 @@ func (x *SwapInfo) GetPercent() float64 {
 	return 0
 }
 
+func (x *SwapInfo) GetState() *MetricValue {
+	if x != nil {
+		return x.State
+	}
+	return nil
+}
+
 // DiskInfo contains disk usage information.
 type DiskInfo struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -3508,14 +2646,22 @@ type DiskInfo struct {
 	// Total disk space in bytes.
 	Total int64 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
 	// Disk usage percentage.
-	Percent       float64 `protobuf:"fixed64,3,opt,name=percent,proto3" json:"percent,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Percent float64 `protobuf:"fixed64,3,opt,name=percent,proto3" json:"percent,omitempty"`
+	// Bytes available to the current user for new writes. This can be lower
+	// than total minus used when the filesystem reserves space.
+	Available              *int64                 `protobuf:"varint,4,opt,name=available,proto3,oneof" json:"available,omitempty"`
+	Status                 string                 `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
+	Reason                 string                 `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
+	Provenance             string                 `protobuf:"bytes,7,opt,name=provenance,proto3" json:"provenance,omitempty"`
+	ObservedAt             *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	FreshnessBudgetSeconds float64                `protobuf:"fixed64,9,opt,name=freshness_budget_seconds,json=freshnessBudgetSeconds,proto3" json:"freshness_budget_seconds,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *DiskInfo) Reset() {
 	*x = DiskInfo{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[31]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3527,7 +2673,7 @@ func (x *DiskInfo) String() string {
 func (*DiskInfo) ProtoMessage() {}
 
 func (x *DiskInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[31]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3540,7 +2686,7 @@ func (x *DiskInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiskInfo.ProtoReflect.Descriptor instead.
 func (*DiskInfo) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{31}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *DiskInfo) GetUsed() int64 {
@@ -3564,6 +2710,48 @@ func (x *DiskInfo) GetPercent() float64 {
 	return 0
 }
 
+func (x *DiskInfo) GetAvailable() int64 {
+	if x != nil && x.Available != nil {
+		return *x.Available
+	}
+	return 0
+}
+
+func (x *DiskInfo) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *DiskInfo) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *DiskInfo) GetProvenance() string {
+	if x != nil {
+		return x.Provenance
+	}
+	return ""
+}
+
+func (x *DiskInfo) GetObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return nil
+}
+
+func (x *DiskInfo) GetFreshnessBudgetSeconds() float64 {
+	if x != nil {
+		return x.FreshnessBudgetSeconds
+	}
+	return 0
+}
+
 // DiskPartitionInfo provides usage data for a mounted volume.
 type DiskPartitionInfo struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
@@ -3576,13 +2764,20 @@ type DiskPartitionInfo struct {
 	AvailableBytes int64                  `protobuf:"varint,7,opt,name=available_bytes,json=availableBytes,proto3" json:"available_bytes,omitempty"`
 	AvailableHuman string                 `protobuf:"bytes,8,opt,name=available_human,json=availableHuman,proto3" json:"available_human,omitempty"`
 	UsePercent     float64                `protobuf:"fixed64,9,opt,name=use_percent,json=usePercent,proto3" json:"use_percent,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	Status         string                 `protobuf:"bytes,10,opt,name=status,proto3" json:"status,omitempty"`
+	Reason         string                 `protobuf:"bytes,11,opt,name=reason,proto3" json:"reason,omitempty"`
+	Provenance     string                 `protobuf:"bytes,12,opt,name=provenance,proto3" json:"provenance,omitempty"`
+	ObservedAt     *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	// Native filesystem type; empty when the host does not report it.
+	FilesystemType         string  `protobuf:"bytes,14,opt,name=filesystem_type,json=filesystemType,proto3" json:"filesystem_type,omitempty"`
+	FreshnessBudgetSeconds float64 `protobuf:"fixed64,15,opt,name=freshness_budget_seconds,json=freshnessBudgetSeconds,proto3" json:"freshness_budget_seconds,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *DiskPartitionInfo) Reset() {
 	*x = DiskPartitionInfo{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[32]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3594,7 +2789,7 @@ func (x *DiskPartitionInfo) String() string {
 func (*DiskPartitionInfo) ProtoMessage() {}
 
 func (x *DiskPartitionInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[32]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3607,7 +2802,7 @@ func (x *DiskPartitionInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiskPartitionInfo.ProtoReflect.Descriptor instead.
 func (*DiskPartitionInfo) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{32}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *DiskPartitionInfo) GetDevice() string {
@@ -3673,6 +2868,48 @@ func (x *DiskPartitionInfo) GetUsePercent() float64 {
 	return 0
 }
 
+func (x *DiskPartitionInfo) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *DiskPartitionInfo) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *DiskPartitionInfo) GetProvenance() string {
+	if x != nil {
+		return x.Provenance
+	}
+	return ""
+}
+
+func (x *DiskPartitionInfo) GetObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return nil
+}
+
+func (x *DiskPartitionInfo) GetFilesystemType() string {
+	if x != nil {
+		return x.FilesystemType
+	}
+	return ""
+}
+
+func (x *DiskPartitionInfo) GetFreshnessBudgetSeconds() float64 {
+	if x != nil {
+		return x.FreshnessBudgetSeconds
+	}
+	return 0
+}
+
 // DiskUsageEntry represents a directory or file contributing to disk usage.
 type DiskUsageEntry struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -3686,7 +2923,7 @@ type DiskUsageEntry struct {
 
 func (x *DiskUsageEntry) Reset() {
 	*x = DiskUsageEntry{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[33]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3698,7 +2935,7 @@ func (x *DiskUsageEntry) String() string {
 func (*DiskUsageEntry) ProtoMessage() {}
 
 func (x *DiskUsageEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[33]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3711,7 +2948,7 @@ func (x *DiskUsageEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiskUsageEntry.ProtoReflect.Descriptor instead.
 func (*DiskUsageEntry) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{33}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *DiskUsageEntry) GetPath() string {
@@ -3758,7 +2995,7 @@ type DiskDetailResponse struct {
 
 func (x *DiskDetailResponse) Reset() {
 	*x = DiskDetailResponse{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[34]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3770,7 +3007,7 @@ func (x *DiskDetailResponse) String() string {
 func (*DiskDetailResponse) ProtoMessage() {}
 
 func (x *DiskDetailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[34]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3783,7 +3020,7 @@ func (x *DiskDetailResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiskDetailResponse.ProtoReflect.Descriptor instead.
 func (*DiskDetailResponse) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{34}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *DiskDetailResponse) GetPartitions() []*DiskPartitionInfo {
@@ -3838,17 +3075,25 @@ func (x *DiskDetailResponse) GetTimestamp() *timestamppb.Timestamp {
 // PortUsageInfo tracks port usage.
 type PortUsageInfo struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Used ports.
+	// Socket entries with local ports in the configured ephemeral range.
 	Used int32 `protobuf:"varint,1,opt,name=used,proto3" json:"used,omitempty"`
-	// Total available ports.
-	Total         int32 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	// Number of port numbers in the configured ephemeral range.
+	Total int32 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	// Observation state; unsupported or failed observations carry no counts.
+	Status string `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
+	// Why the observation is unavailable or invalid.
+	Reason string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	// Native source or capability that produced the observation.
+	Provenance string `protobuf:"bytes,5,opt,name=provenance,proto3" json:"provenance,omitempty"`
+	// Time when the source was observed.
+	ObservedAt    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PortUsageInfo) Reset() {
 	*x = PortUsageInfo{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[35]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3860,7 +3105,7 @@ func (x *PortUsageInfo) String() string {
 func (*PortUsageInfo) ProtoMessage() {}
 
 func (x *PortUsageInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[35]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3873,7 +3118,7 @@ func (x *PortUsageInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PortUsageInfo.ProtoReflect.Descriptor instead.
 func (*PortUsageInfo) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{35}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *PortUsageInfo) GetUsed() int32 {
@@ -3890,6 +3135,34 @@ func (x *PortUsageInfo) GetTotal() int32 {
 	return 0
 }
 
+func (x *PortUsageInfo) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *PortUsageInfo) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *PortUsageInfo) GetProvenance() string {
+	if x != nil {
+		return x.Provenance
+	}
+	return ""
+}
+
+func (x *PortUsageInfo) GetObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return nil
+}
+
 // FileDescriptorInfo tracks file descriptor usage.
 type FileDescriptorInfo struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -3898,14 +3171,19 @@ type FileDescriptorInfo struct {
 	// Maximum file descriptors.
 	Max int32 `protobuf:"varint,2,opt,name=max,proto3" json:"max,omitempty"`
 	// Usage percentage.
-	Percent       float64 `protobuf:"fixed64,3,opt,name=percent,proto3" json:"percent,omitempty"`
+	Percent float64 `protobuf:"fixed64,3,opt,name=percent,proto3" json:"percent,omitempty"`
+	// Measurement state and native source for these host-wide counters.
+	Status        string                 `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
+	Reason        string                 `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	Provenance    string                 `protobuf:"bytes,6,opt,name=provenance,proto3" json:"provenance,omitempty"`
+	ObservedAt    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *FileDescriptorInfo) Reset() {
 	*x = FileDescriptorInfo{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[36]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3917,7 +3195,7 @@ func (x *FileDescriptorInfo) String() string {
 func (*FileDescriptorInfo) ProtoMessage() {}
 
 func (x *FileDescriptorInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[36]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3930,7 +3208,7 @@ func (x *FileDescriptorInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileDescriptorInfo.ProtoReflect.Descriptor instead.
 func (*FileDescriptorInfo) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{36}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *FileDescriptorInfo) GetUsed() int32 {
@@ -3954,6 +3232,34 @@ func (x *FileDescriptorInfo) GetPercent() float64 {
 	return 0
 }
 
+func (x *FileDescriptorInfo) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *FileDescriptorInfo) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *FileDescriptorInfo) GetProvenance() string {
+	if x != nil {
+		return x.Provenance
+	}
+	return ""
+}
+
+func (x *FileDescriptorInfo) GetObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return nil
+}
+
 // InotifyWatcherInfo captures inotify watcher and instance utilisation.
 type InotifyWatcherInfo struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
@@ -3964,13 +3270,18 @@ type InotifyWatcherInfo struct {
 	InstancesUsed    int32                  `protobuf:"varint,5,opt,name=instances_used,json=instancesUsed,proto3" json:"instances_used,omitempty"`
 	InstancesMax     int32                  `protobuf:"varint,6,opt,name=instances_max,json=instancesMax,proto3" json:"instances_max,omitempty"`
 	InstancesPercent float64                `protobuf:"fixed64,7,opt,name=instances_percent,json=instancesPercent,proto3" json:"instances_percent,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Measured only when the limits and full process inventory are readable.
+	Status        string                 `protobuf:"bytes,8,opt,name=status,proto3" json:"status,omitempty"`
+	Reason        string                 `protobuf:"bytes,9,opt,name=reason,proto3" json:"reason,omitempty"`
+	Provenance    string                 `protobuf:"bytes,10,opt,name=provenance,proto3" json:"provenance,omitempty"`
+	ObservedAt    *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *InotifyWatcherInfo) Reset() {
 	*x = InotifyWatcherInfo{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[37]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3982,7 +3293,7 @@ func (x *InotifyWatcherInfo) String() string {
 func (*InotifyWatcherInfo) ProtoMessage() {}
 
 func (x *InotifyWatcherInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[37]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3995,7 +3306,7 @@ func (x *InotifyWatcherInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InotifyWatcherInfo.ProtoReflect.Descriptor instead.
 func (*InotifyWatcherInfo) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{37}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *InotifyWatcherInfo) GetSupported() bool {
@@ -4047,6 +3358,34 @@ func (x *InotifyWatcherInfo) GetInstancesPercent() float64 {
 	return 0
 }
 
+func (x *InotifyWatcherInfo) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *InotifyWatcherInfo) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *InotifyWatcherInfo) GetProvenance() string {
+	if x != nil {
+		return x.Provenance
+	}
+	return ""
+}
+
+func (x *InotifyWatcherInfo) GetObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return nil
+}
+
 // ProcessMonitorData contains process monitoring information.
 type ProcessMonitorData struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -4062,7 +3401,7 @@ type ProcessMonitorData struct {
 
 func (x *ProcessMonitorData) Reset() {
 	*x = ProcessMonitorData{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[38]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4074,7 +3413,7 @@ func (x *ProcessMonitorData) String() string {
 func (*ProcessMonitorData) ProtoMessage() {}
 
 func (x *ProcessMonitorData) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[38]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4087,7 +3426,7 @@ func (x *ProcessMonitorData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProcessMonitorData.ProtoReflect.Descriptor instead.
 func (*ProcessMonitorData) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{38}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ProcessMonitorData) GetProcessHealth() *ProcessHealthInfo {
@@ -4150,7 +3489,7 @@ type ProcessTimelineEntry struct {
 
 func (x *ProcessTimelineEntry) Reset() {
 	*x = ProcessTimelineEntry{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[39]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4162,7 +3501,7 @@ func (x *ProcessTimelineEntry) String() string {
 func (*ProcessTimelineEntry) ProtoMessage() {}
 
 func (x *ProcessTimelineEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[39]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4175,7 +3514,7 @@ func (x *ProcessTimelineEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProcessTimelineEntry.ProtoReflect.Descriptor instead.
 func (*ProcessTimelineEntry) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{39}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ProcessTimelineEntry) GetOwner() string {
@@ -4314,7 +3653,7 @@ type ProcessTimelineResponse struct {
 
 func (x *ProcessTimelineResponse) Reset() {
 	*x = ProcessTimelineResponse{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[40]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4326,7 +3665,7 @@ func (x *ProcessTimelineResponse) String() string {
 func (*ProcessTimelineResponse) ProtoMessage() {}
 
 func (x *ProcessTimelineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[40]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4339,7 +3678,7 @@ func (x *ProcessTimelineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProcessTimelineResponse.ProtoReflect.Descriptor instead.
 func (*ProcessTimelineResponse) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{40}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ProcessTimelineResponse) GetWindowSeconds() int32 {
@@ -4410,14 +3749,21 @@ type ProcessHealthInfo struct {
 	// Processes suspected of leaking resources.
 	LeakCandidates []*ProcessInfo `protobuf:"bytes,4,rep,name=leak_candidates,json=leakCandidates,proto3" json:"leak_candidates,omitempty"`
 	// Typed total so a missing process observation cannot appear as zero.
-	ZombieCount   *MetricValue `protobuf:"bytes,5,opt,name=zombie_count,json=zombieCount,proto3" json:"zombie_count,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ZombieCount *MetricValue `protobuf:"bytes,5,opt,name=zombie_count,json=zombieCount,proto3" json:"zombie_count,omitempty"`
+	// Candidate count is measured only when a supported leak detector runs.
+	// A missing detector must remain explicitly unsupported, not empty/healthy.
+	LeakCandidateCount *MetricValue `protobuf:"bytes,6,opt,name=leak_candidate_count,json=leakCandidateCount,proto3" json:"leak_candidate_count,omitempty"`
+	// Typed total so an absent process scan cannot appear as zero processes.
+	TotalProcessCount *MetricValue `protobuf:"bytes,7,opt,name=total_process_count,json=totalProcessCount,proto3" json:"total_process_count,omitempty"`
+	// Count of processes over the collector's 20-thread review threshold.
+	HighThreadProcessCount *MetricValue `protobuf:"bytes,8,opt,name=high_thread_process_count,json=highThreadProcessCount,proto3" json:"high_thread_process_count,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *ProcessHealthInfo) Reset() {
 	*x = ProcessHealthInfo{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[41]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4429,7 +3775,7 @@ func (x *ProcessHealthInfo) String() string {
 func (*ProcessHealthInfo) ProtoMessage() {}
 
 func (x *ProcessHealthInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[41]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4442,7 +3788,7 @@ func (x *ProcessHealthInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProcessHealthInfo.ProtoReflect.Descriptor instead.
 func (*ProcessHealthInfo) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{41}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ProcessHealthInfo) GetTotalProcesses() int32 {
@@ -4480,6 +3826,27 @@ func (x *ProcessHealthInfo) GetZombieCount() *MetricValue {
 	return nil
 }
 
+func (x *ProcessHealthInfo) GetLeakCandidateCount() *MetricValue {
+	if x != nil {
+		return x.LeakCandidateCount
+	}
+	return nil
+}
+
+func (x *ProcessHealthInfo) GetTotalProcessCount() *MetricValue {
+	if x != nil {
+		return x.TotalProcessCount
+	}
+	return nil
+}
+
+func (x *ProcessHealthInfo) GetHighThreadProcessCount() *MetricValue {
+	if x != nil {
+		return x.HighThreadProcessCount
+	}
+	return nil
+}
+
 // InfrastructureMonitorData contains infrastructure metrics.
 type InfrastructureMonitorData struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -4499,7 +3866,7 @@ type InfrastructureMonitorData struct {
 
 func (x *InfrastructureMonitorData) Reset() {
 	*x = InfrastructureMonitorData{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[42]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4511,7 +3878,7 @@ func (x *InfrastructureMonitorData) String() string {
 func (*InfrastructureMonitorData) ProtoMessage() {}
 
 func (x *InfrastructureMonitorData) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[42]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4524,7 +3891,7 @@ func (x *InfrastructureMonitorData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InfrastructureMonitorData.ProtoReflect.Descriptor instead.
 func (*InfrastructureMonitorData) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{42}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *InfrastructureMonitorData) GetDatabasePools() []*ConnectionPool {
@@ -4575,7 +3942,7 @@ type MessageQueueInfo struct {
 
 func (x *MessageQueueInfo) Reset() {
 	*x = MessageQueueInfo{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[43]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4587,7 +3954,7 @@ func (x *MessageQueueInfo) String() string {
 func (*MessageQueueInfo) ProtoMessage() {}
 
 func (x *MessageQueueInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[43]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4600,7 +3967,7 @@ func (x *MessageQueueInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageQueueInfo.ProtoReflect.Descriptor instead.
 func (*MessageQueueInfo) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{43}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *MessageQueueInfo) GetRedisPubsub() *RedisPubSubInfo {
@@ -4619,16 +3986,18 @@ func (x *MessageQueueInfo) GetBackgroundJobs() *BackgroundJobsInfo {
 
 // RedisPubSubInfo contains Redis pub/sub metrics.
 type RedisPubSubInfo struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Subscribers   int32                  `protobuf:"varint,1,opt,name=subscribers,proto3" json:"subscribers,omitempty"`
-	Channels      int32                  `protobuf:"varint,2,opt,name=channels,proto3" json:"channels,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Subscribers      int32                  `protobuf:"varint,1,opt,name=subscribers,proto3" json:"subscribers,omitempty"`
+	Channels         int32                  `protobuf:"varint,2,opt,name=channels,proto3" json:"channels,omitempty"`
+	SubscribersState *MetricValue           `protobuf:"bytes,3,opt,name=subscribers_state,json=subscribersState,proto3" json:"subscribers_state,omitempty"`
+	ChannelsState    *MetricValue           `protobuf:"bytes,4,opt,name=channels_state,json=channelsState,proto3" json:"channels_state,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *RedisPubSubInfo) Reset() {
 	*x = RedisPubSubInfo{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[44]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4640,7 +4009,7 @@ func (x *RedisPubSubInfo) String() string {
 func (*RedisPubSubInfo) ProtoMessage() {}
 
 func (x *RedisPubSubInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[44]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4653,7 +4022,7 @@ func (x *RedisPubSubInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RedisPubSubInfo.ProtoReflect.Descriptor instead.
 func (*RedisPubSubInfo) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{44}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *RedisPubSubInfo) GetSubscribers() int32 {
@@ -4670,19 +4039,36 @@ func (x *RedisPubSubInfo) GetChannels() int32 {
 	return 0
 }
 
+func (x *RedisPubSubInfo) GetSubscribersState() *MetricValue {
+	if x != nil {
+		return x.SubscribersState
+	}
+	return nil
+}
+
+func (x *RedisPubSubInfo) GetChannelsState() *MetricValue {
+	if x != nil {
+		return x.ChannelsState
+	}
+	return nil
+}
+
 // BackgroundJobsInfo contains background job metrics.
 type BackgroundJobsInfo struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Pending       int32                  `protobuf:"varint,1,opt,name=pending,proto3" json:"pending,omitempty"`
 	Active        int32                  `protobuf:"varint,2,opt,name=active,proto3" json:"active,omitempty"`
 	Failed        int32                  `protobuf:"varint,3,opt,name=failed,proto3" json:"failed,omitempty"`
+	PendingState  *MetricValue           `protobuf:"bytes,4,opt,name=pending_state,json=pendingState,proto3" json:"pending_state,omitempty"`
+	ActiveState   *MetricValue           `protobuf:"bytes,5,opt,name=active_state,json=activeState,proto3" json:"active_state,omitempty"`
+	FailedState   *MetricValue           `protobuf:"bytes,6,opt,name=failed_state,json=failedState,proto3" json:"failed_state,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BackgroundJobsInfo) Reset() {
 	*x = BackgroundJobsInfo{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[45]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4694,7 +4080,7 @@ func (x *BackgroundJobsInfo) String() string {
 func (*BackgroundJobsInfo) ProtoMessage() {}
 
 func (x *BackgroundJobsInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[45]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4707,7 +4093,7 @@ func (x *BackgroundJobsInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackgroundJobsInfo.ProtoReflect.Descriptor instead.
 func (*BackgroundJobsInfo) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{45}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *BackgroundJobsInfo) GetPending() int32 {
@@ -4731,6 +4117,27 @@ func (x *BackgroundJobsInfo) GetFailed() int32 {
 	return 0
 }
 
+func (x *BackgroundJobsInfo) GetPendingState() *MetricValue {
+	if x != nil {
+		return x.PendingState
+	}
+	return nil
+}
+
+func (x *BackgroundJobsInfo) GetActiveState() *MetricValue {
+	if x != nil {
+		return x.ActiveState
+	}
+	return nil
+}
+
+func (x *BackgroundJobsInfo) GetFailedState() *MetricValue {
+	if x != nil {
+		return x.FailedState
+	}
+	return nil
+}
+
 // StorageIOInfo contains storage I/O metrics.
 type StorageIOInfo struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
@@ -4750,7 +4157,7 @@ type StorageIOInfo struct {
 
 func (x *StorageIOInfo) Reset() {
 	*x = StorageIOInfo{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[46]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4762,7 +4169,7 @@ func (x *StorageIOInfo) String() string {
 func (*StorageIOInfo) ProtoMessage() {}
 
 func (x *StorageIOInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[46]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4775,7 +4182,7 @@ func (x *StorageIOInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StorageIOInfo.ProtoReflect.Descriptor instead.
 func (*StorageIOInfo) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{46}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *StorageIOInfo) GetDiskQueueDepth() float64 {
@@ -4845,7 +4252,7 @@ type GetCurrentMetricsRequest struct {
 
 func (x *GetCurrentMetricsRequest) Reset() {
 	*x = GetCurrentMetricsRequest{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[47]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4857,7 +4264,7 @@ func (x *GetCurrentMetricsRequest) String() string {
 func (*GetCurrentMetricsRequest) ProtoMessage() {}
 
 func (x *GetCurrentMetricsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[47]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4870,7 +4277,7 @@ func (x *GetCurrentMetricsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCurrentMetricsRequest.ProtoReflect.Descriptor instead.
 func (*GetCurrentMetricsRequest) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{47}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *GetCurrentMetricsRequest) GetFresh() bool {
@@ -4891,7 +4298,7 @@ type GetCurrentMetricsResponse struct {
 
 func (x *GetCurrentMetricsResponse) Reset() {
 	*x = GetCurrentMetricsResponse{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[48]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4903,7 +4310,7 @@ func (x *GetCurrentMetricsResponse) String() string {
 func (*GetCurrentMetricsResponse) ProtoMessage() {}
 
 func (x *GetCurrentMetricsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[48]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4916,7 +4323,7 @@ func (x *GetCurrentMetricsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCurrentMetricsResponse.ProtoReflect.Descriptor instead.
 func (*GetCurrentMetricsResponse) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{48}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *GetCurrentMetricsResponse) GetMetrics() *MetricsResponse {
@@ -4935,7 +4342,7 @@ type GetDetailedMetricsRequest struct {
 
 func (x *GetDetailedMetricsRequest) Reset() {
 	*x = GetDetailedMetricsRequest{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[49]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4947,7 +4354,7 @@ func (x *GetDetailedMetricsRequest) String() string {
 func (*GetDetailedMetricsRequest) ProtoMessage() {}
 
 func (x *GetDetailedMetricsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[49]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4960,7 +4367,7 @@ func (x *GetDetailedMetricsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDetailedMetricsRequest.ProtoReflect.Descriptor instead.
 func (*GetDetailedMetricsRequest) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{49}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{43}
 }
 
 // GetDetailedMetricsResponse returns comprehensive system metrics.
@@ -4974,7 +4381,7 @@ type GetDetailedMetricsResponse struct {
 
 func (x *GetDetailedMetricsResponse) Reset() {
 	*x = GetDetailedMetricsResponse{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[50]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4986,7 +4393,7 @@ func (x *GetDetailedMetricsResponse) String() string {
 func (*GetDetailedMetricsResponse) ProtoMessage() {}
 
 func (x *GetDetailedMetricsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[50]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4999,7 +4406,7 @@ func (x *GetDetailedMetricsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDetailedMetricsResponse.ProtoReflect.Descriptor instead.
 func (*GetDetailedMetricsResponse) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{50}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *GetDetailedMetricsResponse) GetMetrics() *DetailedMetrics {
@@ -5021,7 +4428,7 @@ type GetNetworkDiagnosticRequest struct {
 
 func (x *GetNetworkDiagnosticRequest) Reset() {
 	*x = GetNetworkDiagnosticRequest{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[51]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5033,7 +4440,7 @@ func (x *GetNetworkDiagnosticRequest) String() string {
 func (*GetNetworkDiagnosticRequest) ProtoMessage() {}
 
 func (x *GetNetworkDiagnosticRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[51]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5046,7 +4453,7 @@ func (x *GetNetworkDiagnosticRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNetworkDiagnosticRequest.ProtoReflect.Descriptor instead.
 func (*GetNetworkDiagnosticRequest) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{51}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *GetNetworkDiagnosticRequest) GetTopN() int32 {
@@ -5079,7 +4486,7 @@ type GetNetworkDiagnosticResponse struct {
 
 func (x *GetNetworkDiagnosticResponse) Reset() {
 	*x = GetNetworkDiagnosticResponse{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[52]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5091,7 +4498,7 @@ func (x *GetNetworkDiagnosticResponse) String() string {
 func (*GetNetworkDiagnosticResponse) ProtoMessage() {}
 
 func (x *GetNetworkDiagnosticResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[52]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5104,7 +4511,7 @@ func (x *GetNetworkDiagnosticResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNetworkDiagnosticResponse.ProtoReflect.Descriptor instead.
 func (*GetNetworkDiagnosticResponse) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{52}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *GetNetworkDiagnosticResponse) GetSnapshot() *NetworkDiagnosticSnapshot {
@@ -5128,7 +4535,7 @@ type NetworkDiagnosticSnapshot struct {
 
 func (x *NetworkDiagnosticSnapshot) Reset() {
 	*x = NetworkDiagnosticSnapshot{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[53]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5140,7 +4547,7 @@ func (x *NetworkDiagnosticSnapshot) String() string {
 func (*NetworkDiagnosticSnapshot) ProtoMessage() {}
 
 func (x *NetworkDiagnosticSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[53]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5153,7 +4560,7 @@ func (x *NetworkDiagnosticSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NetworkDiagnosticSnapshot.ProtoReflect.Descriptor instead.
 func (*NetworkDiagnosticSnapshot) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{53}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *NetworkDiagnosticSnapshot) GetOwnership() *NetworkOwnership {
@@ -5207,7 +4614,7 @@ type GetProcessMonitorRequest struct {
 
 func (x *GetProcessMonitorRequest) Reset() {
 	*x = GetProcessMonitorRequest{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[54]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5219,7 +4626,7 @@ func (x *GetProcessMonitorRequest) String() string {
 func (*GetProcessMonitorRequest) ProtoMessage() {}
 
 func (x *GetProcessMonitorRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[54]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5232,7 +4639,7 @@ func (x *GetProcessMonitorRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProcessMonitorRequest.ProtoReflect.Descriptor instead.
 func (*GetProcessMonitorRequest) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{54}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{48}
 }
 
 // GetProcessMonitorResponse returns process monitoring data.
@@ -5246,7 +4653,7 @@ type GetProcessMonitorResponse struct {
 
 func (x *GetProcessMonitorResponse) Reset() {
 	*x = GetProcessMonitorResponse{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[55]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5258,7 +4665,7 @@ func (x *GetProcessMonitorResponse) String() string {
 func (*GetProcessMonitorResponse) ProtoMessage() {}
 
 func (x *GetProcessMonitorResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[55]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5271,7 +4678,7 @@ func (x *GetProcessMonitorResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProcessMonitorResponse.ProtoReflect.Descriptor instead.
 func (*GetProcessMonitorResponse) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{55}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *GetProcessMonitorResponse) GetData() *ProcessMonitorData {
@@ -5298,7 +4705,7 @@ type GetProcessTimelineRequest struct {
 
 func (x *GetProcessTimelineRequest) Reset() {
 	*x = GetProcessTimelineRequest{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[56]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5310,7 +4717,7 @@ func (x *GetProcessTimelineRequest) String() string {
 func (*GetProcessTimelineRequest) ProtoMessage() {}
 
 func (x *GetProcessTimelineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[56]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5323,7 +4730,7 @@ func (x *GetProcessTimelineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProcessTimelineRequest.ProtoReflect.Descriptor instead.
 func (*GetProcessTimelineRequest) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{56}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *GetProcessTimelineRequest) GetWindowSeconds() int32 {
@@ -5365,7 +4772,7 @@ type GetProcessTimelineResponse struct {
 
 func (x *GetProcessTimelineResponse) Reset() {
 	*x = GetProcessTimelineResponse{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[57]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5377,7 +4784,7 @@ func (x *GetProcessTimelineResponse) String() string {
 func (*GetProcessTimelineResponse) ProtoMessage() {}
 
 func (x *GetProcessTimelineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[57]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5390,7 +4797,7 @@ func (x *GetProcessTimelineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProcessTimelineResponse.ProtoReflect.Descriptor instead.
 func (*GetProcessTimelineResponse) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{57}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *GetProcessTimelineResponse) GetTimeline() *ProcessTimelineResponse {
@@ -5409,7 +4816,7 @@ type GetInfrastructureMonitorRequest struct {
 
 func (x *GetInfrastructureMonitorRequest) Reset() {
 	*x = GetInfrastructureMonitorRequest{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[58]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5421,7 +4828,7 @@ func (x *GetInfrastructureMonitorRequest) String() string {
 func (*GetInfrastructureMonitorRequest) ProtoMessage() {}
 
 func (x *GetInfrastructureMonitorRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[58]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5434,7 +4841,7 @@ func (x *GetInfrastructureMonitorRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetInfrastructureMonitorRequest.ProtoReflect.Descriptor instead.
 func (*GetInfrastructureMonitorRequest) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{58}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{52}
 }
 
 // GetInfrastructureMonitorResponse returns infrastructure monitoring data.
@@ -5448,7 +4855,7 @@ type GetInfrastructureMonitorResponse struct {
 
 func (x *GetInfrastructureMonitorResponse) Reset() {
 	*x = GetInfrastructureMonitorResponse{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[59]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5460,7 +4867,7 @@ func (x *GetInfrastructureMonitorResponse) String() string {
 func (*GetInfrastructureMonitorResponse) ProtoMessage() {}
 
 func (x *GetInfrastructureMonitorResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[59]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5473,7 +4880,7 @@ func (x *GetInfrastructureMonitorResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetInfrastructureMonitorResponse.ProtoReflect.Descriptor instead.
 func (*GetInfrastructureMonitorResponse) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{59}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *GetInfrastructureMonitorResponse) GetData() *InfrastructureMonitorData {
@@ -5496,7 +4903,7 @@ type GetMetricsTimelineRequest struct {
 
 func (x *GetMetricsTimelineRequest) Reset() {
 	*x = GetMetricsTimelineRequest{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[60]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5508,7 +4915,7 @@ func (x *GetMetricsTimelineRequest) String() string {
 func (*GetMetricsTimelineRequest) ProtoMessage() {}
 
 func (x *GetMetricsTimelineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[60]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5521,7 +4928,7 @@ func (x *GetMetricsTimelineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMetricsTimelineRequest.ProtoReflect.Descriptor instead.
 func (*GetMetricsTimelineRequest) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{60}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *GetMetricsTimelineRequest) GetWindowSeconds() int32 {
@@ -5549,7 +4956,7 @@ type GetMetricsTimelineResponse struct {
 
 func (x *GetMetricsTimelineResponse) Reset() {
 	*x = GetMetricsTimelineResponse{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[61]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5561,7 +4968,7 @@ func (x *GetMetricsTimelineResponse) String() string {
 func (*GetMetricsTimelineResponse) ProtoMessage() {}
 
 func (x *GetMetricsTimelineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[61]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5574,7 +4981,7 @@ func (x *GetMetricsTimelineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMetricsTimelineResponse.ProtoReflect.Descriptor instead.
 func (*GetMetricsTimelineResponse) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{61}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *GetMetricsTimelineResponse) GetTimeline() *MetricsTimelineResponse {
@@ -5598,7 +5005,7 @@ type GetDiskDetailRequest struct {
 
 func (x *GetDiskDetailRequest) Reset() {
 	*x = GetDiskDetailRequest{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[62]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5610,7 +5017,7 @@ func (x *GetDiskDetailRequest) String() string {
 func (*GetDiskDetailRequest) ProtoMessage() {}
 
 func (x *GetDiskDetailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[62]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5623,7 +5030,7 @@ func (x *GetDiskDetailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDiskDetailRequest.ProtoReflect.Descriptor instead.
 func (*GetDiskDetailRequest) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{62}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *GetDiskDetailRequest) GetMount() string {
@@ -5665,7 +5072,7 @@ type GetDiskDetailResponse struct {
 
 func (x *GetDiskDetailResponse) Reset() {
 	*x = GetDiskDetailResponse{}
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[63]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5677,7 +5084,7 @@ func (x *GetDiskDetailResponse) String() string {
 func (*GetDiskDetailResponse) ProtoMessage() {}
 
 func (x *GetDiskDetailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[63]
+	mi := &file_system_monitor_v1_metrics_metrics_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5690,7 +5097,7 @@ func (x *GetDiskDetailResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDiskDetailResponse.ProtoReflect.Descriptor instead.
 func (*GetDiskDetailResponse) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{63}
+	return file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *GetDiskDetailResponse) GetData() *DiskDetailResponse {
@@ -5704,89 +5111,7 @@ var File_system_monitor_v1_metrics_metrics_proto protoreflect.FileDescriptor
 
 const file_system_monitor_v1_metrics_metrics_proto_rawDesc = "" +
 	"\n" +
-	"'system-monitor/v1/metrics/metrics.proto\x12 vrooli.system_monitor.v1.metrics\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x90\b\n" +
-	"\x0fMetricsResponse\x12\x19\n" +
-	"\bcycle_id\x18\v \x01(\tR\acycleId\x12\x1b\n" +
-	"\tcpu_usage\x18\x01 \x01(\x01R\bcpuUsage\x12!\n" +
-	"\fmemory_usage\x18\x02 \x01(\x01R\vmemoryUsage\x12'\n" +
-	"\x0ftcp_connections\x18\x03 \x01(\x05R\x0etcpConnections\x12 \n" +
-	"\tgpu_usage\x18\x04 \x01(\x01H\x00R\bgpuUsage\x88\x01\x01\x128\n" +
-	"\ttimestamp\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestamp\x12?\n" +
-	"\x03cpu\x18\x06 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x03cpu\x12E\n" +
-	"\x06memory\x18\a \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x06memory\x12O\n" +
-	"\vconnections\x18\b \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\vconnections\x12?\n" +
-	"\x03gpu\x18\t \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x03gpu\x12R\n" +
-	"\rgpu_processes\x18\x0f \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\fgpuProcesses\x12A\n" +
-	"\x04disk\x18\n" +
-	" \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x04disk\x12P\n" +
-	"\fswap_traffic\x18\f \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\vswapTraffic\x12P\n" +
-	"\fmajor_faults\x18\r \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\vmajorFaults\x12^\n" +
-	"\x13fragmentation_index\x18\x0e \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x12fragmentationIndex\x12Z\n" +
-	"\rkernel_memory\x18\x1d \x01(\v25.vrooli.system_monitor.v1.metrics.KernelMemoryMetricsR\fkernelMemoryB\f\n" +
-	"\n" +
-	"_gpu_usage\"\xa1\x03\n" +
-	"\vMetricValue\x12\x1c\n" +
-	"\bmeasured\x18\x01 \x01(\x01H\x00R\bmeasured\x12/\n" +
-	"\x12unsupported_reason\x18\x02 \x01(\tH\x00R\x11unsupportedReason\x12#\n" +
-	"\ffailed_error\x18\x03 \x01(\tH\x00R\vfailedError\x12#\n" +
-	"\fstale_reason\x18\b \x01(\tH\x00R\vstaleReason\x125\n" +
-	"\x16not_yet_sampled_reason\x18\t \x01(\tH\x00R\x13notYetSampledReason\x12\x1e\n" +
-	"\n" +
-	"provenance\x18\x04 \x01(\tR\n" +
-	"provenance\x12;\n" +
-	"\vobserved_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"observedAt\x12\x19\n" +
-	"\bcycle_id\x18\x06 \x01(\tR\acycleId\x12+\n" +
-	"\x11freshness_seconds\x18\a \x01(\x01R\x10freshnessSeconds\x12\x14\n" +
-	"\x05units\x18\n" +
-	" \x01(\tR\x05unitsB\a\n" +
-	"\x05state\"\xf6\x13\n" +
-	"\x14MetricTimelineSample\x12\x19\n" +
-	"\bcycle_id\x18\n" +
-	" \x01(\tR\acycleId\x128\n" +
-	"\ttimestamp\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestamp\x12\x1b\n" +
-	"\tcpu_usage\x18\x02 \x01(\x01R\bcpuUsage\x12!\n" +
-	"\fmemory_usage\x18\x03 \x01(\x01R\vmemoryUsage\x12'\n" +
-	"\x0ftcp_connections\x18\x04 \x01(\x05R\x0etcpConnections\x12 \n" +
-	"\tgpu_usage\x18\x05 \x01(\x01H\x00R\bgpuUsage\x88\x01\x01\x12\"\n" +
-	"\n" +
-	"swap_usage\x18\v \x01(\x01H\x01R\tswapUsage\x88\x01\x01\x12?\n" +
-	"\x03cpu\x18\x06 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x03cpu\x12E\n" +
-	"\x06memory\x18\a \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x06memory\x12O\n" +
-	"\vconnections\x18\b \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\vconnections\x12?\n" +
-	"\x03gpu\x18\t \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x03gpu\x12A\n" +
-	"\x04swap\x18\f \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x04swap\x12P\n" +
-	"\fswap_traffic\x18\r \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\vswapTraffic\x12P\n" +
-	"\fmajor_faults\x18\x0e \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\vmajorFaults\x12^\n" +
-	"\x13fragmentation_index\x18\x0f \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x12fragmentationIndex\x12s\n" +
-	"\x1fcpu_context_switches_per_second\x18\x10 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x1bcpuContextSwitchesPerSecond\x12h\n" +
-	"\x19cpu_interrupts_per_second\x18\x11 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x16cpuInterruptsPerSecond\x12`\n" +
-	"\x15cpu_normalized_load_1\x18\x12 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x12cpuNormalizedLoad1\x12`\n" +
-	"\x15cpu_normalized_load_5\x18\x13 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x12cpuNormalizedLoad5\x12\\\n" +
-	"\x13cpu_run_queue_depth\x18\x14 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x10cpuRunQueueDepth\x12^\n" +
-	"\x14cpu_stall_some_avg10\x18\x15 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x11cpuStallSomeAvg10\x12^\n" +
-	"\x14cpu_stall_full_avg10\x18\x16 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x11cpuStallFullAvg10\x12f\n" +
-	"\x18cpu_core_imbalance_index\x18\x17 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x15cpuCoreImbalanceIndex\x12U\n" +
-	"\x0fcpu_mode_iowait\x18\x18 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\rcpuModeIowait\x12S\n" +
-	"\x0ecpu_mode_steal\x18\x19 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\fcpuModeSteal\x12g\n" +
-	"\x18network_established_rate\x18\x1a \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x16networkEstablishedRate\x12b\n" +
-	"\x16network_time_wait_rate\x18\x1b \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x13networkTimeWaitRate\x12d\n" +
-	"\x17network_close_wait_rate\x18\x1c \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x14networkCloseWaitRate\x12Z\n" +
-	"\rkernel_memory\x18\x1d \x01(\v25.vrooli.system_monitor.v1.metrics.KernelMemoryMetricsR\fkernelMemory\x12L\n" +
-	"\n" +
-	"disk_usage\x18\x1e \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\tdiskUsage\x12S\n" +
-	"\x0edisk_read_rate\x18\x1f \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\fdiskReadRate\x12U\n" +
-	"\x0fdisk_write_rate\x18  \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\rdiskWriteRateB\f\n" +
-	"\n" +
-	"_gpu_usageB\r\n" +
-	"\v_swap_usage\"\xc4\x02\n" +
-	"\x17MetricsTimelineResponse\x12%\n" +
-	"\x0ewindow_seconds\x18\x01 \x01(\x05R\rwindowSeconds\x126\n" +
-	"\x17sample_interval_seconds\x18\x02 \x01(\x05R\x15sampleIntervalSeconds\x12P\n" +
-	"\asamples\x18\x03 \x03(\v26.vrooli.system_monitor.v1.metrics.MetricTimelineSampleR\asamples\x12=\n" +
-	"\fwindow_start\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vwindowStart\x129\n" +
-	"\n" +
-	"window_end\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\twindowEnd\"\x88\x04\n" +
+	"'system-monitor/v1/metrics/metrics.proto\x12 vrooli.system_monitor.v1.metrics\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a0system-monitor/v1/metrics/metrics_snapshot.proto\"\x88\x04\n" +
 	"\x0fDetailedMetrics\x12M\n" +
 	"\vcpu_details\x18\x01 \x01(\v2,.vrooli.system_monitor.v1.metrics.CPUMetricsR\n" +
 	"cpuDetails\x12V\n" +
@@ -5796,7 +5121,7 @@ const file_system_monitor_v1_metrics_metrics_proto_rawDesc = "" +
 	"gpuDetails\x88\x01\x01\x12U\n" +
 	"\x0esystem_details\x18\x05 \x01(\v2..vrooli.system_monitor.v1.metrics.SystemHealthR\rsystemDetails\x128\n" +
 	"\ttimestamp\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestampB\x0e\n" +
-	"\f_gpu_details\"\xf9\x11\n" +
+	"\f_gpu_details\"\xe8\x12\n" +
 	"\n" +
 	"CPUMetrics\x12\x14\n" +
 	"\x05usage\x18\x01 \x01(\x01R\x05usage\x12R\n" +
@@ -5822,13 +5147,14 @@ const file_system_monitor_v1_metrics_metrics_proto_rawDesc = "" +
 	"\tfork_rate\x18\x15 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\bforkRate\x12j\n" +
 	"\x1athermal_trip_point_celsius\x18\x16 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x17thermalTripPointCelsius\x12h\n" +
 	"\x19top_cpu_seconds_processes\x18\x17 \x03(\v2-.vrooli.system_monitor.v1.metrics.ProcessInfoR\x16topCpuSecondsProcesses\x12w\n" +
-	"\x1ahistorical_cpu_attribution\x18\x18 \x01(\v29.vrooli.system_monitor.v1.metrics.ProcessTimelineResponseR\x18historicalCpuAttribution\x1ao\n" +
+	"\x1ahistorical_cpu_attribution\x18\x18 \x01(\v29.vrooli.system_monitor.v1.metrics.ProcessTimelineResponseR\x18historicalCpuAttribution\x12m\n" +
+	"\x1bthermal_temperature_celsius\x18\x19 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x19thermalTemperatureCelsius\x1ao\n" +
 	"\x12ModeBreakdownEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12C\n" +
 	"\x05value\x18\x02 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x05value:\x028\x01\x1at\n" +
 	"\x17PerCoreUtilizationEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12C\n" +
-	"\x05value\x18\x02 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x05value:\x028\x01J\x04\b\x04\x10\x05J\x04\b\x05\x10\x06R\x10context_switchesR\x10total_goroutines\"\xec\x05\n" +
+	"\x05value\x18\x02 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x05value:\x028\x01J\x04\b\x04\x10\x05J\x04\b\x05\x10\x06R\x10context_switchesR\x10total_goroutines\"\xbc\x06\n" +
 	"\rMemoryMetrics\x12\x14\n" +
 	"\x05usage\x18\x01 \x01(\x01R\x05usage\x12R\n" +
 	"\rtop_processes\x18\x02 \x03(\v2-.vrooli.system_monitor.v1.metrics.ProcessInfoR\ftopProcesses\x12I\n" +
@@ -5841,13 +5167,9 @@ const file_system_monitor_v1_metrics_metrics_proto_rawDesc = "" +
 	"\x14top_paging_processes\x18\b \x03(\v2-.vrooli.system_monitor.v1.metrics.ProcessInfoR\x12topPagingProcesses\x12`\n" +
 	"\x0fmemory_pressure\x18\t \x01(\v27.vrooli.system_monitor.v1.metrics.MemoryPressureReadingR\x0ememoryPressure\x12Z\n" +
 	"\rkernel_memory\x18\n" +
-	" \x01(\v25.vrooli.system_monitor.v1.metrics.KernelMemoryMetricsR\fkernelMemoryJ\x04\b\x03\x10\x04R\x0fgrowth_patterns\"\xf8\x02\n" +
-	"\x13KernelMemoryMetrics\x12L\n" +
-	"\n" +
-	"slab_bytes\x18\x01 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\tslabBytes\x12Z\n" +
-	"\x11reclaimable_bytes\x18\x02 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x10reclaimableBytes\x12^\n" +
-	"\x13unreclaimable_bytes\x18\x03 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x12unreclaimableBytes\x12W\n" +
-	"\x10host_total_bytes\x18\x04 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x0ehostTotalBytes\"\xda\x04\n" +
+	" \x01(\v25.vrooli.system_monitor.v1.metrics.KernelMemoryMetricsR\fkernelMemory\x12N\n" +
+	"\vusage_state\x18\v \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\n" +
+	"usageStateJ\x04\b\x03\x10\x04R\x0fgrowth_patterns\"\xda\x04\n" +
 	"\x15MemoryPressureReading\x12\x14\n" +
 	"\x05level\x18\x01 \x01(\tR\x05level\x12!\n" +
 	"\flevel_source\x18\x02 \x01(\tR\vlevelSource\x12!\n" +
@@ -5872,13 +5194,15 @@ const file_system_monitor_v1_metrics_metrics_proto_rawDesc = "" +
 	"\aswap_kb\x18\a \x01(\x03R\x06swapKb\x12\x1f\n" +
 	"\vswap_status\x18\b \x01(\tR\n" +
 	"swapStatus\x12\x15\n" +
-	"\x06rss_kb\x18\t \x01(\x03R\x05rssKb\"\xdf\t\n" +
+	"\x06rss_kb\x18\t \x01(\x03R\x05rssKb\"\x85\v\n" +
 	"\x0eNetworkMetrics\x12T\n" +
 	"\n" +
 	"tcp_states\x18\x01 \x01(\v25.vrooli.system_monitor.v1.metrics.TCPConnectionStatesR\ttcpStates\x12N\n" +
 	"\n" +
 	"port_usage\x18\x02 \x01(\v2/.vrooli.system_monitor.v1.metrics.PortUsageInfoR\tportUsage\x12X\n" +
-	"\rnetwork_stats\x18\x03 \x01(\v23.vrooli.system_monitor.v1.metrics.NetworkStatisticsR\fnetworkStats\x12[\n" +
+	"\rnetwork_stats\x18\x03 \x01(\v23.vrooli.system_monitor.v1.metrics.NetworkStatisticsR\fnetworkStats\x12P\n" +
+	"\fbandwidth_in\x18\x0f \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\vbandwidthIn\x12R\n" +
+	"\rbandwidth_out\x18\x10 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\fbandwidthOut\x12[\n" +
 	"\x10connection_pools\x18\x04 \x03(\v20.vrooli.system_monitor.v1.metrics.ConnectionPoolR\x0fconnectionPools\x12X\n" +
 	"\x10established_rate\x18\x05 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x0festablishedRate\x12S\n" +
 	"\x0etime_wait_rate\x18\x06 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\ftimeWaitRate\x12U\n" +
@@ -5892,22 +5216,7 @@ const file_system_monitor_v1_metrics_metrics_proto_rawDesc = "" +
 	"\townership\x18\v \x01(\v22.vrooli.system_monitor.v1.metrics.NetworkOwnershipR\townership\x12O\n" +
 	"\tendpoints\x18\f \x03(\v21.vrooli.system_monitor.v1.metrics.NetworkEndpointR\tendpoints\x12Y\n" +
 	"\fcapabilities\x18\r \x01(\v25.vrooli.system_monitor.v1.metrics.NetworkCapabilitiesR\fcapabilities\x12J\n" +
-	"\averdict\x18\x0e \x01(\v20.vrooli.system_monitor.v1.metrics.NetworkVerdictR\averdict\"\xf7\a\n" +
-	"\x10NetworkInterface\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\x12)\n" +
-	"\x10hardware_address\x18\x02 \x01(\tR\x0fhardwareAddress\x12\x0e\n" +
-	"\x02up\x18\x03 \x01(\bR\x02up\x12T\n" +
-	"\x0ereceived_bytes\x18\x04 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\rreceivedBytes\x12Z\n" +
-	"\x11transmitted_bytes\x18\x05 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x10transmittedBytes\x12X\n" +
-	"\x10received_packets\x18\x06 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x0freceivedPackets\x12^\n" +
-	"\x13transmitted_packets\x18\a \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x12transmittedPackets\x12T\n" +
-	"\x0ereceive_errors\x18\b \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\rreceiveErrors\x12V\n" +
-	"\x0ftransmit_errors\x18\t \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x0etransmitErrors\x12R\n" +
-	"\rreceive_drops\x18\n" +
-	" \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\freceiveDrops\x12T\n" +
-	"\x0etransmit_drops\x18\v \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\rtransmitDrops\x12f\n" +
-	"\x18receive_bytes_per_second\x18\f \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x15receiveBytesPerSecond\x12h\n" +
-	"\x19transmit_bytes_per_second\x18\r \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x16transmitBytesPerSecond\"\xd6\x02\n" +
+	"\averdict\x18\x0e \x01(\v20.vrooli.system_monitor.v1.metrics.NetworkVerdictR\averdict\"\xd6\x02\n" +
 	"\x10NetworkOwnership\x12F\n" +
 	"\x06owners\x18\x01 \x03(\v2..vrooli.system_monitor.v1.metrics.NetworkOwnerR\x06owners\x12+\n" +
 	"\x11total_connections\x18\x02 \x01(\x05R\x10totalConnections\x125\n" +
@@ -5948,14 +5257,18 @@ const file_system_monitor_v1_metrics_metrics_proto_rawDesc = "" +
 	"\fcertificates\x18\x03 \x03(\v21.vrooli.system_monitor.v1.metrics.CertificateInfoR\fcertificates\x12d\n" +
 	"\x10inotify_watchers\x18\x04 \x01(\v24.vrooli.system_monitor.v1.metrics.InotifyWatcherInfoH\x00R\x0finotifyWatchers\x88\x01\x01\x124\n" +
 	"\x16api_process_goroutines\x18\x05 \x01(\x05R\x14apiProcessGoroutinesB\x13\n" +
-	"\x11_inotify_watchers\"\x86\x02\n" +
+	"\x11_inotify_watchers\"\xf6\x04\n" +
 	"\n" +
 	"GPUMetrics\x12F\n" +
 	"\asummary\x18\x01 \x01(\v2,.vrooli.system_monitor.v1.metrics.GPUSummaryR\asummary\x12L\n" +
 	"\adevices\x18\x02 \x03(\v22.vrooli.system_monitor.v1.metrics.GPUDeviceMetricsR\adevices\x12\x16\n" +
 	"\x06errors\x18\x03 \x03(\tR\x06errors\x12%\n" +
 	"\x0edriver_version\x18\x04 \x01(\tR\rdriverVersion\x12#\n" +
-	"\rprimary_model\x18\x05 \x01(\tR\fprimaryModel\"\xad\x02\n" +
+	"\rprimary_model\x18\x05 \x01(\tR\fprimaryModel\x12Z\n" +
+	"\x11utilization_state\x18\x06 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x10utilizationState\x12Z\n" +
+	"\x11temperature_state\x18\a \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x10temperatureState\x12Y\n" +
+	"\x11memory_used_state\x18\b \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x0fmemoryUsedState\x12[\n" +
+	"\x12memory_total_state\x18\t \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x10memoryTotalState\"\xad\x02\n" +
 	"\n" +
 	"GPUSummary\x12:\n" +
 	"\x19total_utilization_percent\x18\x01 \x01(\x01R\x17totalUtilizationPercent\x12>\n" +
@@ -6031,7 +5344,7 @@ const file_system_monitor_v1_metrics_metrics_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x05value:\x028\x01\x1a<\n" +
 	"\x0eBuddyinfoEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc6\x02\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe8\x02\n" +
 	"\x13TCPConnectionStates\x12 \n" +
 	"\vestablished\x18\x01 \x01(\x05R\vestablished\x12\x1b\n" +
 	"\ttime_wait\x18\x02 \x01(\x05R\btimeWait\x12\x1d\n" +
@@ -6045,7 +5358,9 @@ const file_system_monitor_v1_metrics_metrics_proto_rawDesc = "" +
 	"\blast_ack\x18\t \x01(\x05R\alastAck\x12\x16\n" +
 	"\x06listen\x18\n" +
 	" \x01(\x05R\x06listen\x12\x14\n" +
-	"\x05total\x18\v \x01(\x05R\x05total\"\xbc\x01\n" +
+	"\x05total\x18\v \x01(\x05R\x05total\x12 \n" +
+	"\fnew_syn_recv\x18\f \x01(\x05R\n" +
+	"newSynRecv\"\xbc\x01\n" +
 	"\x0eConnectionPool\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
 	"\x06active\x18\x02 \x01(\x05R\x06active\x12\x12\n" +
@@ -6072,15 +5387,27 @@ const file_system_monitor_v1_metrics_metrics_proto_rawDesc = "" +
 	"\x0fCertificateInfo\x12\x16\n" +
 	"\x06domain\x18\x01 \x01(\tR\x06domain\x12$\n" +
 	"\x0edays_to_expiry\x18\x02 \x01(\x05R\fdaysToExpiry\x12\x16\n" +
-	"\x06status\x18\x03 \x01(\tR\x06status\"N\n" +
+	"\x06status\x18\x03 \x01(\tR\x06status\"\x93\x01\n" +
 	"\bSwapInfo\x12\x12\n" +
 	"\x04used\x18\x01 \x01(\x03R\x04used\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x03R\x05total\x12\x18\n" +
-	"\apercent\x18\x03 \x01(\x01R\apercent\"N\n" +
+	"\apercent\x18\x03 \x01(\x01R\apercent\x12C\n" +
+	"\x05state\x18\x04 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x05state\"\xc6\x02\n" +
 	"\bDiskInfo\x12\x12\n" +
 	"\x04used\x18\x01 \x01(\x03R\x04used\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x03R\x05total\x12\x18\n" +
-	"\apercent\x18\x03 \x01(\x01R\apercent\"\xbb\x02\n" +
+	"\apercent\x18\x03 \x01(\x01R\apercent\x12!\n" +
+	"\tavailable\x18\x04 \x01(\x03H\x00R\tavailable\x88\x01\x01\x12\x16\n" +
+	"\x06status\x18\x05 \x01(\tR\x06status\x12\x16\n" +
+	"\x06reason\x18\x06 \x01(\tR\x06reason\x12\x1e\n" +
+	"\n" +
+	"provenance\x18\a \x01(\tR\n" +
+	"provenance\x12;\n" +
+	"\vobserved_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"observedAt\x128\n" +
+	"\x18freshness_budget_seconds\x18\t \x01(\x01R\x16freshnessBudgetSecondsB\f\n" +
+	"\n" +
+	"_available\"\xab\x04\n" +
 	"\x11DiskPartitionInfo\x12\x16\n" +
 	"\x06device\x18\x01 \x01(\tR\x06device\x12\x1f\n" +
 	"\vmount_point\x18\x02 \x01(\tR\n" +
@@ -6096,7 +5423,17 @@ const file_system_monitor_v1_metrics_metrics_proto_rawDesc = "" +
 	"\x0favailable_bytes\x18\a \x01(\x03R\x0eavailableBytes\x12'\n" +
 	"\x0favailable_human\x18\b \x01(\tR\x0eavailableHuman\x12\x1f\n" +
 	"\vuse_percent\x18\t \x01(\x01R\n" +
-	"usePercent\"~\n" +
+	"usePercent\x12\x16\n" +
+	"\x06status\x18\n" +
+	" \x01(\tR\x06status\x12\x16\n" +
+	"\x06reason\x18\v \x01(\tR\x06reason\x12\x1e\n" +
+	"\n" +
+	"provenance\x18\f \x01(\tR\n" +
+	"provenance\x12;\n" +
+	"\vobserved_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"observedAt\x12'\n" +
+	"\x0ffilesystem_type\x18\x0e \x01(\tR\x0efilesystemType\x128\n" +
+	"\x18freshness_budget_seconds\x18\x0f \x01(\x01R\x16freshnessBudgetSeconds\"~\n" +
 	"\x0eDiskUsageEntry\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1d\n" +
 	"\n" +
@@ -6113,14 +5450,28 @@ const file_system_monitor_v1_metrics_metrics_proto_rawDesc = "" +
 	"\x0ftop_directories\x18\x04 \x03(\v20.vrooli.system_monitor.v1.metrics.DiskUsageEntryR\x0etopDirectories\x12U\n" +
 	"\rlargest_files\x18\x05 \x03(\v20.vrooli.system_monitor.v1.metrics.DiskUsageEntryR\flargestFiles\x12\x14\n" +
 	"\x05notes\x18\x06 \x03(\tR\x05notes\x128\n" +
-	"\ttimestamp\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\ttimestamp\"9\n" +
+	"\ttimestamp\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\ttimestamp\"\xc6\x01\n" +
 	"\rPortUsageInfo\x12\x12\n" +
 	"\x04used\x18\x01 \x01(\x05R\x04used\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\x05R\x05total\"T\n" +
+	"\x05total\x18\x02 \x01(\x05R\x05total\x12\x16\n" +
+	"\x06status\x18\x03 \x01(\tR\x06status\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12\x1e\n" +
+	"\n" +
+	"provenance\x18\x05 \x01(\tR\n" +
+	"provenance\x12;\n" +
+	"\vobserved_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"observedAt\"\xe1\x01\n" +
 	"\x12FileDescriptorInfo\x12\x12\n" +
 	"\x04used\x18\x01 \x01(\x05R\x04used\x12\x10\n" +
 	"\x03max\x18\x02 \x01(\x05R\x03max\x12\x18\n" +
-	"\apercent\x18\x03 \x01(\x01R\apercent\"\x98\x02\n" +
+	"\apercent\x18\x03 \x01(\x01R\apercent\x12\x16\n" +
+	"\x06status\x18\x04 \x01(\tR\x06status\x12\x16\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\x12\x1e\n" +
+	"\n" +
+	"provenance\x18\x06 \x01(\tR\n" +
+	"provenance\x12;\n" +
+	"\vobserved_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"observedAt\"\xa5\x03\n" +
 	"\x12InotifyWatcherInfo\x12\x1c\n" +
 	"\tsupported\x18\x01 \x01(\bR\tsupported\x12!\n" +
 	"\fwatches_used\x18\x02 \x01(\x05R\vwatchesUsed\x12\x1f\n" +
@@ -6129,7 +5480,15 @@ const file_system_monitor_v1_metrics_metrics_proto_rawDesc = "" +
 	"\x0fwatches_percent\x18\x04 \x01(\x01R\x0ewatchesPercent\x12%\n" +
 	"\x0einstances_used\x18\x05 \x01(\x05R\rinstancesUsed\x12#\n" +
 	"\rinstances_max\x18\x06 \x01(\x05R\finstancesMax\x12+\n" +
-	"\x11instances_percent\x18\a \x01(\x01R\x10instancesPercent\"\x82\x02\n" +
+	"\x11instances_percent\x18\a \x01(\x01R\x10instancesPercent\x12\x16\n" +
+	"\x06status\x18\b \x01(\tR\x06status\x12\x16\n" +
+	"\x06reason\x18\t \x01(\tR\x06reason\x12\x1e\n" +
+	"\n" +
+	"provenance\x18\n" +
+	" \x01(\tR\n" +
+	"provenance\x12;\n" +
+	"\vobserved_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"observedAt\"\x82\x02\n" +
 	"\x12ProcessMonitorData\x12Z\n" +
 	"\x0eprocess_health\x18\x01 \x01(\v23.vrooli.system_monitor.v1.metrics.ProcessHealthInfoR\rprocessHealth\x12V\n" +
 	"\x0fresource_matrix\x18\x02 \x03(\v2-.vrooli.system_monitor.v1.metrics.ProcessInfoR\x0eresourceMatrix\x128\n" +
@@ -6165,13 +5524,16 @@ const file_system_monitor_v1_metrics_metrics_proto_rawDesc = "" +
 	"\rcovered_start\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\fcoveredStart\x12;\n" +
 	"\vcovered_end\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"coveredEnd\x12\x12\n" +
-	"\x04rank\x18\b \x01(\tR\x04rank\"\x9b\x03\n" +
+	"\x04rank\x18\b \x01(\tR\x04rank\"\xc5\x05\n" +
 	"\x11ProcessHealthInfo\x12'\n" +
 	"\x0ftotal_processes\x18\x01 \x01(\x05R\x0etotalProcesses\x12X\n" +
 	"\x10zombie_processes\x18\x02 \x03(\v2-.vrooli.system_monitor.v1.metrics.ProcessInfoR\x0fzombieProcesses\x12Y\n" +
 	"\x11high_thread_count\x18\x03 \x03(\v2-.vrooli.system_monitor.v1.metrics.ProcessInfoR\x0fhighThreadCount\x12V\n" +
 	"\x0fleak_candidates\x18\x04 \x03(\v2-.vrooli.system_monitor.v1.metrics.ProcessInfoR\x0eleakCandidates\x12P\n" +
-	"\fzombie_count\x18\x05 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\vzombieCount\"\xb7\x03\n" +
+	"\fzombie_count\x18\x05 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\vzombieCount\x12_\n" +
+	"\x14leak_candidate_count\x18\x06 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x12leakCandidateCount\x12]\n" +
+	"\x13total_process_count\x18\a \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x11totalProcessCount\x12h\n" +
+	"\x19high_thread_process_count\x18\b \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x16highThreadProcessCount\"\xb7\x03\n" +
 	"\x19InfrastructureMonitorData\x12W\n" +
 	"\x0edatabase_pools\x18\x01 \x03(\v20.vrooli.system_monitor.v1.metrics.ConnectionPoolR\rdatabasePools\x12\\\n" +
 	"\x11http_client_pools\x18\x02 \x03(\v20.vrooli.system_monitor.v1.metrics.ConnectionPoolR\x0fhttpClientPools\x12Y\n" +
@@ -6181,14 +5543,19 @@ const file_system_monitor_v1_metrics_metrics_proto_rawDesc = "" +
 	"\ttimestamp\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestamp\"\xc7\x01\n" +
 	"\x10MessageQueueInfo\x12T\n" +
 	"\fredis_pubsub\x18\x01 \x01(\v21.vrooli.system_monitor.v1.metrics.RedisPubSubInfoR\vredisPubsub\x12]\n" +
-	"\x0fbackground_jobs\x18\x02 \x01(\v24.vrooli.system_monitor.v1.metrics.BackgroundJobsInfoR\x0ebackgroundJobs\"O\n" +
+	"\x0fbackground_jobs\x18\x02 \x01(\v24.vrooli.system_monitor.v1.metrics.BackgroundJobsInfoR\x0ebackgroundJobs\"\x81\x02\n" +
 	"\x0fRedisPubSubInfo\x12 \n" +
 	"\vsubscribers\x18\x01 \x01(\x05R\vsubscribers\x12\x1a\n" +
-	"\bchannels\x18\x02 \x01(\x05R\bchannels\"^\n" +
+	"\bchannels\x18\x02 \x01(\x05R\bchannels\x12Z\n" +
+	"\x11subscribers_state\x18\x03 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\x10subscribersState\x12T\n" +
+	"\x0echannels_state\x18\x04 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\rchannelsState\"\xd6\x02\n" +
 	"\x12BackgroundJobsInfo\x12\x18\n" +
 	"\apending\x18\x01 \x01(\x05R\apending\x12\x16\n" +
 	"\x06active\x18\x02 \x01(\x05R\x06active\x12\x16\n" +
-	"\x06failed\x18\x03 \x01(\x05R\x06failed\"\x82\x04\n" +
+	"\x06failed\x18\x03 \x01(\x05R\x06failed\x12R\n" +
+	"\rpending_state\x18\x04 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\fpendingState\x12P\n" +
+	"\factive_state\x18\x05 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\vactiveState\x12P\n" +
+	"\ffailed_state\x18\x06 \x01(\v2-.vrooli.system_monitor.v1.metrics.MetricValueR\vfailedState\"\x82\x04\n" +
 	"\rStorageIOInfo\x12(\n" +
 	"\x10disk_queue_depth\x18\x01 \x01(\x01R\x0ediskQueueDepth\x12&\n" +
 	"\x0fio_wait_percent\x18\x02 \x01(\x01R\rioWaitPercent\x12%\n" +
@@ -6271,276 +5638,242 @@ func file_system_monitor_v1_metrics_metrics_proto_rawDescGZIP() []byte {
 	return file_system_monitor_v1_metrics_metrics_proto_rawDescData
 }
 
-var file_system_monitor_v1_metrics_metrics_proto_msgTypes = make([]protoimpl.MessageInfo, 69)
+var file_system_monitor_v1_metrics_metrics_proto_msgTypes = make([]protoimpl.MessageInfo, 63)
 var file_system_monitor_v1_metrics_metrics_proto_goTypes = []any{
-	(*MetricsResponse)(nil),                  // 0: vrooli.system_monitor.v1.metrics.MetricsResponse
-	(*MetricValue)(nil),                      // 1: vrooli.system_monitor.v1.metrics.MetricValue
-	(*MetricTimelineSample)(nil),             // 2: vrooli.system_monitor.v1.metrics.MetricTimelineSample
-	(*MetricsTimelineResponse)(nil),          // 3: vrooli.system_monitor.v1.metrics.MetricsTimelineResponse
-	(*DetailedMetrics)(nil),                  // 4: vrooli.system_monitor.v1.metrics.DetailedMetrics
-	(*CPUMetrics)(nil),                       // 5: vrooli.system_monitor.v1.metrics.CPUMetrics
-	(*MemoryMetrics)(nil),                    // 6: vrooli.system_monitor.v1.metrics.MemoryMetrics
-	(*KernelMemoryMetrics)(nil),              // 7: vrooli.system_monitor.v1.metrics.KernelMemoryMetrics
-	(*MemoryPressureReading)(nil),            // 8: vrooli.system_monitor.v1.metrics.MemoryPressureReading
-	(*MemoryPressureContributor)(nil),        // 9: vrooli.system_monitor.v1.metrics.MemoryPressureContributor
-	(*NetworkMetrics)(nil),                   // 10: vrooli.system_monitor.v1.metrics.NetworkMetrics
-	(*NetworkInterface)(nil),                 // 11: vrooli.system_monitor.v1.metrics.NetworkInterface
-	(*NetworkOwnership)(nil),                 // 12: vrooli.system_monitor.v1.metrics.NetworkOwnership
-	(*NetworkOwner)(nil),                     // 13: vrooli.system_monitor.v1.metrics.NetworkOwner
-	(*NetworkEndpoint)(nil),                  // 14: vrooli.system_monitor.v1.metrics.NetworkEndpoint
-	(*NetworkCapabilities)(nil),              // 15: vrooli.system_monitor.v1.metrics.NetworkCapabilities
-	(*NetworkVerdict)(nil),                   // 16: vrooli.system_monitor.v1.metrics.NetworkVerdict
-	(*SystemHealth)(nil),                     // 17: vrooli.system_monitor.v1.metrics.SystemHealth
-	(*GPUMetrics)(nil),                       // 18: vrooli.system_monitor.v1.metrics.GPUMetrics
-	(*GPUSummary)(nil),                       // 19: vrooli.system_monitor.v1.metrics.GPUSummary
-	(*GPUDeviceMetrics)(nil),                 // 20: vrooli.system_monitor.v1.metrics.GPUDeviceMetrics
-	(*GPUProcessInfo)(nil),                   // 21: vrooli.system_monitor.v1.metrics.GPUProcessInfo
-	(*ProcessInfo)(nil),                      // 22: vrooli.system_monitor.v1.metrics.ProcessInfo
-	(*PagingMetrics)(nil),                    // 23: vrooli.system_monitor.v1.metrics.PagingMetrics
-	(*FragmentationMetrics)(nil),             // 24: vrooli.system_monitor.v1.metrics.FragmentationMetrics
-	(*TCPConnectionStates)(nil),              // 25: vrooli.system_monitor.v1.metrics.TCPConnectionStates
-	(*ConnectionPool)(nil),                   // 26: vrooli.system_monitor.v1.metrics.ConnectionPool
-	(*NetworkStatistics)(nil),                // 27: vrooli.system_monitor.v1.metrics.NetworkStatistics
-	(*ServiceHealth)(nil),                    // 28: vrooli.system_monitor.v1.metrics.ServiceHealth
-	(*CertificateInfo)(nil),                  // 29: vrooli.system_monitor.v1.metrics.CertificateInfo
-	(*SwapInfo)(nil),                         // 30: vrooli.system_monitor.v1.metrics.SwapInfo
-	(*DiskInfo)(nil),                         // 31: vrooli.system_monitor.v1.metrics.DiskInfo
-	(*DiskPartitionInfo)(nil),                // 32: vrooli.system_monitor.v1.metrics.DiskPartitionInfo
-	(*DiskUsageEntry)(nil),                   // 33: vrooli.system_monitor.v1.metrics.DiskUsageEntry
-	(*DiskDetailResponse)(nil),               // 34: vrooli.system_monitor.v1.metrics.DiskDetailResponse
-	(*PortUsageInfo)(nil),                    // 35: vrooli.system_monitor.v1.metrics.PortUsageInfo
-	(*FileDescriptorInfo)(nil),               // 36: vrooli.system_monitor.v1.metrics.FileDescriptorInfo
-	(*InotifyWatcherInfo)(nil),               // 37: vrooli.system_monitor.v1.metrics.InotifyWatcherInfo
-	(*ProcessMonitorData)(nil),               // 38: vrooli.system_monitor.v1.metrics.ProcessMonitorData
-	(*ProcessTimelineEntry)(nil),             // 39: vrooli.system_monitor.v1.metrics.ProcessTimelineEntry
-	(*ProcessTimelineResponse)(nil),          // 40: vrooli.system_monitor.v1.metrics.ProcessTimelineResponse
-	(*ProcessHealthInfo)(nil),                // 41: vrooli.system_monitor.v1.metrics.ProcessHealthInfo
-	(*InfrastructureMonitorData)(nil),        // 42: vrooli.system_monitor.v1.metrics.InfrastructureMonitorData
-	(*MessageQueueInfo)(nil),                 // 43: vrooli.system_monitor.v1.metrics.MessageQueueInfo
-	(*RedisPubSubInfo)(nil),                  // 44: vrooli.system_monitor.v1.metrics.RedisPubSubInfo
-	(*BackgroundJobsInfo)(nil),               // 45: vrooli.system_monitor.v1.metrics.BackgroundJobsInfo
-	(*StorageIOInfo)(nil),                    // 46: vrooli.system_monitor.v1.metrics.StorageIOInfo
-	(*GetCurrentMetricsRequest)(nil),         // 47: vrooli.system_monitor.v1.metrics.GetCurrentMetricsRequest
-	(*GetCurrentMetricsResponse)(nil),        // 48: vrooli.system_monitor.v1.metrics.GetCurrentMetricsResponse
-	(*GetDetailedMetricsRequest)(nil),        // 49: vrooli.system_monitor.v1.metrics.GetDetailedMetricsRequest
-	(*GetDetailedMetricsResponse)(nil),       // 50: vrooli.system_monitor.v1.metrics.GetDetailedMetricsResponse
-	(*GetNetworkDiagnosticRequest)(nil),      // 51: vrooli.system_monitor.v1.metrics.GetNetworkDiagnosticRequest
-	(*GetNetworkDiagnosticResponse)(nil),     // 52: vrooli.system_monitor.v1.metrics.GetNetworkDiagnosticResponse
-	(*NetworkDiagnosticSnapshot)(nil),        // 53: vrooli.system_monitor.v1.metrics.NetworkDiagnosticSnapshot
-	(*GetProcessMonitorRequest)(nil),         // 54: vrooli.system_monitor.v1.metrics.GetProcessMonitorRequest
-	(*GetProcessMonitorResponse)(nil),        // 55: vrooli.system_monitor.v1.metrics.GetProcessMonitorResponse
-	(*GetProcessTimelineRequest)(nil),        // 56: vrooli.system_monitor.v1.metrics.GetProcessTimelineRequest
-	(*GetProcessTimelineResponse)(nil),       // 57: vrooli.system_monitor.v1.metrics.GetProcessTimelineResponse
-	(*GetInfrastructureMonitorRequest)(nil),  // 58: vrooli.system_monitor.v1.metrics.GetInfrastructureMonitorRequest
-	(*GetInfrastructureMonitorResponse)(nil), // 59: vrooli.system_monitor.v1.metrics.GetInfrastructureMonitorResponse
-	(*GetMetricsTimelineRequest)(nil),        // 60: vrooli.system_monitor.v1.metrics.GetMetricsTimelineRequest
-	(*GetMetricsTimelineResponse)(nil),       // 61: vrooli.system_monitor.v1.metrics.GetMetricsTimelineResponse
-	(*GetDiskDetailRequest)(nil),             // 62: vrooli.system_monitor.v1.metrics.GetDiskDetailRequest
-	(*GetDiskDetailResponse)(nil),            // 63: vrooli.system_monitor.v1.metrics.GetDiskDetailResponse
-	nil,                                      // 64: vrooli.system_monitor.v1.metrics.CPUMetrics.ModeBreakdownEntry
-	nil,                                      // 65: vrooli.system_monitor.v1.metrics.CPUMetrics.PerCoreUtilizationEntry
-	nil,                                      // 66: vrooli.system_monitor.v1.metrics.MemoryPressureReading.SignalsEntry
-	nil,                                      // 67: vrooli.system_monitor.v1.metrics.FragmentationMetrics.CompactionRatesEntry
-	nil,                                      // 68: vrooli.system_monitor.v1.metrics.FragmentationMetrics.BuddyinfoEntry
-	(*timestamppb.Timestamp)(nil),            // 69: google.protobuf.Timestamp
+	(*DetailedMetrics)(nil),                  // 0: vrooli.system_monitor.v1.metrics.DetailedMetrics
+	(*CPUMetrics)(nil),                       // 1: vrooli.system_monitor.v1.metrics.CPUMetrics
+	(*MemoryMetrics)(nil),                    // 2: vrooli.system_monitor.v1.metrics.MemoryMetrics
+	(*MemoryPressureReading)(nil),            // 3: vrooli.system_monitor.v1.metrics.MemoryPressureReading
+	(*MemoryPressureContributor)(nil),        // 4: vrooli.system_monitor.v1.metrics.MemoryPressureContributor
+	(*NetworkMetrics)(nil),                   // 5: vrooli.system_monitor.v1.metrics.NetworkMetrics
+	(*NetworkOwnership)(nil),                 // 6: vrooli.system_monitor.v1.metrics.NetworkOwnership
+	(*NetworkOwner)(nil),                     // 7: vrooli.system_monitor.v1.metrics.NetworkOwner
+	(*NetworkEndpoint)(nil),                  // 8: vrooli.system_monitor.v1.metrics.NetworkEndpoint
+	(*NetworkCapabilities)(nil),              // 9: vrooli.system_monitor.v1.metrics.NetworkCapabilities
+	(*NetworkVerdict)(nil),                   // 10: vrooli.system_monitor.v1.metrics.NetworkVerdict
+	(*SystemHealth)(nil),                     // 11: vrooli.system_monitor.v1.metrics.SystemHealth
+	(*GPUMetrics)(nil),                       // 12: vrooli.system_monitor.v1.metrics.GPUMetrics
+	(*GPUSummary)(nil),                       // 13: vrooli.system_monitor.v1.metrics.GPUSummary
+	(*GPUDeviceMetrics)(nil),                 // 14: vrooli.system_monitor.v1.metrics.GPUDeviceMetrics
+	(*GPUProcessInfo)(nil),                   // 15: vrooli.system_monitor.v1.metrics.GPUProcessInfo
+	(*ProcessInfo)(nil),                      // 16: vrooli.system_monitor.v1.metrics.ProcessInfo
+	(*PagingMetrics)(nil),                    // 17: vrooli.system_monitor.v1.metrics.PagingMetrics
+	(*FragmentationMetrics)(nil),             // 18: vrooli.system_monitor.v1.metrics.FragmentationMetrics
+	(*TCPConnectionStates)(nil),              // 19: vrooli.system_monitor.v1.metrics.TCPConnectionStates
+	(*ConnectionPool)(nil),                   // 20: vrooli.system_monitor.v1.metrics.ConnectionPool
+	(*NetworkStatistics)(nil),                // 21: vrooli.system_monitor.v1.metrics.NetworkStatistics
+	(*ServiceHealth)(nil),                    // 22: vrooli.system_monitor.v1.metrics.ServiceHealth
+	(*CertificateInfo)(nil),                  // 23: vrooli.system_monitor.v1.metrics.CertificateInfo
+	(*SwapInfo)(nil),                         // 24: vrooli.system_monitor.v1.metrics.SwapInfo
+	(*DiskInfo)(nil),                         // 25: vrooli.system_monitor.v1.metrics.DiskInfo
+	(*DiskPartitionInfo)(nil),                // 26: vrooli.system_monitor.v1.metrics.DiskPartitionInfo
+	(*DiskUsageEntry)(nil),                   // 27: vrooli.system_monitor.v1.metrics.DiskUsageEntry
+	(*DiskDetailResponse)(nil),               // 28: vrooli.system_monitor.v1.metrics.DiskDetailResponse
+	(*PortUsageInfo)(nil),                    // 29: vrooli.system_monitor.v1.metrics.PortUsageInfo
+	(*FileDescriptorInfo)(nil),               // 30: vrooli.system_monitor.v1.metrics.FileDescriptorInfo
+	(*InotifyWatcherInfo)(nil),               // 31: vrooli.system_monitor.v1.metrics.InotifyWatcherInfo
+	(*ProcessMonitorData)(nil),               // 32: vrooli.system_monitor.v1.metrics.ProcessMonitorData
+	(*ProcessTimelineEntry)(nil),             // 33: vrooli.system_monitor.v1.metrics.ProcessTimelineEntry
+	(*ProcessTimelineResponse)(nil),          // 34: vrooli.system_monitor.v1.metrics.ProcessTimelineResponse
+	(*ProcessHealthInfo)(nil),                // 35: vrooli.system_monitor.v1.metrics.ProcessHealthInfo
+	(*InfrastructureMonitorData)(nil),        // 36: vrooli.system_monitor.v1.metrics.InfrastructureMonitorData
+	(*MessageQueueInfo)(nil),                 // 37: vrooli.system_monitor.v1.metrics.MessageQueueInfo
+	(*RedisPubSubInfo)(nil),                  // 38: vrooli.system_monitor.v1.metrics.RedisPubSubInfo
+	(*BackgroundJobsInfo)(nil),               // 39: vrooli.system_monitor.v1.metrics.BackgroundJobsInfo
+	(*StorageIOInfo)(nil),                    // 40: vrooli.system_monitor.v1.metrics.StorageIOInfo
+	(*GetCurrentMetricsRequest)(nil),         // 41: vrooli.system_monitor.v1.metrics.GetCurrentMetricsRequest
+	(*GetCurrentMetricsResponse)(nil),        // 42: vrooli.system_monitor.v1.metrics.GetCurrentMetricsResponse
+	(*GetDetailedMetricsRequest)(nil),        // 43: vrooli.system_monitor.v1.metrics.GetDetailedMetricsRequest
+	(*GetDetailedMetricsResponse)(nil),       // 44: vrooli.system_monitor.v1.metrics.GetDetailedMetricsResponse
+	(*GetNetworkDiagnosticRequest)(nil),      // 45: vrooli.system_monitor.v1.metrics.GetNetworkDiagnosticRequest
+	(*GetNetworkDiagnosticResponse)(nil),     // 46: vrooli.system_monitor.v1.metrics.GetNetworkDiagnosticResponse
+	(*NetworkDiagnosticSnapshot)(nil),        // 47: vrooli.system_monitor.v1.metrics.NetworkDiagnosticSnapshot
+	(*GetProcessMonitorRequest)(nil),         // 48: vrooli.system_monitor.v1.metrics.GetProcessMonitorRequest
+	(*GetProcessMonitorResponse)(nil),        // 49: vrooli.system_monitor.v1.metrics.GetProcessMonitorResponse
+	(*GetProcessTimelineRequest)(nil),        // 50: vrooli.system_monitor.v1.metrics.GetProcessTimelineRequest
+	(*GetProcessTimelineResponse)(nil),       // 51: vrooli.system_monitor.v1.metrics.GetProcessTimelineResponse
+	(*GetInfrastructureMonitorRequest)(nil),  // 52: vrooli.system_monitor.v1.metrics.GetInfrastructureMonitorRequest
+	(*GetInfrastructureMonitorResponse)(nil), // 53: vrooli.system_monitor.v1.metrics.GetInfrastructureMonitorResponse
+	(*GetMetricsTimelineRequest)(nil),        // 54: vrooli.system_monitor.v1.metrics.GetMetricsTimelineRequest
+	(*GetMetricsTimelineResponse)(nil),       // 55: vrooli.system_monitor.v1.metrics.GetMetricsTimelineResponse
+	(*GetDiskDetailRequest)(nil),             // 56: vrooli.system_monitor.v1.metrics.GetDiskDetailRequest
+	(*GetDiskDetailResponse)(nil),            // 57: vrooli.system_monitor.v1.metrics.GetDiskDetailResponse
+	nil,                                      // 58: vrooli.system_monitor.v1.metrics.CPUMetrics.ModeBreakdownEntry
+	nil,                                      // 59: vrooli.system_monitor.v1.metrics.CPUMetrics.PerCoreUtilizationEntry
+	nil,                                      // 60: vrooli.system_monitor.v1.metrics.MemoryPressureReading.SignalsEntry
+	nil,                                      // 61: vrooli.system_monitor.v1.metrics.FragmentationMetrics.CompactionRatesEntry
+	nil,                                      // 62: vrooli.system_monitor.v1.metrics.FragmentationMetrics.BuddyinfoEntry
+	(*timestamppb.Timestamp)(nil),            // 63: google.protobuf.Timestamp
+	(*MetricValue)(nil),                      // 64: vrooli.system_monitor.v1.metrics.MetricValue
+	(*KernelMemoryMetrics)(nil),              // 65: vrooli.system_monitor.v1.metrics.KernelMemoryMetrics
+	(*NetworkInterface)(nil),                 // 66: vrooli.system_monitor.v1.metrics.NetworkInterface
+	(*MetricsResponse)(nil),                  // 67: vrooli.system_monitor.v1.metrics.MetricsResponse
+	(*MetricsTimelineResponse)(nil),          // 68: vrooli.system_monitor.v1.metrics.MetricsTimelineResponse
 }
 var file_system_monitor_v1_metrics_metrics_proto_depIdxs = []int32{
-	69,  // 0: vrooli.system_monitor.v1.metrics.MetricsResponse.timestamp:type_name -> google.protobuf.Timestamp
-	1,   // 1: vrooli.system_monitor.v1.metrics.MetricsResponse.cpu:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 2: vrooli.system_monitor.v1.metrics.MetricsResponse.memory:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 3: vrooli.system_monitor.v1.metrics.MetricsResponse.connections:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 4: vrooli.system_monitor.v1.metrics.MetricsResponse.gpu:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 5: vrooli.system_monitor.v1.metrics.MetricsResponse.gpu_processes:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 6: vrooli.system_monitor.v1.metrics.MetricsResponse.disk:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 7: vrooli.system_monitor.v1.metrics.MetricsResponse.swap_traffic:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 8: vrooli.system_monitor.v1.metrics.MetricsResponse.major_faults:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 9: vrooli.system_monitor.v1.metrics.MetricsResponse.fragmentation_index:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	7,   // 10: vrooli.system_monitor.v1.metrics.MetricsResponse.kernel_memory:type_name -> vrooli.system_monitor.v1.metrics.KernelMemoryMetrics
-	69,  // 11: vrooli.system_monitor.v1.metrics.MetricValue.observed_at:type_name -> google.protobuf.Timestamp
-	69,  // 12: vrooli.system_monitor.v1.metrics.MetricTimelineSample.timestamp:type_name -> google.protobuf.Timestamp
-	1,   // 13: vrooli.system_monitor.v1.metrics.MetricTimelineSample.cpu:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 14: vrooli.system_monitor.v1.metrics.MetricTimelineSample.memory:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 15: vrooli.system_monitor.v1.metrics.MetricTimelineSample.connections:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 16: vrooli.system_monitor.v1.metrics.MetricTimelineSample.gpu:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 17: vrooli.system_monitor.v1.metrics.MetricTimelineSample.swap:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 18: vrooli.system_monitor.v1.metrics.MetricTimelineSample.swap_traffic:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 19: vrooli.system_monitor.v1.metrics.MetricTimelineSample.major_faults:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 20: vrooli.system_monitor.v1.metrics.MetricTimelineSample.fragmentation_index:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 21: vrooli.system_monitor.v1.metrics.MetricTimelineSample.cpu_context_switches_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 22: vrooli.system_monitor.v1.metrics.MetricTimelineSample.cpu_interrupts_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 23: vrooli.system_monitor.v1.metrics.MetricTimelineSample.cpu_normalized_load_1:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 24: vrooli.system_monitor.v1.metrics.MetricTimelineSample.cpu_normalized_load_5:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 25: vrooli.system_monitor.v1.metrics.MetricTimelineSample.cpu_run_queue_depth:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 26: vrooli.system_monitor.v1.metrics.MetricTimelineSample.cpu_stall_some_avg10:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 27: vrooli.system_monitor.v1.metrics.MetricTimelineSample.cpu_stall_full_avg10:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 28: vrooli.system_monitor.v1.metrics.MetricTimelineSample.cpu_core_imbalance_index:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 29: vrooli.system_monitor.v1.metrics.MetricTimelineSample.cpu_mode_iowait:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 30: vrooli.system_monitor.v1.metrics.MetricTimelineSample.cpu_mode_steal:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 31: vrooli.system_monitor.v1.metrics.MetricTimelineSample.network_established_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 32: vrooli.system_monitor.v1.metrics.MetricTimelineSample.network_time_wait_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 33: vrooli.system_monitor.v1.metrics.MetricTimelineSample.network_close_wait_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	7,   // 34: vrooli.system_monitor.v1.metrics.MetricTimelineSample.kernel_memory:type_name -> vrooli.system_monitor.v1.metrics.KernelMemoryMetrics
-	1,   // 35: vrooli.system_monitor.v1.metrics.MetricTimelineSample.disk_usage:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 36: vrooli.system_monitor.v1.metrics.MetricTimelineSample.disk_read_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 37: vrooli.system_monitor.v1.metrics.MetricTimelineSample.disk_write_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	2,   // 38: vrooli.system_monitor.v1.metrics.MetricsTimelineResponse.samples:type_name -> vrooli.system_monitor.v1.metrics.MetricTimelineSample
-	69,  // 39: vrooli.system_monitor.v1.metrics.MetricsTimelineResponse.window_start:type_name -> google.protobuf.Timestamp
-	69,  // 40: vrooli.system_monitor.v1.metrics.MetricsTimelineResponse.window_end:type_name -> google.protobuf.Timestamp
-	5,   // 41: vrooli.system_monitor.v1.metrics.DetailedMetrics.cpu_details:type_name -> vrooli.system_monitor.v1.metrics.CPUMetrics
-	6,   // 42: vrooli.system_monitor.v1.metrics.DetailedMetrics.memory_details:type_name -> vrooli.system_monitor.v1.metrics.MemoryMetrics
-	10,  // 43: vrooli.system_monitor.v1.metrics.DetailedMetrics.network_details:type_name -> vrooli.system_monitor.v1.metrics.NetworkMetrics
-	18,  // 44: vrooli.system_monitor.v1.metrics.DetailedMetrics.gpu_details:type_name -> vrooli.system_monitor.v1.metrics.GPUMetrics
-	17,  // 45: vrooli.system_monitor.v1.metrics.DetailedMetrics.system_details:type_name -> vrooli.system_monitor.v1.metrics.SystemHealth
-	69,  // 46: vrooli.system_monitor.v1.metrics.DetailedMetrics.timestamp:type_name -> google.protobuf.Timestamp
-	22,  // 47: vrooli.system_monitor.v1.metrics.CPUMetrics.top_processes:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
-	1,   // 48: vrooli.system_monitor.v1.metrics.CPUMetrics.usage_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 49: vrooli.system_monitor.v1.metrics.CPUMetrics.context_switches_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 50: vrooli.system_monitor.v1.metrics.CPUMetrics.interrupts_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 51: vrooli.system_monitor.v1.metrics.CPUMetrics.load_average_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 52: vrooli.system_monitor.v1.metrics.CPUMetrics.normalized_load_1:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 53: vrooli.system_monitor.v1.metrics.CPUMetrics.normalized_load_5:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 54: vrooli.system_monitor.v1.metrics.CPUMetrics.run_queue_depth:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 55: vrooli.system_monitor.v1.metrics.CPUMetrics.cpu_psi_some_avg10:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 56: vrooli.system_monitor.v1.metrics.CPUMetrics.cpu_psi_full_avg10:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	64,  // 57: vrooli.system_monitor.v1.metrics.CPUMetrics.mode_breakdown:type_name -> vrooli.system_monitor.v1.metrics.CPUMetrics.ModeBreakdownEntry
-	65,  // 58: vrooli.system_monitor.v1.metrics.CPUMetrics.per_core_utilization:type_name -> vrooli.system_monitor.v1.metrics.CPUMetrics.PerCoreUtilizationEntry
-	1,   // 59: vrooli.system_monitor.v1.metrics.CPUMetrics.core_imbalance_index:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 60: vrooli.system_monitor.v1.metrics.CPUMetrics.quota_throttling:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 61: vrooli.system_monitor.v1.metrics.CPUMetrics.frequency_derate_ratio:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 62: vrooli.system_monitor.v1.metrics.CPUMetrics.thermal_throttle_evidence:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 63: vrooli.system_monitor.v1.metrics.CPUMetrics.fork_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 64: vrooli.system_monitor.v1.metrics.CPUMetrics.thermal_trip_point_celsius:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	22,  // 65: vrooli.system_monitor.v1.metrics.CPUMetrics.top_cpu_seconds_processes:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
-	40,  // 66: vrooli.system_monitor.v1.metrics.CPUMetrics.historical_cpu_attribution:type_name -> vrooli.system_monitor.v1.metrics.ProcessTimelineResponse
-	22,  // 67: vrooli.system_monitor.v1.metrics.MemoryMetrics.top_processes:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
-	30,  // 68: vrooli.system_monitor.v1.metrics.MemoryMetrics.swap_usage:type_name -> vrooli.system_monitor.v1.metrics.SwapInfo
-	31,  // 69: vrooli.system_monitor.v1.metrics.MemoryMetrics.disk_usage:type_name -> vrooli.system_monitor.v1.metrics.DiskInfo
-	23,  // 70: vrooli.system_monitor.v1.metrics.MemoryMetrics.paging:type_name -> vrooli.system_monitor.v1.metrics.PagingMetrics
-	24,  // 71: vrooli.system_monitor.v1.metrics.MemoryMetrics.fragmentation:type_name -> vrooli.system_monitor.v1.metrics.FragmentationMetrics
-	22,  // 72: vrooli.system_monitor.v1.metrics.MemoryMetrics.top_paging_processes:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
-	8,   // 73: vrooli.system_monitor.v1.metrics.MemoryMetrics.memory_pressure:type_name -> vrooli.system_monitor.v1.metrics.MemoryPressureReading
-	7,   // 74: vrooli.system_monitor.v1.metrics.MemoryMetrics.kernel_memory:type_name -> vrooli.system_monitor.v1.metrics.KernelMemoryMetrics
-	1,   // 75: vrooli.system_monitor.v1.metrics.KernelMemoryMetrics.slab_bytes:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 76: vrooli.system_monitor.v1.metrics.KernelMemoryMetrics.reclaimable_bytes:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 77: vrooli.system_monitor.v1.metrics.KernelMemoryMetrics.unreclaimable_bytes:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 78: vrooli.system_monitor.v1.metrics.KernelMemoryMetrics.host_total_bytes:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	66,  // 79: vrooli.system_monitor.v1.metrics.MemoryPressureReading.signals:type_name -> vrooli.system_monitor.v1.metrics.MemoryPressureReading.SignalsEntry
-	9,   // 80: vrooli.system_monitor.v1.metrics.MemoryPressureReading.contributors:type_name -> vrooli.system_monitor.v1.metrics.MemoryPressureContributor
-	69,  // 81: vrooli.system_monitor.v1.metrics.MemoryPressureReading.observed_at:type_name -> google.protobuf.Timestamp
-	25,  // 82: vrooli.system_monitor.v1.metrics.NetworkMetrics.tcp_states:type_name -> vrooli.system_monitor.v1.metrics.TCPConnectionStates
-	35,  // 83: vrooli.system_monitor.v1.metrics.NetworkMetrics.port_usage:type_name -> vrooli.system_monitor.v1.metrics.PortUsageInfo
-	27,  // 84: vrooli.system_monitor.v1.metrics.NetworkMetrics.network_stats:type_name -> vrooli.system_monitor.v1.metrics.NetworkStatistics
-	26,  // 85: vrooli.system_monitor.v1.metrics.NetworkMetrics.connection_pools:type_name -> vrooli.system_monitor.v1.metrics.ConnectionPool
-	1,   // 86: vrooli.system_monitor.v1.metrics.NetworkMetrics.established_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 87: vrooli.system_monitor.v1.metrics.NetworkMetrics.time_wait_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 88: vrooli.system_monitor.v1.metrics.NetworkMetrics.close_wait_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 89: vrooli.system_monitor.v1.metrics.NetworkMetrics.connections_opened_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 90: vrooli.system_monitor.v1.metrics.NetworkMetrics.connections_closed_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	11,  // 91: vrooli.system_monitor.v1.metrics.NetworkMetrics.interfaces:type_name -> vrooli.system_monitor.v1.metrics.NetworkInterface
-	12,  // 92: vrooli.system_monitor.v1.metrics.NetworkMetrics.ownership:type_name -> vrooli.system_monitor.v1.metrics.NetworkOwnership
-	14,  // 93: vrooli.system_monitor.v1.metrics.NetworkMetrics.endpoints:type_name -> vrooli.system_monitor.v1.metrics.NetworkEndpoint
-	15,  // 94: vrooli.system_monitor.v1.metrics.NetworkMetrics.capabilities:type_name -> vrooli.system_monitor.v1.metrics.NetworkCapabilities
-	16,  // 95: vrooli.system_monitor.v1.metrics.NetworkMetrics.verdict:type_name -> vrooli.system_monitor.v1.metrics.NetworkVerdict
-	1,   // 96: vrooli.system_monitor.v1.metrics.NetworkInterface.received_bytes:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 97: vrooli.system_monitor.v1.metrics.NetworkInterface.transmitted_bytes:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 98: vrooli.system_monitor.v1.metrics.NetworkInterface.received_packets:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 99: vrooli.system_monitor.v1.metrics.NetworkInterface.transmitted_packets:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 100: vrooli.system_monitor.v1.metrics.NetworkInterface.receive_errors:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 101: vrooli.system_monitor.v1.metrics.NetworkInterface.transmit_errors:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 102: vrooli.system_monitor.v1.metrics.NetworkInterface.receive_drops:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 103: vrooli.system_monitor.v1.metrics.NetworkInterface.transmit_drops:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 104: vrooli.system_monitor.v1.metrics.NetworkInterface.receive_bytes_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 105: vrooli.system_monitor.v1.metrics.NetworkInterface.transmit_bytes_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	13,  // 106: vrooli.system_monitor.v1.metrics.NetworkOwnership.owners:type_name -> vrooli.system_monitor.v1.metrics.NetworkOwner
-	1,   // 107: vrooli.system_monitor.v1.metrics.NetworkEndpoint.age_seconds:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 108: vrooli.system_monitor.v1.metrics.NetworkCapabilities.tcp_states:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 109: vrooli.system_monitor.v1.metrics.NetworkCapabilities.interface_counters:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 110: vrooli.system_monitor.v1.metrics.NetworkCapabilities.transport_counters:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 111: vrooli.system_monitor.v1.metrics.NetworkCapabilities.ownership:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 112: vrooli.system_monitor.v1.metrics.NetworkCapabilities.endpoints:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	36,  // 113: vrooli.system_monitor.v1.metrics.SystemHealth.file_descriptors:type_name -> vrooli.system_monitor.v1.metrics.FileDescriptorInfo
-	28,  // 114: vrooli.system_monitor.v1.metrics.SystemHealth.service_dependencies:type_name -> vrooli.system_monitor.v1.metrics.ServiceHealth
-	29,  // 115: vrooli.system_monitor.v1.metrics.SystemHealth.certificates:type_name -> vrooli.system_monitor.v1.metrics.CertificateInfo
-	37,  // 116: vrooli.system_monitor.v1.metrics.SystemHealth.inotify_watchers:type_name -> vrooli.system_monitor.v1.metrics.InotifyWatcherInfo
-	19,  // 117: vrooli.system_monitor.v1.metrics.GPUMetrics.summary:type_name -> vrooli.system_monitor.v1.metrics.GPUSummary
-	20,  // 118: vrooli.system_monitor.v1.metrics.GPUMetrics.devices:type_name -> vrooli.system_monitor.v1.metrics.GPUDeviceMetrics
-	21,  // 119: vrooli.system_monitor.v1.metrics.GPUDeviceMetrics.processes:type_name -> vrooli.system_monitor.v1.metrics.GPUProcessInfo
-	1,   // 120: vrooli.system_monitor.v1.metrics.ProcessInfo.cpu_seconds_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 121: vrooli.system_monitor.v1.metrics.PagingMetrics.swap_in_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 122: vrooli.system_monitor.v1.metrics.PagingMetrics.swap_out_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 123: vrooli.system_monitor.v1.metrics.PagingMetrics.swap_traffic_pages_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 124: vrooli.system_monitor.v1.metrics.PagingMetrics.major_faults_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 125: vrooli.system_monitor.v1.metrics.PagingMetrics.page_faults_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 126: vrooli.system_monitor.v1.metrics.FragmentationMetrics.max_free_order:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 127: vrooli.system_monitor.v1.metrics.FragmentationMetrics.low_order_share:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 128: vrooli.system_monitor.v1.metrics.FragmentationMetrics.compaction_failure_ratio:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	67,  // 129: vrooli.system_monitor.v1.metrics.FragmentationMetrics.compaction_rates:type_name -> vrooli.system_monitor.v1.metrics.FragmentationMetrics.CompactionRatesEntry
-	68,  // 130: vrooli.system_monitor.v1.metrics.FragmentationMetrics.buddyinfo:type_name -> vrooli.system_monitor.v1.metrics.FragmentationMetrics.BuddyinfoEntry
-	69,  // 131: vrooli.system_monitor.v1.metrics.ServiceHealth.last_check:type_name -> google.protobuf.Timestamp
-	32,  // 132: vrooli.system_monitor.v1.metrics.DiskDetailResponse.partitions:type_name -> vrooli.system_monitor.v1.metrics.DiskPartitionInfo
-	33,  // 133: vrooli.system_monitor.v1.metrics.DiskDetailResponse.top_directories:type_name -> vrooli.system_monitor.v1.metrics.DiskUsageEntry
-	33,  // 134: vrooli.system_monitor.v1.metrics.DiskDetailResponse.largest_files:type_name -> vrooli.system_monitor.v1.metrics.DiskUsageEntry
-	69,  // 135: vrooli.system_monitor.v1.metrics.DiskDetailResponse.timestamp:type_name -> google.protobuf.Timestamp
-	41,  // 136: vrooli.system_monitor.v1.metrics.ProcessMonitorData.process_health:type_name -> vrooli.system_monitor.v1.metrics.ProcessHealthInfo
-	22,  // 137: vrooli.system_monitor.v1.metrics.ProcessMonitorData.resource_matrix:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
-	69,  // 138: vrooli.system_monitor.v1.metrics.ProcessMonitorData.timestamp:type_name -> google.protobuf.Timestamp
-	69,  // 139: vrooli.system_monitor.v1.metrics.ProcessTimelineEntry.first_seen:type_name -> google.protobuf.Timestamp
-	69,  // 140: vrooli.system_monitor.v1.metrics.ProcessTimelineEntry.last_seen:type_name -> google.protobuf.Timestamp
-	69,  // 141: vrooli.system_monitor.v1.metrics.ProcessTimelineEntry.swap_coverage_start:type_name -> google.protobuf.Timestamp
-	69,  // 142: vrooli.system_monitor.v1.metrics.ProcessTimelineEntry.swap_coverage_end:type_name -> google.protobuf.Timestamp
-	39,  // 143: vrooli.system_monitor.v1.metrics.ProcessTimelineResponse.entries:type_name -> vrooli.system_monitor.v1.metrics.ProcessTimelineEntry
-	69,  // 144: vrooli.system_monitor.v1.metrics.ProcessTimelineResponse.covered_start:type_name -> google.protobuf.Timestamp
-	69,  // 145: vrooli.system_monitor.v1.metrics.ProcessTimelineResponse.covered_end:type_name -> google.protobuf.Timestamp
-	22,  // 146: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.zombie_processes:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
-	22,  // 147: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.high_thread_count:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
-	22,  // 148: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.leak_candidates:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
-	1,   // 149: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.zombie_count:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	26,  // 150: vrooli.system_monitor.v1.metrics.InfrastructureMonitorData.database_pools:type_name -> vrooli.system_monitor.v1.metrics.ConnectionPool
-	26,  // 151: vrooli.system_monitor.v1.metrics.InfrastructureMonitorData.http_client_pools:type_name -> vrooli.system_monitor.v1.metrics.ConnectionPool
-	43,  // 152: vrooli.system_monitor.v1.metrics.InfrastructureMonitorData.message_queues:type_name -> vrooli.system_monitor.v1.metrics.MessageQueueInfo
-	46,  // 153: vrooli.system_monitor.v1.metrics.InfrastructureMonitorData.storage_io:type_name -> vrooli.system_monitor.v1.metrics.StorageIOInfo
-	69,  // 154: vrooli.system_monitor.v1.metrics.InfrastructureMonitorData.timestamp:type_name -> google.protobuf.Timestamp
-	44,  // 155: vrooli.system_monitor.v1.metrics.MessageQueueInfo.redis_pubsub:type_name -> vrooli.system_monitor.v1.metrics.RedisPubSubInfo
-	45,  // 156: vrooli.system_monitor.v1.metrics.MessageQueueInfo.background_jobs:type_name -> vrooli.system_monitor.v1.metrics.BackgroundJobsInfo
-	1,   // 157: vrooli.system_monitor.v1.metrics.StorageIOInfo.read_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 158: vrooli.system_monitor.v1.metrics.StorageIOInfo.write_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 159: vrooli.system_monitor.v1.metrics.StorageIOInfo.disk_queue_depth_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 160: vrooli.system_monitor.v1.metrics.StorageIOInfo.io_wait_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	0,   // 161: vrooli.system_monitor.v1.metrics.GetCurrentMetricsResponse.metrics:type_name -> vrooli.system_monitor.v1.metrics.MetricsResponse
-	4,   // 162: vrooli.system_monitor.v1.metrics.GetDetailedMetricsResponse.metrics:type_name -> vrooli.system_monitor.v1.metrics.DetailedMetrics
-	53,  // 163: vrooli.system_monitor.v1.metrics.GetNetworkDiagnosticResponse.snapshot:type_name -> vrooli.system_monitor.v1.metrics.NetworkDiagnosticSnapshot
-	12,  // 164: vrooli.system_monitor.v1.metrics.NetworkDiagnosticSnapshot.ownership:type_name -> vrooli.system_monitor.v1.metrics.NetworkOwnership
-	14,  // 165: vrooli.system_monitor.v1.metrics.NetworkDiagnosticSnapshot.endpoints:type_name -> vrooli.system_monitor.v1.metrics.NetworkEndpoint
-	38,  // 166: vrooli.system_monitor.v1.metrics.GetProcessMonitorResponse.data:type_name -> vrooli.system_monitor.v1.metrics.ProcessMonitorData
-	40,  // 167: vrooli.system_monitor.v1.metrics.GetProcessTimelineResponse.timeline:type_name -> vrooli.system_monitor.v1.metrics.ProcessTimelineResponse
-	42,  // 168: vrooli.system_monitor.v1.metrics.GetInfrastructureMonitorResponse.data:type_name -> vrooli.system_monitor.v1.metrics.InfrastructureMonitorData
-	3,   // 169: vrooli.system_monitor.v1.metrics.GetMetricsTimelineResponse.timeline:type_name -> vrooli.system_monitor.v1.metrics.MetricsTimelineResponse
-	34,  // 170: vrooli.system_monitor.v1.metrics.GetDiskDetailResponse.data:type_name -> vrooli.system_monitor.v1.metrics.DiskDetailResponse
-	1,   // 171: vrooli.system_monitor.v1.metrics.CPUMetrics.ModeBreakdownEntry.value:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 172: vrooli.system_monitor.v1.metrics.CPUMetrics.PerCoreUtilizationEntry.value:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 173: vrooli.system_monitor.v1.metrics.MemoryPressureReading.SignalsEntry.value:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	1,   // 174: vrooli.system_monitor.v1.metrics.FragmentationMetrics.CompactionRatesEntry.value:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
-	47,  // 175: vrooli.system_monitor.v1.metrics.MetricsService.GetCurrentMetrics:input_type -> vrooli.system_monitor.v1.metrics.GetCurrentMetricsRequest
-	49,  // 176: vrooli.system_monitor.v1.metrics.MetricsService.GetDetailedMetrics:input_type -> vrooli.system_monitor.v1.metrics.GetDetailedMetricsRequest
-	51,  // 177: vrooli.system_monitor.v1.metrics.MetricsService.GetNetworkDiagnostic:input_type -> vrooli.system_monitor.v1.metrics.GetNetworkDiagnosticRequest
-	54,  // 178: vrooli.system_monitor.v1.metrics.MetricsService.GetProcessMonitor:input_type -> vrooli.system_monitor.v1.metrics.GetProcessMonitorRequest
-	56,  // 179: vrooli.system_monitor.v1.metrics.MetricsService.GetProcessTimeline:input_type -> vrooli.system_monitor.v1.metrics.GetProcessTimelineRequest
-	58,  // 180: vrooli.system_monitor.v1.metrics.MetricsService.GetInfrastructureMonitor:input_type -> vrooli.system_monitor.v1.metrics.GetInfrastructureMonitorRequest
-	60,  // 181: vrooli.system_monitor.v1.metrics.MetricsService.GetMetricsTimeline:input_type -> vrooli.system_monitor.v1.metrics.GetMetricsTimelineRequest
-	62,  // 182: vrooli.system_monitor.v1.metrics.MetricsService.GetDiskDetail:input_type -> vrooli.system_monitor.v1.metrics.GetDiskDetailRequest
-	48,  // 183: vrooli.system_monitor.v1.metrics.MetricsService.GetCurrentMetrics:output_type -> vrooli.system_monitor.v1.metrics.GetCurrentMetricsResponse
-	50,  // 184: vrooli.system_monitor.v1.metrics.MetricsService.GetDetailedMetrics:output_type -> vrooli.system_monitor.v1.metrics.GetDetailedMetricsResponse
-	52,  // 185: vrooli.system_monitor.v1.metrics.MetricsService.GetNetworkDiagnostic:output_type -> vrooli.system_monitor.v1.metrics.GetNetworkDiagnosticResponse
-	55,  // 186: vrooli.system_monitor.v1.metrics.MetricsService.GetProcessMonitor:output_type -> vrooli.system_monitor.v1.metrics.GetProcessMonitorResponse
-	57,  // 187: vrooli.system_monitor.v1.metrics.MetricsService.GetProcessTimeline:output_type -> vrooli.system_monitor.v1.metrics.GetProcessTimelineResponse
-	59,  // 188: vrooli.system_monitor.v1.metrics.MetricsService.GetInfrastructureMonitor:output_type -> vrooli.system_monitor.v1.metrics.GetInfrastructureMonitorResponse
-	61,  // 189: vrooli.system_monitor.v1.metrics.MetricsService.GetMetricsTimeline:output_type -> vrooli.system_monitor.v1.metrics.GetMetricsTimelineResponse
-	63,  // 190: vrooli.system_monitor.v1.metrics.MetricsService.GetDiskDetail:output_type -> vrooli.system_monitor.v1.metrics.GetDiskDetailResponse
-	183, // [183:191] is the sub-list for method output_type
-	175, // [175:183] is the sub-list for method input_type
-	175, // [175:175] is the sub-list for extension type_name
-	175, // [175:175] is the sub-list for extension extendee
-	0,   // [0:175] is the sub-list for field type_name
+	1,   // 0: vrooli.system_monitor.v1.metrics.DetailedMetrics.cpu_details:type_name -> vrooli.system_monitor.v1.metrics.CPUMetrics
+	2,   // 1: vrooli.system_monitor.v1.metrics.DetailedMetrics.memory_details:type_name -> vrooli.system_monitor.v1.metrics.MemoryMetrics
+	5,   // 2: vrooli.system_monitor.v1.metrics.DetailedMetrics.network_details:type_name -> vrooli.system_monitor.v1.metrics.NetworkMetrics
+	12,  // 3: vrooli.system_monitor.v1.metrics.DetailedMetrics.gpu_details:type_name -> vrooli.system_monitor.v1.metrics.GPUMetrics
+	11,  // 4: vrooli.system_monitor.v1.metrics.DetailedMetrics.system_details:type_name -> vrooli.system_monitor.v1.metrics.SystemHealth
+	63,  // 5: vrooli.system_monitor.v1.metrics.DetailedMetrics.timestamp:type_name -> google.protobuf.Timestamp
+	16,  // 6: vrooli.system_monitor.v1.metrics.CPUMetrics.top_processes:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
+	64,  // 7: vrooli.system_monitor.v1.metrics.CPUMetrics.usage_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 8: vrooli.system_monitor.v1.metrics.CPUMetrics.context_switches_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 9: vrooli.system_monitor.v1.metrics.CPUMetrics.interrupts_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 10: vrooli.system_monitor.v1.metrics.CPUMetrics.load_average_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 11: vrooli.system_monitor.v1.metrics.CPUMetrics.normalized_load_1:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 12: vrooli.system_monitor.v1.metrics.CPUMetrics.normalized_load_5:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 13: vrooli.system_monitor.v1.metrics.CPUMetrics.run_queue_depth:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 14: vrooli.system_monitor.v1.metrics.CPUMetrics.cpu_psi_some_avg10:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 15: vrooli.system_monitor.v1.metrics.CPUMetrics.cpu_psi_full_avg10:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	58,  // 16: vrooli.system_monitor.v1.metrics.CPUMetrics.mode_breakdown:type_name -> vrooli.system_monitor.v1.metrics.CPUMetrics.ModeBreakdownEntry
+	59,  // 17: vrooli.system_monitor.v1.metrics.CPUMetrics.per_core_utilization:type_name -> vrooli.system_monitor.v1.metrics.CPUMetrics.PerCoreUtilizationEntry
+	64,  // 18: vrooli.system_monitor.v1.metrics.CPUMetrics.core_imbalance_index:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 19: vrooli.system_monitor.v1.metrics.CPUMetrics.quota_throttling:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 20: vrooli.system_monitor.v1.metrics.CPUMetrics.frequency_derate_ratio:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 21: vrooli.system_monitor.v1.metrics.CPUMetrics.thermal_throttle_evidence:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 22: vrooli.system_monitor.v1.metrics.CPUMetrics.fork_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 23: vrooli.system_monitor.v1.metrics.CPUMetrics.thermal_trip_point_celsius:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	16,  // 24: vrooli.system_monitor.v1.metrics.CPUMetrics.top_cpu_seconds_processes:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
+	34,  // 25: vrooli.system_monitor.v1.metrics.CPUMetrics.historical_cpu_attribution:type_name -> vrooli.system_monitor.v1.metrics.ProcessTimelineResponse
+	64,  // 26: vrooli.system_monitor.v1.metrics.CPUMetrics.thermal_temperature_celsius:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	16,  // 27: vrooli.system_monitor.v1.metrics.MemoryMetrics.top_processes:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
+	24,  // 28: vrooli.system_monitor.v1.metrics.MemoryMetrics.swap_usage:type_name -> vrooli.system_monitor.v1.metrics.SwapInfo
+	25,  // 29: vrooli.system_monitor.v1.metrics.MemoryMetrics.disk_usage:type_name -> vrooli.system_monitor.v1.metrics.DiskInfo
+	17,  // 30: vrooli.system_monitor.v1.metrics.MemoryMetrics.paging:type_name -> vrooli.system_monitor.v1.metrics.PagingMetrics
+	18,  // 31: vrooli.system_monitor.v1.metrics.MemoryMetrics.fragmentation:type_name -> vrooli.system_monitor.v1.metrics.FragmentationMetrics
+	16,  // 32: vrooli.system_monitor.v1.metrics.MemoryMetrics.top_paging_processes:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
+	3,   // 33: vrooli.system_monitor.v1.metrics.MemoryMetrics.memory_pressure:type_name -> vrooli.system_monitor.v1.metrics.MemoryPressureReading
+	65,  // 34: vrooli.system_monitor.v1.metrics.MemoryMetrics.kernel_memory:type_name -> vrooli.system_monitor.v1.metrics.KernelMemoryMetrics
+	64,  // 35: vrooli.system_monitor.v1.metrics.MemoryMetrics.usage_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	60,  // 36: vrooli.system_monitor.v1.metrics.MemoryPressureReading.signals:type_name -> vrooli.system_monitor.v1.metrics.MemoryPressureReading.SignalsEntry
+	4,   // 37: vrooli.system_monitor.v1.metrics.MemoryPressureReading.contributors:type_name -> vrooli.system_monitor.v1.metrics.MemoryPressureContributor
+	63,  // 38: vrooli.system_monitor.v1.metrics.MemoryPressureReading.observed_at:type_name -> google.protobuf.Timestamp
+	19,  // 39: vrooli.system_monitor.v1.metrics.NetworkMetrics.tcp_states:type_name -> vrooli.system_monitor.v1.metrics.TCPConnectionStates
+	29,  // 40: vrooli.system_monitor.v1.metrics.NetworkMetrics.port_usage:type_name -> vrooli.system_monitor.v1.metrics.PortUsageInfo
+	21,  // 41: vrooli.system_monitor.v1.metrics.NetworkMetrics.network_stats:type_name -> vrooli.system_monitor.v1.metrics.NetworkStatistics
+	64,  // 42: vrooli.system_monitor.v1.metrics.NetworkMetrics.bandwidth_in:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 43: vrooli.system_monitor.v1.metrics.NetworkMetrics.bandwidth_out:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	20,  // 44: vrooli.system_monitor.v1.metrics.NetworkMetrics.connection_pools:type_name -> vrooli.system_monitor.v1.metrics.ConnectionPool
+	64,  // 45: vrooli.system_monitor.v1.metrics.NetworkMetrics.established_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 46: vrooli.system_monitor.v1.metrics.NetworkMetrics.time_wait_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 47: vrooli.system_monitor.v1.metrics.NetworkMetrics.close_wait_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 48: vrooli.system_monitor.v1.metrics.NetworkMetrics.connections_opened_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 49: vrooli.system_monitor.v1.metrics.NetworkMetrics.connections_closed_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	66,  // 50: vrooli.system_monitor.v1.metrics.NetworkMetrics.interfaces:type_name -> vrooli.system_monitor.v1.metrics.NetworkInterface
+	6,   // 51: vrooli.system_monitor.v1.metrics.NetworkMetrics.ownership:type_name -> vrooli.system_monitor.v1.metrics.NetworkOwnership
+	8,   // 52: vrooli.system_monitor.v1.metrics.NetworkMetrics.endpoints:type_name -> vrooli.system_monitor.v1.metrics.NetworkEndpoint
+	9,   // 53: vrooli.system_monitor.v1.metrics.NetworkMetrics.capabilities:type_name -> vrooli.system_monitor.v1.metrics.NetworkCapabilities
+	10,  // 54: vrooli.system_monitor.v1.metrics.NetworkMetrics.verdict:type_name -> vrooli.system_monitor.v1.metrics.NetworkVerdict
+	7,   // 55: vrooli.system_monitor.v1.metrics.NetworkOwnership.owners:type_name -> vrooli.system_monitor.v1.metrics.NetworkOwner
+	64,  // 56: vrooli.system_monitor.v1.metrics.NetworkEndpoint.age_seconds:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 57: vrooli.system_monitor.v1.metrics.NetworkCapabilities.tcp_states:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 58: vrooli.system_monitor.v1.metrics.NetworkCapabilities.interface_counters:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 59: vrooli.system_monitor.v1.metrics.NetworkCapabilities.transport_counters:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 60: vrooli.system_monitor.v1.metrics.NetworkCapabilities.ownership:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 61: vrooli.system_monitor.v1.metrics.NetworkCapabilities.endpoints:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	30,  // 62: vrooli.system_monitor.v1.metrics.SystemHealth.file_descriptors:type_name -> vrooli.system_monitor.v1.metrics.FileDescriptorInfo
+	22,  // 63: vrooli.system_monitor.v1.metrics.SystemHealth.service_dependencies:type_name -> vrooli.system_monitor.v1.metrics.ServiceHealth
+	23,  // 64: vrooli.system_monitor.v1.metrics.SystemHealth.certificates:type_name -> vrooli.system_monitor.v1.metrics.CertificateInfo
+	31,  // 65: vrooli.system_monitor.v1.metrics.SystemHealth.inotify_watchers:type_name -> vrooli.system_monitor.v1.metrics.InotifyWatcherInfo
+	13,  // 66: vrooli.system_monitor.v1.metrics.GPUMetrics.summary:type_name -> vrooli.system_monitor.v1.metrics.GPUSummary
+	14,  // 67: vrooli.system_monitor.v1.metrics.GPUMetrics.devices:type_name -> vrooli.system_monitor.v1.metrics.GPUDeviceMetrics
+	64,  // 68: vrooli.system_monitor.v1.metrics.GPUMetrics.utilization_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 69: vrooli.system_monitor.v1.metrics.GPUMetrics.temperature_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 70: vrooli.system_monitor.v1.metrics.GPUMetrics.memory_used_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 71: vrooli.system_monitor.v1.metrics.GPUMetrics.memory_total_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	15,  // 72: vrooli.system_monitor.v1.metrics.GPUDeviceMetrics.processes:type_name -> vrooli.system_monitor.v1.metrics.GPUProcessInfo
+	64,  // 73: vrooli.system_monitor.v1.metrics.ProcessInfo.cpu_seconds_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 74: vrooli.system_monitor.v1.metrics.PagingMetrics.swap_in_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 75: vrooli.system_monitor.v1.metrics.PagingMetrics.swap_out_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 76: vrooli.system_monitor.v1.metrics.PagingMetrics.swap_traffic_pages_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 77: vrooli.system_monitor.v1.metrics.PagingMetrics.major_faults_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 78: vrooli.system_monitor.v1.metrics.PagingMetrics.page_faults_per_second:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 79: vrooli.system_monitor.v1.metrics.FragmentationMetrics.max_free_order:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 80: vrooli.system_monitor.v1.metrics.FragmentationMetrics.low_order_share:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 81: vrooli.system_monitor.v1.metrics.FragmentationMetrics.compaction_failure_ratio:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	61,  // 82: vrooli.system_monitor.v1.metrics.FragmentationMetrics.compaction_rates:type_name -> vrooli.system_monitor.v1.metrics.FragmentationMetrics.CompactionRatesEntry
+	62,  // 83: vrooli.system_monitor.v1.metrics.FragmentationMetrics.buddyinfo:type_name -> vrooli.system_monitor.v1.metrics.FragmentationMetrics.BuddyinfoEntry
+	63,  // 84: vrooli.system_monitor.v1.metrics.ServiceHealth.last_check:type_name -> google.protobuf.Timestamp
+	64,  // 85: vrooli.system_monitor.v1.metrics.SwapInfo.state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	63,  // 86: vrooli.system_monitor.v1.metrics.DiskInfo.observed_at:type_name -> google.protobuf.Timestamp
+	63,  // 87: vrooli.system_monitor.v1.metrics.DiskPartitionInfo.observed_at:type_name -> google.protobuf.Timestamp
+	26,  // 88: vrooli.system_monitor.v1.metrics.DiskDetailResponse.partitions:type_name -> vrooli.system_monitor.v1.metrics.DiskPartitionInfo
+	27,  // 89: vrooli.system_monitor.v1.metrics.DiskDetailResponse.top_directories:type_name -> vrooli.system_monitor.v1.metrics.DiskUsageEntry
+	27,  // 90: vrooli.system_monitor.v1.metrics.DiskDetailResponse.largest_files:type_name -> vrooli.system_monitor.v1.metrics.DiskUsageEntry
+	63,  // 91: vrooli.system_monitor.v1.metrics.DiskDetailResponse.timestamp:type_name -> google.protobuf.Timestamp
+	63,  // 92: vrooli.system_monitor.v1.metrics.PortUsageInfo.observed_at:type_name -> google.protobuf.Timestamp
+	63,  // 93: vrooli.system_monitor.v1.metrics.FileDescriptorInfo.observed_at:type_name -> google.protobuf.Timestamp
+	63,  // 94: vrooli.system_monitor.v1.metrics.InotifyWatcherInfo.observed_at:type_name -> google.protobuf.Timestamp
+	35,  // 95: vrooli.system_monitor.v1.metrics.ProcessMonitorData.process_health:type_name -> vrooli.system_monitor.v1.metrics.ProcessHealthInfo
+	16,  // 96: vrooli.system_monitor.v1.metrics.ProcessMonitorData.resource_matrix:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
+	63,  // 97: vrooli.system_monitor.v1.metrics.ProcessMonitorData.timestamp:type_name -> google.protobuf.Timestamp
+	63,  // 98: vrooli.system_monitor.v1.metrics.ProcessTimelineEntry.first_seen:type_name -> google.protobuf.Timestamp
+	63,  // 99: vrooli.system_monitor.v1.metrics.ProcessTimelineEntry.last_seen:type_name -> google.protobuf.Timestamp
+	63,  // 100: vrooli.system_monitor.v1.metrics.ProcessTimelineEntry.swap_coverage_start:type_name -> google.protobuf.Timestamp
+	63,  // 101: vrooli.system_monitor.v1.metrics.ProcessTimelineEntry.swap_coverage_end:type_name -> google.protobuf.Timestamp
+	33,  // 102: vrooli.system_monitor.v1.metrics.ProcessTimelineResponse.entries:type_name -> vrooli.system_monitor.v1.metrics.ProcessTimelineEntry
+	63,  // 103: vrooli.system_monitor.v1.metrics.ProcessTimelineResponse.covered_start:type_name -> google.protobuf.Timestamp
+	63,  // 104: vrooli.system_monitor.v1.metrics.ProcessTimelineResponse.covered_end:type_name -> google.protobuf.Timestamp
+	16,  // 105: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.zombie_processes:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
+	16,  // 106: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.high_thread_count:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
+	16,  // 107: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.leak_candidates:type_name -> vrooli.system_monitor.v1.metrics.ProcessInfo
+	64,  // 108: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.zombie_count:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 109: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.leak_candidate_count:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 110: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.total_process_count:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 111: vrooli.system_monitor.v1.metrics.ProcessHealthInfo.high_thread_process_count:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	20,  // 112: vrooli.system_monitor.v1.metrics.InfrastructureMonitorData.database_pools:type_name -> vrooli.system_monitor.v1.metrics.ConnectionPool
+	20,  // 113: vrooli.system_monitor.v1.metrics.InfrastructureMonitorData.http_client_pools:type_name -> vrooli.system_monitor.v1.metrics.ConnectionPool
+	37,  // 114: vrooli.system_monitor.v1.metrics.InfrastructureMonitorData.message_queues:type_name -> vrooli.system_monitor.v1.metrics.MessageQueueInfo
+	40,  // 115: vrooli.system_monitor.v1.metrics.InfrastructureMonitorData.storage_io:type_name -> vrooli.system_monitor.v1.metrics.StorageIOInfo
+	63,  // 116: vrooli.system_monitor.v1.metrics.InfrastructureMonitorData.timestamp:type_name -> google.protobuf.Timestamp
+	38,  // 117: vrooli.system_monitor.v1.metrics.MessageQueueInfo.redis_pubsub:type_name -> vrooli.system_monitor.v1.metrics.RedisPubSubInfo
+	39,  // 118: vrooli.system_monitor.v1.metrics.MessageQueueInfo.background_jobs:type_name -> vrooli.system_monitor.v1.metrics.BackgroundJobsInfo
+	64,  // 119: vrooli.system_monitor.v1.metrics.RedisPubSubInfo.subscribers_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 120: vrooli.system_monitor.v1.metrics.RedisPubSubInfo.channels_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 121: vrooli.system_monitor.v1.metrics.BackgroundJobsInfo.pending_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 122: vrooli.system_monitor.v1.metrics.BackgroundJobsInfo.active_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 123: vrooli.system_monitor.v1.metrics.BackgroundJobsInfo.failed_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 124: vrooli.system_monitor.v1.metrics.StorageIOInfo.read_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 125: vrooli.system_monitor.v1.metrics.StorageIOInfo.write_rate:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 126: vrooli.system_monitor.v1.metrics.StorageIOInfo.disk_queue_depth_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 127: vrooli.system_monitor.v1.metrics.StorageIOInfo.io_wait_state:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	67,  // 128: vrooli.system_monitor.v1.metrics.GetCurrentMetricsResponse.metrics:type_name -> vrooli.system_monitor.v1.metrics.MetricsResponse
+	0,   // 129: vrooli.system_monitor.v1.metrics.GetDetailedMetricsResponse.metrics:type_name -> vrooli.system_monitor.v1.metrics.DetailedMetrics
+	47,  // 130: vrooli.system_monitor.v1.metrics.GetNetworkDiagnosticResponse.snapshot:type_name -> vrooli.system_monitor.v1.metrics.NetworkDiagnosticSnapshot
+	6,   // 131: vrooli.system_monitor.v1.metrics.NetworkDiagnosticSnapshot.ownership:type_name -> vrooli.system_monitor.v1.metrics.NetworkOwnership
+	8,   // 132: vrooli.system_monitor.v1.metrics.NetworkDiagnosticSnapshot.endpoints:type_name -> vrooli.system_monitor.v1.metrics.NetworkEndpoint
+	32,  // 133: vrooli.system_monitor.v1.metrics.GetProcessMonitorResponse.data:type_name -> vrooli.system_monitor.v1.metrics.ProcessMonitorData
+	34,  // 134: vrooli.system_monitor.v1.metrics.GetProcessTimelineResponse.timeline:type_name -> vrooli.system_monitor.v1.metrics.ProcessTimelineResponse
+	36,  // 135: vrooli.system_monitor.v1.metrics.GetInfrastructureMonitorResponse.data:type_name -> vrooli.system_monitor.v1.metrics.InfrastructureMonitorData
+	68,  // 136: vrooli.system_monitor.v1.metrics.GetMetricsTimelineResponse.timeline:type_name -> vrooli.system_monitor.v1.metrics.MetricsTimelineResponse
+	28,  // 137: vrooli.system_monitor.v1.metrics.GetDiskDetailResponse.data:type_name -> vrooli.system_monitor.v1.metrics.DiskDetailResponse
+	64,  // 138: vrooli.system_monitor.v1.metrics.CPUMetrics.ModeBreakdownEntry.value:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 139: vrooli.system_monitor.v1.metrics.CPUMetrics.PerCoreUtilizationEntry.value:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 140: vrooli.system_monitor.v1.metrics.MemoryPressureReading.SignalsEntry.value:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	64,  // 141: vrooli.system_monitor.v1.metrics.FragmentationMetrics.CompactionRatesEntry.value:type_name -> vrooli.system_monitor.v1.metrics.MetricValue
+	41,  // 142: vrooli.system_monitor.v1.metrics.MetricsService.GetCurrentMetrics:input_type -> vrooli.system_monitor.v1.metrics.GetCurrentMetricsRequest
+	43,  // 143: vrooli.system_monitor.v1.metrics.MetricsService.GetDetailedMetrics:input_type -> vrooli.system_monitor.v1.metrics.GetDetailedMetricsRequest
+	45,  // 144: vrooli.system_monitor.v1.metrics.MetricsService.GetNetworkDiagnostic:input_type -> vrooli.system_monitor.v1.metrics.GetNetworkDiagnosticRequest
+	48,  // 145: vrooli.system_monitor.v1.metrics.MetricsService.GetProcessMonitor:input_type -> vrooli.system_monitor.v1.metrics.GetProcessMonitorRequest
+	50,  // 146: vrooli.system_monitor.v1.metrics.MetricsService.GetProcessTimeline:input_type -> vrooli.system_monitor.v1.metrics.GetProcessTimelineRequest
+	52,  // 147: vrooli.system_monitor.v1.metrics.MetricsService.GetInfrastructureMonitor:input_type -> vrooli.system_monitor.v1.metrics.GetInfrastructureMonitorRequest
+	54,  // 148: vrooli.system_monitor.v1.metrics.MetricsService.GetMetricsTimeline:input_type -> vrooli.system_monitor.v1.metrics.GetMetricsTimelineRequest
+	56,  // 149: vrooli.system_monitor.v1.metrics.MetricsService.GetDiskDetail:input_type -> vrooli.system_monitor.v1.metrics.GetDiskDetailRequest
+	42,  // 150: vrooli.system_monitor.v1.metrics.MetricsService.GetCurrentMetrics:output_type -> vrooli.system_monitor.v1.metrics.GetCurrentMetricsResponse
+	44,  // 151: vrooli.system_monitor.v1.metrics.MetricsService.GetDetailedMetrics:output_type -> vrooli.system_monitor.v1.metrics.GetDetailedMetricsResponse
+	46,  // 152: vrooli.system_monitor.v1.metrics.MetricsService.GetNetworkDiagnostic:output_type -> vrooli.system_monitor.v1.metrics.GetNetworkDiagnosticResponse
+	49,  // 153: vrooli.system_monitor.v1.metrics.MetricsService.GetProcessMonitor:output_type -> vrooli.system_monitor.v1.metrics.GetProcessMonitorResponse
+	51,  // 154: vrooli.system_monitor.v1.metrics.MetricsService.GetProcessTimeline:output_type -> vrooli.system_monitor.v1.metrics.GetProcessTimelineResponse
+	53,  // 155: vrooli.system_monitor.v1.metrics.MetricsService.GetInfrastructureMonitor:output_type -> vrooli.system_monitor.v1.metrics.GetInfrastructureMonitorResponse
+	55,  // 156: vrooli.system_monitor.v1.metrics.MetricsService.GetMetricsTimeline:output_type -> vrooli.system_monitor.v1.metrics.GetMetricsTimelineResponse
+	57,  // 157: vrooli.system_monitor.v1.metrics.MetricsService.GetDiskDetail:output_type -> vrooli.system_monitor.v1.metrics.GetDiskDetailResponse
+	150, // [150:158] is the sub-list for method output_type
+	142, // [142:150] is the sub-list for method input_type
+	142, // [142:142] is the sub-list for extension type_name
+	142, // [142:142] is the sub-list for extension extendee
+	0,   // [0:142] is the sub-list for field type_name
 }
 
 func init() { file_system_monitor_v1_metrics_metrics_proto_init() }
@@ -6548,28 +5881,21 @@ func file_system_monitor_v1_metrics_metrics_proto_init() {
 	if File_system_monitor_v1_metrics_metrics_proto != nil {
 		return
 	}
+	file_system_monitor_v1_metrics_metrics_snapshot_proto_init()
 	file_system_monitor_v1_metrics_metrics_proto_msgTypes[0].OneofWrappers = []any{}
-	file_system_monitor_v1_metrics_metrics_proto_msgTypes[1].OneofWrappers = []any{
-		(*MetricValue_Measured)(nil),
-		(*MetricValue_UnsupportedReason)(nil),
-		(*MetricValue_FailedError)(nil),
-		(*MetricValue_StaleReason)(nil),
-		(*MetricValue_NotYetSampledReason)(nil),
-	}
-	file_system_monitor_v1_metrics_metrics_proto_msgTypes[2].OneofWrappers = []any{}
-	file_system_monitor_v1_metrics_metrics_proto_msgTypes[4].OneofWrappers = []any{}
-	file_system_monitor_v1_metrics_metrics_proto_msgTypes[17].OneofWrappers = []any{}
-	file_system_monitor_v1_metrics_metrics_proto_msgTypes[20].OneofWrappers = []any{}
-	file_system_monitor_v1_metrics_metrics_proto_msgTypes[21].OneofWrappers = []any{}
-	file_system_monitor_v1_metrics_metrics_proto_msgTypes[56].OneofWrappers = []any{}
-	file_system_monitor_v1_metrics_metrics_proto_msgTypes[60].OneofWrappers = []any{}
+	file_system_monitor_v1_metrics_metrics_proto_msgTypes[11].OneofWrappers = []any{}
+	file_system_monitor_v1_metrics_metrics_proto_msgTypes[14].OneofWrappers = []any{}
+	file_system_monitor_v1_metrics_metrics_proto_msgTypes[15].OneofWrappers = []any{}
+	file_system_monitor_v1_metrics_metrics_proto_msgTypes[25].OneofWrappers = []any{}
+	file_system_monitor_v1_metrics_metrics_proto_msgTypes[50].OneofWrappers = []any{}
+	file_system_monitor_v1_metrics_metrics_proto_msgTypes[54].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_system_monitor_v1_metrics_metrics_proto_rawDesc), len(file_system_monitor_v1_metrics_metrics_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   69,
+			NumMessages:   63,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -333,6 +333,309 @@ func (StagedMessageScope) EnumDescriptor() ([]byte, []int) {
 	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{5}
 }
 
+type WorktreeSuggestionQueueConflict_Kind int32
+
+const (
+	WorktreeSuggestionQueueConflict_KIND_UNSPECIFIED                  WorktreeSuggestionQueueConflict_Kind = 0
+	WorktreeSuggestionQueueConflict_KIND_QUEUE_SNAPSHOT_CHANGED       WorktreeSuggestionQueueConflict_Kind = 1
+	WorktreeSuggestionQueueConflict_KIND_SUGGESTION_START_IN_PROGRESS WorktreeSuggestionQueueConflict_Kind = 2
+	WorktreeSuggestionQueueConflict_KIND_SAVED_SELECTION_MISMATCH     WorktreeSuggestionQueueConflict_Kind = 3
+)
+
+// Enum value maps for WorktreeSuggestionQueueConflict_Kind.
+var (
+	WorktreeSuggestionQueueConflict_Kind_name = map[int32]string{
+		0: "KIND_UNSPECIFIED",
+		1: "KIND_QUEUE_SNAPSHOT_CHANGED",
+		2: "KIND_SUGGESTION_START_IN_PROGRESS",
+		3: "KIND_SAVED_SELECTION_MISMATCH",
+	}
+	WorktreeSuggestionQueueConflict_Kind_value = map[string]int32{
+		"KIND_UNSPECIFIED":                  0,
+		"KIND_QUEUE_SNAPSHOT_CHANGED":       1,
+		"KIND_SUGGESTION_START_IN_PROGRESS": 2,
+		"KIND_SAVED_SELECTION_MISMATCH":     3,
+	}
+)
+
+func (x WorktreeSuggestionQueueConflict_Kind) Enum() *WorktreeSuggestionQueueConflict_Kind {
+	p := new(WorktreeSuggestionQueueConflict_Kind)
+	*p = x
+	return p
+}
+
+func (x WorktreeSuggestionQueueConflict_Kind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (WorktreeSuggestionQueueConflict_Kind) Descriptor() protoreflect.EnumDescriptor {
+	return file_git_control_tower_v1_advisory_advisory_proto_enumTypes[6].Descriptor()
+}
+
+func (WorktreeSuggestionQueueConflict_Kind) Type() protoreflect.EnumType {
+	return &file_git_control_tower_v1_advisory_advisory_proto_enumTypes[6]
+}
+
+func (x WorktreeSuggestionQueueConflict_Kind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use WorktreeSuggestionQueueConflict_Kind.Descriptor instead.
+func (WorktreeSuggestionQueueConflict_Kind) EnumDescriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{0, 0}
+}
+
+// WorktreeSuggestionQueueConflict identifies retryable queue conflicts without
+// requiring clients to inspect the human-readable Connect error message.
+type WorktreeSuggestionQueueConflict struct {
+	state         protoimpl.MessageState               `protogen:"open.v1"`
+	Kind          WorktreeSuggestionQueueConflict_Kind `protobuf:"varint,1,opt,name=kind,proto3,enum=vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueConflict_Kind" json:"kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorktreeSuggestionQueueConflict) Reset() {
+	*x = WorktreeSuggestionQueueConflict{}
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorktreeSuggestionQueueConflict) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorktreeSuggestionQueueConflict) ProtoMessage() {}
+
+func (x *WorktreeSuggestionQueueConflict) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorktreeSuggestionQueueConflict.ProtoReflect.Descriptor instead.
+func (*WorktreeSuggestionQueueConflict) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *WorktreeSuggestionQueueConflict) GetKind() WorktreeSuggestionQueueConflict_Kind {
+	if x != nil {
+		return x.Kind
+	}
+	return WorktreeSuggestionQueueConflict_KIND_UNSPECIFIED
+}
+
+type GetWorktreeSelectionTimelineRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RepositoryId  string                 `protobuf:"bytes,1,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
+	SelectionId   string                 `protobuf:"bytes,2,opt,name=selection_id,json=selectionId,proto3" json:"selection_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWorktreeSelectionTimelineRequest) Reset() {
+	*x = GetWorktreeSelectionTimelineRequest{}
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWorktreeSelectionTimelineRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWorktreeSelectionTimelineRequest) ProtoMessage() {}
+
+func (x *GetWorktreeSelectionTimelineRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWorktreeSelectionTimelineRequest.ProtoReflect.Descriptor instead.
+func (*GetWorktreeSelectionTimelineRequest) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *GetWorktreeSelectionTimelineRequest) GetRepositoryId() string {
+	if x != nil {
+		return x.RepositoryId
+	}
+	return ""
+}
+
+func (x *GetWorktreeSelectionTimelineRequest) GetSelectionId() string {
+	if x != nil {
+		return x.SelectionId
+	}
+	return ""
+}
+
+// Persisted server receipts for the current captured group and its attached
+// job, including retired groups. Absent fields mean no receipt was recorded.
+type WorktreeSelectionTimeline struct {
+	state                       protoimpl.MessageState `protogen:"open.v1"`
+	SelectionId                 string                 `protobuf:"bytes,1,opt,name=selection_id,json=selectionId,proto3" json:"selection_id,omitempty"`
+	EntryId                     string                 `protobuf:"bytes,2,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
+	QueueAcceptedAt             string                 `protobuf:"bytes,3,opt,name=queue_accepted_at,json=queueAcceptedAt,proto3" json:"queue_accepted_at,omitempty"`
+	FirstStagedAt               *string                `protobuf:"bytes,4,opt,name=first_staged_at,json=firstStagedAt,proto3,oneof" json:"first_staged_at,omitempty"`
+	SuggestionAuthorizedAt      *string                `protobuf:"bytes,5,opt,name=suggestion_authorized_at,json=suggestionAuthorizedAt,proto3,oneof" json:"suggestion_authorized_at,omitempty"`
+	JobId                       *string                `protobuf:"bytes,6,opt,name=job_id,json=jobId,proto3,oneof" json:"job_id,omitempty"`
+	JobCreatedAt                *string                `protobuf:"bytes,7,opt,name=job_created_at,json=jobCreatedAt,proto3,oneof" json:"job_created_at,omitempty"`
+	ProviderStartCallStartedAt  *string                `protobuf:"bytes,8,opt,name=provider_start_call_started_at,json=providerStartCallStartedAt,proto3,oneof" json:"provider_start_call_started_at,omitempty"`
+	ProviderStartCallReturnedAt *string                `protobuf:"bytes,9,opt,name=provider_start_call_returned_at,json=providerStartCallReturnedAt,proto3,oneof" json:"provider_start_call_returned_at,omitempty"`
+	// A receipt about whether execution started. This is not a start timestamp.
+	ExecutionStarted *bool   `protobuf:"varint,10,opt,name=execution_started,json=executionStarted,proto3,oneof" json:"execution_started,omitempty"`
+	JobState         *string `protobuf:"bytes,11,opt,name=job_state,json=jobState,proto3,oneof" json:"job_state,omitempty"`
+	// Latest update to a terminal job. The provider's finish time is separate.
+	TerminalJobUpdatedAt *string `protobuf:"bytes,12,opt,name=terminal_job_updated_at,json=terminalJobUpdatedAt,proto3,oneof" json:"terminal_job_updated_at,omitempty"`
+	// The successful background apply observed for the current capture.
+	StageApplyStartedAt  *string `protobuf:"bytes,13,opt,name=stage_apply_started_at,json=stageApplyStartedAt,proto3,oneof" json:"stage_apply_started_at,omitempty"`
+	StageApplyReturnedAt *string `protobuf:"bytes,14,opt,name=stage_apply_returned_at,json=stageApplyReturnedAt,proto3,oneof" json:"stage_apply_returned_at,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *WorktreeSelectionTimeline) Reset() {
+	*x = WorktreeSelectionTimeline{}
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorktreeSelectionTimeline) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorktreeSelectionTimeline) ProtoMessage() {}
+
+func (x *WorktreeSelectionTimeline) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorktreeSelectionTimeline.ProtoReflect.Descriptor instead.
+func (*WorktreeSelectionTimeline) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *WorktreeSelectionTimeline) GetSelectionId() string {
+	if x != nil {
+		return x.SelectionId
+	}
+	return ""
+}
+
+func (x *WorktreeSelectionTimeline) GetEntryId() string {
+	if x != nil {
+		return x.EntryId
+	}
+	return ""
+}
+
+func (x *WorktreeSelectionTimeline) GetQueueAcceptedAt() string {
+	if x != nil {
+		return x.QueueAcceptedAt
+	}
+	return ""
+}
+
+func (x *WorktreeSelectionTimeline) GetFirstStagedAt() string {
+	if x != nil && x.FirstStagedAt != nil {
+		return *x.FirstStagedAt
+	}
+	return ""
+}
+
+func (x *WorktreeSelectionTimeline) GetSuggestionAuthorizedAt() string {
+	if x != nil && x.SuggestionAuthorizedAt != nil {
+		return *x.SuggestionAuthorizedAt
+	}
+	return ""
+}
+
+func (x *WorktreeSelectionTimeline) GetJobId() string {
+	if x != nil && x.JobId != nil {
+		return *x.JobId
+	}
+	return ""
+}
+
+func (x *WorktreeSelectionTimeline) GetJobCreatedAt() string {
+	if x != nil && x.JobCreatedAt != nil {
+		return *x.JobCreatedAt
+	}
+	return ""
+}
+
+func (x *WorktreeSelectionTimeline) GetProviderStartCallStartedAt() string {
+	if x != nil && x.ProviderStartCallStartedAt != nil {
+		return *x.ProviderStartCallStartedAt
+	}
+	return ""
+}
+
+func (x *WorktreeSelectionTimeline) GetProviderStartCallReturnedAt() string {
+	if x != nil && x.ProviderStartCallReturnedAt != nil {
+		return *x.ProviderStartCallReturnedAt
+	}
+	return ""
+}
+
+func (x *WorktreeSelectionTimeline) GetExecutionStarted() bool {
+	if x != nil && x.ExecutionStarted != nil {
+		return *x.ExecutionStarted
+	}
+	return false
+}
+
+func (x *WorktreeSelectionTimeline) GetJobState() string {
+	if x != nil && x.JobState != nil {
+		return *x.JobState
+	}
+	return ""
+}
+
+func (x *WorktreeSelectionTimeline) GetTerminalJobUpdatedAt() string {
+	if x != nil && x.TerminalJobUpdatedAt != nil {
+		return *x.TerminalJobUpdatedAt
+	}
+	return ""
+}
+
+func (x *WorktreeSelectionTimeline) GetStageApplyStartedAt() string {
+	if x != nil && x.StageApplyStartedAt != nil {
+		return *x.StageApplyStartedAt
+	}
+	return ""
+}
+
+func (x *WorktreeSelectionTimeline) GetStageApplyReturnedAt() string {
+	if x != nil && x.StageApplyReturnedAt != nil {
+		return *x.StageApplyReturnedAt
+	}
+	return ""
+}
+
 type GetStagedMessageMetricsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -341,7 +644,7 @@ type GetStagedMessageMetricsRequest struct {
 
 func (x *GetStagedMessageMetricsRequest) Reset() {
 	*x = GetStagedMessageMetricsRequest{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[0]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -353,7 +656,7 @@ func (x *GetStagedMessageMetricsRequest) String() string {
 func (*GetStagedMessageMetricsRequest) ProtoMessage() {}
 
 func (x *GetStagedMessageMetricsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[0]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -366,32 +669,85 @@ func (x *GetStagedMessageMetricsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStagedMessageMetricsRequest.ProtoReflect.Descriptor instead.
 func (*GetStagedMessageMetricsRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{0}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{3}
 }
 
 type StagedMessageMetrics struct {
-	state                       protoimpl.MessageState `protogen:"open.v1"`
-	ObservedAt                  string                 `protobuf:"bytes,1,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
-	Jobs                        int64                  `protobuf:"varint,2,opt,name=jobs,proto3" json:"jobs,omitempty"`
-	TerminalJobs                int64                  `protobuf:"varint,3,opt,name=terminal_jobs,json=terminalJobs,proto3" json:"terminal_jobs,omitempty"`
-	AwaitingProviderJobs        int64                  `protobuf:"varint,4,opt,name=awaiting_provider_jobs,json=awaitingProviderJobs,proto3" json:"awaiting_provider_jobs,omitempty"`
-	FailedJobs                  int64                  `protobuf:"varint,5,opt,name=failed_jobs,json=failedJobs,proto3" json:"failed_jobs,omitempty"`
-	FailureRate                 *float64               `protobuf:"fixed64,6,opt,name=failure_rate,json=failureRate,proto3,oneof" json:"failure_rate,omitempty"`
-	FailuresByCode              map[string]int64       `protobuf:"bytes,7,rep,name=failures_by_code,json=failuresByCode,proto3" json:"failures_by_code,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
-	TerminalDurationCount       int64                  `protobuf:"varint,8,opt,name=terminal_duration_count,json=terminalDurationCount,proto3" json:"terminal_duration_count,omitempty"`
-	TerminalDurationMillisTotal int64                  `protobuf:"varint,9,opt,name=terminal_duration_millis_total,json=terminalDurationMillisTotal,proto3" json:"terminal_duration_millis_total,omitempty"`
-	ProvenZeroWorkRefusals      int64                  `protobuf:"varint,10,opt,name=proven_zero_work_refusals,json=provenZeroWorkRefusals,proto3" json:"proven_zero_work_refusals,omitempty"`
-	DuplicateRetries            int64                  `protobuf:"varint,11,opt,name=duplicate_retries,json=duplicateRetries,proto3" json:"duplicate_retries,omitempty"`
-	StuckDispatch               int64                  `protobuf:"varint,12,opt,name=stuck_dispatch,json=stuckDispatch,proto3" json:"stuck_dispatch,omitempty"`
-	StuckReconciliation         int64                  `protobuf:"varint,13,opt,name=stuck_reconciliation,json=stuckReconciliation,proto3" json:"stuck_reconciliation,omitempty"`
-	StuckThresholdSeconds       int64                  `protobuf:"varint,14,opt,name=stuck_threshold_seconds,json=stuckThresholdSeconds,proto3" json:"stuck_threshold_seconds,omitempty"`
-	unknownFields               protoimpl.UnknownFields
-	sizeCache                   protoimpl.SizeCache
+	state                           protoimpl.MessageState `protogen:"open.v1"`
+	ObservedAt                      string                 `protobuf:"bytes,1,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	Jobs                            int64                  `protobuf:"varint,2,opt,name=jobs,proto3" json:"jobs,omitempty"`
+	TerminalJobs                    int64                  `protobuf:"varint,3,opt,name=terminal_jobs,json=terminalJobs,proto3" json:"terminal_jobs,omitempty"`
+	AwaitingProviderJobs            int64                  `protobuf:"varint,4,opt,name=awaiting_provider_jobs,json=awaitingProviderJobs,proto3" json:"awaiting_provider_jobs,omitempty"`
+	FailedJobs                      int64                  `protobuf:"varint,5,opt,name=failed_jobs,json=failedJobs,proto3" json:"failed_jobs,omitempty"`
+	FailureRate                     *float64               `protobuf:"fixed64,6,opt,name=failure_rate,json=failureRate,proto3,oneof" json:"failure_rate,omitempty"`
+	FailuresByCode                  map[string]int64       `protobuf:"bytes,7,rep,name=failures_by_code,json=failuresByCode,proto3" json:"failures_by_code,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	TerminalDurationCount           int64                  `protobuf:"varint,8,opt,name=terminal_duration_count,json=terminalDurationCount,proto3" json:"terminal_duration_count,omitempty"`
+	TerminalDurationMillisTotal     int64                  `protobuf:"varint,9,opt,name=terminal_duration_millis_total,json=terminalDurationMillisTotal,proto3" json:"terminal_duration_millis_total,omitempty"`
+	ProvenZeroWorkRefusals          int64                  `protobuf:"varint,10,opt,name=proven_zero_work_refusals,json=provenZeroWorkRefusals,proto3" json:"proven_zero_work_refusals,omitempty"`
+	DuplicateRetries                int64                  `protobuf:"varint,11,opt,name=duplicate_retries,json=duplicateRetries,proto3" json:"duplicate_retries,omitempty"`
+	StuckDispatch                   int64                  `protobuf:"varint,12,opt,name=stuck_dispatch,json=stuckDispatch,proto3" json:"stuck_dispatch,omitempty"`
+	StuckReconciliation             int64                  `protobuf:"varint,13,opt,name=stuck_reconciliation,json=stuckReconciliation,proto3" json:"stuck_reconciliation,omitempty"`
+	StuckThresholdSeconds           int64                  `protobuf:"varint,14,opt,name=stuck_threshold_seconds,json=stuckThresholdSeconds,proto3" json:"stuck_threshold_seconds,omitempty"`
+	ActiveQueueAgeCount             int64                  `protobuf:"varint,15,opt,name=active_queue_age_count,json=activeQueueAgeCount,proto3" json:"active_queue_age_count,omitempty"`
+	ActiveQueueAgeUnknownCount      int64                  `protobuf:"varint,16,opt,name=active_queue_age_unknown_count,json=activeQueueAgeUnknownCount,proto3" json:"active_queue_age_unknown_count,omitempty"`
+	ActiveQueueAgeP50Millis         *int64                 `protobuf:"varint,17,opt,name=active_queue_age_p50_millis,json=activeQueueAgeP50Millis,proto3,oneof" json:"active_queue_age_p50_millis,omitempty"`
+	ActiveQueueAgeP95Millis         *int64                 `protobuf:"varint,18,opt,name=active_queue_age_p95_millis,json=activeQueueAgeP95Millis,proto3,oneof" json:"active_queue_age_p95_millis,omitempty"`
+	ActiveQueueAgeP99Millis         *int64                 `protobuf:"varint,19,opt,name=active_queue_age_p99_millis,json=activeQueueAgeP99Millis,proto3,oneof" json:"active_queue_age_p99_millis,omitempty"`
+	QueueToStageCount               int64                  `protobuf:"varint,20,opt,name=queue_to_stage_count,json=queueToStageCount,proto3" json:"queue_to_stage_count,omitempty"`
+	QueueToStageUnknownCount        int64                  `protobuf:"varint,21,opt,name=queue_to_stage_unknown_count,json=queueToStageUnknownCount,proto3" json:"queue_to_stage_unknown_count,omitempty"`
+	QueueToStageSamplesCapped       bool                   `protobuf:"varint,22,opt,name=queue_to_stage_samples_capped,json=queueToStageSamplesCapped,proto3" json:"queue_to_stage_samples_capped,omitempty"`
+	QueueToStageP50Millis           *int64                 `protobuf:"varint,23,opt,name=queue_to_stage_p50_millis,json=queueToStageP50Millis,proto3,oneof" json:"queue_to_stage_p50_millis,omitempty"`
+	QueueToStageP95Millis           *int64                 `protobuf:"varint,24,opt,name=queue_to_stage_p95_millis,json=queueToStageP95Millis,proto3,oneof" json:"queue_to_stage_p95_millis,omitempty"`
+	QueueToStageP99Millis           *int64                 `protobuf:"varint,25,opt,name=queue_to_stage_p99_millis,json=queueToStageP99Millis,proto3,oneof" json:"queue_to_stage_p99_millis,omitempty"`
+	QueueToAttachedJobCount         int64                  `protobuf:"varint,26,opt,name=queue_to_attached_job_count,json=queueToAttachedJobCount,proto3" json:"queue_to_attached_job_count,omitempty"`
+	QueueToAttachedJobUnknownCount  int64                  `protobuf:"varint,27,opt,name=queue_to_attached_job_unknown_count,json=queueToAttachedJobUnknownCount,proto3" json:"queue_to_attached_job_unknown_count,omitempty"`
+	QueueToAttachedJobSamplesCapped bool                   `protobuf:"varint,28,opt,name=queue_to_attached_job_samples_capped,json=queueToAttachedJobSamplesCapped,proto3" json:"queue_to_attached_job_samples_capped,omitempty"`
+	QueueToAttachedJobP50Millis     *int64                 `protobuf:"varint,29,opt,name=queue_to_attached_job_p50_millis,json=queueToAttachedJobP50Millis,proto3,oneof" json:"queue_to_attached_job_p50_millis,omitempty"`
+	QueueToAttachedJobP95Millis     *int64                 `protobuf:"varint,30,opt,name=queue_to_attached_job_p95_millis,json=queueToAttachedJobP95Millis,proto3,oneof" json:"queue_to_attached_job_p95_millis,omitempty"`
+	QueueToAttachedJobP99Millis     *int64                 `protobuf:"varint,31,opt,name=queue_to_attached_job_p99_millis,json=queueToAttachedJobP99Millis,proto3,oneof" json:"queue_to_attached_job_p99_millis,omitempty"`
+	TerminalDurationSampleCount     int64                  `protobuf:"varint,32,opt,name=terminal_duration_sample_count,json=terminalDurationSampleCount,proto3" json:"terminal_duration_sample_count,omitempty"`
+	TerminalDurationUnknownCount    int64                  `protobuf:"varint,33,opt,name=terminal_duration_unknown_count,json=terminalDurationUnknownCount,proto3" json:"terminal_duration_unknown_count,omitempty"`
+	TerminalDurationSamplesCapped   bool                   `protobuf:"varint,34,opt,name=terminal_duration_samples_capped,json=terminalDurationSamplesCapped,proto3" json:"terminal_duration_samples_capped,omitempty"`
+	TerminalDurationP50Millis       *int64                 `protobuf:"varint,35,opt,name=terminal_duration_p50_millis,json=terminalDurationP50Millis,proto3,oneof" json:"terminal_duration_p50_millis,omitempty"`
+	TerminalDurationP95Millis       *int64                 `protobuf:"varint,36,opt,name=terminal_duration_p95_millis,json=terminalDurationP95Millis,proto3,oneof" json:"terminal_duration_p95_millis,omitempty"`
+	TerminalDurationP99Millis       *int64                 `protobuf:"varint,37,opt,name=terminal_duration_p99_millis,json=terminalDurationP99Millis,proto3,oneof" json:"terminal_duration_p99_millis,omitempty"`
+	// Receipt totals include only rows whose corresponding known flag is true.
+	TokensUsedTotal           int64 `protobuf:"varint,38,opt,name=tokens_used_total,json=tokensUsedTotal,proto3" json:"tokens_used_total,omitempty"`
+	TokenUsageKnownJobs       int64 `protobuf:"varint,39,opt,name=token_usage_known_jobs,json=tokenUsageKnownJobs,proto3" json:"token_usage_known_jobs,omitempty"`
+	TokenUsageUnknownJobs     int64 `protobuf:"varint,40,opt,name=token_usage_unknown_jobs,json=tokenUsageUnknownJobs,proto3" json:"token_usage_unknown_jobs,omitempty"`
+	ChargeMicroUsdTotal       int64 `protobuf:"varint,41,opt,name=charge_micro_usd_total,json=chargeMicroUsdTotal,proto3" json:"charge_micro_usd_total,omitempty"`
+	ChargeKnownJobs           int64 `protobuf:"varint,42,opt,name=charge_known_jobs,json=chargeKnownJobs,proto3" json:"charge_known_jobs,omitempty"`
+	ChargeUnknownJobs         int64 `protobuf:"varint,43,opt,name=charge_unknown_jobs,json=chargeUnknownJobs,proto3" json:"charge_unknown_jobs,omitempty"`
+	ExecutionStartKnownJobs   int64 `protobuf:"varint,44,opt,name=execution_start_known_jobs,json=executionStartKnownJobs,proto3" json:"execution_start_known_jobs,omitempty"`
+	ExecutionStartUnknownJobs int64 `protobuf:"varint,45,opt,name=execution_start_unknown_jobs,json=executionStartUnknownJobs,proto3" json:"execution_start_unknown_jobs,omitempty"`
+	// Jobs whose persisted error code means owner admission/status is unresolved.
+	AmbiguousOutcomeJobs     int64    `protobuf:"varint,46,opt,name=ambiguous_outcome_jobs,json=ambiguousOutcomeJobs,proto3" json:"ambiguous_outcome_jobs,omitempty"`
+	JobsWithDuplicateRetries int64    `protobuf:"varint,47,opt,name=jobs_with_duplicate_retries,json=jobsWithDuplicateRetries,proto3" json:"jobs_with_duplicate_retries,omitempty"`
+	RetryAttempts            int64    `protobuf:"varint,48,opt,name=retry_attempts,json=retryAttempts,proto3" json:"retry_attempts,omitempty"`
+	RetryEligibleJobs        int64    `protobuf:"varint,49,opt,name=retry_eligible_jobs,json=retryEligibleJobs,proto3" json:"retry_eligible_jobs,omitempty"`
+	RetriedEligibleJobs      int64    `protobuf:"varint,50,opt,name=retried_eligible_jobs,json=retriedEligibleJobs,proto3" json:"retried_eligible_jobs,omitempty"`
+	RetryRate                *float64 `protobuf:"fixed64,51,opt,name=retry_rate,json=retryRate,proto3,oneof" json:"retry_rate,omitempty"`
+	RetryLineageKnownJobs    int64    `protobuf:"varint,52,opt,name=retry_lineage_known_jobs,json=retryLineageKnownJobs,proto3" json:"retry_lineage_known_jobs,omitempty"`
+	RetryLineageUnknownJobs  int64    `protobuf:"varint,53,opt,name=retry_lineage_unknown_jobs,json=retryLineageUnknownJobs,proto3" json:"retry_lineage_unknown_jobs,omitempty"`
+	// Explicitly coded ambiguous outcomes / all jobs. Unclassified failures
+	// remain visible in failures_by_code and are not inferred as non-ambiguous.
+	AmbiguousOutcomeRate *float64 `protobuf:"fixed64,54,opt,name=ambiguous_outcome_rate,json=ambiguousOutcomeRate,proto3,oneof" json:"ambiguous_outcome_rate,omitempty"`
+	// Time from GCT's durable provider-start marker until the Agent Manager
+	// Start call returns. This is admission-call latency, not model latency.
+	ProviderStartCallSampleCount   int64  `protobuf:"varint,55,opt,name=provider_start_call_sample_count,json=providerStartCallSampleCount,proto3" json:"provider_start_call_sample_count,omitempty"`
+	ProviderStartCallUnknownCount  int64  `protobuf:"varint,56,opt,name=provider_start_call_unknown_count,json=providerStartCallUnknownCount,proto3" json:"provider_start_call_unknown_count,omitempty"`
+	ProviderStartCallPendingCount  int64  `protobuf:"varint,57,opt,name=provider_start_call_pending_count,json=providerStartCallPendingCount,proto3" json:"provider_start_call_pending_count,omitempty"`
+	ProviderStartCallSamplesCapped bool   `protobuf:"varint,58,opt,name=provider_start_call_samples_capped,json=providerStartCallSamplesCapped,proto3" json:"provider_start_call_samples_capped,omitempty"`
+	ProviderStartCallP50Millis     *int64 `protobuf:"varint,59,opt,name=provider_start_call_p50_millis,json=providerStartCallP50Millis,proto3,oneof" json:"provider_start_call_p50_millis,omitempty"`
+	ProviderStartCallP95Millis     *int64 `protobuf:"varint,60,opt,name=provider_start_call_p95_millis,json=providerStartCallP95Millis,proto3,oneof" json:"provider_start_call_p95_millis,omitempty"`
+	ProviderStartCallP99Millis     *int64 `protobuf:"varint,61,opt,name=provider_start_call_p99_millis,json=providerStartCallP99Millis,proto3,oneof" json:"provider_start_call_p99_millis,omitempty"`
+	unknownFields                  protoimpl.UnknownFields
+	sizeCache                      protoimpl.SizeCache
 }
 
 func (x *StagedMessageMetrics) Reset() {
 	*x = StagedMessageMetrics{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[1]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -403,7 +759,7 @@ func (x *StagedMessageMetrics) String() string {
 func (*StagedMessageMetrics) ProtoMessage() {}
 
 func (x *StagedMessageMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[1]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -416,7 +772,7 @@ func (x *StagedMessageMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StagedMessageMetrics.ProtoReflect.Descriptor instead.
 func (*StagedMessageMetrics) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{1}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *StagedMessageMetrics) GetObservedAt() string {
@@ -517,19 +873,357 @@ func (x *StagedMessageMetrics) GetStuckThresholdSeconds() int64 {
 	return 0
 }
 
+func (x *StagedMessageMetrics) GetActiveQueueAgeCount() int64 {
+	if x != nil {
+		return x.ActiveQueueAgeCount
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetActiveQueueAgeUnknownCount() int64 {
+	if x != nil {
+		return x.ActiveQueueAgeUnknownCount
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetActiveQueueAgeP50Millis() int64 {
+	if x != nil && x.ActiveQueueAgeP50Millis != nil {
+		return *x.ActiveQueueAgeP50Millis
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetActiveQueueAgeP95Millis() int64 {
+	if x != nil && x.ActiveQueueAgeP95Millis != nil {
+		return *x.ActiveQueueAgeP95Millis
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetActiveQueueAgeP99Millis() int64 {
+	if x != nil && x.ActiveQueueAgeP99Millis != nil {
+		return *x.ActiveQueueAgeP99Millis
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetQueueToStageCount() int64 {
+	if x != nil {
+		return x.QueueToStageCount
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetQueueToStageUnknownCount() int64 {
+	if x != nil {
+		return x.QueueToStageUnknownCount
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetQueueToStageSamplesCapped() bool {
+	if x != nil {
+		return x.QueueToStageSamplesCapped
+	}
+	return false
+}
+
+func (x *StagedMessageMetrics) GetQueueToStageP50Millis() int64 {
+	if x != nil && x.QueueToStageP50Millis != nil {
+		return *x.QueueToStageP50Millis
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetQueueToStageP95Millis() int64 {
+	if x != nil && x.QueueToStageP95Millis != nil {
+		return *x.QueueToStageP95Millis
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetQueueToStageP99Millis() int64 {
+	if x != nil && x.QueueToStageP99Millis != nil {
+		return *x.QueueToStageP99Millis
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetQueueToAttachedJobCount() int64 {
+	if x != nil {
+		return x.QueueToAttachedJobCount
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetQueueToAttachedJobUnknownCount() int64 {
+	if x != nil {
+		return x.QueueToAttachedJobUnknownCount
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetQueueToAttachedJobSamplesCapped() bool {
+	if x != nil {
+		return x.QueueToAttachedJobSamplesCapped
+	}
+	return false
+}
+
+func (x *StagedMessageMetrics) GetQueueToAttachedJobP50Millis() int64 {
+	if x != nil && x.QueueToAttachedJobP50Millis != nil {
+		return *x.QueueToAttachedJobP50Millis
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetQueueToAttachedJobP95Millis() int64 {
+	if x != nil && x.QueueToAttachedJobP95Millis != nil {
+		return *x.QueueToAttachedJobP95Millis
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetQueueToAttachedJobP99Millis() int64 {
+	if x != nil && x.QueueToAttachedJobP99Millis != nil {
+		return *x.QueueToAttachedJobP99Millis
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetTerminalDurationSampleCount() int64 {
+	if x != nil {
+		return x.TerminalDurationSampleCount
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetTerminalDurationUnknownCount() int64 {
+	if x != nil {
+		return x.TerminalDurationUnknownCount
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetTerminalDurationSamplesCapped() bool {
+	if x != nil {
+		return x.TerminalDurationSamplesCapped
+	}
+	return false
+}
+
+func (x *StagedMessageMetrics) GetTerminalDurationP50Millis() int64 {
+	if x != nil && x.TerminalDurationP50Millis != nil {
+		return *x.TerminalDurationP50Millis
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetTerminalDurationP95Millis() int64 {
+	if x != nil && x.TerminalDurationP95Millis != nil {
+		return *x.TerminalDurationP95Millis
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetTerminalDurationP99Millis() int64 {
+	if x != nil && x.TerminalDurationP99Millis != nil {
+		return *x.TerminalDurationP99Millis
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetTokensUsedTotal() int64 {
+	if x != nil {
+		return x.TokensUsedTotal
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetTokenUsageKnownJobs() int64 {
+	if x != nil {
+		return x.TokenUsageKnownJobs
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetTokenUsageUnknownJobs() int64 {
+	if x != nil {
+		return x.TokenUsageUnknownJobs
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetChargeMicroUsdTotal() int64 {
+	if x != nil {
+		return x.ChargeMicroUsdTotal
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetChargeKnownJobs() int64 {
+	if x != nil {
+		return x.ChargeKnownJobs
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetChargeUnknownJobs() int64 {
+	if x != nil {
+		return x.ChargeUnknownJobs
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetExecutionStartKnownJobs() int64 {
+	if x != nil {
+		return x.ExecutionStartKnownJobs
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetExecutionStartUnknownJobs() int64 {
+	if x != nil {
+		return x.ExecutionStartUnknownJobs
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetAmbiguousOutcomeJobs() int64 {
+	if x != nil {
+		return x.AmbiguousOutcomeJobs
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetJobsWithDuplicateRetries() int64 {
+	if x != nil {
+		return x.JobsWithDuplicateRetries
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetRetryAttempts() int64 {
+	if x != nil {
+		return x.RetryAttempts
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetRetryEligibleJobs() int64 {
+	if x != nil {
+		return x.RetryEligibleJobs
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetRetriedEligibleJobs() int64 {
+	if x != nil {
+		return x.RetriedEligibleJobs
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetRetryRate() float64 {
+	if x != nil && x.RetryRate != nil {
+		return *x.RetryRate
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetRetryLineageKnownJobs() int64 {
+	if x != nil {
+		return x.RetryLineageKnownJobs
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetRetryLineageUnknownJobs() int64 {
+	if x != nil {
+		return x.RetryLineageUnknownJobs
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetAmbiguousOutcomeRate() float64 {
+	if x != nil && x.AmbiguousOutcomeRate != nil {
+		return *x.AmbiguousOutcomeRate
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetProviderStartCallSampleCount() int64 {
+	if x != nil {
+		return x.ProviderStartCallSampleCount
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetProviderStartCallUnknownCount() int64 {
+	if x != nil {
+		return x.ProviderStartCallUnknownCount
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetProviderStartCallPendingCount() int64 {
+	if x != nil {
+		return x.ProviderStartCallPendingCount
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetProviderStartCallSamplesCapped() bool {
+	if x != nil {
+		return x.ProviderStartCallSamplesCapped
+	}
+	return false
+}
+
+func (x *StagedMessageMetrics) GetProviderStartCallP50Millis() int64 {
+	if x != nil && x.ProviderStartCallP50Millis != nil {
+		return *x.ProviderStartCallP50Millis
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetProviderStartCallP95Millis() int64 {
+	if x != nil && x.ProviderStartCallP95Millis != nil {
+		return *x.ProviderStartCallP95Millis
+	}
+	return 0
+}
+
+func (x *StagedMessageMetrics) GetProviderStartCallP99Millis() int64 {
+	if x != nil && x.ProviderStartCallP99Millis != nil {
+		return *x.ProviderStartCallP99Millis
+	}
+	return 0
+}
+
 type QueueWorktreeSelectionRequest struct {
-	state         protoimpl.MessageState  `protogen:"open.v1"`
-	RepositoryId  string                  `protobuf:"bytes,1,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
-	SelectionId   string                  `protobuf:"bytes,2,opt,name=selection_id,json=selectionId,proto3" json:"selection_id,omitempty"`
-	Source        WorktreeSelectionSource `protobuf:"varint,3,opt,name=source,proto3,enum=vrooli.git_control_tower.v1.advisory.WorktreeSelectionSource" json:"source,omitempty"`
-	Paths         []string                `protobuf:"bytes,4,rep,name=paths,proto3" json:"paths,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state        protoimpl.MessageState  `protogen:"open.v1"`
+	RepositoryId string                  `protobuf:"bytes,1,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
+	SelectionId  string                  `protobuf:"bytes,2,opt,name=selection_id,json=selectionId,proto3" json:"selection_id,omitempty"`
+	Source       WorktreeSelectionSource `protobuf:"varint,3,opt,name=source,proto3,enum=vrooli.git_control_tower.v1.advisory.WorktreeSelectionSource" json:"source,omitempty"`
+	Paths        []string                `protobuf:"bytes,4,rep,name=paths,proto3" json:"paths,omitempty"`
+	// Preserve an already-staged active commit as the queue head, inserting it
+	// before existing work-ahead selections. Only HEAD_TO_INDEX captures may use it.
+	PreserveStagedCommitHead bool `protobuf:"varint,5,opt,name=preserve_staged_commit_head,json=preserveStagedCommitHead,proto3" json:"preserve_staged_commit_head,omitempty"`
+	// An explicit Quick action durably authorizes suggestion work for the
+	// captured immutable selection. Unspecified means Queue only.
+	StartSuggestionMode StagedMessageMode `protobuf:"varint,6,opt,name=start_suggestion_mode,json=startSuggestionMode,proto3,enum=vrooli.git_control_tower.v1.advisory.StagedMessageMode" json:"start_suggestion_mode,omitempty"`
+	// Explicitly authorize background staging of the captured worktree bytes.
+	// Independent of suggestion mode. Requires a verified human operator.
+	AuthorizeBackgroundStage bool `protobuf:"varint,7,opt,name=authorize_background_stage,json=authorizeBackgroundStage,proto3" json:"authorize_background_stage,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *QueueWorktreeSelectionRequest) Reset() {
 	*x = QueueWorktreeSelectionRequest{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[2]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -541,7 +1235,7 @@ func (x *QueueWorktreeSelectionRequest) String() string {
 func (*QueueWorktreeSelectionRequest) ProtoMessage() {}
 
 func (x *QueueWorktreeSelectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[2]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -554,7 +1248,7 @@ func (x *QueueWorktreeSelectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueueWorktreeSelectionRequest.ProtoReflect.Descriptor instead.
 func (*QueueWorktreeSelectionRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{2}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *QueueWorktreeSelectionRequest) GetRepositoryId() string {
@@ -585,6 +1279,27 @@ func (x *QueueWorktreeSelectionRequest) GetPaths() []string {
 	return nil
 }
 
+func (x *QueueWorktreeSelectionRequest) GetPreserveStagedCommitHead() bool {
+	if x != nil {
+		return x.PreserveStagedCommitHead
+	}
+	return false
+}
+
+func (x *QueueWorktreeSelectionRequest) GetStartSuggestionMode() StagedMessageMode {
+	if x != nil {
+		return x.StartSuggestionMode
+	}
+	return StagedMessageMode_STAGED_MESSAGE_MODE_UNSPECIFIED
+}
+
+func (x *QueueWorktreeSelectionRequest) GetAuthorizeBackgroundStage() bool {
+	if x != nil {
+		return x.AuthorizeBackgroundStage
+	}
+	return false
+}
+
 // Add files to the one queued selection that has not started an agent yet.
 // The union is re-captured atomically; existing queued groups are untouched.
 type ExtendQueuedSelectionRequest struct {
@@ -593,13 +1308,16 @@ type ExtendQueuedSelectionRequest struct {
 	SelectionId            string                 `protobuf:"bytes,2,opt,name=selection_id,json=selectionId,proto3" json:"selection_id,omitempty"`
 	ExpectedSnapshotDigest string                 `protobuf:"bytes,3,opt,name=expected_snapshot_digest,json=expectedSnapshotDigest,proto3" json:"expected_snapshot_digest,omitempty"`
 	Paths                  []string               `protobuf:"bytes,4,rep,name=paths,proto3" json:"paths,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// An explicit Quick action also authorizes suggestion work for the updated
+	// immutable selection. Unspecified means extend/Queue only.
+	StartSuggestionMode StagedMessageMode `protobuf:"varint,5,opt,name=start_suggestion_mode,json=startSuggestionMode,proto3,enum=vrooli.git_control_tower.v1.advisory.StagedMessageMode" json:"start_suggestion_mode,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *ExtendQueuedSelectionRequest) Reset() {
 	*x = ExtendQueuedSelectionRequest{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[3]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -611,7 +1329,7 @@ func (x *ExtendQueuedSelectionRequest) String() string {
 func (*ExtendQueuedSelectionRequest) ProtoMessage() {}
 
 func (x *ExtendQueuedSelectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[3]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -624,7 +1342,7 @@ func (x *ExtendQueuedSelectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExtendQueuedSelectionRequest.ProtoReflect.Descriptor instead.
 func (*ExtendQueuedSelectionRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{3}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ExtendQueuedSelectionRequest) GetRepositoryId() string {
@@ -655,6 +1373,13 @@ func (x *ExtendQueuedSelectionRequest) GetPaths() []string {
 	return nil
 }
 
+func (x *ExtendQueuedSelectionRequest) GetStartSuggestionMode() StagedMessageMode {
+	if x != nil {
+		return x.StartSuggestionMode
+	}
+	return StagedMessageMode_STAGED_MESSAGE_MODE_UNSPECIFIED
+}
+
 type FinalizeQueuedSelectionRequest struct {
 	state                  protoimpl.MessageState `protogen:"open.v1"`
 	RepositoryId           string                 `protobuf:"bytes,1,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
@@ -666,7 +1391,7 @@ type FinalizeQueuedSelectionRequest struct {
 
 func (x *FinalizeQueuedSelectionRequest) Reset() {
 	*x = FinalizeQueuedSelectionRequest{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[4]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -678,7 +1403,7 @@ func (x *FinalizeQueuedSelectionRequest) String() string {
 func (*FinalizeQueuedSelectionRequest) ProtoMessage() {}
 
 func (x *FinalizeQueuedSelectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[4]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -691,7 +1416,7 @@ func (x *FinalizeQueuedSelectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinalizeQueuedSelectionRequest.ProtoReflect.Descriptor instead.
 func (*FinalizeQueuedSelectionRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{4}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *FinalizeQueuedSelectionRequest) GetRepositoryId() string {
@@ -729,7 +1454,7 @@ type StartQueuedSelectionRequest struct {
 
 func (x *StartQueuedSelectionRequest) Reset() {
 	*x = StartQueuedSelectionRequest{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[5]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -741,7 +1466,7 @@ func (x *StartQueuedSelectionRequest) String() string {
 func (*StartQueuedSelectionRequest) ProtoMessage() {}
 
 func (x *StartQueuedSelectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[5]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -754,7 +1479,7 @@ func (x *StartQueuedSelectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartQueuedSelectionRequest.ProtoReflect.Descriptor instead.
 func (*StartQueuedSelectionRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{5}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *StartQueuedSelectionRequest) GetRepositoryId() string {
@@ -814,7 +1539,7 @@ type QueuedWorktreeSelection struct {
 
 func (x *QueuedWorktreeSelection) Reset() {
 	*x = QueuedWorktreeSelection{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[6]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -826,7 +1551,7 @@ func (x *QueuedWorktreeSelection) String() string {
 func (*QueuedWorktreeSelection) ProtoMessage() {}
 
 func (x *QueuedWorktreeSelection) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[6]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -839,7 +1564,7 @@ func (x *QueuedWorktreeSelection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueuedWorktreeSelection.ProtoReflect.Descriptor instead.
 func (*QueuedWorktreeSelection) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{6}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *QueuedWorktreeSelection) GetSelectionId() string {
@@ -902,7 +1627,7 @@ type DraftRequest struct {
 
 func (x *DraftRequest) Reset() {
 	*x = DraftRequest{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[7]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -914,7 +1639,7 @@ func (x *DraftRequest) String() string {
 func (*DraftRequest) ProtoMessage() {}
 
 func (x *DraftRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[7]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -927,7 +1652,7 @@ func (x *DraftRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DraftRequest.ProtoReflect.Descriptor instead.
 func (*DraftRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{7}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DraftRequest) GetKind() string {
@@ -967,7 +1692,7 @@ type ChangeSubject struct {
 
 func (x *ChangeSubject) Reset() {
 	*x = ChangeSubject{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[8]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -979,7 +1704,7 @@ func (x *ChangeSubject) String() string {
 func (*ChangeSubject) ProtoMessage() {}
 
 func (x *ChangeSubject) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[8]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -992,7 +1717,7 @@ func (x *ChangeSubject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeSubject.ProtoReflect.Descriptor instead.
 func (*ChangeSubject) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{8}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ChangeSubject) GetRepositoryId() string {
@@ -1063,7 +1788,7 @@ type HostSubject struct {
 
 func (x *HostSubject) Reset() {
 	*x = HostSubject{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[9]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1075,7 +1800,7 @@ func (x *HostSubject) String() string {
 func (*HostSubject) ProtoMessage() {}
 
 func (x *HostSubject) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[9]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1088,7 +1813,7 @@ func (x *HostSubject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HostSubject.ProtoReflect.Descriptor instead.
 func (*HostSubject) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{9}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *HostSubject) GetProvider() string {
@@ -1129,7 +1854,7 @@ type SubjectScope struct {
 
 func (x *SubjectScope) Reset() {
 	*x = SubjectScope{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[10]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1141,7 +1866,7 @@ func (x *SubjectScope) String() string {
 func (*SubjectScope) ProtoMessage() {}
 
 func (x *SubjectScope) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[10]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1154,7 +1879,7 @@ func (x *SubjectScope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubjectScope.ProtoReflect.Descriptor instead.
 func (*SubjectScope) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{10}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SubjectScope) GetPaths() []string {
@@ -1187,7 +1912,7 @@ type EvidenceBundle struct {
 
 func (x *EvidenceBundle) Reset() {
 	*x = EvidenceBundle{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[11]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1199,7 +1924,7 @@ func (x *EvidenceBundle) String() string {
 func (*EvidenceBundle) ProtoMessage() {}
 
 func (x *EvidenceBundle) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[11]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1212,7 +1937,7 @@ func (x *EvidenceBundle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EvidenceBundle.ProtoReflect.Descriptor instead.
 func (*EvidenceBundle) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{11}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *EvidenceBundle) GetOperationId() string {
@@ -1281,7 +2006,7 @@ type Claim struct {
 
 func (x *Claim) Reset() {
 	*x = Claim{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[12]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1293,7 +2018,7 @@ func (x *Claim) String() string {
 func (*Claim) ProtoMessage() {}
 
 func (x *Claim) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[12]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1306,7 +2031,7 @@ func (x *Claim) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Claim.ProtoReflect.Descriptor instead.
 func (*Claim) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{12}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Claim) GetText() string {
@@ -1334,7 +2059,7 @@ type Coverage struct {
 
 func (x *Coverage) Reset() {
 	*x = Coverage{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[13]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1346,7 +2071,7 @@ func (x *Coverage) String() string {
 func (*Coverage) ProtoMessage() {}
 
 func (x *Coverage) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[13]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1359,7 +2084,7 @@ func (x *Coverage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Coverage.ProtoReflect.Descriptor instead.
 func (*Coverage) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{13}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *Coverage) GetIncludedFiles() int32 {
@@ -1393,7 +2118,7 @@ type Omission struct {
 
 func (x *Omission) Reset() {
 	*x = Omission{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[14]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1405,7 +2130,7 @@ func (x *Omission) String() string {
 func (*Omission) ProtoMessage() {}
 
 func (x *Omission) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[14]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1418,7 +2143,7 @@ func (x *Omission) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Omission.ProtoReflect.Descriptor instead.
 func (*Omission) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{14}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *Omission) GetPath() string {
@@ -1446,7 +2171,7 @@ type ValidationRef struct {
 
 func (x *ValidationRef) Reset() {
 	*x = ValidationRef{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[15]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1458,7 +2183,7 @@ func (x *ValidationRef) String() string {
 func (*ValidationRef) ProtoMessage() {}
 
 func (x *ValidationRef) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[15]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1471,7 +2196,7 @@ func (x *ValidationRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidationRef.ProtoReflect.Descriptor instead.
 func (*ValidationRef) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{15}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ValidationRef) GetExecutionId() string {
@@ -1511,7 +2236,7 @@ type DraftResponse struct {
 
 func (x *DraftResponse) Reset() {
 	*x = DraftResponse{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[16]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1523,7 +2248,7 @@ func (x *DraftResponse) String() string {
 func (*DraftResponse) ProtoMessage() {}
 
 func (x *DraftResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[16]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1536,7 +2261,7 @@ func (x *DraftResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DraftResponse.ProtoReflect.Descriptor instead.
 func (*DraftResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{16}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *DraftResponse) GetStatus() string {
@@ -1605,7 +2330,7 @@ type CollectStagedMessageRequest struct {
 
 func (x *CollectStagedMessageRequest) Reset() {
 	*x = CollectStagedMessageRequest{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[17]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1617,7 +2342,7 @@ func (x *CollectStagedMessageRequest) String() string {
 func (*CollectStagedMessageRequest) ProtoMessage() {}
 
 func (x *CollectStagedMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[17]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1630,7 +2355,7 @@ func (x *CollectStagedMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CollectStagedMessageRequest.ProtoReflect.Descriptor instead.
 func (*CollectStagedMessageRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{17}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *CollectStagedMessageRequest) GetRepositoryId() string {
@@ -1660,7 +2385,7 @@ type StartStagedMessageRequest struct {
 
 func (x *StartStagedMessageRequest) Reset() {
 	*x = StartStagedMessageRequest{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[18]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1672,7 +2397,7 @@ func (x *StartStagedMessageRequest) String() string {
 func (*StartStagedMessageRequest) ProtoMessage() {}
 
 func (x *StartStagedMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[18]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1685,7 +2410,7 @@ func (x *StartStagedMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartStagedMessageRequest.ProtoReflect.Descriptor instead.
 func (*StartStagedMessageRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{18}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *StartStagedMessageRequest) GetRepositoryId() string {
@@ -1759,7 +2484,7 @@ type RetryStagedMessageRequest struct {
 
 func (x *RetryStagedMessageRequest) Reset() {
 	*x = RetryStagedMessageRequest{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[19]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1771,7 +2496,7 @@ func (x *RetryStagedMessageRequest) String() string {
 func (*RetryStagedMessageRequest) ProtoMessage() {}
 
 func (x *RetryStagedMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[19]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1784,7 +2509,7 @@ func (x *RetryStagedMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetryStagedMessageRequest.ProtoReflect.Descriptor instead.
 func (*RetryStagedMessageRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{19}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *RetryStagedMessageRequest) GetRepositoryId() string {
@@ -1830,7 +2555,7 @@ type StagedMessageProviderReadinessRequest struct {
 
 func (x *StagedMessageProviderReadinessRequest) Reset() {
 	*x = StagedMessageProviderReadinessRequest{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[20]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1842,7 +2567,7 @@ func (x *StagedMessageProviderReadinessRequest) String() string {
 func (*StagedMessageProviderReadinessRequest) ProtoMessage() {}
 
 func (x *StagedMessageProviderReadinessRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[20]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1855,7 +2580,7 @@ func (x *StagedMessageProviderReadinessRequest) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use StagedMessageProviderReadinessRequest.ProtoReflect.Descriptor instead.
 func (*StagedMessageProviderReadinessRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{20}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{23}
 }
 
 type StagedMessageProviderReadiness struct {
@@ -1871,7 +2596,7 @@ type StagedMessageProviderReadiness struct {
 
 func (x *StagedMessageProviderReadiness) Reset() {
 	*x = StagedMessageProviderReadiness{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[21]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1883,7 +2608,7 @@ func (x *StagedMessageProviderReadiness) String() string {
 func (*StagedMessageProviderReadiness) ProtoMessage() {}
 
 func (x *StagedMessageProviderReadiness) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[21]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1896,7 +2621,7 @@ func (x *StagedMessageProviderReadiness) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StagedMessageProviderReadiness.ProtoReflect.Descriptor instead.
 func (*StagedMessageProviderReadiness) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{21}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *StagedMessageProviderReadiness) GetProvider() string {
@@ -1951,7 +2676,7 @@ type StartWorktreeStagedMessageRequest struct {
 
 func (x *StartWorktreeStagedMessageRequest) Reset() {
 	*x = StartWorktreeStagedMessageRequest{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[22]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1963,7 +2688,7 @@ func (x *StartWorktreeStagedMessageRequest) String() string {
 func (*StartWorktreeStagedMessageRequest) ProtoMessage() {}
 
 func (x *StartWorktreeStagedMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[22]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1976,7 +2701,7 @@ func (x *StartWorktreeStagedMessageRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use StartWorktreeStagedMessageRequest.ProtoReflect.Descriptor instead.
 func (*StartWorktreeStagedMessageRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{22}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *StartWorktreeStagedMessageRequest) GetRepositoryId() string {
@@ -2044,7 +2769,7 @@ type ListWorktreeSuggestionQueueRequest struct {
 
 func (x *ListWorktreeSuggestionQueueRequest) Reset() {
 	*x = ListWorktreeSuggestionQueueRequest{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[23]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2056,7 +2781,7 @@ func (x *ListWorktreeSuggestionQueueRequest) String() string {
 func (*ListWorktreeSuggestionQueueRequest) ProtoMessage() {}
 
 func (x *ListWorktreeSuggestionQueueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[23]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2069,7 +2794,7 @@ func (x *ListWorktreeSuggestionQueueRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use ListWorktreeSuggestionQueueRequest.ProtoReflect.Descriptor instead.
 func (*ListWorktreeSuggestionQueueRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{23}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListWorktreeSuggestionQueueRequest) GetRepositoryId() string {
@@ -2095,14 +2820,20 @@ type WorktreeSuggestionQueueEntry struct {
 	UpdatedAt       string                       `protobuf:"bytes,12,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	SelectionSource WorktreeSelectionSource      `protobuf:"varint,13,opt,name=selection_source,json=selectionSource,proto3,enum=vrooli.git_control_tower.v1.advisory.WorktreeSelectionSource" json:"selection_source,omitempty"`
 	// Present for queue-only captures; immutable bytes and manifest are owned by the queue entry.
-	SelectionId   string `protobuf:"bytes,14,opt,name=selection_id,json=selectionId,proto3" json:"selection_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	SelectionId string `protobuf:"bytes,14,opt,name=selection_id,json=selectionId,proto3" json:"selection_id,omitempty"`
+	// The server owns stage dispatch for this immutable selection.
+	BackgroundStageAuthorized bool `protobuf:"varint,15,opt,name=background_stage_authorized,json=backgroundStageAuthorized,proto3" json:"background_stage_authorized,omitempty"`
+	// Last persisted draft lifecycle state. The expanded review verifies
+	// applicability against the current staged selection before using a draft.
+	SuggestionStatus            string `protobuf:"bytes,16,opt,name=suggestion_status,json=suggestionStatus,proto3" json:"suggestion_status,omitempty"`
+	SuggestionObservedUnixNanos int64  `protobuf:"varint,17,opt,name=suggestion_observed_unix_nanos,json=suggestionObservedUnixNanos,proto3" json:"suggestion_observed_unix_nanos,omitempty"`
+	unknownFields               protoimpl.UnknownFields
+	sizeCache                   protoimpl.SizeCache
 }
 
 func (x *WorktreeSuggestionQueueEntry) Reset() {
 	*x = WorktreeSuggestionQueueEntry{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[24]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2114,7 +2845,7 @@ func (x *WorktreeSuggestionQueueEntry) String() string {
 func (*WorktreeSuggestionQueueEntry) ProtoMessage() {}
 
 func (x *WorktreeSuggestionQueueEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[24]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2127,7 +2858,7 @@ func (x *WorktreeSuggestionQueueEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorktreeSuggestionQueueEntry.ProtoReflect.Descriptor instead.
 func (*WorktreeSuggestionQueueEntry) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{24}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *WorktreeSuggestionQueueEntry) GetId() string {
@@ -2228,18 +2959,42 @@ func (x *WorktreeSuggestionQueueEntry) GetSelectionId() string {
 	return ""
 }
 
+func (x *WorktreeSuggestionQueueEntry) GetBackgroundStageAuthorized() bool {
+	if x != nil {
+		return x.BackgroundStageAuthorized
+	}
+	return false
+}
+
+func (x *WorktreeSuggestionQueueEntry) GetSuggestionStatus() string {
+	if x != nil {
+		return x.SuggestionStatus
+	}
+	return ""
+}
+
+func (x *WorktreeSuggestionQueueEntry) GetSuggestionObservedUnixNanos() int64 {
+	if x != nil {
+		return x.SuggestionObservedUnixNanos
+	}
+	return 0
+}
+
 type WorktreeSuggestionQueue struct {
-	state         protoimpl.MessageState          `protogen:"open.v1"`
-	RepositoryId  string                          `protobuf:"bytes,1,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
-	Revision      uint64                          `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
-	Entries       []*WorktreeSuggestionQueueEntry `protobuf:"bytes,3,rep,name=entries,proto3" json:"entries,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state        protoimpl.MessageState          `protogen:"open.v1"`
+	RepositoryId string                          `protobuf:"bytes,1,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
+	Revision     uint64                          `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	Entries      []*WorktreeSuggestionQueueEntry `protobuf:"bytes,3,rep,name=entries,proto3" json:"entries,omitempty"`
+	// Durable intent to stage the new head after a committed head is retired.
+	// Cleared only after that selection reaches a confirmed terminal stage state.
+	StageDispatchEntryId string `protobuf:"bytes,4,opt,name=stage_dispatch_entry_id,json=stageDispatchEntryId,proto3" json:"stage_dispatch_entry_id,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *WorktreeSuggestionQueue) Reset() {
 	*x = WorktreeSuggestionQueue{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[25]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2251,7 +3006,7 @@ func (x *WorktreeSuggestionQueue) String() string {
 func (*WorktreeSuggestionQueue) ProtoMessage() {}
 
 func (x *WorktreeSuggestionQueue) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[25]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2264,7 +3019,7 @@ func (x *WorktreeSuggestionQueue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorktreeSuggestionQueue.ProtoReflect.Descriptor instead.
 func (*WorktreeSuggestionQueue) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{25}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *WorktreeSuggestionQueue) GetRepositoryId() string {
@@ -2288,6 +3043,13 @@ func (x *WorktreeSuggestionQueue) GetEntries() []*WorktreeSuggestionQueueEntry {
 	return nil
 }
 
+func (x *WorktreeSuggestionQueue) GetStageDispatchEntryId() string {
+	if x != nil {
+		return x.StageDispatchEntryId
+	}
+	return ""
+}
+
 type EnqueueWorktreeSuggestionRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	RepositoryId   string                 `protobuf:"bytes,1,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
@@ -2302,7 +3064,7 @@ type EnqueueWorktreeSuggestionRequest struct {
 
 func (x *EnqueueWorktreeSuggestionRequest) Reset() {
 	*x = EnqueueWorktreeSuggestionRequest{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[26]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2314,7 +3076,7 @@ func (x *EnqueueWorktreeSuggestionRequest) String() string {
 func (*EnqueueWorktreeSuggestionRequest) ProtoMessage() {}
 
 func (x *EnqueueWorktreeSuggestionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[26]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2327,7 +3089,7 @@ func (x *EnqueueWorktreeSuggestionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnqueueWorktreeSuggestionRequest.ProtoReflect.Descriptor instead.
 func (*EnqueueWorktreeSuggestionRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{26}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *EnqueueWorktreeSuggestionRequest) GetRepositoryId() string {
@@ -2391,7 +3153,7 @@ type UpdateWorktreeSuggestionQueueEntryRequest struct {
 
 func (x *UpdateWorktreeSuggestionQueueEntryRequest) Reset() {
 	*x = UpdateWorktreeSuggestionQueueEntryRequest{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[27]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2403,7 +3165,7 @@ func (x *UpdateWorktreeSuggestionQueueEntryRequest) String() string {
 func (*UpdateWorktreeSuggestionQueueEntryRequest) ProtoMessage() {}
 
 func (x *UpdateWorktreeSuggestionQueueEntryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[27]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2416,7 +3178,7 @@ func (x *UpdateWorktreeSuggestionQueueEntryRequest) ProtoReflect() protoreflect.
 
 // Deprecated: Use UpdateWorktreeSuggestionQueueEntryRequest.ProtoReflect.Descriptor instead.
 func (*UpdateWorktreeSuggestionQueueEntryRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{27}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *UpdateWorktreeSuggestionQueueEntryRequest) GetRepositoryId() string {
@@ -2508,7 +3270,7 @@ type RetireWorktreeSuggestionQueueHeadRequest struct {
 
 func (x *RetireWorktreeSuggestionQueueHeadRequest) Reset() {
 	*x = RetireWorktreeSuggestionQueueHeadRequest{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[28]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2520,7 +3282,7 @@ func (x *RetireWorktreeSuggestionQueueHeadRequest) String() string {
 func (*RetireWorktreeSuggestionQueueHeadRequest) ProtoMessage() {}
 
 func (x *RetireWorktreeSuggestionQueueHeadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[28]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2533,7 +3295,7 @@ func (x *RetireWorktreeSuggestionQueueHeadRequest) ProtoReflect() protoreflect.M
 
 // Deprecated: Use RetireWorktreeSuggestionQueueHeadRequest.ProtoReflect.Descriptor instead.
 func (*RetireWorktreeSuggestionQueueHeadRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{28}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *RetireWorktreeSuggestionQueueHeadRequest) GetRepositoryId() string {
@@ -2575,7 +3337,7 @@ type RemoveWorktreeSuggestionQueueEntryRequest struct {
 
 func (x *RemoveWorktreeSuggestionQueueEntryRequest) Reset() {
 	*x = RemoveWorktreeSuggestionQueueEntryRequest{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[29]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2587,7 +3349,7 @@ func (x *RemoveWorktreeSuggestionQueueEntryRequest) String() string {
 func (*RemoveWorktreeSuggestionQueueEntryRequest) ProtoMessage() {}
 
 func (x *RemoveWorktreeSuggestionQueueEntryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[29]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2600,7 +3362,7 @@ func (x *RemoveWorktreeSuggestionQueueEntryRequest) ProtoReflect() protoreflect.
 
 // Deprecated: Use RemoveWorktreeSuggestionQueueEntryRequest.ProtoReflect.Descriptor instead.
 func (*RemoveWorktreeSuggestionQueueEntryRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{29}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *RemoveWorktreeSuggestionQueueEntryRequest) GetRepositoryId() string {
@@ -2634,7 +3396,7 @@ type WorktreeSuggestionQueueMutationResponse struct {
 
 func (x *WorktreeSuggestionQueueMutationResponse) Reset() {
 	*x = WorktreeSuggestionQueueMutationResponse{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[30]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2646,7 +3408,7 @@ func (x *WorktreeSuggestionQueueMutationResponse) String() string {
 func (*WorktreeSuggestionQueueMutationResponse) ProtoMessage() {}
 
 func (x *WorktreeSuggestionQueueMutationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[30]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2659,7 +3421,7 @@ func (x *WorktreeSuggestionQueueMutationResponse) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use WorktreeSuggestionQueueMutationResponse.ProtoReflect.Descriptor instead.
 func (*WorktreeSuggestionQueueMutationResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{30}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *WorktreeSuggestionQueueMutationResponse) GetQueue() *WorktreeSuggestionQueue {
@@ -2688,7 +3450,7 @@ type StagedMessageJobRequest struct {
 
 func (x *StagedMessageJobRequest) Reset() {
 	*x = StagedMessageJobRequest{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[31]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2700,7 +3462,7 @@ func (x *StagedMessageJobRequest) String() string {
 func (*StagedMessageJobRequest) ProtoMessage() {}
 
 func (x *StagedMessageJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[31]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2713,7 +3475,7 @@ func (x *StagedMessageJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StagedMessageJobRequest.ProtoReflect.Descriptor instead.
 func (*StagedMessageJobRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{31}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *StagedMessageJobRequest) GetRepositoryId() string {
@@ -2754,7 +3516,7 @@ type StagedMessageTrailer struct {
 
 func (x *StagedMessageTrailer) Reset() {
 	*x = StagedMessageTrailer{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[32]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2766,7 +3528,7 @@ func (x *StagedMessageTrailer) String() string {
 func (*StagedMessageTrailer) ProtoMessage() {}
 
 func (x *StagedMessageTrailer) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[32]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2779,7 +3541,7 @@ func (x *StagedMessageTrailer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StagedMessageTrailer.ProtoReflect.Descriptor instead.
 func (*StagedMessageTrailer) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{32}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *StagedMessageTrailer) GetKey() string {
@@ -2808,7 +3570,7 @@ type StagedMessageTimingHint struct {
 
 func (x *StagedMessageTimingHint) Reset() {
 	*x = StagedMessageTimingHint{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[33]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2820,7 +3582,7 @@ func (x *StagedMessageTimingHint) String() string {
 func (*StagedMessageTimingHint) ProtoMessage() {}
 
 func (x *StagedMessageTimingHint) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[33]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2833,7 +3595,7 @@ func (x *StagedMessageTimingHint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StagedMessageTimingHint.ProtoReflect.Descriptor instead.
 func (*StagedMessageTimingHint) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{33}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *StagedMessageTimingHint) GetSource() string {
@@ -2884,7 +3646,7 @@ type StagedMessageFile struct {
 
 func (x *StagedMessageFile) Reset() {
 	*x = StagedMessageFile{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[34]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2896,7 +3658,7 @@ func (x *StagedMessageFile) String() string {
 func (*StagedMessageFile) ProtoMessage() {}
 
 func (x *StagedMessageFile) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[34]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2909,7 +3671,7 @@ func (x *StagedMessageFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StagedMessageFile.ProtoReflect.Descriptor instead.
 func (*StagedMessageFile) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{34}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *StagedMessageFile) GetPath() string {
@@ -3009,7 +3771,7 @@ type StagedMessageSnapshot struct {
 
 func (x *StagedMessageSnapshot) Reset() {
 	*x = StagedMessageSnapshot{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[35]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3021,7 +3783,7 @@ func (x *StagedMessageSnapshot) String() string {
 func (*StagedMessageSnapshot) ProtoMessage() {}
 
 func (x *StagedMessageSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[35]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3034,7 +3796,7 @@ func (x *StagedMessageSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StagedMessageSnapshot.ProtoReflect.Descriptor instead.
 func (*StagedMessageSnapshot) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{35}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *StagedMessageSnapshot) GetDigest() string {
@@ -3086,7 +3848,7 @@ type StagedMessageCoverage struct {
 
 func (x *StagedMessageCoverage) Reset() {
 	*x = StagedMessageCoverage{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[36]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3098,7 +3860,7 @@ func (x *StagedMessageCoverage) String() string {
 func (*StagedMessageCoverage) ProtoMessage() {}
 
 func (x *StagedMessageCoverage) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[36]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3111,7 +3873,7 @@ func (x *StagedMessageCoverage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StagedMessageCoverage.ProtoReflect.Descriptor instead.
 func (*StagedMessageCoverage) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{36}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *StagedMessageCoverage) GetCoveredPaths() []string {
@@ -3178,7 +3940,7 @@ type StagedMessageContext struct {
 
 func (x *StagedMessageContext) Reset() {
 	*x = StagedMessageContext{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[37]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3190,7 +3952,7 @@ func (x *StagedMessageContext) String() string {
 func (*StagedMessageContext) ProtoMessage() {}
 
 func (x *StagedMessageContext) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[37]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3203,7 +3965,7 @@ func (x *StagedMessageContext) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StagedMessageContext.ProtoReflect.Descriptor instead.
 func (*StagedMessageContext) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{37}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *StagedMessageContext) GetId() string {
@@ -3322,7 +4084,7 @@ type StagedMessageSuggestion struct {
 
 func (x *StagedMessageSuggestion) Reset() {
 	*x = StagedMessageSuggestion{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[38]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3334,7 +4096,7 @@ func (x *StagedMessageSuggestion) String() string {
 func (*StagedMessageSuggestion) ProtoMessage() {}
 
 func (x *StagedMessageSuggestion) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[38]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3347,7 +4109,7 @@ func (x *StagedMessageSuggestion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StagedMessageSuggestion.ProtoReflect.Descriptor instead.
 func (*StagedMessageSuggestion) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{38}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *StagedMessageSuggestion) GetId() string {
@@ -3433,7 +4195,7 @@ type StagedMessageContinuation struct {
 
 func (x *StagedMessageContinuation) Reset() {
 	*x = StagedMessageContinuation{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[39]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3445,7 +4207,7 @@ func (x *StagedMessageContinuation) String() string {
 func (*StagedMessageContinuation) ProtoMessage() {}
 
 func (x *StagedMessageContinuation) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[39]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3458,7 +4220,7 @@ func (x *StagedMessageContinuation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StagedMessageContinuation.ProtoReflect.Descriptor instead.
 func (*StagedMessageContinuation) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{39}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *StagedMessageContinuation) GetCommit() string {
@@ -3520,7 +4282,7 @@ type StagedMessageCollection struct {
 
 func (x *StagedMessageCollection) Reset() {
 	*x = StagedMessageCollection{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[40]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3532,7 +4294,7 @@ func (x *StagedMessageCollection) String() string {
 func (*StagedMessageCollection) ProtoMessage() {}
 
 func (x *StagedMessageCollection) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[40]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3545,7 +4307,7 @@ func (x *StagedMessageCollection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StagedMessageCollection.ProtoReflect.Descriptor instead.
 func (*StagedMessageCollection) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{40}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *StagedMessageCollection) GetId() string {
@@ -3642,7 +4404,7 @@ type StagedMessageJob struct {
 
 func (x *StagedMessageJob) Reset() {
 	*x = StagedMessageJob{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[41]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3654,7 +4416,7 @@ func (x *StagedMessageJob) String() string {
 func (*StagedMessageJob) ProtoMessage() {}
 
 func (x *StagedMessageJob) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[41]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3667,7 +4429,7 @@ func (x *StagedMessageJob) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StagedMessageJob.ProtoReflect.Descriptor instead.
 func (*StagedMessageJob) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{41}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *StagedMessageJob) GetId() string {
@@ -3877,7 +4639,7 @@ type ReadStagedMessageEvidenceRequest struct {
 
 func (x *ReadStagedMessageEvidenceRequest) Reset() {
 	*x = ReadStagedMessageEvidenceRequest{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[42]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3889,7 +4651,7 @@ func (x *ReadStagedMessageEvidenceRequest) String() string {
 func (*ReadStagedMessageEvidenceRequest) ProtoMessage() {}
 
 func (x *ReadStagedMessageEvidenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[42]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3902,7 +4664,7 @@ func (x *ReadStagedMessageEvidenceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadStagedMessageEvidenceRequest.ProtoReflect.Descriptor instead.
 func (*ReadStagedMessageEvidenceRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{42}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ReadStagedMessageEvidenceRequest) GetRepositoryId() string {
@@ -3975,7 +4737,7 @@ type StagedMessageEvidenceFile struct {
 
 func (x *StagedMessageEvidenceFile) Reset() {
 	*x = StagedMessageEvidenceFile{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[43]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3987,7 +4749,7 @@ func (x *StagedMessageEvidenceFile) String() string {
 func (*StagedMessageEvidenceFile) ProtoMessage() {}
 
 func (x *StagedMessageEvidenceFile) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[43]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4000,7 +4762,7 @@ func (x *StagedMessageEvidenceFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StagedMessageEvidenceFile.ProtoReflect.Descriptor instead.
 func (*StagedMessageEvidenceFile) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{43}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *StagedMessageEvidenceFile) GetFileId() uint32 {
@@ -4104,7 +4866,7 @@ type ReadStagedMessageEvidenceResponse struct {
 
 func (x *ReadStagedMessageEvidenceResponse) Reset() {
 	*x = ReadStagedMessageEvidenceResponse{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[44]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4116,7 +4878,7 @@ func (x *ReadStagedMessageEvidenceResponse) String() string {
 func (*ReadStagedMessageEvidenceResponse) ProtoMessage() {}
 
 func (x *ReadStagedMessageEvidenceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[44]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4129,7 +4891,7 @@ func (x *ReadStagedMessageEvidenceResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ReadStagedMessageEvidenceResponse.ProtoReflect.Descriptor instead.
 func (*ReadStagedMessageEvidenceResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{44}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ReadStagedMessageEvidenceResponse) GetSnapshotDigest() string {
@@ -4184,7 +4946,7 @@ type CheckStagedMessageRequest struct {
 
 func (x *CheckStagedMessageRequest) Reset() {
 	*x = CheckStagedMessageRequest{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[45]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4196,7 +4958,7 @@ func (x *CheckStagedMessageRequest) String() string {
 func (*CheckStagedMessageRequest) ProtoMessage() {}
 
 func (x *CheckStagedMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[45]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4209,7 +4971,7 @@ func (x *CheckStagedMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckStagedMessageRequest.ProtoReflect.Descriptor instead.
 func (*CheckStagedMessageRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{45}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *CheckStagedMessageRequest) GetRepositoryId() string {
@@ -4237,7 +4999,7 @@ type CheckStagedMessageResponse struct {
 
 func (x *CheckStagedMessageResponse) Reset() {
 	*x = CheckStagedMessageResponse{}
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[46]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4249,7 +5011,7 @@ func (x *CheckStagedMessageResponse) String() string {
 func (*CheckStagedMessageResponse) ProtoMessage() {}
 
 func (x *CheckStagedMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[46]
+	mi := &file_git_control_tower_v1_advisory_advisory_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4262,7 +5024,7 @@ func (x *CheckStagedMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckStagedMessageResponse.ProtoReflect.Descriptor instead.
 func (*CheckStagedMessageResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{46}
+	return file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *CheckStagedMessageResponse) GetApplicable() bool {
@@ -4290,8 +5052,47 @@ var File_git_control_tower_v1_advisory_advisory_proto protoreflect.FileDescripto
 
 const file_git_control_tower_v1_advisory_advisory_proto_rawDesc = "" +
 	"\n" +
-	",git-control-tower/v1/advisory/advisory.proto\x12$vrooli.git_control_tower.v1.advisory\" \n" +
-	"\x1eGetStagedMessageMetricsRequest\"\xb4\x06\n" +
+	",git-control-tower/v1/advisory/advisory.proto\x12$vrooli.git_control_tower.v1.advisory\"\x8b\x02\n" +
+	"\x1fWorktreeSuggestionQueueConflict\x12^\n" +
+	"\x04kind\x18\x01 \x01(\x0e2J.vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueConflict.KindR\x04kind\"\x87\x01\n" +
+	"\x04Kind\x12\x14\n" +
+	"\x10KIND_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bKIND_QUEUE_SNAPSHOT_CHANGED\x10\x01\x12%\n" +
+	"!KIND_SUGGESTION_START_IN_PROGRESS\x10\x02\x12!\n" +
+	"\x1dKIND_SAVED_SELECTION_MISMATCH\x10\x03\"m\n" +
+	"#GetWorktreeSelectionTimelineRequest\x12#\n" +
+	"\rrepository_id\x18\x01 \x01(\tR\frepositoryId\x12!\n" +
+	"\fselection_id\x18\x02 \x01(\tR\vselectionId\"\xdf\a\n" +
+	"\x19WorktreeSelectionTimeline\x12!\n" +
+	"\fselection_id\x18\x01 \x01(\tR\vselectionId\x12\x19\n" +
+	"\bentry_id\x18\x02 \x01(\tR\aentryId\x12*\n" +
+	"\x11queue_accepted_at\x18\x03 \x01(\tR\x0fqueueAcceptedAt\x12+\n" +
+	"\x0ffirst_staged_at\x18\x04 \x01(\tH\x00R\rfirstStagedAt\x88\x01\x01\x12=\n" +
+	"\x18suggestion_authorized_at\x18\x05 \x01(\tH\x01R\x16suggestionAuthorizedAt\x88\x01\x01\x12\x1a\n" +
+	"\x06job_id\x18\x06 \x01(\tH\x02R\x05jobId\x88\x01\x01\x12)\n" +
+	"\x0ejob_created_at\x18\a \x01(\tH\x03R\fjobCreatedAt\x88\x01\x01\x12G\n" +
+	"\x1eprovider_start_call_started_at\x18\b \x01(\tH\x04R\x1aproviderStartCallStartedAt\x88\x01\x01\x12I\n" +
+	"\x1fprovider_start_call_returned_at\x18\t \x01(\tH\x05R\x1bproviderStartCallReturnedAt\x88\x01\x01\x120\n" +
+	"\x11execution_started\x18\n" +
+	" \x01(\bH\x06R\x10executionStarted\x88\x01\x01\x12 \n" +
+	"\tjob_state\x18\v \x01(\tH\aR\bjobState\x88\x01\x01\x12:\n" +
+	"\x17terminal_job_updated_at\x18\f \x01(\tH\bR\x14terminalJobUpdatedAt\x88\x01\x01\x128\n" +
+	"\x16stage_apply_started_at\x18\r \x01(\tH\tR\x13stageApplyStartedAt\x88\x01\x01\x12:\n" +
+	"\x17stage_apply_returned_at\x18\x0e \x01(\tH\n" +
+	"R\x14stageApplyReturnedAt\x88\x01\x01B\x12\n" +
+	"\x10_first_staged_atB\x1b\n" +
+	"\x19_suggestion_authorized_atB\t\n" +
+	"\a_job_idB\x11\n" +
+	"\x0f_job_created_atB!\n" +
+	"\x1f_provider_start_call_started_atB\"\n" +
+	" _provider_start_call_returned_atB\x14\n" +
+	"\x12_execution_startedB\f\n" +
+	"\n" +
+	"_job_stateB\x1a\n" +
+	"\x18_terminal_job_updated_atB\x19\n" +
+	"\x17_stage_apply_started_atB\x1a\n" +
+	"\x18_stage_apply_returned_at\" \n" +
+	"\x1eGetStagedMessageMetricsRequest\"\xeb!\n" +
 	"\x14StagedMessageMetrics\x12\x1f\n" +
 	"\vobserved_at\x18\x01 \x01(\tR\n" +
 	"observedAt\x12\x12\n" +
@@ -4309,21 +5110,91 @@ const file_git_control_tower_v1_advisory_advisory_proto_rawDesc = "" +
 	"\x11duplicate_retries\x18\v \x01(\x03R\x10duplicateRetries\x12%\n" +
 	"\x0estuck_dispatch\x18\f \x01(\x03R\rstuckDispatch\x121\n" +
 	"\x14stuck_reconciliation\x18\r \x01(\x03R\x13stuckReconciliation\x126\n" +
-	"\x17stuck_threshold_seconds\x18\x0e \x01(\x03R\x15stuckThresholdSeconds\x1aA\n" +
+	"\x17stuck_threshold_seconds\x18\x0e \x01(\x03R\x15stuckThresholdSeconds\x123\n" +
+	"\x16active_queue_age_count\x18\x0f \x01(\x03R\x13activeQueueAgeCount\x12B\n" +
+	"\x1eactive_queue_age_unknown_count\x18\x10 \x01(\x03R\x1aactiveQueueAgeUnknownCount\x12A\n" +
+	"\x1bactive_queue_age_p50_millis\x18\x11 \x01(\x03H\x01R\x17activeQueueAgeP50Millis\x88\x01\x01\x12A\n" +
+	"\x1bactive_queue_age_p95_millis\x18\x12 \x01(\x03H\x02R\x17activeQueueAgeP95Millis\x88\x01\x01\x12A\n" +
+	"\x1bactive_queue_age_p99_millis\x18\x13 \x01(\x03H\x03R\x17activeQueueAgeP99Millis\x88\x01\x01\x12/\n" +
+	"\x14queue_to_stage_count\x18\x14 \x01(\x03R\x11queueToStageCount\x12>\n" +
+	"\x1cqueue_to_stage_unknown_count\x18\x15 \x01(\x03R\x18queueToStageUnknownCount\x12@\n" +
+	"\x1dqueue_to_stage_samples_capped\x18\x16 \x01(\bR\x19queueToStageSamplesCapped\x12=\n" +
+	"\x19queue_to_stage_p50_millis\x18\x17 \x01(\x03H\x04R\x15queueToStageP50Millis\x88\x01\x01\x12=\n" +
+	"\x19queue_to_stage_p95_millis\x18\x18 \x01(\x03H\x05R\x15queueToStageP95Millis\x88\x01\x01\x12=\n" +
+	"\x19queue_to_stage_p99_millis\x18\x19 \x01(\x03H\x06R\x15queueToStageP99Millis\x88\x01\x01\x12<\n" +
+	"\x1bqueue_to_attached_job_count\x18\x1a \x01(\x03R\x17queueToAttachedJobCount\x12K\n" +
+	"#queue_to_attached_job_unknown_count\x18\x1b \x01(\x03R\x1equeueToAttachedJobUnknownCount\x12M\n" +
+	"$queue_to_attached_job_samples_capped\x18\x1c \x01(\bR\x1fqueueToAttachedJobSamplesCapped\x12J\n" +
+	" queue_to_attached_job_p50_millis\x18\x1d \x01(\x03H\aR\x1bqueueToAttachedJobP50Millis\x88\x01\x01\x12J\n" +
+	" queue_to_attached_job_p95_millis\x18\x1e \x01(\x03H\bR\x1bqueueToAttachedJobP95Millis\x88\x01\x01\x12J\n" +
+	" queue_to_attached_job_p99_millis\x18\x1f \x01(\x03H\tR\x1bqueueToAttachedJobP99Millis\x88\x01\x01\x12C\n" +
+	"\x1eterminal_duration_sample_count\x18  \x01(\x03R\x1bterminalDurationSampleCount\x12E\n" +
+	"\x1fterminal_duration_unknown_count\x18! \x01(\x03R\x1cterminalDurationUnknownCount\x12G\n" +
+	" terminal_duration_samples_capped\x18\" \x01(\bR\x1dterminalDurationSamplesCapped\x12D\n" +
+	"\x1cterminal_duration_p50_millis\x18# \x01(\x03H\n" +
+	"R\x19terminalDurationP50Millis\x88\x01\x01\x12D\n" +
+	"\x1cterminal_duration_p95_millis\x18$ \x01(\x03H\vR\x19terminalDurationP95Millis\x88\x01\x01\x12D\n" +
+	"\x1cterminal_duration_p99_millis\x18% \x01(\x03H\fR\x19terminalDurationP99Millis\x88\x01\x01\x12*\n" +
+	"\x11tokens_used_total\x18& \x01(\x03R\x0ftokensUsedTotal\x123\n" +
+	"\x16token_usage_known_jobs\x18' \x01(\x03R\x13tokenUsageKnownJobs\x127\n" +
+	"\x18token_usage_unknown_jobs\x18( \x01(\x03R\x15tokenUsageUnknownJobs\x123\n" +
+	"\x16charge_micro_usd_total\x18) \x01(\x03R\x13chargeMicroUsdTotal\x12*\n" +
+	"\x11charge_known_jobs\x18* \x01(\x03R\x0fchargeKnownJobs\x12.\n" +
+	"\x13charge_unknown_jobs\x18+ \x01(\x03R\x11chargeUnknownJobs\x12;\n" +
+	"\x1aexecution_start_known_jobs\x18, \x01(\x03R\x17executionStartKnownJobs\x12?\n" +
+	"\x1cexecution_start_unknown_jobs\x18- \x01(\x03R\x19executionStartUnknownJobs\x124\n" +
+	"\x16ambiguous_outcome_jobs\x18. \x01(\x03R\x14ambiguousOutcomeJobs\x12=\n" +
+	"\x1bjobs_with_duplicate_retries\x18/ \x01(\x03R\x18jobsWithDuplicateRetries\x12%\n" +
+	"\x0eretry_attempts\x180 \x01(\x03R\rretryAttempts\x12.\n" +
+	"\x13retry_eligible_jobs\x181 \x01(\x03R\x11retryEligibleJobs\x122\n" +
+	"\x15retried_eligible_jobs\x182 \x01(\x03R\x13retriedEligibleJobs\x12\"\n" +
+	"\n" +
+	"retry_rate\x183 \x01(\x01H\rR\tretryRate\x88\x01\x01\x127\n" +
+	"\x18retry_lineage_known_jobs\x184 \x01(\x03R\x15retryLineageKnownJobs\x12;\n" +
+	"\x1aretry_lineage_unknown_jobs\x185 \x01(\x03R\x17retryLineageUnknownJobs\x129\n" +
+	"\x16ambiguous_outcome_rate\x186 \x01(\x01H\x0eR\x14ambiguousOutcomeRate\x88\x01\x01\x12F\n" +
+	" provider_start_call_sample_count\x187 \x01(\x03R\x1cproviderStartCallSampleCount\x12H\n" +
+	"!provider_start_call_unknown_count\x188 \x01(\x03R\x1dproviderStartCallUnknownCount\x12H\n" +
+	"!provider_start_call_pending_count\x189 \x01(\x03R\x1dproviderStartCallPendingCount\x12J\n" +
+	"\"provider_start_call_samples_capped\x18: \x01(\bR\x1eproviderStartCallSamplesCapped\x12G\n" +
+	"\x1eprovider_start_call_p50_millis\x18; \x01(\x03H\x0fR\x1aproviderStartCallP50Millis\x88\x01\x01\x12G\n" +
+	"\x1eprovider_start_call_p95_millis\x18< \x01(\x03H\x10R\x1aproviderStartCallP95Millis\x88\x01\x01\x12G\n" +
+	"\x1eprovider_start_call_p99_millis\x18= \x01(\x03H\x11R\x1aproviderStartCallP99Millis\x88\x01\x01\x1aA\n" +
 	"\x13FailuresByCodeEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01B\x0f\n" +
-	"\r_failure_rate\"\xd4\x01\n" +
+	"\r_failure_rateB\x1e\n" +
+	"\x1c_active_queue_age_p50_millisB\x1e\n" +
+	"\x1c_active_queue_age_p95_millisB\x1e\n" +
+	"\x1c_active_queue_age_p99_millisB\x1c\n" +
+	"\x1a_queue_to_stage_p50_millisB\x1c\n" +
+	"\x1a_queue_to_stage_p95_millisB\x1c\n" +
+	"\x1a_queue_to_stage_p99_millisB#\n" +
+	"!_queue_to_attached_job_p50_millisB#\n" +
+	"!_queue_to_attached_job_p95_millisB#\n" +
+	"!_queue_to_attached_job_p99_millisB\x1f\n" +
+	"\x1d_terminal_duration_p50_millisB\x1f\n" +
+	"\x1d_terminal_duration_p95_millisB\x1f\n" +
+	"\x1d_terminal_duration_p99_millisB\r\n" +
+	"\v_retry_rateB\x19\n" +
+	"\x17_ambiguous_outcome_rateB!\n" +
+	"\x1f_provider_start_call_p50_millisB!\n" +
+	"\x1f_provider_start_call_p95_millisB!\n" +
+	"\x1f_provider_start_call_p99_millis\"\xbe\x03\n" +
 	"\x1dQueueWorktreeSelectionRequest\x12#\n" +
 	"\rrepository_id\x18\x01 \x01(\tR\frepositoryId\x12!\n" +
 	"\fselection_id\x18\x02 \x01(\tR\vselectionId\x12U\n" +
 	"\x06source\x18\x03 \x01(\x0e2=.vrooli.git_control_tower.v1.advisory.WorktreeSelectionSourceR\x06source\x12\x14\n" +
-	"\x05paths\x18\x04 \x03(\tR\x05paths\"\xb6\x01\n" +
+	"\x05paths\x18\x04 \x03(\tR\x05paths\x12=\n" +
+	"\x1bpreserve_staged_commit_head\x18\x05 \x01(\bR\x18preserveStagedCommitHead\x12k\n" +
+	"\x15start_suggestion_mode\x18\x06 \x01(\x0e27.vrooli.git_control_tower.v1.advisory.StagedMessageModeR\x13startSuggestionMode\x12<\n" +
+	"\x1aauthorize_background_stage\x18\a \x01(\bR\x18authorizeBackgroundStage\"\xa3\x02\n" +
 	"\x1cExtendQueuedSelectionRequest\x12#\n" +
 	"\rrepository_id\x18\x01 \x01(\tR\frepositoryId\x12!\n" +
 	"\fselection_id\x18\x02 \x01(\tR\vselectionId\x128\n" +
 	"\x18expected_snapshot_digest\x18\x03 \x01(\tR\x16expectedSnapshotDigest\x12\x14\n" +
-	"\x05paths\x18\x04 \x03(\tR\x05paths\"\xa2\x01\n" +
+	"\x05paths\x18\x04 \x03(\tR\x05paths\x12k\n" +
+	"\x15start_suggestion_mode\x18\x05 \x01(\x0e27.vrooli.git_control_tower.v1.advisory.StagedMessageModeR\x13startSuggestionMode\"\xa2\x01\n" +
 	"\x1eFinalizeQueuedSelectionRequest\x12#\n" +
 	"\rrepository_id\x18\x01 \x01(\tR\frepositoryId\x12!\n" +
 	"\fselection_id\x18\x02 \x01(\tR\vselectionId\x128\n" +
@@ -4441,7 +5312,7 @@ const file_git_control_tower_v1_advisory_advisory_proto_rawDesc = "" +
 	"\x17expected_queue_revision\x18\a \x01(\x04R\x15expectedQueueRevision\x128\n" +
 	"\x18expected_snapshot_digest\x18\b \x01(\tR\x16expectedSnapshotDigest\"I\n" +
 	"\"ListWorktreeSuggestionQueueRequest\x12#\n" +
-	"\rrepository_id\x18\x01 \x01(\tR\frepositoryId\"\xff\x04\n" +
+	"\rrepository_id\x18\x01 \x01(\tR\frepositoryId\"\xb1\x06\n" +
 	"\x1cWorktreeSuggestionQueueEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12#\n" +
 	"\rrepository_id\x18\x02 \x01(\tR\frepositoryId\x12\x15\n" +
@@ -4460,11 +5331,15 @@ const file_git_control_tower_v1_advisory_advisory_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\f \x01(\tR\tupdatedAt\x12h\n" +
 	"\x10selection_source\x18\r \x01(\x0e2=.vrooli.git_control_tower.v1.advisory.WorktreeSelectionSourceR\x0fselectionSource\x12!\n" +
-	"\fselection_id\x18\x0e \x01(\tR\vselectionId\"\xb8\x01\n" +
+	"\fselection_id\x18\x0e \x01(\tR\vselectionId\x12>\n" +
+	"\x1bbackground_stage_authorized\x18\x0f \x01(\bR\x19backgroundStageAuthorized\x12+\n" +
+	"\x11suggestion_status\x18\x10 \x01(\tR\x10suggestionStatus\x12C\n" +
+	"\x1esuggestion_observed_unix_nanos\x18\x11 \x01(\x03R\x1bsuggestionObservedUnixNanos\"\xef\x01\n" +
 	"\x17WorktreeSuggestionQueue\x12#\n" +
 	"\rrepository_id\x18\x01 \x01(\tR\frepositoryId\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\x04R\brevision\x12\\\n" +
-	"\aentries\x18\x03 \x03(\v2B.vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueEntryR\aentries\"\x8b\x02\n" +
+	"\aentries\x18\x03 \x03(\v2B.vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueEntryR\aentries\x125\n" +
+	"\x17stage_dispatch_entry_id\x18\x04 \x01(\tR\x14stageDispatchEntryId\"\x8b\x02\n" +
 	" EnqueueWorktreeSuggestionRequest\x12#\n" +
 	"\rrepository_id\x18\x01 \x01(\tR\frepositoryId\x12\x15\n" +
 	"\x06job_id\x18\x02 \x01(\tR\x05jobId\x12'\n" +
@@ -4693,7 +5568,7 @@ const file_git_control_tower_v1_advisory_advisory_proto_rawDesc = "" +
 	"\x12StagedMessageScope\x12$\n" +
 	" STAGED_MESSAGE_SCOPE_UNSPECIFIED\x10\x00\x12(\n" +
 	"$STAGED_MESSAGE_SCOPE_WHOLE_SELECTION\x10\x01\x12 \n" +
-	"\x1cSTAGED_MESSAGE_SCOPE_LIMITED\x10\x022\xc6\x1a\n" +
+	"\x1cSTAGED_MESSAGE_SCOPE_LIMITED\x10\x022\xf3\x1b\n" +
 	"\x0fAdvisoryService\x12p\n" +
 	"\x05Draft\x122.vrooli.git_control_tower.v1.advisory.DraftRequest\x1a3.vrooli.git_control_tower.v1.advisory.DraftResponse\x12\x97\x01\n" +
 	"\x12CheckStagedMessage\x12?.vrooli.git_control_tower.v1.advisory.CheckStagedMessageRequest\x1a@.vrooli.git_control_tower.v1.advisory.CheckStagedMessageResponse\x12\x98\x01\n" +
@@ -4710,7 +5585,8 @@ const file_git_control_tower_v1_advisory_advisory_proto_rawDesc = "" +
 	"\x14WaitStagedMessageJob\x12=.vrooli.git_control_tower.v1.advisory.StagedMessageJobRequest\x1a6.vrooli.git_control_tower.v1.advisory.StagedMessageJob\x12\x8f\x01\n" +
 	"\x16CancelStagedMessageJob\x12=.vrooli.git_control_tower.v1.advisory.StagedMessageJobRequest\x1a6.vrooli.git_control_tower.v1.advisory.StagedMessageJob\x12\xac\x01\n" +
 	"\x19ReadStagedMessageEvidence\x12F.vrooli.git_control_tower.v1.advisory.ReadStagedMessageEvidenceRequest\x1aG.vrooli.git_control_tower.v1.advisory.ReadStagedMessageEvidenceResponse\x12\xa6\x01\n" +
-	"\x1bListWorktreeSuggestionQueue\x12H.vrooli.git_control_tower.v1.advisory.ListWorktreeSuggestionQueueRequest\x1a=.vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueue\x12\xa7\x01\n" +
+	"\x1bListWorktreeSuggestionQueue\x12H.vrooli.git_control_tower.v1.advisory.ListWorktreeSuggestionQueueRequest\x1a=.vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueue\x12\xaa\x01\n" +
+	"\x1cGetWorktreeSelectionTimeline\x12I.vrooli.git_control_tower.v1.advisory.GetWorktreeSelectionTimelineRequest\x1a?.vrooli.git_control_tower.v1.advisory.WorktreeSelectionTimeline\x12\xa7\x01\n" +
 	"\x19EnqueueWorktreeSuggestion\x12F.vrooli.git_control_tower.v1.advisory.EnqueueWorktreeSuggestionRequest\x1aB.vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueEntry\x12\xc4\x01\n" +
 	"\"UpdateWorktreeSuggestionQueueEntry\x12O.vrooli.git_control_tower.v1.advisory.UpdateWorktreeSuggestionQueueEntryRequest\x1aM.vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueMutationResponse\x12\xc2\x01\n" +
 	"!RetireWorktreeSuggestionQueueHead\x12N.vrooli.git_control_tower.v1.advisory.RetireWorktreeSuggestionQueueHeadRequest\x1aM.vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueMutationResponse\x12\xc4\x01\n" +
@@ -4729,8 +5605,8 @@ func file_git_control_tower_v1_advisory_advisory_proto_rawDescGZIP() []byte {
 	return file_git_control_tower_v1_advisory_advisory_proto_rawDescData
 }
 
-var file_git_control_tower_v1_advisory_advisory_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_git_control_tower_v1_advisory_advisory_proto_msgTypes = make([]protoimpl.MessageInfo, 49)
+var file_git_control_tower_v1_advisory_advisory_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
+var file_git_control_tower_v1_advisory_advisory_proto_msgTypes = make([]protoimpl.MessageInfo, 52)
 var file_git_control_tower_v1_advisory_advisory_proto_goTypes = []any{
 	(WorktreeSelectionSource)(0),                      // 0: vrooli.git_control_tower.v1.advisory.WorktreeSelectionSource
 	(QueuedWorktreeSelectionState)(0),                 // 1: vrooli.git_control_tower.v1.advisory.QueuedWorktreeSelectionState
@@ -4738,149 +5614,158 @@ var file_git_control_tower_v1_advisory_advisory_proto_goTypes = []any{
 	(WorktreeSuggestionQueueState)(0),                 // 3: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueState
 	(WorktreeSuggestionQueueDisposition)(0),           // 4: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueDisposition
 	(StagedMessageScope)(0),                           // 5: vrooli.git_control_tower.v1.advisory.StagedMessageScope
-	(*GetStagedMessageMetricsRequest)(nil),            // 6: vrooli.git_control_tower.v1.advisory.GetStagedMessageMetricsRequest
-	(*StagedMessageMetrics)(nil),                      // 7: vrooli.git_control_tower.v1.advisory.StagedMessageMetrics
-	(*QueueWorktreeSelectionRequest)(nil),             // 8: vrooli.git_control_tower.v1.advisory.QueueWorktreeSelectionRequest
-	(*ExtendQueuedSelectionRequest)(nil),              // 9: vrooli.git_control_tower.v1.advisory.ExtendQueuedSelectionRequest
-	(*FinalizeQueuedSelectionRequest)(nil),            // 10: vrooli.git_control_tower.v1.advisory.FinalizeQueuedSelectionRequest
-	(*StartQueuedSelectionRequest)(nil),               // 11: vrooli.git_control_tower.v1.advisory.StartQueuedSelectionRequest
-	(*QueuedWorktreeSelection)(nil),                   // 12: vrooli.git_control_tower.v1.advisory.QueuedWorktreeSelection
-	(*DraftRequest)(nil),                              // 13: vrooli.git_control_tower.v1.advisory.DraftRequest
-	(*ChangeSubject)(nil),                             // 14: vrooli.git_control_tower.v1.advisory.ChangeSubject
-	(*HostSubject)(nil),                               // 15: vrooli.git_control_tower.v1.advisory.HostSubject
-	(*SubjectScope)(nil),                              // 16: vrooli.git_control_tower.v1.advisory.SubjectScope
-	(*EvidenceBundle)(nil),                            // 17: vrooli.git_control_tower.v1.advisory.EvidenceBundle
-	(*Claim)(nil),                                     // 18: vrooli.git_control_tower.v1.advisory.Claim
-	(*Coverage)(nil),                                  // 19: vrooli.git_control_tower.v1.advisory.Coverage
-	(*Omission)(nil),                                  // 20: vrooli.git_control_tower.v1.advisory.Omission
-	(*ValidationRef)(nil),                             // 21: vrooli.git_control_tower.v1.advisory.ValidationRef
-	(*DraftResponse)(nil),                             // 22: vrooli.git_control_tower.v1.advisory.DraftResponse
-	(*CollectStagedMessageRequest)(nil),               // 23: vrooli.git_control_tower.v1.advisory.CollectStagedMessageRequest
-	(*StartStagedMessageRequest)(nil),                 // 24: vrooli.git_control_tower.v1.advisory.StartStagedMessageRequest
-	(*RetryStagedMessageRequest)(nil),                 // 25: vrooli.git_control_tower.v1.advisory.RetryStagedMessageRequest
-	(*StagedMessageProviderReadinessRequest)(nil),     // 26: vrooli.git_control_tower.v1.advisory.StagedMessageProviderReadinessRequest
-	(*StagedMessageProviderReadiness)(nil),            // 27: vrooli.git_control_tower.v1.advisory.StagedMessageProviderReadiness
-	(*StartWorktreeStagedMessageRequest)(nil),         // 28: vrooli.git_control_tower.v1.advisory.StartWorktreeStagedMessageRequest
-	(*ListWorktreeSuggestionQueueRequest)(nil),        // 29: vrooli.git_control_tower.v1.advisory.ListWorktreeSuggestionQueueRequest
-	(*WorktreeSuggestionQueueEntry)(nil),              // 30: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueEntry
-	(*WorktreeSuggestionQueue)(nil),                   // 31: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueue
-	(*EnqueueWorktreeSuggestionRequest)(nil),          // 32: vrooli.git_control_tower.v1.advisory.EnqueueWorktreeSuggestionRequest
-	(*UpdateWorktreeSuggestionQueueEntryRequest)(nil), // 33: vrooli.git_control_tower.v1.advisory.UpdateWorktreeSuggestionQueueEntryRequest
-	(*RetireWorktreeSuggestionQueueHeadRequest)(nil),  // 34: vrooli.git_control_tower.v1.advisory.RetireWorktreeSuggestionQueueHeadRequest
-	(*RemoveWorktreeSuggestionQueueEntryRequest)(nil), // 35: vrooli.git_control_tower.v1.advisory.RemoveWorktreeSuggestionQueueEntryRequest
-	(*WorktreeSuggestionQueueMutationResponse)(nil),   // 36: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueMutationResponse
-	(*StagedMessageJobRequest)(nil),                   // 37: vrooli.git_control_tower.v1.advisory.StagedMessageJobRequest
-	(*StagedMessageTrailer)(nil),                      // 38: vrooli.git_control_tower.v1.advisory.StagedMessageTrailer
-	(*StagedMessageTimingHint)(nil),                   // 39: vrooli.git_control_tower.v1.advisory.StagedMessageTimingHint
-	(*StagedMessageFile)(nil),                         // 40: vrooli.git_control_tower.v1.advisory.StagedMessageFile
-	(*StagedMessageSnapshot)(nil),                     // 41: vrooli.git_control_tower.v1.advisory.StagedMessageSnapshot
-	(*StagedMessageCoverage)(nil),                     // 42: vrooli.git_control_tower.v1.advisory.StagedMessageCoverage
-	(*StagedMessageContext)(nil),                      // 43: vrooli.git_control_tower.v1.advisory.StagedMessageContext
-	(*StagedMessageSuggestion)(nil),                   // 44: vrooli.git_control_tower.v1.advisory.StagedMessageSuggestion
-	(*StagedMessageContinuation)(nil),                 // 45: vrooli.git_control_tower.v1.advisory.StagedMessageContinuation
-	(*StagedMessageCollection)(nil),                   // 46: vrooli.git_control_tower.v1.advisory.StagedMessageCollection
-	(*StagedMessageJob)(nil),                          // 47: vrooli.git_control_tower.v1.advisory.StagedMessageJob
-	(*ReadStagedMessageEvidenceRequest)(nil),          // 48: vrooli.git_control_tower.v1.advisory.ReadStagedMessageEvidenceRequest
-	(*StagedMessageEvidenceFile)(nil),                 // 49: vrooli.git_control_tower.v1.advisory.StagedMessageEvidenceFile
-	(*ReadStagedMessageEvidenceResponse)(nil),         // 50: vrooli.git_control_tower.v1.advisory.ReadStagedMessageEvidenceResponse
-	(*CheckStagedMessageRequest)(nil),                 // 51: vrooli.git_control_tower.v1.advisory.CheckStagedMessageRequest
-	(*CheckStagedMessageResponse)(nil),                // 52: vrooli.git_control_tower.v1.advisory.CheckStagedMessageResponse
-	nil,                                               // 53: vrooli.git_control_tower.v1.advisory.StagedMessageMetrics.FailuresByCodeEntry
-	nil,                                               // 54: vrooli.git_control_tower.v1.advisory.EvidenceBundle.VersionsEntry
+	(WorktreeSuggestionQueueConflict_Kind)(0),         // 6: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueConflict.Kind
+	(*WorktreeSuggestionQueueConflict)(nil),           // 7: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueConflict
+	(*GetWorktreeSelectionTimelineRequest)(nil),       // 8: vrooli.git_control_tower.v1.advisory.GetWorktreeSelectionTimelineRequest
+	(*WorktreeSelectionTimeline)(nil),                 // 9: vrooli.git_control_tower.v1.advisory.WorktreeSelectionTimeline
+	(*GetStagedMessageMetricsRequest)(nil),            // 10: vrooli.git_control_tower.v1.advisory.GetStagedMessageMetricsRequest
+	(*StagedMessageMetrics)(nil),                      // 11: vrooli.git_control_tower.v1.advisory.StagedMessageMetrics
+	(*QueueWorktreeSelectionRequest)(nil),             // 12: vrooli.git_control_tower.v1.advisory.QueueWorktreeSelectionRequest
+	(*ExtendQueuedSelectionRequest)(nil),              // 13: vrooli.git_control_tower.v1.advisory.ExtendQueuedSelectionRequest
+	(*FinalizeQueuedSelectionRequest)(nil),            // 14: vrooli.git_control_tower.v1.advisory.FinalizeQueuedSelectionRequest
+	(*StartQueuedSelectionRequest)(nil),               // 15: vrooli.git_control_tower.v1.advisory.StartQueuedSelectionRequest
+	(*QueuedWorktreeSelection)(nil),                   // 16: vrooli.git_control_tower.v1.advisory.QueuedWorktreeSelection
+	(*DraftRequest)(nil),                              // 17: vrooli.git_control_tower.v1.advisory.DraftRequest
+	(*ChangeSubject)(nil),                             // 18: vrooli.git_control_tower.v1.advisory.ChangeSubject
+	(*HostSubject)(nil),                               // 19: vrooli.git_control_tower.v1.advisory.HostSubject
+	(*SubjectScope)(nil),                              // 20: vrooli.git_control_tower.v1.advisory.SubjectScope
+	(*EvidenceBundle)(nil),                            // 21: vrooli.git_control_tower.v1.advisory.EvidenceBundle
+	(*Claim)(nil),                                     // 22: vrooli.git_control_tower.v1.advisory.Claim
+	(*Coverage)(nil),                                  // 23: vrooli.git_control_tower.v1.advisory.Coverage
+	(*Omission)(nil),                                  // 24: vrooli.git_control_tower.v1.advisory.Omission
+	(*ValidationRef)(nil),                             // 25: vrooli.git_control_tower.v1.advisory.ValidationRef
+	(*DraftResponse)(nil),                             // 26: vrooli.git_control_tower.v1.advisory.DraftResponse
+	(*CollectStagedMessageRequest)(nil),               // 27: vrooli.git_control_tower.v1.advisory.CollectStagedMessageRequest
+	(*StartStagedMessageRequest)(nil),                 // 28: vrooli.git_control_tower.v1.advisory.StartStagedMessageRequest
+	(*RetryStagedMessageRequest)(nil),                 // 29: vrooli.git_control_tower.v1.advisory.RetryStagedMessageRequest
+	(*StagedMessageProviderReadinessRequest)(nil),     // 30: vrooli.git_control_tower.v1.advisory.StagedMessageProviderReadinessRequest
+	(*StagedMessageProviderReadiness)(nil),            // 31: vrooli.git_control_tower.v1.advisory.StagedMessageProviderReadiness
+	(*StartWorktreeStagedMessageRequest)(nil),         // 32: vrooli.git_control_tower.v1.advisory.StartWorktreeStagedMessageRequest
+	(*ListWorktreeSuggestionQueueRequest)(nil),        // 33: vrooli.git_control_tower.v1.advisory.ListWorktreeSuggestionQueueRequest
+	(*WorktreeSuggestionQueueEntry)(nil),              // 34: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueEntry
+	(*WorktreeSuggestionQueue)(nil),                   // 35: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueue
+	(*EnqueueWorktreeSuggestionRequest)(nil),          // 36: vrooli.git_control_tower.v1.advisory.EnqueueWorktreeSuggestionRequest
+	(*UpdateWorktreeSuggestionQueueEntryRequest)(nil), // 37: vrooli.git_control_tower.v1.advisory.UpdateWorktreeSuggestionQueueEntryRequest
+	(*RetireWorktreeSuggestionQueueHeadRequest)(nil),  // 38: vrooli.git_control_tower.v1.advisory.RetireWorktreeSuggestionQueueHeadRequest
+	(*RemoveWorktreeSuggestionQueueEntryRequest)(nil), // 39: vrooli.git_control_tower.v1.advisory.RemoveWorktreeSuggestionQueueEntryRequest
+	(*WorktreeSuggestionQueueMutationResponse)(nil),   // 40: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueMutationResponse
+	(*StagedMessageJobRequest)(nil),                   // 41: vrooli.git_control_tower.v1.advisory.StagedMessageJobRequest
+	(*StagedMessageTrailer)(nil),                      // 42: vrooli.git_control_tower.v1.advisory.StagedMessageTrailer
+	(*StagedMessageTimingHint)(nil),                   // 43: vrooli.git_control_tower.v1.advisory.StagedMessageTimingHint
+	(*StagedMessageFile)(nil),                         // 44: vrooli.git_control_tower.v1.advisory.StagedMessageFile
+	(*StagedMessageSnapshot)(nil),                     // 45: vrooli.git_control_tower.v1.advisory.StagedMessageSnapshot
+	(*StagedMessageCoverage)(nil),                     // 46: vrooli.git_control_tower.v1.advisory.StagedMessageCoverage
+	(*StagedMessageContext)(nil),                      // 47: vrooli.git_control_tower.v1.advisory.StagedMessageContext
+	(*StagedMessageSuggestion)(nil),                   // 48: vrooli.git_control_tower.v1.advisory.StagedMessageSuggestion
+	(*StagedMessageContinuation)(nil),                 // 49: vrooli.git_control_tower.v1.advisory.StagedMessageContinuation
+	(*StagedMessageCollection)(nil),                   // 50: vrooli.git_control_tower.v1.advisory.StagedMessageCollection
+	(*StagedMessageJob)(nil),                          // 51: vrooli.git_control_tower.v1.advisory.StagedMessageJob
+	(*ReadStagedMessageEvidenceRequest)(nil),          // 52: vrooli.git_control_tower.v1.advisory.ReadStagedMessageEvidenceRequest
+	(*StagedMessageEvidenceFile)(nil),                 // 53: vrooli.git_control_tower.v1.advisory.StagedMessageEvidenceFile
+	(*ReadStagedMessageEvidenceResponse)(nil),         // 54: vrooli.git_control_tower.v1.advisory.ReadStagedMessageEvidenceResponse
+	(*CheckStagedMessageRequest)(nil),                 // 55: vrooli.git_control_tower.v1.advisory.CheckStagedMessageRequest
+	(*CheckStagedMessageResponse)(nil),                // 56: vrooli.git_control_tower.v1.advisory.CheckStagedMessageResponse
+	nil,                                               // 57: vrooli.git_control_tower.v1.advisory.StagedMessageMetrics.FailuresByCodeEntry
+	nil,                                               // 58: vrooli.git_control_tower.v1.advisory.EvidenceBundle.VersionsEntry
 }
 var file_git_control_tower_v1_advisory_advisory_proto_depIdxs = []int32{
-	53, // 0: vrooli.git_control_tower.v1.advisory.StagedMessageMetrics.failures_by_code:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageMetrics.FailuresByCodeEntry
-	0,  // 1: vrooli.git_control_tower.v1.advisory.QueueWorktreeSelectionRequest.source:type_name -> vrooli.git_control_tower.v1.advisory.WorktreeSelectionSource
-	2,  // 2: vrooli.git_control_tower.v1.advisory.StartQueuedSelectionRequest.mode:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageMode
-	0,  // 3: vrooli.git_control_tower.v1.advisory.QueuedWorktreeSelection.source:type_name -> vrooli.git_control_tower.v1.advisory.WorktreeSelectionSource
-	1,  // 4: vrooli.git_control_tower.v1.advisory.QueuedWorktreeSelection.state:type_name -> vrooli.git_control_tower.v1.advisory.QueuedWorktreeSelectionState
-	14, // 5: vrooli.git_control_tower.v1.advisory.DraftRequest.subject:type_name -> vrooli.git_control_tower.v1.advisory.ChangeSubject
-	17, // 6: vrooli.git_control_tower.v1.advisory.DraftRequest.evidence:type_name -> vrooli.git_control_tower.v1.advisory.EvidenceBundle
-	15, // 7: vrooli.git_control_tower.v1.advisory.ChangeSubject.host:type_name -> vrooli.git_control_tower.v1.advisory.HostSubject
-	16, // 8: vrooli.git_control_tower.v1.advisory.ChangeSubject.scope:type_name -> vrooli.git_control_tower.v1.advisory.SubjectScope
-	18, // 9: vrooli.git_control_tower.v1.advisory.EvidenceBundle.claims:type_name -> vrooli.git_control_tower.v1.advisory.Claim
-	19, // 10: vrooli.git_control_tower.v1.advisory.EvidenceBundle.coverage:type_name -> vrooli.git_control_tower.v1.advisory.Coverage
-	21, // 11: vrooli.git_control_tower.v1.advisory.EvidenceBundle.validation:type_name -> vrooli.git_control_tower.v1.advisory.ValidationRef
-	54, // 12: vrooli.git_control_tower.v1.advisory.EvidenceBundle.versions:type_name -> vrooli.git_control_tower.v1.advisory.EvidenceBundle.VersionsEntry
-	20, // 13: vrooli.git_control_tower.v1.advisory.Coverage.omissions:type_name -> vrooli.git_control_tower.v1.advisory.Omission
-	19, // 14: vrooli.git_control_tower.v1.advisory.DraftResponse.coverage:type_name -> vrooli.git_control_tower.v1.advisory.Coverage
-	2,  // 15: vrooli.git_control_tower.v1.advisory.StartStagedMessageRequest.mode:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageMode
-	2,  // 16: vrooli.git_control_tower.v1.advisory.RetryStagedMessageRequest.mode:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageMode
-	2,  // 17: vrooli.git_control_tower.v1.advisory.StartWorktreeStagedMessageRequest.mode:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageMode
-	2,  // 18: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueEntry.mode:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageMode
-	3,  // 19: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueEntry.state:type_name -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueState
-	0,  // 20: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueEntry.selection_source:type_name -> vrooli.git_control_tower.v1.advisory.WorktreeSelectionSource
-	30, // 21: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueue.entries:type_name -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueEntry
-	2,  // 22: vrooli.git_control_tower.v1.advisory.EnqueueWorktreeSuggestionRequest.mode:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageMode
-	3,  // 23: vrooli.git_control_tower.v1.advisory.UpdateWorktreeSuggestionQueueEntryRequest.state:type_name -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueState
-	2,  // 24: vrooli.git_control_tower.v1.advisory.UpdateWorktreeSuggestionQueueEntryRequest.replacement_mode:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageMode
-	4,  // 25: vrooli.git_control_tower.v1.advisory.RetireWorktreeSuggestionQueueHeadRequest.disposition:type_name -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueDisposition
-	31, // 26: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueMutationResponse.queue:type_name -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueue
-	30, // 27: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueMutationResponse.changed_entry:type_name -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueEntry
-	39, // 28: vrooli.git_control_tower.v1.advisory.StagedMessageFile.timing_hints:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageTimingHint
-	40, // 29: vrooli.git_control_tower.v1.advisory.StagedMessageSnapshot.files:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageFile
-	20, // 30: vrooli.git_control_tower.v1.advisory.StagedMessageCoverage.omissions:type_name -> vrooli.git_control_tower.v1.advisory.Omission
-	38, // 31: vrooli.git_control_tower.v1.advisory.StagedMessageSuggestion.trailers:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageTrailer
-	42, // 32: vrooli.git_control_tower.v1.advisory.StagedMessageSuggestion.coverage:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageCoverage
-	5,  // 33: vrooli.git_control_tower.v1.advisory.StagedMessageSuggestion.message_scope:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageScope
-	38, // 34: vrooli.git_control_tower.v1.advisory.StagedMessageContinuation.trailers:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageTrailer
-	41, // 35: vrooli.git_control_tower.v1.advisory.StagedMessageCollection.snapshot:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageSnapshot
-	44, // 36: vrooli.git_control_tower.v1.advisory.StagedMessageCollection.suggestions:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageSuggestion
-	43, // 37: vrooli.git_control_tower.v1.advisory.StagedMessageCollection.contexts:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageContext
-	20, // 38: vrooli.git_control_tower.v1.advisory.StagedMessageCollection.omissions:type_name -> vrooli.git_control_tower.v1.advisory.Omission
-	45, // 39: vrooli.git_control_tower.v1.advisory.StagedMessageCollection.continuations:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageContinuation
-	44, // 40: vrooli.git_control_tower.v1.advisory.StagedMessageJob.result:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageSuggestion
-	41, // 41: vrooli.git_control_tower.v1.advisory.StagedMessageJob.snapshot:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageSnapshot
-	45, // 42: vrooli.git_control_tower.v1.advisory.StagedMessageJob.continuations:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageContinuation
-	20, // 43: vrooli.git_control_tower.v1.advisory.StagedMessageJob.omissions:type_name -> vrooli.git_control_tower.v1.advisory.Omission
-	49, // 44: vrooli.git_control_tower.v1.advisory.ReadStagedMessageEvidenceResponse.files:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageEvidenceFile
-	13, // 45: vrooli.git_control_tower.v1.advisory.AdvisoryService.Draft:input_type -> vrooli.git_control_tower.v1.advisory.DraftRequest
-	51, // 46: vrooli.git_control_tower.v1.advisory.AdvisoryService.CheckStagedMessage:input_type -> vrooli.git_control_tower.v1.advisory.CheckStagedMessageRequest
-	23, // 47: vrooli.git_control_tower.v1.advisory.AdvisoryService.CollectStagedMessage:input_type -> vrooli.git_control_tower.v1.advisory.CollectStagedMessageRequest
-	24, // 48: vrooli.git_control_tower.v1.advisory.AdvisoryService.StartStagedMessage:input_type -> vrooli.git_control_tower.v1.advisory.StartStagedMessageRequest
-	25, // 49: vrooli.git_control_tower.v1.advisory.AdvisoryService.RetryStagedMessage:input_type -> vrooli.git_control_tower.v1.advisory.RetryStagedMessageRequest
-	26, // 50: vrooli.git_control_tower.v1.advisory.AdvisoryService.GetStagedMessageProviderReadiness:input_type -> vrooli.git_control_tower.v1.advisory.StagedMessageProviderReadinessRequest
-	28, // 51: vrooli.git_control_tower.v1.advisory.AdvisoryService.StartWorktreeStagedMessage:input_type -> vrooli.git_control_tower.v1.advisory.StartWorktreeStagedMessageRequest
-	8,  // 52: vrooli.git_control_tower.v1.advisory.AdvisoryService.QueueWorktreeSelection:input_type -> vrooli.git_control_tower.v1.advisory.QueueWorktreeSelectionRequest
-	9,  // 53: vrooli.git_control_tower.v1.advisory.AdvisoryService.ExtendQueuedSelection:input_type -> vrooli.git_control_tower.v1.advisory.ExtendQueuedSelectionRequest
-	10, // 54: vrooli.git_control_tower.v1.advisory.AdvisoryService.FinalizeQueuedSelection:input_type -> vrooli.git_control_tower.v1.advisory.FinalizeQueuedSelectionRequest
-	11, // 55: vrooli.git_control_tower.v1.advisory.AdvisoryService.StartQueuedSelection:input_type -> vrooli.git_control_tower.v1.advisory.StartQueuedSelectionRequest
-	37, // 56: vrooli.git_control_tower.v1.advisory.AdvisoryService.GetStagedMessageJob:input_type -> vrooli.git_control_tower.v1.advisory.StagedMessageJobRequest
-	37, // 57: vrooli.git_control_tower.v1.advisory.AdvisoryService.WaitStagedMessageJob:input_type -> vrooli.git_control_tower.v1.advisory.StagedMessageJobRequest
-	37, // 58: vrooli.git_control_tower.v1.advisory.AdvisoryService.CancelStagedMessageJob:input_type -> vrooli.git_control_tower.v1.advisory.StagedMessageJobRequest
-	48, // 59: vrooli.git_control_tower.v1.advisory.AdvisoryService.ReadStagedMessageEvidence:input_type -> vrooli.git_control_tower.v1.advisory.ReadStagedMessageEvidenceRequest
-	29, // 60: vrooli.git_control_tower.v1.advisory.AdvisoryService.ListWorktreeSuggestionQueue:input_type -> vrooli.git_control_tower.v1.advisory.ListWorktreeSuggestionQueueRequest
-	32, // 61: vrooli.git_control_tower.v1.advisory.AdvisoryService.EnqueueWorktreeSuggestion:input_type -> vrooli.git_control_tower.v1.advisory.EnqueueWorktreeSuggestionRequest
-	33, // 62: vrooli.git_control_tower.v1.advisory.AdvisoryService.UpdateWorktreeSuggestionQueueEntry:input_type -> vrooli.git_control_tower.v1.advisory.UpdateWorktreeSuggestionQueueEntryRequest
-	34, // 63: vrooli.git_control_tower.v1.advisory.AdvisoryService.RetireWorktreeSuggestionQueueHead:input_type -> vrooli.git_control_tower.v1.advisory.RetireWorktreeSuggestionQueueHeadRequest
-	35, // 64: vrooli.git_control_tower.v1.advisory.AdvisoryService.RemoveWorktreeSuggestionQueueEntry:input_type -> vrooli.git_control_tower.v1.advisory.RemoveWorktreeSuggestionQueueEntryRequest
-	6,  // 65: vrooli.git_control_tower.v1.advisory.AdvisoryService.GetStagedMessageMetrics:input_type -> vrooli.git_control_tower.v1.advisory.GetStagedMessageMetricsRequest
-	22, // 66: vrooli.git_control_tower.v1.advisory.AdvisoryService.Draft:output_type -> vrooli.git_control_tower.v1.advisory.DraftResponse
-	52, // 67: vrooli.git_control_tower.v1.advisory.AdvisoryService.CheckStagedMessage:output_type -> vrooli.git_control_tower.v1.advisory.CheckStagedMessageResponse
-	46, // 68: vrooli.git_control_tower.v1.advisory.AdvisoryService.CollectStagedMessage:output_type -> vrooli.git_control_tower.v1.advisory.StagedMessageCollection
-	47, // 69: vrooli.git_control_tower.v1.advisory.AdvisoryService.StartStagedMessage:output_type -> vrooli.git_control_tower.v1.advisory.StagedMessageJob
-	47, // 70: vrooli.git_control_tower.v1.advisory.AdvisoryService.RetryStagedMessage:output_type -> vrooli.git_control_tower.v1.advisory.StagedMessageJob
-	27, // 71: vrooli.git_control_tower.v1.advisory.AdvisoryService.GetStagedMessageProviderReadiness:output_type -> vrooli.git_control_tower.v1.advisory.StagedMessageProviderReadiness
-	47, // 72: vrooli.git_control_tower.v1.advisory.AdvisoryService.StartWorktreeStagedMessage:output_type -> vrooli.git_control_tower.v1.advisory.StagedMessageJob
-	12, // 73: vrooli.git_control_tower.v1.advisory.AdvisoryService.QueueWorktreeSelection:output_type -> vrooli.git_control_tower.v1.advisory.QueuedWorktreeSelection
-	12, // 74: vrooli.git_control_tower.v1.advisory.AdvisoryService.ExtendQueuedSelection:output_type -> vrooli.git_control_tower.v1.advisory.QueuedWorktreeSelection
-	12, // 75: vrooli.git_control_tower.v1.advisory.AdvisoryService.FinalizeQueuedSelection:output_type -> vrooli.git_control_tower.v1.advisory.QueuedWorktreeSelection
-	47, // 76: vrooli.git_control_tower.v1.advisory.AdvisoryService.StartQueuedSelection:output_type -> vrooli.git_control_tower.v1.advisory.StagedMessageJob
-	47, // 77: vrooli.git_control_tower.v1.advisory.AdvisoryService.GetStagedMessageJob:output_type -> vrooli.git_control_tower.v1.advisory.StagedMessageJob
-	47, // 78: vrooli.git_control_tower.v1.advisory.AdvisoryService.WaitStagedMessageJob:output_type -> vrooli.git_control_tower.v1.advisory.StagedMessageJob
-	47, // 79: vrooli.git_control_tower.v1.advisory.AdvisoryService.CancelStagedMessageJob:output_type -> vrooli.git_control_tower.v1.advisory.StagedMessageJob
-	50, // 80: vrooli.git_control_tower.v1.advisory.AdvisoryService.ReadStagedMessageEvidence:output_type -> vrooli.git_control_tower.v1.advisory.ReadStagedMessageEvidenceResponse
-	31, // 81: vrooli.git_control_tower.v1.advisory.AdvisoryService.ListWorktreeSuggestionQueue:output_type -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueue
-	30, // 82: vrooli.git_control_tower.v1.advisory.AdvisoryService.EnqueueWorktreeSuggestion:output_type -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueEntry
-	36, // 83: vrooli.git_control_tower.v1.advisory.AdvisoryService.UpdateWorktreeSuggestionQueueEntry:output_type -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueMutationResponse
-	36, // 84: vrooli.git_control_tower.v1.advisory.AdvisoryService.RetireWorktreeSuggestionQueueHead:output_type -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueMutationResponse
-	36, // 85: vrooli.git_control_tower.v1.advisory.AdvisoryService.RemoveWorktreeSuggestionQueueEntry:output_type -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueMutationResponse
-	7,  // 86: vrooli.git_control_tower.v1.advisory.AdvisoryService.GetStagedMessageMetrics:output_type -> vrooli.git_control_tower.v1.advisory.StagedMessageMetrics
-	66, // [66:87] is the sub-list for method output_type
-	45, // [45:66] is the sub-list for method input_type
-	45, // [45:45] is the sub-list for extension type_name
-	45, // [45:45] is the sub-list for extension extendee
-	0,  // [0:45] is the sub-list for field type_name
+	6,  // 0: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueConflict.kind:type_name -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueConflict.Kind
+	57, // 1: vrooli.git_control_tower.v1.advisory.StagedMessageMetrics.failures_by_code:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageMetrics.FailuresByCodeEntry
+	0,  // 2: vrooli.git_control_tower.v1.advisory.QueueWorktreeSelectionRequest.source:type_name -> vrooli.git_control_tower.v1.advisory.WorktreeSelectionSource
+	2,  // 3: vrooli.git_control_tower.v1.advisory.QueueWorktreeSelectionRequest.start_suggestion_mode:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageMode
+	2,  // 4: vrooli.git_control_tower.v1.advisory.ExtendQueuedSelectionRequest.start_suggestion_mode:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageMode
+	2,  // 5: vrooli.git_control_tower.v1.advisory.StartQueuedSelectionRequest.mode:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageMode
+	0,  // 6: vrooli.git_control_tower.v1.advisory.QueuedWorktreeSelection.source:type_name -> vrooli.git_control_tower.v1.advisory.WorktreeSelectionSource
+	1,  // 7: vrooli.git_control_tower.v1.advisory.QueuedWorktreeSelection.state:type_name -> vrooli.git_control_tower.v1.advisory.QueuedWorktreeSelectionState
+	18, // 8: vrooli.git_control_tower.v1.advisory.DraftRequest.subject:type_name -> vrooli.git_control_tower.v1.advisory.ChangeSubject
+	21, // 9: vrooli.git_control_tower.v1.advisory.DraftRequest.evidence:type_name -> vrooli.git_control_tower.v1.advisory.EvidenceBundle
+	19, // 10: vrooli.git_control_tower.v1.advisory.ChangeSubject.host:type_name -> vrooli.git_control_tower.v1.advisory.HostSubject
+	20, // 11: vrooli.git_control_tower.v1.advisory.ChangeSubject.scope:type_name -> vrooli.git_control_tower.v1.advisory.SubjectScope
+	22, // 12: vrooli.git_control_tower.v1.advisory.EvidenceBundle.claims:type_name -> vrooli.git_control_tower.v1.advisory.Claim
+	23, // 13: vrooli.git_control_tower.v1.advisory.EvidenceBundle.coverage:type_name -> vrooli.git_control_tower.v1.advisory.Coverage
+	25, // 14: vrooli.git_control_tower.v1.advisory.EvidenceBundle.validation:type_name -> vrooli.git_control_tower.v1.advisory.ValidationRef
+	58, // 15: vrooli.git_control_tower.v1.advisory.EvidenceBundle.versions:type_name -> vrooli.git_control_tower.v1.advisory.EvidenceBundle.VersionsEntry
+	24, // 16: vrooli.git_control_tower.v1.advisory.Coverage.omissions:type_name -> vrooli.git_control_tower.v1.advisory.Omission
+	23, // 17: vrooli.git_control_tower.v1.advisory.DraftResponse.coverage:type_name -> vrooli.git_control_tower.v1.advisory.Coverage
+	2,  // 18: vrooli.git_control_tower.v1.advisory.StartStagedMessageRequest.mode:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageMode
+	2,  // 19: vrooli.git_control_tower.v1.advisory.RetryStagedMessageRequest.mode:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageMode
+	2,  // 20: vrooli.git_control_tower.v1.advisory.StartWorktreeStagedMessageRequest.mode:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageMode
+	2,  // 21: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueEntry.mode:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageMode
+	3,  // 22: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueEntry.state:type_name -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueState
+	0,  // 23: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueEntry.selection_source:type_name -> vrooli.git_control_tower.v1.advisory.WorktreeSelectionSource
+	34, // 24: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueue.entries:type_name -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueEntry
+	2,  // 25: vrooli.git_control_tower.v1.advisory.EnqueueWorktreeSuggestionRequest.mode:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageMode
+	3,  // 26: vrooli.git_control_tower.v1.advisory.UpdateWorktreeSuggestionQueueEntryRequest.state:type_name -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueState
+	2,  // 27: vrooli.git_control_tower.v1.advisory.UpdateWorktreeSuggestionQueueEntryRequest.replacement_mode:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageMode
+	4,  // 28: vrooli.git_control_tower.v1.advisory.RetireWorktreeSuggestionQueueHeadRequest.disposition:type_name -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueDisposition
+	35, // 29: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueMutationResponse.queue:type_name -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueue
+	34, // 30: vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueMutationResponse.changed_entry:type_name -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueEntry
+	43, // 31: vrooli.git_control_tower.v1.advisory.StagedMessageFile.timing_hints:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageTimingHint
+	44, // 32: vrooli.git_control_tower.v1.advisory.StagedMessageSnapshot.files:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageFile
+	24, // 33: vrooli.git_control_tower.v1.advisory.StagedMessageCoverage.omissions:type_name -> vrooli.git_control_tower.v1.advisory.Omission
+	42, // 34: vrooli.git_control_tower.v1.advisory.StagedMessageSuggestion.trailers:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageTrailer
+	46, // 35: vrooli.git_control_tower.v1.advisory.StagedMessageSuggestion.coverage:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageCoverage
+	5,  // 36: vrooli.git_control_tower.v1.advisory.StagedMessageSuggestion.message_scope:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageScope
+	42, // 37: vrooli.git_control_tower.v1.advisory.StagedMessageContinuation.trailers:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageTrailer
+	45, // 38: vrooli.git_control_tower.v1.advisory.StagedMessageCollection.snapshot:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageSnapshot
+	48, // 39: vrooli.git_control_tower.v1.advisory.StagedMessageCollection.suggestions:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageSuggestion
+	47, // 40: vrooli.git_control_tower.v1.advisory.StagedMessageCollection.contexts:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageContext
+	24, // 41: vrooli.git_control_tower.v1.advisory.StagedMessageCollection.omissions:type_name -> vrooli.git_control_tower.v1.advisory.Omission
+	49, // 42: vrooli.git_control_tower.v1.advisory.StagedMessageCollection.continuations:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageContinuation
+	48, // 43: vrooli.git_control_tower.v1.advisory.StagedMessageJob.result:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageSuggestion
+	45, // 44: vrooli.git_control_tower.v1.advisory.StagedMessageJob.snapshot:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageSnapshot
+	49, // 45: vrooli.git_control_tower.v1.advisory.StagedMessageJob.continuations:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageContinuation
+	24, // 46: vrooli.git_control_tower.v1.advisory.StagedMessageJob.omissions:type_name -> vrooli.git_control_tower.v1.advisory.Omission
+	53, // 47: vrooli.git_control_tower.v1.advisory.ReadStagedMessageEvidenceResponse.files:type_name -> vrooli.git_control_tower.v1.advisory.StagedMessageEvidenceFile
+	17, // 48: vrooli.git_control_tower.v1.advisory.AdvisoryService.Draft:input_type -> vrooli.git_control_tower.v1.advisory.DraftRequest
+	55, // 49: vrooli.git_control_tower.v1.advisory.AdvisoryService.CheckStagedMessage:input_type -> vrooli.git_control_tower.v1.advisory.CheckStagedMessageRequest
+	27, // 50: vrooli.git_control_tower.v1.advisory.AdvisoryService.CollectStagedMessage:input_type -> vrooli.git_control_tower.v1.advisory.CollectStagedMessageRequest
+	28, // 51: vrooli.git_control_tower.v1.advisory.AdvisoryService.StartStagedMessage:input_type -> vrooli.git_control_tower.v1.advisory.StartStagedMessageRequest
+	29, // 52: vrooli.git_control_tower.v1.advisory.AdvisoryService.RetryStagedMessage:input_type -> vrooli.git_control_tower.v1.advisory.RetryStagedMessageRequest
+	30, // 53: vrooli.git_control_tower.v1.advisory.AdvisoryService.GetStagedMessageProviderReadiness:input_type -> vrooli.git_control_tower.v1.advisory.StagedMessageProviderReadinessRequest
+	32, // 54: vrooli.git_control_tower.v1.advisory.AdvisoryService.StartWorktreeStagedMessage:input_type -> vrooli.git_control_tower.v1.advisory.StartWorktreeStagedMessageRequest
+	12, // 55: vrooli.git_control_tower.v1.advisory.AdvisoryService.QueueWorktreeSelection:input_type -> vrooli.git_control_tower.v1.advisory.QueueWorktreeSelectionRequest
+	13, // 56: vrooli.git_control_tower.v1.advisory.AdvisoryService.ExtendQueuedSelection:input_type -> vrooli.git_control_tower.v1.advisory.ExtendQueuedSelectionRequest
+	14, // 57: vrooli.git_control_tower.v1.advisory.AdvisoryService.FinalizeQueuedSelection:input_type -> vrooli.git_control_tower.v1.advisory.FinalizeQueuedSelectionRequest
+	15, // 58: vrooli.git_control_tower.v1.advisory.AdvisoryService.StartQueuedSelection:input_type -> vrooli.git_control_tower.v1.advisory.StartQueuedSelectionRequest
+	41, // 59: vrooli.git_control_tower.v1.advisory.AdvisoryService.GetStagedMessageJob:input_type -> vrooli.git_control_tower.v1.advisory.StagedMessageJobRequest
+	41, // 60: vrooli.git_control_tower.v1.advisory.AdvisoryService.WaitStagedMessageJob:input_type -> vrooli.git_control_tower.v1.advisory.StagedMessageJobRequest
+	41, // 61: vrooli.git_control_tower.v1.advisory.AdvisoryService.CancelStagedMessageJob:input_type -> vrooli.git_control_tower.v1.advisory.StagedMessageJobRequest
+	52, // 62: vrooli.git_control_tower.v1.advisory.AdvisoryService.ReadStagedMessageEvidence:input_type -> vrooli.git_control_tower.v1.advisory.ReadStagedMessageEvidenceRequest
+	33, // 63: vrooli.git_control_tower.v1.advisory.AdvisoryService.ListWorktreeSuggestionQueue:input_type -> vrooli.git_control_tower.v1.advisory.ListWorktreeSuggestionQueueRequest
+	8,  // 64: vrooli.git_control_tower.v1.advisory.AdvisoryService.GetWorktreeSelectionTimeline:input_type -> vrooli.git_control_tower.v1.advisory.GetWorktreeSelectionTimelineRequest
+	36, // 65: vrooli.git_control_tower.v1.advisory.AdvisoryService.EnqueueWorktreeSuggestion:input_type -> vrooli.git_control_tower.v1.advisory.EnqueueWorktreeSuggestionRequest
+	37, // 66: vrooli.git_control_tower.v1.advisory.AdvisoryService.UpdateWorktreeSuggestionQueueEntry:input_type -> vrooli.git_control_tower.v1.advisory.UpdateWorktreeSuggestionQueueEntryRequest
+	38, // 67: vrooli.git_control_tower.v1.advisory.AdvisoryService.RetireWorktreeSuggestionQueueHead:input_type -> vrooli.git_control_tower.v1.advisory.RetireWorktreeSuggestionQueueHeadRequest
+	39, // 68: vrooli.git_control_tower.v1.advisory.AdvisoryService.RemoveWorktreeSuggestionQueueEntry:input_type -> vrooli.git_control_tower.v1.advisory.RemoveWorktreeSuggestionQueueEntryRequest
+	10, // 69: vrooli.git_control_tower.v1.advisory.AdvisoryService.GetStagedMessageMetrics:input_type -> vrooli.git_control_tower.v1.advisory.GetStagedMessageMetricsRequest
+	26, // 70: vrooli.git_control_tower.v1.advisory.AdvisoryService.Draft:output_type -> vrooli.git_control_tower.v1.advisory.DraftResponse
+	56, // 71: vrooli.git_control_tower.v1.advisory.AdvisoryService.CheckStagedMessage:output_type -> vrooli.git_control_tower.v1.advisory.CheckStagedMessageResponse
+	50, // 72: vrooli.git_control_tower.v1.advisory.AdvisoryService.CollectStagedMessage:output_type -> vrooli.git_control_tower.v1.advisory.StagedMessageCollection
+	51, // 73: vrooli.git_control_tower.v1.advisory.AdvisoryService.StartStagedMessage:output_type -> vrooli.git_control_tower.v1.advisory.StagedMessageJob
+	51, // 74: vrooli.git_control_tower.v1.advisory.AdvisoryService.RetryStagedMessage:output_type -> vrooli.git_control_tower.v1.advisory.StagedMessageJob
+	31, // 75: vrooli.git_control_tower.v1.advisory.AdvisoryService.GetStagedMessageProviderReadiness:output_type -> vrooli.git_control_tower.v1.advisory.StagedMessageProviderReadiness
+	51, // 76: vrooli.git_control_tower.v1.advisory.AdvisoryService.StartWorktreeStagedMessage:output_type -> vrooli.git_control_tower.v1.advisory.StagedMessageJob
+	16, // 77: vrooli.git_control_tower.v1.advisory.AdvisoryService.QueueWorktreeSelection:output_type -> vrooli.git_control_tower.v1.advisory.QueuedWorktreeSelection
+	16, // 78: vrooli.git_control_tower.v1.advisory.AdvisoryService.ExtendQueuedSelection:output_type -> vrooli.git_control_tower.v1.advisory.QueuedWorktreeSelection
+	16, // 79: vrooli.git_control_tower.v1.advisory.AdvisoryService.FinalizeQueuedSelection:output_type -> vrooli.git_control_tower.v1.advisory.QueuedWorktreeSelection
+	51, // 80: vrooli.git_control_tower.v1.advisory.AdvisoryService.StartQueuedSelection:output_type -> vrooli.git_control_tower.v1.advisory.StagedMessageJob
+	51, // 81: vrooli.git_control_tower.v1.advisory.AdvisoryService.GetStagedMessageJob:output_type -> vrooli.git_control_tower.v1.advisory.StagedMessageJob
+	51, // 82: vrooli.git_control_tower.v1.advisory.AdvisoryService.WaitStagedMessageJob:output_type -> vrooli.git_control_tower.v1.advisory.StagedMessageJob
+	51, // 83: vrooli.git_control_tower.v1.advisory.AdvisoryService.CancelStagedMessageJob:output_type -> vrooli.git_control_tower.v1.advisory.StagedMessageJob
+	54, // 84: vrooli.git_control_tower.v1.advisory.AdvisoryService.ReadStagedMessageEvidence:output_type -> vrooli.git_control_tower.v1.advisory.ReadStagedMessageEvidenceResponse
+	35, // 85: vrooli.git_control_tower.v1.advisory.AdvisoryService.ListWorktreeSuggestionQueue:output_type -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueue
+	9,  // 86: vrooli.git_control_tower.v1.advisory.AdvisoryService.GetWorktreeSelectionTimeline:output_type -> vrooli.git_control_tower.v1.advisory.WorktreeSelectionTimeline
+	34, // 87: vrooli.git_control_tower.v1.advisory.AdvisoryService.EnqueueWorktreeSuggestion:output_type -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueEntry
+	40, // 88: vrooli.git_control_tower.v1.advisory.AdvisoryService.UpdateWorktreeSuggestionQueueEntry:output_type -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueMutationResponse
+	40, // 89: vrooli.git_control_tower.v1.advisory.AdvisoryService.RetireWorktreeSuggestionQueueHead:output_type -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueMutationResponse
+	40, // 90: vrooli.git_control_tower.v1.advisory.AdvisoryService.RemoveWorktreeSuggestionQueueEntry:output_type -> vrooli.git_control_tower.v1.advisory.WorktreeSuggestionQueueMutationResponse
+	11, // 91: vrooli.git_control_tower.v1.advisory.AdvisoryService.GetStagedMessageMetrics:output_type -> vrooli.git_control_tower.v1.advisory.StagedMessageMetrics
+	70, // [70:92] is the sub-list for method output_type
+	48, // [48:70] is the sub-list for method input_type
+	48, // [48:48] is the sub-list for extension type_name
+	48, // [48:48] is the sub-list for extension extendee
+	0,  // [0:48] is the sub-list for field type_name
 }
 
 func init() { file_git_control_tower_v1_advisory_advisory_proto_init() }
@@ -4888,14 +5773,15 @@ func file_git_control_tower_v1_advisory_advisory_proto_init() {
 	if File_git_control_tower_v1_advisory_advisory_proto != nil {
 		return
 	}
-	file_git_control_tower_v1_advisory_advisory_proto_msgTypes[1].OneofWrappers = []any{}
+	file_git_control_tower_v1_advisory_advisory_proto_msgTypes[2].OneofWrappers = []any{}
+	file_git_control_tower_v1_advisory_advisory_proto_msgTypes[4].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_git_control_tower_v1_advisory_advisory_proto_rawDesc), len(file_git_control_tower_v1_advisory_advisory_proto_rawDesc)),
-			NumEnums:      6,
-			NumMessages:   49,
+			NumEnums:      7,
+			NumMessages:   52,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

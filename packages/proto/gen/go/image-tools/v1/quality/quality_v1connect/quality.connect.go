@@ -36,11 +36,15 @@ const (
 	// QualityServiceListQualityProfilesProcedure is the fully-qualified name of the QualityService's
 	// ListQualityProfiles RPC.
 	QualityServiceListQualityProfilesProcedure = "/vrooli.image_tools.v1.quality.QualityService/ListQualityProfiles"
+	// QualityServiceGetEvaluationReportProcedure is the fully-qualified name of the QualityService's
+	// GetEvaluationReport RPC.
+	QualityServiceGetEvaluationReportProcedure = "/vrooli.image_tools.v1.quality.QualityService/GetEvaluationReport"
 )
 
 // QualityServiceClient is a client for the vrooli.image_tools.v1.quality.QualityService service.
 type QualityServiceClient interface {
 	ListQualityProfiles(context.Context, *connect.Request[quality.ListQualityProfilesRequest]) (*connect.Response[quality.ListQualityProfilesResponse], error)
+	GetEvaluationReport(context.Context, *connect.Request[quality.GetEvaluationReportRequest]) (*connect.Response[quality.EvaluationReport], error)
 }
 
 // NewQualityServiceClient constructs a client for the vrooli.image_tools.v1.quality.QualityService
@@ -60,12 +64,19 @@ func NewQualityServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(qualityServiceMethods.ByName("ListQualityProfiles")),
 			connect.WithClientOptions(opts...),
 		),
+		getEvaluationReport: connect.NewClient[quality.GetEvaluationReportRequest, quality.EvaluationReport](
+			httpClient,
+			baseURL+QualityServiceGetEvaluationReportProcedure,
+			connect.WithSchema(qualityServiceMethods.ByName("GetEvaluationReport")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // qualityServiceClient implements QualityServiceClient.
 type qualityServiceClient struct {
 	listQualityProfiles *connect.Client[quality.ListQualityProfilesRequest, quality.ListQualityProfilesResponse]
+	getEvaluationReport *connect.Client[quality.GetEvaluationReportRequest, quality.EvaluationReport]
 }
 
 // ListQualityProfiles calls vrooli.image_tools.v1.quality.QualityService.ListQualityProfiles.
@@ -73,10 +84,16 @@ func (c *qualityServiceClient) ListQualityProfiles(ctx context.Context, req *con
 	return c.listQualityProfiles.CallUnary(ctx, req)
 }
 
+// GetEvaluationReport calls vrooli.image_tools.v1.quality.QualityService.GetEvaluationReport.
+func (c *qualityServiceClient) GetEvaluationReport(ctx context.Context, req *connect.Request[quality.GetEvaluationReportRequest]) (*connect.Response[quality.EvaluationReport], error) {
+	return c.getEvaluationReport.CallUnary(ctx, req)
+}
+
 // QualityServiceHandler is an implementation of the vrooli.image_tools.v1.quality.QualityService
 // service.
 type QualityServiceHandler interface {
 	ListQualityProfiles(context.Context, *connect.Request[quality.ListQualityProfilesRequest]) (*connect.Response[quality.ListQualityProfilesResponse], error)
+	GetEvaluationReport(context.Context, *connect.Request[quality.GetEvaluationReportRequest]) (*connect.Response[quality.EvaluationReport], error)
 }
 
 // NewQualityServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -92,10 +109,18 @@ func NewQualityServiceHandler(svc QualityServiceHandler, opts ...connect.Handler
 		connect.WithSchema(qualityServiceMethods.ByName("ListQualityProfiles")),
 		connect.WithHandlerOptions(opts...),
 	)
+	qualityServiceGetEvaluationReportHandler := connect.NewUnaryHandler(
+		QualityServiceGetEvaluationReportProcedure,
+		svc.GetEvaluationReport,
+		connect.WithSchema(qualityServiceMethods.ByName("GetEvaluationReport")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.image_tools.v1.quality.QualityService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case QualityServiceListQualityProfilesProcedure:
 			qualityServiceListQualityProfilesHandler.ServeHTTP(w, r)
+		case QualityServiceGetEvaluationReportProcedure:
+			qualityServiceGetEvaluationReportHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -107,4 +132,8 @@ type UnimplementedQualityServiceHandler struct{}
 
 func (UnimplementedQualityServiceHandler) ListQualityProfiles(context.Context, *connect.Request[quality.ListQualityProfilesRequest]) (*connect.Response[quality.ListQualityProfilesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.quality.QualityService.ListQualityProfiles is not implemented"))
+}
+
+func (UnimplementedQualityServiceHandler) GetEvaluationReport(context.Context, *connect.Request[quality.GetEvaluationReportRequest]) (*connect.Response[quality.EvaluationReport], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.quality.QualityService.GetEvaluationReport is not implemented"))
 }

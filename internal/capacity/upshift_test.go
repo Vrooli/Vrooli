@@ -13,11 +13,12 @@ import (
 func snapshotWithGPU0(totalGiB, usedGiB int64) hostinventory.Snapshot {
 	return hostinventory.Snapshot{
 		GPUs: []hostinventory.GPU{{
-			Index:         0,
-			Name:          "Test",
-			Source:        "nvidia-smi",
-			VRAMBytes:     uint64(totalGiB * gib),
-			VRAMUsedBytes: uint64(usedGiB * gib),
+			Index:           0,
+			Name:            "Test",
+			Source:          "nvidia-smi",
+			VRAMBytes:       uint64(totalGiB * gib),
+			VRAMUsedBytes:   uint64(usedGiB * gib),
+			VRAMTotalStatus: "measured", VRAMUsedStatus: "measured",
 		}},
 	}
 }

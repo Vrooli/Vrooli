@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"context"
 	"fmt"
 	"io"
 
@@ -36,13 +37,30 @@ type enforceDeps struct {
 }
 
 func Enforce(opts Options) (Report, error) {
-	return enforceWithDeps(enforceDeps{
+	return EnforceContext(context.Background(), opts)
+}
+
+// EnforceContext preserves an operation's cancellation through host
+// requirement installation. Requirement resolution is local manifest work;
+// the potentially blocking ensure phase receives ctx directly.
+func EnforceContext(ctx context.Context, opts Options) (Report, error) {
+	return enforceWithContext(ctx, enforceDeps{
 		resolve: hostreq.Resolve,
 		ensure:  EnsureRequirements,
 	}, opts)
 }
 
 func enforceWithDeps(deps enforceDeps, opts Options) (Report, error) {
+	return enforceWithContext(context.Background(), deps, opts)
+}
+
+func enforceWithContext(ctx context.Context, deps enforceDeps, opts Options) (Report, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return Report{}, err
+	}
 	if deps.resolve == nil {
 		deps.resolve = hostreq.Resolve
 	}
@@ -66,11 +84,15 @@ func enforceWithDeps(deps enforceDeps, opts Options) (Report, error) {
 	if err != nil {
 		return Report{}, fmt.Errorf("resolve host requirements (%s): %w", describeEnforcementLabel(opts.Label), err)
 	}
+	if err := ctx.Err(); err != nil {
+		return Report{}, err
+	}
 	if len(resolution.Tools) == 0 && len(resolution.Safeguards) == 0 {
 		return Report{}, nil
 	}
 
 	report, ensureErr := deps.ensure(EnsureOptions{
+		Context:     ctx,
 		Environment: opts.Environment,
 		SudoMode:    opts.SudoMode,
 		DryRun:      opts.DryRun,

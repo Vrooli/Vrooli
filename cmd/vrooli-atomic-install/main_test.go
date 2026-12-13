@@ -54,6 +54,7 @@ func TestParseInvocationAcceptedShapesSelectOneMode(t *testing.T) {
 		args []string
 		mode invocationMode
 	}{
+		{"rebaseline status", []string{"installer", "--rebaseline-status"}, modeRebaselineStatus},
 		{"snapshot root", []string{"installer", "--snapshot-root"}, modeSnapshotRoot},
 		{"abort bundle", []string{"installer", "--abort-bundle", "bin"}, modeAbortBundle},
 		{"resume bundle", []string{"installer", "--resume-bundle", "bin"}, modeResumeBundle},

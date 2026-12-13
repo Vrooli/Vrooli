@@ -263,20 +263,24 @@ class Release(_message.Message):
     def __init__(self, release_digest: _Optional[str] = ..., dir: _Optional[str] = ..., complete: _Optional[bool] = ..., manifest: _Optional[_Union[ReleaseManifest, _Mapping]] = ..., inputs: _Optional[_Union[ReleaseInputs, _Mapping]] = ...) -> None: ...
 
 class BuildReleaseRequest(_message.Message):
-    __slots__ = ("manifest", "closure_digest", "goos", "goarch", "trust_mode", "verify_reproducible")
+    __slots__ = ("manifest", "closure_digest", "goos", "goarch", "trust_mode", "verify_reproducible", "source_commit", "scenario_id")
     MANIFEST_FIELD_NUMBER: _ClassVar[int]
     CLOSURE_DIGEST_FIELD_NUMBER: _ClassVar[int]
     GOOS_FIELD_NUMBER: _ClassVar[int]
     GOARCH_FIELD_NUMBER: _ClassVar[int]
     TRUST_MODE_FIELD_NUMBER: _ClassVar[int]
     VERIFY_REPRODUCIBLE_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_COMMIT_FIELD_NUMBER: _ClassVar[int]
+    SCENARIO_ID_FIELD_NUMBER: _ClassVar[int]
     manifest: _struct_pb2.Struct
     closure_digest: str
     goos: str
     goarch: str
     trust_mode: str
     verify_reproducible: bool
-    def __init__(self, manifest: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., closure_digest: _Optional[str] = ..., goos: _Optional[str] = ..., goarch: _Optional[str] = ..., trust_mode: _Optional[str] = ..., verify_reproducible: _Optional[bool] = ...) -> None: ...
+    source_commit: str
+    scenario_id: str
+    def __init__(self, manifest: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., closure_digest: _Optional[str] = ..., goos: _Optional[str] = ..., goarch: _Optional[str] = ..., trust_mode: _Optional[str] = ..., verify_reproducible: _Optional[bool] = ..., source_commit: _Optional[str] = ..., scenario_id: _Optional[str] = ...) -> None: ...
 
 class BuildReleaseResponse(_message.Message):
     __slots__ = ("schema_version", "release")
@@ -299,6 +303,54 @@ class GetReleaseResponse(_message.Message):
     schema_version: str
     release: Release
     def __init__(self, schema_version: _Optional[str] = ..., release: _Optional[_Union[Release, _Mapping]] = ...) -> None: ...
+
+class ListReleasesRequest(_message.Message):
+    __slots__ = ("page_size", "page_token", "source_commit", "require_clean_source")
+    PAGE_SIZE_FIELD_NUMBER: _ClassVar[int]
+    PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_COMMIT_FIELD_NUMBER: _ClassVar[int]
+    REQUIRE_CLEAN_SOURCE_FIELD_NUMBER: _ClassVar[int]
+    page_size: int
+    page_token: str
+    source_commit: str
+    require_clean_source: bool
+    def __init__(self, page_size: _Optional[int] = ..., page_token: _Optional[str] = ..., source_commit: _Optional[str] = ..., require_clean_source: _Optional[bool] = ...) -> None: ...
+
+class ReleaseCandidate(_message.Message):
+    __slots__ = ("release_digest", "complete", "built_at", "bundle_sha256", "closure_digest", "configuration_digest", "goos", "goarch", "policy", "source_commit", "source_dirty")
+    RELEASE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    COMPLETE_FIELD_NUMBER: _ClassVar[int]
+    BUILT_AT_FIELD_NUMBER: _ClassVar[int]
+    BUNDLE_SHA256_FIELD_NUMBER: _ClassVar[int]
+    CLOSURE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    CONFIGURATION_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    GOOS_FIELD_NUMBER: _ClassVar[int]
+    GOARCH_FIELD_NUMBER: _ClassVar[int]
+    POLICY_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_COMMIT_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_DIRTY_FIELD_NUMBER: _ClassVar[int]
+    release_digest: str
+    complete: bool
+    built_at: str
+    bundle_sha256: str
+    closure_digest: str
+    configuration_digest: str
+    goos: str
+    goarch: str
+    policy: str
+    source_commit: str
+    source_dirty: bool
+    def __init__(self, release_digest: _Optional[str] = ..., complete: _Optional[bool] = ..., built_at: _Optional[str] = ..., bundle_sha256: _Optional[str] = ..., closure_digest: _Optional[str] = ..., configuration_digest: _Optional[str] = ..., goos: _Optional[str] = ..., goarch: _Optional[str] = ..., policy: _Optional[str] = ..., source_commit: _Optional[str] = ..., source_dirty: _Optional[bool] = ...) -> None: ...
+
+class ListReleasesResponse(_message.Message):
+    __slots__ = ("schema_version", "releases", "next_page_token")
+    SCHEMA_VERSION_FIELD_NUMBER: _ClassVar[int]
+    RELEASES_FIELD_NUMBER: _ClassVar[int]
+    NEXT_PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    schema_version: str
+    releases: _containers.RepeatedCompositeFieldContainer[ReleaseCandidate]
+    next_page_token: str
+    def __init__(self, schema_version: _Optional[str] = ..., releases: _Optional[_Iterable[_Union[ReleaseCandidate, _Mapping]]] = ..., next_page_token: _Optional[str] = ...) -> None: ...
 
 class VerifyReleaseRequest(_message.Message):
     __slots__ = ("release_digest", "trust_mode", "goos", "goarch")

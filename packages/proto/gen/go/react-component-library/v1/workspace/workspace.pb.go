@@ -183,6 +183,107 @@ func (StateStatus) EnumDescriptor() ([]byte, []int) {
 	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{2}
 }
 
+type WorkspacePageSourceKind int32
+
+const (
+	WorkspacePageSourceKind_WORKSPACE_PAGE_SOURCE_KIND_UNSPECIFIED  WorkspacePageSourceKind = 0
+	WorkspacePageSourceKind_WORKSPACE_PAGE_SOURCE_KIND_EXTERNAL_URL WorkspacePageSourceKind = 1
+)
+
+// Enum value maps for WorkspacePageSourceKind.
+var (
+	WorkspacePageSourceKind_name = map[int32]string{
+		0: "WORKSPACE_PAGE_SOURCE_KIND_UNSPECIFIED",
+		1: "WORKSPACE_PAGE_SOURCE_KIND_EXTERNAL_URL",
+	}
+	WorkspacePageSourceKind_value = map[string]int32{
+		"WORKSPACE_PAGE_SOURCE_KIND_UNSPECIFIED":  0,
+		"WORKSPACE_PAGE_SOURCE_KIND_EXTERNAL_URL": 1,
+	}
+)
+
+func (x WorkspacePageSourceKind) Enum() *WorkspacePageSourceKind {
+	p := new(WorkspacePageSourceKind)
+	*p = x
+	return p
+}
+
+func (x WorkspacePageSourceKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (WorkspacePageSourceKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_react_component_library_v1_workspace_workspace_proto_enumTypes[3].Descriptor()
+}
+
+func (WorkspacePageSourceKind) Type() protoreflect.EnumType {
+	return &file_react_component_library_v1_workspace_workspace_proto_enumTypes[3]
+}
+
+func (x WorkspacePageSourceKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use WorkspacePageSourceKind.Descriptor instead.
+func (WorkspacePageSourceKind) EnumDescriptor() ([]byte, []int) {
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{3}
+}
+
+type WorkspaceAssetRightsStatus int32
+
+const (
+	WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_UNSPECIFIED WorkspaceAssetRightsStatus = 0
+	// The material may be used to inspect or compose against, but not shipped.
+	WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_REFERENCE_ONLY WorkspaceAssetRightsStatus = 1
+	// A person has recorded permission for the declared scenario use.
+	WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_CLEARED_FOR_SCENARIO WorkspaceAssetRightsStatus = 2
+	// The material must not be reused or shipped.
+	WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_PROHIBITED WorkspaceAssetRightsStatus = 3
+)
+
+// Enum value maps for WorkspaceAssetRightsStatus.
+var (
+	WorkspaceAssetRightsStatus_name = map[int32]string{
+		0: "WORKSPACE_ASSET_RIGHTS_STATUS_UNSPECIFIED",
+		1: "WORKSPACE_ASSET_RIGHTS_STATUS_REFERENCE_ONLY",
+		2: "WORKSPACE_ASSET_RIGHTS_STATUS_CLEARED_FOR_SCENARIO",
+		3: "WORKSPACE_ASSET_RIGHTS_STATUS_PROHIBITED",
+	}
+	WorkspaceAssetRightsStatus_value = map[string]int32{
+		"WORKSPACE_ASSET_RIGHTS_STATUS_UNSPECIFIED":          0,
+		"WORKSPACE_ASSET_RIGHTS_STATUS_REFERENCE_ONLY":       1,
+		"WORKSPACE_ASSET_RIGHTS_STATUS_CLEARED_FOR_SCENARIO": 2,
+		"WORKSPACE_ASSET_RIGHTS_STATUS_PROHIBITED":           3,
+	}
+)
+
+func (x WorkspaceAssetRightsStatus) Enum() *WorkspaceAssetRightsStatus {
+	p := new(WorkspaceAssetRightsStatus)
+	*p = x
+	return p
+}
+
+func (x WorkspaceAssetRightsStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (WorkspaceAssetRightsStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_react_component_library_v1_workspace_workspace_proto_enumTypes[4].Descriptor()
+}
+
+func (WorkspaceAssetRightsStatus) Type() protoreflect.EnumType {
+	return &file_react_component_library_v1_workspace_workspace_proto_enumTypes[4]
+}
+
+func (x WorkspaceAssetRightsStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use WorkspaceAssetRightsStatus.Descriptor instead.
+func (WorkspaceAssetRightsStatus) EnumDescriptor() ([]byte, []int) {
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{4}
+}
+
 type Workspace struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -492,10 +593,13 @@ type WorkspacePage struct {
 	PageTypeId string `protobuf:"bytes,4,opt,name=page_type_id,json=pageTypeId,proto3" json:"page_type_id,omitempty"`
 	SortOrder  int32  `protobuf:"varint,5,opt,name=sort_order,json=sortOrder,proto3" json:"sort_order,omitempty"`
 	// Opaque client-owned page composition JSON.
-	SpecJson      string              `protobuf:"bytes,6,opt,name=spec_json,json=specJson,proto3" json:"spec_json,omitempty"`
-	Displays      []*WorkspaceDisplay `protobuf:"bytes,7,rep,name=displays,proto3" json:"displays,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	SpecJson string              `protobuf:"bytes,6,opt,name=spec_json,json=specJson,proto3" json:"spec_json,omitempty"`
+	Displays []*WorkspaceDisplay `protobuf:"bytes,7,rep,name=displays,proto3" json:"displays,omitempty"`
+	// Optional provenance for the source used to import this editable page.
+	// This is descriptive data only; readers must not fetch source_uri implicitly.
+	SourceIdentity *WorkspacePageSourceIdentity `protobuf:"bytes,8,opt,name=source_identity,json=sourceIdentity,proto3" json:"source_identity,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *WorkspacePage) Reset() {
@@ -577,6 +681,135 @@ func (x *WorkspacePage) GetDisplays() []*WorkspaceDisplay {
 	return nil
 }
 
+func (x *WorkspacePage) GetSourceIdentity() *WorkspacePageSourceIdentity {
+	if x != nil {
+		return x.SourceIdentity
+	}
+	return nil
+}
+
+// WorkspacePageSourceIdentity binds an editable page to the exact captured
+// source and capture evidence from which it was imported. Refresh is always
+// an explicit operation by the authoring owner.
+type WorkspacePageSourceIdentity struct {
+	state                 protoimpl.MessageState  `protogen:"open.v1"`
+	SchemaVersion         string                  `protobuf:"bytes,1,opt,name=schema_version,json=schemaVersion,proto3" json:"schema_version,omitempty"`
+	Kind                  WorkspacePageSourceKind `protobuf:"varint,2,opt,name=kind,proto3,enum=vrooli.react_component_library.v1.workspace.WorkspacePageSourceKind" json:"kind,omitempty"`
+	SourceUri             string                  `protobuf:"bytes,3,opt,name=source_uri,json=sourceUri,proto3" json:"source_uri,omitempty"`
+	SourceRevision        string                  `protobuf:"bytes,4,opt,name=source_revision,json=sourceRevision,proto3" json:"source_revision,omitempty"`
+	SourceDigestSha256    string                  `protobuf:"bytes,5,opt,name=source_digest_sha256,json=sourceDigestSha256,proto3" json:"source_digest_sha256,omitempty"`
+	CaptureId             string                  `protobuf:"bytes,6,opt,name=capture_id,json=captureId,proto3" json:"capture_id,omitempty"`
+	CaptureManifestSha256 string                  `protobuf:"bytes,7,opt,name=capture_manifest_sha256,json=captureManifestSha256,proto3" json:"capture_manifest_sha256,omitempty"`
+	CapturedAt            string                  `protobuf:"bytes,8,opt,name=captured_at,json=capturedAt,proto3" json:"captured_at,omitempty"`
+	SourceBuildId         string                  `protobuf:"bytes,9,opt,name=source_build_id,json=sourceBuildId,proto3" json:"source_build_id,omitempty"`
+	// SHA-256 of the RCL-mapped page spec at import/refresh time. This baseline
+	// is distinct from source_digest_sha256, which hashes frozen upstream HTML.
+	// Refresh compares the current mapped spec with this value before replacing it.
+	MappedPageDigestSha256 string `protobuf:"bytes,10,opt,name=mapped_page_digest_sha256,json=mappedPageDigestSha256,proto3" json:"mapped_page_digest_sha256,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *WorkspacePageSourceIdentity) Reset() {
+	*x = WorkspacePageSourceIdentity{}
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkspacePageSourceIdentity) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkspacePageSourceIdentity) ProtoMessage() {}
+
+func (x *WorkspacePageSourceIdentity) ProtoReflect() protoreflect.Message {
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkspacePageSourceIdentity.ProtoReflect.Descriptor instead.
+func (*WorkspacePageSourceIdentity) Descriptor() ([]byte, []int) {
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *WorkspacePageSourceIdentity) GetSchemaVersion() string {
+	if x != nil {
+		return x.SchemaVersion
+	}
+	return ""
+}
+
+func (x *WorkspacePageSourceIdentity) GetKind() WorkspacePageSourceKind {
+	if x != nil {
+		return x.Kind
+	}
+	return WorkspacePageSourceKind_WORKSPACE_PAGE_SOURCE_KIND_UNSPECIFIED
+}
+
+func (x *WorkspacePageSourceIdentity) GetSourceUri() string {
+	if x != nil {
+		return x.SourceUri
+	}
+	return ""
+}
+
+func (x *WorkspacePageSourceIdentity) GetSourceRevision() string {
+	if x != nil {
+		return x.SourceRevision
+	}
+	return ""
+}
+
+func (x *WorkspacePageSourceIdentity) GetSourceDigestSha256() string {
+	if x != nil {
+		return x.SourceDigestSha256
+	}
+	return ""
+}
+
+func (x *WorkspacePageSourceIdentity) GetCaptureId() string {
+	if x != nil {
+		return x.CaptureId
+	}
+	return ""
+}
+
+func (x *WorkspacePageSourceIdentity) GetCaptureManifestSha256() string {
+	if x != nil {
+		return x.CaptureManifestSha256
+	}
+	return ""
+}
+
+func (x *WorkspacePageSourceIdentity) GetCapturedAt() string {
+	if x != nil {
+		return x.CapturedAt
+	}
+	return ""
+}
+
+func (x *WorkspacePageSourceIdentity) GetSourceBuildId() string {
+	if x != nil {
+		return x.SourceBuildId
+	}
+	return ""
+}
+
+func (x *WorkspacePageSourceIdentity) GetMappedPageDigestSha256() string {
+	if x != nil {
+		return x.MappedPageDigestSha256
+	}
+	return ""
+}
+
 type WorkspaceDisplay struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -591,7 +824,7 @@ type WorkspaceDisplay struct {
 
 func (x *WorkspaceDisplay) Reset() {
 	*x = WorkspaceDisplay{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[3]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -603,7 +836,7 @@ func (x *WorkspaceDisplay) String() string {
 func (*WorkspaceDisplay) ProtoMessage() {}
 
 func (x *WorkspaceDisplay) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[3]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -616,7 +849,7 @@ func (x *WorkspaceDisplay) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceDisplay.ProtoReflect.Descriptor instead.
 func (*WorkspaceDisplay) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{3}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *WorkspaceDisplay) GetId() string {
@@ -678,7 +911,7 @@ type WorkspaceState struct {
 
 func (x *WorkspaceState) Reset() {
 	*x = WorkspaceState{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[4]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -690,7 +923,7 @@ func (x *WorkspaceState) String() string {
 func (*WorkspaceState) ProtoMessage() {}
 
 func (x *WorkspaceState) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[4]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -703,7 +936,7 @@ func (x *WorkspaceState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceState.ProtoReflect.Descriptor instead.
 func (*WorkspaceState) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{4}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *WorkspaceState) GetId() string {
@@ -775,7 +1008,7 @@ type WorkspaceSourceBaseline struct {
 
 func (x *WorkspaceSourceBaseline) Reset() {
 	*x = WorkspaceSourceBaseline{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[5]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -787,7 +1020,7 @@ func (x *WorkspaceSourceBaseline) String() string {
 func (*WorkspaceSourceBaseline) ProtoMessage() {}
 
 func (x *WorkspaceSourceBaseline) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[5]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -800,7 +1033,7 @@ func (x *WorkspaceSourceBaseline) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceSourceBaseline.ProtoReflect.Descriptor instead.
 func (*WorkspaceSourceBaseline) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{5}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *WorkspaceSourceBaseline) GetId() string {
@@ -876,7 +1109,7 @@ type ListWorkspaceSourceBaselinesRequest struct {
 
 func (x *ListWorkspaceSourceBaselinesRequest) Reset() {
 	*x = ListWorkspaceSourceBaselinesRequest{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[6]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -888,7 +1121,7 @@ func (x *ListWorkspaceSourceBaselinesRequest) String() string {
 func (*ListWorkspaceSourceBaselinesRequest) ProtoMessage() {}
 
 func (x *ListWorkspaceSourceBaselinesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[6]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -901,7 +1134,7 @@ func (x *ListWorkspaceSourceBaselinesRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use ListWorkspaceSourceBaselinesRequest.ProtoReflect.Descriptor instead.
 func (*ListWorkspaceSourceBaselinesRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{6}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListWorkspaceSourceBaselinesRequest) GetWorkspaceId() string {
@@ -928,7 +1161,7 @@ type ListWorkspaceSourceBaselinesResponse struct {
 
 func (x *ListWorkspaceSourceBaselinesResponse) Reset() {
 	*x = ListWorkspaceSourceBaselinesResponse{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[7]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -940,7 +1173,7 @@ func (x *ListWorkspaceSourceBaselinesResponse) String() string {
 func (*ListWorkspaceSourceBaselinesResponse) ProtoMessage() {}
 
 func (x *ListWorkspaceSourceBaselinesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[7]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -953,7 +1186,7 @@ func (x *ListWorkspaceSourceBaselinesResponse) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use ListWorkspaceSourceBaselinesResponse.ProtoReflect.Descriptor instead.
 func (*ListWorkspaceSourceBaselinesResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{7}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListWorkspaceSourceBaselinesResponse) GetCandidates() []*WorkspaceSourceBaseline {
@@ -982,7 +1215,7 @@ type CreateWorkspaceSourceBaselineRequest struct {
 
 func (x *CreateWorkspaceSourceBaselineRequest) Reset() {
 	*x = CreateWorkspaceSourceBaselineRequest{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[8]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -994,7 +1227,7 @@ func (x *CreateWorkspaceSourceBaselineRequest) String() string {
 func (*CreateWorkspaceSourceBaselineRequest) ProtoMessage() {}
 
 func (x *CreateWorkspaceSourceBaselineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[8]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1007,7 +1240,7 @@ func (x *CreateWorkspaceSourceBaselineRequest) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use CreateWorkspaceSourceBaselineRequest.ProtoReflect.Descriptor instead.
 func (*CreateWorkspaceSourceBaselineRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{8}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CreateWorkspaceSourceBaselineRequest) GetWorkspaceId() string {
@@ -1051,7 +1284,7 @@ type AcceptWorkspaceSourceBaselineRequest struct {
 
 func (x *AcceptWorkspaceSourceBaselineRequest) Reset() {
 	*x = AcceptWorkspaceSourceBaselineRequest{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[9]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1063,7 +1296,7 @@ func (x *AcceptWorkspaceSourceBaselineRequest) String() string {
 func (*AcceptWorkspaceSourceBaselineRequest) ProtoMessage() {}
 
 func (x *AcceptWorkspaceSourceBaselineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[9]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1076,7 +1309,7 @@ func (x *AcceptWorkspaceSourceBaselineRequest) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use AcceptWorkspaceSourceBaselineRequest.ProtoReflect.Descriptor instead.
 func (*AcceptWorkspaceSourceBaselineRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{9}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *AcceptWorkspaceSourceBaselineRequest) GetWorkspaceId() string {
@@ -1120,7 +1353,7 @@ type ListWorkspacesRequest struct {
 
 func (x *ListWorkspacesRequest) Reset() {
 	*x = ListWorkspacesRequest{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[10]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1132,7 +1365,7 @@ func (x *ListWorkspacesRequest) String() string {
 func (*ListWorkspacesRequest) ProtoMessage() {}
 
 func (x *ListWorkspacesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[10]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1145,7 +1378,7 @@ func (x *ListWorkspacesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkspacesRequest.ProtoReflect.Descriptor instead.
 func (*ListWorkspacesRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{10}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListWorkspacesRequest) GetProvenance() WorkspaceProvenance {
@@ -1178,7 +1411,7 @@ type ListWorkspacesResponse struct {
 
 func (x *ListWorkspacesResponse) Reset() {
 	*x = ListWorkspacesResponse{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[11]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1190,7 +1423,7 @@ func (x *ListWorkspacesResponse) String() string {
 func (*ListWorkspacesResponse) ProtoMessage() {}
 
 func (x *ListWorkspacesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[11]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1203,7 +1436,7 @@ func (x *ListWorkspacesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkspacesResponse.ProtoReflect.Descriptor instead.
 func (*ListWorkspacesResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{11}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListWorkspacesResponse) GetWorkspaces() []*WorkspaceSummary {
@@ -1222,7 +1455,7 @@ type GetWorkspaceRequest struct {
 
 func (x *GetWorkspaceRequest) Reset() {
 	*x = GetWorkspaceRequest{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[12]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1234,7 +1467,7 @@ func (x *GetWorkspaceRequest) String() string {
 func (*GetWorkspaceRequest) ProtoMessage() {}
 
 func (x *GetWorkspaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[12]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1247,7 +1480,7 @@ func (x *GetWorkspaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkspaceRequest.ProtoReflect.Descriptor instead.
 func (*GetWorkspaceRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{12}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetWorkspaceRequest) GetId() string {
@@ -1266,7 +1499,7 @@ type GetWorkspaceResponse struct {
 
 func (x *GetWorkspaceResponse) Reset() {
 	*x = GetWorkspaceResponse{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[13]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1278,7 +1511,7 @@ func (x *GetWorkspaceResponse) String() string {
 func (*GetWorkspaceResponse) ProtoMessage() {}
 
 func (x *GetWorkspaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[13]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1291,7 +1524,7 @@ func (x *GetWorkspaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkspaceResponse.ProtoReflect.Descriptor instead.
 func (*GetWorkspaceResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{13}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetWorkspaceResponse) GetWorkspace() *Workspace {
@@ -1319,7 +1552,7 @@ type CreateWorkspaceRequest struct {
 
 func (x *CreateWorkspaceRequest) Reset() {
 	*x = CreateWorkspaceRequest{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[14]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1331,7 +1564,7 @@ func (x *CreateWorkspaceRequest) String() string {
 func (*CreateWorkspaceRequest) ProtoMessage() {}
 
 func (x *CreateWorkspaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[14]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1344,7 +1577,7 @@ func (x *CreateWorkspaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateWorkspaceRequest.ProtoReflect.Descriptor instead.
 func (*CreateWorkspaceRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{14}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CreateWorkspaceRequest) GetName() string {
@@ -1419,7 +1652,7 @@ type CreateWorkspaceResponse struct {
 
 func (x *CreateWorkspaceResponse) Reset() {
 	*x = CreateWorkspaceResponse{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[15]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1431,7 +1664,7 @@ func (x *CreateWorkspaceResponse) String() string {
 func (*CreateWorkspaceResponse) ProtoMessage() {}
 
 func (x *CreateWorkspaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[15]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1444,12 +1677,150 @@ func (x *CreateWorkspaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateWorkspaceResponse.ProtoReflect.Descriptor instead.
 func (*CreateWorkspaceResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{15}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CreateWorkspaceResponse) GetWorkspace() *Workspace {
 	if x != nil {
 		return x.Workspace
+	}
+	return nil
+}
+
+type CreateWorkspaceWithAssetRequest struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Workspace     *CreateWorkspaceRequest `protobuf:"bytes,1,opt,name=workspace,proto3" json:"workspace,omitempty"`
+	AssetName     string                  `protobuf:"bytes,2,opt,name=asset_name,json=assetName,proto3" json:"asset_name,omitempty"`
+	AssetMime     string                  `protobuf:"bytes,3,opt,name=asset_mime,json=assetMime,proto3" json:"asset_mime,omitempty"`
+	AssetData     []byte                  `protobuf:"bytes,4,opt,name=asset_data,json=assetData,proto3" json:"asset_data,omitempty"`
+	AssetFidelity string                  `protobuf:"bytes,5,opt,name=asset_fidelity,json=assetFidelity,proto3" json:"asset_fidelity,omitempty"`
+	// Stable per-import token. Replaying the same key and payload returns the
+	// original workspace and asset instead of creating duplicates.
+	IdempotencyKey string `protobuf:"bytes,6,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CreateWorkspaceWithAssetRequest) Reset() {
+	*x = CreateWorkspaceWithAssetRequest{}
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateWorkspaceWithAssetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateWorkspaceWithAssetRequest) ProtoMessage() {}
+
+func (x *CreateWorkspaceWithAssetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateWorkspaceWithAssetRequest.ProtoReflect.Descriptor instead.
+func (*CreateWorkspaceWithAssetRequest) Descriptor() ([]byte, []int) {
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *CreateWorkspaceWithAssetRequest) GetWorkspace() *CreateWorkspaceRequest {
+	if x != nil {
+		return x.Workspace
+	}
+	return nil
+}
+
+func (x *CreateWorkspaceWithAssetRequest) GetAssetName() string {
+	if x != nil {
+		return x.AssetName
+	}
+	return ""
+}
+
+func (x *CreateWorkspaceWithAssetRequest) GetAssetMime() string {
+	if x != nil {
+		return x.AssetMime
+	}
+	return ""
+}
+
+func (x *CreateWorkspaceWithAssetRequest) GetAssetData() []byte {
+	if x != nil {
+		return x.AssetData
+	}
+	return nil
+}
+
+func (x *CreateWorkspaceWithAssetRequest) GetAssetFidelity() string {
+	if x != nil {
+		return x.AssetFidelity
+	}
+	return ""
+}
+
+func (x *CreateWorkspaceWithAssetRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+type CreateWorkspaceWithAssetResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Workspace     *Workspace             `protobuf:"bytes,1,opt,name=workspace,proto3" json:"workspace,omitempty"`
+	Asset         *WorkspaceAsset        `protobuf:"bytes,2,opt,name=asset,proto3" json:"asset,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateWorkspaceWithAssetResponse) Reset() {
+	*x = CreateWorkspaceWithAssetResponse{}
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateWorkspaceWithAssetResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateWorkspaceWithAssetResponse) ProtoMessage() {}
+
+func (x *CreateWorkspaceWithAssetResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateWorkspaceWithAssetResponse.ProtoReflect.Descriptor instead.
+func (*CreateWorkspaceWithAssetResponse) Descriptor() ([]byte, []int) {
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *CreateWorkspaceWithAssetResponse) GetWorkspace() *Workspace {
+	if x != nil {
+		return x.Workspace
+	}
+	return nil
+}
+
+func (x *CreateWorkspaceWithAssetResponse) GetAsset() *WorkspaceAsset {
+	if x != nil {
+		return x.Asset
 	}
 	return nil
 }
@@ -1467,7 +1838,7 @@ type SaveWorkspaceRequest struct {
 
 func (x *SaveWorkspaceRequest) Reset() {
 	*x = SaveWorkspaceRequest{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[16]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1479,7 +1850,7 @@ func (x *SaveWorkspaceRequest) String() string {
 func (*SaveWorkspaceRequest) ProtoMessage() {}
 
 func (x *SaveWorkspaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[16]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1492,7 +1863,7 @@ func (x *SaveWorkspaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveWorkspaceRequest.ProtoReflect.Descriptor instead.
 func (*SaveWorkspaceRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{16}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SaveWorkspaceRequest) GetWorkspace() *Workspace {
@@ -1525,7 +1896,7 @@ type SaveWorkspaceResponse struct {
 
 func (x *SaveWorkspaceResponse) Reset() {
 	*x = SaveWorkspaceResponse{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[17]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1537,7 +1908,7 @@ func (x *SaveWorkspaceResponse) String() string {
 func (*SaveWorkspaceResponse) ProtoMessage() {}
 
 func (x *SaveWorkspaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[17]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1550,12 +1921,160 @@ func (x *SaveWorkspaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveWorkspaceResponse.ProtoReflect.Descriptor instead.
 func (*SaveWorkspaceResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{17}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SaveWorkspaceResponse) GetWorkspace() *Workspace {
 	if x != nil {
 		return x.Workspace
+	}
+	return nil
+}
+
+type SaveWorkspaceWithAssetRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Workspace *Workspace             `protobuf:"bytes,1,opt,name=workspace,proto3" json:"workspace,omitempty"`
+	// Required optimistic-concurrency base revision.
+	BaseRevision int32 `protobuf:"varint,2,opt,name=base_revision,json=baseRevision,proto3" json:"base_revision,omitempty"`
+	// Recorded on the revision snapshot.
+	Actor string `protobuf:"bytes,3,opt,name=actor,proto3" json:"actor,omitempty"`
+	// Reference image committed with the workspace. Bytes are stored by the
+	// workspace owner; they are not interpreted as a screenshot/capture here.
+	AssetName     string `protobuf:"bytes,4,opt,name=asset_name,json=assetName,proto3" json:"asset_name,omitempty"`
+	AssetMime     string `protobuf:"bytes,5,opt,name=asset_mime,json=assetMime,proto3" json:"asset_mime,omitempty"`
+	AssetData     []byte `protobuf:"bytes,6,opt,name=asset_data,json=assetData,proto3" json:"asset_data,omitempty"`
+	AssetFidelity string `protobuf:"bytes,7,opt,name=asset_fidelity,json=assetFidelity,proto3" json:"asset_fidelity,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveWorkspaceWithAssetRequest) Reset() {
+	*x = SaveWorkspaceWithAssetRequest{}
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveWorkspaceWithAssetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveWorkspaceWithAssetRequest) ProtoMessage() {}
+
+func (x *SaveWorkspaceWithAssetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveWorkspaceWithAssetRequest.ProtoReflect.Descriptor instead.
+func (*SaveWorkspaceWithAssetRequest) Descriptor() ([]byte, []int) {
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *SaveWorkspaceWithAssetRequest) GetWorkspace() *Workspace {
+	if x != nil {
+		return x.Workspace
+	}
+	return nil
+}
+
+func (x *SaveWorkspaceWithAssetRequest) GetBaseRevision() int32 {
+	if x != nil {
+		return x.BaseRevision
+	}
+	return 0
+}
+
+func (x *SaveWorkspaceWithAssetRequest) GetActor() string {
+	if x != nil {
+		return x.Actor
+	}
+	return ""
+}
+
+func (x *SaveWorkspaceWithAssetRequest) GetAssetName() string {
+	if x != nil {
+		return x.AssetName
+	}
+	return ""
+}
+
+func (x *SaveWorkspaceWithAssetRequest) GetAssetMime() string {
+	if x != nil {
+		return x.AssetMime
+	}
+	return ""
+}
+
+func (x *SaveWorkspaceWithAssetRequest) GetAssetData() []byte {
+	if x != nil {
+		return x.AssetData
+	}
+	return nil
+}
+
+func (x *SaveWorkspaceWithAssetRequest) GetAssetFidelity() string {
+	if x != nil {
+		return x.AssetFidelity
+	}
+	return ""
+}
+
+type SaveWorkspaceWithAssetResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Workspace     *Workspace             `protobuf:"bytes,1,opt,name=workspace,proto3" json:"workspace,omitempty"`
+	Asset         *WorkspaceAsset        `protobuf:"bytes,2,opt,name=asset,proto3" json:"asset,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveWorkspaceWithAssetResponse) Reset() {
+	*x = SaveWorkspaceWithAssetResponse{}
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveWorkspaceWithAssetResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveWorkspaceWithAssetResponse) ProtoMessage() {}
+
+func (x *SaveWorkspaceWithAssetResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveWorkspaceWithAssetResponse.ProtoReflect.Descriptor instead.
+func (*SaveWorkspaceWithAssetResponse) Descriptor() ([]byte, []int) {
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *SaveWorkspaceWithAssetResponse) GetWorkspace() *Workspace {
+	if x != nil {
+		return x.Workspace
+	}
+	return nil
+}
+
+func (x *SaveWorkspaceWithAssetResponse) GetAsset() *WorkspaceAsset {
+	if x != nil {
+		return x.Asset
 	}
 	return nil
 }
@@ -1569,7 +2088,7 @@ type DeleteWorkspaceRequest struct {
 
 func (x *DeleteWorkspaceRequest) Reset() {
 	*x = DeleteWorkspaceRequest{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[18]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1581,7 +2100,7 @@ func (x *DeleteWorkspaceRequest) String() string {
 func (*DeleteWorkspaceRequest) ProtoMessage() {}
 
 func (x *DeleteWorkspaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[18]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1594,7 +2113,7 @@ func (x *DeleteWorkspaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWorkspaceRequest.ProtoReflect.Descriptor instead.
 func (*DeleteWorkspaceRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{18}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *DeleteWorkspaceRequest) GetId() string {
@@ -1613,7 +2132,7 @@ type DeleteWorkspaceResponse struct {
 
 func (x *DeleteWorkspaceResponse) Reset() {
 	*x = DeleteWorkspaceResponse{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[19]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1625,7 +2144,7 @@ func (x *DeleteWorkspaceResponse) String() string {
 func (*DeleteWorkspaceResponse) ProtoMessage() {}
 
 func (x *DeleteWorkspaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[19]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1638,7 +2157,7 @@ func (x *DeleteWorkspaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWorkspaceResponse.ProtoReflect.Descriptor instead.
 func (*DeleteWorkspaceResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{19}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *DeleteWorkspaceResponse) GetDeleted() bool {
@@ -1658,7 +2177,7 @@ type ForkWorkspaceRequest struct {
 
 func (x *ForkWorkspaceRequest) Reset() {
 	*x = ForkWorkspaceRequest{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[20]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1670,7 +2189,7 @@ func (x *ForkWorkspaceRequest) String() string {
 func (*ForkWorkspaceRequest) ProtoMessage() {}
 
 func (x *ForkWorkspaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[20]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1683,7 +2202,7 @@ func (x *ForkWorkspaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForkWorkspaceRequest.ProtoReflect.Descriptor instead.
 func (*ForkWorkspaceRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{20}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ForkWorkspaceRequest) GetId() string {
@@ -1709,7 +2228,7 @@ type ForkWorkspaceResponse struct {
 
 func (x *ForkWorkspaceResponse) Reset() {
 	*x = ForkWorkspaceResponse{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[21]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1721,7 +2240,7 @@ func (x *ForkWorkspaceResponse) String() string {
 func (*ForkWorkspaceResponse) ProtoMessage() {}
 
 func (x *ForkWorkspaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[21]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1734,7 +2253,7 @@ func (x *ForkWorkspaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForkWorkspaceResponse.ProtoReflect.Descriptor instead.
 func (*ForkWorkspaceResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{21}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ForkWorkspaceResponse) GetWorkspace() *Workspace {
@@ -1753,7 +2272,7 @@ type ValidateWorkspaceRequest struct {
 
 func (x *ValidateWorkspaceRequest) Reset() {
 	*x = ValidateWorkspaceRequest{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[22]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1765,7 +2284,7 @@ func (x *ValidateWorkspaceRequest) String() string {
 func (*ValidateWorkspaceRequest) ProtoMessage() {}
 
 func (x *ValidateWorkspaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[22]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1778,7 +2297,7 @@ func (x *ValidateWorkspaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateWorkspaceRequest.ProtoReflect.Descriptor instead.
 func (*ValidateWorkspaceRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{22}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ValidateWorkspaceRequest) GetWorkspace() *Workspace {
@@ -1798,7 +2317,7 @@ type ValidationIssue struct {
 
 func (x *ValidationIssue) Reset() {
 	*x = ValidationIssue{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[23]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1810,7 +2329,7 @@ func (x *ValidationIssue) String() string {
 func (*ValidationIssue) ProtoMessage() {}
 
 func (x *ValidationIssue) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[23]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1823,7 +2342,7 @@ func (x *ValidationIssue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidationIssue.ProtoReflect.Descriptor instead.
 func (*ValidationIssue) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{23}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ValidationIssue) GetPath() string {
@@ -1850,7 +2369,7 @@ type ValidateWorkspaceResponse struct {
 
 func (x *ValidateWorkspaceResponse) Reset() {
 	*x = ValidateWorkspaceResponse{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[24]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1862,7 +2381,7 @@ func (x *ValidateWorkspaceResponse) String() string {
 func (*ValidateWorkspaceResponse) ProtoMessage() {}
 
 func (x *ValidateWorkspaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[24]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1875,7 +2394,7 @@ func (x *ValidateWorkspaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateWorkspaceResponse.ProtoReflect.Descriptor instead.
 func (*ValidateWorkspaceResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{24}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ValidateWorkspaceResponse) GetValid() bool {
@@ -1904,7 +2423,7 @@ type WorkspaceRevision struct {
 
 func (x *WorkspaceRevision) Reset() {
 	*x = WorkspaceRevision{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[25]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1916,7 +2435,7 @@ func (x *WorkspaceRevision) String() string {
 func (*WorkspaceRevision) ProtoMessage() {}
 
 func (x *WorkspaceRevision) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[25]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1929,7 +2448,7 @@ func (x *WorkspaceRevision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceRevision.ProtoReflect.Descriptor instead.
 func (*WorkspaceRevision) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{25}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *WorkspaceRevision) GetRevision() int32 {
@@ -1970,7 +2489,7 @@ type ListWorkspaceRevisionsRequest struct {
 
 func (x *ListWorkspaceRevisionsRequest) Reset() {
 	*x = ListWorkspaceRevisionsRequest{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[26]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1982,7 +2501,7 @@ func (x *ListWorkspaceRevisionsRequest) String() string {
 func (*ListWorkspaceRevisionsRequest) ProtoMessage() {}
 
 func (x *ListWorkspaceRevisionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[26]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1995,7 +2514,7 @@ func (x *ListWorkspaceRevisionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkspaceRevisionsRequest.ProtoReflect.Descriptor instead.
 func (*ListWorkspaceRevisionsRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{26}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListWorkspaceRevisionsRequest) GetId() string {
@@ -2021,7 +2540,7 @@ type ListWorkspaceRevisionsResponse struct {
 
 func (x *ListWorkspaceRevisionsResponse) Reset() {
 	*x = ListWorkspaceRevisionsResponse{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[27]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2033,7 +2552,7 @@ func (x *ListWorkspaceRevisionsResponse) String() string {
 func (*ListWorkspaceRevisionsResponse) ProtoMessage() {}
 
 func (x *ListWorkspaceRevisionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[27]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2046,7 +2565,7 @@ func (x *ListWorkspaceRevisionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkspaceRevisionsResponse.ProtoReflect.Descriptor instead.
 func (*ListWorkspaceRevisionsResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{27}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ListWorkspaceRevisionsResponse) GetRevisions() []*WorkspaceRevision {
@@ -2068,7 +2587,7 @@ type WorkspaceAssistState struct {
 
 func (x *WorkspaceAssistState) Reset() {
 	*x = WorkspaceAssistState{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[28]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2080,7 +2599,7 @@ func (x *WorkspaceAssistState) String() string {
 func (*WorkspaceAssistState) ProtoMessage() {}
 
 func (x *WorkspaceAssistState) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[28]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2093,7 +2612,7 @@ func (x *WorkspaceAssistState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceAssistState.ProtoReflect.Descriptor instead.
 func (*WorkspaceAssistState) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{28}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *WorkspaceAssistState) GetDisplayId() string {
@@ -2124,7 +2643,7 @@ type WorkspaceAssistScope struct {
 
 func (x *WorkspaceAssistScope) Reset() {
 	*x = WorkspaceAssistScope{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[29]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2136,7 +2655,7 @@ func (x *WorkspaceAssistScope) String() string {
 func (*WorkspaceAssistScope) ProtoMessage() {}
 
 func (x *WorkspaceAssistScope) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[29]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2149,7 +2668,7 @@ func (x *WorkspaceAssistScope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceAssistScope.ProtoReflect.Descriptor instead.
 func (*WorkspaceAssistScope) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{29}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *WorkspaceAssistScope) GetKind() string {
@@ -2192,7 +2711,7 @@ type AssistWorkspaceRequest struct {
 
 func (x *AssistWorkspaceRequest) Reset() {
 	*x = AssistWorkspaceRequest{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[30]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2204,7 +2723,7 @@ func (x *AssistWorkspaceRequest) String() string {
 func (*AssistWorkspaceRequest) ProtoMessage() {}
 
 func (x *AssistWorkspaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[30]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2217,7 +2736,7 @@ func (x *AssistWorkspaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssistWorkspaceRequest.ProtoReflect.Descriptor instead.
 func (*AssistWorkspaceRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{30}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *AssistWorkspaceRequest) GetId() string {
@@ -2283,7 +2802,7 @@ type WorkspaceAssistOperation struct {
 
 func (x *WorkspaceAssistOperation) Reset() {
 	*x = WorkspaceAssistOperation{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[31]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2295,7 +2814,7 @@ func (x *WorkspaceAssistOperation) String() string {
 func (*WorkspaceAssistOperation) ProtoMessage() {}
 
 func (x *WorkspaceAssistOperation) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[31]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2308,7 +2827,7 @@ func (x *WorkspaceAssistOperation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceAssistOperation.ProtoReflect.Descriptor instead.
 func (*WorkspaceAssistOperation) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{31}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *WorkspaceAssistOperation) GetId() string {
@@ -2358,7 +2877,7 @@ type AssistWorkspaceResponse struct {
 
 func (x *AssistWorkspaceResponse) Reset() {
 	*x = AssistWorkspaceResponse{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[32]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2370,7 +2889,7 @@ func (x *AssistWorkspaceResponse) String() string {
 func (*AssistWorkspaceResponse) ProtoMessage() {}
 
 func (x *AssistWorkspaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[32]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2383,7 +2902,7 @@ func (x *AssistWorkspaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssistWorkspaceResponse.ProtoReflect.Descriptor instead.
 func (*AssistWorkspaceResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{32}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *AssistWorkspaceResponse) GetRevision() int32 {
@@ -2408,24 +2927,27 @@ func (x *AssistWorkspaceResponse) GetProposalJson() string {
 }
 
 type WorkspaceAsset struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	WorkspaceId   string                 `protobuf:"bytes,2,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Mime          string                 `protobuf:"bytes,4,opt,name=mime,proto3" json:"mime,omitempty"`
-	Bytes         int64                  `protobuf:"varint,5,opt,name=bytes,proto3" json:"bytes,omitempty"`
-	Width         int32                  `protobuf:"varint,6,opt,name=width,proto3" json:"width,omitempty"`
-	Height        int32                  `protobuf:"varint,7,opt,name=height,proto3" json:"height,omitempty"`
-	Fidelity      string                 `protobuf:"bytes,8,opt,name=fidelity,proto3" json:"fidelity,omitempty"`
-	AddedAt       string                 `protobuf:"bytes,9,opt,name=added_at,json=addedAt,proto3" json:"added_at,omitempty"`
-	Url           string                 `protobuf:"bytes,10,opt,name=url,proto3" json:"url,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	WorkspaceId    string                 `protobuf:"bytes,2,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Name           string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Mime           string                 `protobuf:"bytes,4,opt,name=mime,proto3" json:"mime,omitempty"`
+	Bytes          int64                  `protobuf:"varint,5,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	Width          int32                  `protobuf:"varint,6,opt,name=width,proto3" json:"width,omitempty"`
+	Height         int32                  `protobuf:"varint,7,opt,name=height,proto3" json:"height,omitempty"`
+	Fidelity       string                 `protobuf:"bytes,8,opt,name=fidelity,proto3" json:"fidelity,omitempty"`
+	AddedAt        string                 `protobuf:"bytes,9,opt,name=added_at,json=addedAt,proto3" json:"added_at,omitempty"`
+	Url            string                 `protobuf:"bytes,10,opt,name=url,proto3" json:"url,omitempty"`
+	Rights         *WorkspaceAssetRights  `protobuf:"bytes,11,opt,name=rights,proto3" json:"rights,omitempty"`
+	Sha256         string                 `protobuf:"bytes,12,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	RightsRevision int32                  `protobuf:"varint,13,opt,name=rights_revision,json=rightsRevision,proto3" json:"rights_revision,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *WorkspaceAsset) Reset() {
 	*x = WorkspaceAsset{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[33]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2437,7 +2959,7 @@ func (x *WorkspaceAsset) String() string {
 func (*WorkspaceAsset) ProtoMessage() {}
 
 func (x *WorkspaceAsset) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[33]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2450,7 +2972,7 @@ func (x *WorkspaceAsset) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceAsset.ProtoReflect.Descriptor instead.
 func (*WorkspaceAsset) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{33}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *WorkspaceAsset) GetId() string {
@@ -2523,6 +3045,145 @@ func (x *WorkspaceAsset) GetUrl() string {
 	return ""
 }
 
+func (x *WorkspaceAsset) GetRights() *WorkspaceAssetRights {
+	if x != nil {
+		return x.Rights
+	}
+	return nil
+}
+
+func (x *WorkspaceAsset) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+func (x *WorkspaceAsset) GetRightsRevision() int32 {
+	if x != nil {
+		return x.RightsRevision
+	}
+	return 0
+}
+
+// WorkspaceAssetRights is the per-material rights assertion and provenance.
+// It records a person's declaration; it is not an automated legal review.
+type WorkspaceAssetRights struct {
+	state          protoimpl.MessageState     `protogen:"open.v1"`
+	Status         WorkspaceAssetRightsStatus `protobuf:"varint,1,opt,name=status,proto3,enum=vrooli.react_component_library.v1.workspace.WorkspaceAssetRightsStatus" json:"status,omitempty"`
+	SourceLocator  string                     `protobuf:"bytes,2,opt,name=source_locator,json=sourceLocator,proto3" json:"source_locator,omitempty"`
+	SourceRevision string                     `protobuf:"bytes,3,opt,name=source_revision,json=sourceRevision,proto3" json:"source_revision,omitempty"`
+	LicenseId      string                     `protobuf:"bytes,4,opt,name=license_id,json=licenseId,proto3" json:"license_id,omitempty"`
+	LicenseUrl     string                     `protobuf:"bytes,5,opt,name=license_url,json=licenseUrl,proto3" json:"license_url,omitempty"`
+	Attribution    string                     `protobuf:"bytes,6,opt,name=attribution,proto3" json:"attribution,omitempty"`
+	AllowedUses    []string                   `protobuf:"bytes,7,rep,name=allowed_uses,json=allowedUses,proto3" json:"allowed_uses,omitempty"`
+	RecordedBy     string                     `protobuf:"bytes,8,opt,name=recorded_by,json=recordedBy,proto3" json:"recorded_by,omitempty"`
+	RecordedAt     string                     `protobuf:"bytes,9,opt,name=recorded_at,json=recordedAt,proto3" json:"recorded_at,omitempty"`
+	SchemaVersion  string                     `protobuf:"bytes,10,opt,name=schema_version,json=schemaVersion,proto3" json:"schema_version,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *WorkspaceAssetRights) Reset() {
+	*x = WorkspaceAssetRights{}
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkspaceAssetRights) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkspaceAssetRights) ProtoMessage() {}
+
+func (x *WorkspaceAssetRights) ProtoReflect() protoreflect.Message {
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkspaceAssetRights.ProtoReflect.Descriptor instead.
+func (*WorkspaceAssetRights) Descriptor() ([]byte, []int) {
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *WorkspaceAssetRights) GetStatus() WorkspaceAssetRightsStatus {
+	if x != nil {
+		return x.Status
+	}
+	return WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_UNSPECIFIED
+}
+
+func (x *WorkspaceAssetRights) GetSourceLocator() string {
+	if x != nil {
+		return x.SourceLocator
+	}
+	return ""
+}
+
+func (x *WorkspaceAssetRights) GetSourceRevision() string {
+	if x != nil {
+		return x.SourceRevision
+	}
+	return ""
+}
+
+func (x *WorkspaceAssetRights) GetLicenseId() string {
+	if x != nil {
+		return x.LicenseId
+	}
+	return ""
+}
+
+func (x *WorkspaceAssetRights) GetLicenseUrl() string {
+	if x != nil {
+		return x.LicenseUrl
+	}
+	return ""
+}
+
+func (x *WorkspaceAssetRights) GetAttribution() string {
+	if x != nil {
+		return x.Attribution
+	}
+	return ""
+}
+
+func (x *WorkspaceAssetRights) GetAllowedUses() []string {
+	if x != nil {
+		return x.AllowedUses
+	}
+	return nil
+}
+
+func (x *WorkspaceAssetRights) GetRecordedBy() string {
+	if x != nil {
+		return x.RecordedBy
+	}
+	return ""
+}
+
+func (x *WorkspaceAssetRights) GetRecordedAt() string {
+	if x != nil {
+		return x.RecordedAt
+	}
+	return ""
+}
+
+func (x *WorkspaceAssetRights) GetSchemaVersion() string {
+	if x != nil {
+		return x.SchemaVersion
+	}
+	return ""
+}
+
 type ListWorkspaceAssetsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -2532,7 +3193,7 @@ type ListWorkspaceAssetsRequest struct {
 
 func (x *ListWorkspaceAssetsRequest) Reset() {
 	*x = ListWorkspaceAssetsRequest{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[34]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2544,7 +3205,7 @@ func (x *ListWorkspaceAssetsRequest) String() string {
 func (*ListWorkspaceAssetsRequest) ProtoMessage() {}
 
 func (x *ListWorkspaceAssetsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[34]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2557,7 +3218,7 @@ func (x *ListWorkspaceAssetsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkspaceAssetsRequest.ProtoReflect.Descriptor instead.
 func (*ListWorkspaceAssetsRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{34}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ListWorkspaceAssetsRequest) GetWorkspaceId() string {
@@ -2576,7 +3237,7 @@ type ListWorkspaceAssetsResponse struct {
 
 func (x *ListWorkspaceAssetsResponse) Reset() {
 	*x = ListWorkspaceAssetsResponse{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[35]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2588,7 +3249,7 @@ func (x *ListWorkspaceAssetsResponse) String() string {
 func (*ListWorkspaceAssetsResponse) ProtoMessage() {}
 
 func (x *ListWorkspaceAssetsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[35]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2601,7 +3262,7 @@ func (x *ListWorkspaceAssetsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkspaceAssetsResponse.ProtoReflect.Descriptor instead.
 func (*ListWorkspaceAssetsResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{35}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ListWorkspaceAssetsResponse) GetAssets() []*WorkspaceAsset {
@@ -2619,7 +3280,7 @@ type ListAllWorkspaceAssetsRequest struct {
 
 func (x *ListAllWorkspaceAssetsRequest) Reset() {
 	*x = ListAllWorkspaceAssetsRequest{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[36]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2631,7 +3292,7 @@ func (x *ListAllWorkspaceAssetsRequest) String() string {
 func (*ListAllWorkspaceAssetsRequest) ProtoMessage() {}
 
 func (x *ListAllWorkspaceAssetsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[36]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2644,7 +3305,7 @@ func (x *ListAllWorkspaceAssetsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAllWorkspaceAssetsRequest.ProtoReflect.Descriptor instead.
 func (*ListAllWorkspaceAssetsRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{36}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{42}
 }
 
 type ListAllWorkspaceAssetsResponse struct {
@@ -2656,7 +3317,7 @@ type ListAllWorkspaceAssetsResponse struct {
 
 func (x *ListAllWorkspaceAssetsResponse) Reset() {
 	*x = ListAllWorkspaceAssetsResponse{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[37]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2668,7 +3329,7 @@ func (x *ListAllWorkspaceAssetsResponse) String() string {
 func (*ListAllWorkspaceAssetsResponse) ProtoMessage() {}
 
 func (x *ListAllWorkspaceAssetsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[37]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2681,7 +3342,7 @@ func (x *ListAllWorkspaceAssetsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAllWorkspaceAssetsResponse.ProtoReflect.Descriptor instead.
 func (*ListAllWorkspaceAssetsResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{37}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ListAllWorkspaceAssetsResponse) GetAssets() []*WorkspaceAsset {
@@ -2704,7 +3365,7 @@ type CreateWorkspaceAssetRequest struct {
 
 func (x *CreateWorkspaceAssetRequest) Reset() {
 	*x = CreateWorkspaceAssetRequest{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[38]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2716,7 +3377,7 @@ func (x *CreateWorkspaceAssetRequest) String() string {
 func (*CreateWorkspaceAssetRequest) ProtoMessage() {}
 
 func (x *CreateWorkspaceAssetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[38]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2729,7 +3390,7 @@ func (x *CreateWorkspaceAssetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateWorkspaceAssetRequest.ProtoReflect.Descriptor instead.
 func (*CreateWorkspaceAssetRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{38}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *CreateWorkspaceAssetRequest) GetWorkspaceId() string {
@@ -2776,7 +3437,7 @@ type CreateWorkspaceAssetResponse struct {
 
 func (x *CreateWorkspaceAssetResponse) Reset() {
 	*x = CreateWorkspaceAssetResponse{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[39]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2788,7 +3449,7 @@ func (x *CreateWorkspaceAssetResponse) String() string {
 func (*CreateWorkspaceAssetResponse) ProtoMessage() {}
 
 func (x *CreateWorkspaceAssetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[39]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2801,10 +3462,130 @@ func (x *CreateWorkspaceAssetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateWorkspaceAssetResponse.ProtoReflect.Descriptor instead.
 func (*CreateWorkspaceAssetResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{39}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *CreateWorkspaceAssetResponse) GetAsset() *WorkspaceAsset {
+	if x != nil {
+		return x.Asset
+	}
+	return nil
+}
+
+type SetWorkspaceAssetRightsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	AssetId       string                 `protobuf:"bytes,2,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
+	BaseRevision  int32                  `protobuf:"varint,3,opt,name=base_revision,json=baseRevision,proto3" json:"base_revision,omitempty"`
+	Actor         string                 `protobuf:"bytes,4,opt,name=actor,proto3" json:"actor,omitempty"`
+	Rights        *WorkspaceAssetRights  `protobuf:"bytes,5,opt,name=rights,proto3" json:"rights,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetWorkspaceAssetRightsRequest) Reset() {
+	*x = SetWorkspaceAssetRightsRequest{}
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetWorkspaceAssetRightsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetWorkspaceAssetRightsRequest) ProtoMessage() {}
+
+func (x *SetWorkspaceAssetRightsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetWorkspaceAssetRightsRequest.ProtoReflect.Descriptor instead.
+func (*SetWorkspaceAssetRightsRequest) Descriptor() ([]byte, []int) {
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *SetWorkspaceAssetRightsRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *SetWorkspaceAssetRightsRequest) GetAssetId() string {
+	if x != nil {
+		return x.AssetId
+	}
+	return ""
+}
+
+func (x *SetWorkspaceAssetRightsRequest) GetBaseRevision() int32 {
+	if x != nil {
+		return x.BaseRevision
+	}
+	return 0
+}
+
+func (x *SetWorkspaceAssetRightsRequest) GetActor() string {
+	if x != nil {
+		return x.Actor
+	}
+	return ""
+}
+
+func (x *SetWorkspaceAssetRightsRequest) GetRights() *WorkspaceAssetRights {
+	if x != nil {
+		return x.Rights
+	}
+	return nil
+}
+
+type SetWorkspaceAssetRightsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Asset         *WorkspaceAsset        `protobuf:"bytes,1,opt,name=asset,proto3" json:"asset,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetWorkspaceAssetRightsResponse) Reset() {
+	*x = SetWorkspaceAssetRightsResponse{}
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetWorkspaceAssetRightsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetWorkspaceAssetRightsResponse) ProtoMessage() {}
+
+func (x *SetWorkspaceAssetRightsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetWorkspaceAssetRightsResponse.ProtoReflect.Descriptor instead.
+func (*SetWorkspaceAssetRightsResponse) Descriptor() ([]byte, []int) {
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *SetWorkspaceAssetRightsResponse) GetAsset() *WorkspaceAsset {
 	if x != nil {
 		return x.Asset
 	}
@@ -2821,7 +3602,7 @@ type DeleteWorkspaceAssetRequest struct {
 
 func (x *DeleteWorkspaceAssetRequest) Reset() {
 	*x = DeleteWorkspaceAssetRequest{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[40]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2833,7 +3614,7 @@ func (x *DeleteWorkspaceAssetRequest) String() string {
 func (*DeleteWorkspaceAssetRequest) ProtoMessage() {}
 
 func (x *DeleteWorkspaceAssetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[40]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2846,7 +3627,7 @@ func (x *DeleteWorkspaceAssetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWorkspaceAssetRequest.ProtoReflect.Descriptor instead.
 func (*DeleteWorkspaceAssetRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{40}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *DeleteWorkspaceAssetRequest) GetWorkspaceId() string {
@@ -2872,7 +3653,7 @@ type DeleteWorkspaceAssetResponse struct {
 
 func (x *DeleteWorkspaceAssetResponse) Reset() {
 	*x = DeleteWorkspaceAssetResponse{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[41]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2884,7 +3665,7 @@ func (x *DeleteWorkspaceAssetResponse) String() string {
 func (*DeleteWorkspaceAssetResponse) ProtoMessage() {}
 
 func (x *DeleteWorkspaceAssetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[41]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2897,7 +3678,7 @@ func (x *DeleteWorkspaceAssetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWorkspaceAssetResponse.ProtoReflect.Descriptor instead.
 func (*DeleteWorkspaceAssetResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{41}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *DeleteWorkspaceAssetResponse) GetDeleted() bool {
@@ -2921,7 +3702,7 @@ type CaptureWorkspaceStateRequest struct {
 
 func (x *CaptureWorkspaceStateRequest) Reset() {
 	*x = CaptureWorkspaceStateRequest{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[42]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2933,7 +3714,7 @@ func (x *CaptureWorkspaceStateRequest) String() string {
 func (*CaptureWorkspaceStateRequest) ProtoMessage() {}
 
 func (x *CaptureWorkspaceStateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[42]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2946,7 +3727,7 @@ func (x *CaptureWorkspaceStateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureWorkspaceStateRequest.ProtoReflect.Descriptor instead.
 func (*CaptureWorkspaceStateRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{42}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *CaptureWorkspaceStateRequest) GetWorkspaceId() string {
@@ -3010,7 +3791,7 @@ type WorkspaceCaptureEvidence struct {
 
 func (x *WorkspaceCaptureEvidence) Reset() {
 	*x = WorkspaceCaptureEvidence{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[43]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3022,7 +3803,7 @@ func (x *WorkspaceCaptureEvidence) String() string {
 func (*WorkspaceCaptureEvidence) ProtoMessage() {}
 
 func (x *WorkspaceCaptureEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[43]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3035,7 +3816,7 @@ func (x *WorkspaceCaptureEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceCaptureEvidence.ProtoReflect.Descriptor instead.
 func (*WorkspaceCaptureEvidence) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{43}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *WorkspaceCaptureEvidence) GetSchemaVersion() string {
@@ -3127,7 +3908,7 @@ type WorkspaceCaptureArtifact struct {
 
 func (x *WorkspaceCaptureArtifact) Reset() {
 	*x = WorkspaceCaptureArtifact{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[44]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3139,7 +3920,7 @@ func (x *WorkspaceCaptureArtifact) String() string {
 func (*WorkspaceCaptureArtifact) ProtoMessage() {}
 
 func (x *WorkspaceCaptureArtifact) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[44]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3152,7 +3933,7 @@ func (x *WorkspaceCaptureArtifact) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceCaptureArtifact.ProtoReflect.Descriptor instead.
 func (*WorkspaceCaptureArtifact) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{44}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *WorkspaceCaptureArtifact) GetReference() string {
@@ -3194,7 +3975,7 @@ type CaptureWorkspaceStateResponse struct {
 
 func (x *CaptureWorkspaceStateResponse) Reset() {
 	*x = CaptureWorkspaceStateResponse{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[45]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3206,7 +3987,7 @@ func (x *CaptureWorkspaceStateResponse) String() string {
 func (*CaptureWorkspaceStateResponse) ProtoMessage() {}
 
 func (x *CaptureWorkspaceStateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[45]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3219,7 +4000,7 @@ func (x *CaptureWorkspaceStateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureWorkspaceStateResponse.ProtoReflect.Descriptor instead.
 func (*CaptureWorkspaceStateResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{45}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *CaptureWorkspaceStateResponse) GetWorkspaceRevision() int32 {
@@ -3253,7 +4034,7 @@ type GetWorkspaceStateCaptureRequest struct {
 
 func (x *GetWorkspaceStateCaptureRequest) Reset() {
 	*x = GetWorkspaceStateCaptureRequest{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[46]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3265,7 +4046,7 @@ func (x *GetWorkspaceStateCaptureRequest) String() string {
 func (*GetWorkspaceStateCaptureRequest) ProtoMessage() {}
 
 func (x *GetWorkspaceStateCaptureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[46]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3278,7 +4059,7 @@ func (x *GetWorkspaceStateCaptureRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkspaceStateCaptureRequest.ProtoReflect.Descriptor instead.
 func (*GetWorkspaceStateCaptureRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{46}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *GetWorkspaceStateCaptureRequest) GetWorkspaceId() string {
@@ -3311,7 +4092,7 @@ type WorkspaceCaptureReceipt struct {
 
 func (x *WorkspaceCaptureReceipt) Reset() {
 	*x = WorkspaceCaptureReceipt{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[47]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3323,7 +4104,7 @@ func (x *WorkspaceCaptureReceipt) String() string {
 func (*WorkspaceCaptureReceipt) ProtoMessage() {}
 
 func (x *WorkspaceCaptureReceipt) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[47]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3336,7 +4117,7 @@ func (x *WorkspaceCaptureReceipt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceCaptureReceipt.ProtoReflect.Descriptor instead.
 func (*WorkspaceCaptureReceipt) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{47}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *WorkspaceCaptureReceipt) GetId() string {
@@ -3405,7 +4186,7 @@ type ListWorkspaceCaptureReceiptsRequest struct {
 
 func (x *ListWorkspaceCaptureReceiptsRequest) Reset() {
 	*x = ListWorkspaceCaptureReceiptsRequest{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[48]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3417,7 +4198,7 @@ func (x *ListWorkspaceCaptureReceiptsRequest) String() string {
 func (*ListWorkspaceCaptureReceiptsRequest) ProtoMessage() {}
 
 func (x *ListWorkspaceCaptureReceiptsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[48]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3430,7 +4211,7 @@ func (x *ListWorkspaceCaptureReceiptsRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use ListWorkspaceCaptureReceiptsRequest.ProtoReflect.Descriptor instead.
 func (*ListWorkspaceCaptureReceiptsRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{48}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ListWorkspaceCaptureReceiptsRequest) GetWorkspaceId() string {
@@ -3456,7 +4237,7 @@ type ListWorkspaceCaptureReceiptsResponse struct {
 
 func (x *ListWorkspaceCaptureReceiptsResponse) Reset() {
 	*x = ListWorkspaceCaptureReceiptsResponse{}
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[49]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3468,7 +4249,7 @@ func (x *ListWorkspaceCaptureReceiptsResponse) String() string {
 func (*ListWorkspaceCaptureReceiptsResponse) ProtoMessage() {}
 
 func (x *ListWorkspaceCaptureReceiptsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[49]
+	mi := &file_react_component_library_v1_workspace_workspace_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3481,7 +4262,7 @@ func (x *ListWorkspaceCaptureReceiptsResponse) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use ListWorkspaceCaptureReceiptsResponse.ProtoReflect.Descriptor instead.
 func (*ListWorkspaceCaptureReceiptsResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{49}
+	return file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *ListWorkspaceCaptureReceiptsResponse) GetReceipts() []*WorkspaceCaptureReceipt {
@@ -3538,7 +4319,7 @@ const file_react_component_library_v1_workspace_workspace_proto_rawDesc = "" +
 	"created_at\x18\f \x01(\tR\tcreatedAt\x12\x1d\n" +
 	"\n" +
 	"updated_at\x18\r \x01(\tR\tupdatedAt\x12.\n" +
-	"\x13origin_workspace_id\x18\x0e \x01(\tR\x11originWorkspaceId\"\x82\x02\n" +
+	"\x13origin_workspace_id\x18\x0e \x01(\tR\x11originWorkspaceId\"\xf5\x02\n" +
 	"\rWorkspacePage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -3548,7 +4329,23 @@ const file_react_component_library_v1_workspace_workspace_proto_rawDesc = "" +
 	"\n" +
 	"sort_order\x18\x05 \x01(\x05R\tsortOrder\x12\x1b\n" +
 	"\tspec_json\x18\x06 \x01(\tR\bspecJson\x12Y\n" +
-	"\bdisplays\x18\a \x03(\v2=.vrooli.react_component_library.v1.workspace.WorkspaceDisplayR\bdisplays\"\x98\x02\n" +
+	"\bdisplays\x18\a \x03(\v2=.vrooli.react_component_library.v1.workspace.WorkspaceDisplayR\bdisplays\x12q\n" +
+	"\x0fsource_identity\x18\b \x01(\v2H.vrooli.react_component_library.v1.workspace.WorkspacePageSourceIdentityR\x0esourceIdentity\"\xf3\x03\n" +
+	"\x1bWorkspacePageSourceIdentity\x12%\n" +
+	"\x0eschema_version\x18\x01 \x01(\tR\rschemaVersion\x12X\n" +
+	"\x04kind\x18\x02 \x01(\x0e2D.vrooli.react_component_library.v1.workspace.WorkspacePageSourceKindR\x04kind\x12\x1d\n" +
+	"\n" +
+	"source_uri\x18\x03 \x01(\tR\tsourceUri\x12'\n" +
+	"\x0fsource_revision\x18\x04 \x01(\tR\x0esourceRevision\x120\n" +
+	"\x14source_digest_sha256\x18\x05 \x01(\tR\x12sourceDigestSha256\x12\x1d\n" +
+	"\n" +
+	"capture_id\x18\x06 \x01(\tR\tcaptureId\x126\n" +
+	"\x17capture_manifest_sha256\x18\a \x01(\tR\x15captureManifestSha256\x12\x1f\n" +
+	"\vcaptured_at\x18\b \x01(\tR\n" +
+	"capturedAt\x12&\n" +
+	"\x0fsource_build_id\x18\t \x01(\tR\rsourceBuildId\x129\n" +
+	"\x19mapped_page_digest_sha256\x18\n" +
+	" \x01(\tR\x16mappedPageDigestSha256\"\x98\x02\n" +
 	"\x10WorkspaceDisplay\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12R\n" +
 	"\x06device\x18\x02 \x01(\x0e2:.vrooli.react_component_library.v1.workspace.DisplayDeviceR\x06device\x12\x14\n" +
@@ -3628,13 +4425,40 @@ const file_react_component_library_v1_workspace_workspace_proto_rawDesc = "" +
 	"theme_json\x18\b \x01(\tR\tthemeJson\x12!\n" +
 	"\foptions_json\x18\t \x01(\tR\voptionsJson\"o\n" +
 	"\x17CreateWorkspaceResponse\x12T\n" +
-	"\tworkspace\x18\x01 \x01(\v26.vrooli.react_component_library.v1.workspace.WorkspaceR\tworkspace\"\xa7\x01\n" +
+	"\tworkspace\x18\x01 \x01(\v26.vrooli.react_component_library.v1.workspace.WorkspaceR\tworkspace\"\xb1\x02\n" +
+	"\x1fCreateWorkspaceWithAssetRequest\x12a\n" +
+	"\tworkspace\x18\x01 \x01(\v2C.vrooli.react_component_library.v1.workspace.CreateWorkspaceRequestR\tworkspace\x12\x1d\n" +
+	"\n" +
+	"asset_name\x18\x02 \x01(\tR\tassetName\x12\x1d\n" +
+	"\n" +
+	"asset_mime\x18\x03 \x01(\tR\tassetMime\x12\x1d\n" +
+	"\n" +
+	"asset_data\x18\x04 \x01(\fR\tassetData\x12%\n" +
+	"\x0easset_fidelity\x18\x05 \x01(\tR\rassetFidelity\x12'\n" +
+	"\x0fidempotency_key\x18\x06 \x01(\tR\x0eidempotencyKey\"\xcb\x01\n" +
+	" CreateWorkspaceWithAssetResponse\x12T\n" +
+	"\tworkspace\x18\x01 \x01(\v26.vrooli.react_component_library.v1.workspace.WorkspaceR\tworkspace\x12Q\n" +
+	"\x05asset\x18\x02 \x01(\v2;.vrooli.react_component_library.v1.workspace.WorkspaceAssetR\x05asset\"\xa7\x01\n" +
 	"\x14SaveWorkspaceRequest\x12T\n" +
 	"\tworkspace\x18\x01 \x01(\v26.vrooli.react_component_library.v1.workspace.WorkspaceR\tworkspace\x12#\n" +
 	"\rbase_revision\x18\x02 \x01(\x05R\fbaseRevision\x12\x14\n" +
 	"\x05actor\x18\x03 \x01(\tR\x05actor\"m\n" +
 	"\x15SaveWorkspaceResponse\x12T\n" +
-	"\tworkspace\x18\x01 \x01(\v26.vrooli.react_component_library.v1.workspace.WorkspaceR\tworkspace\"(\n" +
+	"\tworkspace\x18\x01 \x01(\v26.vrooli.react_component_library.v1.workspace.WorkspaceR\tworkspace\"\xb4\x02\n" +
+	"\x1dSaveWorkspaceWithAssetRequest\x12T\n" +
+	"\tworkspace\x18\x01 \x01(\v26.vrooli.react_component_library.v1.workspace.WorkspaceR\tworkspace\x12#\n" +
+	"\rbase_revision\x18\x02 \x01(\x05R\fbaseRevision\x12\x14\n" +
+	"\x05actor\x18\x03 \x01(\tR\x05actor\x12\x1d\n" +
+	"\n" +
+	"asset_name\x18\x04 \x01(\tR\tassetName\x12\x1d\n" +
+	"\n" +
+	"asset_mime\x18\x05 \x01(\tR\tassetMime\x12\x1d\n" +
+	"\n" +
+	"asset_data\x18\x06 \x01(\fR\tassetData\x12%\n" +
+	"\x0easset_fidelity\x18\a \x01(\tR\rassetFidelity\"\xc9\x01\n" +
+	"\x1eSaveWorkspaceWithAssetResponse\x12T\n" +
+	"\tworkspace\x18\x01 \x01(\v26.vrooli.react_component_library.v1.workspace.WorkspaceR\tworkspace\x12Q\n" +
+	"\x05asset\x18\x02 \x01(\v2;.vrooli.react_component_library.v1.workspace.WorkspaceAssetR\x05asset\"(\n" +
 	"\x16DeleteWorkspaceRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"3\n" +
 	"\x17DeleteWorkspaceResponse\x12\x18\n" +
@@ -3689,7 +4513,7 @@ const file_react_component_library_v1_workspace_workspace_proto_rawDesc = "" +
 	"\x17AssistWorkspaceResponse\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x05R\brevision\x12c\n" +
 	"\toperation\x18\x02 \x01(\v2E.vrooli.react_component_library.v1.workspace.WorkspaceAssistOperationR\toperation\x12#\n" +
-	"\rproposal_json\x18\x03 \x01(\tR\fproposalJson\"\xf8\x01\n" +
+	"\rproposal_json\x18\x03 \x01(\tR\fproposalJson\"\x94\x03\n" +
 	"\x0eWorkspaceAsset\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fworkspace_id\x18\x02 \x01(\tR\vworkspaceId\x12\x12\n" +
@@ -3701,7 +4525,26 @@ const file_react_component_library_v1_workspace_workspace_proto_rawDesc = "" +
 	"\bfidelity\x18\b \x01(\tR\bfidelity\x12\x19\n" +
 	"\badded_at\x18\t \x01(\tR\aaddedAt\x12\x10\n" +
 	"\x03url\x18\n" +
-	" \x01(\tR\x03url\"?\n" +
+	" \x01(\tR\x03url\x12Y\n" +
+	"\x06rights\x18\v \x01(\v2A.vrooli.react_component_library.v1.workspace.WorkspaceAssetRightsR\x06rights\x12\x16\n" +
+	"\x06sha256\x18\f \x01(\tR\x06sha256\x12'\n" +
+	"\x0frights_revision\x18\r \x01(\x05R\x0erightsRevision\"\xb5\x03\n" +
+	"\x14WorkspaceAssetRights\x12_\n" +
+	"\x06status\x18\x01 \x01(\x0e2G.vrooli.react_component_library.v1.workspace.WorkspaceAssetRightsStatusR\x06status\x12%\n" +
+	"\x0esource_locator\x18\x02 \x01(\tR\rsourceLocator\x12'\n" +
+	"\x0fsource_revision\x18\x03 \x01(\tR\x0esourceRevision\x12\x1d\n" +
+	"\n" +
+	"license_id\x18\x04 \x01(\tR\tlicenseId\x12\x1f\n" +
+	"\vlicense_url\x18\x05 \x01(\tR\n" +
+	"licenseUrl\x12 \n" +
+	"\vattribution\x18\x06 \x01(\tR\vattribution\x12!\n" +
+	"\fallowed_uses\x18\a \x03(\tR\vallowedUses\x12\x1f\n" +
+	"\vrecorded_by\x18\b \x01(\tR\n" +
+	"recordedBy\x12\x1f\n" +
+	"\vrecorded_at\x18\t \x01(\tR\n" +
+	"recordedAt\x12%\n" +
+	"\x0eschema_version\x18\n" +
+	" \x01(\tR\rschemaVersion\"?\n" +
 	"\x1aListWorkspaceAssetsRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"r\n" +
 	"\x1bListWorkspaceAssetsResponse\x12S\n" +
@@ -3716,6 +4559,14 @@ const file_react_component_library_v1_workspace_workspace_proto_rawDesc = "" +
 	"\x04data\x18\x04 \x01(\fR\x04data\x12\x1a\n" +
 	"\bfidelity\x18\x05 \x01(\tR\bfidelity\"q\n" +
 	"\x1cCreateWorkspaceAssetResponse\x12Q\n" +
+	"\x05asset\x18\x01 \x01(\v2;.vrooli.react_component_library.v1.workspace.WorkspaceAssetR\x05asset\"\xf4\x01\n" +
+	"\x1eSetWorkspaceAssetRightsRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x19\n" +
+	"\basset_id\x18\x02 \x01(\tR\aassetId\x12#\n" +
+	"\rbase_revision\x18\x03 \x01(\x05R\fbaseRevision\x12\x14\n" +
+	"\x05actor\x18\x04 \x01(\tR\x05actor\x12Y\n" +
+	"\x06rights\x18\x05 \x01(\v2A.vrooli.react_component_library.v1.workspace.WorkspaceAssetRightsR\x06rights\"t\n" +
+	"\x1fSetWorkspaceAssetRightsResponse\x12Q\n" +
 	"\x05asset\x18\x01 \x01(\v2;.vrooli.react_component_library.v1.workspace.WorkspaceAssetR\x05asset\"[\n" +
 	"\x1bDeleteWorkspaceAssetRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x19\n" +
@@ -3794,12 +4645,22 @@ const file_react_component_library_v1_workspace_workspace_proto_rawDesc = "" +
 	"\x18STATE_STATUS_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12STATE_STATUS_DRAFT\x10\x01\x12\x16\n" +
 	"\x12STATE_STATUS_READY\x10\x02\x12\x19\n" +
-	"\x15STATE_STATUS_CAPTURED\x10\x032\xd1\x19\n" +
+	"\x15STATE_STATUS_CAPTURED\x10\x03*r\n" +
+	"\x17WorkspacePageSourceKind\x12*\n" +
+	"&WORKSPACE_PAGE_SOURCE_KIND_UNSPECIFIED\x10\x00\x12+\n" +
+	"'WORKSPACE_PAGE_SOURCE_KIND_EXTERNAL_URL\x10\x01*\xe3\x01\n" +
+	"\x1aWorkspaceAssetRightsStatus\x12-\n" +
+	")WORKSPACE_ASSET_RIGHTS_STATUS_UNSPECIFIED\x10\x00\x120\n" +
+	",WORKSPACE_ASSET_RIGHTS_STATUS_REFERENCE_ONLY\x10\x01\x126\n" +
+	"2WORKSPACE_ASSET_RIGHTS_STATUS_CLEARED_FOR_SCENARIO\x10\x02\x12,\n" +
+	"(WORKSPACE_ASSET_RIGHTS_STATUS_PROHIBITED\x10\x032\xf6\x1d\n" +
 	"\x10WorkspaceService\x12\x99\x01\n" +
 	"\x0eListWorkspaces\x12B.vrooli.react_component_library.v1.workspace.ListWorkspacesRequest\x1aC.vrooli.react_component_library.v1.workspace.ListWorkspacesResponse\x12\x93\x01\n" +
 	"\fGetWorkspace\x12@.vrooli.react_component_library.v1.workspace.GetWorkspaceRequest\x1aA.vrooli.react_component_library.v1.workspace.GetWorkspaceResponse\x12\x9c\x01\n" +
-	"\x0fCreateWorkspace\x12C.vrooli.react_component_library.v1.workspace.CreateWorkspaceRequest\x1aD.vrooli.react_component_library.v1.workspace.CreateWorkspaceResponse\x12\x96\x01\n" +
-	"\rSaveWorkspace\x12A.vrooli.react_component_library.v1.workspace.SaveWorkspaceRequest\x1aB.vrooli.react_component_library.v1.workspace.SaveWorkspaceResponse\x12\x9c\x01\n" +
+	"\x0fCreateWorkspace\x12C.vrooli.react_component_library.v1.workspace.CreateWorkspaceRequest\x1aD.vrooli.react_component_library.v1.workspace.CreateWorkspaceResponse\x12\xb7\x01\n" +
+	"\x18CreateWorkspaceWithAsset\x12L.vrooli.react_component_library.v1.workspace.CreateWorkspaceWithAssetRequest\x1aM.vrooli.react_component_library.v1.workspace.CreateWorkspaceWithAssetResponse\x12\x96\x01\n" +
+	"\rSaveWorkspace\x12A.vrooli.react_component_library.v1.workspace.SaveWorkspaceRequest\x1aB.vrooli.react_component_library.v1.workspace.SaveWorkspaceResponse\x12\xb1\x01\n" +
+	"\x16SaveWorkspaceWithAsset\x12J.vrooli.react_component_library.v1.workspace.SaveWorkspaceWithAssetRequest\x1aK.vrooli.react_component_library.v1.workspace.SaveWorkspaceWithAssetResponse\x12\x9c\x01\n" +
 	"\x0fDeleteWorkspace\x12C.vrooli.react_component_library.v1.workspace.DeleteWorkspaceRequest\x1aD.vrooli.react_component_library.v1.workspace.DeleteWorkspaceResponse\x12\x96\x01\n" +
 	"\rForkWorkspace\x12A.vrooli.react_component_library.v1.workspace.ForkWorkspaceRequest\x1aB.vrooli.react_component_library.v1.workspace.ForkWorkspaceResponse\x12\xa2\x01\n" +
 	"\x11ValidateWorkspace\x12E.vrooli.react_component_library.v1.workspace.ValidateWorkspaceRequest\x1aF.vrooli.react_component_library.v1.workspace.ValidateWorkspaceResponse\x12\xb1\x01\n" +
@@ -3807,7 +4668,8 @@ const file_react_component_library_v1_workspace_workspace_proto_rawDesc = "" +
 	"\x0fAssistWorkspace\x12C.vrooli.react_component_library.v1.workspace.AssistWorkspaceRequest\x1aD.vrooli.react_component_library.v1.workspace.AssistWorkspaceResponse\x12\xa8\x01\n" +
 	"\x13ListWorkspaceAssets\x12G.vrooli.react_component_library.v1.workspace.ListWorkspaceAssetsRequest\x1aH.vrooli.react_component_library.v1.workspace.ListWorkspaceAssetsResponse\x12\xb1\x01\n" +
 	"\x16ListAllWorkspaceAssets\x12J.vrooli.react_component_library.v1.workspace.ListAllWorkspaceAssetsRequest\x1aK.vrooli.react_component_library.v1.workspace.ListAllWorkspaceAssetsResponse\x12\xab\x01\n" +
-	"\x14CreateWorkspaceAsset\x12H.vrooli.react_component_library.v1.workspace.CreateWorkspaceAssetRequest\x1aI.vrooli.react_component_library.v1.workspace.CreateWorkspaceAssetResponse\x12\xab\x01\n" +
+	"\x14CreateWorkspaceAsset\x12H.vrooli.react_component_library.v1.workspace.CreateWorkspaceAssetRequest\x1aI.vrooli.react_component_library.v1.workspace.CreateWorkspaceAssetResponse\x12\xb4\x01\n" +
+	"\x17SetWorkspaceAssetRights\x12K.vrooli.react_component_library.v1.workspace.SetWorkspaceAssetRightsRequest\x1aL.vrooli.react_component_library.v1.workspace.SetWorkspaceAssetRightsResponse\x12\xab\x01\n" +
 	"\x14DeleteWorkspaceAsset\x12H.vrooli.react_component_library.v1.workspace.DeleteWorkspaceAssetRequest\x1aI.vrooli.react_component_library.v1.workspace.DeleteWorkspaceAssetResponse\x12\xae\x01\n" +
 	"\x15CaptureWorkspaceState\x12I.vrooli.react_component_library.v1.workspace.CaptureWorkspaceStateRequest\x1aJ.vrooli.react_component_library.v1.workspace.CaptureWorkspaceStateResponse\x12\xb4\x01\n" +
 	"\x18GetWorkspaceStateCapture\x12L.vrooli.react_component_library.v1.workspace.GetWorkspaceStateCaptureRequest\x1aJ.vrooli.react_component_library.v1.workspace.CaptureWorkspaceStateResponse\x12\xc3\x01\n" +
@@ -3828,139 +4690,167 @@ func file_react_component_library_v1_workspace_workspace_proto_rawDescGZIP() []b
 	return file_react_component_library_v1_workspace_workspace_proto_rawDescData
 }
 
-var file_react_component_library_v1_workspace_workspace_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_react_component_library_v1_workspace_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
+var file_react_component_library_v1_workspace_workspace_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_react_component_library_v1_workspace_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 58)
 var file_react_component_library_v1_workspace_workspace_proto_goTypes = []any{
 	(WorkspaceProvenance)(0),                     // 0: vrooli.react_component_library.v1.workspace.WorkspaceProvenance
 	(DisplayDevice)(0),                           // 1: vrooli.react_component_library.v1.workspace.DisplayDevice
 	(StateStatus)(0),                             // 2: vrooli.react_component_library.v1.workspace.StateStatus
-	(*Workspace)(nil),                            // 3: vrooli.react_component_library.v1.workspace.Workspace
-	(*WorkspaceSummary)(nil),                     // 4: vrooli.react_component_library.v1.workspace.WorkspaceSummary
-	(*WorkspacePage)(nil),                        // 5: vrooli.react_component_library.v1.workspace.WorkspacePage
-	(*WorkspaceDisplay)(nil),                     // 6: vrooli.react_component_library.v1.workspace.WorkspaceDisplay
-	(*WorkspaceState)(nil),                       // 7: vrooli.react_component_library.v1.workspace.WorkspaceState
-	(*WorkspaceSourceBaseline)(nil),              // 8: vrooli.react_component_library.v1.workspace.WorkspaceSourceBaseline
-	(*ListWorkspaceSourceBaselinesRequest)(nil),  // 9: vrooli.react_component_library.v1.workspace.ListWorkspaceSourceBaselinesRequest
-	(*ListWorkspaceSourceBaselinesResponse)(nil), // 10: vrooli.react_component_library.v1.workspace.ListWorkspaceSourceBaselinesResponse
-	(*CreateWorkspaceSourceBaselineRequest)(nil), // 11: vrooli.react_component_library.v1.workspace.CreateWorkspaceSourceBaselineRequest
-	(*AcceptWorkspaceSourceBaselineRequest)(nil), // 12: vrooli.react_component_library.v1.workspace.AcceptWorkspaceSourceBaselineRequest
-	(*ListWorkspacesRequest)(nil),                // 13: vrooli.react_component_library.v1.workspace.ListWorkspacesRequest
-	(*ListWorkspacesResponse)(nil),               // 14: vrooli.react_component_library.v1.workspace.ListWorkspacesResponse
-	(*GetWorkspaceRequest)(nil),                  // 15: vrooli.react_component_library.v1.workspace.GetWorkspaceRequest
-	(*GetWorkspaceResponse)(nil),                 // 16: vrooli.react_component_library.v1.workspace.GetWorkspaceResponse
-	(*CreateWorkspaceRequest)(nil),               // 17: vrooli.react_component_library.v1.workspace.CreateWorkspaceRequest
-	(*CreateWorkspaceResponse)(nil),              // 18: vrooli.react_component_library.v1.workspace.CreateWorkspaceResponse
-	(*SaveWorkspaceRequest)(nil),                 // 19: vrooli.react_component_library.v1.workspace.SaveWorkspaceRequest
-	(*SaveWorkspaceResponse)(nil),                // 20: vrooli.react_component_library.v1.workspace.SaveWorkspaceResponse
-	(*DeleteWorkspaceRequest)(nil),               // 21: vrooli.react_component_library.v1.workspace.DeleteWorkspaceRequest
-	(*DeleteWorkspaceResponse)(nil),              // 22: vrooli.react_component_library.v1.workspace.DeleteWorkspaceResponse
-	(*ForkWorkspaceRequest)(nil),                 // 23: vrooli.react_component_library.v1.workspace.ForkWorkspaceRequest
-	(*ForkWorkspaceResponse)(nil),                // 24: vrooli.react_component_library.v1.workspace.ForkWorkspaceResponse
-	(*ValidateWorkspaceRequest)(nil),             // 25: vrooli.react_component_library.v1.workspace.ValidateWorkspaceRequest
-	(*ValidationIssue)(nil),                      // 26: vrooli.react_component_library.v1.workspace.ValidationIssue
-	(*ValidateWorkspaceResponse)(nil),            // 27: vrooli.react_component_library.v1.workspace.ValidateWorkspaceResponse
-	(*WorkspaceRevision)(nil),                    // 28: vrooli.react_component_library.v1.workspace.WorkspaceRevision
-	(*ListWorkspaceRevisionsRequest)(nil),        // 29: vrooli.react_component_library.v1.workspace.ListWorkspaceRevisionsRequest
-	(*ListWorkspaceRevisionsResponse)(nil),       // 30: vrooli.react_component_library.v1.workspace.ListWorkspaceRevisionsResponse
-	(*WorkspaceAssistState)(nil),                 // 31: vrooli.react_component_library.v1.workspace.WorkspaceAssistState
-	(*WorkspaceAssistScope)(nil),                 // 32: vrooli.react_component_library.v1.workspace.WorkspaceAssistScope
-	(*AssistWorkspaceRequest)(nil),               // 33: vrooli.react_component_library.v1.workspace.AssistWorkspaceRequest
-	(*WorkspaceAssistOperation)(nil),             // 34: vrooli.react_component_library.v1.workspace.WorkspaceAssistOperation
-	(*AssistWorkspaceResponse)(nil),              // 35: vrooli.react_component_library.v1.workspace.AssistWorkspaceResponse
-	(*WorkspaceAsset)(nil),                       // 36: vrooli.react_component_library.v1.workspace.WorkspaceAsset
-	(*ListWorkspaceAssetsRequest)(nil),           // 37: vrooli.react_component_library.v1.workspace.ListWorkspaceAssetsRequest
-	(*ListWorkspaceAssetsResponse)(nil),          // 38: vrooli.react_component_library.v1.workspace.ListWorkspaceAssetsResponse
-	(*ListAllWorkspaceAssetsRequest)(nil),        // 39: vrooli.react_component_library.v1.workspace.ListAllWorkspaceAssetsRequest
-	(*ListAllWorkspaceAssetsResponse)(nil),       // 40: vrooli.react_component_library.v1.workspace.ListAllWorkspaceAssetsResponse
-	(*CreateWorkspaceAssetRequest)(nil),          // 41: vrooli.react_component_library.v1.workspace.CreateWorkspaceAssetRequest
-	(*CreateWorkspaceAssetResponse)(nil),         // 42: vrooli.react_component_library.v1.workspace.CreateWorkspaceAssetResponse
-	(*DeleteWorkspaceAssetRequest)(nil),          // 43: vrooli.react_component_library.v1.workspace.DeleteWorkspaceAssetRequest
-	(*DeleteWorkspaceAssetResponse)(nil),         // 44: vrooli.react_component_library.v1.workspace.DeleteWorkspaceAssetResponse
-	(*CaptureWorkspaceStateRequest)(nil),         // 45: vrooli.react_component_library.v1.workspace.CaptureWorkspaceStateRequest
-	(*WorkspaceCaptureEvidence)(nil),             // 46: vrooli.react_component_library.v1.workspace.WorkspaceCaptureEvidence
-	(*WorkspaceCaptureArtifact)(nil),             // 47: vrooli.react_component_library.v1.workspace.WorkspaceCaptureArtifact
-	(*CaptureWorkspaceStateResponse)(nil),        // 48: vrooli.react_component_library.v1.workspace.CaptureWorkspaceStateResponse
-	(*GetWorkspaceStateCaptureRequest)(nil),      // 49: vrooli.react_component_library.v1.workspace.GetWorkspaceStateCaptureRequest
-	(*WorkspaceCaptureReceipt)(nil),              // 50: vrooli.react_component_library.v1.workspace.WorkspaceCaptureReceipt
-	(*ListWorkspaceCaptureReceiptsRequest)(nil),  // 51: vrooli.react_component_library.v1.workspace.ListWorkspaceCaptureReceiptsRequest
-	(*ListWorkspaceCaptureReceiptsResponse)(nil), // 52: vrooli.react_component_library.v1.workspace.ListWorkspaceCaptureReceiptsResponse
+	(WorkspacePageSourceKind)(0),                 // 3: vrooli.react_component_library.v1.workspace.WorkspacePageSourceKind
+	(WorkspaceAssetRightsStatus)(0),              // 4: vrooli.react_component_library.v1.workspace.WorkspaceAssetRightsStatus
+	(*Workspace)(nil),                            // 5: vrooli.react_component_library.v1.workspace.Workspace
+	(*WorkspaceSummary)(nil),                     // 6: vrooli.react_component_library.v1.workspace.WorkspaceSummary
+	(*WorkspacePage)(nil),                        // 7: vrooli.react_component_library.v1.workspace.WorkspacePage
+	(*WorkspacePageSourceIdentity)(nil),          // 8: vrooli.react_component_library.v1.workspace.WorkspacePageSourceIdentity
+	(*WorkspaceDisplay)(nil),                     // 9: vrooli.react_component_library.v1.workspace.WorkspaceDisplay
+	(*WorkspaceState)(nil),                       // 10: vrooli.react_component_library.v1.workspace.WorkspaceState
+	(*WorkspaceSourceBaseline)(nil),              // 11: vrooli.react_component_library.v1.workspace.WorkspaceSourceBaseline
+	(*ListWorkspaceSourceBaselinesRequest)(nil),  // 12: vrooli.react_component_library.v1.workspace.ListWorkspaceSourceBaselinesRequest
+	(*ListWorkspaceSourceBaselinesResponse)(nil), // 13: vrooli.react_component_library.v1.workspace.ListWorkspaceSourceBaselinesResponse
+	(*CreateWorkspaceSourceBaselineRequest)(nil), // 14: vrooli.react_component_library.v1.workspace.CreateWorkspaceSourceBaselineRequest
+	(*AcceptWorkspaceSourceBaselineRequest)(nil), // 15: vrooli.react_component_library.v1.workspace.AcceptWorkspaceSourceBaselineRequest
+	(*ListWorkspacesRequest)(nil),                // 16: vrooli.react_component_library.v1.workspace.ListWorkspacesRequest
+	(*ListWorkspacesResponse)(nil),               // 17: vrooli.react_component_library.v1.workspace.ListWorkspacesResponse
+	(*GetWorkspaceRequest)(nil),                  // 18: vrooli.react_component_library.v1.workspace.GetWorkspaceRequest
+	(*GetWorkspaceResponse)(nil),                 // 19: vrooli.react_component_library.v1.workspace.GetWorkspaceResponse
+	(*CreateWorkspaceRequest)(nil),               // 20: vrooli.react_component_library.v1.workspace.CreateWorkspaceRequest
+	(*CreateWorkspaceResponse)(nil),              // 21: vrooli.react_component_library.v1.workspace.CreateWorkspaceResponse
+	(*CreateWorkspaceWithAssetRequest)(nil),      // 22: vrooli.react_component_library.v1.workspace.CreateWorkspaceWithAssetRequest
+	(*CreateWorkspaceWithAssetResponse)(nil),     // 23: vrooli.react_component_library.v1.workspace.CreateWorkspaceWithAssetResponse
+	(*SaveWorkspaceRequest)(nil),                 // 24: vrooli.react_component_library.v1.workspace.SaveWorkspaceRequest
+	(*SaveWorkspaceResponse)(nil),                // 25: vrooli.react_component_library.v1.workspace.SaveWorkspaceResponse
+	(*SaveWorkspaceWithAssetRequest)(nil),        // 26: vrooli.react_component_library.v1.workspace.SaveWorkspaceWithAssetRequest
+	(*SaveWorkspaceWithAssetResponse)(nil),       // 27: vrooli.react_component_library.v1.workspace.SaveWorkspaceWithAssetResponse
+	(*DeleteWorkspaceRequest)(nil),               // 28: vrooli.react_component_library.v1.workspace.DeleteWorkspaceRequest
+	(*DeleteWorkspaceResponse)(nil),              // 29: vrooli.react_component_library.v1.workspace.DeleteWorkspaceResponse
+	(*ForkWorkspaceRequest)(nil),                 // 30: vrooli.react_component_library.v1.workspace.ForkWorkspaceRequest
+	(*ForkWorkspaceResponse)(nil),                // 31: vrooli.react_component_library.v1.workspace.ForkWorkspaceResponse
+	(*ValidateWorkspaceRequest)(nil),             // 32: vrooli.react_component_library.v1.workspace.ValidateWorkspaceRequest
+	(*ValidationIssue)(nil),                      // 33: vrooli.react_component_library.v1.workspace.ValidationIssue
+	(*ValidateWorkspaceResponse)(nil),            // 34: vrooli.react_component_library.v1.workspace.ValidateWorkspaceResponse
+	(*WorkspaceRevision)(nil),                    // 35: vrooli.react_component_library.v1.workspace.WorkspaceRevision
+	(*ListWorkspaceRevisionsRequest)(nil),        // 36: vrooli.react_component_library.v1.workspace.ListWorkspaceRevisionsRequest
+	(*ListWorkspaceRevisionsResponse)(nil),       // 37: vrooli.react_component_library.v1.workspace.ListWorkspaceRevisionsResponse
+	(*WorkspaceAssistState)(nil),                 // 38: vrooli.react_component_library.v1.workspace.WorkspaceAssistState
+	(*WorkspaceAssistScope)(nil),                 // 39: vrooli.react_component_library.v1.workspace.WorkspaceAssistScope
+	(*AssistWorkspaceRequest)(nil),               // 40: vrooli.react_component_library.v1.workspace.AssistWorkspaceRequest
+	(*WorkspaceAssistOperation)(nil),             // 41: vrooli.react_component_library.v1.workspace.WorkspaceAssistOperation
+	(*AssistWorkspaceResponse)(nil),              // 42: vrooli.react_component_library.v1.workspace.AssistWorkspaceResponse
+	(*WorkspaceAsset)(nil),                       // 43: vrooli.react_component_library.v1.workspace.WorkspaceAsset
+	(*WorkspaceAssetRights)(nil),                 // 44: vrooli.react_component_library.v1.workspace.WorkspaceAssetRights
+	(*ListWorkspaceAssetsRequest)(nil),           // 45: vrooli.react_component_library.v1.workspace.ListWorkspaceAssetsRequest
+	(*ListWorkspaceAssetsResponse)(nil),          // 46: vrooli.react_component_library.v1.workspace.ListWorkspaceAssetsResponse
+	(*ListAllWorkspaceAssetsRequest)(nil),        // 47: vrooli.react_component_library.v1.workspace.ListAllWorkspaceAssetsRequest
+	(*ListAllWorkspaceAssetsResponse)(nil),       // 48: vrooli.react_component_library.v1.workspace.ListAllWorkspaceAssetsResponse
+	(*CreateWorkspaceAssetRequest)(nil),          // 49: vrooli.react_component_library.v1.workspace.CreateWorkspaceAssetRequest
+	(*CreateWorkspaceAssetResponse)(nil),         // 50: vrooli.react_component_library.v1.workspace.CreateWorkspaceAssetResponse
+	(*SetWorkspaceAssetRightsRequest)(nil),       // 51: vrooli.react_component_library.v1.workspace.SetWorkspaceAssetRightsRequest
+	(*SetWorkspaceAssetRightsResponse)(nil),      // 52: vrooli.react_component_library.v1.workspace.SetWorkspaceAssetRightsResponse
+	(*DeleteWorkspaceAssetRequest)(nil),          // 53: vrooli.react_component_library.v1.workspace.DeleteWorkspaceAssetRequest
+	(*DeleteWorkspaceAssetResponse)(nil),         // 54: vrooli.react_component_library.v1.workspace.DeleteWorkspaceAssetResponse
+	(*CaptureWorkspaceStateRequest)(nil),         // 55: vrooli.react_component_library.v1.workspace.CaptureWorkspaceStateRequest
+	(*WorkspaceCaptureEvidence)(nil),             // 56: vrooli.react_component_library.v1.workspace.WorkspaceCaptureEvidence
+	(*WorkspaceCaptureArtifact)(nil),             // 57: vrooli.react_component_library.v1.workspace.WorkspaceCaptureArtifact
+	(*CaptureWorkspaceStateResponse)(nil),        // 58: vrooli.react_component_library.v1.workspace.CaptureWorkspaceStateResponse
+	(*GetWorkspaceStateCaptureRequest)(nil),      // 59: vrooli.react_component_library.v1.workspace.GetWorkspaceStateCaptureRequest
+	(*WorkspaceCaptureReceipt)(nil),              // 60: vrooli.react_component_library.v1.workspace.WorkspaceCaptureReceipt
+	(*ListWorkspaceCaptureReceiptsRequest)(nil),  // 61: vrooli.react_component_library.v1.workspace.ListWorkspaceCaptureReceiptsRequest
+	(*ListWorkspaceCaptureReceiptsResponse)(nil), // 62: vrooli.react_component_library.v1.workspace.ListWorkspaceCaptureReceiptsResponse
 }
 var file_react_component_library_v1_workspace_workspace_proto_depIdxs = []int32{
 	0,  // 0: vrooli.react_component_library.v1.workspace.Workspace.provenance:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceProvenance
-	5,  // 1: vrooli.react_component_library.v1.workspace.Workspace.pages:type_name -> vrooli.react_component_library.v1.workspace.WorkspacePage
+	7,  // 1: vrooli.react_component_library.v1.workspace.Workspace.pages:type_name -> vrooli.react_component_library.v1.workspace.WorkspacePage
 	0,  // 2: vrooli.react_component_library.v1.workspace.WorkspaceSummary.provenance:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceProvenance
-	6,  // 3: vrooli.react_component_library.v1.workspace.WorkspacePage.displays:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceDisplay
-	1,  // 4: vrooli.react_component_library.v1.workspace.WorkspaceDisplay.device:type_name -> vrooli.react_component_library.v1.workspace.DisplayDevice
-	7,  // 5: vrooli.react_component_library.v1.workspace.WorkspaceDisplay.states:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceState
-	2,  // 6: vrooli.react_component_library.v1.workspace.WorkspaceState.status:type_name -> vrooli.react_component_library.v1.workspace.StateStatus
-	8,  // 7: vrooli.react_component_library.v1.workspace.ListWorkspaceSourceBaselinesResponse.candidates:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceSourceBaseline
-	8,  // 8: vrooli.react_component_library.v1.workspace.ListWorkspaceSourceBaselinesResponse.accepted:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceSourceBaseline
-	0,  // 9: vrooli.react_component_library.v1.workspace.ListWorkspacesRequest.provenance:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceProvenance
-	4,  // 10: vrooli.react_component_library.v1.workspace.ListWorkspacesResponse.workspaces:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceSummary
-	3,  // 11: vrooli.react_component_library.v1.workspace.GetWorkspaceResponse.workspace:type_name -> vrooli.react_component_library.v1.workspace.Workspace
-	0,  // 12: vrooli.react_component_library.v1.workspace.CreateWorkspaceRequest.provenance:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceProvenance
-	5,  // 13: vrooli.react_component_library.v1.workspace.CreateWorkspaceRequest.pages:type_name -> vrooli.react_component_library.v1.workspace.WorkspacePage
-	3,  // 14: vrooli.react_component_library.v1.workspace.CreateWorkspaceResponse.workspace:type_name -> vrooli.react_component_library.v1.workspace.Workspace
-	3,  // 15: vrooli.react_component_library.v1.workspace.SaveWorkspaceRequest.workspace:type_name -> vrooli.react_component_library.v1.workspace.Workspace
-	3,  // 16: vrooli.react_component_library.v1.workspace.SaveWorkspaceResponse.workspace:type_name -> vrooli.react_component_library.v1.workspace.Workspace
-	3,  // 17: vrooli.react_component_library.v1.workspace.ForkWorkspaceResponse.workspace:type_name -> vrooli.react_component_library.v1.workspace.Workspace
-	3,  // 18: vrooli.react_component_library.v1.workspace.ValidateWorkspaceRequest.workspace:type_name -> vrooli.react_component_library.v1.workspace.Workspace
-	26, // 19: vrooli.react_component_library.v1.workspace.ValidateWorkspaceResponse.issues:type_name -> vrooli.react_component_library.v1.workspace.ValidationIssue
-	28, // 20: vrooli.react_component_library.v1.workspace.ListWorkspaceRevisionsResponse.revisions:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceRevision
-	31, // 21: vrooli.react_component_library.v1.workspace.AssistWorkspaceRequest.active_states:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceAssistState
-	32, // 22: vrooli.react_component_library.v1.workspace.AssistWorkspaceRequest.scope:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceAssistScope
-	34, // 23: vrooli.react_component_library.v1.workspace.AssistWorkspaceResponse.operation:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceAssistOperation
-	36, // 24: vrooli.react_component_library.v1.workspace.ListWorkspaceAssetsResponse.assets:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceAsset
-	36, // 25: vrooli.react_component_library.v1.workspace.ListAllWorkspaceAssetsResponse.assets:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceAsset
-	36, // 26: vrooli.react_component_library.v1.workspace.CreateWorkspaceAssetResponse.asset:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceAsset
-	47, // 27: vrooli.react_component_library.v1.workspace.WorkspaceCaptureEvidence.screenshot:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceCaptureArtifact
-	47, // 28: vrooli.react_component_library.v1.workspace.WorkspaceCaptureEvidence.accessibility:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceCaptureArtifact
-	46, // 29: vrooli.react_component_library.v1.workspace.CaptureWorkspaceStateResponse.evidence:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceCaptureEvidence
-	46, // 30: vrooli.react_component_library.v1.workspace.WorkspaceCaptureReceipt.evidence:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceCaptureEvidence
-	50, // 31: vrooli.react_component_library.v1.workspace.ListWorkspaceCaptureReceiptsResponse.receipts:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceCaptureReceipt
-	13, // 32: vrooli.react_component_library.v1.workspace.WorkspaceService.ListWorkspaces:input_type -> vrooli.react_component_library.v1.workspace.ListWorkspacesRequest
-	15, // 33: vrooli.react_component_library.v1.workspace.WorkspaceService.GetWorkspace:input_type -> vrooli.react_component_library.v1.workspace.GetWorkspaceRequest
-	17, // 34: vrooli.react_component_library.v1.workspace.WorkspaceService.CreateWorkspace:input_type -> vrooli.react_component_library.v1.workspace.CreateWorkspaceRequest
-	19, // 35: vrooli.react_component_library.v1.workspace.WorkspaceService.SaveWorkspace:input_type -> vrooli.react_component_library.v1.workspace.SaveWorkspaceRequest
-	21, // 36: vrooli.react_component_library.v1.workspace.WorkspaceService.DeleteWorkspace:input_type -> vrooli.react_component_library.v1.workspace.DeleteWorkspaceRequest
-	23, // 37: vrooli.react_component_library.v1.workspace.WorkspaceService.ForkWorkspace:input_type -> vrooli.react_component_library.v1.workspace.ForkWorkspaceRequest
-	25, // 38: vrooli.react_component_library.v1.workspace.WorkspaceService.ValidateWorkspace:input_type -> vrooli.react_component_library.v1.workspace.ValidateWorkspaceRequest
-	29, // 39: vrooli.react_component_library.v1.workspace.WorkspaceService.ListWorkspaceRevisions:input_type -> vrooli.react_component_library.v1.workspace.ListWorkspaceRevisionsRequest
-	33, // 40: vrooli.react_component_library.v1.workspace.WorkspaceService.AssistWorkspace:input_type -> vrooli.react_component_library.v1.workspace.AssistWorkspaceRequest
-	37, // 41: vrooli.react_component_library.v1.workspace.WorkspaceService.ListWorkspaceAssets:input_type -> vrooli.react_component_library.v1.workspace.ListWorkspaceAssetsRequest
-	39, // 42: vrooli.react_component_library.v1.workspace.WorkspaceService.ListAllWorkspaceAssets:input_type -> vrooli.react_component_library.v1.workspace.ListAllWorkspaceAssetsRequest
-	41, // 43: vrooli.react_component_library.v1.workspace.WorkspaceService.CreateWorkspaceAsset:input_type -> vrooli.react_component_library.v1.workspace.CreateWorkspaceAssetRequest
-	43, // 44: vrooli.react_component_library.v1.workspace.WorkspaceService.DeleteWorkspaceAsset:input_type -> vrooli.react_component_library.v1.workspace.DeleteWorkspaceAssetRequest
-	45, // 45: vrooli.react_component_library.v1.workspace.WorkspaceService.CaptureWorkspaceState:input_type -> vrooli.react_component_library.v1.workspace.CaptureWorkspaceStateRequest
-	49, // 46: vrooli.react_component_library.v1.workspace.WorkspaceService.GetWorkspaceStateCapture:input_type -> vrooli.react_component_library.v1.workspace.GetWorkspaceStateCaptureRequest
-	51, // 47: vrooli.react_component_library.v1.workspace.WorkspaceService.ListWorkspaceCaptureReceipts:input_type -> vrooli.react_component_library.v1.workspace.ListWorkspaceCaptureReceiptsRequest
-	9,  // 48: vrooli.react_component_library.v1.workspace.WorkspaceService.ListWorkspaceSourceBaselines:input_type -> vrooli.react_component_library.v1.workspace.ListWorkspaceSourceBaselinesRequest
-	11, // 49: vrooli.react_component_library.v1.workspace.WorkspaceService.CreateWorkspaceSourceBaseline:input_type -> vrooli.react_component_library.v1.workspace.CreateWorkspaceSourceBaselineRequest
-	12, // 50: vrooli.react_component_library.v1.workspace.WorkspaceService.AcceptWorkspaceSourceBaseline:input_type -> vrooli.react_component_library.v1.workspace.AcceptWorkspaceSourceBaselineRequest
-	14, // 51: vrooli.react_component_library.v1.workspace.WorkspaceService.ListWorkspaces:output_type -> vrooli.react_component_library.v1.workspace.ListWorkspacesResponse
-	16, // 52: vrooli.react_component_library.v1.workspace.WorkspaceService.GetWorkspace:output_type -> vrooli.react_component_library.v1.workspace.GetWorkspaceResponse
-	18, // 53: vrooli.react_component_library.v1.workspace.WorkspaceService.CreateWorkspace:output_type -> vrooli.react_component_library.v1.workspace.CreateWorkspaceResponse
-	20, // 54: vrooli.react_component_library.v1.workspace.WorkspaceService.SaveWorkspace:output_type -> vrooli.react_component_library.v1.workspace.SaveWorkspaceResponse
-	22, // 55: vrooli.react_component_library.v1.workspace.WorkspaceService.DeleteWorkspace:output_type -> vrooli.react_component_library.v1.workspace.DeleteWorkspaceResponse
-	24, // 56: vrooli.react_component_library.v1.workspace.WorkspaceService.ForkWorkspace:output_type -> vrooli.react_component_library.v1.workspace.ForkWorkspaceResponse
-	27, // 57: vrooli.react_component_library.v1.workspace.WorkspaceService.ValidateWorkspace:output_type -> vrooli.react_component_library.v1.workspace.ValidateWorkspaceResponse
-	30, // 58: vrooli.react_component_library.v1.workspace.WorkspaceService.ListWorkspaceRevisions:output_type -> vrooli.react_component_library.v1.workspace.ListWorkspaceRevisionsResponse
-	35, // 59: vrooli.react_component_library.v1.workspace.WorkspaceService.AssistWorkspace:output_type -> vrooli.react_component_library.v1.workspace.AssistWorkspaceResponse
-	38, // 60: vrooli.react_component_library.v1.workspace.WorkspaceService.ListWorkspaceAssets:output_type -> vrooli.react_component_library.v1.workspace.ListWorkspaceAssetsResponse
-	40, // 61: vrooli.react_component_library.v1.workspace.WorkspaceService.ListAllWorkspaceAssets:output_type -> vrooli.react_component_library.v1.workspace.ListAllWorkspaceAssetsResponse
-	42, // 62: vrooli.react_component_library.v1.workspace.WorkspaceService.CreateWorkspaceAsset:output_type -> vrooli.react_component_library.v1.workspace.CreateWorkspaceAssetResponse
-	44, // 63: vrooli.react_component_library.v1.workspace.WorkspaceService.DeleteWorkspaceAsset:output_type -> vrooli.react_component_library.v1.workspace.DeleteWorkspaceAssetResponse
-	48, // 64: vrooli.react_component_library.v1.workspace.WorkspaceService.CaptureWorkspaceState:output_type -> vrooli.react_component_library.v1.workspace.CaptureWorkspaceStateResponse
-	48, // 65: vrooli.react_component_library.v1.workspace.WorkspaceService.GetWorkspaceStateCapture:output_type -> vrooli.react_component_library.v1.workspace.CaptureWorkspaceStateResponse
-	52, // 66: vrooli.react_component_library.v1.workspace.WorkspaceService.ListWorkspaceCaptureReceipts:output_type -> vrooli.react_component_library.v1.workspace.ListWorkspaceCaptureReceiptsResponse
-	10, // 67: vrooli.react_component_library.v1.workspace.WorkspaceService.ListWorkspaceSourceBaselines:output_type -> vrooli.react_component_library.v1.workspace.ListWorkspaceSourceBaselinesResponse
-	8,  // 68: vrooli.react_component_library.v1.workspace.WorkspaceService.CreateWorkspaceSourceBaseline:output_type -> vrooli.react_component_library.v1.workspace.WorkspaceSourceBaseline
-	8,  // 69: vrooli.react_component_library.v1.workspace.WorkspaceService.AcceptWorkspaceSourceBaseline:output_type -> vrooli.react_component_library.v1.workspace.WorkspaceSourceBaseline
-	51, // [51:70] is the sub-list for method output_type
-	32, // [32:51] is the sub-list for method input_type
-	32, // [32:32] is the sub-list for extension type_name
-	32, // [32:32] is the sub-list for extension extendee
-	0,  // [0:32] is the sub-list for field type_name
+	9,  // 3: vrooli.react_component_library.v1.workspace.WorkspacePage.displays:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceDisplay
+	8,  // 4: vrooli.react_component_library.v1.workspace.WorkspacePage.source_identity:type_name -> vrooli.react_component_library.v1.workspace.WorkspacePageSourceIdentity
+	3,  // 5: vrooli.react_component_library.v1.workspace.WorkspacePageSourceIdentity.kind:type_name -> vrooli.react_component_library.v1.workspace.WorkspacePageSourceKind
+	1,  // 6: vrooli.react_component_library.v1.workspace.WorkspaceDisplay.device:type_name -> vrooli.react_component_library.v1.workspace.DisplayDevice
+	10, // 7: vrooli.react_component_library.v1.workspace.WorkspaceDisplay.states:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceState
+	2,  // 8: vrooli.react_component_library.v1.workspace.WorkspaceState.status:type_name -> vrooli.react_component_library.v1.workspace.StateStatus
+	11, // 9: vrooli.react_component_library.v1.workspace.ListWorkspaceSourceBaselinesResponse.candidates:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceSourceBaseline
+	11, // 10: vrooli.react_component_library.v1.workspace.ListWorkspaceSourceBaselinesResponse.accepted:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceSourceBaseline
+	0,  // 11: vrooli.react_component_library.v1.workspace.ListWorkspacesRequest.provenance:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceProvenance
+	6,  // 12: vrooli.react_component_library.v1.workspace.ListWorkspacesResponse.workspaces:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceSummary
+	5,  // 13: vrooli.react_component_library.v1.workspace.GetWorkspaceResponse.workspace:type_name -> vrooli.react_component_library.v1.workspace.Workspace
+	0,  // 14: vrooli.react_component_library.v1.workspace.CreateWorkspaceRequest.provenance:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceProvenance
+	7,  // 15: vrooli.react_component_library.v1.workspace.CreateWorkspaceRequest.pages:type_name -> vrooli.react_component_library.v1.workspace.WorkspacePage
+	5,  // 16: vrooli.react_component_library.v1.workspace.CreateWorkspaceResponse.workspace:type_name -> vrooli.react_component_library.v1.workspace.Workspace
+	20, // 17: vrooli.react_component_library.v1.workspace.CreateWorkspaceWithAssetRequest.workspace:type_name -> vrooli.react_component_library.v1.workspace.CreateWorkspaceRequest
+	5,  // 18: vrooli.react_component_library.v1.workspace.CreateWorkspaceWithAssetResponse.workspace:type_name -> vrooli.react_component_library.v1.workspace.Workspace
+	43, // 19: vrooli.react_component_library.v1.workspace.CreateWorkspaceWithAssetResponse.asset:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceAsset
+	5,  // 20: vrooli.react_component_library.v1.workspace.SaveWorkspaceRequest.workspace:type_name -> vrooli.react_component_library.v1.workspace.Workspace
+	5,  // 21: vrooli.react_component_library.v1.workspace.SaveWorkspaceResponse.workspace:type_name -> vrooli.react_component_library.v1.workspace.Workspace
+	5,  // 22: vrooli.react_component_library.v1.workspace.SaveWorkspaceWithAssetRequest.workspace:type_name -> vrooli.react_component_library.v1.workspace.Workspace
+	5,  // 23: vrooli.react_component_library.v1.workspace.SaveWorkspaceWithAssetResponse.workspace:type_name -> vrooli.react_component_library.v1.workspace.Workspace
+	43, // 24: vrooli.react_component_library.v1.workspace.SaveWorkspaceWithAssetResponse.asset:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceAsset
+	5,  // 25: vrooli.react_component_library.v1.workspace.ForkWorkspaceResponse.workspace:type_name -> vrooli.react_component_library.v1.workspace.Workspace
+	5,  // 26: vrooli.react_component_library.v1.workspace.ValidateWorkspaceRequest.workspace:type_name -> vrooli.react_component_library.v1.workspace.Workspace
+	33, // 27: vrooli.react_component_library.v1.workspace.ValidateWorkspaceResponse.issues:type_name -> vrooli.react_component_library.v1.workspace.ValidationIssue
+	35, // 28: vrooli.react_component_library.v1.workspace.ListWorkspaceRevisionsResponse.revisions:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceRevision
+	38, // 29: vrooli.react_component_library.v1.workspace.AssistWorkspaceRequest.active_states:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceAssistState
+	39, // 30: vrooli.react_component_library.v1.workspace.AssistWorkspaceRequest.scope:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceAssistScope
+	41, // 31: vrooli.react_component_library.v1.workspace.AssistWorkspaceResponse.operation:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceAssistOperation
+	44, // 32: vrooli.react_component_library.v1.workspace.WorkspaceAsset.rights:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceAssetRights
+	4,  // 33: vrooli.react_component_library.v1.workspace.WorkspaceAssetRights.status:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceAssetRightsStatus
+	43, // 34: vrooli.react_component_library.v1.workspace.ListWorkspaceAssetsResponse.assets:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceAsset
+	43, // 35: vrooli.react_component_library.v1.workspace.ListAllWorkspaceAssetsResponse.assets:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceAsset
+	43, // 36: vrooli.react_component_library.v1.workspace.CreateWorkspaceAssetResponse.asset:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceAsset
+	44, // 37: vrooli.react_component_library.v1.workspace.SetWorkspaceAssetRightsRequest.rights:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceAssetRights
+	43, // 38: vrooli.react_component_library.v1.workspace.SetWorkspaceAssetRightsResponse.asset:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceAsset
+	57, // 39: vrooli.react_component_library.v1.workspace.WorkspaceCaptureEvidence.screenshot:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceCaptureArtifact
+	57, // 40: vrooli.react_component_library.v1.workspace.WorkspaceCaptureEvidence.accessibility:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceCaptureArtifact
+	56, // 41: vrooli.react_component_library.v1.workspace.CaptureWorkspaceStateResponse.evidence:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceCaptureEvidence
+	56, // 42: vrooli.react_component_library.v1.workspace.WorkspaceCaptureReceipt.evidence:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceCaptureEvidence
+	60, // 43: vrooli.react_component_library.v1.workspace.ListWorkspaceCaptureReceiptsResponse.receipts:type_name -> vrooli.react_component_library.v1.workspace.WorkspaceCaptureReceipt
+	16, // 44: vrooli.react_component_library.v1.workspace.WorkspaceService.ListWorkspaces:input_type -> vrooli.react_component_library.v1.workspace.ListWorkspacesRequest
+	18, // 45: vrooli.react_component_library.v1.workspace.WorkspaceService.GetWorkspace:input_type -> vrooli.react_component_library.v1.workspace.GetWorkspaceRequest
+	20, // 46: vrooli.react_component_library.v1.workspace.WorkspaceService.CreateWorkspace:input_type -> vrooli.react_component_library.v1.workspace.CreateWorkspaceRequest
+	22, // 47: vrooli.react_component_library.v1.workspace.WorkspaceService.CreateWorkspaceWithAsset:input_type -> vrooli.react_component_library.v1.workspace.CreateWorkspaceWithAssetRequest
+	24, // 48: vrooli.react_component_library.v1.workspace.WorkspaceService.SaveWorkspace:input_type -> vrooli.react_component_library.v1.workspace.SaveWorkspaceRequest
+	26, // 49: vrooli.react_component_library.v1.workspace.WorkspaceService.SaveWorkspaceWithAsset:input_type -> vrooli.react_component_library.v1.workspace.SaveWorkspaceWithAssetRequest
+	28, // 50: vrooli.react_component_library.v1.workspace.WorkspaceService.DeleteWorkspace:input_type -> vrooli.react_component_library.v1.workspace.DeleteWorkspaceRequest
+	30, // 51: vrooli.react_component_library.v1.workspace.WorkspaceService.ForkWorkspace:input_type -> vrooli.react_component_library.v1.workspace.ForkWorkspaceRequest
+	32, // 52: vrooli.react_component_library.v1.workspace.WorkspaceService.ValidateWorkspace:input_type -> vrooli.react_component_library.v1.workspace.ValidateWorkspaceRequest
+	36, // 53: vrooli.react_component_library.v1.workspace.WorkspaceService.ListWorkspaceRevisions:input_type -> vrooli.react_component_library.v1.workspace.ListWorkspaceRevisionsRequest
+	40, // 54: vrooli.react_component_library.v1.workspace.WorkspaceService.AssistWorkspace:input_type -> vrooli.react_component_library.v1.workspace.AssistWorkspaceRequest
+	45, // 55: vrooli.react_component_library.v1.workspace.WorkspaceService.ListWorkspaceAssets:input_type -> vrooli.react_component_library.v1.workspace.ListWorkspaceAssetsRequest
+	47, // 56: vrooli.react_component_library.v1.workspace.WorkspaceService.ListAllWorkspaceAssets:input_type -> vrooli.react_component_library.v1.workspace.ListAllWorkspaceAssetsRequest
+	49, // 57: vrooli.react_component_library.v1.workspace.WorkspaceService.CreateWorkspaceAsset:input_type -> vrooli.react_component_library.v1.workspace.CreateWorkspaceAssetRequest
+	51, // 58: vrooli.react_component_library.v1.workspace.WorkspaceService.SetWorkspaceAssetRights:input_type -> vrooli.react_component_library.v1.workspace.SetWorkspaceAssetRightsRequest
+	53, // 59: vrooli.react_component_library.v1.workspace.WorkspaceService.DeleteWorkspaceAsset:input_type -> vrooli.react_component_library.v1.workspace.DeleteWorkspaceAssetRequest
+	55, // 60: vrooli.react_component_library.v1.workspace.WorkspaceService.CaptureWorkspaceState:input_type -> vrooli.react_component_library.v1.workspace.CaptureWorkspaceStateRequest
+	59, // 61: vrooli.react_component_library.v1.workspace.WorkspaceService.GetWorkspaceStateCapture:input_type -> vrooli.react_component_library.v1.workspace.GetWorkspaceStateCaptureRequest
+	61, // 62: vrooli.react_component_library.v1.workspace.WorkspaceService.ListWorkspaceCaptureReceipts:input_type -> vrooli.react_component_library.v1.workspace.ListWorkspaceCaptureReceiptsRequest
+	12, // 63: vrooli.react_component_library.v1.workspace.WorkspaceService.ListWorkspaceSourceBaselines:input_type -> vrooli.react_component_library.v1.workspace.ListWorkspaceSourceBaselinesRequest
+	14, // 64: vrooli.react_component_library.v1.workspace.WorkspaceService.CreateWorkspaceSourceBaseline:input_type -> vrooli.react_component_library.v1.workspace.CreateWorkspaceSourceBaselineRequest
+	15, // 65: vrooli.react_component_library.v1.workspace.WorkspaceService.AcceptWorkspaceSourceBaseline:input_type -> vrooli.react_component_library.v1.workspace.AcceptWorkspaceSourceBaselineRequest
+	17, // 66: vrooli.react_component_library.v1.workspace.WorkspaceService.ListWorkspaces:output_type -> vrooli.react_component_library.v1.workspace.ListWorkspacesResponse
+	19, // 67: vrooli.react_component_library.v1.workspace.WorkspaceService.GetWorkspace:output_type -> vrooli.react_component_library.v1.workspace.GetWorkspaceResponse
+	21, // 68: vrooli.react_component_library.v1.workspace.WorkspaceService.CreateWorkspace:output_type -> vrooli.react_component_library.v1.workspace.CreateWorkspaceResponse
+	23, // 69: vrooli.react_component_library.v1.workspace.WorkspaceService.CreateWorkspaceWithAsset:output_type -> vrooli.react_component_library.v1.workspace.CreateWorkspaceWithAssetResponse
+	25, // 70: vrooli.react_component_library.v1.workspace.WorkspaceService.SaveWorkspace:output_type -> vrooli.react_component_library.v1.workspace.SaveWorkspaceResponse
+	27, // 71: vrooli.react_component_library.v1.workspace.WorkspaceService.SaveWorkspaceWithAsset:output_type -> vrooli.react_component_library.v1.workspace.SaveWorkspaceWithAssetResponse
+	29, // 72: vrooli.react_component_library.v1.workspace.WorkspaceService.DeleteWorkspace:output_type -> vrooli.react_component_library.v1.workspace.DeleteWorkspaceResponse
+	31, // 73: vrooli.react_component_library.v1.workspace.WorkspaceService.ForkWorkspace:output_type -> vrooli.react_component_library.v1.workspace.ForkWorkspaceResponse
+	34, // 74: vrooli.react_component_library.v1.workspace.WorkspaceService.ValidateWorkspace:output_type -> vrooli.react_component_library.v1.workspace.ValidateWorkspaceResponse
+	37, // 75: vrooli.react_component_library.v1.workspace.WorkspaceService.ListWorkspaceRevisions:output_type -> vrooli.react_component_library.v1.workspace.ListWorkspaceRevisionsResponse
+	42, // 76: vrooli.react_component_library.v1.workspace.WorkspaceService.AssistWorkspace:output_type -> vrooli.react_component_library.v1.workspace.AssistWorkspaceResponse
+	46, // 77: vrooli.react_component_library.v1.workspace.WorkspaceService.ListWorkspaceAssets:output_type -> vrooli.react_component_library.v1.workspace.ListWorkspaceAssetsResponse
+	48, // 78: vrooli.react_component_library.v1.workspace.WorkspaceService.ListAllWorkspaceAssets:output_type -> vrooli.react_component_library.v1.workspace.ListAllWorkspaceAssetsResponse
+	50, // 79: vrooli.react_component_library.v1.workspace.WorkspaceService.CreateWorkspaceAsset:output_type -> vrooli.react_component_library.v1.workspace.CreateWorkspaceAssetResponse
+	52, // 80: vrooli.react_component_library.v1.workspace.WorkspaceService.SetWorkspaceAssetRights:output_type -> vrooli.react_component_library.v1.workspace.SetWorkspaceAssetRightsResponse
+	54, // 81: vrooli.react_component_library.v1.workspace.WorkspaceService.DeleteWorkspaceAsset:output_type -> vrooli.react_component_library.v1.workspace.DeleteWorkspaceAssetResponse
+	58, // 82: vrooli.react_component_library.v1.workspace.WorkspaceService.CaptureWorkspaceState:output_type -> vrooli.react_component_library.v1.workspace.CaptureWorkspaceStateResponse
+	58, // 83: vrooli.react_component_library.v1.workspace.WorkspaceService.GetWorkspaceStateCapture:output_type -> vrooli.react_component_library.v1.workspace.CaptureWorkspaceStateResponse
+	62, // 84: vrooli.react_component_library.v1.workspace.WorkspaceService.ListWorkspaceCaptureReceipts:output_type -> vrooli.react_component_library.v1.workspace.ListWorkspaceCaptureReceiptsResponse
+	13, // 85: vrooli.react_component_library.v1.workspace.WorkspaceService.ListWorkspaceSourceBaselines:output_type -> vrooli.react_component_library.v1.workspace.ListWorkspaceSourceBaselinesResponse
+	11, // 86: vrooli.react_component_library.v1.workspace.WorkspaceService.CreateWorkspaceSourceBaseline:output_type -> vrooli.react_component_library.v1.workspace.WorkspaceSourceBaseline
+	11, // 87: vrooli.react_component_library.v1.workspace.WorkspaceService.AcceptWorkspaceSourceBaseline:output_type -> vrooli.react_component_library.v1.workspace.WorkspaceSourceBaseline
+	66, // [66:88] is the sub-list for method output_type
+	44, // [44:66] is the sub-list for method input_type
+	44, // [44:44] is the sub-list for extension type_name
+	44, // [44:44] is the sub-list for extension extendee
+	0,  // [0:44] is the sub-list for field type_name
 }
 
 func init() { file_react_component_library_v1_workspace_workspace_proto_init() }
@@ -3973,8 +4863,8 @@ func file_react_component_library_v1_workspace_workspace_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_react_component_library_v1_workspace_workspace_proto_rawDesc), len(file_react_component_library_v1_workspace_workspace_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   50,
+			NumEnums:      5,
+			NumMessages:   58,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

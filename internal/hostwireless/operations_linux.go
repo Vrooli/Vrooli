@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -246,7 +247,7 @@ func reserveWirelessStage(ctx context.Context) (func() error, error) {
 	if err != nil {
 		return nil, err
 	}
-	lease, err := broker.ReserveDisk(ctx, "host-wireless:live-transaction", "/", 3*bytes+buildAllowance, 0)
+	lease, err := broker.ReserveDiskJob(ctx, capacity.DiskJobRequest{OwnerID: "host-wireless:live-transaction", JobID: strconv.FormatInt(time.Now().UTC().UnixNano(), 10), Paths: []capacity.DiskJobPath{{Path: "/", Role: "live transaction staging and build", PeakBytes: 3*bytes + buildAllowance}}})
 	if err != nil {
 		broker.Close()
 		return nil, err

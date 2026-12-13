@@ -5,6 +5,7 @@ package capacity
 import (
 	"fmt"
 	"math"
+	"time"
 
 	"github.com/vrooli/vrooli/internal/process"
 )
@@ -36,3 +37,16 @@ func processGone(pid int, expectedStart string) bool {
 	}
 	return expectedStart != "" && actual != expectedStart
 }
+
+// pidNamespace: these platforms have one PID space, recorded as empty.
+func pidNamespace() (string, bool) { return "", true }
+
+// processAncestors is not read on these platforms; holder attribution of GPU
+// processes is unavailable and they stay governed by exact identities.
+func processAncestors(int) []Holder { return nil }
+
+// loadProcessTable is not read on these platforms: operation memory is not
+// measured, so operation RAM claims keep counting in full.
+func loadProcessTable(time.Time) (processTable, bool) { return processTable{}, false }
+
+func processResidentBytes(int) (int64, bool) { return 0, false }

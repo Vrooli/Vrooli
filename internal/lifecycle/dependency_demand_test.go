@@ -13,6 +13,32 @@ import (
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
 )
 
+func TestDeclaredRefreshReplacesServingDependencyOnlyOnDrift(t *testing.T) {
+	ctx := t.Context()
+	root, home := t.TempDir(), t.TempDir()
+	writeLifecycleFixtureManifest(t, root, scenario.ServiceManifest{Service: scenario.ServiceMetadata{Name: "child"}})
+	writeLifecycleFixtureManifest(t, root, scenario.ServiceManifest{Service: scenario.ServiceMetadata{Name: "consumer"}, Dependencies: scenario.Dependencies{Scenarios: map[string]scenario.Dependency{
+		"child": {Required: true, Enabled: true, FreshnessPolicy: scenario.DependencyFreshnessPolicyRestartWhenStale},
+	}}})
+	store, err := scenarioruntime.NewSQLiteStore(ctx, scenarioruntime.Config{HomeDir: home})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedRunningLease(t, ctx, store, "child", "child-before", "sha256:prior", scenarioruntime.SupervisionPolicyDemand)
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(runtimesupervisor.ModeEnv, runtimesupervisor.ModeOff)
+	runner := newA38LifecycleRunner(t, root, home)
+	if _, err := runner.StartContext(ctx, "consumer", StartOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	child := latestStartOperation(t, home, "child")
+	if child.Status != scenarioruntime.StartOperationStatusSucceeded || stepStatuses(child)[startStepStop] != scenarioruntime.StartStepDone {
+		t.Fatalf("declared refresh did not replace stale child: %+v", child)
+	}
+}
+
 func TestStartScenarioStaleReplacementRetainsCurrentAndReleasesRemovedDemand(t *testing.T) {
 	ctx := context.Background()
 	root, home := t.TempDir(), t.TempDir()
@@ -41,7 +67,12 @@ func TestStartScenarioStaleReplacementRetainsCurrentAndReleasesRemovedDemand(t *
 
 	t.Setenv(runtimesupervisor.ModeEnv, runtimesupervisor.ModeOff)
 	runner := newA38LifecycleRunner(t, root, home)
-	if _, err := runner.StartContext(ctx, "parent", StartOptions{}); err != nil {
+	reuse, err := runner.StartContext(ctx, "parent", StartOptions{})
+	if err != nil || !reuse.AlreadyRunning {
+		t.Fatalf("start with source drift: %+v, %v", reuse, err)
+	}
+	assertDemandLeaseStatus(t, ctx, home, removedID, scenarioruntime.DemandLeaseActive)
+	if _, err := runner.StartContext(ctx, "parent", StartOptions{ForceSetup: true, ForceSetupScenario: "parent"}); err != nil {
 		t.Fatalf("StartContext stale replacement: %v", err)
 	}
 
@@ -83,7 +114,12 @@ func TestStartScenarioEmptyDependencyGraphReleasesPriorDemand(t *testing.T) {
 
 	t.Setenv(runtimesupervisor.ModeEnv, runtimesupervisor.ModeOff)
 	runner := newA38LifecycleRunner(t, root, home)
-	if _, err := runner.StartContext(ctx, "parent", StartOptions{}); err != nil {
+	reuse, err := runner.StartContext(ctx, "parent", StartOptions{})
+	if err != nil || !reuse.AlreadyRunning {
+		t.Fatalf("start with source drift: %+v, %v", reuse, err)
+	}
+	assertDemandLeaseStatus(t, ctx, home, removedID, scenarioruntime.DemandLeaseActive)
+	if _, err := runner.StartContext(ctx, "parent", StartOptions{ForceSetup: true, ForceSetupScenario: "parent"}); err != nil {
 		t.Fatalf("StartContext stale replacement with empty dependency graph: %v", err)
 	}
 	assertDemandLeaseStatus(t, ctx, home, removedID, scenarioruntime.DemandLeaseReleased)

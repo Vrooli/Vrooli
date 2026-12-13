@@ -3,69 +3,117 @@ package buildinfo
 import (
 	"context"
 	"errors"
-	"fmt"
-	"os"
-	"path/filepath"
+	"reflect"
 	"testing"
-	"time"
 )
 
-func TestBinaryInstallLockRefusesAliasesWithoutChangingForeignFile(t *testing.T) {
-	for _, hard := range []bool{false, true} {
-		t.Run(fmt.Sprint(hard), func(t *testing.T) {
-			dir := t.TempDir()
-			foreign := filepath.Join(dir, "foreign")
-			binary := filepath.Join(dir, "vrooli")
-			if err := os.WriteFile(foreign, []byte("foreign"), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			var err error
-			if hard {
-				err = os.Link(foreign, binary+".lock")
-			} else {
-				err = os.Symlink(foreign, binary+".lock")
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if release, err := AcquireBinaryInstallLock(binary); err == nil {
-				release()
-				t.Fatal("root installer accepted aliased lock")
-			}
-			info, err := os.Stat(foreign)
-			if err != nil {
-				t.Fatal(err)
-			}
-			data, err := os.ReadFile(foreign)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if info.Mode().Perm() != 0o600 || string(data) != "foreign" {
-				t.Fatal("root install lock mutated foreign file")
-			}
-		})
+func TestSelfRebuildLocksAcquireWorkflowBeforeInstall(t *testing.T) {
+	var order []string
+	releaseWorkflow := func() { order = append(order, "release-workflow") }
+	releaseInstall := func() { order = append(order, "release-install") }
+	workflow := func(context.Context, string) (func(), error) {
+		order = append(order, "workflow")
+		return releaseWorkflow, nil
+	}
+	install := func(context.Context, string) (func(), error) {
+		order = append(order, "install")
+		return releaseInstall, nil
+	}
+
+	releaseOuter, releaseInner, err := acquireSelfRebuildLocksWith(context.Background(), "/runtime/bin/vrooli", true, workflow, install)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"workflow", "install"}; !reflect.DeepEqual(order, want) {
+		t.Fatalf("lock acquisition order = %v, want %v", order, want)
+	}
+	releaseInner()
+	releaseOuter()
+	if want := []string{"workflow", "install", "release-install", "release-workflow"}; !reflect.DeepEqual(order, want) {
+		t.Fatalf("lock release order = %v, want %v", order, want)
 	}
 }
 
-func TestBinaryInstallLockWaitHonorsConvergenceContext(t *testing.T) {
-	binary := filepath.Join(t.TempDir(), "vrooli")
-	release, err := AcquireBinaryInstallLock(binary)
-	if err != nil {
-		t.Fatal(err)
+func TestSelfRebuildDoesNotTakeInstallLockWhileWorkflowIsBusy(t *testing.T) {
+	blocked := errors.New("workflow wait canceled")
+	installCalled := false
+	workflow := func(context.Context, string) (func(), error) { return nil, blocked }
+	install := func(context.Context, string) (func(), error) {
+		installCalled = true
+		return func() {}, nil
 	}
-	defer release()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
-	defer cancel()
-	if other, err := AcquireBinaryInstallLockContext(ctx, binary); !errors.Is(err, context.DeadlineExceeded) {
-		if other != nil {
-			other()
+	_, _, err := acquireSelfRebuildLocksWith(context.Background(), "/runtime/bin/vrooli", true, workflow, install)
+	if !errors.Is(err, blocked) {
+		t.Fatalf("workflow failure = %v, want %v", err, blocked)
+	}
+	if installCalled {
+		t.Fatal("self-rebuild acquired the binary install lock before the root workflow fence")
+	}
+}
+
+func TestConcurrentSelfRebuildWaitsForRootWorkflowBeforeInstall(t *testing.T) {
+	enteredWorkflow := make(chan struct{})
+	allowWorkflow := make(chan struct{})
+	installCalled := make(chan struct{}, 1)
+	workflow := func(ctx context.Context, _ string) (func(), error) {
+		close(enteredWorkflow)
+		select {
+		case <-allowWorkflow:
+			return func() {}, nil
+		case <-ctx.Done():
+			return nil, ctx.Err()
 		}
-		t.Fatalf("bounded convergence lock wait: %v", err)
 	}
-	release()
-	other, err := AcquireBinaryInstallLockContext(context.Background(), binary)
+	install := func(context.Context, string) (func(), error) {
+		installCalled <- struct{}{}
+		return func() {}, nil
+	}
+	type result struct {
+		releaseWorkflow func()
+		releaseInstall  func()
+		err             error
+	}
+	done := make(chan result, 1)
+	go func() {
+		workflowRelease, installRelease, err := acquireSelfRebuildLocksWith(context.Background(), "/runtime/bin/vrooli", true, workflow, install)
+		done <- result{releaseWorkflow: workflowRelease, releaseInstall: installRelease, err: err}
+	}()
+	<-enteredWorkflow
+	select {
+	case <-installCalled:
+		t.Fatal("concurrent self-rebuild entered binary installation while root workflow was held")
+	default:
+	}
+	close(allowWorkflow)
+	acquired := <-done
+	if acquired.err != nil {
+		t.Fatal(acquired.err)
+	}
+	select {
+	case <-installCalled:
+	default:
+		t.Fatal("self-rebuild did not enter installation after workflow admission")
+	}
+	acquired.releaseInstall()
+	acquired.releaseWorkflow()
+}
+
+func TestNonRootSelfRebuildDoesNotAcquireRootWorkflow(t *testing.T) {
+	var order []string
+	workflow := func(context.Context, string) (func(), error) {
+		order = append(order, "workflow")
+		return func() {}, nil
+	}
+	install := func(context.Context, string) (func(), error) {
+		order = append(order, "install")
+		return func() {}, nil
+	}
+	_, releaseInstall, err := acquireSelfRebuildLocksWith(context.Background(), "/tmp/scenario-cli", false, workflow, install)
 	if err != nil {
 		t.Fatal(err)
 	}
-	other()
+	releaseInstall()
+	if want := []string{"install"}; !reflect.DeepEqual(order, want) {
+		t.Fatalf("non-root lock path = %v, want %v", order, want)
+	}
 }

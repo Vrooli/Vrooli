@@ -865,8 +865,7 @@ message GetRunFindingsRequest {
   string run_id = 2;
 }
 
-// RunFindingsPhase is one phase's Phase Capability Contract presentation as persisted
-// in the run's findings.json artifact.
+// RunFindingsPhase is the per-phase summary stored in the run evidence manifest.
 message RunFindingsPhase {
   string name = 1;
   string status = 2;
@@ -876,12 +875,27 @@ message RunFindingsPhase {
   PhaseFindingsSummary findings_summary = 5;
   // Provider-owned canonical presentation for new findings artifacts.
   common.v1.PhasePresentation phase_presentation = 6;
+  repeated RuntimeCaptureObservation runtime_captures = 7;
+  bool runtime_captures_truncated = 8;
+  string cache_source_run_id = 9;
 }
 
-// GetRunFindingsResponse returns the per-phase presentation on demand, the
-// same presentation carried in the run's phase-completed events — read back from the
-// durable findings.json artifact so an agent can revisit where each capability
-// stands without re-running the suite.
+// RuntimeCaptureObservation is bounded provenance for retained runtime findings.
+// The detailed findings artifact remains the owner of the full evidence.
+message RuntimeCaptureObservation {
+  string execution_id = 1;
+  string viewport_profile = 2;
+  int32 requested_width = 3;
+  int32 requested_height = 4;
+  int32 observed_width = 5;
+  int32 observed_height = 6;
+  string screenshot_sha256 = 7;
+  repeated string finding_codes = 8;
+  bool finding_codes_truncated = 9;
+}
+
+// GetRunFindingsResponse reads the retained run evidence manifest. It does not
+// open the detailed findings artifact or repeat validation.
 message GetRunFindingsResponse {
   string target = 1;
   string run_id = 2;

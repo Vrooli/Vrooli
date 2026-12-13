@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
+	"strings"
 
+	"github.com/vrooli/vrooli/internal/control"
 	"github.com/vrooli/vrooli/internal/maintenance"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
 )
@@ -41,8 +44,8 @@ func (s *Service) Tick(ctx context.Context) (TickReport, error) {
 	// from the supervisor heartbeat just like demand-reconciliation failures.
 	if capacityReport, capacityErr := (maintenance.NewController(s.cfg.RootDir, s.cfg.HomeDir)).ReconcileCapacity(ctx); capacityErr != nil {
 		s.logf("capacity residency reconciliation degraded this tick: %v", capacityErr)
-	} else if len(capacityReport.Stopped) > 0 || len(capacityReport.Failed) > 0 {
-		s.logf("capacity residency stopped=%d failed=%d", len(capacityReport.Stopped), len(capacityReport.Failed))
+	} else {
+		s.logCapacityReport(capacityReport)
 	}
 	// Editor-session expiry uses the same deadline-plus-proof-of-death rule as
 	// operator cleanup. This retires only bookkeeping for owners proven gone;
@@ -221,4 +224,28 @@ func (s *Service) Tick(ctx context.Context) (TickReport, error) {
 	report.AgentReap = s.reapOrphanedAgentSessions(ctx)
 	s.lastReport = report
 	return report, nil
+}
+
+// logCapacityReport writes what the capacity pass stopped, and each failure
+// with its owner and reason. A failure set that repeats on the next tick is not
+// written again; it is written when it changes and when it clears.
+func (s *Service) logCapacityReport(report control.StopReport) {
+	for _, item := range report.Stopped {
+		s.logf("capacity residency: %s: %s", item.Name, item.Message)
+	}
+	reasons := make([]string, 0, len(report.Failed))
+	for _, item := range report.Failed {
+		reasons = append(reasons, item.Name+": "+item.Error)
+	}
+	sort.Strings(reasons)
+	failures := strings.Join(reasons, "; ")
+	if failures == s.lastCapacityFailures {
+		return
+	}
+	s.lastCapacityFailures = failures
+	if failures == "" {
+		s.logf("capacity residency: failures cleared")
+		return
+	}
+	s.logf("capacity residency: %d failing: %s", len(reasons), failures)
 }

@@ -70,8 +70,15 @@ type rootActivationEntrypointStore interface {
 }
 
 func guardRootActivationStore(ctx context.Context, store rootActivationEntrypointStore, imageSHA string, native bool) error {
-	if imageSHA != "" {
-		return store.GuardEntrypoint(ctx, imageSHA, buildinfo.Fingerprint, runtimeapp.NativeStateFormatDigest(), native)
+	// Only the native supervisor can be admitted as a candidate. Ordinary
+	// callers still prove the mapped executable and are rejected if it is
+	// the candidate, independently of its state-format contract.
+	var state string
+	if native {
+		state = runtimeapp.NativeStateFormatDigest()
 	}
-	return store.GuardCurrentEntrypoint(ctx, buildinfo.Fingerprint, runtimeapp.NativeStateFormatDigest(), native)
+	if imageSHA != "" {
+		return store.GuardEntrypoint(ctx, imageSHA, buildinfo.Fingerprint, state, native)
+	}
+	return store.GuardCurrentEntrypoint(ctx, buildinfo.Fingerprint, state, native)
 }

@@ -12,13 +12,13 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/
 //
 // Wire contract for the core analysis operations (IMG-P0-004): OCR /
 // text-extraction, NSFW / safety classification (a standalone op AND the
-// configurable auto-scan applied to AI-generated output), and image info /
-// probe. These return STRUCTURED DATA rather than an output image, so — unlike
+// configurable auto-scan applied to AI-generated output), anonymous face
+// detection, and image info / probe. These return STRUCTURED DATA rather than an output image, so — unlike
 // the generation/enhancement ops — they execute synchronously in the request
 // and are recorded as terminal durable jobs for uniform observability.
 //
-// `probe` is pure-Go and always works headless (no model, no GPU). `ocr` and
-// `nsfw_classify` are model-backed standalone ops with CPU-capable defaults;
+// `probe` is pure-Go and always works headless (no model, no GPU). `ocr`,
+// `nsfw_classify`, and `face_detection` are model-backed standalone ops with CPU-capable defaults;
 // when their backend/model is not installed the edge refuses with an actionable
 // install hint rather than failing opaquely.
 //
@@ -185,6 +185,34 @@ message QualityResult {
   int32 height_px = 9;
 }
 
+// FaceLandmark is an anonymous facial feature point in source-image pixels.
+message FaceLandmark {
+  double x = 1;
+  double y = 2;
+}
+
+message FaceBoundingBox {
+  double x = 1;
+  double y = 2;
+  double width = 3;
+  double height = 4;
+}
+
+// DetectedFace contains location and detector confidence only. It carries no
+// identity embedding or cross-image identifier.
+message DetectedFace {
+  FaceBoundingBox box = 1;
+  double score = 2;
+  repeated FaceLandmark landmarks = 3;
+}
+
+// FaceDetectionResult contains anonymous YuNet detections for one image.
+message FaceDetectionResult {
+  int32 image_width = 1;
+  int32 image_height = 2;
+  repeated DetectedFace faces = 3;
+}
+
 // AnalyzeResponse is the protojson body returned by the analyze edge: the
 // durable job id plus exactly one structured result matching the {operation}.
 message AnalyzeResponse {
@@ -195,5 +223,6 @@ message AnalyzeResponse {
     ProbeResult probe = 4;
     DuplicateResult duplicate = 5;
     QualityResult quality = 6;
+    FaceDetectionResult face_detection = 7;
   }
 }

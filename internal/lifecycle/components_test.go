@@ -96,6 +96,28 @@ func installTimedTestBuilder(t *testing.T, reservation int64, failAPI bool) {
 	})
 }
 
+func installOverlapBarrierBuilder(t *testing.T) {
+	t.Helper()
+	barrierDir := t.TempDir()
+	script := filepath.Join(t.TempDir(), "builder-overlap-barrier.sh")
+	contents := "#!/bin/sh\nset -eu\nprintf '%s\\n' \"$1\" >> \"$VROOLI_TEST_OVERLAP_DIR/started\"\ni=0\nwhile [ \"$(wc -l < \"$VROOLI_TEST_OVERLAP_DIR/started\")\" -lt 2 ]; do\n  i=$((i+1)); [ \"$i\" -lt 300 ] || exit 19; sleep 0.01\ndone\nprintf ok > \"$1\"\n"
+	if err := os.WriteFile(script, []byte(contents), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	previous, existed := builderRegistry["test_builder"]
+	builderRegistry["test_builder"] = BuilderSpec{
+		Kind: "test_builder", DefaultOutput: "{dir}/{component}.artifact", MemoryReservationBytes: 1,
+		Environment: map[string]string{"VROOLI_TEST_OVERLAP_DIR": barrierDir}, Build: []string{script, "{output}"},
+	}
+	t.Cleanup(func() {
+		if existed {
+			builderRegistry["test_builder"] = previous
+		} else {
+			delete(builderRegistry, "test_builder")
+		}
+	})
+}
+
 func runBuildLedgerTest(t *testing.T, item scenario.Scenario, force bool, stale ...string) int {
 	t.Helper()
 	verdicts := make(map[string]artifactVerdict, len(stale))
@@ -103,7 +125,7 @@ func runBuildLedgerTest(t *testing.T, item scenario.Scenario, force bool, stale 
 		verdicts[name] = artifactVerdict{Target: name, Stale: true}
 	}
 	runner := testBuildRunner(t, item.Path, filepath.Join(t.TempDir(), "capacity.db"))
-	count, err := runner.buildDeclaredComponents(context.Background(), item, nil, io.Discard, force, verdicts)
+	count, err := runner.buildDeclaredComponents(context.Background(), item, nil, io.Discard, componentBuildPlan{force: force, verdicts: verdicts})
 	if err != nil {
 		t.Fatalf("buildDeclaredComponents: %v", err)
 	}
@@ -161,13 +183,9 @@ func TestBuildDeclaredComponents_ForceRebuildsAll(t *testing.T) {
 }
 
 func TestBuildDeclaredComponents_IndependentComponentsOverlap(t *testing.T) {
-	installTimedTestBuilder(t, 1, false)
-	start := time.Now()
+	installOverlapBarrierBuilder(t)
 	if got := runBuildLedgerTest(t, testBuildScenario(t), false, "api", "ui"); got != 2 {
 		t.Fatalf("built components = %d, want 2", got)
-	}
-	if elapsed := time.Since(start); elapsed >= 550*time.Millisecond {
-		t.Fatalf("independent builds took %s; expected overlap", elapsed)
 	}
 }
 
@@ -185,7 +203,7 @@ func TestBuildDeclaredComponents_BudgetOfOneSerialises(t *testing.T) {
 func TestBuildDeclaredComponents_FailureCancelsSiblings(t *testing.T) {
 	installTimedTestBuilder(t, 1, true)
 	item := testBuildScenario(t)
-	_, err := testBuildRunner(t, item.Path, filepath.Join(t.TempDir(), "capacity.db")).buildDeclaredComponents(context.Background(), item, nil, io.Discard, false, map[string]artifactVerdict{"api": {Stale: true}, "ui": {Stale: true}})
+	_, err := testBuildRunner(t, item.Path, filepath.Join(t.TempDir(), "capacity.db")).buildDeclaredComponents(context.Background(), item, nil, io.Discard, componentBuildPlan{verdicts: map[string]artifactVerdict{"api": {Stale: true}, "ui": {Stale: true}}})
 	if err == nil || !strings.Contains(err.Error(), "component api") {
 		t.Fatalf("error = %v, want component api failure", err)
 	}
@@ -193,17 +211,21 @@ func TestBuildDeclaredComponents_FailureCancelsSiblings(t *testing.T) {
 
 func TestBuilderRegistryDeclaresImplementedAndReservedKinds(t *testing.T) {
 	registry := BuilderRegistry()
-	want := []string{"cargo", "go_module", "node_bundle", "pnpm_vite", "python_uv"}
+	want := []string{"cargo", "go_module", "node_bundle", "pnpm_vite", "pnpm_vite_dev", "protoc_descriptor", "python_uv"}
 	if got := RegisteredBuilderKinds(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("RegisteredBuilderKinds() = %v, want %v", got, want)
 	}
-	for _, kind := range []string{"go_module", "pnpm_vite", "node_bundle"} {
+	for _, kind := range []string{"go_module", "pnpm_vite", "pnpm_vite_dev", "node_bundle"} {
 		if registry[kind].Reserved {
 			t.Fatalf("%s unexpectedly reserved", kind)
 		}
 	}
 	if registry["python_uv"].Reserved {
 		t.Fatal("python_uv must be executable once registered")
+	}
+	devSpec := registry["pnpm_vite_dev"]
+	if devSpec.DefaultOutput != "{dir}/node_modules/.cache/rcl-authoring-preview-{variant}.json" || !reflect.DeepEqual(devSpec.BuildArgv(""), []string{"node", "scripts/write-authoring-preview-stamp.mjs", "{output}"}) {
+		t.Fatalf("pnpm_vite_dev must emit a per-instance runtime stamp without compiling UI assets: %+v", devSpec)
 	}
 	if !registry["cargo"].Reserved {
 		t.Fatal("cargo must remain reserved until it has an adopter")
@@ -288,7 +310,11 @@ func TestBuilderDigestKeysAreEmitted(t *testing.T) {
 		if spec.Reserved {
 			continue
 		}
-		keys := builderFreshnessKeys(spec, deps)
+		provider, err := spec.provider()
+		if err != nil {
+			t.Fatal(err)
+		}
+		keys := provider.keys(spec, deps)
 		for _, declared := range spec.DigestKeys {
 			key := strings.ToLower(declared)
 			if _, ok := keys[key]; !ok {
@@ -502,6 +528,9 @@ func TestVariantComponentArtifactsResolveDistinctDeclaredPaths(t *testing.T) {
 
 func TestGoModuleFreshnessIncludesDeclaredSecondaryArtifacts(t *testing.T) {
 	root := t.TempDir()
+	writeFreshnessBuildInputFile(t, filepath.Join(root, "api", "go.mod"), "module example.test/api\n\ngo 1.24\n")
+	writeFreshnessBuildInputFile(t, filepath.Join(root, "api", "main.go"), "package main\nfunc main() {}\n")
+	writeFreshnessBuildInputFile(t, filepath.Join(root, "api", "cmd", "helper", "main.go"), "package main\nfunc main() {}\n")
 	component := scenario.Component{Build: scenario.ComponentBuild{
 		Kind: "go_module",
 		Dir:  "api",
@@ -586,6 +615,39 @@ func TestApplyManifestAuthenticationBindsHybridProfileToManagedEnvironment(t *te
 	}
 	if got, want := env["VROOLI_CLOUDFLARE_ACCESS_AUDIENCE"], "gct-audience"; got != want {
 		t.Fatalf("audience = %q, want %q", got, want)
+	}
+}
+
+func TestCompilerBuildEnvironmentDoesNotResolveRuntimeAuthentication(t *testing.T) {
+	item := scenario.Scenario{Slug: "notification-hub", Manifest: scenario.ServiceManifest{
+		Authentication: &scenario.AuthenticationProfile{
+			Profile:     "cloudflare_access",
+			DefaultMode: "shared_provider",
+			TeamDomain:  "${VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN}",
+			Audience:    "${VROOLI_CLOUDFLARE_ACCESS_AUDIENCE}",
+		},
+	}}
+	runner := &Runner{}
+	checks := map[string]func() (map[string]string, error){
+		"read-only": func() (map[string]string, error) {
+			return runner.compilerBuildEnvironment(context.Background(), item)
+		},
+		"runtime ports": func() (map[string]string, error) {
+			return runner.compilerBuildEnvironmentForRuntime(context.Background(), item, registryRuntimeView{})
+		},
+	}
+	for name, check := range checks {
+		t.Run(name, func(t *testing.T) {
+			env, err := check()
+			if err != nil {
+				t.Fatalf("compiler environment required runtime auth: %v", err)
+			}
+			for _, key := range []string{"VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN", "VROOLI_CLOUDFLARE_ACCESS_AUDIENCE", "VROOLI_AUTH_MODE"} {
+				if _, ok := env[key]; ok {
+					t.Errorf("runtime authentication value %s entered compiler environment", key)
+				}
+			}
+		})
 	}
 }
 

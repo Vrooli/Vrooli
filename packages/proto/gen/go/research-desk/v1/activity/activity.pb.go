@@ -377,6 +377,209 @@ func (CommissionRunTreeReadState) EnumDescriptor() ([]byte, []int) {
 	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{5}
 }
 
+type SupervisionActorBindingState int32
+
+const (
+	SupervisionActorBindingState_SUPERVISION_ACTOR_BINDING_STATE_UNSPECIFIED SupervisionActorBindingState = 0
+	// Actor is the exact launch root retained by this commission.
+	SupervisionActorBindingState_SUPERVISION_ACTOR_BINDING_STATE_EXACT_COMMISSION_ROOT SupervisionActorBindingState = 1
+	// Exact retained actor run ID was found on a complete commission tree.
+	SupervisionActorBindingState_SUPERVISION_ACTOR_BINDING_STATE_EXACT_MANAGED_RUN SupervisionActorBindingState = 2
+	// Legacy episode or missing exact actor identity.
+	SupervisionActorBindingState_SUPERVISION_ACTOR_BINDING_STATE_UNKNOWN SupervisionActorBindingState = 3
+	// A complete exact tree proves the actor is outside the commission root.
+	SupervisionActorBindingState_SUPERVISION_ACTOR_BINDING_STATE_NOT_IN_COMMISSION_TREE SupervisionActorBindingState = 4
+	// A truncated tree cannot prove actor membership.
+	SupervisionActorBindingState_SUPERVISION_ACTOR_BINDING_STATE_TREE_TRUNCATED SupervisionActorBindingState = 5
+	// Duplicate IDs or broken parent links prevent unique lineage proof.
+	SupervisionActorBindingState_SUPERVISION_ACTOR_BINDING_STATE_AMBIGUOUS SupervisionActorBindingState = 6
+)
+
+// Enum value maps for SupervisionActorBindingState.
+var (
+	SupervisionActorBindingState_name = map[int32]string{
+		0: "SUPERVISION_ACTOR_BINDING_STATE_UNSPECIFIED",
+		1: "SUPERVISION_ACTOR_BINDING_STATE_EXACT_COMMISSION_ROOT",
+		2: "SUPERVISION_ACTOR_BINDING_STATE_EXACT_MANAGED_RUN",
+		3: "SUPERVISION_ACTOR_BINDING_STATE_UNKNOWN",
+		4: "SUPERVISION_ACTOR_BINDING_STATE_NOT_IN_COMMISSION_TREE",
+		5: "SUPERVISION_ACTOR_BINDING_STATE_TREE_TRUNCATED",
+		6: "SUPERVISION_ACTOR_BINDING_STATE_AMBIGUOUS",
+	}
+	SupervisionActorBindingState_value = map[string]int32{
+		"SUPERVISION_ACTOR_BINDING_STATE_UNSPECIFIED":            0,
+		"SUPERVISION_ACTOR_BINDING_STATE_EXACT_COMMISSION_ROOT":  1,
+		"SUPERVISION_ACTOR_BINDING_STATE_EXACT_MANAGED_RUN":      2,
+		"SUPERVISION_ACTOR_BINDING_STATE_UNKNOWN":                3,
+		"SUPERVISION_ACTOR_BINDING_STATE_NOT_IN_COMMISSION_TREE": 4,
+		"SUPERVISION_ACTOR_BINDING_STATE_TREE_TRUNCATED":         5,
+		"SUPERVISION_ACTOR_BINDING_STATE_AMBIGUOUS":              6,
+	}
+)
+
+func (x SupervisionActorBindingState) Enum() *SupervisionActorBindingState {
+	p := new(SupervisionActorBindingState)
+	*p = x
+	return p
+}
+
+func (x SupervisionActorBindingState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SupervisionActorBindingState) Descriptor() protoreflect.EnumDescriptor {
+	return file_research_desk_v1_activity_activity_proto_enumTypes[6].Descriptor()
+}
+
+func (SupervisionActorBindingState) Type() protoreflect.EnumType {
+	return &file_research_desk_v1_activity_activity_proto_enumTypes[6]
+}
+
+func (x SupervisionActorBindingState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SupervisionActorBindingState.Descriptor instead.
+func (SupervisionActorBindingState) EnumDescriptor() ([]byte, []int) {
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{6}
+}
+
+type SupervisionSubjectBindingState int32
+
+const (
+	SupervisionSubjectBindingState_SUPERVISION_SUBJECT_BINDING_STATE_UNSPECIFIED SupervisionSubjectBindingState = 0
+	// No exact subject run ID was retained, including legacy episodes.
+	SupervisionSubjectBindingState_SUPERVISION_SUBJECT_BINDING_STATE_UNKNOWN SupervisionSubjectBindingState = 1
+	// An exact subject run ID is retained; the manager hierarchy was not read.
+	SupervisionSubjectBindingState_SUPERVISION_SUBJECT_BINDING_STATE_NOT_READ SupervisionSubjectBindingState = 2
+	// The exact run ID is one of the acting supervisor's direct children.
+	SupervisionSubjectBindingState_SUPERVISION_SUBJECT_BINDING_STATE_EXACT_DIRECT_CHILD SupervisionSubjectBindingState = 3
+	// A complete tree does not contain the ID as a direct child.
+	SupervisionSubjectBindingState_SUPERVISION_SUBJECT_BINDING_STATE_NOT_DIRECT_CHILD SupervisionSubjectBindingState = 4
+	// A truncated tree cannot establish that the child is absent.
+	SupervisionSubjectBindingState_SUPERVISION_SUBJECT_BINDING_STATE_TREE_TRUNCATED SupervisionSubjectBindingState = 5
+	// Duplicate IDs prevent a unique direct-child join.
+	SupervisionSubjectBindingState_SUPERVISION_SUBJECT_BINDING_STATE_AMBIGUOUS SupervisionSubjectBindingState = 6
+)
+
+// Enum value maps for SupervisionSubjectBindingState.
+var (
+	SupervisionSubjectBindingState_name = map[int32]string{
+		0: "SUPERVISION_SUBJECT_BINDING_STATE_UNSPECIFIED",
+		1: "SUPERVISION_SUBJECT_BINDING_STATE_UNKNOWN",
+		2: "SUPERVISION_SUBJECT_BINDING_STATE_NOT_READ",
+		3: "SUPERVISION_SUBJECT_BINDING_STATE_EXACT_DIRECT_CHILD",
+		4: "SUPERVISION_SUBJECT_BINDING_STATE_NOT_DIRECT_CHILD",
+		5: "SUPERVISION_SUBJECT_BINDING_STATE_TREE_TRUNCATED",
+		6: "SUPERVISION_SUBJECT_BINDING_STATE_AMBIGUOUS",
+	}
+	SupervisionSubjectBindingState_value = map[string]int32{
+		"SUPERVISION_SUBJECT_BINDING_STATE_UNSPECIFIED":        0,
+		"SUPERVISION_SUBJECT_BINDING_STATE_UNKNOWN":            1,
+		"SUPERVISION_SUBJECT_BINDING_STATE_NOT_READ":           2,
+		"SUPERVISION_SUBJECT_BINDING_STATE_EXACT_DIRECT_CHILD": 3,
+		"SUPERVISION_SUBJECT_BINDING_STATE_NOT_DIRECT_CHILD":   4,
+		"SUPERVISION_SUBJECT_BINDING_STATE_TREE_TRUNCATED":     5,
+		"SUPERVISION_SUBJECT_BINDING_STATE_AMBIGUOUS":          6,
+	}
+)
+
+func (x SupervisionSubjectBindingState) Enum() *SupervisionSubjectBindingState {
+	p := new(SupervisionSubjectBindingState)
+	*p = x
+	return p
+}
+
+func (x SupervisionSubjectBindingState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SupervisionSubjectBindingState) Descriptor() protoreflect.EnumDescriptor {
+	return file_research_desk_v1_activity_activity_proto_enumTypes[7].Descriptor()
+}
+
+func (SupervisionSubjectBindingState) Type() protoreflect.EnumType {
+	return &file_research_desk_v1_activity_activity_proto_enumTypes[7]
+}
+
+func (x SupervisionSubjectBindingState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SupervisionSubjectBindingState.Descriptor instead.
+func (SupervisionSubjectBindingState) EnumDescriptor() ([]byte, []int) {
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{7}
+}
+
+type ChildEvidenceState int32
+
+const (
+	ChildEvidenceState_CHILD_EVIDENCE_STATE_UNSPECIFIED ChildEvidenceState = 0
+	ChildEvidenceState_CHILD_EVIDENCE_STATE_UNKNOWN     ChildEvidenceState = 1
+	// For managed child gate receipts, verified means canonical bytes and the
+	// latest Research Model reading match the frozen gate. For report v2 artifact
+	// refs, verified means current payload bytes match a ref scoped to this exact
+	// run. A dimension owner result is verified separately from its pass/fail
+	// outcome; FAILED means a valid landing owner found the required result did
+	// not conform, while INVALID means evidence contradicted its binding.
+	ChildEvidenceState_CHILD_EVIDENCE_STATE_VERIFIED  ChildEvidenceState = 2
+	ChildEvidenceState_CHILD_EVIDENCE_STATE_INVALID   ChildEvidenceState = 3
+	ChildEvidenceState_CHILD_EVIDENCE_STATE_AMBIGUOUS ChildEvidenceState = 4
+	// A canonical Agent Manager result was available; report_valid carries the
+	// separate Desk envelope verdict.
+	ChildEvidenceState_CHILD_EVIDENCE_STATE_AVAILABLE ChildEvidenceState = 5
+	ChildEvidenceState_CHILD_EVIDENCE_STATE_FAILED    ChildEvidenceState = 6
+)
+
+// Enum value maps for ChildEvidenceState.
+var (
+	ChildEvidenceState_name = map[int32]string{
+		0: "CHILD_EVIDENCE_STATE_UNSPECIFIED",
+		1: "CHILD_EVIDENCE_STATE_UNKNOWN",
+		2: "CHILD_EVIDENCE_STATE_VERIFIED",
+		3: "CHILD_EVIDENCE_STATE_INVALID",
+		4: "CHILD_EVIDENCE_STATE_AMBIGUOUS",
+		5: "CHILD_EVIDENCE_STATE_AVAILABLE",
+		6: "CHILD_EVIDENCE_STATE_FAILED",
+	}
+	ChildEvidenceState_value = map[string]int32{
+		"CHILD_EVIDENCE_STATE_UNSPECIFIED": 0,
+		"CHILD_EVIDENCE_STATE_UNKNOWN":     1,
+		"CHILD_EVIDENCE_STATE_VERIFIED":    2,
+		"CHILD_EVIDENCE_STATE_INVALID":     3,
+		"CHILD_EVIDENCE_STATE_AMBIGUOUS":   4,
+		"CHILD_EVIDENCE_STATE_AVAILABLE":   5,
+		"CHILD_EVIDENCE_STATE_FAILED":      6,
+	}
+)
+
+func (x ChildEvidenceState) Enum() *ChildEvidenceState {
+	p := new(ChildEvidenceState)
+	*p = x
+	return p
+}
+
+func (x ChildEvidenceState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ChildEvidenceState) Descriptor() protoreflect.EnumDescriptor {
+	return file_research_desk_v1_activity_activity_proto_enumTypes[8].Descriptor()
+}
+
+func (ChildEvidenceState) Type() protoreflect.EnumType {
+	return &file_research_desk_v1_activity_activity_proto_enumTypes[8]
+}
+
+func (x ChildEvidenceState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ChildEvidenceState.Descriptor instead.
+func (ChildEvidenceState) EnumDescriptor() ([]byte, []int) {
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{8}
+}
+
 // ChangeSubject names what a look snapshot is about.
 type ChangeSubject int32
 
@@ -411,11 +614,11 @@ func (x ChangeSubject) String() string {
 }
 
 func (ChangeSubject) Descriptor() protoreflect.EnumDescriptor {
-	return file_research_desk_v1_activity_activity_proto_enumTypes[6].Descriptor()
+	return file_research_desk_v1_activity_activity_proto_enumTypes[9].Descriptor()
 }
 
 func (ChangeSubject) Type() protoreflect.EnumType {
-	return &file_research_desk_v1_activity_activity_proto_enumTypes[6]
+	return &file_research_desk_v1_activity_activity_proto_enumTypes[9]
 }
 
 func (x ChangeSubject) Number() protoreflect.EnumNumber {
@@ -424,7 +627,7 @@ func (x ChangeSubject) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ChangeSubject.Descriptor instead.
 func (ChangeSubject) EnumDescriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{6}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{9}
 }
 
 // Baseline says what GetChangesResponse.since is.
@@ -467,11 +670,11 @@ func (x Baseline) String() string {
 }
 
 func (Baseline) Descriptor() protoreflect.EnumDescriptor {
-	return file_research_desk_v1_activity_activity_proto_enumTypes[7].Descriptor()
+	return file_research_desk_v1_activity_activity_proto_enumTypes[10].Descriptor()
 }
 
 func (Baseline) Type() protoreflect.EnumType {
-	return &file_research_desk_v1_activity_activity_proto_enumTypes[7]
+	return &file_research_desk_v1_activity_activity_proto_enumTypes[10]
 }
 
 func (x Baseline) Number() protoreflect.EnumNumber {
@@ -480,7 +683,7 @@ func (x Baseline) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Baseline.Descriptor instead.
 func (Baseline) EnumDescriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{7}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{10}
 }
 
 // SessionMatch ties one Codex thread to a commission.
@@ -1738,8 +1941,11 @@ type TopicSummary struct {
 	// Optional current view, tool inventory and feedback record links. The
 	// research files remain authoritative; these are bounded navigation facts.
 	WorkspaceFiles *TopicWorkspaceFiles `protobuf:"bytes,14,opt,name=workspace_files,json=workspaceFiles,proto3" json:"workspace_files,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Topic files the desk could not read; listed separately so partial topic
+	// activity is not mistaken for an empty run history.
+	Unreadable    []*shared.Evidence `protobuf:"bytes,18,rep,name=unreadable,proto3" json:"unreadable,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TopicSummary) Reset() {
@@ -1859,6 +2065,13 @@ func (x *TopicSummary) GetLastReview() *ReviewTouch {
 func (x *TopicSummary) GetWorkspaceFiles() *TopicWorkspaceFiles {
 	if x != nil {
 		return x.WorkspaceFiles
+	}
+	return nil
+}
+
+func (x *TopicSummary) GetUnreadable() []*shared.Evidence {
+	if x != nil {
+		return x.Unreadable
 	}
 	return nil
 }
@@ -2815,6 +3028,1634 @@ func (x *GetCommissionRunTreeResponse) GetObservedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+type GetCommissionSupervisionHierarchyRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCommissionSupervisionHierarchyRequest) Reset() {
+	*x = GetCommissionSupervisionHierarchyRequest{}
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCommissionSupervisionHierarchyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCommissionSupervisionHierarchyRequest) ProtoMessage() {}
+
+func (x *GetCommissionSupervisionHierarchyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCommissionSupervisionHierarchyRequest.ProtoReflect.Descriptor instead.
+func (*GetCommissionSupervisionHierarchyRequest) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *GetCommissionSupervisionHierarchyRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type SupervisionHierarchyActor struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Exact actor and parent IDs from the Agent Manager tree.
+	ActorRunId         string `protobuf:"bytes,1,opt,name=actor_run_id,json=actorRunId,proto3" json:"actor_run_id,omitempty"`
+	ParentRunId        string `protobuf:"bytes,2,opt,name=parent_run_id,json=parentRunId,proto3" json:"parent_run_id,omitempty"`
+	ActorHomeReadState string `protobuf:"bytes,3,opt,name=actor_home_read_state,json=actorHomeReadState,proto3" json:"actor_home_read_state,omitempty"`
+	Reason             string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	// Each exact owner-retained episode keeps its role, mode, dwell and effort
+	// distinct in the nested result.
+	Episodes      []*GetSupervisionEpisodeManagerEffortWindowResponse `protobuf:"bytes,5,rep,name=episodes,proto3" json:"episodes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SupervisionHierarchyActor) Reset() {
+	*x = SupervisionHierarchyActor{}
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SupervisionHierarchyActor) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SupervisionHierarchyActor) ProtoMessage() {}
+
+func (x *SupervisionHierarchyActor) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SupervisionHierarchyActor.ProtoReflect.Descriptor instead.
+func (*SupervisionHierarchyActor) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *SupervisionHierarchyActor) GetActorRunId() string {
+	if x != nil {
+		return x.ActorRunId
+	}
+	return ""
+}
+
+func (x *SupervisionHierarchyActor) GetParentRunId() string {
+	if x != nil {
+		return x.ParentRunId
+	}
+	return ""
+}
+
+func (x *SupervisionHierarchyActor) GetActorHomeReadState() string {
+	if x != nil {
+		return x.ActorHomeReadState
+	}
+	return ""
+}
+
+func (x *SupervisionHierarchyActor) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *SupervisionHierarchyActor) GetEpisodes() []*GetSupervisionEpisodeManagerEffortWindowResponse {
+	if x != nil {
+		return x.Episodes
+	}
+	return nil
+}
+
+type GetCommissionSupervisionHierarchyResponse struct {
+	state          protoimpl.MessageState     `protogen:"open.v1"`
+	CommissionId   string                     `protobuf:"bytes,1,opt,name=commission_id,json=commissionId,proto3" json:"commission_id,omitempty"`
+	BindingState   CommissionRunBindingState  `protobuf:"varint,2,opt,name=binding_state,json=bindingState,proto3,enum=vrooli.research_desk.v1.activity.CommissionRunBindingState" json:"binding_state,omitempty"`
+	CandidateCount int32                      `protobuf:"varint,3,opt,name=candidate_count,json=candidateCount,proto3" json:"candidate_count,omitempty"`
+	RootRunId      string                     `protobuf:"bytes,4,opt,name=root_run_id,json=rootRunId,proto3" json:"root_run_id,omitempty"`
+	TreeReadState  CommissionRunTreeReadState `protobuf:"varint,5,opt,name=tree_read_state,json=treeReadState,proto3,enum=vrooli.research_desk.v1.activity.CommissionRunTreeReadState" json:"tree_read_state,omitempty"`
+	Reason         string                     `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
+	// Agent Manager's complete all-time hierarchy. Actor-home reads are not
+	// attempted unless this exact commission tree is complete and rooted.
+	Tree          *api.RunTree                 `protobuf:"bytes,7,opt,name=tree,proto3" json:"tree,omitempty"`
+	Actors        []*SupervisionHierarchyActor `protobuf:"bytes,8,rep,name=actors,proto3" json:"actors,omitempty"`
+	ObservedAt    *timestamppb.Timestamp       `protobuf:"bytes,9,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCommissionSupervisionHierarchyResponse) Reset() {
+	*x = GetCommissionSupervisionHierarchyResponse{}
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCommissionSupervisionHierarchyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCommissionSupervisionHierarchyResponse) ProtoMessage() {}
+
+func (x *GetCommissionSupervisionHierarchyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCommissionSupervisionHierarchyResponse.ProtoReflect.Descriptor instead.
+func (*GetCommissionSupervisionHierarchyResponse) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *GetCommissionSupervisionHierarchyResponse) GetCommissionId() string {
+	if x != nil {
+		return x.CommissionId
+	}
+	return ""
+}
+
+func (x *GetCommissionSupervisionHierarchyResponse) GetBindingState() CommissionRunBindingState {
+	if x != nil {
+		return x.BindingState
+	}
+	return CommissionRunBindingState_COMMISSION_RUN_BINDING_STATE_UNSPECIFIED
+}
+
+func (x *GetCommissionSupervisionHierarchyResponse) GetCandidateCount() int32 {
+	if x != nil {
+		return x.CandidateCount
+	}
+	return 0
+}
+
+func (x *GetCommissionSupervisionHierarchyResponse) GetRootRunId() string {
+	if x != nil {
+		return x.RootRunId
+	}
+	return ""
+}
+
+func (x *GetCommissionSupervisionHierarchyResponse) GetTreeReadState() CommissionRunTreeReadState {
+	if x != nil {
+		return x.TreeReadState
+	}
+	return CommissionRunTreeReadState_COMMISSION_RUN_TREE_READ_STATE_UNSPECIFIED
+}
+
+func (x *GetCommissionSupervisionHierarchyResponse) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *GetCommissionSupervisionHierarchyResponse) GetTree() *api.RunTree {
+	if x != nil {
+		return x.Tree
+	}
+	return nil
+}
+
+func (x *GetCommissionSupervisionHierarchyResponse) GetActors() []*SupervisionHierarchyActor {
+	if x != nil {
+		return x.Actors
+	}
+	return nil
+}
+
+func (x *GetCommissionSupervisionHierarchyResponse) GetObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return nil
+}
+
+type GetManagedChildResultRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CommissionId  string                 `protobuf:"bytes,1,opt,name=commission_id,json=commissionId,proto3" json:"commission_id,omitempty"`
+	ChildRunId    string                 `protobuf:"bytes,2,opt,name=child_run_id,json=childRunId,proto3" json:"child_run_id,omitempty"`
+	ContractId    string                 `protobuf:"bytes,3,opt,name=contract_id,json=contractId,proto3" json:"contract_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetManagedChildResultRequest) Reset() {
+	*x = GetManagedChildResultRequest{}
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetManagedChildResultRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetManagedChildResultRequest) ProtoMessage() {}
+
+func (x *GetManagedChildResultRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetManagedChildResultRequest.ProtoReflect.Descriptor instead.
+func (*GetManagedChildResultRequest) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *GetManagedChildResultRequest) GetCommissionId() string {
+	if x != nil {
+		return x.CommissionId
+	}
+	return ""
+}
+
+func (x *GetManagedChildResultRequest) GetChildRunId() string {
+	if x != nil {
+		return x.ChildRunId
+	}
+	return ""
+}
+
+func (x *GetManagedChildResultRequest) GetContractId() string {
+	if x != nil {
+		return x.ContractId
+	}
+	return ""
+}
+
+type ChildResultGateTarget struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CheckId       string                 `protobuf:"bytes,1,opt,name=check_id,json=checkId,proto3" json:"check_id,omitempty"`
+	Target        string                 `protobuf:"bytes,2,opt,name=target,proto3" json:"target,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChildResultGateTarget) Reset() {
+	*x = ChildResultGateTarget{}
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChildResultGateTarget) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChildResultGateTarget) ProtoMessage() {}
+
+func (x *ChildResultGateTarget) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChildResultGateTarget.ProtoReflect.Descriptor instead.
+func (*ChildResultGateTarget) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *ChildResultGateTarget) GetCheckId() string {
+	if x != nil {
+		return x.CheckId
+	}
+	return ""
+}
+
+func (x *ChildResultGateTarget) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+type ChildResultArtifactRef struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ref           string                 `protobuf:"bytes,1,opt,name=ref,proto3" json:"ref,omitempty"`
+	Sha256        string                 `protobuf:"bytes,2,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChildResultArtifactRef) Reset() {
+	*x = ChildResultArtifactRef{}
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChildResultArtifactRef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChildResultArtifactRef) ProtoMessage() {}
+
+func (x *ChildResultArtifactRef) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChildResultArtifactRef.ProtoReflect.Descriptor instead.
+func (*ChildResultArtifactRef) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *ChildResultArtifactRef) GetRef() string {
+	if x != nil {
+		return x.Ref
+	}
+	return ""
+}
+
+func (x *ChildResultArtifactRef) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+type ChildResultDimensionArtifactRef struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DimensionId   string                 `protobuf:"bytes,1,opt,name=dimension_id,json=dimensionId,proto3" json:"dimension_id,omitempty"`
+	Ref           string                 `protobuf:"bytes,2,opt,name=ref,proto3" json:"ref,omitempty"`
+	Sha256        string                 `protobuf:"bytes,3,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChildResultDimensionArtifactRef) Reset() {
+	*x = ChildResultDimensionArtifactRef{}
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChildResultDimensionArtifactRef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChildResultDimensionArtifactRef) ProtoMessage() {}
+
+func (x *ChildResultDimensionArtifactRef) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChildResultDimensionArtifactRef.ProtoReflect.Descriptor instead.
+func (*ChildResultDimensionArtifactRef) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *ChildResultDimensionArtifactRef) GetDimensionId() string {
+	if x != nil {
+		return x.DimensionId
+	}
+	return ""
+}
+
+func (x *ChildResultDimensionArtifactRef) GetRef() string {
+	if x != nil {
+		return x.Ref
+	}
+	return ""
+}
+
+func (x *ChildResultDimensionArtifactRef) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+type ChildResultGateReceiptRef struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CheckId       string                 `protobuf:"bytes,1,opt,name=check_id,json=checkId,proto3" json:"check_id,omitempty"`
+	Target        string                 `protobuf:"bytes,2,opt,name=target,proto3" json:"target,omitempty"`
+	Ref           string                 `protobuf:"bytes,3,opt,name=ref,proto3" json:"ref,omitempty"`
+	Sha256        string                 `protobuf:"bytes,4,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChildResultGateReceiptRef) Reset() {
+	*x = ChildResultGateReceiptRef{}
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChildResultGateReceiptRef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChildResultGateReceiptRef) ProtoMessage() {}
+
+func (x *ChildResultGateReceiptRef) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChildResultGateReceiptRef.ProtoReflect.Descriptor instead.
+func (*ChildResultGateReceiptRef) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *ChildResultGateReceiptRef) GetCheckId() string {
+	if x != nil {
+		return x.CheckId
+	}
+	return ""
+}
+
+func (x *ChildResultGateReceiptRef) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *ChildResultGateReceiptRef) GetRef() string {
+	if x != nil {
+		return x.Ref
+	}
+	return ""
+}
+
+func (x *ChildResultGateReceiptRef) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+// Exact owner result for one child-submitted receipt. VERIFIED means its
+// canonical evidence and latest owner reading match the frozen gate; result,
+// value and measured_at report pass/fail and observation time separately.
+type ChildResultGateReceiptVerification struct {
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	CheckId                string                 `protobuf:"bytes,1,opt,name=check_id,json=checkId,proto3" json:"check_id,omitempty"`
+	Target                 string                 `protobuf:"bytes,2,opt,name=target,proto3" json:"target,omitempty"`
+	Ref                    string                 `protobuf:"bytes,3,opt,name=ref,proto3" json:"ref,omitempty"`
+	Sha256                 string                 `protobuf:"bytes,4,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	State                  ChildEvidenceState     `protobuf:"varint,5,opt,name=state,proto3,enum=vrooli.research_desk.v1.activity.ChildEvidenceState" json:"state,omitempty"`
+	Reason                 string                 `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
+	Result                 string                 `protobuf:"bytes,7,opt,name=result,proto3" json:"result,omitempty"`
+	Value                  *int32                 `protobuf:"varint,8,opt,name=value,proto3,oneof" json:"value,omitempty"`
+	MeasuredAt             string                 `protobuf:"bytes,9,opt,name=measured_at,json=measuredAt,proto3" json:"measured_at,omitempty"`
+	ContractRevisionSha256 string                 `protobuf:"bytes,10,opt,name=contract_revision_sha256,json=contractRevisionSha256,proto3" json:"contract_revision_sha256,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *ChildResultGateReceiptVerification) Reset() {
+	*x = ChildResultGateReceiptVerification{}
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChildResultGateReceiptVerification) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChildResultGateReceiptVerification) ProtoMessage() {}
+
+func (x *ChildResultGateReceiptVerification) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChildResultGateReceiptVerification.ProtoReflect.Descriptor instead.
+func (*ChildResultGateReceiptVerification) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *ChildResultGateReceiptVerification) GetCheckId() string {
+	if x != nil {
+		return x.CheckId
+	}
+	return ""
+}
+
+func (x *ChildResultGateReceiptVerification) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *ChildResultGateReceiptVerification) GetRef() string {
+	if x != nil {
+		return x.Ref
+	}
+	return ""
+}
+
+func (x *ChildResultGateReceiptVerification) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+func (x *ChildResultGateReceiptVerification) GetState() ChildEvidenceState {
+	if x != nil {
+		return x.State
+	}
+	return ChildEvidenceState_CHILD_EVIDENCE_STATE_UNSPECIFIED
+}
+
+func (x *ChildResultGateReceiptVerification) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *ChildResultGateReceiptVerification) GetResult() string {
+	if x != nil {
+		return x.Result
+	}
+	return ""
+}
+
+func (x *ChildResultGateReceiptVerification) GetValue() int32 {
+	if x != nil && x.Value != nil {
+		return *x.Value
+	}
+	return 0
+}
+
+func (x *ChildResultGateReceiptVerification) GetMeasuredAt() string {
+	if x != nil {
+		return x.MeasuredAt
+	}
+	return ""
+}
+
+func (x *ChildResultGateReceiptVerification) GetContractRevisionSha256() string {
+	if x != nil {
+		return x.ContractRevisionSha256
+	}
+	return ""
+}
+
+type ChildResultArtifactVerification struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ref           string                 `protobuf:"bytes,1,opt,name=ref,proto3" json:"ref,omitempty"`
+	Sha256        string                 `protobuf:"bytes,2,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	State         ChildEvidenceState     `protobuf:"varint,3,opt,name=state,proto3,enum=vrooli.research_desk.v1.activity.ChildEvidenceState" json:"state,omitempty"`
+	Reason        string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	ActualSha256  string                 `protobuf:"bytes,5,opt,name=actual_sha256,json=actualSha256,proto3" json:"actual_sha256,omitempty"`
+	ContentSize   int64                  `protobuf:"varint,6,opt,name=content_size,json=contentSize,proto3" json:"content_size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChildResultArtifactVerification) Reset() {
+	*x = ChildResultArtifactVerification{}
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChildResultArtifactVerification) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChildResultArtifactVerification) ProtoMessage() {}
+
+func (x *ChildResultArtifactVerification) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChildResultArtifactVerification.ProtoReflect.Descriptor instead.
+func (*ChildResultArtifactVerification) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *ChildResultArtifactVerification) GetRef() string {
+	if x != nil {
+		return x.Ref
+	}
+	return ""
+}
+
+func (x *ChildResultArtifactVerification) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+func (x *ChildResultArtifactVerification) GetState() ChildEvidenceState {
+	if x != nil {
+		return x.State
+	}
+	return ChildEvidenceState_CHILD_EVIDENCE_STATE_UNSPECIFIED
+}
+
+func (x *ChildResultArtifactVerification) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *ChildResultArtifactVerification) GetActualSha256() string {
+	if x != nil {
+		return x.ActualSha256
+	}
+	return ""
+}
+
+func (x *ChildResultArtifactVerification) GetContentSize() int64 {
+	if x != nil {
+		return x.ContentSize
+	}
+	return 0
+}
+
+// Per-dimension landing owner result. VERIFIED means the exact child-run
+// artifact digest matched the frozen landing role and the pinned owner ran;
+// landing_result separately reports whether the landing contract passed.
+type ChildResultDimensionEvidenceVerification struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DimensionId   string                 `protobuf:"bytes,1,opt,name=dimension_id,json=dimensionId,proto3" json:"dimension_id,omitempty"`
+	Ref           string                 `protobuf:"bytes,2,opt,name=ref,proto3" json:"ref,omitempty"`
+	Sha256        string                 `protobuf:"bytes,3,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	State         ChildEvidenceState     `protobuf:"varint,4,opt,name=state,proto3,enum=vrooli.research_desk.v1.activity.ChildEvidenceState" json:"state,omitempty"`
+	Reason        string                 `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	LandingResult string                 `protobuf:"bytes,6,opt,name=landing_result,json=landingResult,proto3" json:"landing_result,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChildResultDimensionEvidenceVerification) Reset() {
+	*x = ChildResultDimensionEvidenceVerification{}
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChildResultDimensionEvidenceVerification) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChildResultDimensionEvidenceVerification) ProtoMessage() {}
+
+func (x *ChildResultDimensionEvidenceVerification) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChildResultDimensionEvidenceVerification.ProtoReflect.Descriptor instead.
+func (*ChildResultDimensionEvidenceVerification) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *ChildResultDimensionEvidenceVerification) GetDimensionId() string {
+	if x != nil {
+		return x.DimensionId
+	}
+	return ""
+}
+
+func (x *ChildResultDimensionEvidenceVerification) GetRef() string {
+	if x != nil {
+		return x.Ref
+	}
+	return ""
+}
+
+func (x *ChildResultDimensionEvidenceVerification) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+func (x *ChildResultDimensionEvidenceVerification) GetState() ChildEvidenceState {
+	if x != nil {
+		return x.State
+	}
+	return ChildEvidenceState_CHILD_EVIDENCE_STATE_UNSPECIFIED
+}
+
+func (x *ChildResultDimensionEvidenceVerification) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *ChildResultDimensionEvidenceVerification) GetLandingResult() string {
+	if x != nil {
+		return x.LandingResult
+	}
+	return ""
+}
+
+// GetManagedChildResultResponse is an evidence receipt, not a quality score.
+// report_valid means only that the Desk-owned envelope and assignment identity
+// match. New report v2 artifact refs are checked by Agent Manager against the
+// exact child's stored artifact payload. This proves run binding and byte
+// integrity only; target-specific meaning remains an independent obligation.
+type GetManagedChildResultResponse struct {
+	state                  protoimpl.MessageState     `protogen:"open.v1"`
+	CommissionId           string                     `protobuf:"bytes,1,opt,name=commission_id,json=commissionId,proto3" json:"commission_id,omitempty"`
+	RootRunId              string                     `protobuf:"bytes,2,opt,name=root_run_id,json=rootRunId,proto3" json:"root_run_id,omitempty"`
+	ChildRunId             string                     `protobuf:"bytes,3,opt,name=child_run_id,json=childRunId,proto3" json:"child_run_id,omitempty"`
+	ParentRunId            string                     `protobuf:"bytes,4,opt,name=parent_run_id,json=parentRunId,proto3" json:"parent_run_id,omitempty"`
+	ContractId             string                     `protobuf:"bytes,5,opt,name=contract_id,json=contractId,proto3" json:"contract_id,omitempty"`
+	ContractRevisionSha256 string                     `protobuf:"bytes,6,opt,name=contract_revision_sha256,json=contractRevisionSha256,proto3" json:"contract_revision_sha256,omitempty"`
+	TreeReadState          CommissionRunTreeReadState `protobuf:"varint,7,opt,name=tree_read_state,json=treeReadState,proto3,enum=vrooli.research_desk.v1.activity.CommissionRunTreeReadState" json:"tree_read_state,omitempty"`
+	LineageState           ChildEvidenceState         `protobuf:"varint,8,opt,name=lineage_state,json=lineageState,proto3,enum=vrooli.research_desk.v1.activity.ChildEvidenceState" json:"lineage_state,omitempty"`
+	BindingState           ChildEvidenceState         `protobuf:"varint,9,opt,name=binding_state,json=bindingState,proto3,enum=vrooli.research_desk.v1.activity.ChildEvidenceState" json:"binding_state,omitempty"`
+	ResultState            ChildEvidenceState         `protobuf:"varint,10,opt,name=result_state,json=resultState,proto3,enum=vrooli.research_desk.v1.activity.ChildEvidenceState" json:"result_state,omitempty"`
+	ReportValid            *bool                      `protobuf:"varint,11,opt,name=report_valid,json=reportValid,proto3,oneof" json:"report_valid,omitempty"`
+	// Aggregate validity across the report's declared gate/target partition;
+	// per-reference verification results explain partial or unknown coverage.
+	GateEvidenceState              ChildEvidenceState                          `protobuf:"varint,12,opt,name=gate_evidence_state,json=gateEvidenceState,proto3,enum=vrooli.research_desk.v1.activity.ChildEvidenceState" json:"gate_evidence_state,omitempty"`
+	ConformanceState               ChildEvidenceState                          `protobuf:"varint,13,opt,name=conformance_state,json=conformanceState,proto3,enum=vrooli.research_desk.v1.activity.ChildEvidenceState" json:"conformance_state,omitempty"`
+	SubmittedPairs                 []*ChildResultGateTarget                    `protobuf:"bytes,14,rep,name=submitted_pairs,json=submittedPairs,proto3" json:"submitted_pairs,omitempty"`
+	SubmittedArtifacts             []*ChildResultArtifactRef                   `protobuf:"bytes,15,rep,name=submitted_artifacts,json=submittedArtifacts,proto3" json:"submitted_artifacts,omitempty"`
+	SubmittedGateReceipts          []*ChildResultGateReceiptRef                `protobuf:"bytes,16,rep,name=submitted_gate_receipts,json=submittedGateReceipts,proto3" json:"submitted_gate_receipts,omitempty"`
+	Reasons                        []string                                    `protobuf:"bytes,17,rep,name=reasons,proto3" json:"reasons,omitempty"`
+	ObservedAt                     *timestamppb.Timestamp                      `protobuf:"bytes,18,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	SubmittedDimensionArtifacts    []*ChildResultDimensionArtifactRef          `protobuf:"bytes,19,rep,name=submitted_dimension_artifacts,json=submittedDimensionArtifacts,proto3" json:"submitted_dimension_artifacts,omitempty"`
+	GateReceiptVerifications       []*ChildResultGateReceiptVerification       `protobuf:"bytes,20,rep,name=gate_receipt_verifications,json=gateReceiptVerifications,proto3" json:"gate_receipt_verifications,omitempty"`
+	ArtifactEvidenceState          ChildEvidenceState                          `protobuf:"varint,21,opt,name=artifact_evidence_state,json=artifactEvidenceState,proto3,enum=vrooli.research_desk.v1.activity.ChildEvidenceState" json:"artifact_evidence_state,omitempty"`
+	ArtifactVerifications          []*ChildResultArtifactVerification          `protobuf:"bytes,22,rep,name=artifact_verifications,json=artifactVerifications,proto3" json:"artifact_verifications,omitempty"`
+	DimensionEvidenceVerifications []*ChildResultDimensionEvidenceVerification `protobuf:"bytes,23,rep,name=dimension_evidence_verifications,json=dimensionEvidenceVerifications,proto3" json:"dimension_evidence_verifications,omitempty"`
+	unknownFields                  protoimpl.UnknownFields
+	sizeCache                      protoimpl.SizeCache
+}
+
+func (x *GetManagedChildResultResponse) Reset() {
+	*x = GetManagedChildResultResponse{}
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetManagedChildResultResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetManagedChildResultResponse) ProtoMessage() {}
+
+func (x *GetManagedChildResultResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetManagedChildResultResponse.ProtoReflect.Descriptor instead.
+func (*GetManagedChildResultResponse) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *GetManagedChildResultResponse) GetCommissionId() string {
+	if x != nil {
+		return x.CommissionId
+	}
+	return ""
+}
+
+func (x *GetManagedChildResultResponse) GetRootRunId() string {
+	if x != nil {
+		return x.RootRunId
+	}
+	return ""
+}
+
+func (x *GetManagedChildResultResponse) GetChildRunId() string {
+	if x != nil {
+		return x.ChildRunId
+	}
+	return ""
+}
+
+func (x *GetManagedChildResultResponse) GetParentRunId() string {
+	if x != nil {
+		return x.ParentRunId
+	}
+	return ""
+}
+
+func (x *GetManagedChildResultResponse) GetContractId() string {
+	if x != nil {
+		return x.ContractId
+	}
+	return ""
+}
+
+func (x *GetManagedChildResultResponse) GetContractRevisionSha256() string {
+	if x != nil {
+		return x.ContractRevisionSha256
+	}
+	return ""
+}
+
+func (x *GetManagedChildResultResponse) GetTreeReadState() CommissionRunTreeReadState {
+	if x != nil {
+		return x.TreeReadState
+	}
+	return CommissionRunTreeReadState_COMMISSION_RUN_TREE_READ_STATE_UNSPECIFIED
+}
+
+func (x *GetManagedChildResultResponse) GetLineageState() ChildEvidenceState {
+	if x != nil {
+		return x.LineageState
+	}
+	return ChildEvidenceState_CHILD_EVIDENCE_STATE_UNSPECIFIED
+}
+
+func (x *GetManagedChildResultResponse) GetBindingState() ChildEvidenceState {
+	if x != nil {
+		return x.BindingState
+	}
+	return ChildEvidenceState_CHILD_EVIDENCE_STATE_UNSPECIFIED
+}
+
+func (x *GetManagedChildResultResponse) GetResultState() ChildEvidenceState {
+	if x != nil {
+		return x.ResultState
+	}
+	return ChildEvidenceState_CHILD_EVIDENCE_STATE_UNSPECIFIED
+}
+
+func (x *GetManagedChildResultResponse) GetReportValid() bool {
+	if x != nil && x.ReportValid != nil {
+		return *x.ReportValid
+	}
+	return false
+}
+
+func (x *GetManagedChildResultResponse) GetGateEvidenceState() ChildEvidenceState {
+	if x != nil {
+		return x.GateEvidenceState
+	}
+	return ChildEvidenceState_CHILD_EVIDENCE_STATE_UNSPECIFIED
+}
+
+func (x *GetManagedChildResultResponse) GetConformanceState() ChildEvidenceState {
+	if x != nil {
+		return x.ConformanceState
+	}
+	return ChildEvidenceState_CHILD_EVIDENCE_STATE_UNSPECIFIED
+}
+
+func (x *GetManagedChildResultResponse) GetSubmittedPairs() []*ChildResultGateTarget {
+	if x != nil {
+		return x.SubmittedPairs
+	}
+	return nil
+}
+
+func (x *GetManagedChildResultResponse) GetSubmittedArtifacts() []*ChildResultArtifactRef {
+	if x != nil {
+		return x.SubmittedArtifacts
+	}
+	return nil
+}
+
+func (x *GetManagedChildResultResponse) GetSubmittedGateReceipts() []*ChildResultGateReceiptRef {
+	if x != nil {
+		return x.SubmittedGateReceipts
+	}
+	return nil
+}
+
+func (x *GetManagedChildResultResponse) GetReasons() []string {
+	if x != nil {
+		return x.Reasons
+	}
+	return nil
+}
+
+func (x *GetManagedChildResultResponse) GetObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return nil
+}
+
+func (x *GetManagedChildResultResponse) GetSubmittedDimensionArtifacts() []*ChildResultDimensionArtifactRef {
+	if x != nil {
+		return x.SubmittedDimensionArtifacts
+	}
+	return nil
+}
+
+func (x *GetManagedChildResultResponse) GetGateReceiptVerifications() []*ChildResultGateReceiptVerification {
+	if x != nil {
+		return x.GateReceiptVerifications
+	}
+	return nil
+}
+
+func (x *GetManagedChildResultResponse) GetArtifactEvidenceState() ChildEvidenceState {
+	if x != nil {
+		return x.ArtifactEvidenceState
+	}
+	return ChildEvidenceState_CHILD_EVIDENCE_STATE_UNSPECIFIED
+}
+
+func (x *GetManagedChildResultResponse) GetArtifactVerifications() []*ChildResultArtifactVerification {
+	if x != nil {
+		return x.ArtifactVerifications
+	}
+	return nil
+}
+
+func (x *GetManagedChildResultResponse) GetDimensionEvidenceVerifications() []*ChildResultDimensionEvidenceVerification {
+	if x != nil {
+		return x.DimensionEvidenceVerifications
+	}
+	return nil
+}
+
+type GetCommissionRunTreeEffortWindowRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Required UTC interval start, inclusive.
+	From *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=from,proto3" json:"from,omitempty"`
+	// Required UTC interval end, exclusive. The window may not exceed 90 days.
+	To            *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=to,proto3" json:"to,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCommissionRunTreeEffortWindowRequest) Reset() {
+	*x = GetCommissionRunTreeEffortWindowRequest{}
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCommissionRunTreeEffortWindowRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCommissionRunTreeEffortWindowRequest) ProtoMessage() {}
+
+func (x *GetCommissionRunTreeEffortWindowRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCommissionRunTreeEffortWindowRequest.ProtoReflect.Descriptor instead.
+func (*GetCommissionRunTreeEffortWindowRequest) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *GetCommissionRunTreeEffortWindowRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *GetCommissionRunTreeEffortWindowRequest) GetFrom() *timestamppb.Timestamp {
+	if x != nil {
+		return x.From
+	}
+	return nil
+}
+
+func (x *GetCommissionRunTreeEffortWindowRequest) GetTo() *timestamppb.Timestamp {
+	if x != nil {
+		return x.To
+	}
+	return nil
+}
+
+// GetCommissionRunTreeEffortWindowResponse preserves the exact root binding
+// status and Agent Manager's measurement coverage/freshness on each run.
+type GetCommissionRunTreeEffortWindowResponse struct {
+	state          protoimpl.MessageState     `protogen:"open.v1"`
+	CommissionId   string                     `protobuf:"bytes,1,opt,name=commission_id,json=commissionId,proto3" json:"commission_id,omitempty"`
+	BindingState   CommissionRunBindingState  `protobuf:"varint,2,opt,name=binding_state,json=bindingState,proto3,enum=vrooli.research_desk.v1.activity.CommissionRunBindingState" json:"binding_state,omitempty"`
+	CandidateCount int32                      `protobuf:"varint,3,opt,name=candidate_count,json=candidateCount,proto3" json:"candidate_count,omitempty"`
+	RootRunId      string                     `protobuf:"bytes,4,opt,name=root_run_id,json=rootRunId,proto3" json:"root_run_id,omitempty"`
+	TreeReadState  CommissionRunTreeReadState `protobuf:"varint,5,opt,name=tree_read_state,json=treeReadState,proto3,enum=vrooli.research_desk.v1.activity.CommissionRunTreeReadState" json:"tree_read_state,omitempty"`
+	Reason         string                     `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
+	Tree           *api.RunTree               `protobuf:"bytes,7,opt,name=tree,proto3" json:"tree,omitempty"`
+	ObservedAt     *timestamppb.Timestamp     `protobuf:"bytes,8,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	From           *timestamppb.Timestamp     `protobuf:"bytes,9,opt,name=from,proto3" json:"from,omitempty"`
+	To             *timestamppb.Timestamp     `protobuf:"bytes,10,opt,name=to,proto3" json:"to,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *GetCommissionRunTreeEffortWindowResponse) Reset() {
+	*x = GetCommissionRunTreeEffortWindowResponse{}
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCommissionRunTreeEffortWindowResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCommissionRunTreeEffortWindowResponse) ProtoMessage() {}
+
+func (x *GetCommissionRunTreeEffortWindowResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCommissionRunTreeEffortWindowResponse.ProtoReflect.Descriptor instead.
+func (*GetCommissionRunTreeEffortWindowResponse) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *GetCommissionRunTreeEffortWindowResponse) GetCommissionId() string {
+	if x != nil {
+		return x.CommissionId
+	}
+	return ""
+}
+
+func (x *GetCommissionRunTreeEffortWindowResponse) GetBindingState() CommissionRunBindingState {
+	if x != nil {
+		return x.BindingState
+	}
+	return CommissionRunBindingState_COMMISSION_RUN_BINDING_STATE_UNSPECIFIED
+}
+
+func (x *GetCommissionRunTreeEffortWindowResponse) GetCandidateCount() int32 {
+	if x != nil {
+		return x.CandidateCount
+	}
+	return 0
+}
+
+func (x *GetCommissionRunTreeEffortWindowResponse) GetRootRunId() string {
+	if x != nil {
+		return x.RootRunId
+	}
+	return ""
+}
+
+func (x *GetCommissionRunTreeEffortWindowResponse) GetTreeReadState() CommissionRunTreeReadState {
+	if x != nil {
+		return x.TreeReadState
+	}
+	return CommissionRunTreeReadState_COMMISSION_RUN_TREE_READ_STATE_UNSPECIFIED
+}
+
+func (x *GetCommissionRunTreeEffortWindowResponse) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *GetCommissionRunTreeEffortWindowResponse) GetTree() *api.RunTree {
+	if x != nil {
+		return x.Tree
+	}
+	return nil
+}
+
+func (x *GetCommissionRunTreeEffortWindowResponse) GetObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return nil
+}
+
+func (x *GetCommissionRunTreeEffortWindowResponse) GetFrom() *timestamppb.Timestamp {
+	if x != nil {
+		return x.From
+	}
+	return nil
+}
+
+func (x *GetCommissionRunTreeEffortWindowResponse) GetTo() *timestamppb.Timestamp {
+	if x != nil {
+		return x.To
+	}
+	return nil
+}
+
+type GetSupervisionEpisodeManagerEffortWindowRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Episode string                 `protobuf:"bytes,2,opt,name=episode,proto3" json:"episode,omitempty"`
+	// Exact actor run whose retained supervision home is read. Empty preserves
+	// the legacy commission-root ledger selector.
+	ActorRunId    string `protobuf:"bytes,3,opt,name=actor_run_id,json=actorRunId,proto3" json:"actor_run_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowRequest) Reset() {
+	*x = GetSupervisionEpisodeManagerEffortWindowRequest{}
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSupervisionEpisodeManagerEffortWindowRequest) ProtoMessage() {}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSupervisionEpisodeManagerEffortWindowRequest.ProtoReflect.Descriptor instead.
+func (*GetSupervisionEpisodeManagerEffortWindowRequest) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowRequest) GetEpisode() string {
+	if x != nil {
+		return x.Episode
+	}
+	return ""
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowRequest) GetActorRunId() string {
+	if x != nil {
+		return x.ActorRunId
+	}
+	return ""
+}
+
+// The episode window is taken from the retained supervision ledger. A nested
+// actor is read only after its exact ID is found on a complete commission tree.
+// The returned tree is rooted at the actor; descendants remain contextual.
+type GetSupervisionEpisodeManagerEffortWindowResponse struct {
+	state               protoimpl.MessageState         `protogen:"open.v1"`
+	CommissionId        string                         `protobuf:"bytes,1,opt,name=commission_id,json=commissionId,proto3" json:"commission_id,omitempty"`
+	Episode             string                         `protobuf:"bytes,2,opt,name=episode,proto3" json:"episode,omitempty"`
+	Subject             string                         `protobuf:"bytes,3,opt,name=subject,proto3" json:"subject,omitempty"`
+	Role                string                         `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
+	Mode                string                         `protobuf:"bytes,5,opt,name=mode,proto3" json:"mode,omitempty"`
+	Status              string                         `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
+	BindingState        CommissionRunBindingState      `protobuf:"varint,7,opt,name=binding_state,json=bindingState,proto3,enum=vrooli.research_desk.v1.activity.CommissionRunBindingState" json:"binding_state,omitempty"`
+	ManagerRunId        string                         `protobuf:"bytes,8,opt,name=manager_run_id,json=managerRunId,proto3" json:"manager_run_id,omitempty"`
+	TreeReadState       CommissionRunTreeReadState     `protobuf:"varint,9,opt,name=tree_read_state,json=treeReadState,proto3,enum=vrooli.research_desk.v1.activity.CommissionRunTreeReadState" json:"tree_read_state,omitempty"`
+	Reason              string                         `protobuf:"bytes,10,opt,name=reason,proto3" json:"reason,omitempty"`
+	Tree                *api.RunTree                   `protobuf:"bytes,11,opt,name=tree,proto3" json:"tree,omitempty"`
+	ObservedAt          *timestamppb.Timestamp         `protobuf:"bytes,12,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	From                *timestamppb.Timestamp         `protobuf:"bytes,13,opt,name=from,proto3" json:"from,omitempty"`
+	To                  *timestamppb.Timestamp         `protobuf:"bytes,14,opt,name=to,proto3" json:"to,omitempty"`
+	CandidateCount      int32                          `protobuf:"varint,15,opt,name=candidate_count,json=candidateCount,proto3" json:"candidate_count,omitempty"`
+	SubjectRunId        string                         `protobuf:"bytes,16,opt,name=subject_run_id,json=subjectRunId,proto3" json:"subject_run_id,omitempty"`
+	SubjectBindingState SupervisionSubjectBindingState `protobuf:"varint,17,opt,name=subject_binding_state,json=subjectBindingState,proto3,enum=vrooli.research_desk.v1.activity.SupervisionSubjectBindingState" json:"subject_binding_state,omitempty"`
+	SubjectNode         *api.RunTreeNode               `protobuf:"bytes,18,opt,name=subject_node,json=subjectNode,proto3" json:"subject_node,omitempty"`
+	// Exact acting supervisor root (the commission root for the typed root case).
+	ActorRunId        string                       `protobuf:"bytes,19,opt,name=actor_run_id,json=actorRunId,proto3" json:"actor_run_id,omitempty"`
+	ActorBindingState SupervisionActorBindingState `protobuf:"varint,20,opt,name=actor_binding_state,json=actorBindingState,proto3,enum=vrooli.research_desk.v1.activity.SupervisionActorBindingState" json:"actor_binding_state,omitempty"`
+	// Cumulative actor-scoped wall dwell for this retained goal and mode. This
+	// is separate from the episode interval and Agent Manager effort tree.
+	ModeDwell     *SupervisionModeDwell `protobuf:"bytes,21,opt,name=mode_dwell,json=modeDwell,proto3" json:"mode_dwell,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) Reset() {
+	*x = GetSupervisionEpisodeManagerEffortWindowResponse{}
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSupervisionEpisodeManagerEffortWindowResponse) ProtoMessage() {}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSupervisionEpisodeManagerEffortWindowResponse.ProtoReflect.Descriptor instead.
+func (*GetSupervisionEpisodeManagerEffortWindowResponse) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) GetCommissionId() string {
+	if x != nil {
+		return x.CommissionId
+	}
+	return ""
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) GetEpisode() string {
+	if x != nil {
+		return x.Episode
+	}
+	return ""
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) GetBindingState() CommissionRunBindingState {
+	if x != nil {
+		return x.BindingState
+	}
+	return CommissionRunBindingState_COMMISSION_RUN_BINDING_STATE_UNSPECIFIED
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) GetManagerRunId() string {
+	if x != nil {
+		return x.ManagerRunId
+	}
+	return ""
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) GetTreeReadState() CommissionRunTreeReadState {
+	if x != nil {
+		return x.TreeReadState
+	}
+	return CommissionRunTreeReadState_COMMISSION_RUN_TREE_READ_STATE_UNSPECIFIED
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) GetTree() *api.RunTree {
+	if x != nil {
+		return x.Tree
+	}
+	return nil
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) GetObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return nil
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) GetFrom() *timestamppb.Timestamp {
+	if x != nil {
+		return x.From
+	}
+	return nil
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) GetTo() *timestamppb.Timestamp {
+	if x != nil {
+		return x.To
+	}
+	return nil
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) GetCandidateCount() int32 {
+	if x != nil {
+		return x.CandidateCount
+	}
+	return 0
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) GetSubjectRunId() string {
+	if x != nil {
+		return x.SubjectRunId
+	}
+	return ""
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) GetSubjectBindingState() SupervisionSubjectBindingState {
+	if x != nil {
+		return x.SubjectBindingState
+	}
+	return SupervisionSubjectBindingState_SUPERVISION_SUBJECT_BINDING_STATE_UNSPECIFIED
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) GetSubjectNode() *api.RunTreeNode {
+	if x != nil {
+		return x.SubjectNode
+	}
+	return nil
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) GetActorRunId() string {
+	if x != nil {
+		return x.ActorRunId
+	}
+	return ""
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) GetActorBindingState() SupervisionActorBindingState {
+	if x != nil {
+		return x.ActorBindingState
+	}
+	return SupervisionActorBindingState_SUPERVISION_ACTOR_BINDING_STATE_UNSPECIFIED
+}
+
+func (x *GetSupervisionEpisodeManagerEffortWindowResponse) GetModeDwell() *SupervisionModeDwell {
+	if x != nil {
+		return x.ModeDwell
+	}
+	return nil
+}
+
+type SupervisionModeDwell struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "available" only when the script returns one exact actor/goal/mode row;
+	// otherwise "unknown" with a reason.
+	State             string `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
+	Goal              string `protobuf:"bytes,2,opt,name=goal,proto3" json:"goal,omitempty"`
+	Mode              string `protobuf:"bytes,3,opt,name=mode,proto3" json:"mode,omitempty"`
+	ElapsedSeconds    int64  `protobuf:"varint,4,opt,name=elapsed_seconds,json=elapsedSeconds,proto3" json:"elapsed_seconds,omitempty"`
+	AllocationSeconds *int64 `protobuf:"varint,5,opt,name=allocation_seconds,json=allocationSeconds,proto3,oneof" json:"allocation_seconds,omitempty"`
+	RemainingSeconds  *int64 `protobuf:"varint,6,opt,name=remaining_seconds,json=remainingSeconds,proto3,oneof" json:"remaining_seconds,omitempty"`
+	EpisodeCount      int32  `protobuf:"varint,7,opt,name=episode_count,json=episodeCount,proto3" json:"episode_count,omitempty"`
+	FallbackUsed      *bool  `protobuf:"varint,8,opt,name=fallback_used,json=fallbackUsed,proto3,oneof" json:"fallback_used,omitempty"`
+	Overdue           bool   `protobuf:"varint,9,opt,name=overdue,proto3" json:"overdue,omitempty"`
+	OverrunSeconds    *int64 `protobuf:"varint,10,opt,name=overrun_seconds,json=overrunSeconds,proto3,oneof" json:"overrun_seconds,omitempty"`
+	AllocationState   string `protobuf:"bytes,11,opt,name=allocation_state,json=allocationState,proto3" json:"allocation_state,omitempty"`
+	Reason            string `protobuf:"bytes,12,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *SupervisionModeDwell) Reset() {
+	*x = SupervisionModeDwell{}
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SupervisionModeDwell) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SupervisionModeDwell) ProtoMessage() {}
+
+func (x *SupervisionModeDwell) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SupervisionModeDwell.ProtoReflect.Descriptor instead.
+func (*SupervisionModeDwell) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *SupervisionModeDwell) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *SupervisionModeDwell) GetGoal() string {
+	if x != nil {
+		return x.Goal
+	}
+	return ""
+}
+
+func (x *SupervisionModeDwell) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *SupervisionModeDwell) GetElapsedSeconds() int64 {
+	if x != nil {
+		return x.ElapsedSeconds
+	}
+	return 0
+}
+
+func (x *SupervisionModeDwell) GetAllocationSeconds() int64 {
+	if x != nil && x.AllocationSeconds != nil {
+		return *x.AllocationSeconds
+	}
+	return 0
+}
+
+func (x *SupervisionModeDwell) GetRemainingSeconds() int64 {
+	if x != nil && x.RemainingSeconds != nil {
+		return *x.RemainingSeconds
+	}
+	return 0
+}
+
+func (x *SupervisionModeDwell) GetEpisodeCount() int32 {
+	if x != nil {
+		return x.EpisodeCount
+	}
+	return 0
+}
+
+func (x *SupervisionModeDwell) GetFallbackUsed() bool {
+	if x != nil && x.FallbackUsed != nil {
+		return *x.FallbackUsed
+	}
+	return false
+}
+
+func (x *SupervisionModeDwell) GetOverdue() bool {
+	if x != nil {
+		return x.Overdue
+	}
+	return false
+}
+
+func (x *SupervisionModeDwell) GetOverrunSeconds() int64 {
+	if x != nil && x.OverrunSeconds != nil {
+		return *x.OverrunSeconds
+	}
+	return 0
+}
+
+func (x *SupervisionModeDwell) GetAllocationState() string {
+	if x != nil {
+		return x.AllocationState
+	}
+	return ""
+}
+
+func (x *SupervisionModeDwell) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
 type RetainedSupervisionReview struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Known evidence with no timestamp means the ledger has no pending review.
@@ -2828,7 +4669,7 @@ type RetainedSupervisionReview struct {
 
 func (x *RetainedSupervisionReview) Reset() {
 	*x = RetainedSupervisionReview{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[25]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2840,7 +4681,7 @@ func (x *RetainedSupervisionReview) String() string {
 func (*RetainedSupervisionReview) ProtoMessage() {}
 
 func (x *RetainedSupervisionReview) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[25]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2853,7 +4694,7 @@ func (x *RetainedSupervisionReview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetainedSupervisionReview.ProtoReflect.Descriptor instead.
 func (*RetainedSupervisionReview) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{25}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *RetainedSupervisionReview) GetDeadline() *shared.DerivedTime {
@@ -2878,7 +4719,7 @@ type ListTopicsRequest struct {
 
 func (x *ListTopicsRequest) Reset() {
 	*x = ListTopicsRequest{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[26]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2890,7 +4731,7 @@ func (x *ListTopicsRequest) String() string {
 func (*ListTopicsRequest) ProtoMessage() {}
 
 func (x *ListTopicsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[26]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2903,7 +4744,7 @@ func (x *ListTopicsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTopicsRequest.ProtoReflect.Descriptor instead.
 func (*ListTopicsRequest) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{26}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{43}
 }
 
 type ListTopicsResponse struct {
@@ -2922,7 +4763,7 @@ type ListTopicsResponse struct {
 
 func (x *ListTopicsResponse) Reset() {
 	*x = ListTopicsResponse{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[27]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2934,7 +4775,7 @@ func (x *ListTopicsResponse) String() string {
 func (*ListTopicsResponse) ProtoMessage() {}
 
 func (x *ListTopicsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[27]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2947,7 +4788,7 @@ func (x *ListTopicsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTopicsResponse.ProtoReflect.Descriptor instead.
 func (*ListTopicsResponse) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{27}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ListTopicsResponse) GetTopics() []*TopicSummary {
@@ -3000,7 +4841,7 @@ type GetChangesRequest struct {
 
 func (x *GetChangesRequest) Reset() {
 	*x = GetChangesRequest{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[28]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3012,7 +4853,7 @@ func (x *GetChangesRequest) String() string {
 func (*GetChangesRequest) ProtoMessage() {}
 
 func (x *GetChangesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[28]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3025,7 +4866,7 @@ func (x *GetChangesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChangesRequest.ProtoReflect.Descriptor instead.
 func (*GetChangesRequest) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{28}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *GetChangesRequest) GetSubject() ChangeSubject {
@@ -3065,7 +4906,7 @@ type LedgerAddition struct {
 
 func (x *LedgerAddition) Reset() {
 	*x = LedgerAddition{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[29]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3077,7 +4918,7 @@ func (x *LedgerAddition) String() string {
 func (*LedgerAddition) ProtoMessage() {}
 
 func (x *LedgerAddition) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[29]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3090,7 +4931,7 @@ func (x *LedgerAddition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LedgerAddition.ProtoReflect.Descriptor instead.
 func (*LedgerAddition) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{29}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *LedgerAddition) GetPath() string {
@@ -3134,7 +4975,7 @@ type StatusChange struct {
 
 func (x *StatusChange) Reset() {
 	*x = StatusChange{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[30]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3146,7 +4987,7 @@ func (x *StatusChange) String() string {
 func (*StatusChange) ProtoMessage() {}
 
 func (x *StatusChange) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[30]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3159,7 +5000,7 @@ func (x *StatusChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatusChange.ProtoReflect.Descriptor instead.
 func (*StatusChange) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{30}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *StatusChange) GetTopic() string {
@@ -3221,7 +5062,7 @@ type GetChangesResponse struct {
 
 func (x *GetChangesResponse) Reset() {
 	*x = GetChangesResponse{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[31]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3233,7 +5074,7 @@ func (x *GetChangesResponse) String() string {
 func (*GetChangesResponse) ProtoMessage() {}
 
 func (x *GetChangesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[31]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3246,7 +5087,7 @@ func (x *GetChangesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChangesResponse.ProtoReflect.Descriptor instead.
 func (*GetChangesResponse) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{31}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *GetChangesResponse) GetSince() *timestamppb.Timestamp {
@@ -3450,7 +5291,7 @@ const file_research_desk_v1_activity_activity_proto_rawDesc = "" +
 	"\x05topic\x18\x05 \x01(\tR\x05topic\"h\n" +
 	"\vReviewTouch\x12\x1b\n" +
 	"\treview_id\x18\x01 \x01(\tR\breviewId\x12<\n" +
-	"\x04file\x18\x02 \x01(\v2(.vrooli.research_desk.v1.shared.FileFactR\x04file\"\xc8\x06\n" +
+	"\x04file\x18\x02 \x01(\v2(.vrooli.research_desk.v1.shared.FileFactR\x04file\"\x92\a\n" +
 	"\fTopicSummary\x12\x14\n" +
 	"\x05topic\x18\x01 \x01(\tR\x05topic\x12A\n" +
 	"\x05title\x18\x02 \x01(\v2+.vrooli.research_desk.v1.shared.DerivedTextR\x05title\x12%\n" +
@@ -3466,7 +5307,10 @@ const file_research_desk_v1_activity_activity_proto_rawDesc = "" +
 	"\x13last_research_write\x18\f \x01(\v2/.vrooli.research_desk.v1.activity.ResearchWriteR\x11lastResearchWrite\x12N\n" +
 	"\vlast_review\x18\r \x01(\v2-.vrooli.research_desk.v1.activity.ReviewTouchR\n" +
 	"lastReview\x12^\n" +
-	"\x0fworkspace_files\x18\x0e \x01(\v25.vrooli.research_desk.v1.activity.TopicWorkspaceFilesR\x0eworkspaceFilesJ\x04\b\x0f\x10\x10J\x04\b\x10\x10\x11R\n" +
+	"\x0fworkspace_files\x18\x0e \x01(\v25.vrooli.research_desk.v1.activity.TopicWorkspaceFilesR\x0eworkspaceFiles\x12H\n" +
+	"\n" +
+	"unreadable\x18\x12 \x03(\v2(.vrooli.research_desk.v1.shared.EvidenceR\n" +
+	"unreadableJ\x04\b\x0f\x10\x10J\x04\b\x10\x10\x11R\n" +
 	"landed_10dR\x0elast_landed_at\"\x97\x01\n" +
 	"\x11TopicOptionalFile\x12<\n" +
 	"\x04file\x18\x01 \x01(\v2(.vrooli.research_desk.v1.shared.FileFactR\x04file\x12D\n" +
@@ -3547,7 +5391,171 @@ const file_research_desk_v1_activity_activity_proto_rawDesc = "" +
 	"\x06reason\x18\x06 \x01(\tR\x06reason\x12-\n" +
 	"\x04tree\x18\a \x01(\v2\x19.agent_manager.v1.RunTreeR\x04tree\x12;\n" +
 	"\vobserved_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"observedAt\"\x80\x01\n" +
+	"observedAt\":\n" +
+	"(GetCommissionSupervisionHierarchyRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x9c\x02\n" +
+	"\x19SupervisionHierarchyActor\x12 \n" +
+	"\factor_run_id\x18\x01 \x01(\tR\n" +
+	"actorRunId\x12\"\n" +
+	"\rparent_run_id\x18\x02 \x01(\tR\vparentRunId\x121\n" +
+	"\x15actor_home_read_state\x18\x03 \x01(\tR\x12actorHomeReadState\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12n\n" +
+	"\bepisodes\x18\x05 \x03(\v2R.vrooli.research_desk.v1.activity.GetSupervisionEpisodeManagerEffortWindowResponseR\bepisodes\"\xba\x04\n" +
+	")GetCommissionSupervisionHierarchyResponse\x12#\n" +
+	"\rcommission_id\x18\x01 \x01(\tR\fcommissionId\x12`\n" +
+	"\rbinding_state\x18\x02 \x01(\x0e2;.vrooli.research_desk.v1.activity.CommissionRunBindingStateR\fbindingState\x12'\n" +
+	"\x0fcandidate_count\x18\x03 \x01(\x05R\x0ecandidateCount\x12\x1e\n" +
+	"\vroot_run_id\x18\x04 \x01(\tR\trootRunId\x12d\n" +
+	"\x0ftree_read_state\x18\x05 \x01(\x0e2<.vrooli.research_desk.v1.activity.CommissionRunTreeReadStateR\rtreeReadState\x12\x16\n" +
+	"\x06reason\x18\x06 \x01(\tR\x06reason\x12-\n" +
+	"\x04tree\x18\a \x01(\v2\x19.agent_manager.v1.RunTreeR\x04tree\x12S\n" +
+	"\x06actors\x18\b \x03(\v2;.vrooli.research_desk.v1.activity.SupervisionHierarchyActorR\x06actors\x12;\n" +
+	"\vobserved_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"observedAt\"\x86\x01\n" +
+	"\x1cGetManagedChildResultRequest\x12#\n" +
+	"\rcommission_id\x18\x01 \x01(\tR\fcommissionId\x12 \n" +
+	"\fchild_run_id\x18\x02 \x01(\tR\n" +
+	"childRunId\x12\x1f\n" +
+	"\vcontract_id\x18\x03 \x01(\tR\n" +
+	"contractId\"J\n" +
+	"\x15ChildResultGateTarget\x12\x19\n" +
+	"\bcheck_id\x18\x01 \x01(\tR\acheckId\x12\x16\n" +
+	"\x06target\x18\x02 \x01(\tR\x06target\"B\n" +
+	"\x16ChildResultArtifactRef\x12\x10\n" +
+	"\x03ref\x18\x01 \x01(\tR\x03ref\x12\x16\n" +
+	"\x06sha256\x18\x02 \x01(\tR\x06sha256\"n\n" +
+	"\x1fChildResultDimensionArtifactRef\x12!\n" +
+	"\fdimension_id\x18\x01 \x01(\tR\vdimensionId\x12\x10\n" +
+	"\x03ref\x18\x02 \x01(\tR\x03ref\x12\x16\n" +
+	"\x06sha256\x18\x03 \x01(\tR\x06sha256\"x\n" +
+	"\x19ChildResultGateReceiptRef\x12\x19\n" +
+	"\bcheck_id\x18\x01 \x01(\tR\acheckId\x12\x16\n" +
+	"\x06target\x18\x02 \x01(\tR\x06target\x12\x10\n" +
+	"\x03ref\x18\x03 \x01(\tR\x03ref\x12\x16\n" +
+	"\x06sha256\x18\x04 \x01(\tR\x06sha256\"\xfd\x02\n" +
+	"\"ChildResultGateReceiptVerification\x12\x19\n" +
+	"\bcheck_id\x18\x01 \x01(\tR\acheckId\x12\x16\n" +
+	"\x06target\x18\x02 \x01(\tR\x06target\x12\x10\n" +
+	"\x03ref\x18\x03 \x01(\tR\x03ref\x12\x16\n" +
+	"\x06sha256\x18\x04 \x01(\tR\x06sha256\x12J\n" +
+	"\x05state\x18\x05 \x01(\x0e24.vrooli.research_desk.v1.activity.ChildEvidenceStateR\x05state\x12\x16\n" +
+	"\x06reason\x18\x06 \x01(\tR\x06reason\x12\x16\n" +
+	"\x06result\x18\a \x01(\tR\x06result\x12\x19\n" +
+	"\x05value\x18\b \x01(\x05H\x00R\x05value\x88\x01\x01\x12\x1f\n" +
+	"\vmeasured_at\x18\t \x01(\tR\n" +
+	"measuredAt\x128\n" +
+	"\x18contract_revision_sha256\x18\n" +
+	" \x01(\tR\x16contractRevisionSha256B\b\n" +
+	"\x06_value\"\xf7\x01\n" +
+	"\x1fChildResultArtifactVerification\x12\x10\n" +
+	"\x03ref\x18\x01 \x01(\tR\x03ref\x12\x16\n" +
+	"\x06sha256\x18\x02 \x01(\tR\x06sha256\x12J\n" +
+	"\x05state\x18\x03 \x01(\x0e24.vrooli.research_desk.v1.activity.ChildEvidenceStateR\x05state\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12#\n" +
+	"\ractual_sha256\x18\x05 \x01(\tR\factualSha256\x12!\n" +
+	"\fcontent_size\x18\x06 \x01(\x03R\vcontentSize\"\x82\x02\n" +
+	"(ChildResultDimensionEvidenceVerification\x12!\n" +
+	"\fdimension_id\x18\x01 \x01(\tR\vdimensionId\x12\x10\n" +
+	"\x03ref\x18\x02 \x01(\tR\x03ref\x12\x16\n" +
+	"\x06sha256\x18\x03 \x01(\tR\x06sha256\x12J\n" +
+	"\x05state\x18\x04 \x01(\x0e24.vrooli.research_desk.v1.activity.ChildEvidenceStateR\x05state\x12\x16\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\x12%\n" +
+	"\x0elanding_result\x18\x06 \x01(\tR\rlandingResult\"\xa1\x0f\n" +
+	"\x1dGetManagedChildResultResponse\x12#\n" +
+	"\rcommission_id\x18\x01 \x01(\tR\fcommissionId\x12\x1e\n" +
+	"\vroot_run_id\x18\x02 \x01(\tR\trootRunId\x12 \n" +
+	"\fchild_run_id\x18\x03 \x01(\tR\n" +
+	"childRunId\x12\"\n" +
+	"\rparent_run_id\x18\x04 \x01(\tR\vparentRunId\x12\x1f\n" +
+	"\vcontract_id\x18\x05 \x01(\tR\n" +
+	"contractId\x128\n" +
+	"\x18contract_revision_sha256\x18\x06 \x01(\tR\x16contractRevisionSha256\x12d\n" +
+	"\x0ftree_read_state\x18\a \x01(\x0e2<.vrooli.research_desk.v1.activity.CommissionRunTreeReadStateR\rtreeReadState\x12Y\n" +
+	"\rlineage_state\x18\b \x01(\x0e24.vrooli.research_desk.v1.activity.ChildEvidenceStateR\flineageState\x12Y\n" +
+	"\rbinding_state\x18\t \x01(\x0e24.vrooli.research_desk.v1.activity.ChildEvidenceStateR\fbindingState\x12W\n" +
+	"\fresult_state\x18\n" +
+	" \x01(\x0e24.vrooli.research_desk.v1.activity.ChildEvidenceStateR\vresultState\x12&\n" +
+	"\freport_valid\x18\v \x01(\bH\x00R\vreportValid\x88\x01\x01\x12d\n" +
+	"\x13gate_evidence_state\x18\f \x01(\x0e24.vrooli.research_desk.v1.activity.ChildEvidenceStateR\x11gateEvidenceState\x12a\n" +
+	"\x11conformance_state\x18\r \x01(\x0e24.vrooli.research_desk.v1.activity.ChildEvidenceStateR\x10conformanceState\x12`\n" +
+	"\x0fsubmitted_pairs\x18\x0e \x03(\v27.vrooli.research_desk.v1.activity.ChildResultGateTargetR\x0esubmittedPairs\x12i\n" +
+	"\x13submitted_artifacts\x18\x0f \x03(\v28.vrooli.research_desk.v1.activity.ChildResultArtifactRefR\x12submittedArtifacts\x12s\n" +
+	"\x17submitted_gate_receipts\x18\x10 \x03(\v2;.vrooli.research_desk.v1.activity.ChildResultGateReceiptRefR\x15submittedGateReceipts\x12\x18\n" +
+	"\areasons\x18\x11 \x03(\tR\areasons\x12;\n" +
+	"\vobserved_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"observedAt\x12\x85\x01\n" +
+	"\x1dsubmitted_dimension_artifacts\x18\x13 \x03(\v2A.vrooli.research_desk.v1.activity.ChildResultDimensionArtifactRefR\x1bsubmittedDimensionArtifacts\x12\x82\x01\n" +
+	"\x1agate_receipt_verifications\x18\x14 \x03(\v2D.vrooli.research_desk.v1.activity.ChildResultGateReceiptVerificationR\x18gateReceiptVerifications\x12l\n" +
+	"\x17artifact_evidence_state\x18\x15 \x01(\x0e24.vrooli.research_desk.v1.activity.ChildEvidenceStateR\x15artifactEvidenceState\x12x\n" +
+	"\x16artifact_verifications\x18\x16 \x03(\v2A.vrooli.research_desk.v1.activity.ChildResultArtifactVerificationR\x15artifactVerifications\x12\x94\x01\n" +
+	" dimension_evidence_verifications\x18\x17 \x03(\v2J.vrooli.research_desk.v1.activity.ChildResultDimensionEvidenceVerificationR\x1edimensionEvidenceVerificationsB\x0f\n" +
+	"\r_report_valid\"\x95\x01\n" +
+	"'GetCommissionRunTreeEffortWindowRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12.\n" +
+	"\x04from\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04from\x12*\n" +
+	"\x02to\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x02to\"\xc0\x04\n" +
+	"(GetCommissionRunTreeEffortWindowResponse\x12#\n" +
+	"\rcommission_id\x18\x01 \x01(\tR\fcommissionId\x12`\n" +
+	"\rbinding_state\x18\x02 \x01(\x0e2;.vrooli.research_desk.v1.activity.CommissionRunBindingStateR\fbindingState\x12'\n" +
+	"\x0fcandidate_count\x18\x03 \x01(\x05R\x0ecandidateCount\x12\x1e\n" +
+	"\vroot_run_id\x18\x04 \x01(\tR\trootRunId\x12d\n" +
+	"\x0ftree_read_state\x18\x05 \x01(\x0e2<.vrooli.research_desk.v1.activity.CommissionRunTreeReadStateR\rtreeReadState\x12\x16\n" +
+	"\x06reason\x18\x06 \x01(\tR\x06reason\x12-\n" +
+	"\x04tree\x18\a \x01(\v2\x19.agent_manager.v1.RunTreeR\x04tree\x12;\n" +
+	"\vobserved_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"observedAt\x12.\n" +
+	"\x04from\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\x04from\x12*\n" +
+	"\x02to\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\x02to\"}\n" +
+	"/GetSupervisionEpisodeManagerEffortWindowRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
+	"\aepisode\x18\x02 \x01(\tR\aepisode\x12 \n" +
+	"\factor_run_id\x18\x03 \x01(\tR\n" +
+	"actorRunId\"\x89\t\n" +
+	"0GetSupervisionEpisodeManagerEffortWindowResponse\x12#\n" +
+	"\rcommission_id\x18\x01 \x01(\tR\fcommissionId\x12\x18\n" +
+	"\aepisode\x18\x02 \x01(\tR\aepisode\x12\x18\n" +
+	"\asubject\x18\x03 \x01(\tR\asubject\x12\x12\n" +
+	"\x04role\x18\x04 \x01(\tR\x04role\x12\x12\n" +
+	"\x04mode\x18\x05 \x01(\tR\x04mode\x12\x16\n" +
+	"\x06status\x18\x06 \x01(\tR\x06status\x12`\n" +
+	"\rbinding_state\x18\a \x01(\x0e2;.vrooli.research_desk.v1.activity.CommissionRunBindingStateR\fbindingState\x12$\n" +
+	"\x0emanager_run_id\x18\b \x01(\tR\fmanagerRunId\x12d\n" +
+	"\x0ftree_read_state\x18\t \x01(\x0e2<.vrooli.research_desk.v1.activity.CommissionRunTreeReadStateR\rtreeReadState\x12\x16\n" +
+	"\x06reason\x18\n" +
+	" \x01(\tR\x06reason\x12-\n" +
+	"\x04tree\x18\v \x01(\v2\x19.agent_manager.v1.RunTreeR\x04tree\x12;\n" +
+	"\vobserved_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"observedAt\x12.\n" +
+	"\x04from\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\x04from\x12*\n" +
+	"\x02to\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\x02to\x12'\n" +
+	"\x0fcandidate_count\x18\x0f \x01(\x05R\x0ecandidateCount\x12$\n" +
+	"\x0esubject_run_id\x18\x10 \x01(\tR\fsubjectRunId\x12t\n" +
+	"\x15subject_binding_state\x18\x11 \x01(\x0e2@.vrooli.research_desk.v1.activity.SupervisionSubjectBindingStateR\x13subjectBindingState\x12@\n" +
+	"\fsubject_node\x18\x12 \x01(\v2\x1d.agent_manager.v1.RunTreeNodeR\vsubjectNode\x12 \n" +
+	"\factor_run_id\x18\x13 \x01(\tR\n" +
+	"actorRunId\x12n\n" +
+	"\x13actor_binding_state\x18\x14 \x01(\x0e2>.vrooli.research_desk.v1.activity.SupervisionActorBindingStateR\x11actorBindingState\x12U\n" +
+	"\n" +
+	"mode_dwell\x18\x15 \x01(\v26.vrooli.research_desk.v1.activity.SupervisionModeDwellR\tmodeDwell\"\x90\x04\n" +
+	"\x14SupervisionModeDwell\x12\x14\n" +
+	"\x05state\x18\x01 \x01(\tR\x05state\x12\x12\n" +
+	"\x04goal\x18\x02 \x01(\tR\x04goal\x12\x12\n" +
+	"\x04mode\x18\x03 \x01(\tR\x04mode\x12'\n" +
+	"\x0felapsed_seconds\x18\x04 \x01(\x03R\x0eelapsedSeconds\x122\n" +
+	"\x12allocation_seconds\x18\x05 \x01(\x03H\x00R\x11allocationSeconds\x88\x01\x01\x120\n" +
+	"\x11remaining_seconds\x18\x06 \x01(\x03H\x01R\x10remainingSeconds\x88\x01\x01\x12#\n" +
+	"\repisode_count\x18\a \x01(\x05R\fepisodeCount\x12(\n" +
+	"\rfallback_used\x18\b \x01(\bH\x02R\ffallbackUsed\x88\x01\x01\x12\x18\n" +
+	"\aoverdue\x18\t \x01(\bR\aoverdue\x12,\n" +
+	"\x0foverrun_seconds\x18\n" +
+	" \x01(\x03H\x03R\x0eoverrunSeconds\x88\x01\x01\x12)\n" +
+	"\x10allocation_state\x18\v \x01(\tR\x0fallocationState\x12\x16\n" +
+	"\x06reason\x18\f \x01(\tR\x06reasonB\x15\n" +
+	"\x13_allocation_secondsB\x14\n" +
+	"\x12_remaining_secondsB\x10\n" +
+	"\x0e_fallback_usedB\x12\n" +
+	"\x10_overrun_seconds\"\x80\x01\n" +
 	"\x19RetainedSupervisionReview\x12G\n" +
 	"\bdeadline\x18\x01 \x01(\v2+.vrooli.research_desk.v1.shared.DerivedTimeR\bdeadline\x12\x1a\n" +
 	"\bsubjects\x18\x02 \x03(\tR\bsubjects\"\x13\n" +
@@ -3626,7 +5634,31 @@ const file_research_desk_v1_activity_activity_proto_rawDesc = "" +
 	"*COMMISSION_RUN_TREE_READ_STATE_UNSPECIFIED\x10\x00\x120\n" +
 	",COMMISSION_RUN_TREE_READ_STATE_NOT_ATTEMPTED\x10\x01\x12,\n" +
 	"(COMMISSION_RUN_TREE_READ_STATE_AVAILABLE\x10\x02\x12.\n" +
-	"*COMMISSION_RUN_TREE_READ_STATE_UNAVAILABLE\x10\x03*h\n" +
+	"*COMMISSION_RUN_TREE_READ_STATE_UNAVAILABLE\x10\x03*\x8d\x03\n" +
+	"\x1cSupervisionActorBindingState\x12/\n" +
+	"+SUPERVISION_ACTOR_BINDING_STATE_UNSPECIFIED\x10\x00\x129\n" +
+	"5SUPERVISION_ACTOR_BINDING_STATE_EXACT_COMMISSION_ROOT\x10\x01\x125\n" +
+	"1SUPERVISION_ACTOR_BINDING_STATE_EXACT_MANAGED_RUN\x10\x02\x12+\n" +
+	"'SUPERVISION_ACTOR_BINDING_STATE_UNKNOWN\x10\x03\x12:\n" +
+	"6SUPERVISION_ACTOR_BINDING_STATE_NOT_IN_COMMISSION_TREE\x10\x04\x122\n" +
+	".SUPERVISION_ACTOR_BINDING_STATE_TREE_TRUNCATED\x10\x05\x12-\n" +
+	")SUPERVISION_ACTOR_BINDING_STATE_AMBIGUOUS\x10\x06*\x8b\x03\n" +
+	"\x1eSupervisionSubjectBindingState\x121\n" +
+	"-SUPERVISION_SUBJECT_BINDING_STATE_UNSPECIFIED\x10\x00\x12-\n" +
+	")SUPERVISION_SUBJECT_BINDING_STATE_UNKNOWN\x10\x01\x12.\n" +
+	"*SUPERVISION_SUBJECT_BINDING_STATE_NOT_READ\x10\x02\x128\n" +
+	"4SUPERVISION_SUBJECT_BINDING_STATE_EXACT_DIRECT_CHILD\x10\x03\x126\n" +
+	"2SUPERVISION_SUBJECT_BINDING_STATE_NOT_DIRECT_CHILD\x10\x04\x124\n" +
+	"0SUPERVISION_SUBJECT_BINDING_STATE_TREE_TRUNCATED\x10\x05\x12/\n" +
+	"+SUPERVISION_SUBJECT_BINDING_STATE_AMBIGUOUS\x10\x06*\x8a\x02\n" +
+	"\x12ChildEvidenceState\x12$\n" +
+	" CHILD_EVIDENCE_STATE_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cCHILD_EVIDENCE_STATE_UNKNOWN\x10\x01\x12!\n" +
+	"\x1dCHILD_EVIDENCE_STATE_VERIFIED\x10\x02\x12 \n" +
+	"\x1cCHILD_EVIDENCE_STATE_INVALID\x10\x03\x12\"\n" +
+	"\x1eCHILD_EVIDENCE_STATE_AMBIGUOUS\x10\x04\x12\"\n" +
+	"\x1eCHILD_EVIDENCE_STATE_AVAILABLE\x10\x05\x12\x1f\n" +
+	"\x1bCHILD_EVIDENCE_STATE_FAILED\x10\x06*h\n" +
 	"\rChangeSubject\x12\x1e\n" +
 	"\x1aCHANGE_SUBJECT_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19CHANGE_SUBJECT_COMMISSION\x10\x01\x12\x18\n" +
@@ -3635,12 +5667,16 @@ const file_research_desk_v1_activity_activity_proto_rawDesc = "" +
 	"\x14BASELINE_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rBASELINE_LOOK\x10\x01\x12\x12\n" +
 	"\x0eBASELINE_ASKED\x10\x02\x12\x15\n" +
-	"\x11BASELINE_LAST_DAY\x10\x032\xa3\x06\n" +
+	"\x11BASELINE_LAST_DAY\x10\x032\x8d\f\n" +
 	"\x0fActivityService\x12z\n" +
 	"\vGetOverview\x124.vrooli.research_desk.v1.activity.GetOverviewRequest\x1a5.vrooli.research_desk.v1.activity.GetOverviewResponse\x12\x86\x01\n" +
 	"\x0fListCommissions\x128.vrooli.research_desk.v1.activity.ListCommissionsRequest\x1a9.vrooli.research_desk.v1.activity.ListCommissionsResponse\x12\x80\x01\n" +
 	"\rGetCommission\x126.vrooli.research_desk.v1.activity.GetCommissionRequest\x1a7.vrooli.research_desk.v1.activity.GetCommissionResponse\x12\x95\x01\n" +
-	"\x14GetCommissionRunTree\x12=.vrooli.research_desk.v1.activity.GetCommissionRunTreeRequest\x1a>.vrooli.research_desk.v1.activity.GetCommissionRunTreeResponse\x12w\n" +
+	"\x14GetCommissionRunTree\x12=.vrooli.research_desk.v1.activity.GetCommissionRunTreeRequest\x1a>.vrooli.research_desk.v1.activity.GetCommissionRunTreeResponse\x12\xbc\x01\n" +
+	"!GetCommissionSupervisionHierarchy\x12J.vrooli.research_desk.v1.activity.GetCommissionSupervisionHierarchyRequest\x1aK.vrooli.research_desk.v1.activity.GetCommissionSupervisionHierarchyResponse\x12\x98\x01\n" +
+	"\x15GetManagedChildResult\x12>.vrooli.research_desk.v1.activity.GetManagedChildResultRequest\x1a?.vrooli.research_desk.v1.activity.GetManagedChildResultResponse\x12\xb9\x01\n" +
+	" GetCommissionRunTreeEffortWindow\x12I.vrooli.research_desk.v1.activity.GetCommissionRunTreeEffortWindowRequest\x1aJ.vrooli.research_desk.v1.activity.GetCommissionRunTreeEffortWindowResponse\x12\xd1\x01\n" +
+	"(GetSupervisionEpisodeManagerEffortWindow\x12Q.vrooli.research_desk.v1.activity.GetSupervisionEpisodeManagerEffortWindowRequest\x1aR.vrooli.research_desk.v1.activity.GetSupervisionEpisodeManagerEffortWindowResponse\x12w\n" +
 	"\n" +
 	"ListTopics\x123.vrooli.research_desk.v1.activity.ListTopicsRequest\x1a4.vrooli.research_desk.v1.activity.ListTopicsResponse\x12w\n" +
 	"\n" +
@@ -3658,171 +5694,243 @@ func file_research_desk_v1_activity_activity_proto_rawDescGZIP() []byte {
 	return file_research_desk_v1_activity_activity_proto_rawDescData
 }
 
-var file_research_desk_v1_activity_activity_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_research_desk_v1_activity_activity_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_research_desk_v1_activity_activity_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
+var file_research_desk_v1_activity_activity_proto_msgTypes = make([]protoimpl.MessageInfo, 49)
 var file_research_desk_v1_activity_activity_proto_goTypes = []any{
-	(CommissionState)(0),                 // 0: vrooli.research_desk.v1.activity.CommissionState
-	(MatchKind)(0),                       // 1: vrooli.research_desk.v1.activity.MatchKind
-	(WebConsoleAccess)(0),                // 2: vrooli.research_desk.v1.activity.WebConsoleAccess
-	(CapabilityKind)(0),                  // 3: vrooli.research_desk.v1.activity.CapabilityKind
-	(CommissionRunBindingState)(0),       // 4: vrooli.research_desk.v1.activity.CommissionRunBindingState
-	(CommissionRunTreeReadState)(0),      // 5: vrooli.research_desk.v1.activity.CommissionRunTreeReadState
-	(ChangeSubject)(0),                   // 6: vrooli.research_desk.v1.activity.ChangeSubject
-	(Baseline)(0),                        // 7: vrooli.research_desk.v1.activity.Baseline
-	(*SessionMatch)(nil),                 // 8: vrooli.research_desk.v1.activity.SessionMatch
-	(*TopicRef)(nil),                     // 9: vrooli.research_desk.v1.activity.TopicRef
-	(*CommissionSummary)(nil),            // 10: vrooli.research_desk.v1.activity.CommissionSummary
-	(*TurnHalt)(nil),                     // 11: vrooli.research_desk.v1.activity.TurnHalt
-	(*HistoricalSettlement)(nil),         // 12: vrooli.research_desk.v1.activity.HistoricalSettlement
-	(*RunFolder)(nil),                    // 13: vrooli.research_desk.v1.activity.RunFolder
-	(*Overlap)(nil),                      // 14: vrooli.research_desk.v1.activity.Overlap
-	(*Lens)(nil),                         // 15: vrooli.research_desk.v1.activity.Lens
-	(*StateCount)(nil),                   // 16: vrooli.research_desk.v1.activity.StateCount
-	(*MissionCheck)(nil),                 // 17: vrooli.research_desk.v1.activity.MissionCheck
-	(*ResearchWrite)(nil),                // 18: vrooli.research_desk.v1.activity.ResearchWrite
-	(*ReviewTouch)(nil),                  // 19: vrooli.research_desk.v1.activity.ReviewTouch
-	(*TopicSummary)(nil),                 // 20: vrooli.research_desk.v1.activity.TopicSummary
-	(*TopicOptionalFile)(nil),            // 21: vrooli.research_desk.v1.activity.TopicOptionalFile
-	(*TopicWorkspaceFiles)(nil),          // 22: vrooli.research_desk.v1.activity.TopicWorkspaceFiles
-	(*ResearchCapability)(nil),           // 23: vrooli.research_desk.v1.activity.ResearchCapability
-	(*GetOverviewRequest)(nil),           // 24: vrooli.research_desk.v1.activity.GetOverviewRequest
-	(*GetOverviewResponse)(nil),          // 25: vrooli.research_desk.v1.activity.GetOverviewResponse
-	(*AnswerWaiting)(nil),                // 26: vrooli.research_desk.v1.activity.AnswerWaiting
-	(*ListCommissionsRequest)(nil),       // 27: vrooli.research_desk.v1.activity.ListCommissionsRequest
-	(*ListCommissionsResponse)(nil),      // 28: vrooli.research_desk.v1.activity.ListCommissionsResponse
-	(*GetCommissionRequest)(nil),         // 29: vrooli.research_desk.v1.activity.GetCommissionRequest
-	(*GetCommissionResponse)(nil),        // 30: vrooli.research_desk.v1.activity.GetCommissionResponse
-	(*GetCommissionRunTreeRequest)(nil),  // 31: vrooli.research_desk.v1.activity.GetCommissionRunTreeRequest
-	(*GetCommissionRunTreeResponse)(nil), // 32: vrooli.research_desk.v1.activity.GetCommissionRunTreeResponse
-	(*RetainedSupervisionReview)(nil),    // 33: vrooli.research_desk.v1.activity.RetainedSupervisionReview
-	(*ListTopicsRequest)(nil),            // 34: vrooli.research_desk.v1.activity.ListTopicsRequest
-	(*ListTopicsResponse)(nil),           // 35: vrooli.research_desk.v1.activity.ListTopicsResponse
-	(*GetChangesRequest)(nil),            // 36: vrooli.research_desk.v1.activity.GetChangesRequest
-	(*LedgerAddition)(nil),               // 37: vrooli.research_desk.v1.activity.LedgerAddition
-	(*StatusChange)(nil),                 // 38: vrooli.research_desk.v1.activity.StatusChange
-	(*GetChangesResponse)(nil),           // 39: vrooli.research_desk.v1.activity.GetChangesResponse
-	(*timestamppb.Timestamp)(nil),        // 40: google.protobuf.Timestamp
-	(*shared.DerivedText)(nil),           // 41: vrooli.research_desk.v1.shared.DerivedText
-	(*shared.Evidence)(nil),              // 42: vrooli.research_desk.v1.shared.Evidence
-	(*shared.DerivedTime)(nil),           // 43: vrooli.research_desk.v1.shared.DerivedTime
-	(*shared.NeverStarted)(nil),          // 44: vrooli.research_desk.v1.shared.NeverStarted
-	(*shared.EntryReading)(nil),          // 45: vrooli.research_desk.v1.shared.EntryReading
-	(*shared.FileFact)(nil),              // 46: vrooli.research_desk.v1.shared.FileFact
-	(*shared.Workstream)(nil),            // 47: vrooli.research_desk.v1.shared.Workstream
-	(*shared.ReadSet)(nil),               // 48: vrooli.research_desk.v1.shared.ReadSet
-	(*shared.OperatorEntry)(nil),         // 49: vrooli.research_desk.v1.shared.OperatorEntry
-	(*shared.DerivedFlag)(nil),           // 50: vrooli.research_desk.v1.shared.DerivedFlag
-	(*shared.UnparsedHeading)(nil),       // 51: vrooli.research_desk.v1.shared.UnparsedHeading
-	(*api.RunTree)(nil),                  // 52: agent_manager.v1.RunTree
+	(CommissionState)(0),                                     // 0: vrooli.research_desk.v1.activity.CommissionState
+	(MatchKind)(0),                                           // 1: vrooli.research_desk.v1.activity.MatchKind
+	(WebConsoleAccess)(0),                                    // 2: vrooli.research_desk.v1.activity.WebConsoleAccess
+	(CapabilityKind)(0),                                      // 3: vrooli.research_desk.v1.activity.CapabilityKind
+	(CommissionRunBindingState)(0),                           // 4: vrooli.research_desk.v1.activity.CommissionRunBindingState
+	(CommissionRunTreeReadState)(0),                          // 5: vrooli.research_desk.v1.activity.CommissionRunTreeReadState
+	(SupervisionActorBindingState)(0),                        // 6: vrooli.research_desk.v1.activity.SupervisionActorBindingState
+	(SupervisionSubjectBindingState)(0),                      // 7: vrooli.research_desk.v1.activity.SupervisionSubjectBindingState
+	(ChildEvidenceState)(0),                                  // 8: vrooli.research_desk.v1.activity.ChildEvidenceState
+	(ChangeSubject)(0),                                       // 9: vrooli.research_desk.v1.activity.ChangeSubject
+	(Baseline)(0),                                            // 10: vrooli.research_desk.v1.activity.Baseline
+	(*SessionMatch)(nil),                                     // 11: vrooli.research_desk.v1.activity.SessionMatch
+	(*TopicRef)(nil),                                         // 12: vrooli.research_desk.v1.activity.TopicRef
+	(*CommissionSummary)(nil),                                // 13: vrooli.research_desk.v1.activity.CommissionSummary
+	(*TurnHalt)(nil),                                         // 14: vrooli.research_desk.v1.activity.TurnHalt
+	(*HistoricalSettlement)(nil),                             // 15: vrooli.research_desk.v1.activity.HistoricalSettlement
+	(*RunFolder)(nil),                                        // 16: vrooli.research_desk.v1.activity.RunFolder
+	(*Overlap)(nil),                                          // 17: vrooli.research_desk.v1.activity.Overlap
+	(*Lens)(nil),                                             // 18: vrooli.research_desk.v1.activity.Lens
+	(*StateCount)(nil),                                       // 19: vrooli.research_desk.v1.activity.StateCount
+	(*MissionCheck)(nil),                                     // 20: vrooli.research_desk.v1.activity.MissionCheck
+	(*ResearchWrite)(nil),                                    // 21: vrooli.research_desk.v1.activity.ResearchWrite
+	(*ReviewTouch)(nil),                                      // 22: vrooli.research_desk.v1.activity.ReviewTouch
+	(*TopicSummary)(nil),                                     // 23: vrooli.research_desk.v1.activity.TopicSummary
+	(*TopicOptionalFile)(nil),                                // 24: vrooli.research_desk.v1.activity.TopicOptionalFile
+	(*TopicWorkspaceFiles)(nil),                              // 25: vrooli.research_desk.v1.activity.TopicWorkspaceFiles
+	(*ResearchCapability)(nil),                               // 26: vrooli.research_desk.v1.activity.ResearchCapability
+	(*GetOverviewRequest)(nil),                               // 27: vrooli.research_desk.v1.activity.GetOverviewRequest
+	(*GetOverviewResponse)(nil),                              // 28: vrooli.research_desk.v1.activity.GetOverviewResponse
+	(*AnswerWaiting)(nil),                                    // 29: vrooli.research_desk.v1.activity.AnswerWaiting
+	(*ListCommissionsRequest)(nil),                           // 30: vrooli.research_desk.v1.activity.ListCommissionsRequest
+	(*ListCommissionsResponse)(nil),                          // 31: vrooli.research_desk.v1.activity.ListCommissionsResponse
+	(*GetCommissionRequest)(nil),                             // 32: vrooli.research_desk.v1.activity.GetCommissionRequest
+	(*GetCommissionResponse)(nil),                            // 33: vrooli.research_desk.v1.activity.GetCommissionResponse
+	(*GetCommissionRunTreeRequest)(nil),                      // 34: vrooli.research_desk.v1.activity.GetCommissionRunTreeRequest
+	(*GetCommissionRunTreeResponse)(nil),                     // 35: vrooli.research_desk.v1.activity.GetCommissionRunTreeResponse
+	(*GetCommissionSupervisionHierarchyRequest)(nil),         // 36: vrooli.research_desk.v1.activity.GetCommissionSupervisionHierarchyRequest
+	(*SupervisionHierarchyActor)(nil),                        // 37: vrooli.research_desk.v1.activity.SupervisionHierarchyActor
+	(*GetCommissionSupervisionHierarchyResponse)(nil),        // 38: vrooli.research_desk.v1.activity.GetCommissionSupervisionHierarchyResponse
+	(*GetManagedChildResultRequest)(nil),                     // 39: vrooli.research_desk.v1.activity.GetManagedChildResultRequest
+	(*ChildResultGateTarget)(nil),                            // 40: vrooli.research_desk.v1.activity.ChildResultGateTarget
+	(*ChildResultArtifactRef)(nil),                           // 41: vrooli.research_desk.v1.activity.ChildResultArtifactRef
+	(*ChildResultDimensionArtifactRef)(nil),                  // 42: vrooli.research_desk.v1.activity.ChildResultDimensionArtifactRef
+	(*ChildResultGateReceiptRef)(nil),                        // 43: vrooli.research_desk.v1.activity.ChildResultGateReceiptRef
+	(*ChildResultGateReceiptVerification)(nil),               // 44: vrooli.research_desk.v1.activity.ChildResultGateReceiptVerification
+	(*ChildResultArtifactVerification)(nil),                  // 45: vrooli.research_desk.v1.activity.ChildResultArtifactVerification
+	(*ChildResultDimensionEvidenceVerification)(nil),         // 46: vrooli.research_desk.v1.activity.ChildResultDimensionEvidenceVerification
+	(*GetManagedChildResultResponse)(nil),                    // 47: vrooli.research_desk.v1.activity.GetManagedChildResultResponse
+	(*GetCommissionRunTreeEffortWindowRequest)(nil),          // 48: vrooli.research_desk.v1.activity.GetCommissionRunTreeEffortWindowRequest
+	(*GetCommissionRunTreeEffortWindowResponse)(nil),         // 49: vrooli.research_desk.v1.activity.GetCommissionRunTreeEffortWindowResponse
+	(*GetSupervisionEpisodeManagerEffortWindowRequest)(nil),  // 50: vrooli.research_desk.v1.activity.GetSupervisionEpisodeManagerEffortWindowRequest
+	(*GetSupervisionEpisodeManagerEffortWindowResponse)(nil), // 51: vrooli.research_desk.v1.activity.GetSupervisionEpisodeManagerEffortWindowResponse
+	(*SupervisionModeDwell)(nil),                             // 52: vrooli.research_desk.v1.activity.SupervisionModeDwell
+	(*RetainedSupervisionReview)(nil),                        // 53: vrooli.research_desk.v1.activity.RetainedSupervisionReview
+	(*ListTopicsRequest)(nil),                                // 54: vrooli.research_desk.v1.activity.ListTopicsRequest
+	(*ListTopicsResponse)(nil),                               // 55: vrooli.research_desk.v1.activity.ListTopicsResponse
+	(*GetChangesRequest)(nil),                                // 56: vrooli.research_desk.v1.activity.GetChangesRequest
+	(*LedgerAddition)(nil),                                   // 57: vrooli.research_desk.v1.activity.LedgerAddition
+	(*StatusChange)(nil),                                     // 58: vrooli.research_desk.v1.activity.StatusChange
+	(*GetChangesResponse)(nil),                               // 59: vrooli.research_desk.v1.activity.GetChangesResponse
+	(*timestamppb.Timestamp)(nil),                            // 60: google.protobuf.Timestamp
+	(*shared.DerivedText)(nil),                               // 61: vrooli.research_desk.v1.shared.DerivedText
+	(*shared.Evidence)(nil),                                  // 62: vrooli.research_desk.v1.shared.Evidence
+	(*shared.DerivedTime)(nil),                               // 63: vrooli.research_desk.v1.shared.DerivedTime
+	(*shared.NeverStarted)(nil),                              // 64: vrooli.research_desk.v1.shared.NeverStarted
+	(*shared.EntryReading)(nil),                              // 65: vrooli.research_desk.v1.shared.EntryReading
+	(*shared.FileFact)(nil),                                  // 66: vrooli.research_desk.v1.shared.FileFact
+	(*shared.Workstream)(nil),                                // 67: vrooli.research_desk.v1.shared.Workstream
+	(*shared.ReadSet)(nil),                                   // 68: vrooli.research_desk.v1.shared.ReadSet
+	(*shared.OperatorEntry)(nil),                             // 69: vrooli.research_desk.v1.shared.OperatorEntry
+	(*shared.DerivedFlag)(nil),                               // 70: vrooli.research_desk.v1.shared.DerivedFlag
+	(*shared.UnparsedHeading)(nil),                           // 71: vrooli.research_desk.v1.shared.UnparsedHeading
+	(*api.RunTree)(nil),                                      // 72: agent_manager.v1.RunTree
+	(*api.RunTreeNode)(nil),                                  // 73: agent_manager.v1.RunTreeNode
 }
 var file_research_desk_v1_activity_activity_proto_depIdxs = []int32{
-	1,  // 0: vrooli.research_desk.v1.activity.SessionMatch.kind:type_name -> vrooli.research_desk.v1.activity.MatchKind
-	40, // 1: vrooli.research_desk.v1.activity.SessionMatch.at:type_name -> google.protobuf.Timestamp
-	41, // 2: vrooli.research_desk.v1.activity.CommissionSummary.title:type_name -> vrooli.research_desk.v1.shared.DerivedText
-	0,  // 3: vrooli.research_desk.v1.activity.CommissionSummary.state:type_name -> vrooli.research_desk.v1.activity.CommissionState
-	42, // 4: vrooli.research_desk.v1.activity.CommissionSummary.state_evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
-	9,  // 5: vrooli.research_desk.v1.activity.CommissionSummary.topics:type_name -> vrooli.research_desk.v1.activity.TopicRef
-	42, // 6: vrooli.research_desk.v1.activity.CommissionSummary.topics_evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
-	43, // 7: vrooli.research_desk.v1.activity.CommissionSummary.started:type_name -> vrooli.research_desk.v1.shared.DerivedTime
-	43, // 8: vrooli.research_desk.v1.activity.CommissionSummary.allowance_end:type_name -> vrooli.research_desk.v1.shared.DerivedTime
-	43, // 9: vrooli.research_desk.v1.activity.CommissionSummary.last_write:type_name -> vrooli.research_desk.v1.shared.DerivedTime
-	41, // 10: vrooli.research_desk.v1.activity.CommissionSummary.claim:type_name -> vrooli.research_desk.v1.shared.DerivedText
-	8,  // 11: vrooli.research_desk.v1.activity.CommissionSummary.session:type_name -> vrooli.research_desk.v1.activity.SessionMatch
-	43, // 12: vrooli.research_desk.v1.activity.CommissionSummary.ended:type_name -> vrooli.research_desk.v1.shared.DerivedTime
-	43, // 13: vrooli.research_desk.v1.activity.CommissionSummary.touched_after_end:type_name -> vrooli.research_desk.v1.shared.DerivedTime
-	44, // 14: vrooli.research_desk.v1.activity.CommissionSummary.never_started:type_name -> vrooli.research_desk.v1.shared.NeverStarted
-	45, // 15: vrooli.research_desk.v1.activity.CommissionSummary.entry_reading:type_name -> vrooli.research_desk.v1.shared.EntryReading
-	12, // 16: vrooli.research_desk.v1.activity.CommissionSummary.historical_settlement:type_name -> vrooli.research_desk.v1.activity.HistoricalSettlement
-	11, // 17: vrooli.research_desk.v1.activity.CommissionSummary.halt:type_name -> vrooli.research_desk.v1.activity.TurnHalt
-	40, // 18: vrooli.research_desk.v1.activity.TurnHalt.at:type_name -> google.protobuf.Timestamp
-	40, // 19: vrooli.research_desk.v1.activity.TurnHalt.next_attempt_at:type_name -> google.protobuf.Timestamp
-	40, // 20: vrooli.research_desk.v1.activity.HistoricalSettlement.as_of:type_name -> google.protobuf.Timestamp
-	40, // 21: vrooli.research_desk.v1.activity.HistoricalSettlement.recorded_at:type_name -> google.protobuf.Timestamp
-	40, // 22: vrooli.research_desk.v1.activity.HistoricalSettlement.activity_start:type_name -> google.protobuf.Timestamp
-	40, // 23: vrooli.research_desk.v1.activity.HistoricalSettlement.activity_end:type_name -> google.protobuf.Timestamp
-	46, // 24: vrooli.research_desk.v1.activity.RunFolder.checkpoint:type_name -> vrooli.research_desk.v1.shared.FileFact
-	43, // 25: vrooli.research_desk.v1.activity.RunFolder.last_write:type_name -> vrooli.research_desk.v1.shared.DerivedTime
-	0,  // 26: vrooli.research_desk.v1.activity.StateCount.state:type_name -> vrooli.research_desk.v1.activity.CommissionState
-	42, // 27: vrooli.research_desk.v1.activity.MissionCheck.evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
-	47, // 28: vrooli.research_desk.v1.activity.MissionCheck.workstreams:type_name -> vrooli.research_desk.v1.shared.Workstream
-	43, // 29: vrooli.research_desk.v1.activity.ResearchWrite.at:type_name -> vrooli.research_desk.v1.shared.DerivedTime
-	0,  // 30: vrooli.research_desk.v1.activity.ResearchWrite.commission_state:type_name -> vrooli.research_desk.v1.activity.CommissionState
-	46, // 31: vrooli.research_desk.v1.activity.ReviewTouch.file:type_name -> vrooli.research_desk.v1.shared.FileFact
-	41, // 32: vrooli.research_desk.v1.activity.TopicSummary.title:type_name -> vrooli.research_desk.v1.shared.DerivedText
-	46, // 33: vrooli.research_desk.v1.activity.TopicSummary.mission:type_name -> vrooli.research_desk.v1.shared.FileFact
-	17, // 34: vrooli.research_desk.v1.activity.TopicSummary.mission_check:type_name -> vrooli.research_desk.v1.activity.MissionCheck
-	18, // 35: vrooli.research_desk.v1.activity.TopicSummary.last_research_write:type_name -> vrooli.research_desk.v1.activity.ResearchWrite
-	19, // 36: vrooli.research_desk.v1.activity.TopicSummary.last_review:type_name -> vrooli.research_desk.v1.activity.ReviewTouch
-	22, // 37: vrooli.research_desk.v1.activity.TopicSummary.workspace_files:type_name -> vrooli.research_desk.v1.activity.TopicWorkspaceFiles
-	46, // 38: vrooli.research_desk.v1.activity.TopicOptionalFile.file:type_name -> vrooli.research_desk.v1.shared.FileFact
-	42, // 39: vrooli.research_desk.v1.activity.TopicOptionalFile.evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
-	21, // 40: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.current_view:type_name -> vrooli.research_desk.v1.activity.TopicOptionalFile
-	21, // 41: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.tools:type_name -> vrooli.research_desk.v1.activity.TopicOptionalFile
-	46, // 42: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.feedback_files:type_name -> vrooli.research_desk.v1.shared.FileFact
-	42, // 43: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.feedback_evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
-	23, // 44: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.capabilities:type_name -> vrooli.research_desk.v1.activity.ResearchCapability
-	42, // 45: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.capabilities_evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
-	3,  // 46: vrooli.research_desk.v1.activity.ResearchCapability.kind:type_name -> vrooli.research_desk.v1.activity.CapabilityKind
-	40, // 47: vrooli.research_desk.v1.activity.GetOverviewResponse.generated_at:type_name -> google.protobuf.Timestamp
-	16, // 48: vrooli.research_desk.v1.activity.GetOverviewResponse.state_counts:type_name -> vrooli.research_desk.v1.activity.StateCount
-	10, // 49: vrooli.research_desk.v1.activity.GetOverviewResponse.running:type_name -> vrooli.research_desk.v1.activity.CommissionSummary
-	14, // 50: vrooli.research_desk.v1.activity.GetOverviewResponse.overlaps:type_name -> vrooli.research_desk.v1.activity.Overlap
-	15, // 51: vrooli.research_desk.v1.activity.GetOverviewResponse.lenses:type_name -> vrooli.research_desk.v1.activity.Lens
-	42, // 52: vrooli.research_desk.v1.activity.GetOverviewResponse.unreadable:type_name -> vrooli.research_desk.v1.shared.Evidence
-	18, // 53: vrooli.research_desk.v1.activity.GetOverviewResponse.latest_research_write:type_name -> vrooli.research_desk.v1.activity.ResearchWrite
-	2,  // 54: vrooli.research_desk.v1.activity.GetOverviewResponse.web_console_access_kind:type_name -> vrooli.research_desk.v1.activity.WebConsoleAccess
-	14, // 55: vrooli.research_desk.v1.activity.GetOverviewResponse.open_overlaps:type_name -> vrooli.research_desk.v1.activity.Overlap
-	26, // 56: vrooli.research_desk.v1.activity.GetOverviewResponse.answers_waiting:type_name -> vrooli.research_desk.v1.activity.AnswerWaiting
-	40, // 57: vrooli.research_desk.v1.activity.AnswerWaiting.answered_at:type_name -> google.protobuf.Timestamp
-	0,  // 58: vrooli.research_desk.v1.activity.ListCommissionsRequest.states:type_name -> vrooli.research_desk.v1.activity.CommissionState
-	10, // 59: vrooli.research_desk.v1.activity.ListCommissionsResponse.commissions:type_name -> vrooli.research_desk.v1.activity.CommissionSummary
-	10, // 60: vrooli.research_desk.v1.activity.GetCommissionResponse.commission:type_name -> vrooli.research_desk.v1.activity.CommissionSummary
-	8,  // 61: vrooli.research_desk.v1.activity.GetCommissionResponse.matches:type_name -> vrooli.research_desk.v1.activity.SessionMatch
-	46, // 62: vrooli.research_desk.v1.activity.GetCommissionResponse.files:type_name -> vrooli.research_desk.v1.shared.FileFact
-	13, // 63: vrooli.research_desk.v1.activity.GetCommissionResponse.runs:type_name -> vrooli.research_desk.v1.activity.RunFolder
-	48, // 64: vrooli.research_desk.v1.activity.GetCommissionResponse.read_sets:type_name -> vrooli.research_desk.v1.shared.ReadSet
-	42, // 65: vrooli.research_desk.v1.activity.GetCommissionResponse.ceilings:type_name -> vrooli.research_desk.v1.shared.Evidence
-	49, // 66: vrooli.research_desk.v1.activity.GetCommissionResponse.operator_entries:type_name -> vrooli.research_desk.v1.shared.OperatorEntry
-	50, // 67: vrooli.research_desk.v1.activity.GetCommissionResponse.steering:type_name -> vrooli.research_desk.v1.shared.DerivedFlag
-	50, // 68: vrooli.research_desk.v1.activity.GetCommissionResponse.decisions:type_name -> vrooli.research_desk.v1.shared.DerivedFlag
-	42, // 69: vrooli.research_desk.v1.activity.GetCommissionResponse.unreadable:type_name -> vrooli.research_desk.v1.shared.Evidence
-	51, // 70: vrooli.research_desk.v1.activity.GetCommissionResponse.operator_unparsed_headings:type_name -> vrooli.research_desk.v1.shared.UnparsedHeading
-	33, // 71: vrooli.research_desk.v1.activity.GetCommissionResponse.retained_supervision_review:type_name -> vrooli.research_desk.v1.activity.RetainedSupervisionReview
-	4,  // 72: vrooli.research_desk.v1.activity.GetCommissionRunTreeResponse.binding_state:type_name -> vrooli.research_desk.v1.activity.CommissionRunBindingState
-	5,  // 73: vrooli.research_desk.v1.activity.GetCommissionRunTreeResponse.tree_read_state:type_name -> vrooli.research_desk.v1.activity.CommissionRunTreeReadState
-	52, // 74: vrooli.research_desk.v1.activity.GetCommissionRunTreeResponse.tree:type_name -> agent_manager.v1.RunTree
-	40, // 75: vrooli.research_desk.v1.activity.GetCommissionRunTreeResponse.observed_at:type_name -> google.protobuf.Timestamp
-	43, // 76: vrooli.research_desk.v1.activity.RetainedSupervisionReview.deadline:type_name -> vrooli.research_desk.v1.shared.DerivedTime
-	20, // 77: vrooli.research_desk.v1.activity.ListTopicsResponse.topics:type_name -> vrooli.research_desk.v1.activity.TopicSummary
-	40, // 78: vrooli.research_desk.v1.activity.ListTopicsResponse.observed_at:type_name -> google.protobuf.Timestamp
-	23, // 79: vrooli.research_desk.v1.activity.ListTopicsResponse.home_capabilities:type_name -> vrooli.research_desk.v1.activity.ResearchCapability
-	42, // 80: vrooli.research_desk.v1.activity.ListTopicsResponse.home_capabilities_evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
-	6,  // 81: vrooli.research_desk.v1.activity.GetChangesRequest.subject:type_name -> vrooli.research_desk.v1.activity.ChangeSubject
-	40, // 82: vrooli.research_desk.v1.activity.GetChangesRequest.since:type_name -> google.protobuf.Timestamp
-	40, // 83: vrooli.research_desk.v1.activity.GetChangesResponse.since:type_name -> google.protobuf.Timestamp
-	37, // 84: vrooli.research_desk.v1.activity.GetChangesResponse.ledger:type_name -> vrooli.research_desk.v1.activity.LedgerAddition
-	46, // 85: vrooli.research_desk.v1.activity.GetChangesResponse.checkpoints:type_name -> vrooli.research_desk.v1.shared.FileFact
-	38, // 86: vrooli.research_desk.v1.activity.GetChangesResponse.status_changes:type_name -> vrooli.research_desk.v1.activity.StatusChange
-	46, // 87: vrooli.research_desk.v1.activity.GetChangesResponse.files:type_name -> vrooli.research_desk.v1.shared.FileFact
-	42, // 88: vrooli.research_desk.v1.activity.GetChangesResponse.unreadable:type_name -> vrooli.research_desk.v1.shared.Evidence
-	7,  // 89: vrooli.research_desk.v1.activity.GetChangesResponse.baseline_kind:type_name -> vrooli.research_desk.v1.activity.Baseline
-	24, // 90: vrooli.research_desk.v1.activity.ActivityService.GetOverview:input_type -> vrooli.research_desk.v1.activity.GetOverviewRequest
-	27, // 91: vrooli.research_desk.v1.activity.ActivityService.ListCommissions:input_type -> vrooli.research_desk.v1.activity.ListCommissionsRequest
-	29, // 92: vrooli.research_desk.v1.activity.ActivityService.GetCommission:input_type -> vrooli.research_desk.v1.activity.GetCommissionRequest
-	31, // 93: vrooli.research_desk.v1.activity.ActivityService.GetCommissionRunTree:input_type -> vrooli.research_desk.v1.activity.GetCommissionRunTreeRequest
-	34, // 94: vrooli.research_desk.v1.activity.ActivityService.ListTopics:input_type -> vrooli.research_desk.v1.activity.ListTopicsRequest
-	36, // 95: vrooli.research_desk.v1.activity.ActivityService.GetChanges:input_type -> vrooli.research_desk.v1.activity.GetChangesRequest
-	25, // 96: vrooli.research_desk.v1.activity.ActivityService.GetOverview:output_type -> vrooli.research_desk.v1.activity.GetOverviewResponse
-	28, // 97: vrooli.research_desk.v1.activity.ActivityService.ListCommissions:output_type -> vrooli.research_desk.v1.activity.ListCommissionsResponse
-	30, // 98: vrooli.research_desk.v1.activity.ActivityService.GetCommission:output_type -> vrooli.research_desk.v1.activity.GetCommissionResponse
-	32, // 99: vrooli.research_desk.v1.activity.ActivityService.GetCommissionRunTree:output_type -> vrooli.research_desk.v1.activity.GetCommissionRunTreeResponse
-	35, // 100: vrooli.research_desk.v1.activity.ActivityService.ListTopics:output_type -> vrooli.research_desk.v1.activity.ListTopicsResponse
-	39, // 101: vrooli.research_desk.v1.activity.ActivityService.GetChanges:output_type -> vrooli.research_desk.v1.activity.GetChangesResponse
-	96, // [96:102] is the sub-list for method output_type
-	90, // [90:96] is the sub-list for method input_type
-	90, // [90:90] is the sub-list for extension type_name
-	90, // [90:90] is the sub-list for extension extendee
-	0,  // [0:90] is the sub-list for field type_name
+	1,   // 0: vrooli.research_desk.v1.activity.SessionMatch.kind:type_name -> vrooli.research_desk.v1.activity.MatchKind
+	60,  // 1: vrooli.research_desk.v1.activity.SessionMatch.at:type_name -> google.protobuf.Timestamp
+	61,  // 2: vrooli.research_desk.v1.activity.CommissionSummary.title:type_name -> vrooli.research_desk.v1.shared.DerivedText
+	0,   // 3: vrooli.research_desk.v1.activity.CommissionSummary.state:type_name -> vrooli.research_desk.v1.activity.CommissionState
+	62,  // 4: vrooli.research_desk.v1.activity.CommissionSummary.state_evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
+	12,  // 5: vrooli.research_desk.v1.activity.CommissionSummary.topics:type_name -> vrooli.research_desk.v1.activity.TopicRef
+	62,  // 6: vrooli.research_desk.v1.activity.CommissionSummary.topics_evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
+	63,  // 7: vrooli.research_desk.v1.activity.CommissionSummary.started:type_name -> vrooli.research_desk.v1.shared.DerivedTime
+	63,  // 8: vrooli.research_desk.v1.activity.CommissionSummary.allowance_end:type_name -> vrooli.research_desk.v1.shared.DerivedTime
+	63,  // 9: vrooli.research_desk.v1.activity.CommissionSummary.last_write:type_name -> vrooli.research_desk.v1.shared.DerivedTime
+	61,  // 10: vrooli.research_desk.v1.activity.CommissionSummary.claim:type_name -> vrooli.research_desk.v1.shared.DerivedText
+	11,  // 11: vrooli.research_desk.v1.activity.CommissionSummary.session:type_name -> vrooli.research_desk.v1.activity.SessionMatch
+	63,  // 12: vrooli.research_desk.v1.activity.CommissionSummary.ended:type_name -> vrooli.research_desk.v1.shared.DerivedTime
+	63,  // 13: vrooli.research_desk.v1.activity.CommissionSummary.touched_after_end:type_name -> vrooli.research_desk.v1.shared.DerivedTime
+	64,  // 14: vrooli.research_desk.v1.activity.CommissionSummary.never_started:type_name -> vrooli.research_desk.v1.shared.NeverStarted
+	65,  // 15: vrooli.research_desk.v1.activity.CommissionSummary.entry_reading:type_name -> vrooli.research_desk.v1.shared.EntryReading
+	15,  // 16: vrooli.research_desk.v1.activity.CommissionSummary.historical_settlement:type_name -> vrooli.research_desk.v1.activity.HistoricalSettlement
+	14,  // 17: vrooli.research_desk.v1.activity.CommissionSummary.halt:type_name -> vrooli.research_desk.v1.activity.TurnHalt
+	60,  // 18: vrooli.research_desk.v1.activity.TurnHalt.at:type_name -> google.protobuf.Timestamp
+	60,  // 19: vrooli.research_desk.v1.activity.TurnHalt.next_attempt_at:type_name -> google.protobuf.Timestamp
+	60,  // 20: vrooli.research_desk.v1.activity.HistoricalSettlement.as_of:type_name -> google.protobuf.Timestamp
+	60,  // 21: vrooli.research_desk.v1.activity.HistoricalSettlement.recorded_at:type_name -> google.protobuf.Timestamp
+	60,  // 22: vrooli.research_desk.v1.activity.HistoricalSettlement.activity_start:type_name -> google.protobuf.Timestamp
+	60,  // 23: vrooli.research_desk.v1.activity.HistoricalSettlement.activity_end:type_name -> google.protobuf.Timestamp
+	66,  // 24: vrooli.research_desk.v1.activity.RunFolder.checkpoint:type_name -> vrooli.research_desk.v1.shared.FileFact
+	63,  // 25: vrooli.research_desk.v1.activity.RunFolder.last_write:type_name -> vrooli.research_desk.v1.shared.DerivedTime
+	0,   // 26: vrooli.research_desk.v1.activity.StateCount.state:type_name -> vrooli.research_desk.v1.activity.CommissionState
+	62,  // 27: vrooli.research_desk.v1.activity.MissionCheck.evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
+	67,  // 28: vrooli.research_desk.v1.activity.MissionCheck.workstreams:type_name -> vrooli.research_desk.v1.shared.Workstream
+	63,  // 29: vrooli.research_desk.v1.activity.ResearchWrite.at:type_name -> vrooli.research_desk.v1.shared.DerivedTime
+	0,   // 30: vrooli.research_desk.v1.activity.ResearchWrite.commission_state:type_name -> vrooli.research_desk.v1.activity.CommissionState
+	66,  // 31: vrooli.research_desk.v1.activity.ReviewTouch.file:type_name -> vrooli.research_desk.v1.shared.FileFact
+	61,  // 32: vrooli.research_desk.v1.activity.TopicSummary.title:type_name -> vrooli.research_desk.v1.shared.DerivedText
+	66,  // 33: vrooli.research_desk.v1.activity.TopicSummary.mission:type_name -> vrooli.research_desk.v1.shared.FileFact
+	20,  // 34: vrooli.research_desk.v1.activity.TopicSummary.mission_check:type_name -> vrooli.research_desk.v1.activity.MissionCheck
+	21,  // 35: vrooli.research_desk.v1.activity.TopicSummary.last_research_write:type_name -> vrooli.research_desk.v1.activity.ResearchWrite
+	22,  // 36: vrooli.research_desk.v1.activity.TopicSummary.last_review:type_name -> vrooli.research_desk.v1.activity.ReviewTouch
+	25,  // 37: vrooli.research_desk.v1.activity.TopicSummary.workspace_files:type_name -> vrooli.research_desk.v1.activity.TopicWorkspaceFiles
+	62,  // 38: vrooli.research_desk.v1.activity.TopicSummary.unreadable:type_name -> vrooli.research_desk.v1.shared.Evidence
+	66,  // 39: vrooli.research_desk.v1.activity.TopicOptionalFile.file:type_name -> vrooli.research_desk.v1.shared.FileFact
+	62,  // 40: vrooli.research_desk.v1.activity.TopicOptionalFile.evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
+	24,  // 41: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.current_view:type_name -> vrooli.research_desk.v1.activity.TopicOptionalFile
+	24,  // 42: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.tools:type_name -> vrooli.research_desk.v1.activity.TopicOptionalFile
+	66,  // 43: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.feedback_files:type_name -> vrooli.research_desk.v1.shared.FileFact
+	62,  // 44: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.feedback_evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
+	26,  // 45: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.capabilities:type_name -> vrooli.research_desk.v1.activity.ResearchCapability
+	62,  // 46: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.capabilities_evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
+	3,   // 47: vrooli.research_desk.v1.activity.ResearchCapability.kind:type_name -> vrooli.research_desk.v1.activity.CapabilityKind
+	60,  // 48: vrooli.research_desk.v1.activity.GetOverviewResponse.generated_at:type_name -> google.protobuf.Timestamp
+	19,  // 49: vrooli.research_desk.v1.activity.GetOverviewResponse.state_counts:type_name -> vrooli.research_desk.v1.activity.StateCount
+	13,  // 50: vrooli.research_desk.v1.activity.GetOverviewResponse.running:type_name -> vrooli.research_desk.v1.activity.CommissionSummary
+	17,  // 51: vrooli.research_desk.v1.activity.GetOverviewResponse.overlaps:type_name -> vrooli.research_desk.v1.activity.Overlap
+	18,  // 52: vrooli.research_desk.v1.activity.GetOverviewResponse.lenses:type_name -> vrooli.research_desk.v1.activity.Lens
+	62,  // 53: vrooli.research_desk.v1.activity.GetOverviewResponse.unreadable:type_name -> vrooli.research_desk.v1.shared.Evidence
+	21,  // 54: vrooli.research_desk.v1.activity.GetOverviewResponse.latest_research_write:type_name -> vrooli.research_desk.v1.activity.ResearchWrite
+	2,   // 55: vrooli.research_desk.v1.activity.GetOverviewResponse.web_console_access_kind:type_name -> vrooli.research_desk.v1.activity.WebConsoleAccess
+	17,  // 56: vrooli.research_desk.v1.activity.GetOverviewResponse.open_overlaps:type_name -> vrooli.research_desk.v1.activity.Overlap
+	29,  // 57: vrooli.research_desk.v1.activity.GetOverviewResponse.answers_waiting:type_name -> vrooli.research_desk.v1.activity.AnswerWaiting
+	60,  // 58: vrooli.research_desk.v1.activity.AnswerWaiting.answered_at:type_name -> google.protobuf.Timestamp
+	0,   // 59: vrooli.research_desk.v1.activity.ListCommissionsRequest.states:type_name -> vrooli.research_desk.v1.activity.CommissionState
+	13,  // 60: vrooli.research_desk.v1.activity.ListCommissionsResponse.commissions:type_name -> vrooli.research_desk.v1.activity.CommissionSummary
+	13,  // 61: vrooli.research_desk.v1.activity.GetCommissionResponse.commission:type_name -> vrooli.research_desk.v1.activity.CommissionSummary
+	11,  // 62: vrooli.research_desk.v1.activity.GetCommissionResponse.matches:type_name -> vrooli.research_desk.v1.activity.SessionMatch
+	66,  // 63: vrooli.research_desk.v1.activity.GetCommissionResponse.files:type_name -> vrooli.research_desk.v1.shared.FileFact
+	16,  // 64: vrooli.research_desk.v1.activity.GetCommissionResponse.runs:type_name -> vrooli.research_desk.v1.activity.RunFolder
+	68,  // 65: vrooli.research_desk.v1.activity.GetCommissionResponse.read_sets:type_name -> vrooli.research_desk.v1.shared.ReadSet
+	62,  // 66: vrooli.research_desk.v1.activity.GetCommissionResponse.ceilings:type_name -> vrooli.research_desk.v1.shared.Evidence
+	69,  // 67: vrooli.research_desk.v1.activity.GetCommissionResponse.operator_entries:type_name -> vrooli.research_desk.v1.shared.OperatorEntry
+	70,  // 68: vrooli.research_desk.v1.activity.GetCommissionResponse.steering:type_name -> vrooli.research_desk.v1.shared.DerivedFlag
+	70,  // 69: vrooli.research_desk.v1.activity.GetCommissionResponse.decisions:type_name -> vrooli.research_desk.v1.shared.DerivedFlag
+	62,  // 70: vrooli.research_desk.v1.activity.GetCommissionResponse.unreadable:type_name -> vrooli.research_desk.v1.shared.Evidence
+	71,  // 71: vrooli.research_desk.v1.activity.GetCommissionResponse.operator_unparsed_headings:type_name -> vrooli.research_desk.v1.shared.UnparsedHeading
+	53,  // 72: vrooli.research_desk.v1.activity.GetCommissionResponse.retained_supervision_review:type_name -> vrooli.research_desk.v1.activity.RetainedSupervisionReview
+	4,   // 73: vrooli.research_desk.v1.activity.GetCommissionRunTreeResponse.binding_state:type_name -> vrooli.research_desk.v1.activity.CommissionRunBindingState
+	5,   // 74: vrooli.research_desk.v1.activity.GetCommissionRunTreeResponse.tree_read_state:type_name -> vrooli.research_desk.v1.activity.CommissionRunTreeReadState
+	72,  // 75: vrooli.research_desk.v1.activity.GetCommissionRunTreeResponse.tree:type_name -> agent_manager.v1.RunTree
+	60,  // 76: vrooli.research_desk.v1.activity.GetCommissionRunTreeResponse.observed_at:type_name -> google.protobuf.Timestamp
+	51,  // 77: vrooli.research_desk.v1.activity.SupervisionHierarchyActor.episodes:type_name -> vrooli.research_desk.v1.activity.GetSupervisionEpisodeManagerEffortWindowResponse
+	4,   // 78: vrooli.research_desk.v1.activity.GetCommissionSupervisionHierarchyResponse.binding_state:type_name -> vrooli.research_desk.v1.activity.CommissionRunBindingState
+	5,   // 79: vrooli.research_desk.v1.activity.GetCommissionSupervisionHierarchyResponse.tree_read_state:type_name -> vrooli.research_desk.v1.activity.CommissionRunTreeReadState
+	72,  // 80: vrooli.research_desk.v1.activity.GetCommissionSupervisionHierarchyResponse.tree:type_name -> agent_manager.v1.RunTree
+	37,  // 81: vrooli.research_desk.v1.activity.GetCommissionSupervisionHierarchyResponse.actors:type_name -> vrooli.research_desk.v1.activity.SupervisionHierarchyActor
+	60,  // 82: vrooli.research_desk.v1.activity.GetCommissionSupervisionHierarchyResponse.observed_at:type_name -> google.protobuf.Timestamp
+	8,   // 83: vrooli.research_desk.v1.activity.ChildResultGateReceiptVerification.state:type_name -> vrooli.research_desk.v1.activity.ChildEvidenceState
+	8,   // 84: vrooli.research_desk.v1.activity.ChildResultArtifactVerification.state:type_name -> vrooli.research_desk.v1.activity.ChildEvidenceState
+	8,   // 85: vrooli.research_desk.v1.activity.ChildResultDimensionEvidenceVerification.state:type_name -> vrooli.research_desk.v1.activity.ChildEvidenceState
+	5,   // 86: vrooli.research_desk.v1.activity.GetManagedChildResultResponse.tree_read_state:type_name -> vrooli.research_desk.v1.activity.CommissionRunTreeReadState
+	8,   // 87: vrooli.research_desk.v1.activity.GetManagedChildResultResponse.lineage_state:type_name -> vrooli.research_desk.v1.activity.ChildEvidenceState
+	8,   // 88: vrooli.research_desk.v1.activity.GetManagedChildResultResponse.binding_state:type_name -> vrooli.research_desk.v1.activity.ChildEvidenceState
+	8,   // 89: vrooli.research_desk.v1.activity.GetManagedChildResultResponse.result_state:type_name -> vrooli.research_desk.v1.activity.ChildEvidenceState
+	8,   // 90: vrooli.research_desk.v1.activity.GetManagedChildResultResponse.gate_evidence_state:type_name -> vrooli.research_desk.v1.activity.ChildEvidenceState
+	8,   // 91: vrooli.research_desk.v1.activity.GetManagedChildResultResponse.conformance_state:type_name -> vrooli.research_desk.v1.activity.ChildEvidenceState
+	40,  // 92: vrooli.research_desk.v1.activity.GetManagedChildResultResponse.submitted_pairs:type_name -> vrooli.research_desk.v1.activity.ChildResultGateTarget
+	41,  // 93: vrooli.research_desk.v1.activity.GetManagedChildResultResponse.submitted_artifacts:type_name -> vrooli.research_desk.v1.activity.ChildResultArtifactRef
+	43,  // 94: vrooli.research_desk.v1.activity.GetManagedChildResultResponse.submitted_gate_receipts:type_name -> vrooli.research_desk.v1.activity.ChildResultGateReceiptRef
+	60,  // 95: vrooli.research_desk.v1.activity.GetManagedChildResultResponse.observed_at:type_name -> google.protobuf.Timestamp
+	42,  // 96: vrooli.research_desk.v1.activity.GetManagedChildResultResponse.submitted_dimension_artifacts:type_name -> vrooli.research_desk.v1.activity.ChildResultDimensionArtifactRef
+	44,  // 97: vrooli.research_desk.v1.activity.GetManagedChildResultResponse.gate_receipt_verifications:type_name -> vrooli.research_desk.v1.activity.ChildResultGateReceiptVerification
+	8,   // 98: vrooli.research_desk.v1.activity.GetManagedChildResultResponse.artifact_evidence_state:type_name -> vrooli.research_desk.v1.activity.ChildEvidenceState
+	45,  // 99: vrooli.research_desk.v1.activity.GetManagedChildResultResponse.artifact_verifications:type_name -> vrooli.research_desk.v1.activity.ChildResultArtifactVerification
+	46,  // 100: vrooli.research_desk.v1.activity.GetManagedChildResultResponse.dimension_evidence_verifications:type_name -> vrooli.research_desk.v1.activity.ChildResultDimensionEvidenceVerification
+	60,  // 101: vrooli.research_desk.v1.activity.GetCommissionRunTreeEffortWindowRequest.from:type_name -> google.protobuf.Timestamp
+	60,  // 102: vrooli.research_desk.v1.activity.GetCommissionRunTreeEffortWindowRequest.to:type_name -> google.protobuf.Timestamp
+	4,   // 103: vrooli.research_desk.v1.activity.GetCommissionRunTreeEffortWindowResponse.binding_state:type_name -> vrooli.research_desk.v1.activity.CommissionRunBindingState
+	5,   // 104: vrooli.research_desk.v1.activity.GetCommissionRunTreeEffortWindowResponse.tree_read_state:type_name -> vrooli.research_desk.v1.activity.CommissionRunTreeReadState
+	72,  // 105: vrooli.research_desk.v1.activity.GetCommissionRunTreeEffortWindowResponse.tree:type_name -> agent_manager.v1.RunTree
+	60,  // 106: vrooli.research_desk.v1.activity.GetCommissionRunTreeEffortWindowResponse.observed_at:type_name -> google.protobuf.Timestamp
+	60,  // 107: vrooli.research_desk.v1.activity.GetCommissionRunTreeEffortWindowResponse.from:type_name -> google.protobuf.Timestamp
+	60,  // 108: vrooli.research_desk.v1.activity.GetCommissionRunTreeEffortWindowResponse.to:type_name -> google.protobuf.Timestamp
+	4,   // 109: vrooli.research_desk.v1.activity.GetSupervisionEpisodeManagerEffortWindowResponse.binding_state:type_name -> vrooli.research_desk.v1.activity.CommissionRunBindingState
+	5,   // 110: vrooli.research_desk.v1.activity.GetSupervisionEpisodeManagerEffortWindowResponse.tree_read_state:type_name -> vrooli.research_desk.v1.activity.CommissionRunTreeReadState
+	72,  // 111: vrooli.research_desk.v1.activity.GetSupervisionEpisodeManagerEffortWindowResponse.tree:type_name -> agent_manager.v1.RunTree
+	60,  // 112: vrooli.research_desk.v1.activity.GetSupervisionEpisodeManagerEffortWindowResponse.observed_at:type_name -> google.protobuf.Timestamp
+	60,  // 113: vrooli.research_desk.v1.activity.GetSupervisionEpisodeManagerEffortWindowResponse.from:type_name -> google.protobuf.Timestamp
+	60,  // 114: vrooli.research_desk.v1.activity.GetSupervisionEpisodeManagerEffortWindowResponse.to:type_name -> google.protobuf.Timestamp
+	7,   // 115: vrooli.research_desk.v1.activity.GetSupervisionEpisodeManagerEffortWindowResponse.subject_binding_state:type_name -> vrooli.research_desk.v1.activity.SupervisionSubjectBindingState
+	73,  // 116: vrooli.research_desk.v1.activity.GetSupervisionEpisodeManagerEffortWindowResponse.subject_node:type_name -> agent_manager.v1.RunTreeNode
+	6,   // 117: vrooli.research_desk.v1.activity.GetSupervisionEpisodeManagerEffortWindowResponse.actor_binding_state:type_name -> vrooli.research_desk.v1.activity.SupervisionActorBindingState
+	52,  // 118: vrooli.research_desk.v1.activity.GetSupervisionEpisodeManagerEffortWindowResponse.mode_dwell:type_name -> vrooli.research_desk.v1.activity.SupervisionModeDwell
+	63,  // 119: vrooli.research_desk.v1.activity.RetainedSupervisionReview.deadline:type_name -> vrooli.research_desk.v1.shared.DerivedTime
+	23,  // 120: vrooli.research_desk.v1.activity.ListTopicsResponse.topics:type_name -> vrooli.research_desk.v1.activity.TopicSummary
+	60,  // 121: vrooli.research_desk.v1.activity.ListTopicsResponse.observed_at:type_name -> google.protobuf.Timestamp
+	26,  // 122: vrooli.research_desk.v1.activity.ListTopicsResponse.home_capabilities:type_name -> vrooli.research_desk.v1.activity.ResearchCapability
+	62,  // 123: vrooli.research_desk.v1.activity.ListTopicsResponse.home_capabilities_evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
+	9,   // 124: vrooli.research_desk.v1.activity.GetChangesRequest.subject:type_name -> vrooli.research_desk.v1.activity.ChangeSubject
+	60,  // 125: vrooli.research_desk.v1.activity.GetChangesRequest.since:type_name -> google.protobuf.Timestamp
+	60,  // 126: vrooli.research_desk.v1.activity.GetChangesResponse.since:type_name -> google.protobuf.Timestamp
+	57,  // 127: vrooli.research_desk.v1.activity.GetChangesResponse.ledger:type_name -> vrooli.research_desk.v1.activity.LedgerAddition
+	66,  // 128: vrooli.research_desk.v1.activity.GetChangesResponse.checkpoints:type_name -> vrooli.research_desk.v1.shared.FileFact
+	58,  // 129: vrooli.research_desk.v1.activity.GetChangesResponse.status_changes:type_name -> vrooli.research_desk.v1.activity.StatusChange
+	66,  // 130: vrooli.research_desk.v1.activity.GetChangesResponse.files:type_name -> vrooli.research_desk.v1.shared.FileFact
+	62,  // 131: vrooli.research_desk.v1.activity.GetChangesResponse.unreadable:type_name -> vrooli.research_desk.v1.shared.Evidence
+	10,  // 132: vrooli.research_desk.v1.activity.GetChangesResponse.baseline_kind:type_name -> vrooli.research_desk.v1.activity.Baseline
+	27,  // 133: vrooli.research_desk.v1.activity.ActivityService.GetOverview:input_type -> vrooli.research_desk.v1.activity.GetOverviewRequest
+	30,  // 134: vrooli.research_desk.v1.activity.ActivityService.ListCommissions:input_type -> vrooli.research_desk.v1.activity.ListCommissionsRequest
+	32,  // 135: vrooli.research_desk.v1.activity.ActivityService.GetCommission:input_type -> vrooli.research_desk.v1.activity.GetCommissionRequest
+	34,  // 136: vrooli.research_desk.v1.activity.ActivityService.GetCommissionRunTree:input_type -> vrooli.research_desk.v1.activity.GetCommissionRunTreeRequest
+	36,  // 137: vrooli.research_desk.v1.activity.ActivityService.GetCommissionSupervisionHierarchy:input_type -> vrooli.research_desk.v1.activity.GetCommissionSupervisionHierarchyRequest
+	39,  // 138: vrooli.research_desk.v1.activity.ActivityService.GetManagedChildResult:input_type -> vrooli.research_desk.v1.activity.GetManagedChildResultRequest
+	48,  // 139: vrooli.research_desk.v1.activity.ActivityService.GetCommissionRunTreeEffortWindow:input_type -> vrooli.research_desk.v1.activity.GetCommissionRunTreeEffortWindowRequest
+	50,  // 140: vrooli.research_desk.v1.activity.ActivityService.GetSupervisionEpisodeManagerEffortWindow:input_type -> vrooli.research_desk.v1.activity.GetSupervisionEpisodeManagerEffortWindowRequest
+	54,  // 141: vrooli.research_desk.v1.activity.ActivityService.ListTopics:input_type -> vrooli.research_desk.v1.activity.ListTopicsRequest
+	56,  // 142: vrooli.research_desk.v1.activity.ActivityService.GetChanges:input_type -> vrooli.research_desk.v1.activity.GetChangesRequest
+	28,  // 143: vrooli.research_desk.v1.activity.ActivityService.GetOverview:output_type -> vrooli.research_desk.v1.activity.GetOverviewResponse
+	31,  // 144: vrooli.research_desk.v1.activity.ActivityService.ListCommissions:output_type -> vrooli.research_desk.v1.activity.ListCommissionsResponse
+	33,  // 145: vrooli.research_desk.v1.activity.ActivityService.GetCommission:output_type -> vrooli.research_desk.v1.activity.GetCommissionResponse
+	35,  // 146: vrooli.research_desk.v1.activity.ActivityService.GetCommissionRunTree:output_type -> vrooli.research_desk.v1.activity.GetCommissionRunTreeResponse
+	38,  // 147: vrooli.research_desk.v1.activity.ActivityService.GetCommissionSupervisionHierarchy:output_type -> vrooli.research_desk.v1.activity.GetCommissionSupervisionHierarchyResponse
+	47,  // 148: vrooli.research_desk.v1.activity.ActivityService.GetManagedChildResult:output_type -> vrooli.research_desk.v1.activity.GetManagedChildResultResponse
+	49,  // 149: vrooli.research_desk.v1.activity.ActivityService.GetCommissionRunTreeEffortWindow:output_type -> vrooli.research_desk.v1.activity.GetCommissionRunTreeEffortWindowResponse
+	51,  // 150: vrooli.research_desk.v1.activity.ActivityService.GetSupervisionEpisodeManagerEffortWindow:output_type -> vrooli.research_desk.v1.activity.GetSupervisionEpisodeManagerEffortWindowResponse
+	55,  // 151: vrooli.research_desk.v1.activity.ActivityService.ListTopics:output_type -> vrooli.research_desk.v1.activity.ListTopicsResponse
+	59,  // 152: vrooli.research_desk.v1.activity.ActivityService.GetChanges:output_type -> vrooli.research_desk.v1.activity.GetChangesResponse
+	143, // [143:153] is the sub-list for method output_type
+	133, // [133:143] is the sub-list for method input_type
+	133, // [133:133] is the sub-list for extension type_name
+	133, // [133:133] is the sub-list for extension extendee
+	0,   // [0:133] is the sub-list for field type_name
 }
 
 func init() { file_research_desk_v1_activity_activity_proto_init() }
@@ -3830,13 +5938,16 @@ func file_research_desk_v1_activity_activity_proto_init() {
 	if File_research_desk_v1_activity_activity_proto != nil {
 		return
 	}
+	file_research_desk_v1_activity_activity_proto_msgTypes[33].OneofWrappers = []any{}
+	file_research_desk_v1_activity_activity_proto_msgTypes[36].OneofWrappers = []any{}
+	file_research_desk_v1_activity_activity_proto_msgTypes[41].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_research_desk_v1_activity_activity_proto_rawDesc), len(file_research_desk_v1_activity_activity_proto_rawDesc)),
-			NumEnums:      8,
-			NumMessages:   32,
+			NumEnums:      11,
+			NumMessages:   49,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

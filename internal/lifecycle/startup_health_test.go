@@ -146,7 +146,7 @@ func TestSelectedLifecycleIdentityFlowsThroughApiCoreHealthToRunning(t *testing.
 func TestCandidateRejectsStaleEmbeddedArtifactIdentityDespiteMatchingLifecycleEnvironment(t *testing.T) {
 	item := startupHealthItem("http://127.0.0.1/health")
 	item.Manifest.Components = map[string]scenario.Component{
-		"api": {Build: scenario.ComponentBuild{Kind: "go_module", Dir: "api", SourceIdentitySymbol: "device-control/internal/buildidentity.SourceIdentity"}},
+		"relay": {Build: scenario.ComponentBuild{Kind: "cargo", Dir: "api"}, Run: scenario.ComponentRun{ArtifactHealthCheck: "api"}},
 	}
 	item.Path = t.TempDir()
 	if err := os.MkdirAll(filepath.Join(item.Path, "api"), 0o755); err != nil {
@@ -180,7 +180,7 @@ func TestCandidateRejectsStaleEmbeddedArtifactIdentityDespiteMatchingLifecycleEn
 		BuildIdentity: selected.instance.BuildIdentity, StartOperationID: selected.instance.StartOperationID,
 		ResponseJSON: string(body),
 	}
-	if err := selected.recordHealth(t.Context(), item, snapshot); err == nil || !strings.Contains(err.Error(), "served API artifact identity") {
+	if err := selected.recordHealth(t.Context(), item, snapshot); err == nil || !strings.Contains(err.Error(), "served artifact identity") {
 		t.Fatalf("stale embedded binary accepted despite matching env identity: %v", err)
 	}
 	if err := selected.markRunning(t.Context(), item); err == nil {

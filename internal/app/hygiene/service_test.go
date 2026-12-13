@@ -43,6 +43,53 @@ func TestDetectPlanCandidatesClassifiesLegacyScratchPlans(t *testing.T) {
 	}
 }
 
+func TestGitStatusSnapshotIsSharedAndConsistent(t *testing.T) {
+	root := t.TempDir()
+	runGit(t, root, "init")
+	writeFile(t, filepath.Join(root, "docs", "plans", "first.md"), "# First\n")
+	snapshot := &gitStatusSnapshot{root: root}
+	first, err := snapshot.entries(context.Background())
+	if err != nil {
+		t.Fatalf("snapshot entries: %v", err)
+	}
+	if first["docs/plans/first.md"] != statusUntracked {
+		t.Fatalf("first status = %q, want untracked", first["docs/plans/first.md"])
+	}
+
+	writeFile(t, filepath.Join(root, "docs", "plans", "later.md"), "# Later\n")
+	got, err := snapshot.entries(context.Background())
+	if err != nil {
+		t.Fatalf("reused snapshot entries: %v", err)
+	}
+	if got["docs/plans/later.md"] != "" {
+		t.Fatalf("snapshot changed after capture: later.md status = %q", got["docs/plans/later.md"])
+	}
+	if got := detectPlanCandidates(root, got); len(got) != 1 || got[0].Path != "docs/plans/first.md" {
+		t.Fatalf("snapshot candidates = %#v, want only first.md", got)
+	}
+}
+
+func TestDetectPlanCandidatesPreservesUnusualGitPaths(t *testing.T) {
+	root := t.TempDir()
+	runGit(t, root, "init")
+	name := "line\nbreak -> plan.md"
+	writeFile(t, filepath.Join(root, "docs", "plans", name), "# Plan\n")
+
+	candidates, err := DetectPlanCandidates(root)
+	if err != nil {
+		t.Fatalf("DetectPlanCandidates: %v", err)
+	}
+	if len(candidates) != 1 || candidates[0].Path != filepath.ToSlash(filepath.Join("docs", "plans", name)) {
+		t.Fatalf("candidates = %#v, want exact unusual filename", candidates)
+	}
+}
+
+func TestDetectPlanCandidatesReportsGitStatusFailure(t *testing.T) {
+	if _, err := DetectPlanCandidates(t.TempDir()); err == nil {
+		t.Fatal("DetectPlanCandidates succeeded outside a Git worktree")
+	}
+}
+
 func TestServiceRunIncludesDriftCheckWhenNoScenarios(t *testing.T) {
 	root := t.TempDir()
 	runGit(t, root, "init")
@@ -108,7 +155,7 @@ func TestIsArtifactResiduePathClassifiesGeneratedCaptures(t *testing.T) {
 		"docs/reference/cross-platform-effort/evidence/machines/04b-scope-audit.png",
 		"docs/reports/supervision-authority-baseline.md",
 		"scenarios/react-component-library/docs/evidence/final-gate-report.json",
-		"scenarios/backdrop-studio/docs/evidence/catalog/sheet-tonal.png",
+		"scenarios/graphics-studio/docs/evidence/catalog/sheet-tonal.png",
 		"evidence/phase1-lifecycle-race.txt",
 		"coverage/browser-soak-1787056948739551951.json",
 		".artifacts/rcl-screenshots/shot.png",

@@ -56,6 +56,50 @@ func TestGovernedRuntimeHomeBuildMetadataUsesCanonicalAuthority(t *testing.T) {
 	}
 }
 
+func TestCompilerClosureBindsRuntimeHomeSnapshotAuthority(t *testing.T) {
+	root := t.TempDir()
+	writeContextModule(t, root)
+	writeTestFile(t, root, "cmd/app/main.go", "package main\nfunc main() {}\n")
+	repocontracttest.WriteRepoContract(t, root, "scenarios")
+	options := GoCompilerInputOptions{Root: root, GoCommand: "go", Environment: isolatedCompilerEnvironment(), ExactEnvironment: true, IncludeRuntimeHomeAuthority: true, Target: "./cmd/app", BuildFlags: []string{"-buildvcs=false"}}
+	first, err := ResolveGoCompilerInputClosure(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first.Authorities) == 0 || first.Authorities[len(first.Authorities)-1].Kind != "runtime-home-snapshot" {
+		t.Fatalf("runtime-home snapshot authority missing: %+v", first.Authorities)
+	}
+	if _, err := RuntimeHomeBuildFlag(root); err != nil {
+		t.Fatal(err)
+	}
+	contractPath := filepath.Join(root, ".vrooli", "repo-contract.json")
+	contractData, err := os.ReadFile(contractPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var contractDoc map[string]any
+	if err := json.Unmarshal(contractData, &contractDoc); err != nil {
+		t.Fatal(err)
+	}
+	runtimeHome := contractDoc["runtime_home"].(map[string]any)
+	entries := runtimeHome["entries"].(map[string]any)
+	entries["artifacts"].(map[string]any)["path"] = "runtime-artifacts"
+	contractData, err = json.Marshal(contractDoc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(contractPath, contractData, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	second, err := ResolveGoCompilerInputClosure(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Fingerprint == second.Fingerprint {
+		t.Fatal("runtime-home snapshot edit did not change compiler closure")
+	}
+}
+
 func TestCompiledRuntimeHomeRejectsMissingInvalidAndOversizedMetadata(t *testing.T) {
 	old := RuntimeHomeSnapshotBase64
 	t.Cleanup(func() { RuntimeHomeSnapshotBase64 = old })

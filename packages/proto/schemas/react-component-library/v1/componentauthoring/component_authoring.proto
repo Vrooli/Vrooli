@@ -21,4 +21,5 @@ service ComponentAuthoringService {
   rpc GetComponentContent(vrooli.react_component_library.v1.components.GetComponentContentRequest) returns (vrooli.react_component_library.v1.components.GetComponentContentResponse);
   rpc UpdateComponentContent(vrooli.react_component_library.v1.components.UpdateComponentContentRequest) returns (vrooli.react_component_library.v1.components.UpdateComponentContentResponse);
   rpc DeleteComponentContent(vrooli.react_component_library.v1.components.DeleteComponentContentRequest) returns (vrooli.react_component_library.v1.components.DeleteComponentContentResponse);
+  rpc GenerateComponentStories(vrooli.react_component_library.v1.components.GenerateComponentStoriesRequest) returns (vrooli.react_component_library.v1.components.GenerateComponentStoriesResponse);
 }

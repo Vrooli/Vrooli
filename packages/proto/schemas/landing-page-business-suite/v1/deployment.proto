@@ -30,6 +30,10 @@ message CheckDeploymentReadinessResponse {
   bool ready = 1;
   repeated DeploymentReadinessGate gates = 2;
   string error = 3;
+  // Digest of the LPBS-owned schema declarations in the answering API build,
+  // including separately applied index declarations. This is source identity
+  // only; it is not bound to a requested release candidate or installed schema.
+  string schema_declaration_digest = 4;
 }
 
 service DeploymentService {

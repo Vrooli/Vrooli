@@ -2,7 +2,9 @@ package lifecycle
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strconv"
@@ -33,6 +35,7 @@ func TestAgentManagerRestartPreservesDetachedExecutorTree(t *testing.T) {
 				command = "setsid sh -c 'sleep 30 & wait' & wait"
 			}
 			owner := exec.Command("sh", "-c", command)
+			owner.Env = append(os.Environ(), "VROOLI_PROCESS_ID=vrooli.develop.agent-manager.start-api")
 			owner.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 			if err := owner.Start(); err != nil {
 				t.Fatal(err)
@@ -93,9 +96,7 @@ func TestAgentManagerRestartPreservesDetachedExecutorTree(t *testing.T) {
 				t.Fatal(err)
 			}
 			if !tc.immediate {
-				// Non-immediate already-exited fixture roots need no group signal, but
-				// descendant observation still establishes its cleanup target scope.
-				if !observed[childPID] {
+				if !signaled[childGroup] || !observed[childPID] {
 					t.Fatal("ordinary stop lost descendant scope")
 				}
 				return
@@ -117,7 +118,86 @@ func TestAgentManagerRestartPreservesDetachedExecutorTree(t *testing.T) {
 	}
 }
 
+func teardownFixture(t *testing.T) process.Record {
+	t.Helper()
+	owner := exec.Command("sh", "-c", "printf x; read line")
+	owner.Env = []string{"VROOLI_PROCESS_ID=fixture", "VROOLI_COMPONENT_GENERATION=current"}
+	owner.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	stdin, err := owner.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdout, err := owner.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := owner.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = stdin.Close(); _ = owner.Process.Kill(); _ = owner.Wait() })
+	if _, err := io.ReadFull(stdout, make([]byte, 1)); err != nil {
+		t.Fatal(err)
+	}
+	pid := owner.Process.Pid
+	id, err := process.Incarnation(pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return process.Record{PID: pid, PGID: pid, ProcessID: "fixture", Generation: "current", Incarnation: id, Scenario: "agent-manager", Step: "start-api"}
+}
+
+func TestTeardownRejectsUnverifiedOwnerBeforeAnySignal(t *testing.T) {
+	current := teardownFixture(t)
+	for name, change := range map[string]func(*process.Record){
+		"recycled PID":          func(r *process.Record) { r.Incarnation = "different" },
+		"same tick replacement": func(r *process.Record) { r.Generation = "previous" },
+		"foreign group":         func(r *process.Record) { r.PGID++ },
+		"missing launch":        func(r *process.Record) { r.Generation = "" },
+		"unidentified legacy":   func(r *process.Record) { r.Generation = ""; r.Incarnation = ""; r.ProcessID = "" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			stale := current
+			change(&stale)
+			deps := defaultLifecycleDeps()
+			deps.signalProcessGroup = func(int, bool) error { t.Fatal("unverified group signaled"); return nil }
+			r := &Runner{deps: deps}
+			err := r.terminateAndAwait(t.Context(), []process.Record{current, stale}, true)
+			if !errors.Is(err, process.ErrOwnershipUnknown) {
+				t.Fatalf("got %v", err)
+			}
+		})
+	}
+}
+
+func TestTeardownGracefulStopAndCancellation(t *testing.T) {
+	current := teardownFixture(t)
+	for _, cancelDuringGrace := range []bool{true, false} {
+		ctx, cancel := context.WithCancel(t.Context())
+		deps := defaultLifecycleDeps()
+		signals := 0
+		deps.signalProcessGroup = func(group int, force bool) error {
+			signals++
+			if force || group != current.PGID {
+				t.Fatalf("group %d force=%t", group, force)
+			}
+			if cancelDuringGrace {
+				cancel()
+			}
+			return nil
+		}
+		deps.isPIDRunning = func(int) bool { return signals == 0 }
+		deps.sleep = func(time.Duration) { t.Fatal("waited before requesting graceful stop") }
+		r := &Runner{deps: deps}
+		err := r.terminateAndAwait(ctx, []process.Record{current}, false)
+		cancel()
+		if signals != 1 || (cancelDuringGrace && !errors.Is(err, context.Canceled)) || (!cancelDuringGrace && err != nil) {
+			t.Fatalf("signals=%d error=%v", signals, err)
+		}
+	}
+}
+
 func TestAgentManagerRestartRetainsTrackedOwnerEscalation(t *testing.T) {
+	current := teardownFixture(t)
 	now := time.Unix(100, 0)
 	forced := false
 	deps := defaultLifecycleDeps()
@@ -125,7 +205,7 @@ func TestAgentManagerRestartRetainsTrackedOwnerEscalation(t *testing.T) {
 	deps.sleep = func(d time.Duration) { now = now.Add(d) }
 	deps.isPIDRunning = func(int) bool { return !forced }
 	deps.signalProcessGroup = func(group int, force bool) error {
-		if group != 900000001 {
+		if group != current.PGID {
 			t.Fatal("unexpected group", group)
 		}
 		if force {
@@ -134,7 +214,7 @@ func TestAgentManagerRestartRetainsTrackedOwnerEscalation(t *testing.T) {
 		return nil
 	}
 	r := &Runner{deps: deps}
-	if err := r.terminateAndAwait(context.Background(), []process.Record{{PID: 900000001, PGID: 900000001, Scenario: "agent-manager", Step: "start-api"}}, true); err != nil {
+	if err := r.terminateAndAwait(context.Background(), []process.Record{current}, true); err != nil {
 		t.Fatal(err)
 	}
 	if !forced {

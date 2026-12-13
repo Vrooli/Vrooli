@@ -13,6 +13,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // auditSupported reports whether this platform can audit live go commands.
@@ -149,7 +151,7 @@ func (a *auditor) classify(pid int, sessionParents map[int]bool, report *AuditRe
 		return
 	}
 	lookup := func(key string) string { return environ[key] }
-	settings := resolveGoSettings(lookup, processDirs(lookup))
+	settings := corestorage.ResolveGoSettings(lookup, processDirs(lookup))
 	// Values from the env file are what the process read at start only if
 	// the file has not changed since.
 	fileTrusted := false

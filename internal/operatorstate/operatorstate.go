@@ -98,17 +98,36 @@ func ValidateCapacityChoices(repoRoot string, doc Document) error {
 	if err != nil {
 		return err
 	}
-	choices := make(map[string]capacityengine.FitResourceChoice, len(doc.Resources))
-	for name, resource := range doc.Resources {
-		if resource.Capacity == nil {
-			continue
+	return capacityengine.ValidateResourceCapacityChoices(manifests, doc.CapacityChoices())
+}
+
+// CapacityChoices projects the per-resource choices capacity reads: enabled,
+// rung, tunables, priority and GPU. Fit, admission sizing and the footprint
+// identity all read this one projection.
+func (d Document) CapacityChoices() map[string]capacityengine.FitResourceChoice {
+	choices := make(map[string]capacityengine.FitResourceChoice, len(d.Resources))
+	for name, resource := range d.Resources {
+		choice := capacityengine.FitResourceChoice{Enabled: resource.Enabled}
+		if resource.Capacity != nil {
+			choice.Rung, choice.Tunables = resource.Capacity.Rung, resource.Capacity.Tunables
+			choice.Priority, choice.GPUIndex = resource.Capacity.Priority, resource.Capacity.GPUIndex
 		}
-		choices[name] = capacityengine.FitResourceChoice{
-			Rung: resource.Capacity.Rung, Tunables: resource.Capacity.Tunables,
-			Priority: resource.Capacity.Priority, GPUIndex: resource.Capacity.GPUIndex,
-		}
+		choices[name] = choice
 	}
-	return capacityengine.ValidateResourceCapacityChoices(manifests, choices)
+	return choices
+}
+
+// CapacityChoicesLoader reads the operator's effective document and projects
+// its capacity choices. Capacity takes it as a loader because it cannot import
+// this package; sizing calls it only when a footprint depends on a tunable.
+func CapacityChoicesLoader(repoRoot, logicalHome string) func(context.Context) (map[string]capacityengine.FitResourceChoice, error) {
+	return func(ctx context.Context) (map[string]capacityengine.FitResourceChoice, error) {
+		doc, err := New(ConfigForOperator(repoRoot, logicalHome)).Effective(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return doc.CapacityChoices(), nil
+	}
 }
 
 type OptInChoice struct {

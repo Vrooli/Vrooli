@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/vrooli/internal/lifecycle/retainedruntime"
+	"github.com/vrooli/vrooli/internal/lifecycle/transition"
 	"github.com/vrooli/vrooli/internal/logx"
 	"github.com/vrooli/vrooli/internal/scenario"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
@@ -21,9 +23,17 @@ func (r *Runner) StartContext(ctx context.Context, name string, opts StartOption
 }
 
 func (r *Runner) latestStartOperationSnapshot(ctx context.Context, name, variant string) (*scenarioruntime.StartOperation, error) {
+	op, _, err := r.readPriorOperation(ctx, name, variant)
+	return op, err
+}
+
+// A retained fence owner may be older than the latest operation. Only an
+// interrupted latest operation is eligible to recover an unfinished cutover.
+func (r *Runner) readPriorOperation(ctx context.Context, name, variant string) (*scenarioruntime.StartOperation, bool, error) {
+	latest := true
 	store, err := r.runtimeDeps().runtimeRegistry(ctx, r.Home)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	op, readErr := store.GetLatestStartOperation(ctx, name, variant)
 	if readErr == nil {
@@ -35,6 +45,7 @@ func (r *Runner) latestStartOperationSnapshot(ctx context.Context, name, variant
 		// of a closed fence. A newer linked success still ends that lineage.
 		if owner, ownerErr := store.GetStartOperationFenceRecoveryOwner(ctx, name, variant); ownerErr == nil {
 			op = owner
+			latest = false
 		} else if !errors.Is(ownerErr, scenarioruntime.ErrNotFound) {
 			readErr = ownerErr
 		}
@@ -44,12 +55,12 @@ func (r *Runner) latestStartOperationSnapshot(ctx context.Context, name, variant
 		readErr = nil
 	}
 	if readErr != nil || closeErr != nil {
-		return nil, errors.Join(readErr, closeErr)
+		return nil, false, errors.Join(readErr, closeErr)
 	}
 	if op.OperationID == "" {
-		return nil, nil
+		return nil, false, nil
 	}
-	return &op, nil
+	return &op, latest, nil
 }
 
 // startLocked is the lock-free body of Start. Callers must already hold the
@@ -62,17 +73,26 @@ func (r *Runner) startLocked(name string, opts StartOptions, session *startSessi
 	if err := validateInstanceStorageRoot(opts.InstanceStorageRoot); err != nil {
 		return Result{}, err
 	}
-	if err := r.normalizeStartVariantDependencies(name, &opts); err != nil {
-		return Result{}, err
-	}
 	if opts.priorStartOperation == nil && opts.priorStartOperationErr == nil {
-		op, err := r.latestStartOperationSnapshot(ctxOrBackground(opts.Context), name, opts.Variant)
+		op, latest, err := r.readPriorOperation(ctxOrBackground(opts.Context), name, opts.Variant)
 		opts.priorStartOperation = op
 		opts.priorStartOperationErr = err
+		if latest && interruptedRetainedCutover(op, opts) {
+			if !supportsRetainedRecovery(opts) {
+				return Result{}, fmt.Errorf("interrupted retained cutover requires matching start options")
+			}
+			return r.relaunchRetained(*op, opts)
+		}
 	}
-	preserveDependencyLeases := false
+	return r.startAttemptLocked(name, opts, session)
+}
+
+// One invocation admits exactly one operation. A failed retained restart can
+// hand off to a single selection-free recovery attempt under the same lock.
+func (r *Runner) startAttemptLocked(name string, opts StartOptions, session *startSession) (result Result, returnErr error) {
+	releaseLeasesOnFailure := false
 	defer func() {
-		if preserveDependencyLeases && returnErr != nil {
+		if releaseLeasesOnFailure && returnErr != nil && !errors.Is(returnErr, errCandidateMayBeRunning) {
 			_ = r.releaseDependencyLeasesForConsumer(opts.Context, name, opts.Variant, "scenario restart failed")
 		}
 	}()
@@ -83,7 +103,9 @@ func (r *Runner) startLocked(name string, opts StartOptions, session *startSessi
 	var detachRecorder func()
 	var providerFencePreparedForRestart bool
 	var restartStopCompleted bool
-	var retainedSelectionUpdated bool
+	var selectionChange retainedruntime.SelectionChange
+	var cutover *retainedCutover
+	var launchSucceeded bool
 	defer func() {
 		// If an emergency replacement fails before the old process is stopped,
 		// restore its process-local admission fence so a failed restart cannot
@@ -101,6 +123,7 @@ func (r *Runner) startLocked(name string, opts StartOptions, session *startSessi
 	attachRecorder := func(candidate *startOperationRecorder) {
 		recorder = candidate
 		if candidate == nil {
+			opts.lifecycleOperationID = ""
 			return
 		}
 		opts.startRecorder = candidate
@@ -108,24 +131,25 @@ func (r *Runner) startLocked(name string, opts StartOptions, session *startSessi
 		detachRecorder = r.attachSink(candidate)
 	}
 	defer func() {
+		relaunch := false
 		if recorder != nil {
 			rollbackReleaseID, rollbackOperationID, rollbackError := "", "", ""
-			rollbackAttempted := returnErr != nil && retainedSelectionUpdated && opts.RetainedReleaseID != "" && opts.RetainedReleaseID != "source" &&
-				opts.ExpectedRetainedReleaseID != "" && opts.ExpectedRetainedReleaseID != "source" &&
-				opts.RetainedReleaseID != opts.ExpectedRetainedReleaseID
+			rollbackAttempted := returnErr != nil && !launchSucceeded && selectionChange.RetainedReplacement() && !errors.Is(returnErr, errCandidateMayBeRunning)
 			if rollbackAttempted {
 				rollbackCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-				rollbackSelection, rollbackErr := r.runtimeReleaseStore().RollbackPrevious(
-					rollbackCtx, name, opts.Variant, opts.RetainedReleaseID, opts.lifecycleOperationID+"-rollback",
-				)
+				rollbackSelection, rollbackErr := r.restoreRuntimeSelection(rollbackCtx, selectionChange, opts.CustomPath)
 				cancel()
 				if rollbackErr == nil {
 					rollbackReleaseID, rollbackOperationID = rollbackSelection.ReleaseID, rollbackSelection.OperationID
+					relaunch = restartStopCompleted && cutover != nil && ctxOrBackground(opts.Context).Err() == nil
+					if relaunch {
+						returnErr = fmt.Errorf("%w (prior retained selection restored; check the recovery start for readiness)", returnErr)
+					} else {
+						returnErr = fmt.Errorf("%w (prior retained selection restored; check scenario status and start the selected release if stopped)", returnErr)
+					}
 				} else {
 					rollbackError = rollbackErr.Error()
-				}
-				if rollbackErr != nil {
-					returnErr = errors.Join(returnErr, fmt.Errorf("restore previous retained runtime selection after failed replacement: %w", rollbackErr))
+					returnErr = errors.Join(returnErr, fmt.Errorf("retained rollback blocked; check current selection, ownership and state compatibility before retrying: %w", rollbackErr))
 				}
 			}
 			// Preparation and fence failures happen before startWithState can
@@ -139,9 +163,20 @@ func (r *Runner) startLocked(name string, opts StartOptions, session *startSessi
 				})
 			}
 			recorder.close()
+			view := EvaluateStartOperation(recorder.op, r.runtimeDeps().isPIDRunning, r.runtimeDeps().now(), nil)
+			result.StartOperation = &view
 		}
 		if detachRecorder != nil {
 			detachRecorder()
+		}
+		if relaunch {
+			recovered, err := r.relaunchRetained(recorder.op, opts)
+			if err != nil {
+				returnErr = errors.Join(returnErr, fmt.Errorf("automatic retained recovery failed; inspect ownership and provider admission: %w", err))
+			} else {
+				releaseLeasesOnFailure = false
+				returnErr = fmt.Errorf("%w (prior release recovered in instance %s)", returnErr, recovered.RuntimeInstanceID)
+			}
 		}
 	}()
 	if opts.RetainedReleaseID != "" || opts.ExpectedRetainedReleaseID != "" {
@@ -150,12 +185,19 @@ func (r *Runner) startLocked(name string, opts StartOptions, session *startSessi
 			return Result{}, beginErr
 		}
 		attachRecorder(candidate)
-		if err := r.selectRequestedRuntime(name, opts); err != nil {
+		if selectionChange, err = r.selectRequestedRuntime(name, opts); err != nil {
 			return Result{}, err
 		}
-		retainedSelectionUpdated = true
+		if selectionChange.RetainedReplacement() {
+			cutover, err = r.observeRetainedCutover(name, opts, selectionChange)
+			if err != nil {
+				r.logWarn("Automatic retained relaunch unavailable", logx.AttrScenario, name, "reason", err.Error())
+			}
+			r.publish(ProgressEvent{Kind: EventRuntimeIdentitySelected, Scenario: name,
+				RuntimeReleaseID: opts.RetainedReleaseID, RuntimeReleaseOperationID: opts.lifecycleOperationID})
+		}
 	}
-	if opts.stopFirst && name != "agent-manager" {
+	if opts.stopFirst && !isExecutionOwner(name) {
 		item, err = r.loadScenarioVariant(name, opts.CustomPath, opts.Variant)
 		if err != nil {
 			return Result{}, err
@@ -172,7 +214,7 @@ func (r *Runner) startLocked(name string, opts StartOptions, session *startSessi
 		}
 		// Build and preflight before the stop: a restart whose replacement
 		// cannot be built or whose host requirements fail must leave the
-		// running instance serving (O14), as an ordinary stale replacement
+		// running instance serving (O14), as an ordinary unhealthy replacement
 		// does. When the build is fresh this costs only the layout, preflight
 		// and freshness reads; the stop that follows is immediate.
 		if err := r.prepareRestartBeforeStop(name, &opts); err != nil {
@@ -183,27 +225,10 @@ func (r *Runner) startLocked(name string, opts StartOptions, session *startSessi
 		// serving process untouched; a successful drain keeps provider admission
 		// closed through replacement and is resumed only after the new instance
 		// is healthy.
-		linkFence := func(fenceID string) error {
-			if recorder == nil {
-				return fmt.Errorf("provider fence for %q requires a durable start-operation link", name)
-			}
-			return recorder.linkProviderFence(fenceID)
-		}
-		fenceStartedAt := r.runtimeDeps().now()
-		recorder.beginAndFlushStep(startStepProviderFence, fenceStartedAt)
-		opts.providerFence, err = r.prepareProviderFenceWithLink(opts.Context, item, opts.ForceLifecycle, opts.LifecycleOverrideReason, opts.providerFenceOperationID, opts.priorStartOperation, opts.priorStartOperationErr, linkFence)
-		if err != nil {
+		if err := r.fenceReplacement(item, &opts); err != nil {
 			return Result{}, err
 		}
-		recorder.completeAndFlushStep(startStepProviderFence, r.runtimeDeps().now())
 		providerFencePreparedForRestart = opts.providerFence != nil
-		if opts.providerFence != nil {
-			opts.providerFenceOperationID = opts.providerFence.operationID
-			if recorder == nil {
-				return Result{}, fmt.Errorf("provider fence for %q requires a durable start-operation link", name)
-			}
-			recorder.setProviderFence(opts.providerFence)
-		}
 		restartStopStartedAt = r.runtimeDeps().now()
 		if err := r.stopLocked(name, StopOptions{
 			Context: opts.Context, Variant: opts.Variant, CustomPath: opts.CustomPath, immediate: true,
@@ -214,10 +239,13 @@ func (r *Runner) startLocked(name string, opts StartOptions, session *startSessi
 		if recorder != nil {
 			recorder.markCompletedStep(startStepStop, restartStopStartedAt, r.runtimeDeps().now())
 		}
+		if err := recorder.recordRetainedStop(cutover, opts.providerFence); err != nil {
+			return Result{}, err
+		}
 		opts.stopFirst = false
 		opts.restartAfterStop = true
 		opts.reuseDependencyStateAfterStop = true
-		preserveDependencyLeases = true
+		releaseLeasesOnFailure = true
 	}
 	// Validate and converge the target descriptor after an explicit restart has
 	// crossed the stop boundary. Ordinary starts retain the old preflight order.
@@ -271,23 +299,17 @@ func (r *Runner) startLocked(name string, opts StartOptions, session *startSessi
 		r.logError("Scenario start failed", err, logx.AttrScenario, name)
 		return Result{}, err
 	}
+	// A subsequent admission failure must not point selection away from
+	// the replacement that is already serving.
+	launchSucceeded = true
+	releaseLeasesOnFailure = false
 	if opts.providerFence == nil && recorder != nil {
 		opts.providerFence = recorder.providerFence
 	}
 	if err := opts.providerFence.resumeAtReplacement(opts.Context, result); err != nil {
-		return Result{}, fmt.Errorf("resume lifecycle fence for %q: %w", name, err)
+		return Result{}, errors.Join(errCandidateMayBeRunning, fmt.Errorf("resume lifecycle fence for %q: %w", name, err))
 	}
-	if !result.AlreadyRunning {
-		// The reuse fast-path publishes its own AlreadyRunning completion
-		// (with the "is already running" line) inside startScenario.
-		r.publish(ProgressEvent{
-			Kind: EventOperationCompleted, Scenario: name, Operation: defaultIfEmpty(opts.Operation, lifecycleOperationStart), Verdict: result.Health,
-			RuntimeInstanceID: result.RuntimeInstanceID, RuntimeReleaseID: result.RuntimeReleaseID,
-			RuntimeReleaseOperationID: result.RuntimeReleaseOperationID, RuntimeBuildIdentity: result.RuntimeBuildIdentity,
-			HealthBuildIdentity: result.HealthBuildIdentity, HealthRuntimeReleaseID: result.HealthRuntimeReleaseID,
-			HealthRuntimeReleaseOperationID: result.HealthRuntimeReleaseOperationID, HealthStartOperationID: result.HealthStartOperationID,
-		})
-	}
+	r.publishStartCompletion(name, opts, result)
 	r.logInfo("Scenario start completed",
 		logx.AttrScenario, name,
 		logx.AttrStatus, result.Health,
@@ -337,6 +359,12 @@ func (r *Runner) startWithState(name string, opts StartOptions, session *startSe
 }
 
 func (r *Runner) startScenario(item scenario.Scenario, opts StartOptions, session *startSession) (Result, error) {
+	if _, err := item.Manifest.ArtifactHealthChecks(); err != nil {
+		return Result{}, fmt.Errorf("validate scenario %q artifact health: %w", item.Slug, err)
+	}
+	if opts.recoveryOf != "" && (item.RetainedReleaseID != opts.recoverySelection.ReleaseID || item.RetainedSelectionOperationID != opts.recoverySelection.OperationID) {
+		return Result{}, retainedruntime.ErrSelectionConflict
+	}
 	branch := session.childStack(item.Slug)
 	// --clean-stale: reconcile stale runtime registry state (expired claims,
 	// dead-owner instances) before the top-level start so a previous crash
@@ -360,10 +388,10 @@ func (r *Runner) startScenario(item scenario.Scenario, opts StartOptions, sessio
 	// is reused without a potentially unbounded model/configuration ensure,
 	// matching the normal post-stop restart behavior for other scenarios.
 	// Other explicit restarts retain their interruption-first contract.
-	preparingAgentRestart := opts.stopFirst && item.Slug == "agent-manager"
-	if (!opts.stopFirst || preparingAgentRestart) && !opts.reuseDependencyStateAfterStop {
+	preparingOwnerRestart := opts.stopFirst && isExecutionOwner(item.Slug)
+	if (!opts.stopFirst || preparingOwnerRestart) && !opts.reuseDependencyStateAfterStop {
 		dependencyOpts := opts
-		if preparingAgentRestart {
+		if preparingOwnerRestart {
 			dependencyOpts.restartAfterStop = true
 		}
 		failedDeps, failedResources, err = r.bootstrapScenarioDependencies(item, dependencyOpts, branch)
@@ -373,19 +401,15 @@ func (r *Runner) startScenario(item scenario.Scenario, opts StartOptions, sessio
 	}
 
 	forceSetup := forceSetupFor(opts, item.Slug)
-	var observed runtimeObservation
-	if !opts.restartAfterStop {
-		observed, err = r.observeRuntime(item, forceSetup, branch)
-		if err != nil {
-			return Result{}, err
-		}
+	observed, err := r.observeRuntime(item, opts, forceSetup, branch)
+	if err != nil {
+		return Result{}, err
 	}
-	plan := planStart(observed.planInput())
-	if opts.stopFirst {
-		plan = startPlan{Action: actionReplace, Causes: restartCauses{explicitRestart: true}}
-	}
-	switch plan.Action {
-	case actionReuse:
+	switch action := transition.Decide(observed.Facts); action {
+	case transition.Block:
+		return Result{}, observed.View.blockedTransition(item.Slug)
+	case transition.Launch:
+	case transition.Reuse:
 		if !opts.DemandManaged && observed.View.Instance.SupervisionPolicy == scenarioruntime.SupervisionPolicyDemand {
 			store, err := r.runtimeDeps().runtimeRegistry(session.context(), r.Home)
 			if err != nil {
@@ -397,73 +421,38 @@ func (r *Runner) startScenario(item scenario.Scenario, opts StartOptions, sessio
 				return Result{}, fmt.Errorf("retain explicitly started scenario: %w", retainErr)
 			}
 		}
-		health := scenario.EvaluateHealth(item.Manifest.HealthConfig(), observed.View.Ports)
-		// A reused process can be addressed through a different component profile
-		// than the one that produced its stored health row. Refresh the row using
-		// this selected profile so status does not keep reporting filtered checks.
-		healthSnapshot := r.observeScenarioAvailability(session.context(), item, observed.View.Ports, map[string]string{
-			buildIdentityEnv:             observed.View.Instance.BuildIdentity,
-			runtimeReleaseIDEnv:          observed.View.Instance.RuntimeReleaseID,
-			runtimeReleaseOperationIDEnv: observed.View.Instance.RuntimeReleaseOperationID,
-			startOperationIDEnv:          observed.View.Instance.StartOperationID,
-		})
-		if err := r.recordReusedHealth(session.context(), item, observed.View.Instance, healthSnapshot); err != nil {
+		snapshot, instance := observed.Snapshot, observed.View.Instance
+		if err := r.recordReusedHealth(session.context(), item, instance, snapshot); err != nil {
 			return Result{}, err
 		}
-		r.publish(ProgressEvent{Kind: EventOperationCompleted, Scenario: item.Slug, Verdict: health, AlreadyRunning: true})
-		r.logInfo("Scenario already running and healthy",
-			logx.AttrScenario, item.Slug,
-			logx.AttrStatus, health,
-			"registry_instance", observed.View.Instance.InstanceID,
-		)
+		health := snapshot.Status
+		if health == scenarioruntime.HealthStatusNotConfigured {
+			health = scenarioruntime.StatusRunning
+		}
+		r.logInfo("Reusing serving scenario", logx.AttrScenario, item.Slug, logx.AttrStatus, health, "registry_instance", instance.InstanceID, "freshness", observed.Facts.Freshness, "reasons", observed.Reasons)
 		return Result{
-			Scenario:           item,
-			AllocatedPorts:     observed.View.Ports,
-			Health:             health,
-			FailedDependencies: failedDeps,
-			FailedResources:    failedResources,
-			AlreadyRunning:     true,
+			Scenario: item, AllocatedPorts: observed.View.Ports, Health: health, FailedDependencies: failedDeps, FailedResources: failedResources,
+			AlreadyRunning: true, Freshness: observed.Facts.Freshness, FreshnessReasons: observed.Reasons,
+			RuntimeInstanceID: instance.InstanceID, RuntimeReleaseID: instance.RuntimeReleaseID, RuntimeReleaseOperationID: instance.RuntimeReleaseOperationID, RuntimeBuildIdentity: instance.BuildIdentity,
+			HealthBuildIdentity: snapshot.BuildIdentity, HealthRuntimeReleaseID: snapshot.RuntimeReleaseID, HealthRuntimeReleaseOperationID: snapshot.RuntimeReleaseOperationID, HealthStartOperationID: snapshot.StartOperationID,
 		}, nil
-	case actionReplace:
-		// Running-but-unfit, or a stale registry row whose leftover claims
-		// would collide with a fresh start.
-		r.logDebug("Stopping existing instance before start",
-			logx.AttrScenario, item.Slug, "reason", plan.Causes.String())
+	case transition.Replace, transition.Reconcile:
+		r.logDebug("Stopping existing instance before start", logx.AttrScenario, item.Slug, "action", action, "facts", observed.Facts)
 		// Build the replacement while the current instance still owns the
 		// serving process, so a failed build leaves it serving. An explicit
 		// restart that reaches here (Agent Manager's self-restart; other
 		// scenarios prepare in prepareRestartBeforeStop) builds first only
 		// when its build is stale or forced.
 		if observed.View.Authoritative && string(observed.View.Instance.Status) != scenarioruntime.StatusFailed &&
-			(!opts.stopFirst || observed.FreshnessStale || forceSetup) {
-			if err := r.prepareReplacementArtifacts(ctxOrBackground(opts.Context), item, observed.View, forceSetup, opts.Operation, opts.lifecycleLogRunID); err != nil {
+			(!opts.stopFirst || observed.Facts.Freshness == transition.Stale || forceSetup) {
+			if err := r.prepareReplacementArtifacts(ctxOrBackground(opts.Context), item, observed.View, forceSetup, opts.Operation, opts.lifecycleLogRunID, observed.BuildEnv); err != nil {
 				return Result{}, err
 			}
-			if opts.stopFirst {
-				forceSetup = false
-			}
+			// The replacement was staged while serving. Do not force it twice.
+			forceSetup = false
 		}
-		if opts.providerFence == nil {
-			linkFence := func(fenceID string) error {
-				if opts.startRecorder == nil {
-					return fmt.Errorf("provider fence for %q requires a durable start-operation link", item.Slug)
-				}
-				return opts.startRecorder.linkProviderFence(fenceID)
-			}
-			fenceStartedAt := r.runtimeDeps().now()
-			opts.startRecorder.beginAndFlushStep(startStepProviderFence, fenceStartedAt)
-			opts.providerFence, err = r.prepareProviderFenceWithLink(opts.Context, item, opts.ForceLifecycle, opts.LifecycleOverrideReason, opts.providerFenceOperationID, opts.priorStartOperation, opts.priorStartOperationErr, linkFence)
-			if err != nil {
-				return Result{}, err
-			}
-			opts.startRecorder.completeAndFlushStep(startStepProviderFence, r.runtimeDeps().now())
-			if opts.providerFence != nil {
-				opts.providerFenceOperationID = opts.providerFence.operationID
-				if opts.startRecorder == nil {
-					return Result{}, fmt.Errorf("provider fence for %q requires a durable start-operation link", item.Slug)
-				}
-				opts.startRecorder.setProviderFence(opts.providerFence)
-			}
+		if err := r.fenceReplacement(item, &opts); err != nil {
+			return Result{}, err
 		}
 		if err := r.stopLocked(item.Slug, StopOptions{Context: opts.Context, Variant: item.Variant, CustomPath: opts.CustomPath, immediate: opts.stopFirst}); err != nil {
 			return Result{}, err
@@ -480,12 +469,52 @@ func (r *Runner) startScenario(item scenario.Scenario, opts StartOptions, sessio
 		if err := r.releaseDependencyLeasesForConsumerExcept(opts.Context, item.Slug, item.Variant, "scenario restart", currentLeases); err != nil {
 			return Result{}, fmt.Errorf("release prior dependency demand: %w", err)
 		}
+	default:
+		return Result{}, fmt.Errorf("cannot start %s with incomplete observations: %+v", item.Slug, observed.Facts)
 	}
-	if opts.stopFirst && !preparingAgentRestart {
+	if opts.stopFirst && !preparingOwnerRestart {
 		failedDeps, failedResources, err = r.bootstrapScenarioDependencies(item, opts, branch)
 		if err != nil {
 			return Result{}, err
 		}
 	}
+	// A replacement just published artifacts. Its earlier freshness observations
+	// belong to the old generation. Only the evaluation cache is discarded.
+	if observed.View.Authoritative {
+		branch = newStartSession(branch.context())
+	}
 	return r.executeStart(item, opts, forceSetup, branch, failedDeps, failedResources)
+}
+
+// fenceReplacement links admission to this exact durable attempt before any
+// teardown. Top-level, recovery and recursive replacement share this protocol.
+func (r *Runner) fenceReplacement(item scenario.Scenario, opts *StartOptions) error {
+	if opts.providerFence != nil {
+		return nil
+	}
+	rec := opts.startRecorder
+	missing := func() error {
+		return fmt.Errorf("provider fence for %q requires a durable start-operation link", item.Slug)
+	}
+	link := func(id string) error {
+		if rec == nil {
+			return missing()
+		}
+		return rec.linkProviderFence(id)
+	}
+	rec.beginAndFlushStep(startStepProviderFence, r.runtimeDeps().now())
+	fence, err := r.prepareProviderFenceWithLink(opts.Context, item, opts.ForceLifecycle, opts.LifecycleOverrideReason, opts.providerFenceOperationID, opts.priorStartOperation, opts.priorStartOperationErr, link)
+	if err != nil {
+		return err
+	}
+	if fence != nil {
+		if rec == nil {
+			return missing()
+		}
+		opts.providerFence = fence
+		opts.providerFenceOperationID = fence.operationID
+		rec.setProviderFence(fence)
+	}
+	rec.completeAndFlushStep(startStepProviderFence, r.runtimeDeps().now())
+	return nil
 }

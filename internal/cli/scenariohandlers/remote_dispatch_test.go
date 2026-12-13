@@ -256,3 +256,26 @@ func TestRemoteStatusWaitPortFailuresRemainVisibleInJSONMode(t *testing.T) {
 		})
 	}
 }
+
+func TestRemoteWaitPinsAndVerifiesAttempt(t *testing.T) {
+	for _, id := range []string{"first", "successor", ""} {
+		t.Run(id, func(t *testing.T) {
+			deps := remoteDispatchDeps(nil)
+			deps.RemoteScenarioCall = func(_ *remoteDispatchCtx, node, scenario, command string, args []string, jsonOutput bool) ([]byte, error) {
+				if !reflect.DeepEqual(args, []string{"--timeout", "7", "--operation-id", "first"}) {
+					t.Fatalf("args = %v", args)
+				}
+				response := &cliv1.ScenarioWaitResponse{Success: true, Scenario: scenario, Verdict: "healthy", Source: "registry"}
+				if id != "" {
+					response.Operation = &cliv1.ScenarioStartOperation{OperationId: id}
+				}
+				return protojson.Marshal(response)
+			}
+			ctx := &remoteDispatchCtx{stdout: &bytes.Buffer{}, stderr: &bytes.Buffer{}}
+			err := BuildHandlers(deps)[CommandWait](ctx, []string{"node-a/example", "--operation-id", "first", "--timeout", "7"})
+			if (err == nil) != (id == "first") {
+				t.Fatalf("remote operation %q returned %v", id, err)
+			}
+		})
+	}
+}

@@ -19,6 +19,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/vrooli/vrooli/internal/tuning"
 )
 
 var contentTermNamePattern = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9 &-]{0,62}[A-Za-z0-9])?$`)
@@ -202,7 +204,7 @@ type instanceSecrets struct {
 func (o *Owner) ensureSecrets(paths sitePaths) (instanceSecrets, error) {
 	info, err := os.Lstat(paths.Secrets)
 	if err == nil {
-		if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 {
+		if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() || info.Mode().Perm()&tuning.PermGroupAndOtherMask != 0 {
 			return instanceSecrets{}, errors.New("WordPress local credential file has unsafe ownership or permissions")
 		}
 		data, err := os.ReadFile(paths.Secrets)
@@ -235,7 +237,7 @@ func (o *Owner) ensureSecrets(paths sitePaths) (instanceSecrets, error) {
 		return instanceSecrets{}, genErr
 	}
 	data, _ := json.Marshal(secrets)
-	file, err := os.OpenFile(paths.Secrets, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	file, err := os.OpenFile(paths.Secrets, os.O_CREATE|os.O_EXCL|os.O_WRONLY, tuning.PermSecret)
 	if err != nil {
 		return instanceSecrets{}, fmt.Errorf("create private WordPress credential file: %w", err)
 	}
@@ -290,7 +292,7 @@ func ensureSafeDir(root, target string) error {
 			continue
 		}
 		current = filepath.Join(current, component)
-		if err := os.Mkdir(current, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
+		if err := os.Mkdir(current, tuning.PermPrivateDir); err != nil && !errors.Is(err, os.ErrExist) {
 			return err
 		}
 		info, err := os.Lstat(current)
@@ -310,7 +312,7 @@ func ensureSafeDir(root, target string) error {
 			continue
 		}
 		current = filepath.Join(current, component)
-		if err := os.Mkdir(current, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
+		if err := os.Mkdir(current, tuning.PermPrivateDir); err != nil && !errors.Is(err, os.ErrExist) {
 			return err
 		}
 		info, err := os.Lstat(current)
@@ -387,7 +389,7 @@ func (w *boundedWriter) Write(data []byte) (int, error) {
 }
 
 func writeTarBytes(writer *tar.Writer, name string, data []byte) error {
-	header := &tar.Header{Name: name, Mode: 0o600, Size: int64(len(data)), Typeflag: tar.TypeReg, ModTime: time.Unix(0, 0).UTC()}
+	header := &tar.Header{Name: name, Mode: int64(tuning.PermSecret), Size: int64(len(data)), Typeflag: tar.TypeReg, ModTime: time.Unix(0, 0).UTC()}
 	if err := writer.WriteHeader(header); err != nil {
 		return err
 	}
@@ -411,7 +413,7 @@ func writeTarFile(writer *tar.Writer, name, source string) error {
 	if info.Size() > SnapshotMaxBytes {
 		return fmt.Errorf("snapshot file exceeds %d-byte limit", SnapshotMaxBytes)
 	}
-	header := &tar.Header{Name: name, Mode: 0o600, Size: info.Size(), Typeflag: tar.TypeReg, ModTime: time.Unix(0, 0).UTC()}
+	header := &tar.Header{Name: name, Mode: int64(tuning.PermSecret), Size: info.Size(), Typeflag: tar.TypeReg, ModTime: time.Unix(0, 0).UTC()}
 	if err := writer.WriteHeader(header); err != nil {
 		return err
 	}
@@ -450,7 +452,7 @@ func writeTarTree(writer *tar.Writer, sourceRoot, archiveRoot string) error {
 			return err
 		}
 		if entry.IsDir() {
-			return writer.WriteHeader(&tar.Header{Name: name + "/", Mode: 0o700, Typeflag: tar.TypeDir, ModTime: time.Unix(0, 0).UTC()})
+			return writer.WriteHeader(&tar.Header{Name: name + "/", Mode: int64(tuning.PermPrivateDir), Typeflag: tar.TypeDir, ModTime: time.Unix(0, 0).UTC()})
 		}
 		if !fileInfo.Mode().IsRegular() {
 			return fmt.Errorf("refusing to snapshot non-regular WordPress content %s", path)
@@ -467,7 +469,7 @@ func addTarFile(writer *tar.Writer, name, path string, size int64) error {
 	if err != nil {
 		return err
 	}
-	if err := writer.WriteHeader(&tar.Header{Name: name, Mode: 0o600, Size: size, Typeflag: tar.TypeReg, ModTime: time.Unix(0, 0).UTC()}); err != nil {
+	if err := writer.WriteHeader(&tar.Header{Name: name, Mode: int64(tuning.PermSecret), Size: size, Typeflag: tar.TypeReg, ModTime: time.Unix(0, 0).UTC()}); err != nil {
 		_ = file.Close()
 		return err
 	}

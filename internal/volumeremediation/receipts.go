@@ -15,6 +15,7 @@ import (
 
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/config"
+	"github.com/vrooli/vrooli/internal/tuning"
 )
 
 // NativeReceipt is a privacy-safe record of a volume owner operation. Device
@@ -110,10 +111,10 @@ func RecordReceiptAt(path string, request Request, result Result, execErr error,
 	}
 	receiptWriteMu.Lock()
 	defer receiptWriteMu.Unlock()
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), tuning.PermPrivateDir); err != nil {
 		return err
 	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, tuning.PermSecret)
 	if err != nil {
 		return err
 	}

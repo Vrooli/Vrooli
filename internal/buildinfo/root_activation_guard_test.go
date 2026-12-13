@@ -12,6 +12,7 @@ import (
 	"github.com/vrooli/vrooli/internal/artifactlock"
 	"github.com/vrooli/vrooli/internal/coreactivation"
 	"github.com/vrooli/vrooli/internal/rebaselineprogress"
+	"github.com/vrooli/vrooli/internal/shell"
 )
 
 func TestRootInstallGuardRejectsInterruptedRebaseline(t *testing.T) {
@@ -152,7 +153,8 @@ func TestSelfRebuildPreservesServingImageWhenFallbackRetentionFails(t *testing.T
 		t.Fatal(err)
 	}
 	var staged string
-	goBuildFn = func(_ string, args []string) error {
+	goBuildFn = func(spec shell.Spec) error {
+		args := spec.Args
 		for i := 0; i+1 < len(args); i++ {
 			if args[i] == "-o" {
 				staged = args[i+1]

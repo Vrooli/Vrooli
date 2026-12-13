@@ -33,9 +33,9 @@ func runtimeGenerationFromEnv(env map[string]string) int64 {
 	return generation
 }
 
-func (r *Runner) componentIsFresh(ctx context.Context, item scenario.Scenario, name string, component scenario.Component) (bool, error) {
+func (r *Runner) componentIsFresh(ctx context.Context, item scenario.Scenario, name string, component scenario.Component, buildEnv map[string]string) (bool, error) {
 	deps := r.scenarioHostProbeDeps(item)
-	artifacts, err := componentFreshnessArtifactsForItem(ctx, r.Root, item, name, component, deps)
+	artifacts, err := componentFreshnessArtifactsForItemWithBuildEnv(ctx, r.Root, item, name, component, deps, buildEnv)
 	if err != nil {
 		return false, err
 	}

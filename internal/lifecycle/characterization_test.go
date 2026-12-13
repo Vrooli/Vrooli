@@ -3,6 +3,7 @@ package lifecycle
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"runtime"
@@ -163,7 +164,7 @@ func TestCharacterizeWaitForHealthNoChecksFastReturn(t *testing.T) {
 	}
 }
 
-// --- isRegistryRuntimeHealthy retry (internal/lifecycle/health.go) ---
+// --- isRegistryRuntimeServingHealthy retry (internal/lifecycle/health.go) ---
 
 // TestCharacterizeRegistryHealthRetryPolicy pins the bounded probe retry: 3
 // attempts with 1s sleeps BETWEEN attempts (2 sleeps total) before condemning
@@ -178,7 +179,7 @@ func TestCharacterizeRegistryHealthRetryPolicy(t *testing.T) {
 
 	item := waitForHealthFixture(true, 0, 0, 0)
 	view := registryRuntimeView{Authoritative: true}
-	if runner.isRegistryRuntimeHealthy(item, view) {
+	if runner.isRegistryRuntimeServingHealthy(item, view) {
 		t.Fatal("failing checks must report unhealthy")
 	}
 	want := []time.Duration{1 * time.Second, 1 * time.Second}
@@ -202,7 +203,7 @@ func TestCharacterizeRegistryHealthOrphanSquatGuard(t *testing.T) {
 	}}
 	view := registryRuntimeView{Authoritative: true}
 	view.Instance.OwnerPID = &deadPID
-	if runner.isRegistryRuntimeHealthy(item, view) {
+	if runner.isRegistryRuntimeServingHealthy(item, view) {
 		t.Fatal("dead owner pid must condemn the runtime")
 	}
 	if len(clock.sleeps) != 0 {
@@ -217,7 +218,7 @@ func TestCharacterizeRegistryHealthOrphanSquatGuard(t *testing.T) {
 		isPIDRunning: func(int) bool { return false },
 	}}
 	view2 := registryRuntimeView{Authoritative: true}
-	if runner2.isRegistryRuntimeHealthy(item, view2) {
+	if runner2.isRegistryRuntimeServingHealthy(item, view2) {
 		t.Fatal("failing checks must still report unhealthy")
 	}
 	if len(clock2.sleeps) != 2 {
@@ -225,11 +226,11 @@ func TestCharacterizeRegistryHealthOrphanSquatGuard(t *testing.T) {
 	}
 
 	// No health checks: authoritative instance is healthy with zero probes.
-	if !runner2.isRegistryRuntimeHealthy(scenario.Scenario{Slug: "nochecks"}, view2) {
+	if !runner2.isRegistryRuntimeServingHealthy(scenario.Scenario{Slug: "nochecks"}, view2) {
 		t.Fatal("no-checks scenario with authoritative registry must be healthy")
 	}
 	// Non-authoritative view is never healthy.
-	if runner2.isRegistryRuntimeHealthy(scenario.Scenario{Slug: "nochecks"}, registryRuntimeView{}) {
+	if runner2.isRegistryRuntimeServingHealthy(scenario.Scenario{Slug: "nochecks"}, registryRuntimeView{}) {
 		t.Fatal("non-authoritative view must be unhealthy")
 	}
 }
@@ -243,7 +244,7 @@ func TestResourceDependencyNotReadyCarriesTheResourceRemedy(t *testing.T) {
 	runner := &Runner{deps: lifecycleDeps{
 		now:   clock.Now,
 		sleep: clock.Sleep,
-		resourceStatus: func(string, bool) (resourcecontrol.Status, error) {
+		resourceStatus: func(context.Context, string, bool) (resourcecontrol.Status, error) {
 			return resourcecontrol.Status{
 				Running: true, Healthy: &unhealthy, StatusCode: "unavailable",
 				Message: "running postgres image differs from its launch fingerprint; restart it with `vrooli resource restart postgres`",
@@ -267,7 +268,7 @@ func TestCharacterizeResourceDependencyReadyTiming(t *testing.T) {
 	runner := &Runner{deps: lifecycleDeps{
 		now:   clock.Now,
 		sleep: clock.Sleep,
-		resourceStatus: func(name string, fast bool) (resourcecontrol.Status, error) {
+		resourceStatus: func(_ context.Context, name string, fast bool) (resourcecontrol.Status, error) {
 			statusCalls++
 			return resourcecontrol.Status{Running: false, Health: "down", StatusCode: "not_running"}, nil
 		},
@@ -304,7 +305,7 @@ func TestCharacterizeResourceDependencyReadyStatusErrorWrapped(t *testing.T) {
 	runner := &Runner{deps: lifecycleDeps{
 		now:   clock.Now,
 		sleep: clock.Sleep,
-		resourceStatus: func(name string, fast bool) (resourcecontrol.Status, error) {
+		resourceStatus: func(_ context.Context, name string, fast bool) (resourcecontrol.Status, error) {
 			return resourcecontrol.Status{}, probeErr
 		},
 	}}
@@ -407,10 +408,7 @@ func TestCharacterizeDependencyStartProgressLines(t *testing.T) {
 	writeLifecycleFixtureManifest(t, root, alpha)
 
 	var out bytes.Buffer
-	runner, err := NewRunner(root, home, &out, io.Discard)
-	if err != nil {
-		t.Fatalf("NewRunner: %v", err)
-	}
+	runner := newNativeFixtureRunner(t, root, home, &out)
 	runner.Verbosity = VerbosityQuiet
 	cleanupRunner(t, runner, "alpha", StopOptions{})
 	cleanupRunner(t, runner, "beta", StopOptions{})

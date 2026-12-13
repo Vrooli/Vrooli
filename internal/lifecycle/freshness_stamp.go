@@ -11,7 +11,11 @@ import (
 )
 
 func (r *Runner) stampComponentFreshnessWithDeps(item scenario.Scenario, name string, component scenario.Component, deps hostProbeDeps) error {
-	artifacts, err := componentFreshnessArtifactsForItem(context.Background(), r.Root, item, name, component, deps)
+	return r.stampComponentFreshnessWithBuildEnv(item, name, component, deps, nil)
+}
+
+func (r *Runner) stampComponentFreshnessWithBuildEnv(item scenario.Scenario, name string, component scenario.Component, deps hostProbeDeps, buildEnv map[string]string) error {
+	artifacts, err := componentFreshnessArtifactsForItemWithBuildEnv(context.Background(), r.Root, item, name, component, deps, buildEnv)
 	if err != nil {
 		return fmt.Errorf("component %s freshness stamp spec: %w", name, err)
 	}
@@ -49,15 +53,21 @@ func binariesFreshnessArtifactsContext(ctx context.Context, appRoot, repoRoot st
 		}
 		artifact := resolveCheckPath(appRoot, target)
 		binaryDir := filepath.Dir(artifact)
-
-		inputs, err := binariesFreshnessInputsContext(ctx, binaryDir, root, deps)
+		invocation, err := legacyGoBuildInvocation(root, binaryDir, artifact)
 		if err != nil {
 			return nil, err
+		}
+		projection, err := goListFreshnessProjectionForInvocationContext(ctx, invocation, root, deps)
+		if err != nil {
+			return nil, fmt.Errorf("legacy Go closure unavailable for %s: %w", target, err)
 		}
 
 		// The canonical builder is the sole build-command authority. Freshness
 		// keys therefore follow the same declared command that setup executes.
-		keyInputs := goBuildKeyInputs(deps, strings.Join(goModuleBuildArgv(), " "))
+		keyInputs := goBuildKeyInputs(deps, strings.Join(invocation.BuildArgv, " "))
+		keyInputs["go_invocation"] = goBuildInvocationFingerprint(invocation, deps)
+		keyInputs["go_compiler_closure"] = projection.ClosureFingerprint
+		keyInputs["go_compiler_authority"] = projection.AuthorityFingerprint
 
 		out = append(out, artifactFreshness{
 			Target:       target,
@@ -68,7 +78,7 @@ func binariesFreshnessArtifactsContext(ctx context.Context, appRoot, repoRoot st
 			Spec: cliutil.FreshnessSpec{
 				SourceRoot:      binaryDir,
 				ContextRoot:     root,
-				Inputs:          inputs,
+				Inputs:          projection.RepositoryFiles,
 				SkipFiles:       []string{filepath.Base(artifact)},
 				SkipSuffixes:    []string{cliutil.FreshnessManifestSuffix},
 				CaseInsensitive: deps.volumeCaseInsensitive(artifact),

@@ -35,6 +35,7 @@ import (
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/repocontractmeta"
+	"github.com/vrooli/vrooli/internal/safeguards"
 	setpointpkg "github.com/vrooli/vrooli/internal/setpoint"
 	"github.com/vrooli/vrooli/internal/tuning"
 
@@ -67,24 +68,13 @@ func resolveSettings(config map[string]any) settings {
 	if config == nil {
 		return s
 	}
-	if v, ok := intFromConfig(config["disk_floor_mb"]); ok && v > 0 {
+	if v, ok := safeguards.IntFromConfig(config["disk_floor_mb"]); ok && v > 0 {
 		s.DiskFloorMB = v
 	}
-	if v, ok := intFromConfig(config["unit_threshold_seconds"]); ok && v > 0 {
+	if v, ok := safeguards.IntFromConfig(config["unit_threshold_seconds"]); ok && v > 0 {
 		s.UnitThreshold = v
 	}
 	return s
-}
-
-func intFromConfig(value any) (int, bool) {
-	switch v := value.(type) {
-	case float64:
-		return int(v), true
-	case int:
-		return v, true
-	default:
-		return 0, false
-	}
 }
 
 // paths groups the user-scoped install locations.

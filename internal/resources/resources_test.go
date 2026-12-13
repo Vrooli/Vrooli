@@ -947,6 +947,49 @@ func TestExternalCLICommandFactoryRetainsOperationContext(t *testing.T) {
 	}
 }
 
+func TestRunResourceCLIContextCancelsChildAndPreservesNormalCompletion(t *testing.T) {
+	root, home := t.TempDir(), t.TempDir()
+	started := filepath.Join(t.TempDir(), "ensure-started")
+	t.Setenv("VROOLI_RESOURCE_LOCAL_CLI_STARTED", started)
+	writeExecutableOnPath(t, "resource-local-context-fixture", shelltest.BashShebang()+"printf started > \"$VROOLI_RESOURCE_LOCAL_CLI_STARTED\"\nexec sleep 20\n")
+	controller := NewController(root, home)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- controller.RunResourceCLIContext(ctx, "local-context-fixture", []string{"ensure"}, io.Discard, io.Discard)
+	}()
+	deadline := time.After(2 * time.Second)
+	ticker := time.NewTicker(5 * time.Millisecond)
+	defer ticker.Stop()
+wait:
+	for {
+		select {
+		case <-ticker.C:
+			if _, err := os.Stat(started); err == nil {
+				break wait
+			}
+		case err := <-done:
+			t.Fatalf("resource ensure exited before starting: %v", err)
+		case <-deadline:
+			t.Fatal("resource ensure did not start")
+		}
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("RunResourceCLIContext error = %v, want context.Canceled", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("resource ensure did not stop after cancellation")
+	}
+
+	writeExecutableOnPath(t, "resource-local-normal-fixture", shelltest.BashShebang()+"exit 0\n")
+	if err := controller.RunResourceCLI("local-normal-fixture", []string{"ensure"}, io.Discard, io.Discard); err != nil {
+		t.Fatalf("contextless adapter normal completion: %v", err)
+	}
+}
+
 func TestInstallCommandChildHonorsCancellation(t *testing.T) {
 	root := t.TempDir()
 	marker := filepath.Join(root, "install-started")

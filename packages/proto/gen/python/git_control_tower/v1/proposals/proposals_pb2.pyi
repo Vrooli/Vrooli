@@ -35,6 +35,35 @@ class FreshnessState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     FRESHNESS_STATE_UNKNOWN: _ClassVar[FreshnessState]
     FRESHNESS_STATE_NOT_APPLICABLE: _ClassVar[FreshnessState]
 
+class ProposalReviewAction(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    PROPOSAL_REVIEW_ACTION_UNSPECIFIED: _ClassVar[ProposalReviewAction]
+    PROPOSAL_REVIEW_ACTION_REVIEW_COMMIT_PREVIEW: _ClassVar[ProposalReviewAction]
+    PROPOSAL_REVIEW_ACTION_AUTHENTICATE_OPERATOR: _ClassVar[ProposalReviewAction]
+    PROPOSAL_REVIEW_ACTION_RELOAD_PROPOSAL: _ClassVar[ProposalReviewAction]
+    PROPOSAL_REVIEW_ACTION_ADOPT_LATEST_FILES: _ClassVar[ProposalReviewAction]
+    PROPOSAL_REVIEW_ACTION_ACKNOWLEDGE_PRIOR_WORK: _ClassVar[ProposalReviewAction]
+    PROPOSAL_REVIEW_ACTION_REFRESH_PROPOSAL: _ClassVar[ProposalReviewAction]
+    PROPOSAL_REVIEW_ACTION_REVIEW_STAGED_CHANGES: _ClassVar[ProposalReviewAction]
+    PROPOSAL_REVIEW_ACTION_CHECK_STATUS: _ClassVar[ProposalReviewAction]
+    PROPOSAL_REVIEW_ACTION_RETURN_CURRENT_REVIEW: _ClassVar[ProposalReviewAction]
+
+class ProposalReviewBlockerCode(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    PROPOSAL_REVIEW_BLOCKER_UNSPECIFIED: _ClassVar[ProposalReviewBlockerCode]
+    PROPOSAL_REVIEW_BLOCKER_CLOSED: _ClassVar[ProposalReviewBlockerCode]
+    PROPOSAL_REVIEW_BLOCKER_HISTORICAL_REVISION: _ClassVar[ProposalReviewBlockerCode]
+    PROPOSAL_REVIEW_BLOCKER_STALE_REVISION: _ClassVar[ProposalReviewBlockerCode]
+    PROPOSAL_REVIEW_BLOCKER_CAPTURE_UNAVAILABLE: _ClassVar[ProposalReviewBlockerCode]
+    PROPOSAL_REVIEW_BLOCKER_PRIOR_WORK_ACKNOWLEDGMENT: _ClassVar[ProposalReviewBlockerCode]
+    PROPOSAL_REVIEW_BLOCKER_DESTINATION_BRANCH_REQUIRED: _ClassVar[ProposalReviewBlockerCode]
+    PROPOSAL_REVIEW_BLOCKER_BRANCH_CHANGED: _ClassVar[ProposalReviewBlockerCode]
+    PROPOSAL_REVIEW_BLOCKER_STATUS_UNKNOWN: _ClassVar[ProposalReviewBlockerCode]
+    PROPOSAL_REVIEW_BLOCKER_CONTENT_DRIFT: _ClassVar[ProposalReviewBlockerCode]
+    PROPOSAL_REVIEW_BLOCKER_BASE_MOVED: _ClassVar[ProposalReviewBlockerCode]
+    PROPOSAL_REVIEW_BLOCKER_STAGED_VERSION_DIFFERS: _ClassVar[ProposalReviewBlockerCode]
+    PROPOSAL_REVIEW_BLOCKER_FOREIGN_STAGED: _ClassVar[ProposalReviewBlockerCode]
+
 class IssueSeverity(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     ISSUE_SEVERITY_UNSPECIFIED: _ClassVar[IssueSeverity]
@@ -55,9 +84,64 @@ FRESHNESS_STATE_DRIFTED: FreshnessState
 FRESHNESS_STATE_BASE_MOVED: FreshnessState
 FRESHNESS_STATE_UNKNOWN: FreshnessState
 FRESHNESS_STATE_NOT_APPLICABLE: FreshnessState
+PROPOSAL_REVIEW_ACTION_UNSPECIFIED: ProposalReviewAction
+PROPOSAL_REVIEW_ACTION_REVIEW_COMMIT_PREVIEW: ProposalReviewAction
+PROPOSAL_REVIEW_ACTION_AUTHENTICATE_OPERATOR: ProposalReviewAction
+PROPOSAL_REVIEW_ACTION_RELOAD_PROPOSAL: ProposalReviewAction
+PROPOSAL_REVIEW_ACTION_ADOPT_LATEST_FILES: ProposalReviewAction
+PROPOSAL_REVIEW_ACTION_ACKNOWLEDGE_PRIOR_WORK: ProposalReviewAction
+PROPOSAL_REVIEW_ACTION_REFRESH_PROPOSAL: ProposalReviewAction
+PROPOSAL_REVIEW_ACTION_REVIEW_STAGED_CHANGES: ProposalReviewAction
+PROPOSAL_REVIEW_ACTION_CHECK_STATUS: ProposalReviewAction
+PROPOSAL_REVIEW_ACTION_RETURN_CURRENT_REVIEW: ProposalReviewAction
+PROPOSAL_REVIEW_BLOCKER_UNSPECIFIED: ProposalReviewBlockerCode
+PROPOSAL_REVIEW_BLOCKER_CLOSED: ProposalReviewBlockerCode
+PROPOSAL_REVIEW_BLOCKER_HISTORICAL_REVISION: ProposalReviewBlockerCode
+PROPOSAL_REVIEW_BLOCKER_STALE_REVISION: ProposalReviewBlockerCode
+PROPOSAL_REVIEW_BLOCKER_CAPTURE_UNAVAILABLE: ProposalReviewBlockerCode
+PROPOSAL_REVIEW_BLOCKER_PRIOR_WORK_ACKNOWLEDGMENT: ProposalReviewBlockerCode
+PROPOSAL_REVIEW_BLOCKER_DESTINATION_BRANCH_REQUIRED: ProposalReviewBlockerCode
+PROPOSAL_REVIEW_BLOCKER_BRANCH_CHANGED: ProposalReviewBlockerCode
+PROPOSAL_REVIEW_BLOCKER_STATUS_UNKNOWN: ProposalReviewBlockerCode
+PROPOSAL_REVIEW_BLOCKER_CONTENT_DRIFT: ProposalReviewBlockerCode
+PROPOSAL_REVIEW_BLOCKER_BASE_MOVED: ProposalReviewBlockerCode
+PROPOSAL_REVIEW_BLOCKER_STAGED_VERSION_DIFFERS: ProposalReviewBlockerCode
+PROPOSAL_REVIEW_BLOCKER_FOREIGN_STAGED: ProposalReviewBlockerCode
 ISSUE_SEVERITY_UNSPECIFIED: IssueSeverity
 ISSUE_SEVERITY_ERROR: IssueSeverity
 ISSUE_SEVERITY_WARNING: IssueSeverity
+
+class ProposalReviewBlocker(_message.Message):
+    __slots__ = ("code", "detail", "paths", "recovery_action")
+    CODE_FIELD_NUMBER: _ClassVar[int]
+    DETAIL_FIELD_NUMBER: _ClassVar[int]
+    PATHS_FIELD_NUMBER: _ClassVar[int]
+    RECOVERY_ACTION_FIELD_NUMBER: _ClassVar[int]
+    code: ProposalReviewBlockerCode
+    detail: str
+    paths: _containers.RepeatedScalarFieldContainer[str]
+    recovery_action: ProposalReviewAction
+    def __init__(self, code: _Optional[_Union[ProposalReviewBlockerCode, str]] = ..., detail: _Optional[str] = ..., paths: _Optional[_Iterable[str]] = ..., recovery_action: _Optional[_Union[ProposalReviewAction, str]] = ...) -> None: ...
+
+class ProposalReviewProjection(_message.Message):
+    __slots__ = ("subject_revision", "current_revision", "historical", "operator_authorized", "authority_reason", "next_action", "available_actions", "blockers")
+    SUBJECT_REVISION_FIELD_NUMBER: _ClassVar[int]
+    CURRENT_REVISION_FIELD_NUMBER: _ClassVar[int]
+    HISTORICAL_FIELD_NUMBER: _ClassVar[int]
+    OPERATOR_AUTHORIZED_FIELD_NUMBER: _ClassVar[int]
+    AUTHORITY_REASON_FIELD_NUMBER: _ClassVar[int]
+    NEXT_ACTION_FIELD_NUMBER: _ClassVar[int]
+    AVAILABLE_ACTIONS_FIELD_NUMBER: _ClassVar[int]
+    BLOCKERS_FIELD_NUMBER: _ClassVar[int]
+    subject_revision: int
+    current_revision: int
+    historical: bool
+    operator_authorized: bool
+    authority_reason: str
+    next_action: ProposalReviewAction
+    available_actions: _containers.RepeatedScalarFieldContainer[ProposalReviewAction]
+    blockers: _containers.RepeatedCompositeFieldContainer[ProposalReviewBlocker]
+    def __init__(self, subject_revision: _Optional[int] = ..., current_revision: _Optional[int] = ..., historical: _Optional[bool] = ..., operator_authorized: _Optional[bool] = ..., authority_reason: _Optional[str] = ..., next_action: _Optional[_Union[ProposalReviewAction, str]] = ..., available_actions: _Optional[_Iterable[_Union[ProposalReviewAction, str]]] = ..., blockers: _Optional[_Iterable[_Union[ProposalReviewBlocker, _Mapping]]] = ...) -> None: ...
 
 class Actor(_message.Message):
     __slots__ = ("subject", "kind", "verified", "run_id")
@@ -230,7 +314,7 @@ class ProposalEvent(_message.Message):
     def __init__(self, action: _Optional[str] = ..., actor: _Optional[_Union[Actor, _Mapping]] = ..., revision: _Optional[int] = ..., detail: _Optional[str] = ..., timestamp: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class Proposal(_message.Message):
-    __slots__ = ("id", "repository_id", "state", "revision", "created_by", "base_head", "branch", "work", "message", "files", "excluded", "evidence", "proposal_digest", "commit_oid", "superseded_by", "freshness", "events", "issues", "created_at", "updated_at", "committed_at", "folds", "captured", "retained_revisions", "repository_name", "repository_path")
+    __slots__ = ("id", "repository_id", "state", "revision", "created_by", "base_head", "branch", "work", "message", "files", "excluded", "evidence", "proposal_digest", "commit_oid", "superseded_by", "freshness", "events", "issues", "created_at", "updated_at", "committed_at", "folds", "captured", "retained_revisions", "repository_name", "repository_path", "review")
     ID_FIELD_NUMBER: _ClassVar[int]
     REPOSITORY_ID_FIELD_NUMBER: _ClassVar[int]
     STATE_FIELD_NUMBER: _ClassVar[int]
@@ -257,6 +341,7 @@ class Proposal(_message.Message):
     RETAINED_REVISIONS_FIELD_NUMBER: _ClassVar[int]
     REPOSITORY_NAME_FIELD_NUMBER: _ClassVar[int]
     REPOSITORY_PATH_FIELD_NUMBER: _ClassVar[int]
+    REVIEW_FIELD_NUMBER: _ClassVar[int]
     id: str
     repository_id: str
     state: ProposalState
@@ -283,7 +368,8 @@ class Proposal(_message.Message):
     retained_revisions: _containers.RepeatedScalarFieldContainer[int]
     repository_name: str
     repository_path: str
-    def __init__(self, id: _Optional[str] = ..., repository_id: _Optional[str] = ..., state: _Optional[_Union[ProposalState, str]] = ..., revision: _Optional[int] = ..., created_by: _Optional[_Union[Actor, _Mapping]] = ..., base_head: _Optional[str] = ..., branch: _Optional[str] = ..., work: _Optional[_Union[ProposalWork, _Mapping]] = ..., message: _Optional[_Union[ProposalMessage, _Mapping]] = ..., files: _Optional[_Iterable[_Union[ProposalFile, _Mapping]]] = ..., excluded: _Optional[_Iterable[_Union[ProposalExclusion, _Mapping]]] = ..., evidence: _Optional[_Union[ProposalEvidence, _Mapping]] = ..., proposal_digest: _Optional[str] = ..., commit_oid: _Optional[str] = ..., superseded_by: _Optional[str] = ..., freshness: _Optional[_Union[ProposalFreshness, _Mapping]] = ..., events: _Optional[_Iterable[_Union[ProposalEvent, _Mapping]]] = ..., issues: _Optional[_Iterable[_Union[TrailerIssue, _Mapping]]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., committed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., folds: _Optional[_Iterable[_Union[ProposalFold, _Mapping]]] = ..., captured: _Optional[bool] = ..., retained_revisions: _Optional[_Iterable[int]] = ..., repository_name: _Optional[str] = ..., repository_path: _Optional[str] = ...) -> None: ...
+    review: ProposalReviewProjection
+    def __init__(self, id: _Optional[str] = ..., repository_id: _Optional[str] = ..., state: _Optional[_Union[ProposalState, str]] = ..., revision: _Optional[int] = ..., created_by: _Optional[_Union[Actor, _Mapping]] = ..., base_head: _Optional[str] = ..., branch: _Optional[str] = ..., work: _Optional[_Union[ProposalWork, _Mapping]] = ..., message: _Optional[_Union[ProposalMessage, _Mapping]] = ..., files: _Optional[_Iterable[_Union[ProposalFile, _Mapping]]] = ..., excluded: _Optional[_Iterable[_Union[ProposalExclusion, _Mapping]]] = ..., evidence: _Optional[_Union[ProposalEvidence, _Mapping]] = ..., proposal_digest: _Optional[str] = ..., commit_oid: _Optional[str] = ..., superseded_by: _Optional[str] = ..., freshness: _Optional[_Union[ProposalFreshness, _Mapping]] = ..., events: _Optional[_Iterable[_Union[ProposalEvent, _Mapping]]] = ..., issues: _Optional[_Iterable[_Union[TrailerIssue, _Mapping]]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., committed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., folds: _Optional[_Iterable[_Union[ProposalFold, _Mapping]]] = ..., captured: _Optional[bool] = ..., retained_revisions: _Optional[_Iterable[int]] = ..., repository_name: _Optional[str] = ..., repository_path: _Optional[str] = ..., review: _Optional[_Union[ProposalReviewProjection, _Mapping]] = ...) -> None: ...
 
 class AnchorFile(_message.Message):
     __slots__ = ("path", "sha256", "blob_id", "deleted", "mode")

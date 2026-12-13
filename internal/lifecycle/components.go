@@ -2,8 +2,9 @@ package lifecycle
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"os"
+	"io/fs"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -121,6 +122,19 @@ var builderRegistry = map[string]BuilderSpec{
 		ProfileBuild:             []string{"pnpm", "run", "build:profile"},
 		FollowsWorkspaceFileDeps: true,
 	},
+	"pnpm_vite_dev": {
+		Kind:                     "pnpm_vite_dev",
+		Inputs:                   []string{"{src}/**", "public/**", "scripts/**", "package.json", "vite.config.*", "tsconfig.json", "index.html"},
+		KeyResolver:              "node",
+		DigestKeys:               []string{"NODE_ENV", "node_major"},
+		DefaultOutput:            "{dir}/node_modules/.cache/rcl-authoring-preview-{variant}.json",
+		Install:                  []string{"pnpm", "install", "--ignore-workspace"},
+		InstallInputs:            []string{"package.json", "pnpm-lock.yaml"},
+		InstallStateFile:         "node_modules/.modules.yaml",
+		Build:                    []string{"node", "scripts/write-authoring-preview-stamp.mjs", "{output}"},
+		StagedOutput:             true,
+		FollowsWorkspaceFileDeps: true,
+	},
 	"node_bundle": {
 		Kind:                     "node_bundle",
 		Inputs:                   []string{"{src}/**", "package.json", "tsconfig.json"},
@@ -137,6 +151,15 @@ var builderRegistry = map[string]BuilderSpec{
 		Build:                    []string{"pnpm", "run", "build", "--", "--output-dir", "{output}"},
 		ProfileBuild:             []string{"pnpm", "run", "build:profile", "--", "--output-dir", "{output}"},
 		FollowsWorkspaceFileDeps: true,
+	},
+	"protoc_descriptor": {
+		MemoryReservationBytes: 128 << 20,
+		Kind:                   "protoc_descriptor",
+		Inputs:                 []string{"schema.proto"},
+		KeyResolver:            "protoc_descriptor",
+		DefaultOutput:          "{dir}/schema.pb",
+		StagedOutput:           true,
+		Build:                  []string{"protoc", "--proto_path=.", "--descriptor_set_out={output}", "schema.proto"},
 	},
 	"python_uv": {
 		Kind:                   "python_uv",
@@ -165,7 +188,7 @@ func goModuleBuildArgvForRoot(root string) ([]string, error) {
 	argv := goModuleBuildArgv()
 	policy, err := buildflags.Load(root)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if errors.Is(err, fs.ErrNotExist) {
 			return argv, nil
 		}
 		return nil, err
@@ -459,7 +482,11 @@ func componentFreshnessArtifacts(appRoot, repoRoot string, component scenario.Co
 }
 
 func componentFreshnessArtifactsContextWithName(ctx context.Context, appRoot, repoRoot, scenarioName, componentName string, component scenario.Component, deps hostProbeDeps, variants ...string) ([]artifactFreshness, error) {
-	return componentFreshnessArtifactsWithRequiredClosure(ctx, appRoot, repoRoot, scenarioName, componentName, component, deps, false, variants...)
+	item := scenario.Scenario{Path: appRoot, Slug: scenarioName}
+	if len(variants) > 0 {
+		item.Variant = variants[0]
+	}
+	return componentFreshnessArtifactsForItem(ctx, repoRoot, item, componentName, component, deps)
 }
 
 // componentFreshnessArtifactsForItem adds the identity value embedded by a
@@ -468,29 +495,30 @@ func componentFreshnessArtifactsContextWithName(ctx context.Context, appRoot, re
 // doc changes the scenario identity), so the artifact must be rebuilt to keep
 // its embedded provenance truthful.
 func componentFreshnessArtifactsForItem(ctx context.Context, repoRoot string, item scenario.Scenario, componentName string, component scenario.Component, deps hostProbeDeps) ([]artifactFreshness, error) {
-	artifacts, err := componentFreshnessArtifactsContextWithName(ctx, item.SourcePath(), repoRoot, item.Slug, componentName, component, deps, item.Variant)
-	if err != nil || strings.TrimSpace(component.Build.SourceIdentitySymbol) == "" {
-		return artifacts, err
-	}
-	identity, err := scenarioBuildIdentity(item)
-	if err != nil {
-		return nil, fmt.Errorf("component %s embedded source identity: %w", componentName, err)
-	}
-	for index := range artifacts {
-		if artifacts[index].KeyInputs == nil {
-			artifacts[index].KeyInputs = make(map[string]string)
-		}
-		artifacts[index].KeyInputs["embedded_source_identity"] = identity
-	}
-	return artifacts, nil
+	return componentFreshnessArtifactsForItemWithBuildEnv(ctx, repoRoot, item, componentName, component, deps, nil)
 }
 
-func componentFreshnessArtifactsWithRequiredClosure(ctx context.Context, appRoot, repoRoot, scenarioName, componentName string, component scenario.Component, deps hostProbeDeps, requireClosure bool, variants ...string) ([]artifactFreshness, error) {
+func componentFreshnessArtifactsForItemWithBuildEnv(ctx context.Context, repoRoot string, item scenario.Scenario, componentName string, component scenario.Component, deps hostProbeDeps, buildEnv map[string]string) ([]artifactFreshness, error) {
 	spec, ok := builderRegistry[strings.TrimSpace(component.Build.Kind)]
 	if !ok || spec.Reserved {
 		return nil, fmt.Errorf("build kind %q has no freshness implementation", component.Build.Kind)
 	}
-	return builderFreshnessContextWithRequiredClosure(ctx, appRoot, repoRoot, scenarioName, componentName, component, spec, deps, requireClosure, variants...)
+	provider, err := spec.provider()
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(component.Build.Dir) == "" {
+		return nil, fmt.Errorf("component %q build.dir is required", componentName)
+	}
+	if strings.TrimSpace(repoRoot) == "" {
+		repoRoot = item.SourcePath()
+	}
+	targets, err := componentBuildTargets(componentName, item.SourcePath(), item.Slug, component, spec, runtimeGOOS(), item.Variant)
+	if err != nil {
+		return nil, err
+	}
+	request := buildRequest{root: repoRoot, dir: resolveCheckPath(item.SourcePath(), component.Build.Dir), name: componentName, item: item, component: component, spec: spec, deps: deps, env: buildEnv}
+	return request.artifacts(ctx, provider, targets)
 }
 
 func cloneStringMap(in map[string]string) map[string]string {

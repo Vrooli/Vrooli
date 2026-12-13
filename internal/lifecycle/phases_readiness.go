@@ -32,23 +32,56 @@ import (
 )
 
 func (r *Runner) checkComponentReadinessNamed(scenarioSlug string, manifest scenario.ServiceManifest, name string, component scenario.Component, env map[string]string) error {
-	readiness := derivedReadiness(component)
-	if readiness.Type == "process_alive" {
-		if strings.TrimSpace(scenarioSlug) == "" {
-			return fmt.Errorf("component %q process liveness requires a scenario slug", name)
-		}
-		records, err := process.ReadScenarioRecords(r.Home, scenarioSlug)
-		if err != nil {
-			return err
-		}
+	probe := componentProbe{runner: r, slug: scenarioSlug, manifest: manifest, env: env}
+	return probe.check(name, component)
+}
+
+// A probe lives for one readiness pass. All process checks share a single
+// record scan, and every retry gets a fresh view of the launches.
+type componentProbe struct {
+	runner   *Runner
+	slug     string
+	manifest scenario.ServiceManifest
+	env      map[string]string
+	live     map[string]process.Record
+	scanErr  error
+}
+
+func (p *componentProbe) check(name string, component scenario.Component) error {
+	if derivedReadiness(component).Type != "process_alive" {
+		return checkComponentReadinessNamed(p.manifest, name, component, p.env)
+	}
+	if strings.TrimSpace(p.slug) == "" {
+		return fmt.Errorf("component %q process liveness requires a scenario slug", name)
+	}
+	if p.live == nil {
+		records, err := p.runner.runtimeDeps().readScenarioRecords(p.runner.Home, p.slug)
+		p.scanErr = err
+		p.live = make(map[string]process.Record, len(records))
 		for _, record := range process.LiveRecords(records) {
-			if record.Step == "start-"+name {
-				return nil
-			}
+			p.live[record.Step] = record
 		}
+	}
+	if p.scanErr != nil {
+		return p.scanErr
+	}
+	record, ok := p.live["start-"+name]
+	if !ok {
 		return fmt.Errorf("component process is not alive")
 	}
-	return checkComponentReadinessNamed(manifest, name, component, env)
+	if id := strings.TrimSpace(p.env[runtimeRegistryInstanceEnv]); id != "" {
+		if id != record.RuntimeInstanceID || record.RuntimeGeneration <= 0 || record.RuntimeGeneration != runtimeGenerationFromEnv(p.env) {
+			return fmt.Errorf("component process does not belong to the selected runtime generation")
+		}
+		if record.Generation == "" || record.Incarnation == "" {
+			return fmt.Errorf("component process launch identity is missing")
+		}
+		current, err := process.Incarnation(record.PID)
+		if err != nil || current != record.Incarnation {
+			return fmt.Errorf("component process incarnation is unavailable or changed")
+		}
+	}
+	return nil
 }
 
 func derivedReadiness(component scenario.Component) *scenario.ComponentReadiness {
@@ -130,6 +163,13 @@ func lastLogLine(path string) string {
 }
 
 func (r *Runner) runForegroundStep(ctx context.Context, item scenario.Scenario, phase string, step scenario.PhaseStep, env map[string]string, logWriter io.Writer) error {
+	if r.deps.runForegroundStep != nil {
+		return r.deps.runForegroundStep(ctx, item, phase, step, env, logWriter)
+	}
+	return r.runForegroundStepProcess(ctx, item, phase, step, env, logWriter)
+}
+
+func (r *Runner) runForegroundStepProcess(ctx context.Context, item scenario.Scenario, phase string, step scenario.PhaseStep, env map[string]string, logWriter io.Writer) error {
 	// runErr is what the step's own command and preparation returned; a repair
 	// that set node_modules aside settles on it when the function returns.
 	var runErr error
@@ -272,9 +312,17 @@ func declaredCommandForStep(item scenario.Scenario, step scenario.PhaseStep, bas
 		// and state context even when its executable comes from a retained tree.
 		root = item.Path
 	}
-	dir, err := componentWorkingDir(root, step.CWD)
-	if err != nil {
-		return declaredStepCommand{}, false, err
+	dir := ""
+	if step.InternalAbsoluteCWD {
+		if !filepath.IsAbs(step.CWD) {
+			return declaredStepCommand{}, false, fmt.Errorf("step %s internal absolute cwd must be absolute", step.Name)
+		}
+		dir = filepath.Clean(step.CWD)
+	} else {
+		dir, err = componentWorkingDir(root, step.CWD)
+		if err != nil {
+			return declaredStepCommand{}, false, err
+		}
 	}
 	commandEnv := append([]string(nil), baseEnv...)
 	keys := make([]string, 0, len(step.Env))

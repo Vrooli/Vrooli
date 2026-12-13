@@ -2,8 +2,10 @@ package lifecycle
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/vrooli/vrooli/internal/logx"
@@ -76,8 +78,12 @@ func (r *Runner) observeScenarioHealthWithProof(ctx context.Context, item scenar
 	if env == nil {
 		env = map[string]string{}
 	}
+	bindings, err := item.Manifest.ArtifactHealthChecks()
+	if err != nil {
+		return scenarioruntime.HealthSnapshot{Status: scenarioruntime.HealthStatusUnhealthy, Error: err.Error()}
+	}
 	return (scenarioruntime.HealthProbe{Clock: healthObservationClock(r.runtimeDeps().now), AllowLegacyHTTP: true}).Probe(ctx, scenarioruntime.HealthProbeInput{
-		Scenario: item.Slug, HealthConfig: item.Manifest.HealthConfig(), Ports: ports,
+		ArtifactChecks: bindings, Scenario: item.Slug, HealthConfig: item.Manifest.HealthConfig(), Ports: ports,
 		ExpectedBuildIdentity:             env[buildIdentityEnv],
 		ExpectedRuntimeReleaseID:          env[runtimeReleaseIDEnv],
 		ExpectedRuntimeReleaseOperationID: env[runtimeReleaseOperationIDEnv],
@@ -106,6 +112,23 @@ func (r *Runner) awaitScenarioReadiness(ctx context.Context, item scenario.Scena
 	if health := item.Manifest.HealthConfig(); health != nil && health.StartupGracePeriod > 0 {
 		policy.Timeout = time.Duration(health.StartupGracePeriod) * time.Millisecond
 	}
+	names := readinessComponents(item, false)
+	var lastErr error
+	err := AwaitContext(ctx, r.awaitClock(), policy, func() (bool, error) {
+		var conditionErr error
+		lastErr, conditionErr = r.probeComponents(item, names, env)
+		return lastErr == nil && conditionErr == nil, conditionErr
+	})
+	if err == nil || ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if lastErr != nil {
+		return fmt.Errorf("scenario %q was not ready before %s: %w", item.Slug, policy.Timeout, lastErr)
+	}
+	return err
+}
+
+func readinessComponents(item scenario.Scenario, processOnly bool) []string {
 	names := make([]string, 0, len(item.Manifest.Components))
 	for name := range item.Manifest.Components {
 		component := item.Manifest.Components[name]
@@ -114,58 +137,29 @@ func (r *Runner) awaitScenarioReadiness(ctx context.Context, item scenario.Scena
 		if component.Run.SupervisedBy != "" || isAssetComponent(component) {
 			continue
 		}
-		names = append(names, name)
+		if !processOnly || derivedReadiness(component).Type == "process_alive" {
+			names = append(names, name)
+		}
 	}
 	slices.Sort(names)
-	lastErrors := make(map[string]error, len(names))
-	err := AwaitContext(ctx, r.awaitClock(), policy, func() (bool, error) {
-		ready := true
-		for _, name := range names {
-			component := item.Manifest.Components[name]
-			if ok, _, conditionErr := stepConditionsMet(item, component.Run.Condition, env); conditionErr != nil {
-				return false, conditionErr
-			} else if !ok {
-				continue
-			}
-			probeErr := r.checkComponentReadinessNamed(recordSlug(item), item.Manifest, name, component, env)
-			if probeErr != nil {
-				lastErrors[name] = probeErr
-				ready = false
-			}
-		}
-		return ready, nil
-	})
-	if err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		for _, name := range names {
-			if probeErr := lastErrors[name]; probeErr != nil {
-				return fmt.Errorf("scenario %q component %q was not ready before %s: %w", item.Slug, name, policy.Timeout, probeErr)
-			}
-		}
-		return fmt.Errorf("scenario %q components were not ready before %s", item.Slug, policy.Timeout)
-	}
-	return nil
+	return names
 }
 
-// isRegistryRuntimeHealthy decides whether an authoritative registry runtime
-// is data-plane ready, using the registry-bound ports as the probe target.
-// Lease freshness and reconciliation already proved the scenario is *running*
-// (that authority lives in the registry); this only evaluates whether the
-// manifest's health checks pass against the bound ports.
-func (r *Runner) isRegistryRuntimeHealthy(item scenario.Scenario, view registryRuntimeView) bool {
-	return r.registryRuntimeBuildCurrent(item, view) && r.isRegistryRuntimeServingHealthy(item, view)
-}
-
-// Source identity is an adoption/freshness obligation, not a failed health
-// probe. Dependency edges must apply their declared freshness policy to it.
-func (r *Runner) registryRuntimeBuildCurrent(item scenario.Scenario, view registryRuntimeView) bool {
-	if view.Instance.BuildIdentity == "" {
-		return true
+// Retry transient probe failures. Invalid conditions are terminal.
+func (r *Runner) probeComponents(item scenario.Scenario, names []string, env map[string]string) (transient, terminal error) {
+	probe := componentProbe{runner: r, slug: recordSlug(item), manifest: item.Manifest, env: env}
+	for _, name := range names {
+		component := item.Manifest.Components[name]
+		if ok, _, err := stepConditionsMet(item, component.Run.Condition, env); err != nil {
+			return nil, err
+		} else if !ok {
+			continue
+		}
+		if err := probe.check(name, component); err != nil && transient == nil {
+			transient = fmt.Errorf("component %q: %w", name, err)
+		}
 	}
-	current, err := scenarioBuildIdentity(item)
-	return err == nil && buildIdentityMatches(view.Instance.BuildIdentity, current)
+	return transient, nil
 }
 
 func (r *Runner) isRegistryRuntimeServingHealthy(item scenario.Scenario, view registryRuntimeView) bool {
@@ -173,8 +167,14 @@ func (r *Runner) isRegistryRuntimeServingHealthy(item scenario.Scenario, view re
 }
 
 func (r *Runner) registryRuntimeServingHealthy(ctx context.Context, item scenario.Scenario, view registryRuntimeView, requireExactProof bool) bool {
+	_, ready := r.probeRegistryRuntime(ctx, item, view, requireExactProof)
+	return ready
+}
+
+func (r *Runner) probeRegistryRuntime(ctx context.Context, item scenario.Scenario, view registryRuntimeView, requireExactProof bool) (scenarioruntime.HealthSnapshot, bool) {
+	var snapshot scenarioruntime.HealthSnapshot
 	if !view.Authoritative {
-		return false
+		return snapshot, false
 	}
 	deps := r.runtimeDeps()
 	// Orphan-squat guard — align lifecycle health with test-genie's
@@ -190,11 +190,29 @@ func (r *Runner) registryRuntimeServingHealthy(ctx context.Context, item scenari
 		deps.isPIDRunning != nil && !deps.isPIDRunning(*pid) {
 		r.logWarn("Registry runtime owner pid is not alive; a bound port answered by another process would be an orphan squat",
 			logx.AttrScenario, item.Slug, "owner_pid", *pid)
-		return false
+		return snapshot, false
 	}
 	health := item.Manifest.HealthConfig()
 	if health == nil || len(health.Checks) == 0 {
-		return !requireExactProof
+		snapshot = r.observeScenarioAvailability(ctx, item, view.Ports, nil)
+		if requireExactProof || snapshot.Status != scenarioruntime.HealthStatusNotConfigured {
+			return snapshot, false
+		}
+		// A lease alone cannot establish that a portless worker survived.
+		env := map[string]string{
+			runtimeRegistryInstanceEnv:   view.Instance.InstanceID,
+			runtimeRegistryGenerationEnv: strconv.FormatInt(view.Instance.Generation, 10),
+		}
+		for key, port := range view.Ports {
+			env[key] = strconv.Itoa(port)
+		}
+		transient, terminal := r.probeComponents(item, readinessComponents(item, true), env)
+		if err := errors.Join(transient, terminal); err != nil {
+			snapshot.Status = scenarioruntime.HealthStatusUnknown
+			snapshot.Error = err.Error()
+			return snapshot, false
+		}
+		return snapshot, true
 	}
 	probe := r.observeScenarioAvailability
 	if requireExactProof {
@@ -212,7 +230,7 @@ func (r *Runner) registryRuntimeServingHealthy(ctx context.Context, item scenari
 		// prove served-image identity, but missing identity is not failed health
 		// and must not churn a serving shared dependency. Startup acceptance
 		// separately requires the expected image through waitForHealthSnapshot.
-		snapshot := probe(ctx, item, view.Ports, map[string]string{
+		snapshot = probe(ctx, item, view.Ports, map[string]string{
 			buildIdentityEnv:             view.Instance.BuildIdentity,
 			runtimeReleaseIDEnv:          view.Instance.RuntimeReleaseID,
 			runtimeReleaseOperationIDEnv: view.Instance.RuntimeReleaseOperationID,
@@ -222,5 +240,5 @@ func (r *Runner) registryRuntimeServingHealthy(ctx context.Context, item scenari
 			!requireExactProof && snapshot.Status == scenarioruntime.HealthStatusDegraded)
 		return healthy, nil
 	})
-	return healthy
+	return snapshot, healthy
 }

@@ -23,9 +23,12 @@ import (
 	"github.com/vrooli/vrooli/internal/lifecycle"
 	"github.com/vrooli/vrooli/internal/privilegebroker"
 	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
+	clocksafeguard "github.com/vrooli/vrooli/internal/safeguards/clock"
 	codingagentshims "github.com/vrooli/vrooli/internal/safeguards/coding-agent-shims"
 	dnsresolution "github.com/vrooli/vrooli/internal/safeguards/dns-resolution"
 	hosthardening "github.com/vrooli/vrooli/internal/safeguards/host-hardening"
+	logvolumebounds "github.com/vrooli/vrooli/internal/safeguards/log-volume-bounds"
+	natprotection "github.com/vrooli/vrooli/internal/safeguards/nat-protection"
 	remotesessionprotection "github.com/vrooli/vrooli/internal/safeguards/remote-session-protection"
 	projectsetup "github.com/vrooli/vrooli/internal/setup"
 	"github.com/vrooli/vrooli/internal/setupprivilege"
@@ -56,13 +59,41 @@ func main() {
 			fmt.Fprintln(os.Stderr, "setup privilege session takes no arguments")
 			os.Exit(2)
 		}
-		if err := setupprivilege.RunWorkerWithRemoteSessionProtection(os.Stdin, os.Stdout, setupprivilege.RunSystemPackageInstall, setupprivilege.RunSystemAptRepository, setupprivilege.RunSystemBrokerInstall, setupprivilege.RunSystemOnboardingApplyGrant, setupprivilege.RunSystemAppArmorProfile, hosthardening.ApplySetupPolicy, setupprivilege.RunSystemObservabilityInstall, setupprivilege.RunSystemTPMCredentialAccess, func(ctx context.Context) error {
-			return remotesessionprotection.ApplySetup(ctx, vrooliruntime.Current())
-		}, dnsresolution.ApplyForSetupPrivilegeWorker, setupprivilege.RunSystemA2AssetCommit); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
+		_, code, refresh := runCommandAfterRefresh(func() clifreshness.RefreshResult {
+			return clifreshness.MaybeReexec(context.Background(), refreshRoot(), os.Args[1:], os.Stderr)
+		}, func() (bool, int) {
+			handlers := setupprivilege.WorkerHandlers{
+				PackageInstall:       setupprivilege.RunSystemPackageInstall,
+				RepositoryInstall:    setupprivilege.RunSystemAptRepository,
+				BrokerInstall:        setupprivilege.RunSystemBrokerInstall,
+				OnboardingApplyGrant: setupprivilege.RunSystemOnboardingApplyGrant,
+				AppArmorProfile:      setupprivilege.RunSystemAppArmorProfile,
+				HostHardening:        hosthardening.ApplySetupPolicy,
+				ObservabilityInstall: setupprivilege.RunSystemObservabilityInstall,
+				TPMCredentialAccess:  setupprivilege.RunSystemTPMCredentialAccess,
+				RemoteSessionProtection: func(ctx context.Context) error {
+					return remotesessionprotection.ApplySetup(ctx, vrooliruntime.Current())
+				},
+				NATProtection: func(ctx context.Context) error {
+					return natprotection.ApplyForSetupPrivilegeWorker(ctx, vrooliruntime.Current())
+				},
+				DNSResolution: dnsresolution.ApplyForSetupPrivilegeWorker,
+				ClockSync:     clocksafeguard.ApplyForSetupPrivilegeWorker,
+				LogVolumeBounds: func(ctx context.Context, settings hostreqkit.LogVolumeBoundsSettings) error {
+					return logvolumebounds.ApplyForSetupPrivilegeWorker(ctx, vrooliruntime.Current(), settings)
+				},
+				A2AssetCommit: setupprivilege.RunSystemA2AssetCommit,
+			}
+			if err := setupprivilege.RunWorkerWithRemoteSessionProtection(os.Stdin, os.Stdout, handlers); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return true, 1
+			}
+			return true, 0
+		})
+		if !shouldDispatchAfterRefresh(refresh) {
+			os.Exit(refresh.ExitCode)
 		}
-		os.Exit(0)
+		os.Exit(code)
 	}
 	// This internal-only service entry point is reached by the root-owned
 	// systemd unit installed by project setup. The installed copy lives outside
@@ -71,35 +102,61 @@ func main() {
 	// general command. Dispatching here also keeps a broken checkout from taking
 	// host privilege actions offline.
 	if len(os.Args) > 1 && os.Args[1] == "__privilege-broker" {
+		// This fixed protocol runs from the installed, checkout-independent
+		// service image; it does not dispatch developer-checkout CLI commands.
 		os.Exit(privilegebroker.RunServiceCommand(os.Args[2:], os.Stdout, os.Stderr))
 	}
-	// The macOS session ceiling re-execs through this binary as an rlimit
-	// shim before anything else runs (platform-go/rlimitexec).
+	// The macOS session ceiling re-execs through this binary as a process-local
+	// rlimit shim. It only adjusts limits and forwards argv; command dispatch
+	// remains behind the freshness gate on the next entry.
 	rlimitexec.MaybeRun(os.Args)
-	if handled, code := runNativeSystemBrokerCommand(os.Args[1:], os.Stderr); handled {
+	if isNativeSystemBrokerInvocation(os.Args[1:]) {
+		_, code, refresh := runCommandAfterRefresh(func() clifreshness.RefreshResult {
+			return clifreshness.MaybeReexec(context.Background(), refreshRoot(), os.Args[1:], os.Stderr)
+		}, func() (bool, int) { return runNativeSystemBrokerCommand(os.Args[1:], os.Stderr) })
+		if !shouldDispatchAfterRefresh(refresh) {
+			os.Exit(refresh.ExitCode)
+		}
 		os.Exit(code)
 	}
 
-	if handled, code := runOpenRGBNativeCapsule(os.Args[1:], os.Stderr); handled {
+	if isOpenRGBNativeCapsuleInvocation(os.Args[1:]) {
+		_, code, refresh := runCommandAfterRefresh(func() clifreshness.RefreshResult {
+			return clifreshness.MaybeReexec(context.Background(), refreshRoot(), os.Args[1:], os.Stderr)
+		}, func() (bool, int) { return runOpenRGBNativeCapsule(os.Args[1:], os.Stderr) })
+		if !shouldDispatchAfterRefresh(refresh) {
+			os.Exit(refresh.ExitCode)
+		}
 		os.Exit(code)
 	}
+	// Version and recovery-capability probes only write protocol/query output;
+	// neither mutates host, runtime, recovery or checkout state.
 	if handled, code := writeStandaloneVersion(os.Args[1:], os.Stdout, os.Stderr); handled {
 		os.Exit(code)
 	}
 	if handled, code := writeCodingAgentRecoveryCapability(os.Args[1:], os.Stdout); handled {
 		os.Exit(code)
 	}
-	if handled, code := writeNativeSupervisorDefinition(os.Args[1:], os.Stdout, os.Stderr); handled {
-		os.Exit(code)
-	}
-	if handled, code := runGuardModeCommand(os.Args[1:], os.Stdout, os.Stderr); handled {
+	if len(os.Args) > 1 && os.Args[1] == "--native-supervisor-definition" {
+		_, code, refresh := runCommandAfterRefresh(func() clifreshness.RefreshResult {
+			return clifreshness.MaybeReexec(context.Background(), refreshRoot(), os.Args[1:], os.Stderr)
+		}, func() (bool, int) { return writeNativeSupervisorDefinition(os.Args[1:], os.Stdout, os.Stderr) })
+		if !shouldDispatchAfterRefresh(refresh) {
+			os.Exit(refresh.ExitCode)
+		}
 		os.Exit(code)
 	}
 	// Every remaining path is a real command, including the root-update reads
 	// below. Serving one from a build older than the checkout is the friction
 	// this guard removes; internal capability probes above stay untouched.
-	if code, refreshed := clifreshness.MaybeReexec(context.Background(), refreshRoot(), os.Args[1:], os.Stderr); refreshed {
-		os.Exit(code)
+	guardHandled, guardCode, refresh := runGuardModeCommandAfterRefresh(os.Args[1:], os.Stdout, os.Stderr, func() clifreshness.RefreshResult {
+		return clifreshness.MaybeReexec(context.Background(), refreshRoot(), os.Args[1:], os.Stderr)
+	})
+	if !shouldDispatchAfterRefresh(refresh) {
+		os.Exit(refresh.ExitCode)
+	}
+	if guardHandled {
+		os.Exit(guardCode)
 	}
 	if handled, code := runRootUpdateReadCommand(os.Args[1:], os.Stdout, os.Stderr); handled {
 		os.Exit(code)
@@ -132,9 +189,37 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
+// shouldDispatchAfterRefresh is the final gate before normal CLI dispatch.
+// A blocked stale command must exit before root-update or command handlers run.
+func shouldDispatchAfterRefresh(result clifreshness.RefreshResult) bool {
+	return result.Disposition == clifreshness.RefreshContinue
+}
+
+func runCommandAfterRefresh(refresh func() clifreshness.RefreshResult, dispatch func() (bool, int)) (bool, int, clifreshness.RefreshResult) {
+	result := refresh()
+	if !shouldDispatchAfterRefresh(result) {
+		return false, result.ExitCode, result
+	}
+	handled, code := dispatch()
+	return handled, code, result
+}
+
+// runGuardModeCommandAfterRefresh keeps guard-mode mutations behind the same
+// checkout freshness decision as every other root command. Read-only guard
+// queries can still run when freshness fails because clifreshness explicitly
+// allowlists them.
+func runGuardModeCommandAfterRefresh(args []string, stdout, stderr io.Writer, refresh func() clifreshness.RefreshResult) (bool, int, clifreshness.RefreshResult) {
+	result := refresh()
+	if !shouldDispatchAfterRefresh(result) {
+		return false, result.ExitCode, result
+	}
+	handled, code := runGuardModeCommand(args, stdout, stderr)
+	return handled, code, result
+}
+
 // refreshRoot is the checkout whose command contract decides whether this build
-// can serve the invocation. An unresolvable checkout simply means the CLI runs
-// as built.
+// can serve the invocation. If the checkout is unavailable, MaybeReexec permits
+// only its explicit read-only fallback and blocks mutations before dispatch.
 func refreshRoot() string {
 	root, err := resolveSourceRootFn()
 	if err != nil {

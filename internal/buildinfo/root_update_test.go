@@ -63,7 +63,7 @@ func TestIndependentRootUpdateHandoffRequiresOneVerifiedReceipt(t *testing.T) {
 	for _, tc := range []struct {
 		name, output, exit, want string
 	}{
-		{"verified receipt without owner state", `{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","phase":"verified","failure_class":""}`, "0", "identity or verified state changed"},
+		{"verified receipt without owner state", `{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","phase":"verified","failure_class":"","candidate_sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}`, "0", "identity or verified state changed"},
 		{"accepted is not verified", `{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","phase":"prepared","failure_class":""}`, "0", "did not verify"},
 		{"restored is failed", `{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","phase":"failed_restored","failure_class":"worker_lost"}`, "1", "worker_lost"},
 		{"no receipt is unresolved, not refused", "", "1", "outcome is unresolved: the installed coordinator returned no receipt; inspect `vrooli runtime update status --json`\ncoordinator: private-child-diagnostic"},

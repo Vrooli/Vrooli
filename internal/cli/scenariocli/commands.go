@@ -168,6 +168,7 @@ func CommandSpecs() []commandtree.Spec[CommandID] {
 			Args: commandtree.ArgSchema{
 				Positionals: []commandtree.PositionalArg{{Name: "scenario name", Required: true}},
 				Options: []commandtree.OptionArg{
+					{Name: "--operation-id", ValueName: "id", Description: "Follow this exact attempt, even after another operation starts"},
 					{Name: "--timeout", ValueName: "seconds", Description: "Wait CEILING in seconds (not the expected duration); on expiry exit 124 and the start keeps running. Size it as ETA + 75% buffer."},
 					commandtree.JSONOption(),
 					instanceOption(),

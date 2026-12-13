@@ -12,9 +12,11 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/hostinventory"
+	"github.com/vrooli/vrooli/internal/lifecycle/transition"
 	"github.com/vrooli/vrooli/internal/logx"
 	"github.com/vrooli/vrooli/internal/packagegov"
 	resourcecontrol "github.com/vrooli/vrooli/internal/resources/control"
@@ -34,6 +36,8 @@ type dependencyDecision struct {
 	freshnessPolicy   string
 	continueOnFailure bool
 }
+
+type dependencyBudgetContextKey struct{}
 
 type resourceDependencyAction string
 
@@ -110,15 +114,38 @@ func (r *Runner) ensureDependencies(item scenario.Scenario, opts StartOptions, s
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			if err := fanoutCtx.Err(); err != nil {
+				if dependencyCancellationOwnedBy(fanoutCtx, err) {
+					r.publishDependencyCancellation(item.Slug, dependencyName, DependencyKindScenario, item.Manifest.Dependencies.Scenarios[dependencyName], opts.BestEffort, index, len(names), err)
+				}
+				return
+			}
 			select {
 			case sem <- struct{}{}:
 			case <-fanoutCtx.Done():
+				if dependencyCancellationOwnedBy(fanoutCtx, fanoutCtx.Err()) {
+					r.publishDependencyCancellation(item.Slug, dependencyName, DependencyKindScenario, item.Manifest.Dependencies.Scenarios[dependencyName], opts.BestEffort, index, len(names), fanoutCtx.Err())
+				}
 				return
 			}
 			defer func() { <-sem }()
 			failedName, err := r.ensureDependency(fanoutCtx, item, opts, session, index, dependencyName, len(names))
 			if err != nil {
-				if errors.Is(err, context.Canceled) && fanoutCtx.Err() != nil {
+				if dependencyCancellationOwnedBy(fanoutCtx, err) {
+					r.publishDependencyCancellation(item.Slug, dependencyName, DependencyKindScenario, item.Manifest.Dependencies.Scenarios[dependencyName], opts.BestEffort, index, len(names), err)
+					return
+				}
+				decision := resolveDependencyDecision(item.Manifest.Dependencies.Scenarios[dependencyName], opts.BestEffort)
+				if decision.continueOnFailure {
+					r.logWarn("Dependency operation failed within best-effort policy; continuing degraded",
+						logx.AttrScenario, item.Slug,
+						logx.AttrDependency, dependencyName,
+						logx.AttrOperation, "start_dependency",
+						"error", err.Error(),
+					)
+					mu.Lock()
+					failed = append(failed, dependencyName)
+					mu.Unlock()
 					return
 				}
 				mu.Lock()
@@ -147,8 +174,42 @@ func (r *Runner) ensureDependencies(item scenario.Scenario, opts StartOptions, s
 	return failed, nil
 }
 
+func dependencyCancellationOwnedBy(ctx context.Context, err error) bool {
+	if ctx == nil || err == nil {
+		return false
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		if isLocalDependencyBudget(ctx) {
+			return false
+		}
+	}
+	ownerErr := ctx.Err()
+	return ownerErr != nil && errors.Is(err, ownerErr)
+}
+
+func withDependencyBestEffortTimeout(parent context.Context, timeout time.Duration) (context.Context, context.CancelFunc) {
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(parent, timeout)
+	childDeadline, childHasDeadline := ctx.Deadline()
+	parentDeadline, parentHasDeadline := parent.Deadline()
+	if childHasDeadline && (!parentHasDeadline || childDeadline.Before(parentDeadline)) {
+		ctx = context.WithValue(ctx, dependencyBudgetContextKey{}, true)
+	}
+	return ctx, cancel
+}
+
+func isLocalDependencyBudget(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	localBudget, _ := ctx.Value(dependencyBudgetContextKey{}).(bool)
+	return localBudget
+}
+
 //nolint:gocyclo // dependency startup preserves freshness, ownership, and failure-policy branches.
-func (r *Runner) ensureDependency(ctx context.Context, item scenario.Scenario, opts StartOptions, session *startSession, index int, dependencyName string, total int) (string, error) {
+func (r *Runner) ensureDependency(ctx context.Context, item scenario.Scenario, opts StartOptions, session *startSession, index int, dependencyName string, total int) (failedName string, returnErr error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -158,11 +219,22 @@ func (r *Runner) ensureDependency(ctx context.Context, item scenario.Scenario, o
 	default:
 	}
 	dependency := item.Manifest.Dependencies.Scenarios[dependencyName]
+	callerContext := ctx
 	consumerID := scenarioruntime.DependencyConsumerID(item.Slug, item.Variant)
 	decision := resolveDependencyDecision(dependency, opts.BestEffort)
+	if callerContext != nil {
+		defer func() {
+			// A consumer cancellation is authoritative even for try_start edges.
+			// Only the dependency's own best-effort time budget may degrade.
+			if callerContext.Err() != nil {
+				failedName = ""
+				returnErr = callerContext.Err()
+			}
+		}()
+	}
 	var cancelDependency context.CancelFunc
 	if decision.continueOnFailure {
-		ctx, cancelDependency = context.WithTimeout(ctx, tuning.DependencyBestEffortStartTimeout())
+		ctx, cancelDependency = withDependencyBestEffortTimeout(ctx, tuning.DependencyBestEffortStartTimeout())
 		defer cancelDependency()
 	}
 	if decision.policy == scenario.DependencyStartupPolicyIgnore {
@@ -193,24 +265,22 @@ func (r *Runner) ensureDependency(ctx context.Context, item scenario.Scenario, o
 	// Readiness is shared across this recursive start graph, but demand is
 	// owned by each consumer. A sibling may already have started this runtime;
 	// that lets us skip freshness/start arbitration, not the consumer's lease.
-	if session.isReady(dependencyName) {
-		leaseID, leaseErr := r.acquireDependencyDemandLease(ctx, item, dependencyItem)
-		if leaseErr != nil {
+	reuse := func(afterWait bool) (string, error) {
+		leaseID, err := r.acquireDependencyDemandLease(ctx, item, dependencyItem)
+		if err != nil {
 			if decision.continueOnFailure {
-				r.logWarn("Could not retain already-ready optional dependency; continuing in best-effort mode",
-					logx.AttrScenario, item.Slug,
-					logx.AttrDependency, dependencyName,
-					logx.AttrOperation, "retain_ready_dependency",
-					"error", leaseErr.Error(),
-				)
+				r.logWarn("Could not retain optional dependency", logx.AttrScenario, item.Slug, logx.AttrDependency, dependencyName, "error", err.Error())
 				return dependencyName, nil
 			}
-			return "", leaseErr
+			return "", err
 		}
 		session.recordDependencyLease(consumerID, leaseID)
-		r.publish(ProgressEvent{Kind: EventDependencyReused, Scenario: item.Slug, Dependency: dependencyName, Index: index + 1, Total: total})
-		r.logDebug("Dependency already ready; retained demand for this consumer", logx.AttrScenario, item.Slug, logx.AttrDependency, dependencyName)
+		session.markReady(dependencyName)
+		r.publish(ProgressEvent{Kind: EventDependencyReused, Scenario: item.Slug, Dependency: dependencyName, AfterLockWait: afterWait, Index: index + 1, Total: total})
 		return "", nil
+	}
+	if session.isReady(dependencyName) {
+		return reuse(false)
 	}
 
 	dependencyView, err := r.lookupRegistryRuntime(ctx, dependencyItem)
@@ -227,110 +297,39 @@ func (r *Runner) ensureDependency(ctx context.Context, item scenario.Scenario, o
 		return "", err
 	}
 	dependencyForceSetup := forceSetupFor(opts, dependencyItem.Slug)
-	strictHealthy := r.isRegistryRuntimeServingHealthy(dependencyItem, dependencyView)
+	strictHealthy := r.registryRuntimeServingHealthy(ctx, dependencyItem, dependencyView, false)
 	dependencyRunning := dependencyView.Authoritative
-	if (opts.stopFirst || opts.restartAfterStop) && dependencyRunning && strictHealthy {
-		leaseID, leaseErr := r.acquireDependencyDemandLease(ctx, item, dependencyItem)
-		if leaseErr != nil {
-			if decision.continueOnFailure {
-				return dependencyName, nil
-			}
-			return "", leaseErr
-		}
-		session.recordDependencyLease(consumerID, leaseID)
-		r.publish(ProgressEvent{Kind: EventDependencyReused, Scenario: item.Slug, Dependency: dependencyName, Index: index + 1, Total: total})
-		r.logDebug("Explicit restart reusing healthy dependency without freshness arbitration", logx.AttrScenario, item.Slug, logx.AttrDependency, dependencyName)
-		session.markReady(dependencyName)
-		return "", nil
+	// Optional edges and parent restarts cannot disrupt a serving dependency.
+	reuseServing := opts.stopFirst || opts.restartAfterStop || decision.continueOnFailure
+	if strictHealthy && reuseServing {
+		return reuse(false)
 	}
-	// Optional capabilities never justify disrupting a healthy shared process.
-	// In particular, do not perform an expensive source-freshness walk merely
-	// to decide whether a healthy try_start dependency can be reused.
-	if dependencyRunning && strictHealthy && decision.continueOnFailure {
-		leaseID, leaseErr := r.acquireDependencyDemandLease(ctx, item, dependencyItem)
-		if leaseErr != nil {
-			if decision.continueOnFailure {
-				r.logWarn("Could not retain optional dependency; continuing in best-effort mode", logx.AttrScenario, item.Slug, logx.AttrDependency, dependencyName, "error", leaseErr.Error())
-				return dependencyName, nil
-			}
-			return "", leaseErr
-		}
-		session.recordDependencyLease(consumerID, leaseID)
-		r.publish(ProgressEvent{Kind: EventDependencyReused, Scenario: item.Slug, Dependency: dependencyName, Index: index + 1, Total: total})
-		r.logDebug("Optional dependency already running and healthy; reusing without freshness arbitration", logx.AttrScenario, item.Slug, logx.AttrDependency, dependencyName)
-		session.markReady(dependencyName)
-		return "", nil
+	// An explicit graph-wide force request still respects declared limits.
+	if dependencyForceSetup && strings.TrimSpace(dependency.FreshnessPolicy) == "" {
+		decision.freshnessPolicy = scenario.DependencyFreshnessPolicyRestartWhenStale
 	}
-	// Reuse is gated on FRESHNESS only when a running, healthy dependency could
-	// actually be reused. A stopped or unhealthy dependency must be started
-	// regardless of its artifact freshness, and walking its source tree before
-	// that decision can consume the entire optional-dependency budget (or block
-	// on a broken toolchain). Provisioning is handled if the dep is actually
-	// (re)started, never as a reason to delay a required start.
 	var freshnessStale bool
 	var freshnessReasons []string
-	if dependencyRunning && strictHealthy {
-		freshnessStale, freshnessReasons, err = r.setupNeededCached(dependencyItem, dependencyForceSetup, session)
-		if !r.registryRuntimeBuildCurrent(dependencyItem, dependencyView) {
-			freshnessStale = true
-			freshnessReasons = append(freshnessReasons, "serving build identity differs from current sources")
+	if strictHealthy {
+		obs := runtimeObservation{View: dependencyView, Facts: transition.Facts{Readiness: transition.Serving}}
+		if err := r.observeFreshness(&obs, dependencyItem, dependencyForceSetup, session.withContext(ctx)); err != nil {
+			if ctx.Err() != nil || decision.freshnessPolicy != scenario.DependencyFreshnessPolicyReuseRunning {
+				return "", err
+			}
+			r.logWarn("Dependency freshness unknown", logx.AttrScenario, item.Slug, logx.AttrDependency, dependencyName, "error", err.Error())
+			return reuse(false)
 		}
+		freshnessStale = obs.Facts.Freshness == transition.Stale
+		freshnessReasons = obs.Reasons
+		if !freshnessStale {
+			return reuse(false)
+		}
+		handled, err := r.applyDependencyFreshnessPolicyContext(ctx, item, dependencyItem, decision, dependencyView, freshnessReasons)
 		if err != nil {
-			if decision.continueOnFailure {
-				r.logWarn("Dependency setup check failed; continuing in best-effort mode",
-					logx.AttrScenario, item.Slug,
-					logx.AttrDependency, dependencyName,
-					logx.AttrOperation, "setup_needed_dependency",
-					"error", err.Error(),
-				)
-				return dependencyName, nil
-			}
-			return "", err
-		}
-	}
-	if dependencyRunning && strictHealthy && !freshnessStale {
-		leaseID, leaseErr := r.acquireDependencyDemandLease(ctx, item, dependencyItem)
-		if leaseErr != nil {
-			if decision.continueOnFailure {
-				return dependencyName, nil
-			}
-			return "", leaseErr
-		}
-		session.recordDependencyLease(consumerID, leaseID)
-		r.publish(ProgressEvent{Kind: EventDependencyReused, Scenario: item.Slug, Dependency: dependencyName, Index: index + 1, Total: total})
-		r.logDebug("Dependency already running and healthy", logx.AttrScenario, item.Slug, logx.AttrDependency, dependencyName)
-		session.markReady(dependencyName)
-		return "", nil
-	}
-
-	// Running + healthy + stale: the freshness_policy decides how (or
-	// whether) to disrupt it. Not-running or unhealthy deps always fall
-	// through to a full (re)start regardless of policy.
-	if dependencyRunning && strictHealthy && freshnessStale {
-		handled, err := r.applyDependencyFreshnessPolicyContext(ctx, item.Slug, dependencyItem, decision, dependencyView, freshnessReasons)
-		if err != nil {
-			if decision.continueOnFailure {
-				r.logWarn("Dependency freshness handling failed; continuing in best-effort mode",
-					logx.AttrScenario, item.Slug,
-					logx.AttrDependency, dependencyName,
-					logx.AttrOperation, "apply_freshness_policy",
-					"error", err.Error(),
-				)
-				return dependencyName, nil
-			}
 			return "", err
 		}
 		if handled {
-			leaseID, leaseErr := r.acquireDependencyDemandLease(ctx, item, dependencyItem)
-			if leaseErr != nil {
-				if decision.continueOnFailure {
-					return dependencyName, nil
-				}
-				return "", leaseErr
-			}
-			session.recordDependencyLease(consumerID, leaseID)
-			session.markReady(dependencyName)
-			return "", nil
+			return reuse(false)
 		}
 	}
 
@@ -377,20 +376,25 @@ func (r *Runner) ensureDependency(ctx context.Context, item scenario.Scenario, o
 	// is intentionally inherited for restart-driven dependency replacement),
 	// but give the dependency its own identity and recovery context.
 	dependencyOpts = clearDependencyOperationOwnership(dependencyOpts)
+	dependencyOpts.refreshDependency = dependencyRunning && strictHealthy && freshnessStale
 
 	dependencyReadyForReuse := func() (bool, error) {
 		view, err := r.lookupRegistryRuntime(ctx, dependencyItem)
 		if err != nil {
 			return false, err
 		}
-		if decision.continueOnFailure || decision.freshnessPolicy == scenario.DependencyFreshnessPolicyReuseRunning {
-			return view.Authoritative && r.isRegistryRuntimeServingHealthy(dependencyItem, view), nil
+		if !r.registryRuntimeServingHealthy(ctx, dependencyItem, view, false) {
+			return false, ctx.Err()
 		}
-		stale, _, err := r.setupNeededCached(dependencyItem, dependencyForceSetup, session)
-		if err != nil {
+		if !dependencyOpts.refreshDependency {
+			return true, nil
+		}
+		// A different owner may have published artifacts since our first observation.
+		obs := runtimeObservation{View: view, Facts: transition.Facts{Readiness: transition.Serving}}
+		if err := r.observeFreshness(&obs, dependencyItem, dependencyForceSetup, newStartSession(ctx)); err != nil {
 			return false, err
 		}
-		return view.Authoritative && r.isRegistryRuntimeHealthy(dependencyItem, view) && !stale, nil
+		return obs.Facts.Freshness != transition.Stale, nil
 	}
 
 	// Acquire the per-scenario single-flight lock for this transitive
@@ -421,32 +425,18 @@ func (r *Runner) ensureDependency(ctx context.Context, item scenario.Scenario, o
 		return "", lockErr
 	}
 	if reusedAfterWait {
-		leaseID, leaseErr := r.acquireDependencyDemandLease(ctx, item, dependencyItem)
-		if leaseErr != nil {
-			if decision.continueOnFailure {
-				return dependencyName, nil
-			}
-			return "", leaseErr
-		}
-		session.recordDependencyLease(consumerID, leaseID)
-		r.publish(ProgressEvent{Kind: EventDependencyReused, Scenario: item.Slug, Dependency: dependencyName, AfterLockWait: true, Index: index + 1, Total: total})
-		session.markReady(dependencyName)
-		return "", nil
+		return reuse(true)
 	}
 	defer depRelease()
-	// Recheck after lock acquisition: another invocation may have made the
-	// dependency reusable while this invocation was waiting for ownership.
+	// Another invocation may have refreshed the owner or added a consumer
+	// during lock contention. Recheck disruption authority under the lock.
 	if ready, checkErr := dependencyReadyForReuse(); checkErr == nil && ready {
-		leaseID, leaseErr := r.acquireDependencyDemandLease(ctx, item, dependencyItem)
-		if leaseErr != nil {
-			if decision.continueOnFailure {
-				return dependencyName, nil
-			}
-			return "", leaseErr
-		}
-		session.recordDependencyLease(consumerID, leaseID)
-		session.markReady(dependencyName)
-		return "", nil
+		return reuse(false)
+	}
+	if dependencyOpts.refreshDependency && r.dependencyHasOtherLiveConsumers(ctx, dependencyItem.Slug, item) {
+		r.publish(ProgressEvent{Kind: EventDependencyStalePolicy, Scenario: item.Slug, Dependency: dependencyName, Policy: scenario.DependencyFreshnessPolicyReuseRunning, Reason: "shared dependency acquired a consumer while waiting for its lock"})
+		dependencyOpts.refreshDependency = false
+		dependencyOpts.ForceSetup = false
 	}
 
 	beforeLeases := session.dependencyLeaseSet()
@@ -475,6 +465,17 @@ func (r *Runner) ensureDependency(ctx context.Context, item scenario.Scenario, o
 	session.recordDependencyLease(consumerID, leaseID)
 	session.markReady(dependencyName)
 	return "", nil
+}
+
+func (r *Runner) publishDependencyCancellation(scenarioSlug, dependencyName string, dependencyKind DependencyKind, dependency scenario.Dependency, bestEffort bool, index, total int, err error) {
+	if err == nil {
+		return
+	}
+	r.publish(ProgressEvent{
+		Kind: EventDependencyCancelled, Scenario: scenarioSlug, Dependency: dependencyName,
+		DependencyKind: dependencyKind, DependencyPolicy: resolveDependencyDecision(dependency, bestEffort).policy,
+		Reason: err.Error(), Index: index + 1, Total: total,
+	})
 }
 
 // startDependencyScenario owns the durable record for one recursive scenario
@@ -518,19 +519,19 @@ func (r *Runner) startDependencyScenario(item scenario.Scenario, opts StartOptio
 			return Result{}, fmt.Errorf("resume lifecycle fence for dependency %q: %w", item.Slug, err)
 		}
 	}
-	if result.AlreadyRunning {
-		return result, nil
-	}
-	r.publish(ProgressEvent{
-		Kind: EventOperationCompleted, Scenario: item.Slug, Operation: defaultIfEmpty(opts.Operation, lifecycleOperationStart), Verdict: result.Health,
-		RuntimeInstanceID: result.RuntimeInstanceID, RuntimeReleaseID: result.RuntimeReleaseID, RuntimeReleaseOperationID: result.RuntimeReleaseOperationID,
-		RuntimeBuildIdentity: result.RuntimeBuildIdentity, HealthBuildIdentity: result.HealthBuildIdentity, HealthRuntimeReleaseID: result.HealthRuntimeReleaseID,
-		HealthRuntimeReleaseOperationID: result.HealthRuntimeReleaseOperationID, HealthStartOperationID: result.HealthStartOperationID,
-	})
+	r.publishStartCompletion(item.Slug, opts, result)
 	return result, nil
 }
 
 func clearDependencyOperationOwnership(opts StartOptions) StartOptions {
+	// Parent replacement authority and its already-stopped state never
+	// transfer to a different target.
+	opts.stopFirst = false
+	opts.restartAfterStop = false
+	opts.reuseDependencyStateAfterStop = false
+	opts.refreshDependency = false
+	opts.ForceLifecycle = false
+	opts.LifecycleOverrideReason = ""
 	opts.InstanceStorageRoot = ""
 	opts.startRecorder = nil
 	opts.lifecycleLogRunID = ""
@@ -664,22 +665,23 @@ func (r *Runner) acquireDependencyScenarioLockContextWithPolicy(ctx context.Cont
 // restart_when_stale edge to rebuild_only when other live scenarios depend on
 // the same instance, so this start never bounces a process others rely on.
 func (r *Runner) applyDependencyFreshnessPolicy(startingScenario string, dep scenario.Scenario, decision dependencyDecision, view registryRuntimeView, freshnessReasons []string) (bool, error) {
-	return r.applyDependencyFreshnessPolicyContext(context.Background(), startingScenario, dep, decision, view, freshnessReasons)
+	return r.applyDependencyFreshnessPolicyContext(context.Background(), scenario.Scenario{Slug: startingScenario}, dep, decision, view, freshnessReasons)
 }
 
-func (r *Runner) applyDependencyFreshnessPolicyContext(ctx context.Context, startingScenario string, dep scenario.Scenario, decision dependencyDecision, view registryRuntimeView, freshnessReasons []string) (bool, error) {
+func (r *Runner) applyDependencyFreshnessPolicyContext(ctx context.Context, consumer, dep scenario.Scenario, decision dependencyDecision, view registryRuntimeView, freshnessReasons []string) (bool, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	startingScenario := consumer.Slug
 	policy := decision.freshnessPolicy
 	if strings.TrimSpace(policy) == "" {
-		policy = scenario.DependencyFreshnessPolicyRestartWhenStale
+		policy = scenario.DependencyFreshnessPolicyReuseRunning
 	}
 	reasonStr := strings.Join(freshnessReasons, "; ")
 	arbitrated := false
 
 	if policy == scenario.DependencyFreshnessPolicyRestartWhenStale &&
-		r.dependencyHasOtherLiveConsumers(ctx, dep.Slug, startingScenario) {
+		r.dependencyHasOtherLiveConsumers(ctx, dep.Slug, consumer) {
 		r.logInfo("Freshness arbitration: degrading restart to rebuild-only (shared dependency has other live consumers)",
 			logx.AttrScenario, dep.Slug, "freshness_reason", reasonStr)
 		policy = scenario.DependencyFreshnessPolicyRebuildOnly
@@ -727,8 +729,10 @@ func (r *Runner) applyDependencyFreshnessPolicyContext(ctx context.Context, star
 			return false, err
 		}
 		return true, nil
-	default: // restart_when_stale
+	case scenario.DependencyFreshnessPolicyRestartWhenStale:
 		return false, nil
+	default:
+		return false, fmt.Errorf("unknown dependency freshness policy %q", policy)
 	}
 }
 
@@ -771,13 +775,28 @@ func envFromRuntimeView(manifest scenario.ServiceManifest, view registryRuntimeV
 // non-ignored dependency on depSlug. Used by reduce-only arbitration. On any
 // enumeration failure it returns true — the safe choice is to never bounce a
 // shared dependency when we cannot prove it is unshared.
-func (r *Runner) dependencyHasOtherLiveConsumers(ctx context.Context, depSlug, startingScenario string) bool {
+func (r *Runner) dependencyHasOtherLiveConsumers(ctx context.Context, depSlug string, starting scenario.Scenario) bool {
 	deps := r.runtimeDeps()
 	store, err := deps.runtimeRegistry(ctx, r.Home)
 	if err != nil {
 		return true
 	}
 	defer store.Close()
+
+	// A running release may still depend on an edge removed from source.
+	// Respect outstanding leases, including consumers in other variants.
+	self := scenarioruntime.DependencyConsumerID(starting.Slug, starting.Variant)
+	leases, err := store.ListDemandLeases(ctx, scenarioruntime.DemandLeaseFilter{
+		Scenario: depSlug, Variant: scenarioruntime.DefaultVariant, Statuses: []string{scenarioruntime.DemandLeaseActive},
+	})
+	if err != nil {
+		return true
+	}
+	for _, lease := range leases {
+		if lease.ConsumerID != self && lease.ExpiresAt.After(deps.now()) {
+			return true
+		}
+	}
 
 	instances, err := store.ListInstances(ctx, scenarioruntime.InstanceFilter{Statuses: scenarioruntime.ActiveInstanceStatuses()})
 	if err != nil {
@@ -786,13 +805,13 @@ func (r *Runner) dependencyHasOtherLiveConsumers(ctx context.Context, depSlug, s
 
 	checked := map[string]bool{}
 	for _, inst := range instances {
-		if inst.Scenario == depSlug || inst.Scenario == startingScenario || checked[inst.Scenario] {
+		if inst.Scenario == depSlug || scenarioruntime.DependencyConsumerID(inst.Scenario, inst.Variant) == self || checked[inst.Scenario] {
 			continue
 		}
 		checked[inst.Scenario] = true
 		consumer, err := r.loadScenario(inst.Scenario, "")
 		if err != nil {
-			continue
+			return true
 		}
 		dep, ok := consumer.Manifest.Dependencies.Scenarios[depSlug]
 		if ok && dep.NormalizedStartupPolicy() != scenario.DependencyStartupPolicyIgnore {
@@ -833,6 +852,10 @@ func decideResourceDependencyAction(decision dependencyDecision, status resource
 
 func (r *Runner) ensureResourceDependencies(item scenario.Scenario, opts StartOptions) ([]string, error) {
 	deps := r.runtimeDeps()
+	ctx := opts.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if len(item.Manifest.Dependencies.Resources) == 0 {
 		return nil, nil
 	}
@@ -847,12 +870,21 @@ func (r *Runner) ensureResourceDependencies(item scenario.Scenario, opts StartOp
 	for index, resourceName := range names {
 		dependency := item.Manifest.Dependencies.Resources[resourceName]
 		decision := resolveDependencyDecision(dependency, opts.BestEffort)
+		if err := ctx.Err(); err != nil {
+			r.publishDependencyCancellation(item.Slug, resourceName, DependencyKindResource, dependency, opts.BestEffort, index, len(names), err)
+			return nil, err
+		}
 		if decision.policy == scenario.DependencyStartupPolicyIgnore {
 			r.logDebug("Skipping ignored resource dependency", logx.AttrScenario, item.Slug, logx.AttrDependency, resourceName)
 			continue
 		}
 
-		status, err := deps.resourceStatus(resourceName, false)
+		status, err := deps.resourceStatus(ctx, resourceName, false)
+		if ctx.Err() != nil {
+			err = ctx.Err()
+			r.publishDependencyCancellation(item.Slug, resourceName, DependencyKindResource, dependency, opts.BestEffort, index, len(names), err)
+			return nil, err
+		}
 		if err != nil {
 			if err := r.resourceDependencyFailure(&failed, item, resourceName, decision,
 				"Resource dependency status failed; continuing in best-effort mode", "status_resource_dependency",
@@ -885,7 +917,11 @@ func (r *Runner) ensureResourceDependencies(item scenario.Scenario, opts StartOp
 			r.publish(ProgressEvent{Kind: EventResourceReused, Scenario: item.Slug, Dependency: resourceName, Index: index + 1, Total: len(names)})
 			r.logDebug("Resource dependency already running and healthy", logx.AttrScenario, item.Slug, logx.AttrDependency, resourceName)
 			if !opts.restartAfterStop {
-				if err := r.ensureResourceConfig(item.Slug, resourceName, dependency); err != nil {
+				if err := r.ensureResourceConfig(ctx, item.Slug, resourceName, dependency); err != nil {
+					if ctx.Err() != nil {
+						r.publishDependencyCancellation(item.Slug, resourceName, DependencyKindResource, dependency, opts.BestEffort, index, len(names), ctx.Err())
+						return nil, ctx.Err()
+					}
 					if err := r.resourceDependencyFailure(&failed, item, resourceName, decision,
 						"Resource dependency ensure failed; continuing in best-effort mode", "ensure_resource_config", err); err != nil {
 						return nil, err
@@ -908,7 +944,11 @@ func (r *Runner) ensureResourceDependencies(item scenario.Scenario, opts StartOp
 			"status_code", status.StatusCode,
 		)
 
-		if err := r.enforceResourceHostRequirements(resourceName); err != nil {
+		if err := r.enforceResourceHostRequirements(ctx, resourceName); err != nil {
+			if ctx.Err() != nil {
+				r.publishDependencyCancellation(item.Slug, resourceName, DependencyKindResource, dependency, opts.BestEffort, index, len(names), ctx.Err())
+				return nil, ctx.Err()
+			}
 			if err := r.resourceDependencyFailure(&failed, item, resourceName, decision,
 				"Resource dependency host requirements failed; continuing in best-effort mode", "enforce_resource_host_requirements",
 				fmt.Errorf("enforce host requirements for resource dependency %s: %w", resourceName, err)); err != nil {
@@ -916,7 +956,15 @@ func (r *Runner) ensureResourceDependencies(item scenario.Scenario, opts StartOp
 			}
 			continue
 		}
-		if err := deps.runResource(resourceName, []string{"start"}, r.consoleOut(), r.consoleErr()); err != nil {
+		if ctx.Err() != nil {
+			r.publishDependencyCancellation(item.Slug, resourceName, DependencyKindResource, dependency, opts.BestEffort, index, len(names), ctx.Err())
+			return nil, ctx.Err()
+		}
+		if err := deps.runResource(ctx, resourceName, []string{"start"}, r.consoleOut(), r.consoleErr()); err != nil {
+			if ctx.Err() != nil {
+				r.publishDependencyCancellation(item.Slug, resourceName, DependencyKindResource, dependency, opts.BestEffort, index, len(names), ctx.Err())
+				return nil, ctx.Err()
+			}
 			if err := r.resourceDependencyFailure(&failed, item, resourceName, decision,
 				"Resource dependency failed to start; continuing in best-effort mode", "start_resource_dependency",
 				fmt.Errorf("start resource dependency %s: %w", resourceName, err)); err != nil {
@@ -925,15 +973,26 @@ func (r *Runner) ensureResourceDependencies(item scenario.Scenario, opts StartOp
 			continue
 		}
 
-		_, err = r.waitForResourceDependencyReady(resourceName)
+		_, err = r.waitForResourceDependencyReadyContext(ctx, resourceName)
 		if err == nil {
-			if ensureErr := r.ensureResourceConfig(item.Slug, resourceName, dependency); ensureErr != nil {
+			if ensureErr := r.ensureResourceConfig(ctx, item.Slug, resourceName, dependency); ensureErr != nil {
+				if ctx.Err() != nil {
+					r.publishDependencyCancellation(item.Slug, resourceName, DependencyKindResource, dependency, opts.BestEffort, index, len(names), ctx.Err())
+					return nil, ctx.Err()
+				}
 				if err := r.resourceDependencyFailure(&failed, item, resourceName, decision,
 					"Resource dependency ensure failed; continuing in best-effort mode", "ensure_resource_config", ensureErr); err != nil {
 					return nil, err
 				}
 			}
 			continue
+		}
+		if ctx.Err() != nil || errors.Is(err, context.Canceled) {
+			if ctx.Err() != nil {
+				err = ctx.Err()
+			}
+			r.publishDependencyCancellation(item.Slug, resourceName, DependencyKindResource, dependency, opts.BestEffort, index, len(names), err)
+			return nil, err
 		}
 		if err := r.resourceDependencyFailure(&failed, item, resourceName, decision,
 			"Resource dependency remained unavailable after start attempt; continuing in best-effort mode", "verify_started_resource_dependency", err); err != nil {
@@ -946,6 +1005,9 @@ func (r *Runner) ensureResourceDependencies(item scenario.Scenario, opts StartOp
 }
 
 func (r *Runner) resourceDependencyFailure(failed *[]string, item scenario.Scenario, resourceName string, decision dependencyDecision, message, operation string, requiredErr error) error {
+	if errors.Is(requiredErr, context.Canceled) {
+		return requiredErr
+	}
 	if !decision.continueOnFailure {
 		return requiredErr
 	}
@@ -963,7 +1025,7 @@ func (r *Runner) resourceDependencyFailure(failed *[]string, item scenario.Scena
 // dependency's generic config when the resource manifest advertises
 // `supports_ensure`. Errors are wrapped with context and returned to the
 // caller, which applies the dependency's continueOnFailure policy.
-func (r *Runner) ensureResourceConfig(scenarioSlug, resourceName string, dependency scenario.Dependency) error {
+func (r *Runner) ensureResourceConfig(ctx context.Context, scenarioSlug, resourceName string, dependency scenario.Dependency) error {
 	if len(dependency.Config) == 0 {
 		return nil
 	}
@@ -1004,7 +1066,7 @@ func (r *Runner) ensureResourceConfig(scenarioSlug, resourceName string, depende
 		logx.AttrOperation, "ensure_resource_config",
 		"config_bytes", len(cfg),
 	)
-	if err := deps.runResourceCLI(resourceName, args, r.consoleOut(), r.consoleErr()); err != nil {
+	if err := deps.runResourceCLI(ctx, resourceName, args, r.consoleOut(), r.consoleErr()); err != nil {
 		r.logWarn("Resource ensure failed",
 			logx.AttrScenario, scenarioSlug,
 			logx.AttrDependency, resourceName,
@@ -1017,12 +1079,16 @@ func (r *Runner) ensureResourceConfig(scenarioSlug, resourceName string, depende
 }
 
 func (r *Runner) waitForResourceDependencyReady(resourceName string) (resourcecontrol.Status, error) {
+	return r.waitForResourceDependencyReadyContext(context.Background(), resourceName)
+}
+
+func (r *Runner) waitForResourceDependencyReadyContext(ctx context.Context, resourceName string) (resourcecontrol.Status, error) {
 	deps := r.runtimeDeps()
 
 	var lastStatus resourcecontrol.Status
 	var lastErr error
-	err := Await(r.awaitClock(), resourceReadyPolicy, func() (bool, error) {
-		status, statusErr := deps.resourceStatus(resourceName, false)
+	err := AwaitContext(ctx, r.awaitClock(), resourceReadyPolicy, func() (bool, error) {
+		status, statusErr := deps.resourceStatus(ctx, resourceName, false)
 		if statusErr != nil {
 			// Transient probe failures are retried through the policy bound;
 			// only the last one is surfaced at expiry.

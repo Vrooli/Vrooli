@@ -130,3 +130,56 @@ func TestInstallRecordMergesAcrossIndependentProcesses(t *testing.T) {
 		t.Fatalf("independent processes lost installed ownership: got %d entries, want24", len(record.Entries))
 	}
 }
+
+// A warm CLI still needs an ownership lease, but an unchanged inventory
+// must not trigger a durable file replacement or a new UpdatedAt.
+func TestIdenticalInstallEntriesLeaveInventoryIntact(t *testing.T) {
+	_, home := newUninstallTestService(t)
+	first := InstallEntry{Scope: ScopeRuntime, Kind: EntryBinary, Path: filepath.Join(home, "tool"), Prefix: home}
+	second := InstallEntry{Scope: ScopeRuntime, Kind: EntryFile, Path: filepath.Join(home, "tool.meta"), Prefix: home}
+	if err := RecordInstallEntries(home, first); err != nil {
+		t.Fatal(err)
+	}
+	path, err := InstallRecordPath(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stamp := time.Unix(946684800, 0)
+	if err := os.Chtimes(path, stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if err := RecordInstallEntries(home, first); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !info.ModTime().Equal(stamp) {
+		t.Fatal("unchanged inventory was rewritten")
+	}
+	if err := RecordInstallEntries(home, first, second); err != nil {
+		t.Fatal(err)
+	}
+	record, err := LoadInstallRecord(home)
+	if err != nil || len(record.Entries) != 2 {
+		t.Fatalf("partial merge: %v %v", record.Entries, err)
+	}
+}
+
+func BenchmarkRecordExistingCLI(b *testing.B) {
+	home := b.TempDir()
+	entries := []InstallEntry{}
+	for _, file := range []string{"tool", "tool.meta", "tool.manifest.json"} {
+		entries = append(entries, InstallEntry{Scope: ScopeRuntime, Kind: EntryFile, Path: filepath.Join(home, file), Prefix: home})
+	}
+	if err := RecordInstallEntries(home, entries...); err != nil {
+		b.Fatal(err)
+	}
+	b.ResetTimer()
+	for range b.N {
+		if err := RecordInstallEntries(home, entries...); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

@@ -1,6 +1,9 @@
 package logvolumebounds
 
 import (
+	"context"
+	"errors"
+	"math"
 	"os"
 	"strings"
 	"testing"
@@ -39,6 +42,60 @@ $IncludeConfig /etc/rsyslog.d/*.conf
 `
 
 const legacyRsyslogConf = "$ModLoad imuxsock\n$ModLoad imklog\n$IncludeConfig /etc/rsyslog.d/*.conf\n"
+
+type logBoundsSession struct {
+	settings hostreqkit.LogVolumeBoundsSettings
+	err      error
+	calls    int
+}
+
+func (*logBoundsSession) InstallPackage(string, string) error                  { return nil }
+func (*logBoundsSession) InstallAptRepository(string, []byte, string) error    { return nil }
+func (*logBoundsSession) InstallOnboardingApplyGrant([]string, []string) error { return nil }
+func (*logBoundsSession) InstallAppArmorProfile(string) error                  { return nil }
+func (s *logBoundsSession) ApplyLogVolumeBounds(_ context.Context, settings hostreqkit.LogVolumeBoundsSettings) error {
+	s.calls++
+	s.settings = settings
+	return s.err
+}
+
+func TestApplyUsesSetupPrivilegeSessionWithOperatorSettings(t *testing.T) {
+	newFixture(t)
+	session := &logBoundsSession{}
+	status := hostreqkit.ItemStatus{
+		SupportClass: hostreqkit.SupportSupported,
+		Config:       map[string]any{"max_size": "512M", "emergency_multiplier": 4, "rate_limit_interval_seconds": 10, "rate_limit_burst": 2000},
+	}
+	got, err := newTestHandler().Apply(linuxHost(), status, hostreqkit.EnsureOptions{SudoMode: "ask", SetupPrivilegeSession: session})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := hostreqkit.LogVolumeBoundsSettings{MaxSize: "512M", EmergencyMultiplier: 4, RateLimitInterval: 10, RateLimitBurst: 2000}
+	if session.calls != 1 || session.settings != want {
+		t.Fatalf("worker calls=%d settings=%+v, want one call with %+v", session.calls, session.settings, want)
+	}
+	if !got.Applied || got.ExecutionState != hostreqkit.ExecutionApplied {
+		t.Fatalf("status = %+v, want applied", got)
+	}
+
+	session.err = errors.New("worker callback failed")
+	got, err = newTestHandler().Apply(linuxHost(), status, hostreqkit.EnsureOptions{SudoMode: "ask", SetupPrivilegeSession: session})
+	if err != nil || got.ExecutionState != hostreqkit.ExecutionFailed || got.Applied {
+		t.Fatalf("failed worker status = %+v, err=%v; want failed", got, err)
+	}
+}
+
+func TestSetupPrivilegeWorkerAppliesAndReinspectsOwnerState(t *testing.T) {
+	f := newFixture(t)
+	f.files[stanzaPath] = distroStanza
+	settings := hostreqkit.LogVolumeBoundsSettings{MaxSize: "512M", EmergencyMultiplier: 4, RateLimitInterval: 10, RateLimitBurst: 2000}
+	if err := ApplyForSetupPrivilegeWorker(context.Background(), linuxHost(), settings); err != nil {
+		t.Fatal(err)
+	}
+	if f.files[stanzaPath] != renderStanza(distroStanza, "512M") {
+		t.Fatalf("operator max size was not applied: %q", f.files[stanzaPath])
+	}
+}
 
 func newTestHandler() hostreqkit.Handler {
 	return NewHandler(hostreqkit.SafeguardManifest{Name: "log_volume_bounds", Handler: "log_volume_bounds"})
@@ -235,6 +292,22 @@ func TestResolveSettingsDefaultsAndOverrides(t *testing.T) {
 	if s.MaxSize != "1G" || s.EmergencyMultiplier != 8 || s.RateLimitBurst != 1000 {
 		t.Fatalf("invalid overrides leaked: %+v", s)
 	}
+	for _, size := range []string{"0", "9007199254740992G", "9223372036854775808"} {
+		t.Run("invalid max_size "+size, func(t *testing.T) {
+			got := resolveSettings(map[string]any{"max_size": size})
+			if got.MaxSize != defaultMaxSize || got.emergencyBytes() != 8<<30 {
+				t.Fatalf("invalid max_size %q settings = %+v threshold=%d", size, got, got.emergencyBytes())
+			}
+		})
+	}
+	got := resolveSettings(map[string]any{"max_size": "512M", "emergency_multiplier": int64(math.MaxInt64)})
+	if got.MaxSize != "512M" || got.EmergencyMultiplier != defaultEmergencyMultiplier || got.emergencyBytes() != 4<<30 {
+		t.Fatalf("overflowing multiplier fallback = %+v threshold=%d", got, got.emergencyBytes())
+	}
+	unsafe := settings{MaxSize: "512M", EmergencyMultiplier: math.MaxInt}
+	if unsafe.emergencyBytes() != math.MaxInt64 {
+		t.Fatalf("overflowing direct settings threshold = %d, want safe maximum", unsafe.emergencyBytes())
+	}
 }
 
 func TestInspectPendingOnUnboundedHost(t *testing.T) {
@@ -316,6 +389,20 @@ func TestApplyBoundsTheHostAndTruncatesTheFlood(t *testing.T) {
 	}
 	if status.ExecutionState != hostreqkit.ExecutionApplied || !status.Applied {
 		t.Fatalf("ExecutionState = %q, notes %v", status.ExecutionState, status.Notes)
+	}
+	commandCount := func(want string) int {
+		count := 0
+		for _, command := range f.commands {
+			if command == want {
+				count++
+			}
+		}
+		return count
+	}
+	for _, dir := range []string{stanzaBackupDir, tailDir} {
+		if got := commandCount("mkdir -p " + dir); got != 1 {
+			t.Fatalf("mkdir count for %s = %d, want one; ran %v", dir, got, f.commands)
+		}
 	}
 
 	// The distribution stanza was preserved before being edited.

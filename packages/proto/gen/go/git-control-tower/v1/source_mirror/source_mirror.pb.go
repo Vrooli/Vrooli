@@ -23,10 +23,13 @@ const (
 )
 
 type PrepareMirrorRequest struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	DistributionId    string                 `protobuf:"bytes,1,opt,name=distribution_id,json=distributionId,proto3" json:"distribution_id,omitempty"`
-	RepositoryId      string                 `protobuf:"bytes,2,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
-	DestinationPrefix string                 `protobuf:"bytes,3,opt,name=destination_prefix,json=destinationPrefix,proto3" json:"destination_prefix,omitempty"`
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	DistributionId string                 `protobuf:"bytes,1,opt,name=distribution_id,json=distributionId,proto3" json:"distribution_id,omitempty"`
+	RepositoryId   string                 `protobuf:"bytes,2,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
+	// Retained for wire compatibility and history. The supported
+	// vrooli_workspace_slice_v1 layout requires an empty prefix so canonical
+	// workspace paths remain rooted correctly.
+	DestinationPrefix string `protobuf:"bytes,3,opt,name=destination_prefix,json=destinationPrefix,proto3" json:"destination_prefix,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -126,10 +129,264 @@ func (x *GetMirrorOperationRequest) GetOperationId() string {
 	return ""
 }
 
+type ListMirrorOperationsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Required source distribution; repository_id narrows the destination history.
+	DistributionId string `protobuf:"bytes,1,opt,name=distribution_id,json=distributionId,proto3" json:"distribution_id,omitempty"`
+	RepositoryId   string `protobuf:"bytes,2,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
+	PageSize       uint32 `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken      string `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ListMirrorOperationsRequest) Reset() {
+	*x = ListMirrorOperationsRequest{}
+	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMirrorOperationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMirrorOperationsRequest) ProtoMessage() {}
+
+func (x *ListMirrorOperationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMirrorOperationsRequest.ProtoReflect.Descriptor instead.
+func (*ListMirrorOperationsRequest) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_source_mirror_source_mirror_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ListMirrorOperationsRequest) GetDistributionId() string {
+	if x != nil {
+		return x.DistributionId
+	}
+	return ""
+}
+
+func (x *ListMirrorOperationsRequest) GetRepositoryId() string {
+	if x != nil {
+		return x.RepositoryId
+	}
+	return ""
+}
+
+func (x *ListMirrorOperationsRequest) GetPageSize() uint32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListMirrorOperationsRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type MirrorOperationSummary struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	OperationId       string                 `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	State             string                 `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
+	DistributionId    string                 `protobuf:"bytes,3,opt,name=distribution_id,json=distributionId,proto3" json:"distribution_id,omitempty"`
+	RepositoryId      string                 `protobuf:"bytes,4,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
+	DestinationPrefix string                 `protobuf:"bytes,5,opt,name=destination_prefix,json=destinationPrefix,proto3" json:"destination_prefix,omitempty"`
+	ArtifactDigest    string                 `protobuf:"bytes,6,opt,name=artifact_digest,json=artifactDigest,proto3" json:"artifact_digest,omitempty"`
+	ErrorCategory     string                 `protobuf:"bytes,7,opt,name=error_category,json=errorCategory,proto3" json:"error_category,omitempty"`
+	SafeError         string                 `protobuf:"bytes,8,opt,name=safe_error,json=safeError,proto3" json:"safe_error,omitempty"`
+	CreatedAt         *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt         *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	SourceTargetKind  string                 `protobuf:"bytes,11,opt,name=source_target_kind,json=sourceTargetKind,proto3" json:"source_target_kind,omitempty"`
+	SourceTargetId    string                 `protobuf:"bytes,12,opt,name=source_target_id,json=sourceTargetId,proto3" json:"source_target_id,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *MirrorOperationSummary) Reset() {
+	*x = MirrorOperationSummary{}
+	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MirrorOperationSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MirrorOperationSummary) ProtoMessage() {}
+
+func (x *MirrorOperationSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MirrorOperationSummary.ProtoReflect.Descriptor instead.
+func (*MirrorOperationSummary) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_source_mirror_source_mirror_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *MirrorOperationSummary) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *MirrorOperationSummary) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *MirrorOperationSummary) GetDistributionId() string {
+	if x != nil {
+		return x.DistributionId
+	}
+	return ""
+}
+
+func (x *MirrorOperationSummary) GetRepositoryId() string {
+	if x != nil {
+		return x.RepositoryId
+	}
+	return ""
+}
+
+func (x *MirrorOperationSummary) GetDestinationPrefix() string {
+	if x != nil {
+		return x.DestinationPrefix
+	}
+	return ""
+}
+
+func (x *MirrorOperationSummary) GetArtifactDigest() string {
+	if x != nil {
+		return x.ArtifactDigest
+	}
+	return ""
+}
+
+func (x *MirrorOperationSummary) GetErrorCategory() string {
+	if x != nil {
+		return x.ErrorCategory
+	}
+	return ""
+}
+
+func (x *MirrorOperationSummary) GetSafeError() string {
+	if x != nil {
+		return x.SafeError
+	}
+	return ""
+}
+
+func (x *MirrorOperationSummary) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *MirrorOperationSummary) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *MirrorOperationSummary) GetSourceTargetKind() string {
+	if x != nil {
+		return x.SourceTargetKind
+	}
+	return ""
+}
+
+func (x *MirrorOperationSummary) GetSourceTargetId() string {
+	if x != nil {
+		return x.SourceTargetId
+	}
+	return ""
+}
+
+type ListMirrorOperationsResponse struct {
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	Operations    []*MirrorOperationSummary `protobuf:"bytes,1,rep,name=operations,proto3" json:"operations,omitempty"`
+	NextPageToken string                    `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMirrorOperationsResponse) Reset() {
+	*x = ListMirrorOperationsResponse{}
+	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMirrorOperationsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMirrorOperationsResponse) ProtoMessage() {}
+
+func (x *ListMirrorOperationsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMirrorOperationsResponse.ProtoReflect.Descriptor instead.
+func (*ListMirrorOperationsResponse) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_source_mirror_source_mirror_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ListMirrorOperationsResponse) GetOperations() []*MirrorOperationSummary {
+	if x != nil {
+		return x.Operations
+	}
+	return nil
+}
+
+func (x *ListMirrorOperationsResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
 type ConfirmMirrorRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	OperationId string                 `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
-	// The operator reviewed the unresolved obligations included in this plan.
+	// Retained for wire compatibility. Unresolved source-closure obligations
+	// cannot be waived by destination confirmation.
 	AcknowledgeUnresolved bool `protobuf:"varint,2,opt,name=acknowledge_unresolved,json=acknowledgeUnresolved,proto3" json:"acknowledge_unresolved,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
@@ -137,7 +394,7 @@ type ConfirmMirrorRequest struct {
 
 func (x *ConfirmMirrorRequest) Reset() {
 	*x = ConfirmMirrorRequest{}
-	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[2]
+	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -149,7 +406,7 @@ func (x *ConfirmMirrorRequest) String() string {
 func (*ConfirmMirrorRequest) ProtoMessage() {}
 
 func (x *ConfirmMirrorRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[2]
+	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -162,7 +419,7 @@ func (x *ConfirmMirrorRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmMirrorRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmMirrorRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_source_mirror_source_mirror_proto_rawDescGZIP(), []int{2}
+	return file_git_control_tower_v1_source_mirror_source_mirror_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ConfirmMirrorRequest) GetOperationId() string {
@@ -189,7 +446,7 @@ type ApplyMirrorRequest struct {
 
 func (x *ApplyMirrorRequest) Reset() {
 	*x = ApplyMirrorRequest{}
-	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[3]
+	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -201,7 +458,7 @@ func (x *ApplyMirrorRequest) String() string {
 func (*ApplyMirrorRequest) ProtoMessage() {}
 
 func (x *ApplyMirrorRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[3]
+	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -214,7 +471,7 @@ func (x *ApplyMirrorRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyMirrorRequest.ProtoReflect.Descriptor instead.
 func (*ApplyMirrorRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_source_mirror_source_mirror_proto_rawDescGZIP(), []int{3}
+	return file_git_control_tower_v1_source_mirror_source_mirror_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ApplyMirrorRequest) GetOperationId() string {
@@ -243,7 +500,7 @@ type MirrorIntent struct {
 
 func (x *MirrorIntent) Reset() {
 	*x = MirrorIntent{}
-	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[4]
+	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -255,7 +512,7 @@ func (x *MirrorIntent) String() string {
 func (*MirrorIntent) ProtoMessage() {}
 
 func (x *MirrorIntent) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[4]
+	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -268,7 +525,7 @@ func (x *MirrorIntent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MirrorIntent.ProtoReflect.Descriptor instead.
 func (*MirrorIntent) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_source_mirror_source_mirror_proto_rawDescGZIP(), []int{4}
+	return file_git_control_tower_v1_source_mirror_source_mirror_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *MirrorIntent) GetIntentId() string {
@@ -314,7 +571,7 @@ type MirrorFile struct {
 
 func (x *MirrorFile) Reset() {
 	*x = MirrorFile{}
-	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[5]
+	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -326,7 +583,7 @@ func (x *MirrorFile) String() string {
 func (*MirrorFile) ProtoMessage() {}
 
 func (x *MirrorFile) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[5]
+	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -339,7 +596,7 @@ func (x *MirrorFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MirrorFile.ProtoReflect.Descriptor instead.
 func (*MirrorFile) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_source_mirror_source_mirror_proto_rawDescGZIP(), []int{5}
+	return file_git_control_tower_v1_source_mirror_source_mirror_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *MirrorFile) GetPath() string {
@@ -420,13 +677,15 @@ type MirrorOperation struct {
 	PolicyDigest          string                 `protobuf:"bytes,25,opt,name=policy_digest,json=policyDigest,proto3" json:"policy_digest,omitempty"`
 	ArtifactId            string                 `protobuf:"bytes,26,opt,name=artifact_id,json=artifactId,proto3" json:"artifact_id,omitempty"`
 	ApprovalDigest        string                 `protobuf:"bytes,27,opt,name=approval_digest,json=approvalDigest,proto3" json:"approval_digest,omitempty"`
+	SourceTargetKind      string                 `protobuf:"bytes,28,opt,name=source_target_kind,json=sourceTargetKind,proto3" json:"source_target_kind,omitempty"`
+	SourceTargetId        string                 `protobuf:"bytes,29,opt,name=source_target_id,json=sourceTargetId,proto3" json:"source_target_id,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
 
 func (x *MirrorOperation) Reset() {
 	*x = MirrorOperation{}
-	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[6]
+	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -438,7 +697,7 @@ func (x *MirrorOperation) String() string {
 func (*MirrorOperation) ProtoMessage() {}
 
 func (x *MirrorOperation) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[6]
+	mi := &file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -451,7 +710,7 @@ func (x *MirrorOperation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MirrorOperation.ProtoReflect.Descriptor instead.
 func (*MirrorOperation) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_source_mirror_source_mirror_proto_rawDescGZIP(), []int{6}
+	return file_git_control_tower_v1_source_mirror_source_mirror_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *MirrorOperation) GetOperationId() string {
@@ -643,6 +902,20 @@ func (x *MirrorOperation) GetApprovalDigest() string {
 	return ""
 }
 
+func (x *MirrorOperation) GetSourceTargetKind() string {
+	if x != nil {
+		return x.SourceTargetKind
+	}
+	return ""
+}
+
+func (x *MirrorOperation) GetSourceTargetId() string {
+	if x != nil {
+		return x.SourceTargetId
+	}
+	return ""
+}
+
 var File_git_control_tower_v1_source_mirror_source_mirror_proto protoreflect.FileDescriptor
 
 const file_git_control_tower_v1_source_mirror_source_mirror_proto_rawDesc = "" +
@@ -653,7 +926,35 @@ const file_git_control_tower_v1_source_mirror_source_mirror_proto_rawDesc = "" +
 	"\rrepository_id\x18\x02 \x01(\tR\frepositoryId\x12-\n" +
 	"\x12destination_prefix\x18\x03 \x01(\tR\x11destinationPrefix\">\n" +
 	"\x19GetMirrorOperationRequest\x12!\n" +
-	"\foperation_id\x18\x01 \x01(\tR\voperationId\"p\n" +
+	"\foperation_id\x18\x01 \x01(\tR\voperationId\"\xa7\x01\n" +
+	"\x1bListMirrorOperationsRequest\x12'\n" +
+	"\x0fdistribution_id\x18\x01 \x01(\tR\x0edistributionId\x12#\n" +
+	"\rrepository_id\x18\x02 \x01(\tR\frepositoryId\x12\x1b\n" +
+	"\tpage_size\x18\x03 \x01(\rR\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x04 \x01(\tR\tpageToken\"\x8b\x04\n" +
+	"\x16MirrorOperationSummary\x12!\n" +
+	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12\x14\n" +
+	"\x05state\x18\x02 \x01(\tR\x05state\x12'\n" +
+	"\x0fdistribution_id\x18\x03 \x01(\tR\x0edistributionId\x12#\n" +
+	"\rrepository_id\x18\x04 \x01(\tR\frepositoryId\x12-\n" +
+	"\x12destination_prefix\x18\x05 \x01(\tR\x11destinationPrefix\x12'\n" +
+	"\x0fartifact_digest\x18\x06 \x01(\tR\x0eartifactDigest\x12%\n" +
+	"\x0eerror_category\x18\a \x01(\tR\rerrorCategory\x12\x1d\n" +
+	"\n" +
+	"safe_error\x18\b \x01(\tR\tsafeError\x129\n" +
+	"\n" +
+	"created_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12,\n" +
+	"\x12source_target_kind\x18\v \x01(\tR\x10sourceTargetKind\x12(\n" +
+	"\x10source_target_id\x18\f \x01(\tR\x0esourceTargetId\"\xa9\x01\n" +
+	"\x1cListMirrorOperationsResponse\x12a\n" +
+	"\n" +
+	"operations\x18\x01 \x03(\v2A.vrooli.git_control_tower.v1.source_mirror.MirrorOperationSummaryR\n" +
+	"operations\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"p\n" +
 	"\x14ConfirmMirrorRequest\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\x125\n" +
 	"\x16acknowledge_unresolved\x18\x02 \x01(\bR\x15acknowledgeUnresolved\"T\n" +
@@ -676,7 +977,7 @@ const file_git_control_tower_v1_source_mirror_source_mirror_proto_rawDesc = "" +
 	"\n" +
 	"size_bytes\x18\x05 \x01(\x03R\tsizeBytes\x12'\n" +
 	"\x0fpreimage_sha256\x18\x06 \x01(\tR\x0epreimageSha256\x12#\n" +
-	"\rpreimage_mode\x18\a \x01(\rR\fpreimageMode\"\xf1\b\n" +
+	"\rpreimage_mode\x18\a \x01(\rR\fpreimageMode\"\xc9\t\n" +
 	"\x0fMirrorOperation\x12!\n" +
 	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12'\n" +
@@ -710,10 +1011,13 @@ const file_git_control_tower_v1_source_mirror_source_mirror_proto_rawDesc = "" +
 	"\rpolicy_digest\x18\x19 \x01(\tR\fpolicyDigest\x12\x1f\n" +
 	"\vartifact_id\x18\x1a \x01(\tR\n" +
 	"artifactId\x12'\n" +
-	"\x0fapproval_digest\x18\x1b \x01(\tR\x0eapprovalDigest2\xd4\x04\n" +
+	"\x0fapproval_digest\x18\x1b \x01(\tR\x0eapprovalDigest\x12,\n" +
+	"\x12source_target_kind\x18\x1c \x01(\tR\x10sourceTargetKind\x12(\n" +
+	"\x10source_target_id\x18\x1d \x01(\tR\x0esourceTargetId2\xfe\x05\n" +
 	"\x13SourceMirrorService\x12\x8c\x01\n" +
 	"\rPrepareMirror\x12?.vrooli.git_control_tower.v1.source_mirror.PrepareMirrorRequest\x1a:.vrooli.git_control_tower.v1.source_mirror.MirrorOperation\x12\x96\x01\n" +
-	"\x12GetMirrorOperation\x12D.vrooli.git_control_tower.v1.source_mirror.GetMirrorOperationRequest\x1a:.vrooli.git_control_tower.v1.source_mirror.MirrorOperation\x12\x89\x01\n" +
+	"\x12GetMirrorOperation\x12D.vrooli.git_control_tower.v1.source_mirror.GetMirrorOperationRequest\x1a:.vrooli.git_control_tower.v1.source_mirror.MirrorOperation\x12\xa7\x01\n" +
+	"\x14ListMirrorOperations\x12F.vrooli.git_control_tower.v1.source_mirror.ListMirrorOperationsRequest\x1aG.vrooli.git_control_tower.v1.source_mirror.ListMirrorOperationsResponse\x12\x89\x01\n" +
 	"\rConfirmMirror\x12?.vrooli.git_control_tower.v1.source_mirror.ConfirmMirrorRequest\x1a7.vrooli.git_control_tower.v1.source_mirror.MirrorIntent\x12\x88\x01\n" +
 	"\vApplyMirror\x12=.vrooli.git_control_tower.v1.source_mirror.ApplyMirrorRequest\x1a:.vrooli.git_control_tower.v1.source_mirror.MirrorOperationBdZbgithub.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/source_mirror;source_mirror_v1b\x06proto3"
 
@@ -729,34 +1033,42 @@ func file_git_control_tower_v1_source_mirror_source_mirror_proto_rawDescGZIP() [
 	return file_git_control_tower_v1_source_mirror_source_mirror_proto_rawDescData
 }
 
-var file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_git_control_tower_v1_source_mirror_source_mirror_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_git_control_tower_v1_source_mirror_source_mirror_proto_goTypes = []any{
-	(*PrepareMirrorRequest)(nil),      // 0: vrooli.git_control_tower.v1.source_mirror.PrepareMirrorRequest
-	(*GetMirrorOperationRequest)(nil), // 1: vrooli.git_control_tower.v1.source_mirror.GetMirrorOperationRequest
-	(*ConfirmMirrorRequest)(nil),      // 2: vrooli.git_control_tower.v1.source_mirror.ConfirmMirrorRequest
-	(*ApplyMirrorRequest)(nil),        // 3: vrooli.git_control_tower.v1.source_mirror.ApplyMirrorRequest
-	(*MirrorIntent)(nil),              // 4: vrooli.git_control_tower.v1.source_mirror.MirrorIntent
-	(*MirrorFile)(nil),                // 5: vrooli.git_control_tower.v1.source_mirror.MirrorFile
-	(*MirrorOperation)(nil),           // 6: vrooli.git_control_tower.v1.source_mirror.MirrorOperation
-	(*timestamppb.Timestamp)(nil),     // 7: google.protobuf.Timestamp
+	(*PrepareMirrorRequest)(nil),         // 0: vrooli.git_control_tower.v1.source_mirror.PrepareMirrorRequest
+	(*GetMirrorOperationRequest)(nil),    // 1: vrooli.git_control_tower.v1.source_mirror.GetMirrorOperationRequest
+	(*ListMirrorOperationsRequest)(nil),  // 2: vrooli.git_control_tower.v1.source_mirror.ListMirrorOperationsRequest
+	(*MirrorOperationSummary)(nil),       // 3: vrooli.git_control_tower.v1.source_mirror.MirrorOperationSummary
+	(*ListMirrorOperationsResponse)(nil), // 4: vrooli.git_control_tower.v1.source_mirror.ListMirrorOperationsResponse
+	(*ConfirmMirrorRequest)(nil),         // 5: vrooli.git_control_tower.v1.source_mirror.ConfirmMirrorRequest
+	(*ApplyMirrorRequest)(nil),           // 6: vrooli.git_control_tower.v1.source_mirror.ApplyMirrorRequest
+	(*MirrorIntent)(nil),                 // 7: vrooli.git_control_tower.v1.source_mirror.MirrorIntent
+	(*MirrorFile)(nil),                   // 8: vrooli.git_control_tower.v1.source_mirror.MirrorFile
+	(*MirrorOperation)(nil),              // 9: vrooli.git_control_tower.v1.source_mirror.MirrorOperation
+	(*timestamppb.Timestamp)(nil),        // 10: google.protobuf.Timestamp
 }
 var file_git_control_tower_v1_source_mirror_source_mirror_proto_depIdxs = []int32{
-	5, // 0: vrooli.git_control_tower.v1.source_mirror.MirrorOperation.files:type_name -> vrooli.git_control_tower.v1.source_mirror.MirrorFile
-	7, // 1: vrooli.git_control_tower.v1.source_mirror.MirrorOperation.created_at:type_name -> google.protobuf.Timestamp
-	7, // 2: vrooli.git_control_tower.v1.source_mirror.MirrorOperation.updated_at:type_name -> google.protobuf.Timestamp
-	0, // 3: vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.PrepareMirror:input_type -> vrooli.git_control_tower.v1.source_mirror.PrepareMirrorRequest
-	1, // 4: vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.GetMirrorOperation:input_type -> vrooli.git_control_tower.v1.source_mirror.GetMirrorOperationRequest
-	2, // 5: vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.ConfirmMirror:input_type -> vrooli.git_control_tower.v1.source_mirror.ConfirmMirrorRequest
-	3, // 6: vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.ApplyMirror:input_type -> vrooli.git_control_tower.v1.source_mirror.ApplyMirrorRequest
-	6, // 7: vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.PrepareMirror:output_type -> vrooli.git_control_tower.v1.source_mirror.MirrorOperation
-	6, // 8: vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.GetMirrorOperation:output_type -> vrooli.git_control_tower.v1.source_mirror.MirrorOperation
-	4, // 9: vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.ConfirmMirror:output_type -> vrooli.git_control_tower.v1.source_mirror.MirrorIntent
-	6, // 10: vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.ApplyMirror:output_type -> vrooli.git_control_tower.v1.source_mirror.MirrorOperation
-	7, // [7:11] is the sub-list for method output_type
-	3, // [3:7] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	10, // 0: vrooli.git_control_tower.v1.source_mirror.MirrorOperationSummary.created_at:type_name -> google.protobuf.Timestamp
+	10, // 1: vrooli.git_control_tower.v1.source_mirror.MirrorOperationSummary.updated_at:type_name -> google.protobuf.Timestamp
+	3,  // 2: vrooli.git_control_tower.v1.source_mirror.ListMirrorOperationsResponse.operations:type_name -> vrooli.git_control_tower.v1.source_mirror.MirrorOperationSummary
+	8,  // 3: vrooli.git_control_tower.v1.source_mirror.MirrorOperation.files:type_name -> vrooli.git_control_tower.v1.source_mirror.MirrorFile
+	10, // 4: vrooli.git_control_tower.v1.source_mirror.MirrorOperation.created_at:type_name -> google.protobuf.Timestamp
+	10, // 5: vrooli.git_control_tower.v1.source_mirror.MirrorOperation.updated_at:type_name -> google.protobuf.Timestamp
+	0,  // 6: vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.PrepareMirror:input_type -> vrooli.git_control_tower.v1.source_mirror.PrepareMirrorRequest
+	1,  // 7: vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.GetMirrorOperation:input_type -> vrooli.git_control_tower.v1.source_mirror.GetMirrorOperationRequest
+	2,  // 8: vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.ListMirrorOperations:input_type -> vrooli.git_control_tower.v1.source_mirror.ListMirrorOperationsRequest
+	5,  // 9: vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.ConfirmMirror:input_type -> vrooli.git_control_tower.v1.source_mirror.ConfirmMirrorRequest
+	6,  // 10: vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.ApplyMirror:input_type -> vrooli.git_control_tower.v1.source_mirror.ApplyMirrorRequest
+	9,  // 11: vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.PrepareMirror:output_type -> vrooli.git_control_tower.v1.source_mirror.MirrorOperation
+	9,  // 12: vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.GetMirrorOperation:output_type -> vrooli.git_control_tower.v1.source_mirror.MirrorOperation
+	4,  // 13: vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.ListMirrorOperations:output_type -> vrooli.git_control_tower.v1.source_mirror.ListMirrorOperationsResponse
+	7,  // 14: vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.ConfirmMirror:output_type -> vrooli.git_control_tower.v1.source_mirror.MirrorIntent
+	9,  // 15: vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.ApplyMirror:output_type -> vrooli.git_control_tower.v1.source_mirror.MirrorOperation
+	11, // [11:16] is the sub-list for method output_type
+	6,  // [6:11] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_git_control_tower_v1_source_mirror_source_mirror_proto_init() }
@@ -770,7 +1082,7 @@ func file_git_control_tower_v1_source_mirror_source_mirror_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_git_control_tower_v1_source_mirror_source_mirror_proto_rawDesc), len(file_git_control_tower_v1_source_mirror_source_mirror_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

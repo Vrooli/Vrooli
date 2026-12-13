@@ -12,6 +12,7 @@ import (
 	emergencywatchdog "github.com/vrooli/vrooli/internal/safeguards/emergency-watchdog"
 	runtimesupervisorsafeguard "github.com/vrooli/vrooli/internal/safeguards/runtime-supervisor"
 
+	capacityapp "github.com/vrooli/vrooli/internal/app/capacity"
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/cliinstall"
 	"github.com/vrooli/vrooli/internal/cliout"
@@ -105,6 +106,13 @@ func (app *Service) RunSupervisor(operationCtx context.Context, home string, opt
 			}
 			return lighting.Reconcile(ctx)
 		}
+	}
+
+	// The host's deferred-work queue: heavy commands submitted with `vrooli
+	// capacity defer` start here when the capacity model's start rule allows.
+	cfg.DeferredWork = func(ctx context.Context) error {
+		_, err := capacityapp.RunDeferredQueue(ctx, capacityapp.DeferredQueueOptions{HomeDir: home})
+		return err
 	}
 
 	return runtimesupervisor.Run(operationCtx, cfg)

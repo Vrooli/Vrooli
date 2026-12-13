@@ -14,7 +14,7 @@ const structureProviderID = "structure-health"
 
 // The hygiene lane asks the authority for the project target only. The full
 // target walk remains available to contract validation, but duplicating that
-// fleet traversal here made a short structural gate depend on unrelated
+// fleet traversal here would make repository hygiene depend on unrelated
 // resource and code-facts work.
 var structureProviderBudget = tuning.StructureProviderBudget()
 
@@ -123,5 +123,9 @@ func (s Service) structureProvider() Provider {
 	if s.StructureProvider != nil {
 		return s.StructureProvider
 	}
-	return structureProvider{root: s.Root, client: structureprovider.NewProjectDefault()}
+	client := structureprovider.NewProjectDefault()
+	if s.DemandClient != nil {
+		client.Demand = s.DemandClient
+	}
+	return structureProvider{root: s.Root, client: client}
 }

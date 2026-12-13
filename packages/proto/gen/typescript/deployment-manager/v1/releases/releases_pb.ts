@@ -4,8 +4,12 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import type { Candidate, CandidateRecord, ClientUpdateReceipt, DestinationRevision, DestinationRevisionRecord, GetReleaseDossierRequestSchema, GetReleaseDossierResponseSchema, GetReleaseOperationRequestSchema, GetReleaseOperationResponseSchema, GetReleaseRequestSchema, GetReleaseResponseSchema, ListReleaseOperationsByProfileRequestSchema, ListReleaseOperationsByProfileResponseSchema, ListReleasesRequestSchema, ListReleasesResponseSchema, ReconcileCloudRecoveryOperationRequestSchema, ReconcileReleaseRequestSchema, ReconcileReleaseResponseSchema, RecoverReleaseRequestSchema, RecoverReleaseResponseSchema, RequestCloudLeaseRenewalRequestSchema, RequestCloudTeardownRequestSchema, ResumeCloudOperationRequestSchema, ResumeCloudVerificationRequestSchema, ReverifyReleaseRequestSchema, ReverifyReleaseResponseSchema, StartReleaseRequestSchema, StartReleaseResponseSchema } from "./contracts_pb";
+import type { Candidate, CandidateIntent, CandidateIntentRecord, CandidatePreparationContext, CandidateRecord, ClientUpdateReceipt, DestinationRevision, DestinationRevisionRecord, GetReleaseDossierRequestSchema, GetReleaseDossierResponseSchema, GetReleaseOperationRequestSchema, GetReleaseOperationResponseSchema, GetReleaseRequestSchema, GetReleaseResponseSchema, ListReleaseOperationsByProfileRequestSchema, ListReleaseOperationsByProfileResponseSchema, ListReleasesRequestSchema, ListReleasesResponseSchema, ReconcileCloudRecoveryOperationRequestSchema, ReconcileReleaseRequestSchema, ReconcileReleaseResponseSchema, RecoverReleaseRequestSchema, RecoverReleaseResponseSchema, RequestCloudLeaseRenewalRequestSchema, RequestCloudTeardownRequestSchema, ResumeCloudOperationRequestSchema, ResumeCloudVerificationRequestSchema, ReverifyReleaseRequestSchema, ReverifyReleaseResponseSchema, StartReleaseRequestSchema, StartReleaseResponseSchema } from "./contracts_pb";
 import { file_deployment_manager_v1_releases_contracts } from "./contracts_pb";
+import type { ValidationReceipt } from "../../../test-genie/v1/validation/validation_pb";
+import { file_test_genie_v1_validation_validation } from "../../../test-genie/v1/validation/validation_pb";
+import type { Duration } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_duration } from "@bufbuild/protobuf/wkt";
 import { file_buf_validate_validate } from "../../../buf/validate/validate_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -13,7 +17,149 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file deployment-manager/v1/releases/releases.proto.
  */
 export const file_deployment_manager_v1_releases_releases: GenFile = /*@__PURE__*/
-  fileDesc("Ci1kZXBsb3ltZW50LW1hbmFnZXIvdjEvcmVsZWFzZXMvcmVsZWFzZXMucHJvdG8SJXZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMiZwoYUmVnaXN0ZXJDYW5kaWRhdGVSZXF1ZXN0EksKCWNhbmRpZGF0ZRgBIAEoCzIwLnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuQ2FuZGlkYXRlQga6SAPIAQEibgoZUmVnaXN0ZXJDYW5kaWRhdGVSZXNwb25zZRJRCgljYW5kaWRhdGUYASABKAsyNi52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLkNhbmRpZGF0ZVJlY29yZEIGukgDyAEBInoKIlJlZ2lzdGVyRGVzdGluYXRpb25SZXZpc2lvblJlcXVlc3QSVAoIcmV2aXNpb24YASABKAsyOi52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLkRlc3RpbmF0aW9uUmV2aXNpb25CBrpIA8gBASKEAQojUmVnaXN0ZXJEZXN0aW5hdGlvblJldmlzaW9uUmVzcG9uc2USXQoLZGVzdGluYXRpb24YASABKAsyQC52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLkRlc3RpbmF0aW9uUmV2aXNpb25SZWNvcmRCBrpIA8gBASKUAQogUmVjb3JkQ2xpZW50VXBkYXRlUmVjZWlwdFJlcXVlc3QSGwoKcmVsZWFzZV9pZBgBIAEoCUIHukgEcgIQARJTCgdyZWNlaXB0GAIgASgLMjoudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5DbGllbnRVcGRhdGVSZWNlaXB0Qga6SAPIAQEiUgohUmVjb3JkQ2xpZW50VXBkYXRlUmVjZWlwdFJlc3BvbnNlEhsKCnJlbGVhc2VfaWQYASABKAlCB7pIBHICEAESEAoIYWNjZXB0ZWQYAiABKAgy3xQKD1JlbGVhc2VzU2VydmljZRJ/CgRMaXN0EjoudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5MaXN0UmVsZWFzZXNSZXF1ZXN0GjsudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5MaXN0UmVsZWFzZXNSZXNwb25zZRJ6CgNHZXQSOC52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLkdldFJlbGVhc2VSZXF1ZXN0GjkudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5HZXRSZWxlYXNlUmVzcG9uc2USlQEKDEdldE9wZXJhdGlvbhJBLnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuR2V0UmVsZWFzZU9wZXJhdGlvblJlcXVlc3QaQi52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLkdldFJlbGVhc2VPcGVyYXRpb25SZXNwb25zZRK2AQoXTGlzdE9wZXJhdGlvbnNCeVByb2ZpbGUSTC52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLkxpc3RSZWxlYXNlT3BlcmF0aW9uc0J5UHJvZmlsZVJlcXVlc3QaTS52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLkxpc3RSZWxlYXNlT3BlcmF0aW9uc0J5UHJvZmlsZVJlc3BvbnNlEp4BChRSZXN1bWVDbG91ZE9wZXJhdGlvbhJCLnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuUmVzdW1lQ2xvdWRPcGVyYXRpb25SZXF1ZXN0GkIudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5HZXRSZWxlYXNlT3BlcmF0aW9uUmVzcG9uc2USpAEKF1Jlc3VtZUNsb3VkVmVyaWZpY2F0aW9uEkUudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5SZXN1bWVDbG91ZFZlcmlmaWNhdGlvblJlcXVlc3QaQi52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLkdldFJlbGVhc2VPcGVyYXRpb25SZXNwb25zZRKeAQoUUmVxdWVzdENsb3VkVGVhcmRvd24SQi52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLlJlcXVlc3RDbG91ZFRlYXJkb3duUmVxdWVzdBpCLnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuR2V0UmVsZWFzZU9wZXJhdGlvblJlc3BvbnNlEqYBChhSZXF1ZXN0Q2xvdWRMZWFzZVJlbmV3YWwSRi52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLlJlcXVlc3RDbG91ZExlYXNlUmVuZXdhbFJlcXVlc3QaQi52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLkdldFJlbGVhc2VPcGVyYXRpb25SZXNwb25zZRK0AQofUmVjb25jaWxlQ2xvdWRSZWNvdmVyeU9wZXJhdGlvbhJNLnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuUmVjb25jaWxlQ2xvdWRSZWNvdmVyeU9wZXJhdGlvblJlcXVlc3QaQi52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLkdldFJlbGVhc2VPcGVyYXRpb25SZXNwb25zZRKMAQoHRG9zc2llchI/LnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuR2V0UmVsZWFzZURvc3NpZXJSZXF1ZXN0GkAudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5HZXRSZWxlYXNlRG9zc2llclJlc3BvbnNlEokBCghSZXZlcmlmeRI9LnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuUmV2ZXJpZnlSZWxlYXNlUmVxdWVzdBo+LnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuUmV2ZXJpZnlSZWxlYXNlUmVzcG9uc2USjAEKCVJlY29uY2lsZRI+LnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuUmVjb25jaWxlUmVsZWFzZVJlcXVlc3QaPy52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLlJlY29uY2lsZVJlbGVhc2VSZXNwb25zZRKGAQoHUmVjb3ZlchI8LnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuUmVjb3ZlclJlbGVhc2VSZXF1ZXN0Gj0udnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5SZWNvdmVyUmVsZWFzZVJlc3BvbnNlEoABCgVTdGFydBI6LnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuU3RhcnRSZWxlYXNlUmVxdWVzdBo7LnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuU3RhcnRSZWxlYXNlUmVzcG9uc2USlgEKEVJlZ2lzdGVyQ2FuZGlkYXRlEj8udnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5SZWdpc3RlckNhbmRpZGF0ZVJlcXVlc3QaQC52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLlJlZ2lzdGVyQ2FuZGlkYXRlUmVzcG9uc2UStAEKG1JlZ2lzdGVyRGVzdGluYXRpb25SZXZpc2lvbhJJLnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuUmVnaXN0ZXJEZXN0aW5hdGlvblJldmlzaW9uUmVxdWVzdBpKLnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuUmVnaXN0ZXJEZXN0aW5hdGlvblJldmlzaW9uUmVzcG9uc2USrgEKGVJlY29yZENsaWVudFVwZGF0ZVJlY2VpcHQSRy52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLlJlY29yZENsaWVudFVwZGF0ZVJlY2VpcHRSZXF1ZXN0GkgudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5SZWNvcmRDbGllbnRVcGRhdGVSZWNlaXB0UmVzcG9uc2VCWlpYZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9kZXBsb3ltZW50LW1hbmFnZXIvdjEvcmVsZWFzZXM7cmVsZWFzZXN2MWIGcHJvdG8z", [file_deployment_manager_v1_releases_contracts, file_buf_validate_validate]);
+  fileDesc("Ci1kZXBsb3ltZW50LW1hbmFnZXIvdjEvcmVsZWFzZXMvcmVsZWFzZXMucHJvdG8SJXZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMiaQoiU3RhcnRDYW5kaWRhdGVRdWFsaWZpY2F0aW9uUmVxdWVzdBIdCgxjYW5kaWRhdGVfaWQYASABKAlCB7pIBHICEAESJAoTY2FuZGlkYXRlX2ludGVudF9pZBgCIAEoCUIHukgEcgIQASKlAQojU3RhcnRDYW5kaWRhdGVRdWFsaWZpY2F0aW9uUmVzcG9uc2USFAoMY2FuZGlkYXRlX2lkGAEgASgJEhsKE2NhbmRpZGF0ZV9pbnRlbnRfaWQYAiABKAkSSwoHcmVjZWlwdBgDIAEoCzIyLnZyb29saS50ZXN0X2dlbmllLnYxLnZhbGlkYXRpb24uVmFsaWRhdGlvblJlY2VpcHRCBrpIA8gBASI/CiBHZXRDYW5kaWRhdGVRdWFsaWZpY2F0aW9uUmVxdWVzdBIbCgpyZWNlaXB0X2lkGAEgASgJQge6SARyAhABInAKIUdldENhbmRpZGF0ZVF1YWxpZmljYXRpb25SZXNwb25zZRJLCgdyZWNlaXB0GAEgASgLMjIudnJvb2xpLnRlc3RfZ2VuaWUudjEudmFsaWRhdGlvbi5WYWxpZGF0aW9uUmVjZWlwdEIGukgDyAEBIp4BCiFXYWl0Q2FuZGlkYXRlUXVhbGlmaWNhdGlvblJlcXVlc3QSGwoKcmVjZWlwdF9pZBgBIAEoCUIHukgEcgIQARIYCgd3YWl0X2lkGAIgASgJQge6SARyAhABEioKB3RpbWVvdXQYAyABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SFgoOYWZ0ZXJfcmV2aXNpb24YBCABKAQinAEKIldhaXRDYW5kaWRhdGVRdWFsaWZpY2F0aW9uUmVzcG9uc2USSwoHcmVjZWlwdBgBIAEoCzIyLnZyb29saS50ZXN0X2dlbmllLnYxLnZhbGlkYXRpb24uVmFsaWRhdGlvblJlY2VpcHRCBrpIA8gBARIRCgl0aW1lZF9vdXQYAiABKAgSFgoOd2FpdF9jYW5jZWxsZWQYAyABKAgiZwoYUmVnaXN0ZXJDYW5kaWRhdGVSZXF1ZXN0EksKCWNhbmRpZGF0ZRgBIAEoCzIwLnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuQ2FuZGlkYXRlQga6SAPIAQEibgoZUmVnaXN0ZXJDYW5kaWRhdGVSZXNwb25zZRJRCgljYW5kaWRhdGUYASABKAsyNi52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLkNhbmRpZGF0ZVJlY29yZEIGukgDyAEBIm4KHENyZWF0ZUNhbmRpZGF0ZUludGVudFJlcXVlc3QSTgoGaW50ZW50GAEgASgLMjYudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5DYW5kaWRhdGVJbnRlbnRCBrpIA8gBASLSAQodQ3JlYXRlQ2FuZGlkYXRlSW50ZW50UmVzcG9uc2USXgoQY2FuZGlkYXRlX2ludGVudBgBIAEoCzI8LnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuQ2FuZGlkYXRlSW50ZW50UmVjb3JkQga6SAPIAQESUQoJY2FuZGlkYXRlGAIgASgLMjYudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5DYW5kaWRhdGVSZWNvcmRCBrpIA8gBASJBChlHZXRDYW5kaWRhdGVJbnRlbnRSZXF1ZXN0EiQKE2NhbmRpZGF0ZV9pbnRlbnRfaWQYASABKAlCB7pIBHICEAEifAoaR2V0Q2FuZGlkYXRlSW50ZW50UmVzcG9uc2USXgoQY2FuZGlkYXRlX2ludGVudBgBIAEoCzI8LnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuQ2FuZGlkYXRlSW50ZW50UmVjb3JkQga6SAPIAQEiRAolR2V0Q2FuZGlkYXRlUHJlcGFyYXRpb25Db250ZXh0UmVxdWVzdBIbCgpwcm9maWxlX2lkGAEgASgJQge6SARyAhABIoUBCiZHZXRDYW5kaWRhdGVQcmVwYXJhdGlvbkNvbnRleHRSZXNwb25zZRJbCgdjb250ZXh0GAEgASgLMkIudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5DYW5kaWRhdGVQcmVwYXJhdGlvbkNvbnRleHRCBrpIA8gBASJ6CiJSZWdpc3RlckRlc3RpbmF0aW9uUmV2aXNpb25SZXF1ZXN0ElQKCHJldmlzaW9uGAEgASgLMjoudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5EZXN0aW5hdGlvblJldmlzaW9uQga6SAPIAQEihAEKI1JlZ2lzdGVyRGVzdGluYXRpb25SZXZpc2lvblJlc3BvbnNlEl0KC2Rlc3RpbmF0aW9uGAEgASgLMkAudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5EZXN0aW5hdGlvblJldmlzaW9uUmVjb3JkQga6SAPIAQEilAEKIFJlY29yZENsaWVudFVwZGF0ZVJlY2VpcHRSZXF1ZXN0EhsKCnJlbGVhc2VfaWQYASABKAlCB7pIBHICEAESUwoHcmVjZWlwdBgCIAEoCzI6LnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuQ2xpZW50VXBkYXRlUmVjZWlwdEIGukgDyAEBIlIKIVJlY29yZENsaWVudFVwZGF0ZVJlY2VpcHRSZXNwb25zZRIbCgpyZWxlYXNlX2lkGAEgASgJQge6SARyAhABEhAKCGFjY2VwdGVkGAIgASgIMvwcCg9SZWxlYXNlc1NlcnZpY2USfwoETGlzdBI6LnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuTGlzdFJlbGVhc2VzUmVxdWVzdBo7LnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuTGlzdFJlbGVhc2VzUmVzcG9uc2USegoDR2V0EjgudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5HZXRSZWxlYXNlUmVxdWVzdBo5LnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuR2V0UmVsZWFzZVJlc3BvbnNlEpUBCgxHZXRPcGVyYXRpb24SQS52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLkdldFJlbGVhc2VPcGVyYXRpb25SZXF1ZXN0GkIudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5HZXRSZWxlYXNlT3BlcmF0aW9uUmVzcG9uc2UStgEKF0xpc3RPcGVyYXRpb25zQnlQcm9maWxlEkwudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5MaXN0UmVsZWFzZU9wZXJhdGlvbnNCeVByb2ZpbGVSZXF1ZXN0Gk0udnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5MaXN0UmVsZWFzZU9wZXJhdGlvbnNCeVByb2ZpbGVSZXNwb25zZRKeAQoUUmVzdW1lQ2xvdWRPcGVyYXRpb24SQi52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLlJlc3VtZUNsb3VkT3BlcmF0aW9uUmVxdWVzdBpCLnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuR2V0UmVsZWFzZU9wZXJhdGlvblJlc3BvbnNlEqQBChdSZXN1bWVDbG91ZFZlcmlmaWNhdGlvbhJFLnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuUmVzdW1lQ2xvdWRWZXJpZmljYXRpb25SZXF1ZXN0GkIudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5HZXRSZWxlYXNlT3BlcmF0aW9uUmVzcG9uc2USngEKFFJlcXVlc3RDbG91ZFRlYXJkb3duEkIudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5SZXF1ZXN0Q2xvdWRUZWFyZG93blJlcXVlc3QaQi52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLkdldFJlbGVhc2VPcGVyYXRpb25SZXNwb25zZRKmAQoYUmVxdWVzdENsb3VkTGVhc2VSZW5ld2FsEkYudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5SZXF1ZXN0Q2xvdWRMZWFzZVJlbmV3YWxSZXF1ZXN0GkIudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5HZXRSZWxlYXNlT3BlcmF0aW9uUmVzcG9uc2UStAEKH1JlY29uY2lsZUNsb3VkUmVjb3ZlcnlPcGVyYXRpb24STS52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLlJlY29uY2lsZUNsb3VkUmVjb3ZlcnlPcGVyYXRpb25SZXF1ZXN0GkIudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5HZXRSZWxlYXNlT3BlcmF0aW9uUmVzcG9uc2USjAEKB0Rvc3NpZXISPy52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLkdldFJlbGVhc2VEb3NzaWVyUmVxdWVzdBpALnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuR2V0UmVsZWFzZURvc3NpZXJSZXNwb25zZRKJAQoIUmV2ZXJpZnkSPS52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLlJldmVyaWZ5UmVsZWFzZVJlcXVlc3QaPi52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLlJldmVyaWZ5UmVsZWFzZVJlc3BvbnNlEowBCglSZWNvbmNpbGUSPi52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLlJlY29uY2lsZVJlbGVhc2VSZXF1ZXN0Gj8udnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5SZWNvbmNpbGVSZWxlYXNlUmVzcG9uc2UShgEKB1JlY292ZXISPC52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLlJlY292ZXJSZWxlYXNlUmVxdWVzdBo9LnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuUmVjb3ZlclJlbGVhc2VSZXNwb25zZRKAAQoFU3RhcnQSOi52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLlN0YXJ0UmVsZWFzZVJlcXVlc3QaOy52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLlN0YXJ0UmVsZWFzZVJlc3BvbnNlEpYBChFSZWdpc3RlckNhbmRpZGF0ZRI/LnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuUmVnaXN0ZXJDYW5kaWRhdGVSZXF1ZXN0GkAudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5SZWdpc3RlckNhbmRpZGF0ZVJlc3BvbnNlEqIBChVDcmVhdGVDYW5kaWRhdGVJbnRlbnQSQy52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLkNyZWF0ZUNhbmRpZGF0ZUludGVudFJlcXVlc3QaRC52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLkNyZWF0ZUNhbmRpZGF0ZUludGVudFJlc3BvbnNlEpkBChJHZXRDYW5kaWRhdGVJbnRlbnQSQC52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLkdldENhbmRpZGF0ZUludGVudFJlcXVlc3QaQS52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLkdldENhbmRpZGF0ZUludGVudFJlc3BvbnNlEr0BCh5HZXRDYW5kaWRhdGVQcmVwYXJhdGlvbkNvbnRleHQSTC52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLkdldENhbmRpZGF0ZVByZXBhcmF0aW9uQ29udGV4dFJlcXVlc3QaTS52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLkdldENhbmRpZGF0ZVByZXBhcmF0aW9uQ29udGV4dFJlc3BvbnNlErQBChtTdGFydENhbmRpZGF0ZVF1YWxpZmljYXRpb24SSS52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLlN0YXJ0Q2FuZGlkYXRlUXVhbGlmaWNhdGlvblJlcXVlc3QaSi52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLlN0YXJ0Q2FuZGlkYXRlUXVhbGlmaWNhdGlvblJlc3BvbnNlEq4BChlHZXRDYW5kaWRhdGVRdWFsaWZpY2F0aW9uEkcudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5HZXRDYW5kaWRhdGVRdWFsaWZpY2F0aW9uUmVxdWVzdBpILnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuR2V0Q2FuZGlkYXRlUXVhbGlmaWNhdGlvblJlc3BvbnNlErEBChpXYWl0Q2FuZGlkYXRlUXVhbGlmaWNhdGlvbhJILnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuV2FpdENhbmRpZGF0ZVF1YWxpZmljYXRpb25SZXF1ZXN0GkkudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5XYWl0Q2FuZGlkYXRlUXVhbGlmaWNhdGlvblJlc3BvbnNlErQBChtSZWdpc3RlckRlc3RpbmF0aW9uUmV2aXNpb24SSS52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLlJlZ2lzdGVyRGVzdGluYXRpb25SZXZpc2lvblJlcXVlc3QaSi52cm9vbGkuZGVwbG95bWVudF9tYW5hZ2VyLnYxLnJlbGVhc2VzLlJlZ2lzdGVyRGVzdGluYXRpb25SZXZpc2lvblJlc3BvbnNlEq4BChlSZWNvcmRDbGllbnRVcGRhdGVSZWNlaXB0EkcudnJvb2xpLmRlcGxveW1lbnRfbWFuYWdlci52MS5yZWxlYXNlcy5SZWNvcmRDbGllbnRVcGRhdGVSZWNlaXB0UmVxdWVzdBpILnZyb29saS5kZXBsb3ltZW50X21hbmFnZXIudjEucmVsZWFzZXMuUmVjb3JkQ2xpZW50VXBkYXRlUmVjZWlwdFJlc3BvbnNlQlpaWGdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vZGVwbG95bWVudC1tYW5hZ2VyL3YxL3JlbGVhc2VzO3JlbGVhc2VzdjFiBnByb3RvMw", [file_deployment_manager_v1_releases_contracts, file_test_genie_v1_validation_validation, file_google_protobuf_duration, file_buf_validate_validate]);
+
+/**
+ * @generated from message vrooli.deployment_manager.v1.releases.StartCandidateQualificationRequest
+ */
+export type StartCandidateQualificationRequest = Message<"vrooli.deployment_manager.v1.releases.StartCandidateQualificationRequest"> & {
+  /**
+   * @generated from field: string candidate_id = 1;
+   */
+  candidateId: string;
+
+  /**
+   * @generated from field: string candidate_intent_id = 2;
+   */
+  candidateIntentId: string;
+};
+
+/**
+ * Describes the message vrooli.deployment_manager.v1.releases.StartCandidateQualificationRequest.
+ * Use `create(StartCandidateQualificationRequestSchema)` to create a new message.
+ */
+export const StartCandidateQualificationRequestSchema: GenMessage<StartCandidateQualificationRequest> = /*@__PURE__*/
+  messageDesc(file_deployment_manager_v1_releases_releases, 0);
+
+/**
+ * @generated from message vrooli.deployment_manager.v1.releases.StartCandidateQualificationResponse
+ */
+export type StartCandidateQualificationResponse = Message<"vrooli.deployment_manager.v1.releases.StartCandidateQualificationResponse"> & {
+  /**
+   * @generated from field: string candidate_id = 1;
+   */
+  candidateId: string;
+
+  /**
+   * @generated from field: string candidate_intent_id = 2;
+   */
+  candidateIntentId: string;
+
+  /**
+   * @generated from field: vrooli.test_genie.v1.validation.ValidationReceipt receipt = 3;
+   */
+  receipt?: ValidationReceipt | undefined;
+};
+
+/**
+ * Describes the message vrooli.deployment_manager.v1.releases.StartCandidateQualificationResponse.
+ * Use `create(StartCandidateQualificationResponseSchema)` to create a new message.
+ */
+export const StartCandidateQualificationResponseSchema: GenMessage<StartCandidateQualificationResponse> = /*@__PURE__*/
+  messageDesc(file_deployment_manager_v1_releases_releases, 1);
+
+/**
+ * @generated from message vrooli.deployment_manager.v1.releases.GetCandidateQualificationRequest
+ */
+export type GetCandidateQualificationRequest = Message<"vrooli.deployment_manager.v1.releases.GetCandidateQualificationRequest"> & {
+  /**
+   * @generated from field: string receipt_id = 1;
+   */
+  receiptId: string;
+};
+
+/**
+ * Describes the message vrooli.deployment_manager.v1.releases.GetCandidateQualificationRequest.
+ * Use `create(GetCandidateQualificationRequestSchema)` to create a new message.
+ */
+export const GetCandidateQualificationRequestSchema: GenMessage<GetCandidateQualificationRequest> = /*@__PURE__*/
+  messageDesc(file_deployment_manager_v1_releases_releases, 2);
+
+/**
+ * @generated from message vrooli.deployment_manager.v1.releases.GetCandidateQualificationResponse
+ */
+export type GetCandidateQualificationResponse = Message<"vrooli.deployment_manager.v1.releases.GetCandidateQualificationResponse"> & {
+  /**
+   * @generated from field: vrooli.test_genie.v1.validation.ValidationReceipt receipt = 1;
+   */
+  receipt?: ValidationReceipt | undefined;
+};
+
+/**
+ * Describes the message vrooli.deployment_manager.v1.releases.GetCandidateQualificationResponse.
+ * Use `create(GetCandidateQualificationResponseSchema)` to create a new message.
+ */
+export const GetCandidateQualificationResponseSchema: GenMessage<GetCandidateQualificationResponse> = /*@__PURE__*/
+  messageDesc(file_deployment_manager_v1_releases_releases, 3);
+
+/**
+ * @generated from message vrooli.deployment_manager.v1.releases.WaitCandidateQualificationRequest
+ */
+export type WaitCandidateQualificationRequest = Message<"vrooli.deployment_manager.v1.releases.WaitCandidateQualificationRequest"> & {
+  /**
+   * @generated from field: string receipt_id = 1;
+   */
+  receiptId: string;
+
+  /**
+   * @generated from field: string wait_id = 2;
+   */
+  waitId: string;
+
+  /**
+   * @generated from field: google.protobuf.Duration timeout = 3;
+   */
+  timeout?: Duration | undefined;
+
+  /**
+   * @generated from field: uint64 after_revision = 4;
+   */
+  afterRevision: bigint;
+};
+
+/**
+ * Describes the message vrooli.deployment_manager.v1.releases.WaitCandidateQualificationRequest.
+ * Use `create(WaitCandidateQualificationRequestSchema)` to create a new message.
+ */
+export const WaitCandidateQualificationRequestSchema: GenMessage<WaitCandidateQualificationRequest> = /*@__PURE__*/
+  messageDesc(file_deployment_manager_v1_releases_releases, 4);
+
+/**
+ * @generated from message vrooli.deployment_manager.v1.releases.WaitCandidateQualificationResponse
+ */
+export type WaitCandidateQualificationResponse = Message<"vrooli.deployment_manager.v1.releases.WaitCandidateQualificationResponse"> & {
+  /**
+   * @generated from field: vrooli.test_genie.v1.validation.ValidationReceipt receipt = 1;
+   */
+  receipt?: ValidationReceipt | undefined;
+
+  /**
+   * @generated from field: bool timed_out = 2;
+   */
+  timedOut: boolean;
+
+  /**
+   * @generated from field: bool wait_cancelled = 3;
+   */
+  waitCancelled: boolean;
+};
+
+/**
+ * Describes the message vrooli.deployment_manager.v1.releases.WaitCandidateQualificationResponse.
+ * Use `create(WaitCandidateQualificationResponseSchema)` to create a new message.
+ */
+export const WaitCandidateQualificationResponseSchema: GenMessage<WaitCandidateQualificationResponse> = /*@__PURE__*/
+  messageDesc(file_deployment_manager_v1_releases_releases, 5);
 
 /**
  * @generated from message vrooli.deployment_manager.v1.releases.RegisterCandidateRequest
@@ -30,7 +176,7 @@ export type RegisterCandidateRequest = Message<"vrooli.deployment_manager.v1.rel
  * Use `create(RegisterCandidateRequestSchema)` to create a new message.
  */
 export const RegisterCandidateRequestSchema: GenMessage<RegisterCandidateRequest> = /*@__PURE__*/
-  messageDesc(file_deployment_manager_v1_releases_releases, 0);
+  messageDesc(file_deployment_manager_v1_releases_releases, 6);
 
 /**
  * @generated from message vrooli.deployment_manager.v1.releases.RegisterCandidateResponse
@@ -47,7 +193,114 @@ export type RegisterCandidateResponse = Message<"vrooli.deployment_manager.v1.re
  * Use `create(RegisterCandidateResponseSchema)` to create a new message.
  */
 export const RegisterCandidateResponseSchema: GenMessage<RegisterCandidateResponse> = /*@__PURE__*/
-  messageDesc(file_deployment_manager_v1_releases_releases, 1);
+  messageDesc(file_deployment_manager_v1_releases_releases, 7);
+
+/**
+ * @generated from message vrooli.deployment_manager.v1.releases.CreateCandidateIntentRequest
+ */
+export type CreateCandidateIntentRequest = Message<"vrooli.deployment_manager.v1.releases.CreateCandidateIntentRequest"> & {
+  /**
+   * @generated from field: vrooli.deployment_manager.v1.releases.CandidateIntent intent = 1;
+   */
+  intent?: CandidateIntent | undefined;
+};
+
+/**
+ * Describes the message vrooli.deployment_manager.v1.releases.CreateCandidateIntentRequest.
+ * Use `create(CreateCandidateIntentRequestSchema)` to create a new message.
+ */
+export const CreateCandidateIntentRequestSchema: GenMessage<CreateCandidateIntentRequest> = /*@__PURE__*/
+  messageDesc(file_deployment_manager_v1_releases_releases, 8);
+
+/**
+ * @generated from message vrooli.deployment_manager.v1.releases.CreateCandidateIntentResponse
+ */
+export type CreateCandidateIntentResponse = Message<"vrooli.deployment_manager.v1.releases.CreateCandidateIntentResponse"> & {
+  /**
+   * @generated from field: vrooli.deployment_manager.v1.releases.CandidateIntentRecord candidate_intent = 1;
+   */
+  candidateIntent?: CandidateIntentRecord | undefined;
+
+  /**
+   * @generated from field: vrooli.deployment_manager.v1.releases.CandidateRecord candidate = 2;
+   */
+  candidate?: CandidateRecord | undefined;
+};
+
+/**
+ * Describes the message vrooli.deployment_manager.v1.releases.CreateCandidateIntentResponse.
+ * Use `create(CreateCandidateIntentResponseSchema)` to create a new message.
+ */
+export const CreateCandidateIntentResponseSchema: GenMessage<CreateCandidateIntentResponse> = /*@__PURE__*/
+  messageDesc(file_deployment_manager_v1_releases_releases, 9);
+
+/**
+ * @generated from message vrooli.deployment_manager.v1.releases.GetCandidateIntentRequest
+ */
+export type GetCandidateIntentRequest = Message<"vrooli.deployment_manager.v1.releases.GetCandidateIntentRequest"> & {
+  /**
+   * @generated from field: string candidate_intent_id = 1;
+   */
+  candidateIntentId: string;
+};
+
+/**
+ * Describes the message vrooli.deployment_manager.v1.releases.GetCandidateIntentRequest.
+ * Use `create(GetCandidateIntentRequestSchema)` to create a new message.
+ */
+export const GetCandidateIntentRequestSchema: GenMessage<GetCandidateIntentRequest> = /*@__PURE__*/
+  messageDesc(file_deployment_manager_v1_releases_releases, 10);
+
+/**
+ * @generated from message vrooli.deployment_manager.v1.releases.GetCandidateIntentResponse
+ */
+export type GetCandidateIntentResponse = Message<"vrooli.deployment_manager.v1.releases.GetCandidateIntentResponse"> & {
+  /**
+   * @generated from field: vrooli.deployment_manager.v1.releases.CandidateIntentRecord candidate_intent = 1;
+   */
+  candidateIntent?: CandidateIntentRecord | undefined;
+};
+
+/**
+ * Describes the message vrooli.deployment_manager.v1.releases.GetCandidateIntentResponse.
+ * Use `create(GetCandidateIntentResponseSchema)` to create a new message.
+ */
+export const GetCandidateIntentResponseSchema: GenMessage<GetCandidateIntentResponse> = /*@__PURE__*/
+  messageDesc(file_deployment_manager_v1_releases_releases, 11);
+
+/**
+ * @generated from message vrooli.deployment_manager.v1.releases.GetCandidatePreparationContextRequest
+ */
+export type GetCandidatePreparationContextRequest = Message<"vrooli.deployment_manager.v1.releases.GetCandidatePreparationContextRequest"> & {
+  /**
+   * @generated from field: string profile_id = 1;
+   */
+  profileId: string;
+};
+
+/**
+ * Describes the message vrooli.deployment_manager.v1.releases.GetCandidatePreparationContextRequest.
+ * Use `create(GetCandidatePreparationContextRequestSchema)` to create a new message.
+ */
+export const GetCandidatePreparationContextRequestSchema: GenMessage<GetCandidatePreparationContextRequest> = /*@__PURE__*/
+  messageDesc(file_deployment_manager_v1_releases_releases, 12);
+
+/**
+ * @generated from message vrooli.deployment_manager.v1.releases.GetCandidatePreparationContextResponse
+ */
+export type GetCandidatePreparationContextResponse = Message<"vrooli.deployment_manager.v1.releases.GetCandidatePreparationContextResponse"> & {
+  /**
+   * @generated from field: vrooli.deployment_manager.v1.releases.CandidatePreparationContext context = 1;
+   */
+  context?: CandidatePreparationContext | undefined;
+};
+
+/**
+ * Describes the message vrooli.deployment_manager.v1.releases.GetCandidatePreparationContextResponse.
+ * Use `create(GetCandidatePreparationContextResponseSchema)` to create a new message.
+ */
+export const GetCandidatePreparationContextResponseSchema: GenMessage<GetCandidatePreparationContextResponse> = /*@__PURE__*/
+  messageDesc(file_deployment_manager_v1_releases_releases, 13);
 
 /**
  * @generated from message vrooli.deployment_manager.v1.releases.RegisterDestinationRevisionRequest
@@ -64,7 +317,7 @@ export type RegisterDestinationRevisionRequest = Message<"vrooli.deployment_mana
  * Use `create(RegisterDestinationRevisionRequestSchema)` to create a new message.
  */
 export const RegisterDestinationRevisionRequestSchema: GenMessage<RegisterDestinationRevisionRequest> = /*@__PURE__*/
-  messageDesc(file_deployment_manager_v1_releases_releases, 2);
+  messageDesc(file_deployment_manager_v1_releases_releases, 14);
 
 /**
  * @generated from message vrooli.deployment_manager.v1.releases.RegisterDestinationRevisionResponse
@@ -81,7 +334,7 @@ export type RegisterDestinationRevisionResponse = Message<"vrooli.deployment_man
  * Use `create(RegisterDestinationRevisionResponseSchema)` to create a new message.
  */
 export const RegisterDestinationRevisionResponseSchema: GenMessage<RegisterDestinationRevisionResponse> = /*@__PURE__*/
-  messageDesc(file_deployment_manager_v1_releases_releases, 3);
+  messageDesc(file_deployment_manager_v1_releases_releases, 15);
 
 /**
  * @generated from message vrooli.deployment_manager.v1.releases.RecordClientUpdateReceiptRequest
@@ -103,7 +356,7 @@ export type RecordClientUpdateReceiptRequest = Message<"vrooli.deployment_manage
  * Use `create(RecordClientUpdateReceiptRequestSchema)` to create a new message.
  */
 export const RecordClientUpdateReceiptRequestSchema: GenMessage<RecordClientUpdateReceiptRequest> = /*@__PURE__*/
-  messageDesc(file_deployment_manager_v1_releases_releases, 4);
+  messageDesc(file_deployment_manager_v1_releases_releases, 16);
 
 /**
  * @generated from message vrooli.deployment_manager.v1.releases.RecordClientUpdateReceiptResponse
@@ -125,7 +378,7 @@ export type RecordClientUpdateReceiptResponse = Message<"vrooli.deployment_manag
  * Use `create(RecordClientUpdateReceiptResponseSchema)` to create a new message.
  */
 export const RecordClientUpdateReceiptResponseSchema: GenMessage<RecordClientUpdateReceiptResponse> = /*@__PURE__*/
-  messageDesc(file_deployment_manager_v1_releases_releases, 5);
+  messageDesc(file_deployment_manager_v1_releases_releases, 17);
 
 /**
  * @generated from service vrooli.deployment_manager.v1.releases.ReleasesService
@@ -262,6 +515,58 @@ export const ReleasesService: GenService<{
     methodKind: "unary";
     input: typeof RegisterCandidateRequestSchema;
     output: typeof RegisterCandidateResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.deployment_manager.v1.releases.ReleasesService.CreateCandidateIntent
+   */
+  createCandidateIntent: {
+    methodKind: "unary";
+    input: typeof CreateCandidateIntentRequestSchema;
+    output: typeof CreateCandidateIntentResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.deployment_manager.v1.releases.ReleasesService.GetCandidateIntent
+   */
+  getCandidateIntent: {
+    methodKind: "unary";
+    input: typeof GetCandidateIntentRequestSchema;
+    output: typeof GetCandidateIntentResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.deployment_manager.v1.releases.ReleasesService.GetCandidatePreparationContext
+   */
+  getCandidatePreparationContext: {
+    methodKind: "unary";
+    input: typeof GetCandidatePreparationContextRequestSchema;
+    output: typeof GetCandidatePreparationContextResponseSchema;
+  },
+  /**
+   * Starts or reattaches to durable pre-review evidence production for this exact finalized candidate.
+   *
+   * @generated from rpc vrooli.deployment_manager.v1.releases.ReleasesService.StartCandidateQualification
+   */
+  startCandidateQualification: {
+    methodKind: "unary";
+    input: typeof StartCandidateQualificationRequestSchema;
+    output: typeof StartCandidateQualificationResponseSchema;
+  },
+  /**
+   * Reads the canonical durable Test Genie receipt by its owner-issued ID.
+   *
+   * @generated from rpc vrooli.deployment_manager.v1.releases.ReleasesService.GetCandidateQualification
+   */
+  getCandidateQualification: {
+    methodKind: "unary";
+    input: typeof GetCandidateQualificationRequestSchema;
+    output: typeof GetCandidateQualificationResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.deployment_manager.v1.releases.ReleasesService.WaitCandidateQualification
+   */
+  waitCandidateQualification: {
+    methodKind: "unary";
+    input: typeof WaitCandidateQualificationRequestSchema;
+    output: typeof WaitCandidateQualificationResponseSchema;
   },
   /**
    * @generated from rpc vrooli.deployment_manager.v1.releases.ReleasesService.RegisterDestinationRevision

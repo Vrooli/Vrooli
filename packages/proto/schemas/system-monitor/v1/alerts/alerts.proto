@@ -132,6 +132,10 @@ message ListAlertsResponse {
   // Whether monitoring is active. When false the evaluator does not run and
   // the alert list is not a statement about current host health.
   bool monitoring_active = 5;
+
+  // Configured seconds between evaluator passes. Clients can use this with
+  // evaluated_at to disclose when an otherwise successful response is stale.
+  int32 evaluation_interval_seconds = 6;
 }
 
 // AcknowledgeAlertRequest acknowledges one alert.

@@ -122,18 +122,25 @@ func Command(spec Spec) *exec.Cmd {
 		cmd = exec.Command(spec.Name, spec.Args...)
 	}
 	cmd.Dir = spec.Dir
-	cmd.Env = spec.Env
-	if IsToolchainProgram(spec.Name) {
-		parent := envkit.Env(spec.Env)
-		if parent == nil {
-			parent = envkit.Env(os.Environ())
-		}
-		cmd.Env = envkit.Toolchain(parent, envkit.ToolchainOptions{Width: tuning.BuildWidth()})
-	}
+	cmd.Env = ToolchainEnvironment(spec.Name, spec.Env)
 	cmd.Stdin = spec.Stdin
 	cmd.Stdout = spec.Stdout
 	cmd.Stderr = spec.Stderr
 	return cmd
+}
+
+// ToolchainEnvironment returns the final environment Command assigns to a
+// toolchain process. Build owners that resolve compiler context before running
+// the command can compose this once and pass the same values to both steps.
+func ToolchainEnvironment(name string, environment []string) []string {
+	if !IsToolchainProgram(name) {
+		return environment
+	}
+	parent := envkit.Env(environment)
+	if parent == nil {
+		parent = envkit.Env(os.Environ())
+	}
+	return envkit.Toolchain(parent, envkit.ToolchainOptions{Width: tuning.BuildWidth()})
 }
 
 // NewCommand constructs a command through the shared shell boundary while

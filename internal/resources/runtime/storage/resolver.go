@@ -46,11 +46,12 @@ func (r *Resolver) Resolve(opts Options) (Paths, error) {
 	}
 
 	return Paths{
-		ConfigDir: filepath.Join(roots.config, r.appID, "resources", resourceID),
-		DataDir:   filepath.Join(roots.data, r.appID, "resources", resourceID),
-		CacheDir:  filepath.Join(roots.cache, r.appID, "resources", resourceID),
-		LogsDir:   filepath.Join(roots.logs, r.appID, "resources", resourceID),
-		StateDir:  filepath.Join(roots.state, r.appID, "resources", resourceID),
+		ConfigDir:     filepath.Join(roots.config, r.appID, "resources", resourceID),
+		DataDir:       filepath.Join(roots.data, r.appID, "resources", resourceID),
+		CredentialDir: filepath.Join(roots.credentials, "resources", resourceID),
+		CacheDir:      filepath.Join(roots.cache, r.appID, "resources", resourceID),
+		LogsDir:       filepath.Join(roots.logs, r.appID, "resources", resourceID),
+		StateDir:      filepath.Join(roots.state, r.appID, "resources", resourceID),
 	}, nil
 }
 
@@ -80,6 +81,8 @@ func (r *Resolver) ResourcesRoot(class Class, rootOverride string) (string, erro
 		root = roots.config
 	case ClassData:
 		root = roots.data
+	case ClassCredential:
+		return filepath.Join(roots.credentials, "resources"), nil
 	case ClassCache:
 		root = roots.cache
 	case ClassLogs:

@@ -22,6 +22,7 @@ import (
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
+	"github.com/vrooli/vrooli/internal/tuning"
 )
 
 const Version = "0.8.112"
@@ -276,7 +277,7 @@ func Provision(ctx context.Context, source string, install func(context.Context,
 	defer os.RemoveAll(candidate)
 	for _, name := range []string{"package.json", "package-lock.json"} {
 		b, _ := closure.ReadFile(name)
-		if err = os.WriteFile(filepath.Join(candidate, name), b, 0o600); err != nil {
+		if err = os.WriteFile(filepath.Join(candidate, name), b, tuning.PermSecret); err != nil {
 			return "", err
 		}
 	}
@@ -313,7 +314,7 @@ func Provision(ctx context.Context, source string, install func(context.Context,
 		return output, err
 	}
 	receipt, _ := json.MarshalIndent(Installation{Version: Version, Closure: ClosureID(), Tree: tree, Entry: entry, OS: runtime.GOOS, Arch: runtime.GOARCH}, "", "  ")
-	if err = os.WriteFile(filepath.Join(candidate, "installation.json"), append(receipt, '\n'), 0o600); err != nil {
+	if err = os.WriteFile(filepath.Join(candidate, "installation.json"), append(receipt, '\n'), tuning.PermSecret); err != nil {
 		return output, err
 	}
 	if err = os.Rename(candidate, dest); err != nil {

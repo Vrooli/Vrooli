@@ -30,6 +30,8 @@ type AnalyzeClosureRequest struct {
 	RecipeDigest  string                 `protobuf:"bytes,4,opt,name=recipe_digest,json=recipeDigest,proto3" json:"recipe_digest,omitempty"`
 	Recipe        *ExportRecipe          `protobuf:"bytes,5,opt,name=recipe,proto3" json:"recipe,omitempty"`
 	Snapshot      *SourceSnapshot        `protobuf:"bytes,6,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
+	TargetKind    string                 `protobuf:"bytes,7,opt,name=target_kind,json=targetKind,proto3" json:"target_kind,omitempty"`
+	TargetId      string                 `protobuf:"bytes,8,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -106,6 +108,150 @@ func (x *AnalyzeClosureRequest) GetSnapshot() *SourceSnapshot {
 	return nil
 }
 
+func (x *AnalyzeClosureRequest) GetTargetKind() string {
+	if x != nil {
+		return x.TargetKind
+	}
+	return ""
+}
+
+func (x *AnalyzeClosureRequest) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+type ListSourceTargetsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty means scenario and resource targets. Other values filter to one
+	// canonical kind.
+	Kind          string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Query         string `protobuf:"bytes,2,opt,name=query,proto3" json:"query,omitempty"`
+	Limit         int32  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSourceTargetsRequest) Reset() {
+	*x = ListSourceTargetsRequest{}
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSourceTargetsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSourceTargetsRequest) ProtoMessage() {}
+
+func (x *ListSourceTargetsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSourceTargetsRequest.ProtoReflect.Descriptor instead.
+func (*ListSourceTargetsRequest) Descriptor() ([]byte, []int) {
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ListSourceTargetsRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *ListSourceTargetsRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *ListSourceTargetsRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListSourceTargetsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Targets       []*SourceTarget        `protobuf:"bytes,1,rep,name=targets,proto3" json:"targets,omitempty"`
+	SourceOfTruth string                 `protobuf:"bytes,2,opt,name=source_of_truth,json=sourceOfTruth,proto3" json:"source_of_truth,omitempty"`
+	ObservedAt    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	Freshness     string                 `protobuf:"bytes,4,opt,name=freshness,proto3" json:"freshness,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSourceTargetsResponse) Reset() {
+	*x = ListSourceTargetsResponse{}
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSourceTargetsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSourceTargetsResponse) ProtoMessage() {}
+
+func (x *ListSourceTargetsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSourceTargetsResponse.ProtoReflect.Descriptor instead.
+func (*ListSourceTargetsResponse) Descriptor() ([]byte, []int) {
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ListSourceTargetsResponse) GetTargets() []*SourceTarget {
+	if x != nil {
+		return x.Targets
+	}
+	return nil
+}
+
+func (x *ListSourceTargetsResponse) GetSourceOfTruth() string {
+	if x != nil {
+		return x.SourceOfTruth
+	}
+	return ""
+}
+
+func (x *ListSourceTargetsResponse) GetObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return nil
+}
+
+func (x *ListSourceTargetsResponse) GetFreshness() string {
+	if x != nil {
+		return x.Freshness
+	}
+	return ""
+}
+
 type ExportRecipe struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	SchemaVersion     int32                  `protobuf:"varint,1,opt,name=schema_version,json=schemaVersion,proto3" json:"schema_version,omitempty"`
@@ -117,13 +263,17 @@ type ExportRecipe struct {
 	ArchiveFormat     string                 `protobuf:"bytes,7,opt,name=archive_format,json=archiveFormat,proto3" json:"archive_format,omitempty"`
 	Deterministic     bool                   `protobuf:"varint,8,opt,name=deterministic,proto3" json:"deterministic,omitempty"`
 	RecipeDigest      string                 `protobuf:"bytes,9,opt,name=recipe_digest,json=recipeDigest,proto3" json:"recipe_digest,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	TargetKind        string                 `protobuf:"bytes,10,opt,name=target_kind,json=targetKind,proto3" json:"target_kind,omitempty"`
+	TargetId          string                 `protobuf:"bytes,11,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	// Canonical path-preserving layout selected for the verified artifact.
+	LayoutProfile string `protobuf:"bytes,12,opt,name=layout_profile,json=layoutProfile,proto3" json:"layout_profile,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ExportRecipe) Reset() {
 	*x = ExportRecipe{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[1]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -135,7 +285,7 @@ func (x *ExportRecipe) String() string {
 func (*ExportRecipe) ProtoMessage() {}
 
 func (x *ExportRecipe) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[1]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -148,7 +298,7 @@ func (x *ExportRecipe) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportRecipe.ProtoReflect.Descriptor instead.
 func (*ExportRecipe) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{1}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ExportRecipe) GetSchemaVersion() int32 {
@@ -214,6 +364,27 @@ func (x *ExportRecipe) GetRecipeDigest() string {
 	return ""
 }
 
+func (x *ExportRecipe) GetTargetKind() string {
+	if x != nil {
+		return x.TargetKind
+	}
+	return ""
+}
+
+func (x *ExportRecipe) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+func (x *ExportRecipe) GetLayoutProfile() string {
+	if x != nil {
+		return x.LayoutProfile
+	}
+	return ""
+}
+
 type SourceSnapshot struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Scenario      string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
@@ -227,7 +398,7 @@ type SourceSnapshot struct {
 
 func (x *SourceSnapshot) Reset() {
 	*x = SourceSnapshot{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[2]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -239,7 +410,7 @@ func (x *SourceSnapshot) String() string {
 func (*SourceSnapshot) ProtoMessage() {}
 
 func (x *SourceSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[2]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -252,7 +423,7 @@ func (x *SourceSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SourceSnapshot.ProtoReflect.Descriptor instead.
 func (*SourceSnapshot) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{2}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *SourceSnapshot) GetScenario() string {
@@ -303,7 +474,7 @@ type SourceFile struct {
 
 func (x *SourceFile) Reset() {
 	*x = SourceFile{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[3]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -315,7 +486,7 @@ func (x *SourceFile) String() string {
 func (*SourceFile) ProtoMessage() {}
 
 func (x *SourceFile) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[3]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -328,7 +499,7 @@ func (x *SourceFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SourceFile.ProtoReflect.Descriptor instead.
 func (*SourceFile) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{3}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SourceFile) GetSourcePath() string {
@@ -376,7 +547,7 @@ type ClosureNode struct {
 
 func (x *ClosureNode) Reset() {
 	*x = ClosureNode{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[4]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -388,7 +559,7 @@ func (x *ClosureNode) String() string {
 func (*ClosureNode) ProtoMessage() {}
 
 func (x *ClosureNode) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[4]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -401,7 +572,7 @@ func (x *ClosureNode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClosureNode.ProtoReflect.Descriptor instead.
 func (*ClosureNode) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{4}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ClosureNode) GetId() string {
@@ -428,7 +599,7 @@ type RewriteProposal struct {
 
 func (x *RewriteProposal) Reset() {
 	*x = RewriteProposal{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[5]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -440,7 +611,7 @@ func (x *RewriteProposal) String() string {
 func (*RewriteProposal) ProtoMessage() {}
 
 func (x *RewriteProposal) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[5]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -453,7 +624,7 @@ func (x *RewriteProposal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RewriteProposal.ProtoReflect.Descriptor instead.
 func (*RewriteProposal) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{5}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *RewriteProposal) GetKind() string {
@@ -479,13 +650,14 @@ type SourceClosure struct {
 	Rewrites      []*RewriteProposal     `protobuf:"bytes,5,rep,name=rewrites,proto3" json:"rewrites,omitempty"`
 	Unresolved    []string               `protobuf:"bytes,6,rep,name=unresolved,proto3" json:"unresolved,omitempty"`
 	ClosureDigest string                 `protobuf:"bytes,7,opt,name=closure_digest,json=closureDigest,proto3" json:"closure_digest,omitempty"`
+	SourceTargets []*SourceTarget        `protobuf:"bytes,8,rep,name=source_targets,json=sourceTargets,proto3" json:"source_targets,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SourceClosure) Reset() {
 	*x = SourceClosure{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[6]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -497,7 +669,7 @@ func (x *SourceClosure) String() string {
 func (*SourceClosure) ProtoMessage() {}
 
 func (x *SourceClosure) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[6]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -510,7 +682,7 @@ func (x *SourceClosure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SourceClosure.ProtoReflect.Descriptor instead.
 func (*SourceClosure) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{6}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *SourceClosure) GetSourceDigest() string {
@@ -562,6 +734,73 @@ func (x *SourceClosure) GetClosureDigest() string {
 	return ""
 }
 
+func (x *SourceClosure) GetSourceTargets() []*SourceTarget {
+	if x != nil {
+		return x.SourceTargets
+	}
+	return nil
+}
+
+type SourceTarget struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	Label         string                 `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SourceTarget) Reset() {
+	*x = SourceTarget{}
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SourceTarget) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SourceTarget) ProtoMessage() {}
+
+func (x *SourceTarget) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SourceTarget.ProtoReflect.Descriptor instead.
+func (*SourceTarget) Descriptor() ([]byte, []int) {
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *SourceTarget) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *SourceTarget) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SourceTarget) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
 type ClosureResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Closure       *SourceClosure         `protobuf:"bytes,1,opt,name=closure,proto3" json:"closure,omitempty"`
@@ -571,7 +810,7 @@ type ClosureResponse struct {
 
 func (x *ClosureResponse) Reset() {
 	*x = ClosureResponse{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[7]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -583,7 +822,7 @@ func (x *ClosureResponse) String() string {
 func (*ClosureResponse) ProtoMessage() {}
 
 func (x *ClosureResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[7]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -596,7 +835,7 @@ func (x *ClosureResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClosureResponse.ProtoReflect.Descriptor instead.
 func (*ClosureResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{7}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ClosureResponse) GetClosure() *SourceClosure {
@@ -613,13 +852,15 @@ type AssembleExportRequest struct {
 	SourceDigest  string                 `protobuf:"bytes,3,opt,name=source_digest,json=sourceDigest,proto3" json:"source_digest,omitempty"`
 	RecipeYaml    string                 `protobuf:"bytes,4,opt,name=recipe_yaml,json=recipeYaml,proto3" json:"recipe_yaml,omitempty"`
 	OutputPath    string                 `protobuf:"bytes,5,opt,name=output_path,json=outputPath,proto3" json:"output_path,omitempty"`
+	TargetKind    string                 `protobuf:"bytes,6,opt,name=target_kind,json=targetKind,proto3" json:"target_kind,omitempty"`
+	TargetId      string                 `protobuf:"bytes,7,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AssembleExportRequest) Reset() {
 	*x = AssembleExportRequest{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[8]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -631,7 +872,7 @@ func (x *AssembleExportRequest) String() string {
 func (*AssembleExportRequest) ProtoMessage() {}
 
 func (x *AssembleExportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[8]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -644,7 +885,7 @@ func (x *AssembleExportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssembleExportRequest.ProtoReflect.Descriptor instead.
 func (*AssembleExportRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{8}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *AssembleExportRequest) GetScenario() string {
@@ -682,6 +923,20 @@ func (x *AssembleExportRequest) GetOutputPath() string {
 	return ""
 }
 
+func (x *AssembleExportRequest) GetTargetKind() string {
+	if x != nil {
+		return x.TargetKind
+	}
+	return ""
+}
+
+func (x *AssembleExportRequest) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
 type ArtifactManifestEntry struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
@@ -695,7 +950,7 @@ type ArtifactManifestEntry struct {
 
 func (x *ArtifactManifestEntry) Reset() {
 	*x = ArtifactManifestEntry{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[9]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -707,7 +962,7 @@ func (x *ArtifactManifestEntry) String() string {
 func (*ArtifactManifestEntry) ProtoMessage() {}
 
 func (x *ArtifactManifestEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[9]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -720,7 +975,7 @@ func (x *ArtifactManifestEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArtifactManifestEntry.ProtoReflect.Descriptor instead.
 func (*ArtifactManifestEntry) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{9}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ArtifactManifestEntry) GetPath() string {
@@ -769,13 +1024,14 @@ type Artifact struct {
 	ArchiveDigest  string                   `protobuf:"bytes,7,opt,name=archive_digest,json=archiveDigest,proto3" json:"archive_digest,omitempty"`
 	ArchivePath    string                   `protobuf:"bytes,8,opt,name=archive_path,json=archivePath,proto3" json:"archive_path,omitempty"`
 	Status         string                   `protobuf:"bytes,9,opt,name=status,proto3" json:"status,omitempty"`
+	LayoutProfile  string                   `protobuf:"bytes,10,opt,name=layout_profile,json=layoutProfile,proto3" json:"layout_profile,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Artifact) Reset() {
 	*x = Artifact{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[10]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -787,7 +1043,7 @@ func (x *Artifact) String() string {
 func (*Artifact) ProtoMessage() {}
 
 func (x *Artifact) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[10]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -800,7 +1056,7 @@ func (x *Artifact) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Artifact.ProtoReflect.Descriptor instead.
 func (*Artifact) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{10}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Artifact) GetArtifactId() string {
@@ -866,6 +1122,13 @@ func (x *Artifact) GetStatus() string {
 	return ""
 }
 
+func (x *Artifact) GetLayoutProfile() string {
+	if x != nil {
+		return x.LayoutProfile
+	}
+	return ""
+}
+
 type ArtifactResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Artifact      *Artifact              `protobuf:"bytes,1,opt,name=artifact,proto3" json:"artifact,omitempty"`
@@ -875,7 +1138,7 @@ type ArtifactResponse struct {
 
 func (x *ArtifactResponse) Reset() {
 	*x = ArtifactResponse{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[11]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -887,7 +1150,7 @@ func (x *ArtifactResponse) String() string {
 func (*ArtifactResponse) ProtoMessage() {}
 
 func (x *ArtifactResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[11]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -900,7 +1163,7 @@ func (x *ArtifactResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArtifactResponse.ProtoReflect.Descriptor instead.
 func (*ArtifactResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{11}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ArtifactResponse) GetArtifact() *Artifact {
@@ -922,7 +1185,7 @@ type VerifyExportRequest struct {
 
 func (x *VerifyExportRequest) Reset() {
 	*x = VerifyExportRequest{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[12]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -934,7 +1197,7 @@ func (x *VerifyExportRequest) String() string {
 func (*VerifyExportRequest) ProtoMessage() {}
 
 func (x *VerifyExportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[12]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -947,7 +1210,7 @@ func (x *VerifyExportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyExportRequest.ProtoReflect.Descriptor instead.
 func (*VerifyExportRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{12}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *VerifyExportRequest) GetArtifactId() string {
@@ -993,7 +1256,7 @@ type VerificationResponse struct {
 
 func (x *VerificationResponse) Reset() {
 	*x = VerificationResponse{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[13]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1005,7 +1268,7 @@ func (x *VerificationResponse) String() string {
 func (*VerificationResponse) ProtoMessage() {}
 
 func (x *VerificationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[13]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1018,7 +1281,7 @@ func (x *VerificationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerificationResponse.ProtoReflect.Descriptor instead.
 func (*VerificationResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{13}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *VerificationResponse) GetVerificationId() string {
@@ -1080,7 +1343,7 @@ type DownloadVerifiedExportRequest struct {
 
 func (x *DownloadVerifiedExportRequest) Reset() {
 	*x = DownloadVerifiedExportRequest{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[14]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1092,7 +1355,7 @@ func (x *DownloadVerifiedExportRequest) String() string {
 func (*DownloadVerifiedExportRequest) ProtoMessage() {}
 
 func (x *DownloadVerifiedExportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[14]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1105,7 +1368,7 @@ func (x *DownloadVerifiedExportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DownloadVerifiedExportRequest.ProtoReflect.Descriptor instead.
 func (*DownloadVerifiedExportRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{14}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DownloadVerifiedExportRequest) GetArtifactId() string {
@@ -1136,7 +1399,7 @@ type ExportChunk struct {
 
 func (x *ExportChunk) Reset() {
 	*x = ExportChunk{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[15]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1148,7 +1411,7 @@ func (x *ExportChunk) String() string {
 func (*ExportChunk) ProtoMessage() {}
 
 func (x *ExportChunk) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[15]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1161,7 +1424,7 @@ func (x *ExportChunk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportChunk.ProtoReflect.Descriptor instead.
 func (*ExportChunk) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{15}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ExportChunk) GetOffset() uint64 {
@@ -1205,7 +1468,7 @@ type PreparePublicationRequest struct {
 
 func (x *PreparePublicationRequest) Reset() {
 	*x = PreparePublicationRequest{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[16]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1217,7 +1480,7 @@ func (x *PreparePublicationRequest) String() string {
 func (*PreparePublicationRequest) ProtoMessage() {}
 
 func (x *PreparePublicationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[16]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1230,7 +1493,7 @@ func (x *PreparePublicationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreparePublicationRequest.ProtoReflect.Descriptor instead.
 func (*PreparePublicationRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{16}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *PreparePublicationRequest) GetDistributionId() string {
@@ -1282,7 +1545,7 @@ type PublicationPreviewResponse struct {
 
 func (x *PublicationPreviewResponse) Reset() {
 	*x = PublicationPreviewResponse{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[17]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1294,7 +1557,7 @@ func (x *PublicationPreviewResponse) String() string {
 func (*PublicationPreviewResponse) ProtoMessage() {}
 
 func (x *PublicationPreviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[17]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1307,7 +1570,7 @@ func (x *PublicationPreviewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublicationPreviewResponse.ProtoReflect.Descriptor instead.
 func (*PublicationPreviewResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{17}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *PublicationPreviewResponse) GetDistributionId() string {
@@ -1363,7 +1626,7 @@ type ListDistributionsRequest struct {
 
 func (x *ListDistributionsRequest) Reset() {
 	*x = ListDistributionsRequest{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[18]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1375,7 +1638,7 @@ func (x *ListDistributionsRequest) String() string {
 func (*ListDistributionsRequest) ProtoMessage() {}
 
 func (x *ListDistributionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[18]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1388,7 +1651,7 @@ func (x *ListDistributionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDistributionsRequest.ProtoReflect.Descriptor instead.
 func (*ListDistributionsRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{18}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListDistributionsRequest) GetScenario() string {
@@ -1425,7 +1688,7 @@ type ListDistributionsResponse struct {
 
 func (x *ListDistributionsResponse) Reset() {
 	*x = ListDistributionsResponse{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[19]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1437,7 +1700,7 @@ func (x *ListDistributionsResponse) String() string {
 func (*ListDistributionsResponse) ProtoMessage() {}
 
 func (x *ListDistributionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[19]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1450,7 +1713,7 @@ func (x *ListDistributionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDistributionsResponse.ProtoReflect.Descriptor instead.
 func (*ListDistributionsResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{19}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListDistributionsResponse) GetDistributions() []*Distribution {
@@ -1497,7 +1760,7 @@ type GetDistributionRequest struct {
 
 func (x *GetDistributionRequest) Reset() {
 	*x = GetDistributionRequest{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[20]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1509,7 +1772,7 @@ func (x *GetDistributionRequest) String() string {
 func (*GetDistributionRequest) ProtoMessage() {}
 
 func (x *GetDistributionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[20]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1522,7 +1785,7 @@ func (x *GetDistributionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDistributionRequest.ProtoReflect.Descriptor instead.
 func (*GetDistributionRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{20}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetDistributionRequest) GetDistributionId() string {
@@ -1557,13 +1820,16 @@ type Distribution struct {
 	DestinationRevision       string                 `protobuf:"bytes,21,opt,name=destination_revision,json=destinationRevision,proto3" json:"destination_revision,omitempty"`
 	ReadbackReceipt           string                 `protobuf:"bytes,22,opt,name=readback_receipt,json=readbackReceipt,proto3" json:"readback_receipt,omitempty"`
 	WorkflowUrl               string                 `protobuf:"bytes,23,opt,name=workflow_url,json=workflowUrl,proto3" json:"workflow_url,omitempty"`
+	TargetKind                string                 `protobuf:"bytes,24,opt,name=target_kind,json=targetKind,proto3" json:"target_kind,omitempty"`
+	TargetId                  string                 `protobuf:"bytes,25,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	LayoutProfile             string                 `protobuf:"bytes,26,opt,name=layout_profile,json=layoutProfile,proto3" json:"layout_profile,omitempty"`
 	unknownFields             protoimpl.UnknownFields
 	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *Distribution) Reset() {
 	*x = Distribution{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[21]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1575,7 +1841,7 @@ func (x *Distribution) String() string {
 func (*Distribution) ProtoMessage() {}
 
 func (x *Distribution) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[21]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1588,7 +1854,7 @@ func (x *Distribution) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Distribution.ProtoReflect.Descriptor instead.
 func (*Distribution) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{21}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *Distribution) GetDistributionId() string {
@@ -1752,6 +2018,27 @@ func (x *Distribution) GetWorkflowUrl() string {
 	return ""
 }
 
+func (x *Distribution) GetTargetKind() string {
+	if x != nil {
+		return x.TargetKind
+	}
+	return ""
+}
+
+func (x *Distribution) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+func (x *Distribution) GetLayoutProfile() string {
+	if x != nil {
+		return x.LayoutProfile
+	}
+	return ""
+}
+
 type DistributionResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Distribution  *Distribution          `protobuf:"bytes,1,opt,name=distribution,proto3" json:"distribution,omitempty"`
@@ -1761,7 +2048,7 @@ type DistributionResponse struct {
 
 func (x *DistributionResponse) Reset() {
 	*x = DistributionResponse{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[22]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1773,7 +2060,7 @@ func (x *DistributionResponse) String() string {
 func (*DistributionResponse) ProtoMessage() {}
 
 func (x *DistributionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[22]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1786,7 +2073,7 @@ func (x *DistributionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DistributionResponse.ProtoReflect.Descriptor instead.
 func (*DistributionResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{22}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *DistributionResponse) GetDistribution() *Distribution {
@@ -1805,7 +2092,7 @@ type GetDistributionContentsRequest struct {
 
 func (x *GetDistributionContentsRequest) Reset() {
 	*x = GetDistributionContentsRequest{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[23]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1817,7 +2104,7 @@ func (x *GetDistributionContentsRequest) String() string {
 func (*GetDistributionContentsRequest) ProtoMessage() {}
 
 func (x *GetDistributionContentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[23]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1830,7 +2117,7 @@ func (x *GetDistributionContentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDistributionContentsRequest.ProtoReflect.Descriptor instead.
 func (*GetDistributionContentsRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{23}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *GetDistributionContentsRequest) GetDistributionId() string {
@@ -1853,7 +2140,7 @@ type DistributionContent struct {
 
 func (x *DistributionContent) Reset() {
 	*x = DistributionContent{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[24]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1865,7 +2152,7 @@ func (x *DistributionContent) String() string {
 func (*DistributionContent) ProtoMessage() {}
 
 func (x *DistributionContent) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[24]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1878,7 +2165,7 @@ func (x *DistributionContent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DistributionContent.ProtoReflect.Descriptor instead.
 func (*DistributionContent) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{24}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *DistributionContent) GetPath() string {
@@ -1927,7 +2214,7 @@ type DistributionExclusion struct {
 
 func (x *DistributionExclusion) Reset() {
 	*x = DistributionExclusion{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[25]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1939,7 +2226,7 @@ func (x *DistributionExclusion) String() string {
 func (*DistributionExclusion) ProtoMessage() {}
 
 func (x *DistributionExclusion) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[25]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1952,7 +2239,7 @@ func (x *DistributionExclusion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DistributionExclusion.ProtoReflect.Descriptor instead.
 func (*DistributionExclusion) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{25}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *DistributionExclusion) GetPath() string {
@@ -1992,7 +2279,7 @@ type DistributionContentsResponse struct {
 
 func (x *DistributionContentsResponse) Reset() {
 	*x = DistributionContentsResponse{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[26]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2004,7 +2291,7 @@ func (x *DistributionContentsResponse) String() string {
 func (*DistributionContentsResponse) ProtoMessage() {}
 
 func (x *DistributionContentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[26]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2017,7 +2304,7 @@ func (x *DistributionContentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DistributionContentsResponse.ProtoReflect.Descriptor instead.
 func (*DistributionContentsResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{26}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *DistributionContentsResponse) GetDistributionId() string {
@@ -2085,7 +2372,7 @@ type GetPublicationHandoffRequest struct {
 
 func (x *GetPublicationHandoffRequest) Reset() {
 	*x = GetPublicationHandoffRequest{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[27]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2097,7 +2384,7 @@ func (x *GetPublicationHandoffRequest) String() string {
 func (*GetPublicationHandoffRequest) ProtoMessage() {}
 
 func (x *GetPublicationHandoffRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[27]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2110,7 +2397,7 @@ func (x *GetPublicationHandoffRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPublicationHandoffRequest.ProtoReflect.Descriptor instead.
 func (*GetPublicationHandoffRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{27}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *GetPublicationHandoffRequest) GetDistributionId() string {
@@ -2140,7 +2427,7 @@ type PublicationHandoffResponse struct {
 
 func (x *PublicationHandoffResponse) Reset() {
 	*x = PublicationHandoffResponse{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[28]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2152,7 +2439,7 @@ func (x *PublicationHandoffResponse) String() string {
 func (*PublicationHandoffResponse) ProtoMessage() {}
 
 func (x *PublicationHandoffResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[28]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2165,7 +2452,7 @@ func (x *PublicationHandoffResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublicationHandoffResponse.ProtoReflect.Descriptor instead.
 func (*PublicationHandoffResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{28}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *PublicationHandoffResponse) GetDistributionId() string {
@@ -2261,7 +2548,7 @@ type GetDistributionDriftRequest struct {
 
 func (x *GetDistributionDriftRequest) Reset() {
 	*x = GetDistributionDriftRequest{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[29]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2273,7 +2560,7 @@ func (x *GetDistributionDriftRequest) String() string {
 func (*GetDistributionDriftRequest) ProtoMessage() {}
 
 func (x *GetDistributionDriftRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[29]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2286,7 +2573,7 @@ func (x *GetDistributionDriftRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDistributionDriftRequest.ProtoReflect.Descriptor instead.
 func (*GetDistributionDriftRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{29}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetDistributionDriftRequest) GetDistributionId() string {
@@ -2316,7 +2603,7 @@ type DistributionDriftResponse struct {
 
 func (x *DistributionDriftResponse) Reset() {
 	*x = DistributionDriftResponse{}
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[30]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2328,7 +2615,7 @@ func (x *DistributionDriftResponse) String() string {
 func (*DistributionDriftResponse) ProtoMessage() {}
 
 func (x *DistributionDriftResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[30]
+	mi := &file_scenario_to_repository_v1_source_source_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2341,7 +2628,7 @@ func (x *DistributionDriftResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DistributionDriftResponse.ProtoReflect.Descriptor instead.
 func (*DistributionDriftResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{30}
+	return file_scenario_to_repository_v1_source_source_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *DistributionDriftResponse) GetDistributionId() string {
@@ -2432,7 +2719,7 @@ var File_scenario_to_repository_v1_source_source_proto protoreflect.FileDescript
 
 const file_scenario_to_repository_v1_source_source_proto_rawDesc = "" +
 	"\n" +
-	"-scenario-to-repository/v1/source/source.proto\x12'vrooli.scenario_to_repository.v1.source\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc2\x02\n" +
+	"-scenario-to-repository/v1/source/source.proto\x12'vrooli.scenario_to_repository.v1.source\x1a\x1fgoogle/protobuf/timestamp.proto\"\x80\x03\n" +
 	"\x15AnalyzeClosureRequest\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x1f\n" +
 	"\vsource_root\x18\x02 \x01(\tR\n" +
@@ -2440,7 +2727,20 @@ const file_scenario_to_repository_v1_source_source_proto_rawDesc = "" +
 	"\rsource_digest\x18\x03 \x01(\tR\fsourceDigest\x12#\n" +
 	"\rrecipe_digest\x18\x04 \x01(\tR\frecipeDigest\x12M\n" +
 	"\x06recipe\x18\x05 \x01(\v25.vrooli.scenario_to_repository.v1.source.ExportRecipeR\x06recipe\x12S\n" +
-	"\bsnapshot\x18\x06 \x01(\v27.vrooli.scenario_to_repository.v1.source.SourceSnapshotR\bsnapshot\"\xd6\x02\n" +
+	"\bsnapshot\x18\x06 \x01(\v27.vrooli.scenario_to_repository.v1.source.SourceSnapshotR\bsnapshot\x12\x1f\n" +
+	"\vtarget_kind\x18\a \x01(\tR\n" +
+	"targetKind\x12\x1b\n" +
+	"\ttarget_id\x18\b \x01(\tR\btargetId\"Z\n" +
+	"\x18ListSourceTargetsRequest\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x14\n" +
+	"\x05query\x18\x02 \x01(\tR\x05query\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"\xef\x01\n" +
+	"\x19ListSourceTargetsResponse\x12O\n" +
+	"\atargets\x18\x01 \x03(\v25.vrooli.scenario_to_repository.v1.source.SourceTargetR\atargets\x12&\n" +
+	"\x0fsource_of_truth\x18\x02 \x01(\tR\rsourceOfTruth\x12;\n" +
+	"\vobserved_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"observedAt\x12\x1c\n" +
+	"\tfreshness\x18\x04 \x01(\tR\tfreshness\"\xbb\x03\n" +
 	"\fExportRecipe\x12%\n" +
 	"\x0eschema_version\x18\x01 \x01(\x05R\rschemaVersion\x12\x1a\n" +
 	"\bscenario\x18\x02 \x01(\tR\bscenario\x12\x12\n" +
@@ -2451,7 +2751,12 @@ const file_scenario_to_repository_v1_source_source_proto_rawDesc = "" +
 	"\x13runtime_profile_ref\x18\x06 \x01(\tR\x11runtimeProfileRef\x12%\n" +
 	"\x0earchive_format\x18\a \x01(\tR\rarchiveFormat\x12$\n" +
 	"\rdeterministic\x18\b \x01(\bR\rdeterministic\x12#\n" +
-	"\rrecipe_digest\x18\t \x01(\tR\frecipeDigest\"\xd1\x01\n" +
+	"\rrecipe_digest\x18\t \x01(\tR\frecipeDigest\x12\x1f\n" +
+	"\vtarget_kind\x18\n" +
+	" \x01(\tR\n" +
+	"targetKind\x12\x1b\n" +
+	"\ttarget_id\x18\v \x01(\tR\btargetId\x12%\n" +
+	"\x0elayout_profile\x18\f \x01(\tR\rlayoutProfile\"\xd1\x01\n" +
 	"\x0eSourceSnapshot\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12#\n" +
 	"\rsource_digest\x18\x02 \x01(\tR\fsourceDigest\x12%\n" +
@@ -2474,7 +2779,7 @@ const file_scenario_to_repository_v1_source_source_proto_rawDesc = "" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\"H\n" +
 	"\x0fRewriteProposal\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12!\n" +
-	"\fproposal_ref\x18\x02 \x01(\tR\vproposalRef\"\x84\x03\n" +
+	"\fproposal_ref\x18\x02 \x01(\tR\vproposalRef\"\xe2\x03\n" +
 	"\rSourceClosure\x12#\n" +
 	"\rsource_digest\x18\x01 \x01(\tR\fsourceDigest\x12\x1a\n" +
 	"\bscenario\x18\x02 \x01(\tR\bscenario\x12J\n" +
@@ -2484,9 +2789,14 @@ const file_scenario_to_repository_v1_source_source_proto_rawDesc = "" +
 	"\n" +
 	"unresolved\x18\x06 \x03(\tR\n" +
 	"unresolved\x12%\n" +
-	"\x0eclosure_digest\x18\a \x01(\tR\rclosureDigest\"c\n" +
+	"\x0eclosure_digest\x18\a \x01(\tR\rclosureDigest\x12\\\n" +
+	"\x0esource_targets\x18\b \x03(\v25.vrooli.scenario_to_repository.v1.source.SourceTargetR\rsourceTargets\"H\n" +
+	"\fSourceTarget\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\x14\n" +
+	"\x05label\x18\x03 \x01(\tR\x05label\"c\n" +
 	"\x0fClosureResponse\x12P\n" +
-	"\aclosure\x18\x01 \x01(\v26.vrooli.scenario_to_repository.v1.source.SourceClosureR\aclosure\"\xbb\x01\n" +
+	"\aclosure\x18\x01 \x01(\v26.vrooli.scenario_to_repository.v1.source.SourceClosureR\aclosure\"\xf9\x01\n" +
 	"\x15AssembleExportRequest\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x1f\n" +
 	"\vsource_root\x18\x02 \x01(\tR\n" +
@@ -2495,7 +2805,10 @@ const file_scenario_to_repository_v1_source_source_proto_rawDesc = "" +
 	"\vrecipe_yaml\x18\x04 \x01(\tR\n" +
 	"recipeYaml\x12\x1f\n" +
 	"\voutput_path\x18\x05 \x01(\tR\n" +
-	"outputPath\"\x97\x01\n" +
+	"outputPath\x12\x1f\n" +
+	"\vtarget_kind\x18\x06 \x01(\tR\n" +
+	"targetKind\x12\x1b\n" +
+	"\ttarget_id\x18\a \x01(\tR\btargetId\"\x97\x01\n" +
 	"\x15ArtifactManifestEntry\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x16\n" +
 	"\x06sha256\x18\x02 \x01(\tR\x06sha256\x12\x12\n" +
@@ -2503,7 +2816,7 @@ const file_scenario_to_repository_v1_source_source_proto_rawDesc = "" +
 	"\vsource_path\x18\x04 \x01(\tR\n" +
 	"sourcePath\x12\x1d\n" +
 	"\n" +
-	"size_bytes\x18\x05 \x01(\x04R\tsizeBytes\"\xfd\x02\n" +
+	"size_bytes\x18\x05 \x01(\x04R\tsizeBytes\"\xa4\x03\n" +
 	"\bArtifact\x12\x1f\n" +
 	"\vartifact_id\x18\x01 \x01(\tR\n" +
 	"artifactId\x12#\n" +
@@ -2514,7 +2827,9 @@ const file_scenario_to_repository_v1_source_source_proto_rawDesc = "" +
 	"\x0fmanifest_digest\x18\x06 \x01(\tR\x0emanifestDigest\x12%\n" +
 	"\x0earchive_digest\x18\a \x01(\tR\rarchiveDigest\x12!\n" +
 	"\farchive_path\x18\b \x01(\tR\varchivePath\x12\x16\n" +
-	"\x06status\x18\t \x01(\tR\x06status\"a\n" +
+	"\x06status\x18\t \x01(\tR\x06status\x12%\n" +
+	"\x0elayout_profile\x18\n" +
+	" \x01(\tR\rlayoutProfile\"a\n" +
 	"\x10ArtifactResponse\x12M\n" +
 	"\bartifact\x18\x01 \x01(\v21.vrooli.scenario_to_repository.v1.source.ArtifactR\bartifact\"\xcc\x01\n" +
 	"\x13VerifyExportRequest\x12\x1f\n" +
@@ -2569,7 +2884,7 @@ const file_scenario_to_repository_v1_source_source_proto_rawDesc = "" +
 	"\tfreshness\x18\x04 \x01(\tR\tfreshness\x12-\n" +
 	"\x12unavailable_reason\x18\x05 \x01(\tR\x11unavailableReason\"A\n" +
 	"\x16GetDistributionRequest\x12'\n" +
-	"\x0fdistribution_id\x18\x01 \x01(\tR\x0edistributionId\"\x86\b\n" +
+	"\x0fdistribution_id\x18\x01 \x01(\tR\x0edistributionId\"\xeb\b\n" +
 	"\fDistribution\x12'\n" +
 	"\x0fdistribution_id\x18\x01 \x01(\tR\x0edistributionId\x12\x1a\n" +
 	"\bscenario\x18\x02 \x01(\tR\bscenario\x12#\n" +
@@ -2597,7 +2912,11 @@ const file_scenario_to_repository_v1_source_source_proto_rawDesc = "" +
 	"driftState\x121\n" +
 	"\x14destination_revision\x18\x15 \x01(\tR\x13destinationRevision\x12)\n" +
 	"\x10readback_receipt\x18\x16 \x01(\tR\x0freadbackReceipt\x12!\n" +
-	"\fworkflow_url\x18\x17 \x01(\tR\vworkflowUrl\"q\n" +
+	"\fworkflow_url\x18\x17 \x01(\tR\vworkflowUrl\x12\x1f\n" +
+	"\vtarget_kind\x18\x18 \x01(\tR\n" +
+	"targetKind\x12\x1b\n" +
+	"\ttarget_id\x18\x19 \x01(\tR\btargetId\x12%\n" +
+	"\x0elayout_profile\x18\x1a \x01(\tR\rlayoutProfile\"q\n" +
 	"\x14DistributionResponse\x12Y\n" +
 	"\fdistribution\x18\x01 \x01(\v25.vrooli.scenario_to_repository.v1.source.DistributionR\fdistribution\"I\n" +
 	"\x1eGetDistributionContentsRequest\x12'\n" +
@@ -2661,8 +2980,9 @@ const file_scenario_to_repository_v1_source_source_proto_rawDesc = "" +
 	" \x01(\tR\rsourceOfTruth\x12;\n" +
 	"\vobserved_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"observedAt\x12\x1c\n" +
-	"\tfreshness\x18\f \x01(\tR\tfreshness2\xa3\f\n" +
-	"\x17SourceRepositoryService\x12\x8a\x01\n" +
+	"\tfreshness\x18\f \x01(\tR\tfreshness2\xc0\r\n" +
+	"\x17SourceRepositoryService\x12\x9a\x01\n" +
+	"\x11ListSourceTargets\x12A.vrooli.scenario_to_repository.v1.source.ListSourceTargetsRequest\x1aB.vrooli.scenario_to_repository.v1.source.ListSourceTargetsResponse\x12\x8a\x01\n" +
 	"\x0eAnalyzeClosure\x12>.vrooli.scenario_to_repository.v1.source.AnalyzeClosureRequest\x1a8.vrooli.scenario_to_repository.v1.source.ClosureResponse\x12\x8b\x01\n" +
 	"\x0eAssembleExport\x12>.vrooli.scenario_to_repository.v1.source.AssembleExportRequest\x1a9.vrooli.scenario_to_repository.v1.source.ArtifactResponse\x12\x8b\x01\n" +
 	"\fVerifyExport\x12<.vrooli.scenario_to_repository.v1.source.VerifyExportRequest\x1a=.vrooli.scenario_to_repository.v1.source.VerificationResponse\x12\x98\x01\n" +
@@ -2686,87 +3006,95 @@ func file_scenario_to_repository_v1_source_source_proto_rawDescGZIP() []byte {
 	return file_scenario_to_repository_v1_source_source_proto_rawDescData
 }
 
-var file_scenario_to_repository_v1_source_source_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_scenario_to_repository_v1_source_source_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
 var file_scenario_to_repository_v1_source_source_proto_goTypes = []any{
 	(*AnalyzeClosureRequest)(nil),          // 0: vrooli.scenario_to_repository.v1.source.AnalyzeClosureRequest
-	(*ExportRecipe)(nil),                   // 1: vrooli.scenario_to_repository.v1.source.ExportRecipe
-	(*SourceSnapshot)(nil),                 // 2: vrooli.scenario_to_repository.v1.source.SourceSnapshot
-	(*SourceFile)(nil),                     // 3: vrooli.scenario_to_repository.v1.source.SourceFile
-	(*ClosureNode)(nil),                    // 4: vrooli.scenario_to_repository.v1.source.ClosureNode
-	(*RewriteProposal)(nil),                // 5: vrooli.scenario_to_repository.v1.source.RewriteProposal
-	(*SourceClosure)(nil),                  // 6: vrooli.scenario_to_repository.v1.source.SourceClosure
-	(*ClosureResponse)(nil),                // 7: vrooli.scenario_to_repository.v1.source.ClosureResponse
-	(*AssembleExportRequest)(nil),          // 8: vrooli.scenario_to_repository.v1.source.AssembleExportRequest
-	(*ArtifactManifestEntry)(nil),          // 9: vrooli.scenario_to_repository.v1.source.ArtifactManifestEntry
-	(*Artifact)(nil),                       // 10: vrooli.scenario_to_repository.v1.source.Artifact
-	(*ArtifactResponse)(nil),               // 11: vrooli.scenario_to_repository.v1.source.ArtifactResponse
-	(*VerifyExportRequest)(nil),            // 12: vrooli.scenario_to_repository.v1.source.VerifyExportRequest
-	(*VerificationResponse)(nil),           // 13: vrooli.scenario_to_repository.v1.source.VerificationResponse
-	(*DownloadVerifiedExportRequest)(nil),  // 14: vrooli.scenario_to_repository.v1.source.DownloadVerifiedExportRequest
-	(*ExportChunk)(nil),                    // 15: vrooli.scenario_to_repository.v1.source.ExportChunk
-	(*PreparePublicationRequest)(nil),      // 16: vrooli.scenario_to_repository.v1.source.PreparePublicationRequest
-	(*PublicationPreviewResponse)(nil),     // 17: vrooli.scenario_to_repository.v1.source.PublicationPreviewResponse
-	(*ListDistributionsRequest)(nil),       // 18: vrooli.scenario_to_repository.v1.source.ListDistributionsRequest
-	(*ListDistributionsResponse)(nil),      // 19: vrooli.scenario_to_repository.v1.source.ListDistributionsResponse
-	(*GetDistributionRequest)(nil),         // 20: vrooli.scenario_to_repository.v1.source.GetDistributionRequest
-	(*Distribution)(nil),                   // 21: vrooli.scenario_to_repository.v1.source.Distribution
-	(*DistributionResponse)(nil),           // 22: vrooli.scenario_to_repository.v1.source.DistributionResponse
-	(*GetDistributionContentsRequest)(nil), // 23: vrooli.scenario_to_repository.v1.source.GetDistributionContentsRequest
-	(*DistributionContent)(nil),            // 24: vrooli.scenario_to_repository.v1.source.DistributionContent
-	(*DistributionExclusion)(nil),          // 25: vrooli.scenario_to_repository.v1.source.DistributionExclusion
-	(*DistributionContentsResponse)(nil),   // 26: vrooli.scenario_to_repository.v1.source.DistributionContentsResponse
-	(*GetPublicationHandoffRequest)(nil),   // 27: vrooli.scenario_to_repository.v1.source.GetPublicationHandoffRequest
-	(*PublicationHandoffResponse)(nil),     // 28: vrooli.scenario_to_repository.v1.source.PublicationHandoffResponse
-	(*GetDistributionDriftRequest)(nil),    // 29: vrooli.scenario_to_repository.v1.source.GetDistributionDriftRequest
-	(*DistributionDriftResponse)(nil),      // 30: vrooli.scenario_to_repository.v1.source.DistributionDriftResponse
-	(*timestamppb.Timestamp)(nil),          // 31: google.protobuf.Timestamp
+	(*ListSourceTargetsRequest)(nil),       // 1: vrooli.scenario_to_repository.v1.source.ListSourceTargetsRequest
+	(*ListSourceTargetsResponse)(nil),      // 2: vrooli.scenario_to_repository.v1.source.ListSourceTargetsResponse
+	(*ExportRecipe)(nil),                   // 3: vrooli.scenario_to_repository.v1.source.ExportRecipe
+	(*SourceSnapshot)(nil),                 // 4: vrooli.scenario_to_repository.v1.source.SourceSnapshot
+	(*SourceFile)(nil),                     // 5: vrooli.scenario_to_repository.v1.source.SourceFile
+	(*ClosureNode)(nil),                    // 6: vrooli.scenario_to_repository.v1.source.ClosureNode
+	(*RewriteProposal)(nil),                // 7: vrooli.scenario_to_repository.v1.source.RewriteProposal
+	(*SourceClosure)(nil),                  // 8: vrooli.scenario_to_repository.v1.source.SourceClosure
+	(*SourceTarget)(nil),                   // 9: vrooli.scenario_to_repository.v1.source.SourceTarget
+	(*ClosureResponse)(nil),                // 10: vrooli.scenario_to_repository.v1.source.ClosureResponse
+	(*AssembleExportRequest)(nil),          // 11: vrooli.scenario_to_repository.v1.source.AssembleExportRequest
+	(*ArtifactManifestEntry)(nil),          // 12: vrooli.scenario_to_repository.v1.source.ArtifactManifestEntry
+	(*Artifact)(nil),                       // 13: vrooli.scenario_to_repository.v1.source.Artifact
+	(*ArtifactResponse)(nil),               // 14: vrooli.scenario_to_repository.v1.source.ArtifactResponse
+	(*VerifyExportRequest)(nil),            // 15: vrooli.scenario_to_repository.v1.source.VerifyExportRequest
+	(*VerificationResponse)(nil),           // 16: vrooli.scenario_to_repository.v1.source.VerificationResponse
+	(*DownloadVerifiedExportRequest)(nil),  // 17: vrooli.scenario_to_repository.v1.source.DownloadVerifiedExportRequest
+	(*ExportChunk)(nil),                    // 18: vrooli.scenario_to_repository.v1.source.ExportChunk
+	(*PreparePublicationRequest)(nil),      // 19: vrooli.scenario_to_repository.v1.source.PreparePublicationRequest
+	(*PublicationPreviewResponse)(nil),     // 20: vrooli.scenario_to_repository.v1.source.PublicationPreviewResponse
+	(*ListDistributionsRequest)(nil),       // 21: vrooli.scenario_to_repository.v1.source.ListDistributionsRequest
+	(*ListDistributionsResponse)(nil),      // 22: vrooli.scenario_to_repository.v1.source.ListDistributionsResponse
+	(*GetDistributionRequest)(nil),         // 23: vrooli.scenario_to_repository.v1.source.GetDistributionRequest
+	(*Distribution)(nil),                   // 24: vrooli.scenario_to_repository.v1.source.Distribution
+	(*DistributionResponse)(nil),           // 25: vrooli.scenario_to_repository.v1.source.DistributionResponse
+	(*GetDistributionContentsRequest)(nil), // 26: vrooli.scenario_to_repository.v1.source.GetDistributionContentsRequest
+	(*DistributionContent)(nil),            // 27: vrooli.scenario_to_repository.v1.source.DistributionContent
+	(*DistributionExclusion)(nil),          // 28: vrooli.scenario_to_repository.v1.source.DistributionExclusion
+	(*DistributionContentsResponse)(nil),   // 29: vrooli.scenario_to_repository.v1.source.DistributionContentsResponse
+	(*GetPublicationHandoffRequest)(nil),   // 30: vrooli.scenario_to_repository.v1.source.GetPublicationHandoffRequest
+	(*PublicationHandoffResponse)(nil),     // 31: vrooli.scenario_to_repository.v1.source.PublicationHandoffResponse
+	(*GetDistributionDriftRequest)(nil),    // 32: vrooli.scenario_to_repository.v1.source.GetDistributionDriftRequest
+	(*DistributionDriftResponse)(nil),      // 33: vrooli.scenario_to_repository.v1.source.DistributionDriftResponse
+	(*timestamppb.Timestamp)(nil),          // 34: google.protobuf.Timestamp
 }
 var file_scenario_to_repository_v1_source_source_proto_depIdxs = []int32{
-	1,  // 0: vrooli.scenario_to_repository.v1.source.AnalyzeClosureRequest.recipe:type_name -> vrooli.scenario_to_repository.v1.source.ExportRecipe
-	2,  // 1: vrooli.scenario_to_repository.v1.source.AnalyzeClosureRequest.snapshot:type_name -> vrooli.scenario_to_repository.v1.source.SourceSnapshot
-	31, // 2: vrooli.scenario_to_repository.v1.source.SourceSnapshot.captured_at:type_name -> google.protobuf.Timestamp
-	4,  // 3: vrooli.scenario_to_repository.v1.source.SourceClosure.nodes:type_name -> vrooli.scenario_to_repository.v1.source.ClosureNode
-	3,  // 4: vrooli.scenario_to_repository.v1.source.SourceClosure.files:type_name -> vrooli.scenario_to_repository.v1.source.SourceFile
-	5,  // 5: vrooli.scenario_to_repository.v1.source.SourceClosure.rewrites:type_name -> vrooli.scenario_to_repository.v1.source.RewriteProposal
-	6,  // 6: vrooli.scenario_to_repository.v1.source.ClosureResponse.closure:type_name -> vrooli.scenario_to_repository.v1.source.SourceClosure
-	9,  // 7: vrooli.scenario_to_repository.v1.source.Artifact.files:type_name -> vrooli.scenario_to_repository.v1.source.ArtifactManifestEntry
-	10, // 8: vrooli.scenario_to_repository.v1.source.ArtifactResponse.artifact:type_name -> vrooli.scenario_to_repository.v1.source.Artifact
-	31, // 9: vrooli.scenario_to_repository.v1.source.VerificationResponse.verified_at:type_name -> google.protobuf.Timestamp
-	21, // 10: vrooli.scenario_to_repository.v1.source.ListDistributionsResponse.distributions:type_name -> vrooli.scenario_to_repository.v1.source.Distribution
-	31, // 11: vrooli.scenario_to_repository.v1.source.ListDistributionsResponse.observed_at:type_name -> google.protobuf.Timestamp
-	31, // 12: vrooli.scenario_to_repository.v1.source.Distribution.updated_at:type_name -> google.protobuf.Timestamp
-	31, // 13: vrooli.scenario_to_repository.v1.source.Distribution.source_timestamp:type_name -> google.protobuf.Timestamp
-	21, // 14: vrooli.scenario_to_repository.v1.source.DistributionResponse.distribution:type_name -> vrooli.scenario_to_repository.v1.source.Distribution
-	24, // 15: vrooli.scenario_to_repository.v1.source.DistributionContentsResponse.contents:type_name -> vrooli.scenario_to_repository.v1.source.DistributionContent
-	25, // 16: vrooli.scenario_to_repository.v1.source.DistributionContentsResponse.exclusions:type_name -> vrooli.scenario_to_repository.v1.source.DistributionExclusion
-	31, // 17: vrooli.scenario_to_repository.v1.source.DistributionContentsResponse.observed_at:type_name -> google.protobuf.Timestamp
-	31, // 18: vrooli.scenario_to_repository.v1.source.PublicationHandoffResponse.observed_at:type_name -> google.protobuf.Timestamp
-	31, // 19: vrooli.scenario_to_repository.v1.source.DistributionDriftResponse.observed_at:type_name -> google.protobuf.Timestamp
-	0,  // 20: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.AnalyzeClosure:input_type -> vrooli.scenario_to_repository.v1.source.AnalyzeClosureRequest
-	8,  // 21: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.AssembleExport:input_type -> vrooli.scenario_to_repository.v1.source.AssembleExportRequest
-	12, // 22: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.VerifyExport:input_type -> vrooli.scenario_to_repository.v1.source.VerifyExportRequest
-	14, // 23: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.DownloadVerifiedExport:input_type -> vrooli.scenario_to_repository.v1.source.DownloadVerifiedExportRequest
-	16, // 24: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.PreparePublication:input_type -> vrooli.scenario_to_repository.v1.source.PreparePublicationRequest
-	18, // 25: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.ListDistributions:input_type -> vrooli.scenario_to_repository.v1.source.ListDistributionsRequest
-	20, // 26: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.GetDistribution:input_type -> vrooli.scenario_to_repository.v1.source.GetDistributionRequest
-	23, // 27: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.GetDistributionContents:input_type -> vrooli.scenario_to_repository.v1.source.GetDistributionContentsRequest
-	27, // 28: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.GetPublicationHandoff:input_type -> vrooli.scenario_to_repository.v1.source.GetPublicationHandoffRequest
-	29, // 29: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.GetDistributionDrift:input_type -> vrooli.scenario_to_repository.v1.source.GetDistributionDriftRequest
-	7,  // 30: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.AnalyzeClosure:output_type -> vrooli.scenario_to_repository.v1.source.ClosureResponse
-	11, // 31: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.AssembleExport:output_type -> vrooli.scenario_to_repository.v1.source.ArtifactResponse
-	13, // 32: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.VerifyExport:output_type -> vrooli.scenario_to_repository.v1.source.VerificationResponse
-	15, // 33: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.DownloadVerifiedExport:output_type -> vrooli.scenario_to_repository.v1.source.ExportChunk
-	17, // 34: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.PreparePublication:output_type -> vrooli.scenario_to_repository.v1.source.PublicationPreviewResponse
-	19, // 35: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.ListDistributions:output_type -> vrooli.scenario_to_repository.v1.source.ListDistributionsResponse
-	22, // 36: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.GetDistribution:output_type -> vrooli.scenario_to_repository.v1.source.DistributionResponse
-	26, // 37: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.GetDistributionContents:output_type -> vrooli.scenario_to_repository.v1.source.DistributionContentsResponse
-	28, // 38: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.GetPublicationHandoff:output_type -> vrooli.scenario_to_repository.v1.source.PublicationHandoffResponse
-	30, // 39: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.GetDistributionDrift:output_type -> vrooli.scenario_to_repository.v1.source.DistributionDriftResponse
-	30, // [30:40] is the sub-list for method output_type
-	20, // [20:30] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	3,  // 0: vrooli.scenario_to_repository.v1.source.AnalyzeClosureRequest.recipe:type_name -> vrooli.scenario_to_repository.v1.source.ExportRecipe
+	4,  // 1: vrooli.scenario_to_repository.v1.source.AnalyzeClosureRequest.snapshot:type_name -> vrooli.scenario_to_repository.v1.source.SourceSnapshot
+	9,  // 2: vrooli.scenario_to_repository.v1.source.ListSourceTargetsResponse.targets:type_name -> vrooli.scenario_to_repository.v1.source.SourceTarget
+	34, // 3: vrooli.scenario_to_repository.v1.source.ListSourceTargetsResponse.observed_at:type_name -> google.protobuf.Timestamp
+	34, // 4: vrooli.scenario_to_repository.v1.source.SourceSnapshot.captured_at:type_name -> google.protobuf.Timestamp
+	6,  // 5: vrooli.scenario_to_repository.v1.source.SourceClosure.nodes:type_name -> vrooli.scenario_to_repository.v1.source.ClosureNode
+	5,  // 6: vrooli.scenario_to_repository.v1.source.SourceClosure.files:type_name -> vrooli.scenario_to_repository.v1.source.SourceFile
+	7,  // 7: vrooli.scenario_to_repository.v1.source.SourceClosure.rewrites:type_name -> vrooli.scenario_to_repository.v1.source.RewriteProposal
+	9,  // 8: vrooli.scenario_to_repository.v1.source.SourceClosure.source_targets:type_name -> vrooli.scenario_to_repository.v1.source.SourceTarget
+	8,  // 9: vrooli.scenario_to_repository.v1.source.ClosureResponse.closure:type_name -> vrooli.scenario_to_repository.v1.source.SourceClosure
+	12, // 10: vrooli.scenario_to_repository.v1.source.Artifact.files:type_name -> vrooli.scenario_to_repository.v1.source.ArtifactManifestEntry
+	13, // 11: vrooli.scenario_to_repository.v1.source.ArtifactResponse.artifact:type_name -> vrooli.scenario_to_repository.v1.source.Artifact
+	34, // 12: vrooli.scenario_to_repository.v1.source.VerificationResponse.verified_at:type_name -> google.protobuf.Timestamp
+	24, // 13: vrooli.scenario_to_repository.v1.source.ListDistributionsResponse.distributions:type_name -> vrooli.scenario_to_repository.v1.source.Distribution
+	34, // 14: vrooli.scenario_to_repository.v1.source.ListDistributionsResponse.observed_at:type_name -> google.protobuf.Timestamp
+	34, // 15: vrooli.scenario_to_repository.v1.source.Distribution.updated_at:type_name -> google.protobuf.Timestamp
+	34, // 16: vrooli.scenario_to_repository.v1.source.Distribution.source_timestamp:type_name -> google.protobuf.Timestamp
+	24, // 17: vrooli.scenario_to_repository.v1.source.DistributionResponse.distribution:type_name -> vrooli.scenario_to_repository.v1.source.Distribution
+	27, // 18: vrooli.scenario_to_repository.v1.source.DistributionContentsResponse.contents:type_name -> vrooli.scenario_to_repository.v1.source.DistributionContent
+	28, // 19: vrooli.scenario_to_repository.v1.source.DistributionContentsResponse.exclusions:type_name -> vrooli.scenario_to_repository.v1.source.DistributionExclusion
+	34, // 20: vrooli.scenario_to_repository.v1.source.DistributionContentsResponse.observed_at:type_name -> google.protobuf.Timestamp
+	34, // 21: vrooli.scenario_to_repository.v1.source.PublicationHandoffResponse.observed_at:type_name -> google.protobuf.Timestamp
+	34, // 22: vrooli.scenario_to_repository.v1.source.DistributionDriftResponse.observed_at:type_name -> google.protobuf.Timestamp
+	1,  // 23: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.ListSourceTargets:input_type -> vrooli.scenario_to_repository.v1.source.ListSourceTargetsRequest
+	0,  // 24: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.AnalyzeClosure:input_type -> vrooli.scenario_to_repository.v1.source.AnalyzeClosureRequest
+	11, // 25: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.AssembleExport:input_type -> vrooli.scenario_to_repository.v1.source.AssembleExportRequest
+	15, // 26: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.VerifyExport:input_type -> vrooli.scenario_to_repository.v1.source.VerifyExportRequest
+	17, // 27: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.DownloadVerifiedExport:input_type -> vrooli.scenario_to_repository.v1.source.DownloadVerifiedExportRequest
+	19, // 28: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.PreparePublication:input_type -> vrooli.scenario_to_repository.v1.source.PreparePublicationRequest
+	21, // 29: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.ListDistributions:input_type -> vrooli.scenario_to_repository.v1.source.ListDistributionsRequest
+	23, // 30: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.GetDistribution:input_type -> vrooli.scenario_to_repository.v1.source.GetDistributionRequest
+	26, // 31: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.GetDistributionContents:input_type -> vrooli.scenario_to_repository.v1.source.GetDistributionContentsRequest
+	30, // 32: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.GetPublicationHandoff:input_type -> vrooli.scenario_to_repository.v1.source.GetPublicationHandoffRequest
+	32, // 33: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.GetDistributionDrift:input_type -> vrooli.scenario_to_repository.v1.source.GetDistributionDriftRequest
+	2,  // 34: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.ListSourceTargets:output_type -> vrooli.scenario_to_repository.v1.source.ListSourceTargetsResponse
+	10, // 35: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.AnalyzeClosure:output_type -> vrooli.scenario_to_repository.v1.source.ClosureResponse
+	14, // 36: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.AssembleExport:output_type -> vrooli.scenario_to_repository.v1.source.ArtifactResponse
+	16, // 37: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.VerifyExport:output_type -> vrooli.scenario_to_repository.v1.source.VerificationResponse
+	18, // 38: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.DownloadVerifiedExport:output_type -> vrooli.scenario_to_repository.v1.source.ExportChunk
+	20, // 39: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.PreparePublication:output_type -> vrooli.scenario_to_repository.v1.source.PublicationPreviewResponse
+	22, // 40: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.ListDistributions:output_type -> vrooli.scenario_to_repository.v1.source.ListDistributionsResponse
+	25, // 41: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.GetDistribution:output_type -> vrooli.scenario_to_repository.v1.source.DistributionResponse
+	29, // 42: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.GetDistributionContents:output_type -> vrooli.scenario_to_repository.v1.source.DistributionContentsResponse
+	31, // 43: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.GetPublicationHandoff:output_type -> vrooli.scenario_to_repository.v1.source.PublicationHandoffResponse
+	33, // 44: vrooli.scenario_to_repository.v1.source.SourceRepositoryService.GetDistributionDrift:output_type -> vrooli.scenario_to_repository.v1.source.DistributionDriftResponse
+	34, // [34:45] is the sub-list for method output_type
+	23, // [23:34] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_scenario_to_repository_v1_source_source_proto_init() }
@@ -2780,7 +3108,7 @@ func file_scenario_to_repository_v1_source_source_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_scenario_to_repository_v1_source_source_proto_rawDesc), len(file_scenario_to_repository_v1_source_source_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   31,
+			NumMessages:   34,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -16,11 +16,12 @@ import (
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/cliinstall"
 	"github.com/vrooli/vrooli/internal/config"
+	"github.com/vrooli/vrooli/internal/rebaselineprogress"
 )
 
 const (
 	usageExitCode = 2
-	usageText     = "usage: vrooli-atomic-install --verify-runtime-paths BIN_DIR SOURCE_POINTER | --install-project-bundle SOURCE_DIR BIN_DIR SOURCE_POINTER SOURCE_ROOT | --install-bundle-owned BUNDLE MANIFEST SOURCE_ROOT | --publish-source-owned BUNDLE MANIFEST SOURCE_ROOT | --abort-bundle BIN_DIR | --resume-bundle BIN_DIR | SOURCE DEST [EXPECTED_CURRENT_SHA256] | --companions SOURCE_DIR BIN_DIR ROOT_SHA256 | --prepare-bundle SOURCE_DIR OUTPUT_DIR | --prepare-hub-bundle SOURCE_DIR OUTPUT_DIR POINTER | --verify-bundle SOURCE_DIR MANIFEST_SHA256 | --prepared-companions SOURCE_DIR BIN_DIR ROOT_SHA256 MANIFEST_SHA256 | --publish-source BUNDLE BIN_DIR MANIFEST_SHA256 SOURCE_ROOT POINTER | --snapshot-lock-exec ROOT -- COMMAND... | --snapshot-lease-exec ROOT SNAPSHOT -- COMMAND... | --try-snapshot-lease-exec ROOT SNAPSHOT -- COMMAND... | --prune-install-snapshots ROOT | --prune-hub-snapshots ROOT CURRENT_POINTER LEGACY_POINTER -- RETIRE_COMMAND [ARGS...]"
+	usageText     = "usage: vrooli-atomic-install --rebaseline-status | --verify-runtime-paths BIN_DIR SOURCE_POINTER | --install-project-bundle SOURCE_DIR BIN_DIR SOURCE_POINTER SOURCE_ROOT | --install-bundle-owned BUNDLE MANIFEST SOURCE_ROOT | --publish-source-owned BUNDLE MANIFEST SOURCE_ROOT | --abort-bundle BIN_DIR | --resume-bundle BIN_DIR | SOURCE DEST [EXPECTED_CURRENT_SHA256] | --companions SOURCE_DIR BIN_DIR ROOT_SHA256 | --prepare-bundle SOURCE_DIR OUTPUT_DIR | --prepare-hub-bundle SOURCE_DIR OUTPUT_DIR POINTER | --verify-bundle SOURCE_DIR MANIFEST_SHA256 | --prepared-companions SOURCE_DIR BIN_DIR ROOT_SHA256 MANIFEST_SHA256 | --publish-source BUNDLE BIN_DIR MANIFEST_SHA256 SOURCE_ROOT POINTER | --snapshot-lock-exec ROOT -- COMMAND... | --snapshot-lease-exec ROOT SNAPSHOT -- COMMAND... | --try-snapshot-lease-exec ROOT SNAPSHOT -- COMMAND... | --prune-install-snapshots ROOT | --prune-hub-snapshots ROOT CURRENT_POINTER LEGACY_POINTER -- RETIRE_COMMAND [ARGS...]"
 )
 
 type invocationMode uint8
@@ -28,6 +29,7 @@ type invocationMode uint8
 const (
 	modeInvalid invocationMode = iota
 	modeSnapshotRoot
+	modeRebaselineStatus
 	modeAbortBundle
 	modeResumeBundle
 	modeCompanions
@@ -61,6 +63,10 @@ func parseInvocation(args []string) (invocation, error) {
 	}
 	mode := modeInvalid
 	switch args[1] {
+	case "--rebaseline-status":
+		if len(args) == 2 {
+			mode = modeRebaselineStatus
+		}
 	case "--snapshot-root":
 		if len(args) == 2 {
 			mode = modeSnapshotRoot
@@ -167,7 +173,7 @@ func run(args []string, stderr io.Writer) int {
 	// A retained maintenance installer may run after source loss. Source-backed
 	// go-run invocations retain their existing discovery path; a stamped image
 	// must pin and validate its own compiled authority before any mutation.
-	if buildinfo.RuntimeHomeSnapshotBase64 != "" {
+	if mode != modeRebaselineStatus && buildinfo.RuntimeHomeSnapshotBase64 != "" {
 		if err := buildinfo.PinCompiledRuntimeHome(); err != nil {
 			fmt.Fprintln(stderr, "compiled runtime-home authority unavailable:", err)
 			return 1
@@ -176,6 +182,20 @@ func run(args []string, stderr io.Writer) int {
 	var err error
 	code := 0
 	switch mode {
+	case modeRebaselineStatus:
+		var home string
+		home, err = config.HomeDir()
+		if err == nil {
+			_, pending, statusErr := rebaselineprogress.PendingCandidate(home)
+			err = statusErr
+			if err == nil {
+				if pending {
+					fmt.Fprintln(os.Stdout, "pending")
+				} else {
+					fmt.Fprintln(os.Stdout, "none")
+				}
+			}
+		}
 	case modeSnapshotLockExec:
 		code = runSnapshotCommand(stderr, func() error {
 			return cliinstall.WithSnapshotLockFile(args[2], func(lock *os.File) error { return runCommand(args[4:], lock, args[2], "") })
@@ -232,7 +252,7 @@ func run(args []string, stderr io.Writer) int {
 	case modePrepareHubBundle:
 		err = cliinstall.PrepareHubBundle(args[2], args[3], args[4])
 	case modePrepareBundle:
-		err = cliinstall.PrepareBundle(args[2], args[3])
+		err = cliinstall.PrepareBundleWithProgress(args[2], args[3], os.Stdout)
 	case modeVerifyBundle:
 		err = cliinstall.VerifyPreparedBundle(args[2], args[3])
 	case modePreparedCompanions:

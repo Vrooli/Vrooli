@@ -79,11 +79,8 @@ type fakeDiskJob struct{}
 
 func (*fakeDiskJob) Heartbeat(context.Context) error { return nil }
 func (*fakeDiskJob) Complete(context.Context) error  { return nil }
-func (a *fakeAdmission) Reserve(context.Context, string, string, int64, int64) (DiskLease, error) {
-	return nil, errors.New("legacy admission should not be used")
-}
-func (a *fakeAdmission) ReserveJob(_ context.Context, owner, job string, paths []capacity.DiskJobPath, floor int64) (DiskJobLease, error) {
-	if owner != "resource:openemr" || job == "" || len(paths) != 2 || floor < diskFloorBytes {
+func (a *fakeAdmission) ReserveJob(_ context.Context, owner, job string, paths []capacity.DiskJobPath) (DiskJobLease, error) {
+	if owner != "resource:openemr" || job == "" || len(paths) != 2 {
 		return nil, errors.New("invalid admission request")
 	}
 	a.jobs++
@@ -94,7 +91,7 @@ func fixtureOwner(t *testing.T) (*Owner, *fakeRunner, *fakeAdmission) {
 	t.Helper()
 	runner := &fakeRunner{objects: map[string]string{}}
 	adm := &fakeAdmission{}
-	return &Owner{Home: t.TempDir(), DataRoot: t.TempDir(), Images: Images{Database: DatabaseImage, OpenEMR: map[string]string{"8.4.1": Image841, "8.5.0": Image850}}, Runner: runner, Admission: adm}, runner, adm
+	return &Owner{Home: t.TempDir(), DataRoot: t.TempDir(), CredentialRoot: t.TempDir(), Images: Images{Database: DatabaseImage, OpenEMR: map[string]string{"8.4.1": Image841, "8.5.0": Image850}}, Runner: runner, Admission: adm}, runner, adm
 }
 
 func TestStartCreatesIsolatedOwnerLabelledInstanceWithoutPasswordArgs(t *testing.T) {
@@ -130,6 +127,61 @@ func TestStartCreatesIsolatedOwnerLabelledInstanceWithoutPasswordArgs(t *testing
 	}
 	if _, err := o.paths("../escape"); !errors.Is(err, ErrInvalidInstance) {
 		t.Fatalf("unsafe instance ID error = %v", err)
+	}
+}
+
+func TestOpenEMRUsesSeparatePrivateCredentialRootAndCopiesLegacySecretForward(t *testing.T) {
+	o, _, _ := fixtureOwner(t)
+	o.CredentialRoot = filepath.Join(t.TempDir(), "credential-root")
+	p, err := o.paths("demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(p.Secret, o.CredentialRoot+string(filepath.Separator)) || !strings.HasPrefix(p.KopiaRoot, o.CredentialRoot+string(filepath.Separator)) {
+		t.Fatalf("credential paths escaped the credential root: %#v", p)
+	}
+	if strings.HasPrefix(p.Root, o.CredentialRoot+string(filepath.Separator)) {
+		t.Fatalf("instance data unexpectedly moved under credentials: %#v", p)
+	}
+	if err := os.MkdirAll(filepath.Dir(p.LegacySecret), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	legacy := []byte("synthetic=legacy-value\n")
+	if err := os.WriteFile(p.LegacySecret, legacy, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	values, err := o.Credentials("demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if values["synthetic"] != "legacy-value" {
+		t.Fatalf("owner credential response = %#v", values)
+	}
+	if err := o.ensureDirs(p); err != nil {
+		t.Fatal(err)
+	}
+	got, err := o.ensureSecret(p, "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(legacy) {
+		t.Fatalf("copied credential = %q, want legacy fixture bytes", got)
+	}
+	if got, err := os.ReadFile(p.LegacySecret); err != nil || string(got) != string(legacy) {
+		t.Fatalf("legacy credential source changed: %q, %v", got, err)
+	}
+	for _, dir := range []string{o.CredentialRoot, filepath.Dir(p.Secret), p.KopiaRoot} {
+		info, err := os.Stat(dir)
+		if err != nil {
+			t.Errorf("credential directory %s: %v", dir, err)
+		} else if info.Mode().Perm() != 0o700 {
+			t.Errorf("credential directory %s mode=%v, want 0700", dir, info.Mode().Perm())
+		}
+	}
+	if info, err := os.Stat(p.Secret); err != nil {
+		t.Fatalf("copied credential stat: %v", err)
+	} else if info.Mode().Perm() != 0o600 {
+		t.Fatalf("copied credential mode=%v, want 0600", info.Mode().Perm())
 	}
 }
 

@@ -28,6 +28,18 @@ class StateStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     STATE_STATUS_DRAFT: _ClassVar[StateStatus]
     STATE_STATUS_READY: _ClassVar[StateStatus]
     STATE_STATUS_CAPTURED: _ClassVar[StateStatus]
+
+class WorkspacePageSourceKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    WORKSPACE_PAGE_SOURCE_KIND_UNSPECIFIED: _ClassVar[WorkspacePageSourceKind]
+    WORKSPACE_PAGE_SOURCE_KIND_EXTERNAL_URL: _ClassVar[WorkspacePageSourceKind]
+
+class WorkspaceAssetRightsStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    WORKSPACE_ASSET_RIGHTS_STATUS_UNSPECIFIED: _ClassVar[WorkspaceAssetRightsStatus]
+    WORKSPACE_ASSET_RIGHTS_STATUS_REFERENCE_ONLY: _ClassVar[WorkspaceAssetRightsStatus]
+    WORKSPACE_ASSET_RIGHTS_STATUS_CLEARED_FOR_SCENARIO: _ClassVar[WorkspaceAssetRightsStatus]
+    WORKSPACE_ASSET_RIGHTS_STATUS_PROHIBITED: _ClassVar[WorkspaceAssetRightsStatus]
 WORKSPACE_PROVENANCE_UNSPECIFIED: WorkspaceProvenance
 WORKSPACE_PROVENANCE_AUTHORED: WorkspaceProvenance
 WORKSPACE_PROVENANCE_CURATED: WorkspaceProvenance
@@ -41,6 +53,12 @@ STATE_STATUS_UNSPECIFIED: StateStatus
 STATE_STATUS_DRAFT: StateStatus
 STATE_STATUS_READY: StateStatus
 STATE_STATUS_CAPTURED: StateStatus
+WORKSPACE_PAGE_SOURCE_KIND_UNSPECIFIED: WorkspacePageSourceKind
+WORKSPACE_PAGE_SOURCE_KIND_EXTERNAL_URL: WorkspacePageSourceKind
+WORKSPACE_ASSET_RIGHTS_STATUS_UNSPECIFIED: WorkspaceAssetRightsStatus
+WORKSPACE_ASSET_RIGHTS_STATUS_REFERENCE_ONLY: WorkspaceAssetRightsStatus
+WORKSPACE_ASSET_RIGHTS_STATUS_CLEARED_FOR_SCENARIO: WorkspaceAssetRightsStatus
+WORKSPACE_ASSET_RIGHTS_STATUS_PROHIBITED: WorkspaceAssetRightsStatus
 
 class Workspace(_message.Message):
     __slots__ = ("id", "name", "summary", "provenance", "tags", "binding_scenario", "binding_page", "theme_json", "options_json", "revision", "created_at", "updated_at", "pages", "origin_workspace_id")
@@ -107,7 +125,7 @@ class WorkspaceSummary(_message.Message):
     def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., summary: _Optional[str] = ..., provenance: _Optional[_Union[WorkspaceProvenance, str]] = ..., tags: _Optional[_Iterable[str]] = ..., binding_scenario: _Optional[str] = ..., binding_page: _Optional[str] = ..., page_count: _Optional[int] = ..., display_count: _Optional[int] = ..., state_count: _Optional[int] = ..., revision: _Optional[int] = ..., created_at: _Optional[str] = ..., updated_at: _Optional[str] = ..., origin_workspace_id: _Optional[str] = ...) -> None: ...
 
 class WorkspacePage(_message.Message):
-    __slots__ = ("id", "name", "route", "page_type_id", "sort_order", "spec_json", "displays")
+    __slots__ = ("id", "name", "route", "page_type_id", "sort_order", "spec_json", "displays", "source_identity")
     ID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     ROUTE_FIELD_NUMBER: _ClassVar[int]
@@ -115,6 +133,7 @@ class WorkspacePage(_message.Message):
     SORT_ORDER_FIELD_NUMBER: _ClassVar[int]
     SPEC_JSON_FIELD_NUMBER: _ClassVar[int]
     DISPLAYS_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_IDENTITY_FIELD_NUMBER: _ClassVar[int]
     id: str
     name: str
     route: str
@@ -122,7 +141,32 @@ class WorkspacePage(_message.Message):
     sort_order: int
     spec_json: str
     displays: _containers.RepeatedCompositeFieldContainer[WorkspaceDisplay]
-    def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., route: _Optional[str] = ..., page_type_id: _Optional[str] = ..., sort_order: _Optional[int] = ..., spec_json: _Optional[str] = ..., displays: _Optional[_Iterable[_Union[WorkspaceDisplay, _Mapping]]] = ...) -> None: ...
+    source_identity: WorkspacePageSourceIdentity
+    def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., route: _Optional[str] = ..., page_type_id: _Optional[str] = ..., sort_order: _Optional[int] = ..., spec_json: _Optional[str] = ..., displays: _Optional[_Iterable[_Union[WorkspaceDisplay, _Mapping]]] = ..., source_identity: _Optional[_Union[WorkspacePageSourceIdentity, _Mapping]] = ...) -> None: ...
+
+class WorkspacePageSourceIdentity(_message.Message):
+    __slots__ = ("schema_version", "kind", "source_uri", "source_revision", "source_digest_sha256", "capture_id", "capture_manifest_sha256", "captured_at", "source_build_id", "mapped_page_digest_sha256")
+    SCHEMA_VERSION_FIELD_NUMBER: _ClassVar[int]
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_URI_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_REVISION_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_DIGEST_SHA256_FIELD_NUMBER: _ClassVar[int]
+    CAPTURE_ID_FIELD_NUMBER: _ClassVar[int]
+    CAPTURE_MANIFEST_SHA256_FIELD_NUMBER: _ClassVar[int]
+    CAPTURED_AT_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_BUILD_ID_FIELD_NUMBER: _ClassVar[int]
+    MAPPED_PAGE_DIGEST_SHA256_FIELD_NUMBER: _ClassVar[int]
+    schema_version: str
+    kind: WorkspacePageSourceKind
+    source_uri: str
+    source_revision: str
+    source_digest_sha256: str
+    capture_id: str
+    capture_manifest_sha256: str
+    captured_at: str
+    source_build_id: str
+    mapped_page_digest_sha256: str
+    def __init__(self, schema_version: _Optional[str] = ..., kind: _Optional[_Union[WorkspacePageSourceKind, str]] = ..., source_uri: _Optional[str] = ..., source_revision: _Optional[str] = ..., source_digest_sha256: _Optional[str] = ..., capture_id: _Optional[str] = ..., capture_manifest_sha256: _Optional[str] = ..., captured_at: _Optional[str] = ..., source_build_id: _Optional[str] = ..., mapped_page_digest_sha256: _Optional[str] = ...) -> None: ...
 
 class WorkspaceDisplay(_message.Message):
     __slots__ = ("id", "device", "width", "height", "sort_order", "states")
@@ -276,6 +320,30 @@ class CreateWorkspaceResponse(_message.Message):
     workspace: Workspace
     def __init__(self, workspace: _Optional[_Union[Workspace, _Mapping]] = ...) -> None: ...
 
+class CreateWorkspaceWithAssetRequest(_message.Message):
+    __slots__ = ("workspace", "asset_name", "asset_mime", "asset_data", "asset_fidelity", "idempotency_key")
+    WORKSPACE_FIELD_NUMBER: _ClassVar[int]
+    ASSET_NAME_FIELD_NUMBER: _ClassVar[int]
+    ASSET_MIME_FIELD_NUMBER: _ClassVar[int]
+    ASSET_DATA_FIELD_NUMBER: _ClassVar[int]
+    ASSET_FIDELITY_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    workspace: CreateWorkspaceRequest
+    asset_name: str
+    asset_mime: str
+    asset_data: bytes
+    asset_fidelity: str
+    idempotency_key: str
+    def __init__(self, workspace: _Optional[_Union[CreateWorkspaceRequest, _Mapping]] = ..., asset_name: _Optional[str] = ..., asset_mime: _Optional[str] = ..., asset_data: _Optional[bytes] = ..., asset_fidelity: _Optional[str] = ..., idempotency_key: _Optional[str] = ...) -> None: ...
+
+class CreateWorkspaceWithAssetResponse(_message.Message):
+    __slots__ = ("workspace", "asset")
+    WORKSPACE_FIELD_NUMBER: _ClassVar[int]
+    ASSET_FIELD_NUMBER: _ClassVar[int]
+    workspace: Workspace
+    asset: WorkspaceAsset
+    def __init__(self, workspace: _Optional[_Union[Workspace, _Mapping]] = ..., asset: _Optional[_Union[WorkspaceAsset, _Mapping]] = ...) -> None: ...
+
 class SaveWorkspaceRequest(_message.Message):
     __slots__ = ("workspace", "base_revision", "actor")
     WORKSPACE_FIELD_NUMBER: _ClassVar[int]
@@ -291,6 +359,32 @@ class SaveWorkspaceResponse(_message.Message):
     WORKSPACE_FIELD_NUMBER: _ClassVar[int]
     workspace: Workspace
     def __init__(self, workspace: _Optional[_Union[Workspace, _Mapping]] = ...) -> None: ...
+
+class SaveWorkspaceWithAssetRequest(_message.Message):
+    __slots__ = ("workspace", "base_revision", "actor", "asset_name", "asset_mime", "asset_data", "asset_fidelity")
+    WORKSPACE_FIELD_NUMBER: _ClassVar[int]
+    BASE_REVISION_FIELD_NUMBER: _ClassVar[int]
+    ACTOR_FIELD_NUMBER: _ClassVar[int]
+    ASSET_NAME_FIELD_NUMBER: _ClassVar[int]
+    ASSET_MIME_FIELD_NUMBER: _ClassVar[int]
+    ASSET_DATA_FIELD_NUMBER: _ClassVar[int]
+    ASSET_FIDELITY_FIELD_NUMBER: _ClassVar[int]
+    workspace: Workspace
+    base_revision: int
+    actor: str
+    asset_name: str
+    asset_mime: str
+    asset_data: bytes
+    asset_fidelity: str
+    def __init__(self, workspace: _Optional[_Union[Workspace, _Mapping]] = ..., base_revision: _Optional[int] = ..., actor: _Optional[str] = ..., asset_name: _Optional[str] = ..., asset_mime: _Optional[str] = ..., asset_data: _Optional[bytes] = ..., asset_fidelity: _Optional[str] = ...) -> None: ...
+
+class SaveWorkspaceWithAssetResponse(_message.Message):
+    __slots__ = ("workspace", "asset")
+    WORKSPACE_FIELD_NUMBER: _ClassVar[int]
+    ASSET_FIELD_NUMBER: _ClassVar[int]
+    workspace: Workspace
+    asset: WorkspaceAsset
+    def __init__(self, workspace: _Optional[_Union[Workspace, _Mapping]] = ..., asset: _Optional[_Union[WorkspaceAsset, _Mapping]] = ...) -> None: ...
 
 class DeleteWorkspaceRequest(_message.Message):
     __slots__ = ("id",)
@@ -427,7 +521,7 @@ class AssistWorkspaceResponse(_message.Message):
     def __init__(self, revision: _Optional[int] = ..., operation: _Optional[_Union[WorkspaceAssistOperation, _Mapping]] = ..., proposal_json: _Optional[str] = ...) -> None: ...
 
 class WorkspaceAsset(_message.Message):
-    __slots__ = ("id", "workspace_id", "name", "mime", "bytes", "width", "height", "fidelity", "added_at", "url")
+    __slots__ = ("id", "workspace_id", "name", "mime", "bytes", "width", "height", "fidelity", "added_at", "url", "rights", "sha256", "rights_revision")
     ID_FIELD_NUMBER: _ClassVar[int]
     WORKSPACE_ID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
@@ -438,6 +532,9 @@ class WorkspaceAsset(_message.Message):
     FIDELITY_FIELD_NUMBER: _ClassVar[int]
     ADDED_AT_FIELD_NUMBER: _ClassVar[int]
     URL_FIELD_NUMBER: _ClassVar[int]
+    RIGHTS_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    RIGHTS_REVISION_FIELD_NUMBER: _ClassVar[int]
     id: str
     workspace_id: str
     name: str
@@ -448,7 +545,34 @@ class WorkspaceAsset(_message.Message):
     fidelity: str
     added_at: str
     url: str
-    def __init__(self, id: _Optional[str] = ..., workspace_id: _Optional[str] = ..., name: _Optional[str] = ..., mime: _Optional[str] = ..., bytes: _Optional[int] = ..., width: _Optional[int] = ..., height: _Optional[int] = ..., fidelity: _Optional[str] = ..., added_at: _Optional[str] = ..., url: _Optional[str] = ...) -> None: ...
+    rights: WorkspaceAssetRights
+    sha256: str
+    rights_revision: int
+    def __init__(self, id: _Optional[str] = ..., workspace_id: _Optional[str] = ..., name: _Optional[str] = ..., mime: _Optional[str] = ..., bytes: _Optional[int] = ..., width: _Optional[int] = ..., height: _Optional[int] = ..., fidelity: _Optional[str] = ..., added_at: _Optional[str] = ..., url: _Optional[str] = ..., rights: _Optional[_Union[WorkspaceAssetRights, _Mapping]] = ..., sha256: _Optional[str] = ..., rights_revision: _Optional[int] = ...) -> None: ...
+
+class WorkspaceAssetRights(_message.Message):
+    __slots__ = ("status", "source_locator", "source_revision", "license_id", "license_url", "attribution", "allowed_uses", "recorded_by", "recorded_at", "schema_version")
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_LOCATOR_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_REVISION_FIELD_NUMBER: _ClassVar[int]
+    LICENSE_ID_FIELD_NUMBER: _ClassVar[int]
+    LICENSE_URL_FIELD_NUMBER: _ClassVar[int]
+    ATTRIBUTION_FIELD_NUMBER: _ClassVar[int]
+    ALLOWED_USES_FIELD_NUMBER: _ClassVar[int]
+    RECORDED_BY_FIELD_NUMBER: _ClassVar[int]
+    RECORDED_AT_FIELD_NUMBER: _ClassVar[int]
+    SCHEMA_VERSION_FIELD_NUMBER: _ClassVar[int]
+    status: WorkspaceAssetRightsStatus
+    source_locator: str
+    source_revision: str
+    license_id: str
+    license_url: str
+    attribution: str
+    allowed_uses: _containers.RepeatedScalarFieldContainer[str]
+    recorded_by: str
+    recorded_at: str
+    schema_version: str
+    def __init__(self, status: _Optional[_Union[WorkspaceAssetRightsStatus, str]] = ..., source_locator: _Optional[str] = ..., source_revision: _Optional[str] = ..., license_id: _Optional[str] = ..., license_url: _Optional[str] = ..., attribution: _Optional[str] = ..., allowed_uses: _Optional[_Iterable[str]] = ..., recorded_by: _Optional[str] = ..., recorded_at: _Optional[str] = ..., schema_version: _Optional[str] = ...) -> None: ...
 
 class ListWorkspaceAssetsRequest(_message.Message):
     __slots__ = ("workspace_id",)
@@ -487,6 +611,26 @@ class CreateWorkspaceAssetRequest(_message.Message):
     def __init__(self, workspace_id: _Optional[str] = ..., name: _Optional[str] = ..., mime: _Optional[str] = ..., data: _Optional[bytes] = ..., fidelity: _Optional[str] = ...) -> None: ...
 
 class CreateWorkspaceAssetResponse(_message.Message):
+    __slots__ = ("asset",)
+    ASSET_FIELD_NUMBER: _ClassVar[int]
+    asset: WorkspaceAsset
+    def __init__(self, asset: _Optional[_Union[WorkspaceAsset, _Mapping]] = ...) -> None: ...
+
+class SetWorkspaceAssetRightsRequest(_message.Message):
+    __slots__ = ("workspace_id", "asset_id", "base_revision", "actor", "rights")
+    WORKSPACE_ID_FIELD_NUMBER: _ClassVar[int]
+    ASSET_ID_FIELD_NUMBER: _ClassVar[int]
+    BASE_REVISION_FIELD_NUMBER: _ClassVar[int]
+    ACTOR_FIELD_NUMBER: _ClassVar[int]
+    RIGHTS_FIELD_NUMBER: _ClassVar[int]
+    workspace_id: str
+    asset_id: str
+    base_revision: int
+    actor: str
+    rights: WorkspaceAssetRights
+    def __init__(self, workspace_id: _Optional[str] = ..., asset_id: _Optional[str] = ..., base_revision: _Optional[int] = ..., actor: _Optional[str] = ..., rights: _Optional[_Union[WorkspaceAssetRights, _Mapping]] = ...) -> None: ...
+
+class SetWorkspaceAssetRightsResponse(_message.Message):
     __slots__ = ("asset",)
     ASSET_FIELD_NUMBER: _ClassVar[int]
     asset: WorkspaceAsset

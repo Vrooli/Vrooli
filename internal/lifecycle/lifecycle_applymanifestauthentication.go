@@ -125,19 +125,6 @@ func (r *Runner) cleanupScenarioRuntimeWithRegistryContext(ctx context.Context, 
 	if err != nil {
 		return err
 	}
-	// Explicit restart is interruption-first. Signal the tracked owner before
-	// opening the runtime registry, whose bookkeeping can briefly contend with
-	// heartbeat/lease writers while the owner is still serving an effect.
-	earlyTerminated := false
-	if immediate {
-		liveRecords := process.LiveRecords(records)
-		if len(liveRecords) > 0 {
-			if err := r.terminateAndAwait(ctx, liveRecords, true); err != nil {
-				return err
-			}
-			earlyTerminated = true
-		}
-	}
 	runtimeStop := runtimeRegistryStopSession{}
 	if writeRegistry {
 		runtimeStop, err = r.beginRuntimeRegistryStop(ctx, key.Scenario, key.Variant)
@@ -160,14 +147,8 @@ func (r *Runner) cleanupScenarioRuntimeWithRegistryContext(ctx context.Context, 
 	if len(runtimeStop.processRecords) > 0 {
 		liveRecords = append(liveRecords, runtimeStop.processRecords...)
 	}
-	if len(liveRecords) > 0 && !earlyTerminated {
-		if err := r.terminateAndAwait(ctx, liveRecords, immediate); err != nil {
-			return err
-		}
-	} else if len(runtimeStop.processRecords) > 0 {
-		if err := r.terminateAndAwait(ctx, runtimeStop.processRecords, immediate); err != nil {
-			return err
-		}
+	if err := r.terminateRegistered(ctx, liveRecords, immediate, runtimeStop); err != nil {
+		return err
 	}
 
 	for _, stepFile := range stepFiles {
@@ -196,14 +177,8 @@ func (r *Runner) cleanupScenarioRuntimeWithRegistryContext(ctx context.Context, 
 		portsToCheck[port] = struct{}{}
 	}
 
-	// Fixed ports retain their historical aggressive cleanup: policy reserves
-	// them for the live instance. Dynamically claimed ports use claim evidence
-	// so an unrelated process that later bound the same numeric port is not
-	// silently killed.
-	if err := r.killOrphansOnPortsContext(ctx, fixedPorts); err != nil {
-		return err
-	}
-	if err := r.killClaimedPortOrphansContext(ctx, runtimeStop.claimedPorts, runtimeStop.claimListenerPIDs, key); err != nil {
+	// A fixed port or an old listener PID cannot establish ownership.
+	if err := r.killManagedScenarioListenersContext(ctx, portsToCheck, key); err != nil {
 		return err
 	}
 
@@ -230,19 +205,13 @@ func (r *Runner) Restart(name string, opts StartOptions) (Result, error) {
 	}
 	opts.Variant = key.Variant
 	slug := key.Slug()
-	release, err := r.acquireScenarioLock(slug)
-	if err != nil {
-		r.logError("Scenario restart blocked by concurrent invocation", err, logx.AttrScenario, slug)
-		return Result{}, err
-	}
-	defer release()
 	r.logInfo("Scenario restart requested", logx.AttrScenario, slug)
 	if opts.ForceSetup {
 		opts.ForceSetupScenario = key.Scenario
 	}
 	opts.Operation = lifecycleOperationRestart
 	opts.stopFirst = true
-	result, err := r.startLocked(key.Scenario, opts, newStartSession(opts.Context))
+	result, err := r.startOrAttach(key, opts)
 	if err != nil {
 		r.logError("Scenario restart failed", err, logx.AttrScenario, slug)
 		return Result{}, err
@@ -262,8 +231,8 @@ func (r *Runner) RestartContext(ctx context.Context, name string, opts StartOpti
 // enforceResourceHostRequirements before each resource dep starts, so scope is
 // kept tight: only the root manifest plus the scenario's own declarations.
 // A scenario with no declared hostTools/hostSafeguards yields a no-op.
-func (r *Runner) enforceScenarioHostRequirements(item scenario.Scenario) error {
-	return r.enforceScenarioHostRequirementsTree(item, []string{item.Path})
+func (r *Runner) enforceScenarioHostRequirements(ctx context.Context, item scenario.Scenario) error {
+	return r.enforceScenarioHostRequirementsTree(ctx, item, []string{item.Path})
 }
 
 func scenarioTreeHasRequiredHostRequirements(root scenario.Scenario, paths []string) bool {
@@ -335,7 +304,7 @@ func (r *Runner) dependencyServing(ctx context.Context, dependency scenario.Scen
 	return err == nil && view.Authoritative
 }
 
-func (r *Runner) enforceScenarioHostRequirementsTree(item scenario.Scenario, paths []string) error {
+func (r *Runner) enforceScenarioHostRequirementsTree(ctx context.Context, item scenario.Scenario, paths []string) error {
 	deps := r.runtimeDeps()
 	if deps.enforceHostRequirements == nil {
 		return nil
@@ -346,7 +315,7 @@ func (r *Runner) enforceScenarioHostRequirementsTree(item scenario.Scenario, pat
 	if os.Getenv(buildinfo.ArtifactModeEnvVar) == "1" {
 		when = "start"
 	}
-	if _, err := deps.enforceHostRequirements(vrooliruntime.Options{
+	if _, err := deps.enforceHostRequirements(ctx, vrooliruntime.Options{
 		Root:          r.Root,
 		Home:          r.Home,
 		Environment:   r.environmentProfile(),
@@ -368,12 +337,12 @@ func (r *Runner) enforceScenarioHostRequirementsTree(item scenario.Scenario, pat
 // single resource manifest before the resource itself is started. Root-manifest
 // tools are always included by the resolver, which is fine — handlers are
 // idempotent.
-func (r *Runner) enforceResourceHostRequirements(resourceName string) error {
+func (r *Runner) enforceResourceHostRequirements(ctx context.Context, resourceName string) error {
 	deps := r.runtimeDeps()
 	if deps.enforceHostRequirements == nil {
 		return nil
 	}
-	if _, err := deps.enforceHostRequirements(vrooliruntime.Options{
+	if _, err := deps.enforceHostRequirements(ctx, vrooliruntime.Options{
 		Root:        r.Root,
 		Home:        r.Home,
 		Environment: r.environmentProfile(),
@@ -466,21 +435,4 @@ func (r *Runner) verifyPortsReleasedContext(ctx context.Context, key scenariorun
 			"pids", pids)
 	}
 	return fmt.Errorf("stop %s: port(s) still bound after kill: %v", scenarioName, stillBound)
-}
-
-func (r *Runner) killOrphansOnPorts(portsToCheck map[int]struct{}) error {
-	return r.killOrphansOnPortsContext(context.Background(), portsToCheck)
-}
-
-func (r *Runner) killOrphansOnPortsContext(ctx context.Context, portsToCheck map[int]struct{}) error {
-	deps := r.runtimeDeps()
-	pidsToKill := []int{}
-	for port := range portsToCheck {
-		pids, err := deps.listeningPIDs(port)
-		if err != nil {
-			return err
-		}
-		pidsToKill = append(pidsToKill, pids...)
-	}
-	return r.terminatePIDs(ctx, pidsToKill)
 }

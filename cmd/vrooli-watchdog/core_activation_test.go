@@ -2,12 +2,17 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
+
+	"github.com/vrooli/vrooli/internal/coreactivation"
 )
 
 func TestRootWorkerModesCannotBeCombinedWithPressureReporting(t *testing.T) {
-	for _, args := range [][]string{{"--core-update-capability", "--report-only"}, {"--reconcile-core-updates", "--report-only"}, {"--core-update-execute", "id", "store", "--report-only"}, {"--enroll-core-updates", "--report-only"}, {"--submit-core-update", "image", "root", "--report-only"}} {
+	for _, args := range [][]string{{"--core-update-capability", "--report-only"}, {"--reconcile-core-updates", "--report-only"}, {"--core-update-execute", "id", "store", "--report-only"}, {"--enroll-core-updates", "--report-only"}, {"--submit-core-update", "image", "root", "--report-only"}, {"--rollback-verified-core-update", "id", "candidate", "--report-only"}} {
 		var out, stderr bytes.Buffer
 		if handled, code := runCoreActivationCommand(args, &out, &stderr); !handled || code != 2 || out.Len() != 0 {
 			t.Fatalf("mixed invocation reached root effects: %v %t %d", args, handled, code)
@@ -16,6 +21,66 @@ func TestRootWorkerModesCannotBeCombinedWithPressureReporting(t *testing.T) {
 	var out, stderr bytes.Buffer
 	if handled, _ := runCoreActivationCommand([]string{"--report-only"}, &out, &stderr); handled {
 		t.Fatal("pressure reporting entered activation mode")
+	}
+}
+
+func TestVerifiedRollbackModeRequiresExactFixedArguments(t *testing.T) {
+	for _, args := range [][]string{{"--rollback-verified-core-update"}, {"--rollback-verified-core-update", "id"}, {"--rollback-verified-core-update", "id", "candidate", "extra"}} {
+		var out, stderr bytes.Buffer
+		handled, code := runCoreActivationCommand(args, &out, &stderr)
+		if !handled || code != 2 || out.Len() != 0 || !strings.Contains(stderr.String(), "invalid fixed root update invocation") {
+			t.Fatalf("invalid rollback invocation reached effects: %v handled=%t code=%d out=%q err=%q", args, handled, code, out.String(), stderr.String())
+		}
+	}
+}
+
+func TestVerifiedRollbackReceiptRequiresRestoredExactOperation(t *testing.T) {
+	previous := rollbackVerifiedRootUpdate
+	t.Cleanup(func() { rollbackVerifiedRootUpdate = previous })
+	const id = "11111111111111111111111111111111"
+	const candidate = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	var gotHome, gotID, gotCandidate string
+	rollbackVerifiedRootUpdate = func(_ context.Context, home, operationID, candidateSHA string) (coreactivation.Record, error) {
+		gotHome, gotID, gotCandidate = home, operationID, candidateSHA
+		return coreactivation.Record{ID: id, CandidateSHA: candidate, Phase: coreactivation.FailedRestored, FailureClass: coreactivation.FailurePostVerificationPublication}, nil
+	}
+	var out, stderr bytes.Buffer
+	if code := runVerifiedCoreUpdateRollback(context.Background(), "/home/test", id, candidate, &out, &stderr); code != 0 {
+		t.Fatalf("valid verified rollback was rejected: code=%d stderr=%q", code, stderr.String())
+	}
+	if gotHome != "/home/test" || gotID != id || gotCandidate != candidate {
+		t.Fatalf("rollback request binding = %q/%q/%q", gotHome, gotID, gotCandidate)
+	}
+	var receipt struct {
+		ID           string               `json:"id"`
+		Phase        coreactivation.Phase `json:"phase"`
+		FailureClass string               `json:"failure_class"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &receipt); err != nil || receipt.ID != id || receipt.Phase != coreactivation.FailedRestored || receipt.FailureClass != coreactivation.FailurePostVerificationPublication {
+		t.Fatalf("rollback receipt = %q, err=%v", out.String(), err)
+	}
+
+	for _, tc := range []struct {
+		name   string
+		record coreactivation.Record
+		err    error
+	}{
+		{name: "still verified", record: coreactivation.Record{ID: id, CandidateSHA: candidate, Phase: coreactivation.Verified, FailureClass: coreactivation.FailurePostVerificationPublication}},
+		{name: "wrong operation", record: coreactivation.Record{ID: strings.Repeat("2", 32), CandidateSHA: candidate, Phase: coreactivation.FailedRestored, FailureClass: coreactivation.FailurePostVerificationPublication}},
+		{name: "wrong candidate", record: coreactivation.Record{ID: id, CandidateSHA: strings.Repeat("b", 64), Phase: coreactivation.FailedRestored, FailureClass: coreactivation.FailurePostVerificationPublication}},
+		{name: "wrong class", record: coreactivation.Record{ID: id, CandidateSHA: candidate, Phase: coreactivation.FailedRestored, FailureClass: "verification"}},
+		{name: "recover error", record: coreactivation.Record{ID: id, CandidateSHA: candidate, Phase: coreactivation.Restoring, FailureClass: coreactivation.FailurePostVerificationPublication}, err: errors.New("restore remains unresolved")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rollbackVerifiedRootUpdate = func(context.Context, string, string, string) (coreactivation.Record, error) { return tc.record, tc.err }
+			var output, diagnostics bytes.Buffer
+			if code := runVerifiedCoreUpdateRollback(context.Background(), "/home/test", id, candidate, &output, &diagnostics); code == 0 {
+				t.Fatalf("invalid rollback result accepted: %#v", tc)
+			}
+			if diagnostics.Len() == 0 {
+				t.Fatal("rejected rollback did not explain its failure")
+			}
+		})
 	}
 }
 

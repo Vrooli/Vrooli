@@ -3,8 +3,11 @@ package hygiene
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 )
 
 type stubDependencyFreshnessRunner struct {
@@ -14,6 +17,28 @@ type stubDependencyFreshnessRunner struct {
 
 func (s stubDependencyFreshnessRunner) CheckDependencyFreshness(_ context.Context, _ string) (sdaFreshnessReport, error) {
 	return s.report, s.err
+}
+
+type deadlineDependencyFreshnessRunner struct{}
+
+func (deadlineDependencyFreshnessRunner) CheckDependencyFreshness(ctx context.Context, _ string) (sdaFreshnessReport, error) {
+	<-ctx.Done()
+	return sdaFreshnessReport{}, ctx.Err()
+}
+
+func TestSDAFreshnessProviderReportsBudgetExhaustionExplicitly(t *testing.T) {
+	root := t.TempDir()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond)
+	defer cancel()
+	report := Report{Root: root, Success: true}
+	provider := sdaFreshnessProvider{root: root, runner: deadlineDependencyFreshnessRunner{}}
+	if err := provider.Run(ctx, Request{}, &report); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	finding := findFinding(t, report, "dependency_freshness_provider")
+	if !strings.Contains(finding.Message, fmt.Sprintf("exceeded its %s budget", provider.Budget())) || !strings.Contains(finding.Message, "no complete report") {
+		t.Fatalf("timeout finding = %+v, want explicit budget exhaustion and no-complete-report detail", finding)
+	}
 }
 
 func TestSDAFreshnessProviderMapsStaleSurfacesToHygieneFindings(t *testing.T) {

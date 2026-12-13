@@ -70,7 +70,9 @@ func (a *App) HealthCheck(w http.ResponseWriter, r *http.Request) {
 		overallStatus = "degraded"
 	}
 	if overallStatus != scenarioruntime.HealthStatusHealthy {
-		a.logWarn("Health check degraded", logx.AttrStatus, overallStatus, "http_status", status)
+		a.logWarn("Health check degraded", logx.AttrStatus, overallStatus, "http_status", status,
+			"zombie_count", healthSnapshot.ZombieCount, "zombie_status", healthSnapshot.ZombieStatus,
+			"orphan_count", healthSnapshot.OrphanCount, "orphan_status", healthSnapshot.OrphanStatus)
 	}
 	respondJSON(w, status, map[string]interface{}{
 		"status":      overallStatus,

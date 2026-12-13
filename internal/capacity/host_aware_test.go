@@ -1,6 +1,8 @@
 package capacity
 
 import (
+	"github.com/vrooli/vrooli/internal/hostpressure"
+	"github.com/vrooli/vrooli/packages/capacity/kernel"
 	"testing"
 	"time"
 
@@ -126,6 +128,34 @@ func TestDecideDeniesRAMUnderSwapPressure(t *testing.T) {
 	}
 	if v.Reason == "" {
 		t.Fatal("a denial must say why")
+	}
+	if v.Refusal != string(kernel.Pressured) {
+		t.Fatalf("refusal = %q, want the model's pressured pool", v.Refusal)
+	}
+}
+
+// Measured memory stall is the same refusal, whatever the free figure says. A
+// clear reading switches the swap fallback off and leaves the fit check.
+func TestDecideUnderPressureReadsPSIAsThePressuredPool(t *testing.T) {
+	const gib = int64(1) << 30
+	snapshot := hostinventory.Snapshot{
+		Memory: hostinventory.Memory{TotalBytes: 32 * uint64(gib), AvailableBytes: 16 * uint64(gib)},
+		Swap:   hostinventory.Swap{TotalBytes: 8 * uint64(gib), FreeBytes: 1 * uint64(gib)},
+	}
+	reading := func(value float64) func() hostpressure.Reading {
+		return func() hostpressure.Reading { return hostpressure.NewRead(value, "test") }
+	}
+	stalled := DecideUnderPressure(ramRequest(gib), snapshot, nil, DefaultPolicy(), hostAwareNow(), reading(99))
+	if stalled.Kind != VerdictDeny || stalled.Refusal != string(kernel.Pressured) {
+		t.Fatalf("stalled host: verdict %q refusal %q (%s), want deny: pressured", stalled.Kind, stalled.Refusal, stalled.Reason)
+	}
+	clear := DecideUnderPressure(ramRequest(gib), snapshot, nil, DefaultPolicy(), hostAwareNow(), reading(0))
+	if clear.Kind != VerdictGrant {
+		t.Fatalf("clear reading: verdict %q (%s), want grant: swap in use is not pressure once the stall is measured clear", clear.Kind, clear.Reason)
+	}
+	tooBig := DecideUnderPressure(ramRequest(64*gib), snapshot, nil, DefaultPolicy(), hostAwareNow(), reading(0))
+	if tooBig.Kind != VerdictDeny || tooBig.Refusal != string(kernel.Insufficient) {
+		t.Fatalf("clear reading, oversized request: verdict %q refusal %q, want deny: insufficient", tooBig.Kind, tooBig.Refusal)
 	}
 }
 

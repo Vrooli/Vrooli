@@ -2,10 +2,7 @@ package lifecycle
 
 import (
 	"fmt"
-	"os"
-	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/vrooli/vrooli/internal/process"
@@ -107,6 +104,10 @@ type AuthenticationStatus struct {
 // authentication mode. It returns nil for a scenario without an
 // authentication profile.
 func DescribeAuthentication(item scenario.Scenario, records []process.Record) *AuthenticationStatus {
+	return describeAuthentication(item, records, process.ReadEnvironment)
+}
+
+func describeAuthentication(item scenario.Scenario, records []process.Record, readEnv func(int) (map[string]string, error)) *AuthenticationStatus {
 	profile := item.Manifest.Authentication
 	if profile == nil {
 		return nil
@@ -125,44 +126,19 @@ func DescribeAuthentication(item scenario.Scenario, records []process.Record) *A
 		if record.PID <= 0 {
 			continue
 		}
-		observed := observeProcessAuthentication(record.PID)
-		observed.Step = record.Step
-		status.Processes = append(status.Processes, observed)
-		if observed.Error == "" && observed.Mode != status.Configured.Mode {
-			status.Mismatch = true
+		observed := ProcessAuthentication{Step: record.Step, PID: record.PID}
+		env, err := readEnv(record.PID)
+		if err != nil {
+			observed.Error = err.Error()
+		} else {
+			observed.Mode = env[authModeEnv]
+			observed.Source = env[authModeSourceEnv]
+			observed.Providers = env[authProvidersEnv]
+			if observed.Mode != status.Configured.Mode {
+				status.Mismatch = true
+			}
 		}
+		status.Processes = append(status.Processes, observed)
 	}
 	return status
-}
-
-// readProcessEnviron is replaced in tests.
-var readProcessEnviron = func(pid int) ([]byte, error) {
-	if runtime.GOOS != "linux" {
-		return nil, fmt.Errorf("process environment is not observable on %s", runtime.GOOS)
-	}
-	return os.ReadFile("/proc/" + strconv.Itoa(pid) + "/environ")
-}
-
-func observeProcessAuthentication(pid int) ProcessAuthentication {
-	observed := ProcessAuthentication{PID: pid}
-	data, err := readProcessEnviron(pid)
-	if err != nil {
-		observed.Error = err.Error()
-		return observed
-	}
-	for _, entry := range strings.Split(string(data), "\x00") {
-		key, value, ok := strings.Cut(entry, "=")
-		if !ok {
-			continue
-		}
-		switch key {
-		case authModeEnv:
-			observed.Mode = value
-		case authModeSourceEnv:
-			observed.Source = value
-		case authProvidersEnv:
-			observed.Providers = value
-		}
-	}
-	return observed
 }

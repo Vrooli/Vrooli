@@ -2,6 +2,8 @@ package buildinfo
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -9,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/repo-contract-go/repocontracttest"
 
 	"github.com/vrooli/vrooli/internal/shell"
@@ -80,8 +83,24 @@ func TestBuildDistributionUsesCanonicalFingerprintAndCGODisabled(t *testing.T) {
 	if artifact.Fingerprint != wantFingerprint {
 		t.Fatalf("fingerprint = %q, want %q", artifact.Fingerprint, wantFingerprint)
 	}
+	if !filepath.IsAbs(observed.Name) || !strings.Contains("\n"+strings.Join(observed.Env, "\n")+"\n", "\nGOMODCACHE="+filepath.Join(observed.Dir, CapturedModuleCacheDir)+"\n") {
+		t.Fatalf("distribution compiler did not use its pinned command/cache: name=%q dir=%q", observed.Name, observed.Dir)
+	}
 	if !SidecarMatches(output, wantFingerprint) {
 		t.Fatal("built sidecar does not match the canonical source fingerprint")
+	}
+	receipt, err := ReadExecutableBuildReceipt(output)
+	if err != nil {
+		t.Fatalf("ReadExecutableBuildReceipt: %v", err)
+	}
+	if receipt.Context.GOOS != "linux" || receipt.Context.GOARCH != "arm64" || receipt.Context.CGOEnabled != "0" {
+		t.Fatalf("distribution receipt context = %s/%s CGO=%s", receipt.Context.GOOS, receipt.Context.GOARCH, receipt.Context.CGOEnabled)
+	}
+	if receipt.Version != BuildReceiptVersion || !isSHA256(receipt.Context.RuntimeHomeSnapshotDigest) {
+		t.Fatalf("distribution receipt omitted v%d runtime-home authority: version=%d digest=%q", BuildReceiptVersion, receipt.Version, receipt.Context.RuntimeHomeSnapshotDigest)
+	}
+	if artifact.ContextFingerprint != receipt.ContextFingerprint || !SidecarMatchesExecutableBuildReceipt(output, receipt) {
+		t.Fatal("distribution artifact and its sidecar did not preserve the same context receipt")
 	}
 	joinedEnv := strings.Join(observed.Env, "\n")
 	for _, want := range []string{"CGO_ENABLED=0", "GOOS=linux", "GOARCH=arm64"} {
@@ -90,10 +109,82 @@ func TestBuildDistributionUsesCanonicalFingerprintAndCGODisabled(t *testing.T) {
 		}
 	}
 	joinedArgs := strings.Join(observed.Args, " ")
-	for _, want := range []string{"./cmd/vrooli", "main.vrooliVersion=9.8.7", "internal/buildinfo.Fingerprint=" + wantFingerprint} {
+	for _, want := range []string{"./cmd/vrooli", "main.vrooliVersion=9.8.7", "internal/buildinfo.Fingerprint=" + wantFingerprint, "internal/buildinfo.BuildContextFingerprint=" + receipt.ContextFingerprint} {
 		if !strings.Contains(joinedArgs, want) {
 			t.Fatalf("build args missing %q: %s", want, joinedArgs)
 		}
+	}
+}
+
+func TestBuildDistributionPinsGOENVAcrossReceiptAndCompiler(t *testing.T) {
+	root := t.TempDir()
+	repocontracttest.WriteRepoContract(t, root, "scenarios")
+	writeTestFile(t, root, "go.mod", "module example.com/test\n\ngo 1.21\n")
+	writeTestFile(t, root, "go.sum", "")
+	writeTestFile(t, root, "cmd/vrooli/main.go", "package main\nfunc main() {}\n")
+	writeTestFile(t, root, "cli/manifest_embed.go", "package manifest\n")
+	writeTestFile(t, root, "internal/buildinfo/buildinfo.go", "package buildinfo\n")
+	config := filepath.Join(t.TempDir(), "go-env")
+	if err := os.WriteFile(config, []byte("GOEXPERIMENT=fieldtrack\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GOENV", config)
+	t.Setenv("GOEXPERIMENT", "")
+	const receiptSetting = "fieldtrack"
+	const changedSetting = "noloopvar"
+
+	originalRun := distributionRun
+	t.Cleanup(func() { distributionRun = originalRun })
+	var pinnedSetting string
+	var observedContext string
+	distributionRun = func(spec shell.Spec) error {
+		pinnedPath := explicitEnvironmentValue(spec.Env, false, "GOENV")
+		if pinnedPath == "" || pinnedPath == "off" || pinnedPath == config {
+			t.Fatalf("distribution compiler GOENV = %q, want copied pinned file", pinnedPath)
+		}
+		if err := os.WriteFile(config, []byte("GOEXPERIMENT="+changedSetting+"\n"), 0o600); err != nil {
+			return err
+		}
+		pinnedSetting = goEnvSetting(t, spec.Name, spec.Dir, spec.Env, "GOEXPERIMENT")
+		var buildFlags []string
+		for i := 1; i < len(spec.Args) && spec.Args[i] != "-ldflags"; i++ {
+			buildFlags = append(buildFlags, spec.Args[i])
+		}
+		context, err := ResolveGoBuildContext(GoBuildContextOptions{
+			Context: context.Background(), Root: spec.Dir, GoCommand: spec.Name,
+			Environment: spec.Env, Target: "./cmd/vrooli", BuildFlags: buildFlags,
+			IncludeRuntimeHomeAuthority: true,
+		})
+		if err != nil {
+			return fmt.Errorf("resolve compiler-side build context: %w", err)
+		}
+		observedContext, err = context.Fingerprint()
+		if err != nil {
+			return err
+		}
+		for i, arg := range spec.Args {
+			if arg == "-o" && i+1 < len(spec.Args) {
+				return os.WriteFile(spec.Args[i+1], []byte("fixture binary"), 0o755)
+			}
+		}
+		return errors.New("go build did not receive -o")
+	}
+	output := filepath.Join(t.TempDir(), "vrooli-linux")
+	artifact, err := BuildDistribution(context.Background(), DistributionBuildOptions{
+		Root: root, Output: output, Target: DistributionTarget{OS: "linux", Arch: "amd64"},
+	})
+	if err != nil {
+		t.Fatalf("BuildDistribution: %v", err)
+	}
+	if pinnedSetting != receiptSetting {
+		t.Fatalf("compiler effective GOFLAGS = %q after live config mutation, want receipt value %q", pinnedSetting, receiptSetting)
+	}
+	receipt, err := ReadExecutableBuildReceipt(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if observedContext != receipt.ContextFingerprint || receipt.ContextFingerprint != artifact.ContextFingerprint {
+		t.Fatalf("compiler/published/artifact context identities = %s/%s/%s", observedContext, receipt.ContextFingerprint, artifact.ContextFingerprint)
 	}
 }
 
@@ -104,6 +195,54 @@ func TestBuildDistributionRejectsUnsupportedTargetBeforeBuilding(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), "unsupported distribution target") {
 		t.Fatalf("error = %v, want unsupported target", err)
+	}
+}
+
+func TestBuildDistributionCannotReplaceCanonicalServingRoot(t *testing.T) {
+	home := t.TempDir()
+	originalHome := homeDirFn
+	homeDirFn = func() (string, error) { return home, nil }
+	t.Cleanup(func() { homeDirFn = originalHome })
+	bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(bin, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	destination := filepath.Join(bin, "vrooli")
+	want := map[string][]byte{
+		destination:                            []byte("serving executable"),
+		destination + ".fp":                    []byte("serving source receipt"),
+		VersionedBuildReceiptPath(destination): []byte("serving context receipt"),
+	}
+	for path, data := range want {
+		if err := os.WriteFile(path, data, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	originalRun := distributionRun
+	t.Cleanup(func() { distributionRun = originalRun })
+	compilerCalls := 0
+	distributionRun = func(shell.Spec) error {
+		compilerCalls++
+		return nil
+	}
+	_, err = BuildDistribution(context.Background(), DistributionBuildOptions{
+		Root: t.TempDir(), Output: destination,
+		Target: DistributionTarget{OS: "linux", Arch: "amd64"},
+	})
+	if err == nil || !strings.Contains(err.Error(), "cannot replace the canonical serving root") {
+		t.Fatalf("distribution output was not rejected: %v", err)
+	}
+	if compilerCalls != 0 {
+		t.Fatalf("distribution compiler ran %d times for canonical serving root", compilerCalls)
+	}
+	for path, expected := range want {
+		got, readErr := os.ReadFile(path)
+		if readErr != nil || string(got) != string(expected) {
+			t.Fatalf("canonical root bundle file %s changed: %q (%v)", path, got, readErr)
+		}
 	}
 }
 

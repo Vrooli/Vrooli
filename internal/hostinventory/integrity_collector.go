@@ -166,7 +166,7 @@ func (c *IntegrityDefaultCollector) Collect(ctx context.Context) (HostInventory,
 	enrichIntegrityDrivers(ctx, c, &inv)
 	inv.SecureBoot = collectIntegritySecureBoot(ctx, c)
 	inv.CrashEvidence = collectIntegrityCrashEvidence(c)
-	inv.Signals = collectIntegritySignals(ctx)
+	inv.Signals = collectIntegritySignals(ctx, c.commands)
 	applyMissingFirmwareEvidence(inv.Devices, inv.Signals)
 	inv.ResetReasons = integrityResetReasons(inv.Signals)
 	setIntegrityProbe(&inv, "journal", integrityProbeForSignals(inv.Signals), nil)

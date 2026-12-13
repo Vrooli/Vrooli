@@ -111,6 +111,30 @@ message ScenarioStatusItem {
   string runtime_release_operation_id = 16;
   // Exact start attempt that launched the serving instance.
   string start_operation_id = 17;
+
+  // Typed, non-mutating recommendation derived from the durable operation and
+  // observed runtime state. Present even when the recommendation is unknown.
+  ScenarioNextAction next_action = 18;
+}
+
+// ScenarioNextActionKind is a closed vocabulary; consumers must not infer a
+// mutation from this recommendation. `unknown` carries an explicit reason.
+enum ScenarioNextActionKind {
+  SCENARIO_NEXT_ACTION_KIND_UNSPECIFIED = 0;
+  SCENARIO_NEXT_ACTION_KIND_OBSERVE = 1;
+  SCENARIO_NEXT_ACTION_KIND_WAIT = 2;
+  SCENARIO_NEXT_ACTION_KIND_START = 3;
+  SCENARIO_NEXT_ACTION_KIND_RETRY = 4;
+  SCENARIO_NEXT_ACTION_KIND_UNKNOWN = 5;
+  SCENARIO_NEXT_ACTION_KIND_RETRY_STOP = 6;
+}
+
+// ScenarioNextAction is the app-owned status recommendation adapted to wire
+// format. Reason codes are stable snake_case values from the app contract.
+message ScenarioNextAction {
+  ScenarioNextActionKind kind = 1;
+  string reason_code = 2;
+  string operation_id = 3;
 }
 
 // ScenarioStartOperation is the reader view of one durable start/restart

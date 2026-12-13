@@ -91,6 +91,19 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 		status.Notes = append(status.Notes, "dry-run: would configure reliable DNS servers in "+resolvedConfigPath)
 		return status, nil
 	}
+	if session, ok := opts.SetupPrivilegeSession.(hostreqkit.DNSResolutionSetupPrivilegeSession); ok {
+		warning, err := session.ApplyDNSResolution(opts.Context)
+		if err != nil {
+			return hostreqkit.FailureStatus(status, err), nil
+		}
+		status.Applied = true
+		status.ExecutionState = hostreqkit.ExecutionApplied
+		if warning != "" {
+			status.Notes = append(status.Notes, warning)
+		}
+		status.Notes = append(status.Notes, "reliable DNS servers configured in "+resolvedConfigPath)
+		return status, nil
+	}
 
 	if err := hostreqkit.EnsureManagedDir(resolvedConfigDir, opts); err != nil {
 		return hostreqkit.FailureStatus(status, err), nil

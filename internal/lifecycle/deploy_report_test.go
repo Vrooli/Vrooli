@@ -110,12 +110,12 @@ func TestDeployReportByNameUsesServingBaselineAndCandidateInputsWithoutMateriali
 		}
 		writeSceneFile(t, filepath.Join(servingApp, filepath.FromSlash(name)), string(data))
 	}
-	for _, name := range []string{"go.mod", "shared.go"} {
-		data, err := os.ReadFile(filepath.Join(r.Root, "packages", "shared", name))
+	for _, name := range []string{"packages/shared/go.mod", "packages/shared/shared.go"} {
+		data, err := os.ReadFile(filepath.Join(r.Root, filepath.FromSlash(name)))
 		if err != nil {
 			t.Fatal(err)
 		}
-		writeSceneFile(t, filepath.Join(servingRepo, "packages", "shared", name), string(data))
+		writeSceneFile(t, filepath.Join(servingRepo, filepath.FromSlash(name)), string(data))
 	}
 	servingBin := filepath.Join(servingApp, "api", "alpha-api")
 	writeSceneFile(t, servingBin, "serving executable")
@@ -123,7 +123,7 @@ func TestDeployReportByNameUsesServingBaselineAndCandidateInputsWithoutMateriali
 		t.Fatal(err)
 	}
 	component := item.Manifest.Components["api"]
-	servingArtifacts, err := componentFreshnessArtifactsContextWithName(context.Background(), servingApp, r.Root, item.Slug, "api", component, defaultHostProbeDeps())
+	servingArtifacts, err := componentFreshnessArtifactsContextWithName(context.Background(), servingApp, servingRepo, item.Slug, "api", component, defaultHostProbeDeps())
 	if err != nil || len(servingArtifacts) != 1 {
 		t.Fatalf("serving freshness artifacts: %v (%d)", err, len(servingArtifacts))
 	}
@@ -138,7 +138,7 @@ func TestDeployReportByNameUsesServingBaselineAndCandidateInputsWithoutMateriali
 	if err := os.WriteFile(candidateBin, []byte("candidate executable"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	writeSceneFile(t, filepath.Join(item.Path, "api", "main.go"), "package main\n\nconst gate = \"VROOLI_NEW_GATE_ENFORCE\"\n\nfunc main(){}\n")
+	writeSceneFile(t, filepath.Join(item.Path, "api", "main.go"), "package main\n\nimport \"example.com/shared\"\n\nconst gate = \"VROOLI_NEW_GATE_ENFORCE\"\n\nfunc main(){ shared.Run() }\n")
 	resolver := &deployReportEngagementResolver{
 		engaged: true,
 		info: EngagementInfo{

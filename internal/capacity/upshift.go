@@ -9,7 +9,7 @@ import (
 	"github.com/vrooli/vrooli/internal/hostinventory"
 )
 
-// Capacity upshift (§8.8 hysteresis) is the symmetric counterpart to the degrade
+// Capacity upshift (with hysteresis) is the symmetric counterpart to the degrade
 // path: when a claim was stepped DOWN its profile under GPU pressure (large-v3 →
 // medium → small) and the contending consumer later frees its VRAM, an idle
 // degraded claim should climb back toward its preferred size so it is ready
@@ -79,7 +79,7 @@ func upshiftCeiling(c CapacityClaim) int64 {
 // freeHeadroom — but only when freeHeadroom clears the policy.UpshiftHeadroom
 // hysteresis floor. ok is false when the claim is not upshift-eligible, headroom is
 // below the floor, or no rung fits. PURE: the caller computes freeHeadroom and
-// decides whether to actuate (§8.8 — enforce only).
+// decides whether to actuate (enforce only).
 func PlanUpshift(c CapacityClaim, freeHeadroom int64, policy Policy, _ time.Time) (EscalationAction, bool) {
 	if !UpshiftEligible(c, policy) {
 		return EscalationAction{}, false
@@ -152,9 +152,9 @@ func PlanUpshiftAll(claims []CapacityClaim, snapshot hostinventory.Snapshot, pol
 		if !UpshiftEligible(c, policy) {
 			continue
 		}
-		idx := gpuIndexOf(c)
+		idx := gpuIndexValue(c.GPUIndex)
 		if !seeded[idx] {
-			headroomByGPU[idx] = gpuFreeHeadroom(snapshot, claims, idx)
+			headroomByGPU[idx], _ = FreeCapacity(ResourceKindVRAM, &idx, snapshot, claims, policy, now)
 			seeded[idx] = true
 		}
 		action, ok := PlanUpshift(c, headroomByGPU[idx], policy, now)
@@ -167,43 +167,6 @@ func PlanUpshiftAll(claims []CapacityClaim, snapshot hostinventory.Snapshot, pol
 	}
 	plan.Satisfied = true // upshift is opportunistic; there is no deficit to satisfy
 	return plan
-}
-
-// gpuFreeHeadroom returns the genuinely-free VRAM (bytes) on a GPU: its total minus
-// the more conservative of observed usage and the sum of active ledger commitments
-// on that GPU (mirrors Decide's effectiveUsed). Negative results clamp to 0.
-func gpuFreeHeadroom(snapshot hostinventory.Snapshot, ledger []CapacityClaim, gpuIndex int) int64 {
-	idx := gpuIndex
-	gpu, found := selectGPU(&idx, snapshot.GPUs)
-	if !found {
-		return 0
-	}
-	var committed int64
-	for _, c := range ledger {
-		if !IsActiveClaimStatus(c.Status) || c.ResourceKind != ResourceKindVRAM {
-			continue
-		}
-		if gpuIndexOf(c) != gpuIndex {
-			continue
-		}
-		committed += c.AmountBytes
-	}
-	used := int64(gpu.DedicatedVRAMUsedBytes())
-	if committed > used {
-		used = committed
-	}
-	free := int64(gpu.DedicatedVRAMBytes()) - used
-	if free < 0 {
-		free = 0
-	}
-	return free
-}
-
-func gpuIndexOf(c CapacityClaim) int {
-	if c.GPUIndex != nil {
-		return *c.GPUIndex
-	}
-	return 0
 }
 
 // RunUpshift plans opportunistic upshifts and, ONLY under enforce=on, actuates them

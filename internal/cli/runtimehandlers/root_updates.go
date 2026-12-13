@@ -361,7 +361,11 @@ func runRootRebaseline(parent context.Context, args []string, stdin *os.File, st
 				// answers for itself.
 				return true, nil
 			}
-			_, _ = fmt.Fprint(stdout, "Make this build the new baseline? [y/N] ")
+			prompt := "Make this build the new baseline? [y/N] "
+			if plan.RuntimeHomeChanged {
+				prompt = "Approve this runtime-home contract change and make this build the new baseline? [y/N] "
+			}
+			_, _ = fmt.Fprint(stdout, prompt)
 			answer, err := reader.ReadString('\n')
 			if err != nil && answer == "" {
 				return false, nil

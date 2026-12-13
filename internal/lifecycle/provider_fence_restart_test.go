@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -710,14 +709,29 @@ func TestOrdinaryForcedReplacementLinksFenceBeforeStop(t *testing.T) {
 	}
 }
 
-func TestRestartDrainTimeoutCanRetrySameServingOwner(t *testing.T) {
+func TestRestartDrainCancellationCanRetrySameServingOwner(t *testing.T) {
 	runner, service, events := restartFenceTestRunner(t, "timeout")
 	runner.WithProgressSink(restartFenceProgressSink{service: service})
-	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	// Trigger caller cancellation during Drain. A shared deadline also
+	// races the provider's independent RPC timeout, a legitimate failure
+	// while the operation context can still be live.
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	if _, err := runner.RestartContext(ctx, "alpha", StartOptions{}); err == nil {
-		t.Fatal("first Restart() error = nil, want drain timeout")
+	started := make(chan struct{})
+	service.drainStarted = started
+	go func() {
+		select {
+		case <-started:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	if _, err := runner.RestartContext(ctx, "alpha", StartOptions{}); err == nil || ctx.Err() != context.Canceled {
+		t.Fatalf("first Restart() error = %v, want caller cancellation during drain", err)
 	}
+	service.mu.Lock()
+	service.drainStarted = nil
+	service.mu.Unlock()
 	firstOperationID := service.operationID()
 	if firstOperationID == "" {
 		t.Fatal("first Prepare did not receive an operation ID")
@@ -733,7 +747,7 @@ func TestRestartDrainTimeoutCanRetrySameServingOwner(t *testing.T) {
 	}
 	failedAttempt := latestStartOperation(t, runner.Home, "alpha")
 	if failedAttempt.Status != scenarioruntime.StartOperationStatusAbandoned || failedAttempt.FenceOperationID != firstOperationID {
-		t.Fatalf("timed-out attempt = %+v, want abandoned canceled attempt linked to generation fence %q", failedAttempt, firstOperationID)
+		t.Fatalf("cancelled attempt = %+v, want abandoned canceled attempt linked to generation fence %q", failedAttempt, firstOperationID)
 	}
 
 	// A failed pre-stop attempt reopens the original owner. A later restart can
@@ -906,7 +920,7 @@ func TestPrepareProviderFenceRefusesAmbiguousProcessLocalFenceOwnership(t *testi
 		name            string
 		persistence     commonv1.LifecycleFencePersistence
 		providerMatches bool
-		priorStatus     string
+		priorStatus     scenarioruntime.StartOperationStatus
 	}{
 		{name: "durable fence without retained owner", persistence: commonv1.LifecycleFencePersistence_LIFECYCLE_FENCE_PERSISTENCE_OPERATION_DURABLE, providerMatches: true, priorStatus: scenarioruntime.StartOperationStatusFailed},
 		{name: "wrong provider generation", persistence: commonv1.LifecycleFencePersistence_LIFECYCLE_FENCE_PERSISTENCE_PROCESS_LOCAL, providerMatches: false, priorStatus: scenarioruntime.StartOperationStatusFailed},
@@ -1302,10 +1316,9 @@ func registerRestartFenceTestProvider(t *testing.T, runner *Runner, port int) {
 	if err != nil || len(instances) != 1 {
 		t.Fatalf("active replacement instances = %d, err=%v; want one", len(instances), err)
 	}
-	pid := os.Getpid()
-	if _, err := store.AddProcessRef(ctx, scenarioruntime.ProcessRef{InstanceID: instances[0].InstanceID, PID: &pid, Status: "running"}); err != nil {
-		t.Fatalf("register replacement test process: %v", err)
-	}
+	// The RPC server runs in the test process, just like the initial provider.
+	// Its bound claim identifies the endpoint. Never register the test runner
+	// as a launched component that lifecycle should terminate.
 	now := time.Now().UTC()
 	if _, err := store.AcquirePortClaim(ctx, scenarioruntime.PortClaim{
 		InstanceID: instances[0].InstanceID, Scenario: "alpha", Variant: "live", PortName: "api", EnvVar: "API_PORT",

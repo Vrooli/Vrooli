@@ -78,26 +78,27 @@ func TestResolveAuthModeIsTheDeclaredDefault(t *testing.T) {
 }
 
 func TestDescribeAuthenticationReportsSourceAndMismatch(t *testing.T) {
-	environs := map[int]string{
-		101: "PATH=/bin\x00VROOLI_AUTH_MODE=shared_provider\x00VROOLI_AUTH_MODE_SOURCE=manifest-default\x00VROOLI_AUTH_PROVIDERS=cloudflare_access,scenario_authenticator\x00",
-		102: "PATH=/bin\x00VROOLI_AUTH_MODE=personal_local\x00",
-	}
-	previous := readProcessEnviron
-	readProcessEnviron = func(pid int) ([]byte, error) {
-		if data, ok := environs[pid]; ok {
-			return []byte(data), nil
+	readEnv := func(pid int) (map[string]string, error) {
+		switch pid {
+		case 101:
+			return map[string]string{"VROOLI_AUTH_MODE": "shared_provider", "VROOLI_AUTH_MODE_SOURCE": "manifest-default", "VROOLI_AUTH_PROVIDERS": "cloudflare_access,scenario_authenticator"}, nil
+		case 102:
+			return map[string]string{"VROOLI_AUTH_MODE": "personal_local"}, nil
+		default:
+			return nil, fmt.Errorf("no such process")
 		}
-		return nil, fmt.Errorf("no such process")
 	}
-	t.Cleanup(func() { readProcessEnviron = previous })
-
-	status := DescribeAuthentication(hybridHub(), []process.Record{
+	unknown := describeAuthentication(hybridHub(), []process.Record{{PID: 103}}, readEnv)
+	if unknown.Mismatch || unknown.Processes[0].Error == "" {
+		t.Fatalf("missing evidence must remain unknown: %#v", unknown)
+	}
+	status := describeAuthentication(hybridHub(), []process.Record{
 		{Step: "start-api", PID: 101}, {Step: "start-ui", PID: 102}, {Step: "gone", PID: 103},
-	})
+	}, readEnv)
 	if status == nil || status.Configured != (AuthModeResolution{Mode: "shared_provider", Source: AuthModeSourceManifest}) {
 		t.Fatalf("configured = %#v", status)
 	}
-	if len(status.Processes) != 3 || status.Processes[0].Source != AuthModeSourceManifest || status.Processes[1].Mode != "personal_local" || status.Processes[1].Source != "" || status.Processes[2].Error == "" {
+	if len(status.Processes) != 3 || status.Processes[0].Providers != "cloudflare_access,scenario_authenticator" || status.Processes[0].Source != AuthModeSourceManifest || status.Processes[1].Mode != "personal_local" || status.Processes[1].Source != "" || status.Processes[2].Error == "" {
 		t.Fatalf("processes = %#v", status.Processes)
 	}
 	if !status.Mismatch {

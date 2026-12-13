@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "browser-automation-studio",
-  "input_digest": "sha256:16ce526f6558cabef4401c9cd9170ce8f44cd0b6954eadb60acf6c0007c1fc00",
+  "input_digest": "sha256:ba8a49acaa2588760fa075b74954a71c1de5a83e0b8349ea4aa5fa7f9a3fe318",
   "input_files": [
     "schemas/browser-automation-studio/v1/actions/action.proto",
     "schemas/browser-automation-studio/v1/agentaccess/service.proto",
@@ -47,7 +47,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:afb27ace72138a23b6637bfb46bc6aaee9958659539564a694557c22324607de",
+    "generator_digest": "sha256:219ac60ba6bd351984d966a611027b1358c836ac09f959ac9c37137ba960f50f",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -58,7 +58,7 @@
   "outputs": {
     "gen/go/browser-automation-studio/v1/actions/action.pb.go": "sha256:4d074c57b5591e6793c443620128a5fdb834dae9ef412be5ab3f5af8e7f24225",
     "gen/go/browser-automation-studio/v1/agentaccess/agentaccessv1connect/service.connect.go": "sha256:450fbeded2ebcc6918f9fdc9b36f69574194f51f1ec5835e2c8ef1c043e96825",
-    "gen/go/browser-automation-studio/v1/agentaccess/service.pb.go": "sha256:c52b5352182f00bfc6465ad36ab65bf6181aba850b01c8070da6c07dbfea5861",
+    "gen/go/browser-automation-studio/v1/agentaccess/service.pb.go": "sha256:7e55771969c7bc82e8430b30b9ef1705a22f6464d736ca48da02b93e2584ecd8",
     "gen/go/browser-automation-studio/v1/ai/ai.pb.go": "sha256:626289efd0e7e48c700e6efa37e8582d12cf5d63cfa07534de4720e6c9fa2e1f",
     "gen/go/browser-automation-studio/v1/ai/aiconnect/ai.connect.go": "sha256:8fb1e69675fafb54801b2b16912829df0a3a626be568cc60edafaa59e61bed11",
     "gen/go/browser-automation-studio/v1/api/apiconnect/service.connect.go": "sha256:b0870766debc2cbc2bfc2f4ee2c56bcb43e8a1367356214c582bfb04fff159bd",
@@ -118,8 +118,8 @@
     "gen/python/browser_automation_studio/v1/actions/action_pb2.pyi": "sha256:ab03b5bd53179f0693125a1317ccdc08e3b4a4dcde22825eceb82a0d7d987796",
     "gen/python/browser_automation_studio/v1/actions/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/browser_automation_studio/v1/agentaccess/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/browser_automation_studio/v1/agentaccess/service_pb2.py": "sha256:9453e6dcd9e4c60221123a3bd99a84508025055e3830b5a453a75c6fb886d25f",
-    "gen/python/browser_automation_studio/v1/agentaccess/service_pb2.pyi": "sha256:b06a4f73eb9c7ad6c8a5452458e1801530331a731ef886603c0d6428a90a28ce",
+    "gen/python/browser_automation_studio/v1/agentaccess/service_pb2.py": "sha256:ca055888998952e96feaa102b9b279fcec81f83ac509dd9e5664d35a30665373",
+    "gen/python/browser_automation_studio/v1/agentaccess/service_pb2.pyi": "sha256:e634f4ab62141b16a7e96c976ad155fb629bac09ccbae7b6598cad7ae1e8db63",
     "gen/python/browser_automation_studio/v1/ai/ai_pb2.py": "sha256:4b421d9749c894e838daadc69a45f24ab0b647f2e5eae47edea0f840e773f069",
     "gen/python/browser_automation_studio/v1/ai/ai_pb2.pyi": "sha256:234857790299d6a5eee424b8cc37928009e93c0a6b5273103ab1050521d8b658",
     "gen/python/browser_automation_studio/v1/ai/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -220,7 +220,7 @@
     "gen/python/browser_automation_studio/v1/workflows/definition_pb2.pyi": "sha256:7335f5a51b8ed40ec3523eb292569f694a118b7b5d8296e043ebbb717919f532",
     "gen/python/browser_automation_studio/v1/workflows/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/typescript/browser-automation-studio/v1/actions/action_pb.ts": "sha256:c5d39902001f7581bdbe12148b99e02c8c5c5a4555f4d07ad9b0227543af6ed0",
-    "gen/typescript/browser-automation-studio/v1/agentaccess/service_pb.ts": "sha256:7be61e2fb8c7d2efd2c1a7aec1fb7578133057b33b0433202b70770698dcc30a",
+    "gen/typescript/browser-automation-studio/v1/agentaccess/service_pb.ts": "sha256:789fed4b336ec6a03f6068183631ebbf13946a1e824a77ab9e2b1e811e51beb3",
     "gen/typescript/browser-automation-studio/v1/ai/ai_pb.ts": "sha256:10d99e7b29a10c9af07c6234aee392cc40dd1d2dac18e17834d413b3d71d3c7d",
     "gen/typescript/browser-automation-studio/v1/api/service_pb.ts": "sha256:3f3c064c06da391dfd6d772ff130632b60fb26b3dc03024cb44c034edc94519c",
     "gen/typescript/browser-automation-studio/v1/base/browser_profile_pb.ts": "sha256:350690111a2ff010ca851785113d1b9601550bb15075dafba86ee9c398dfaccc",

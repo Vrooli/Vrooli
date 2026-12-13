@@ -175,8 +175,32 @@ func DockerRuntimeEnvironmentTimeout(fallback time.Duration) time.Duration {
 }
 
 // HygieneProviderExecutionBudget controls hygiene provider execution budget.
-func HygieneProviderExecutionBudget(fallback time.Duration) time.Duration {
-	return Duration("HygieneProviderExecutionBudget", fallback)
+func HygieneProviderExecutionBudget() time.Duration {
+	budget := Duration("HygieneProviderExecutionBudget", defaultHygieneProviderExecutionBudget)
+	if budget <= 0 {
+		return defaultHygieneProviderExecutionBudget
+	}
+	return budget
+}
+
+// HygienePlanReconcileTimeout bounds the canonical Plan Manager RPC made by
+// repository hygiene.
+func HygienePlanReconcileTimeout() time.Duration {
+	timeout := Duration("HygienePlanReconcileTimeout", defaultHygienePlanReconcileTimeout)
+	if timeout <= 0 {
+		return defaultHygienePlanReconcileTimeout
+	}
+	return timeout
+}
+
+// HygienePlanProviderBudget bounds discovery, demand leasing, reconciliation,
+// and lease cleanup for the Plan Manager hygiene provider.
+func HygienePlanProviderBudget() time.Duration {
+	budget := Duration("HygienePlanProviderBudget", defaultHygienePlanProviderBudget)
+	if budget <= 0 {
+		return defaultHygienePlanProviderBudget
+	}
+	return budget
 }
 
 // PrivilegeBrokerRequestTimeout controls privilege broker request timeout.

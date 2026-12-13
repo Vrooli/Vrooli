@@ -119,7 +119,7 @@ func checkProductionUIArtifact(path string, manifest scenario.ServiceManifest) [
 		if !ok || strings.TrimSpace(spec.DefaultOutput) == "" {
 			continue
 		}
-		if len(component.Run.Argv) != 0 {
+		if component.Role == "asset" || len(component.Run.Argv) != 0 {
 			continue
 		}
 		findings = append(findings, ConformanceFinding{

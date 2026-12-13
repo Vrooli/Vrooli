@@ -115,10 +115,12 @@ func (x *GetScenarioStatusRequest) GetName() string {
 type WaitScenarioRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// Positive ceiling in seconds; values above 600 are rejected.
+	// Positive ceiling in seconds. Values above 90 are rejected.
 	TimeoutSeconds int32 `protobuf:"varint,2,opt,name=timeout_seconds,json=timeoutSeconds,proto3" json:"timeout_seconds,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Omit to select the latest attempt. A supplied ID must belong to this instance.
+	OperationId   string `protobuf:"bytes,3,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *WaitScenarioRequest) Reset() {
@@ -163,6 +165,13 @@ func (x *WaitScenarioRequest) GetTimeoutSeconds() int32 {
 		return x.TimeoutSeconds
 	}
 	return 0
+}
+
+func (x *WaitScenarioRequest) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
 }
 
 type GetScenarioDeployReportRequest struct {
@@ -857,10 +866,11 @@ const file_cli_v1_scenario_control_proto_rawDesc = "" +
 	"\x14ListScenariosRequest\x12#\n" +
 	"\rinclude_ports\x18\x01 \x01(\bR\fincludePorts\".\n" +
 	"\x18GetScenarioStatusRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"R\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"u\n" +
 	"\x13WaitScenarioRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12'\n" +
-	"\x0ftimeout_seconds\x18\x02 \x01(\x05R\x0etimeoutSeconds\"4\n" +
+	"\x0ftimeout_seconds\x18\x02 \x01(\x05R\x0etimeoutSeconds\x12!\n" +
+	"\foperation_id\x18\x03 \x01(\tR\voperationId\"4\n" +
 	"\x1eGetScenarioDeployReportRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"\x80\x03\n" +
 	"\x1cScenarioDeployReportResponse\x12\x18\n" +

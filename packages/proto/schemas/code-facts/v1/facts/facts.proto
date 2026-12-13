@@ -165,6 +165,8 @@ enum SurfaceStatus {
 
 message CodeTarget {
   TargetKind kind = 1;
+  // For CONTROL_PLANE targets, a non-empty path may bound discovery to a
+  // directory inside repo_root. repo_root remains the target and Go module root.
   string path = 2;
   string scenario = 3;
   string repo_root = 4;

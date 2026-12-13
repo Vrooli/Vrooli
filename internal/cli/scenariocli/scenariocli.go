@@ -399,7 +399,8 @@ func WriteStatusHuman(w io.Writer, output StatusSingleOutput) {
 	if op := status.StartOperation; op != nil {
 		if summary := op.InFlightSummary(); summary != "" {
 			_, _ = fmt.Fprintf(w, "Lifecycle: %s\n", summary)
-			_, _ = fmt.Fprintf(w, "Wait: vrooli scenario wait %s --json (blocks once until terminal; do not poll status)\n", info.Name)
+			target := scenarioruntime.InstanceKey{Scenario: info.Name, Variant: op.Variant}.Slug()
+			_, _ = fmt.Fprintf(w, "Wait: %s (blocks once until terminal; do not poll status)\n", ScenarioWaitCommand(target, op.OperationID))
 		}
 	}
 	if output.Scenario.Health != nil {

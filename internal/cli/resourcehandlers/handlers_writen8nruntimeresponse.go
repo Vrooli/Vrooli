@@ -477,6 +477,7 @@ func buildResourceAcquisitionCommandTable[C any](deps rootcli.HandlerDeps[C]) []
 
 func showResourceHelp(w io.Writer) {
 	resourcecli.RenderCommandHelp(w, "", "vrooli resource <subcommand> [options]", "Resource Management", resourcecli.CommandSpecs())
+	fmt.Fprintln(w, "\nShared MCP catalog: vrooli resource mcp status [--check-updates] (see `vrooli mcp help` for management commands)")
 }
 
 func resourceCommandWithFormat[C any](

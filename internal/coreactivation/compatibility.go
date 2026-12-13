@@ -20,6 +20,12 @@ var ErrStateContractChanged = errors.New("candidate changes the persistent-state
 // failed when it was stamped. Its refusal carries the image's own reason.
 var ErrUnqualifiedStateContract = errors.New("image has no qualified persistent-state contract")
 
+// ErrRuntimeHomeContractChanged marks a candidate whose runtime-home layout
+// or entry ownership policy differs from the serving image. Ordinary install
+// cannot safely retain the serving image as a rollback target across that
+// authority change.
+var ErrRuntimeHomeContractChanged = errors.New("candidate changes the runtime-home contract")
+
 // QualifyRollbackIdentities compares metadata from the actual retained images.
 // A runtime-home digest is a separate layout constraint, never a substitute for
 // persistence compatibility. Unstamped images remain ineligible.
@@ -51,7 +57,7 @@ func qualifyRollbackMetadata(prior, candidate *cliv1.CliVersion) error {
 		}
 	}
 	if prior.GetRuntimeHomeContractSha256() != candidate.GetRuntimeHomeContractSha256() {
-		return fmt.Errorf("%w: candidate changes the runtime-home layout contract", ErrConflict)
+		return fmt.Errorf("%w: %w (layout or entry owner/policy differs); ordinary install cannot proceed because rollback would restore the serving image's runtime-home authority for persistent paths; operator-gated root rebaseline can cross this boundary only after explicit review", ErrConflict, ErrRuntimeHomeContractChanged)
 	}
 	return nil
 }

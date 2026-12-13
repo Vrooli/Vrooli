@@ -1,8 +1,10 @@
 package runtime
 
 import (
+	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/vrooli/vrooli/internal/hostreq"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
@@ -142,6 +144,42 @@ func TestEnforceDefaultsPlatformToCurrentWhenEmpty(t *testing.T) {
 	}
 	if captured != hostreqspec.CurrentPlatform() {
 		t.Fatalf("platform = %q, want %q", captured, hostreqspec.CurrentPlatform())
+	}
+}
+
+func TestEnforceContextCancelsHostRequirementApply(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	entered := make(chan struct{})
+	resolution := hostreq.Resolution{Tools: []hostreqspec.ResolvedRequirement{{Name: "fixture", Kind: hostreqspec.KindTool, Required: true}}}
+	deps := enforceDeps{
+		resolve: func(_, _ string, _ hostreq.ResolveOptions) (hostreq.Resolution, error) {
+			return resolution, nil
+		},
+		ensure: func(opts EnsureOptions, _ hostreq.Resolution) (Report, error) {
+			close(entered)
+			<-opts.Context.Done()
+			return Report{}, opts.Context.Err()
+		},
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := enforceWithContext(ctx, deps, Options{AutoInstall: true})
+		done <- err
+	}()
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("host requirement ensure did not start")
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("enforceWithContext error = %v, want context.Canceled", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("host requirement ensure did not stop after cancellation")
 	}
 }
 

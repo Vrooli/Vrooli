@@ -4,6 +4,7 @@ package vrooli.system_monitor.v1.metrics;
 
 import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
+import "system-monitor/v1/metrics/metrics_snapshot.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/metrics;metrics";
 
@@ -24,135 +25,18 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/system-monit
 // =============================================================================
 
 // MetricsResponse represents the current system metrics snapshot.
-message MetricsResponse {
-	// Explicit identity for one coherent collection cycle.
-	string cycle_id = 11;
-  // Current CPU usage percentage.
-  double cpu_usage = 1;
 
-  // Current memory usage percentage.
-  double memory_usage = 2;
-
-  // Current number of TCP connections.
-  int32 tcp_connections = 3;
-
-  // Current GPU usage percentage (if available).
-  optional double gpu_usage = 4;
-
-  // When these metrics were collected.
-  google.protobuf.Timestamp timestamp = 5;
-
-  // Honest state for each primary metric. The legacy scalar fields above are
-  // retained for wire compatibility while consumers migrate; new consumers
-  // must use these oneof-backed values and never infer absence from zero.
-  MetricValue cpu = 6;
-  MetricValue memory = 7;
-  MetricValue connections = 8;
-  MetricValue gpu = 9;
-  // Complete, fresh per-process GPU inventory required to prove GPU absence.
-  MetricValue gpu_processes = 15;
-  MetricValue disk = 10;
-	MetricValue swap_traffic = 12;
-	MetricValue major_faults = 13;
-	MetricValue fragmentation_index = 14;
-  KernelMemoryMetrics kernel_memory = 29;
-
-}
 
 // MetricValue carries a measurement or an explicit non-measured state.
 // A zero is a valid measured value; unsupported and failed values are never
 // represented as numeric zero.
-message MetricValue {
-  oneof state {
-    double measured = 1;
-    string unsupported_reason = 2;
-    string failed_error = 3;
-    string stale_reason = 8;
-    string not_yet_sampled_reason = 9;
-  }
 
-  // Source of the measurement or probe mechanism that produced the state.
-  string provenance = 4;
-
-  // Time at which this individual value was observed.
-  google.protobuf.Timestamp observed_at = 5;
-  string cycle_id = 6;
-  double freshness_seconds = 7;
-  string units = 10;
-}
 
 // MetricTimelineSample represents a single sample in a metrics timeline.
-message MetricTimelineSample {
-	// Explicit identity for one coherent collection cycle.
-	string cycle_id = 10;
-  // When this sample was collected.
-  google.protobuf.Timestamp timestamp = 1;
 
-  // CPU usage percentage.
-  double cpu_usage = 2;
-
-  // Memory usage percentage.
-  double memory_usage = 3;
-
-  // Number of TCP connections.
-  int32 tcp_connections = 4;
-
-  // GPU usage percentage (if available).
-  optional double gpu_usage = 5;
-
-  // Swap usage percentage. Swap is reported separately from memory because a
-  // host can sit at a healthy memory_usage while swap fills, which is exactly
-  // the condition a single memory series cannot show.
-  optional double swap_usage = 11;
-
-  MetricValue cpu = 6;
-  MetricValue memory = 7;
-  MetricValue connections = 8;
-  MetricValue gpu = 9;
-  MetricValue swap = 12;
-	MetricValue swap_traffic = 13;
-	MetricValue major_faults = 14;
-	MetricValue fragmentation_index = 15;
-	MetricValue cpu_context_switches_per_second = 16;
-	MetricValue cpu_interrupts_per_second = 17;
-	MetricValue cpu_normalized_load_1 = 18;
-	MetricValue cpu_normalized_load_5 = 19;
-	MetricValue cpu_run_queue_depth = 20;
-	MetricValue cpu_stall_some_avg10 = 21;
-	MetricValue cpu_stall_full_avg10 = 22;
-	MetricValue cpu_core_imbalance_index = 23;
-	MetricValue cpu_mode_iowait = 24;
-	MetricValue cpu_mode_steal = 25;
-	MetricValue network_established_rate = 26;
-	MetricValue network_time_wait_rate = 27;
-	MetricValue network_close_wait_rate = 28;
-  KernelMemoryMetrics kernel_memory = 29;
-  // Disk usage percentage from the disk collector. Its MetricValue state keeps
-  // failed or unavailable observations distinct from a measured zero.
-  MetricValue disk_usage = 30;
-  // Persisted physical-disk throughput samples. Observation time and state are
-  // carried in MetricValue so unsupported, missed, and measured-zero samples
-  // stay distinguishable after a reload.
-  MetricValue disk_read_rate = 31;
-  MetricValue disk_write_rate = 32;
-
-}
 
 // MetricsTimelineResponse contains a windowed series of metric samples.
-message MetricsTimelineResponse {
-  // Duration of the window in seconds.
-  int32 window_seconds = 1;
 
-  // Interval between samples in seconds.
-  int32 sample_interval_seconds = 2;
-
-  // Ordered metric samples.
-  repeated MetricTimelineSample samples = 3;
-
-  // Exact server-side query interval, independent of sample coverage.
-  google.protobuf.Timestamp window_start = 4;
-  google.protobuf.Timestamp window_end = 5;
-}
 
 // DetailedMetrics contains comprehensive system metrics.
 message DetailedMetrics {
@@ -212,6 +96,9 @@ message CPUMetrics {
   MetricValue thermal_trip_point_celsius = 22;
   repeated ProcessInfo top_cpu_seconds_processes = 23;
   ProcessTimelineResponse historical_cpu_attribution = 24;
+  // Current hottest readable CPU-adjacent thermal sensor value. This does
+  // not by itself prove that the CPU is throttling.
+  MetricValue thermal_temperature_celsius = 25;
 }
 
 // MemoryMetrics contains memory-related metrics.
@@ -240,18 +127,16 @@ message MemoryMetrics {
 
   // Linux slab allocation, with explicit per-field platform/collection states.
   KernelMemoryMetrics kernel_memory = 10;
+  // Honest state for the legacy usage percentage above. Missing, stale, or
+  // unsupported memory readings must not be inferred from the scalar.
+  MetricValue usage_state = 11;
 }
 
 // KernelMemoryMetrics is allocation accounting, not a memory-pressure or leak verdict.
 // Linux reports /proc/meminfo Slab, SReclaimable and SUnreclaim in bytes.
 // Other platforms report unsupported states. Missing historical samples are
 // not-yet-sampled, and acquisition failures never become measured zero.
-message KernelMemoryMetrics {
-  MetricValue slab_bytes = 1;
-  MetricValue reclaimable_bytes = 2;
-  MetricValue unreclaimable_bytes = 3;
-  MetricValue host_total_bytes = 4;
-}
+
 
 // MemoryPressureReading is the cross-platform memory-pressure verdict.
 //
@@ -330,6 +215,11 @@ message NetworkMetrics {
   // Network performance statistics.
   NetworkStatistics network_stats = 3;
 
+  // The legacy bandwidth scalars above are compatibility fields. These
+  // MetricValues carry the native counter-rate state and observation witness.
+  MetricValue bandwidth_in = 15;
+  MetricValue bandwidth_out = 16;
+
   // Connection pool statuses.
   repeated ConnectionPool connection_pools = 4;
 
@@ -351,21 +241,7 @@ message NetworkMetrics {
 
 // NetworkInterface is one native interface row. Byte and packet totals are
 // cumulative counters; the corresponding rate fields are derived values.
-message NetworkInterface {
-  string name = 1;
-  string hardware_address = 2;
-  bool up = 3;
-  MetricValue received_bytes = 4;
-  MetricValue transmitted_bytes = 5;
-  MetricValue received_packets = 6;
-  MetricValue transmitted_packets = 7;
-  MetricValue receive_errors = 8;
-  MetricValue transmit_errors = 9;
-  MetricValue receive_drops = 10;
-  MetricValue transmit_drops = 11;
-  MetricValue receive_bytes_per_second = 12;
-  MetricValue transmit_bytes_per_second = 13;
-}
+
 
 // NetworkOwnership is a bounded top-N process/service attribution result.
 message NetworkOwnership {
@@ -444,6 +320,16 @@ message GPUMetrics {
 
   // Primary GPU model name.
   string primary_model = 5;
+
+  // Evidence state for the average GPU utilization summary.
+  MetricValue utilization_state = 6;
+
+  // Evidence state for average device temperature; measured zero is valid.
+  MetricValue temperature_state = 7;
+
+  // Aggregate memory values are withheld unless every telemetry device is measured.
+  MetricValue memory_used_state = 8;
+  MetricValue memory_total_state = 9;
 }
 
 // GPUSummary aggregates metrics across all GPU devices.
@@ -594,6 +480,7 @@ message TCPConnectionStates {
   int32 last_ack = 9;
   int32 listen = 10;
   int32 total = 11;
+  int32 new_syn_recv = 12;
 }
 
 // ConnectionPool represents a connection pool's status.
@@ -678,6 +565,9 @@ message SwapInfo {
 
   // Swap usage percentage.
   double percent = 3;
+
+  // Explicit native state and provenance for the swap-usage percentage.
+  MetricValue state = 4;
 }
 
 // DiskInfo contains disk usage information.
@@ -690,6 +580,16 @@ message DiskInfo {
 
   // Disk usage percentage.
   double percent = 3;
+
+  // Bytes available to the current user for new writes. This can be lower
+  // than total minus used when the filesystem reserves space.
+  optional int64 available = 4;
+
+  string status = 5;
+  string reason = 6;
+  string provenance = 7;
+  google.protobuf.Timestamp observed_at = 8;
+  double freshness_budget_seconds = 9;
 }
 
 // DiskPartitionInfo provides usage data for a mounted volume.
@@ -703,6 +603,13 @@ message DiskPartitionInfo {
   int64 available_bytes = 7;
   string available_human = 8;
   double use_percent = 9;
+  string status = 10;
+  string reason = 11;
+  string provenance = 12;
+  google.protobuf.Timestamp observed_at = 13;
+  // Native filesystem type; empty when the host does not report it.
+  string filesystem_type = 14;
+  double freshness_budget_seconds = 15;
 }
 
 // DiskUsageEntry represents a directory or file contributing to disk usage.
@@ -726,11 +633,23 @@ message DiskDetailResponse {
 
 // PortUsageInfo tracks port usage.
 message PortUsageInfo {
-  // Used ports.
+  // Socket entries with local ports in the configured ephemeral range.
   int32 used = 1;
 
-  // Total available ports.
+  // Number of port numbers in the configured ephemeral range.
   int32 total = 2;
+
+  // Observation state; unsupported or failed observations carry no counts.
+  string status = 3;
+
+  // Why the observation is unavailable or invalid.
+  string reason = 4;
+
+  // Native source or capability that produced the observation.
+  string provenance = 5;
+
+  // Time when the source was observed.
+  google.protobuf.Timestamp observed_at = 6;
 }
 
 // FileDescriptorInfo tracks file descriptor usage.
@@ -743,6 +662,12 @@ message FileDescriptorInfo {
 
   // Usage percentage.
   double percent = 3;
+
+  // Measurement state and native source for these host-wide counters.
+  string status = 4;
+  string reason = 5;
+  string provenance = 6;
+  google.protobuf.Timestamp observed_at = 7;
 }
 
 // InotifyWatcherInfo captures inotify watcher and instance utilisation.
@@ -754,6 +679,11 @@ message InotifyWatcherInfo {
   int32 instances_used = 5;
   int32 instances_max = 6;
   double instances_percent = 7;
+  // Measured only when the limits and full process inventory are readable.
+  string status = 8;
+  string reason = 9;
+  string provenance = 10;
+  google.protobuf.Timestamp observed_at = 11;
 }
 
 // ProcessMonitorData contains process monitoring information.
@@ -853,6 +783,16 @@ message ProcessHealthInfo {
 
   // Typed total so a missing process observation cannot appear as zero.
   MetricValue zombie_count = 5;
+
+  // Candidate count is measured only when a supported leak detector runs.
+  // A missing detector must remain explicitly unsupported, not empty/healthy.
+  MetricValue leak_candidate_count = 6;
+
+  // Typed total so an absent process scan cannot appear as zero processes.
+  MetricValue total_process_count = 7;
+
+  // Count of processes over the collector's 20-thread review threshold.
+  MetricValue high_thread_process_count = 8;
 }
 
 // InfrastructureMonitorData contains infrastructure metrics.
@@ -886,6 +826,8 @@ message MessageQueueInfo {
 message RedisPubSubInfo {
   int32 subscribers = 1;
   int32 channels = 2;
+  MetricValue subscribers_state = 3;
+  MetricValue channels_state = 4;
 }
 
 // BackgroundJobsInfo contains background job metrics.
@@ -893,6 +835,9 @@ message BackgroundJobsInfo {
   int32 pending = 1;
   int32 active = 2;
   int32 failed = 3;
+  MetricValue pending_state = 4;
+  MetricValue active_state = 5;
+  MetricValue failed_state = 6;
 }
 
 // StorageIOInfo contains storage I/O metrics.
@@ -1035,36 +980,29 @@ service MetricsService {
   rpc GetCurrentMetrics(GetCurrentMetricsRequest) returns (GetCurrentMetricsResponse) {
     option (google.api.http) = {get: "/api/v1/metrics/current"};
   }
-
   // GetDetailedMetrics returns comprehensive system metrics.
   rpc GetDetailedMetrics(GetDetailedMetricsRequest) returns (GetDetailedMetricsResponse) {
     option (google.api.http) = {get: "/api/v1/metrics/detailed"};
   }
-
   rpc GetNetworkDiagnostic(GetNetworkDiagnosticRequest) returns (GetNetworkDiagnosticResponse) {
     option (google.api.http) = {get: "/api/v1/metrics/network/diagnostic"};
   }
-
   // GetProcessMonitor returns process monitoring data.
   rpc GetProcessMonitor(GetProcessMonitorRequest) returns (GetProcessMonitorResponse) {
     option (google.api.http) = {get: "/api/v1/metrics/processes"};
   }
-
   // GetProcessTimeline returns ranked process consumers over a window.
   rpc GetProcessTimeline(GetProcessTimelineRequest) returns (GetProcessTimelineResponse) {
     option (google.api.http) = {get: "/api/v1/metrics/processes/timeline"};
   }
-
-  // GetInfrastructureMonitor returns infrastructure monitoring data.
+  // GetInfrastructureMonitor returns infrastructure metrics.
   rpc GetInfrastructureMonitor(GetInfrastructureMonitorRequest) returns (GetInfrastructureMonitorResponse) {
     option (google.api.http) = {get: "/api/v1/metrics/infrastructure"};
   }
-
   // GetMetricsTimeline returns a windowed metrics timeline.
   rpc GetMetricsTimeline(GetMetricsTimelineRequest) returns (GetMetricsTimelineResponse) {
     option (google.api.http) = {get: "/api/v1/metrics/timeline"};
   }
-
   // GetDiskDetail returns disk usage details.
   rpc GetDiskDetail(GetDiskDetailRequest) returns (GetDiskDetailResponse) {
     option (google.api.http) = {get: "/api/v1/metrics/disk"};

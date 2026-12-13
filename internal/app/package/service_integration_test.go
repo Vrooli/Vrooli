@@ -449,6 +449,13 @@ replace github.com/example/proto => ../../../packages/proto
 }
 
 func TestRefreshRestartsRunningScenario(t *testing.T) {
+	for _, strategy := range []packagegov.RefreshStrategy{packagegov.RefreshScenarioSetup, packagegov.RefreshRestartConsumers} {
+		t.Run(string(strategy), func(t *testing.T) { testRefreshRunningScenario(t, strategy) })
+	}
+}
+
+func testRefreshRunningScenario(t *testing.T, strategy packagegov.RefreshStrategy) {
+	t.Helper()
 	t.Setenv("VROOLI_RUNTIME_SUPERVISOR", "off")
 	fixture := testkitgo.NewRepoFixture(t)
 	fixture.WriteRepoContract(t)
@@ -457,14 +464,14 @@ func TestRefreshRestartsRunningScenario(t *testing.T) {
 	testpackage.WritePackageManifest(t, fixture.Root, "alpha", testpackage.PackageManifest(
 		"alpha",
 		testpackage.WithPackageBuildCommands(commandSpec("build", "mkdir -p build && printf build > build/build.txt")),
-		testpackage.WithPackageRefresh(packagegov.RefreshScenarioSetup, true),
+		testpackage.WithPackageRefresh(strategy, true),
 	))
 	testscenario.WriteScenarioService(t, fixture.Root, "demo", testscenario.ScenarioServiceManifest("demo",
 		testscenario.WithLifecycle(scenario.Lifecycle{
 			Version: "2.0.0",
 			Setup: scenario.Phase{Steps: []scenario.PhaseStep{{
 				Name: "capture-setup",
-				Exec: []string{"bash", "-c", "mkdir -p build && printf setup >> build/setup.txt"},
+				Exec: []string{"bash", "-c", "printf setup >> .vrooli/setup.txt"},
 			}}},
 			Develop: scenario.Phase{Steps: []scenario.PhaseStep{{
 				Name:       "stay-running",
@@ -518,7 +525,13 @@ func TestRefreshRestartsRunningScenario(t *testing.T) {
 	if detail.Runtime.ProcessCount != 1 || len(detail.Runtime.Records) != 1 || detail.Runtime.Records[0].PID == before.Runtime.Records[0].PID {
 		t.Fatalf("expected replacement process: before=%#v after=%#v", before.Runtime, detail.Runtime)
 	}
-	data, err := os.ReadFile(filepath.Join(fixture.Root, "scenarios", "demo", "build", "setup.txt"))
+	if strategy == packagegov.RefreshRestartConsumers {
+		if recording.stops != 0 || recording.admissions != 0 || runtime.starts != 0 {
+			t.Fatalf("restart escaped lifecycle owner: stop=%d setup=%d start=%d", recording.stops, recording.admissions, runtime.starts)
+		}
+		return
+	}
+	data, err := os.ReadFile(filepath.Join(fixture.Root, "scenarios", "demo", ".vrooli", "setup.txt"))
 	if err != nil || string(data) != "setupsetup" {
 		t.Fatalf("setup count = %q, err = %v", data, err)
 	}
@@ -563,7 +576,7 @@ func testRefreshPreservesConsumer(t *testing.T, interactive, noRestart, packageR
 			Version: "2.0.0",
 			Setup: scenario.Phase{Steps: []scenario.PhaseStep{{
 				Name: "capture-setup",
-				Exec: []string{"bash", "-c", "mkdir -p build && printf setup >> build/setup.txt"},
+				Exec: []string{"bash", "-c", "printf setup >> .vrooli/setup.txt"},
 			}}},
 			Develop: scenario.Phase{Steps: []scenario.PhaseStep{{
 				Name:       "stay-running",
@@ -599,7 +612,7 @@ func testRefreshPreservesConsumer(t *testing.T, interactive, noRestart, packageR
 		if err != nil || before.Runtime.ProcessCount != 1 || len(before.Runtime.Records) != 1 {
 			t.Fatalf("initial runtime = %#v, err = %v", before.Runtime, err)
 		}
-		setupBefore, err = os.ReadFile(filepath.Join(fixture.Root, "scenarios", "demo", "build", "setup.txt"))
+		setupBefore, err = os.ReadFile(filepath.Join(fixture.Root, "scenarios", "demo", ".vrooli", "setup.txt"))
 		if err != nil || string(setupBefore) != "setup" {
 			t.Fatalf("initial setup = %q, err = %v", setupBefore, err)
 		}
@@ -639,7 +652,7 @@ func testRefreshPreservesConsumer(t *testing.T, interactive, noRestart, packageR
 	if detail.Runtime.ProcessCount != before.Runtime.ProcessCount || !reflect.DeepEqual(detail.Runtime.Records, before.Runtime.Records) {
 		t.Fatalf("runtime identity changed: before=%#v after=%#v", before.Runtime, detail.Runtime)
 	}
-	setupAfter, err := os.ReadFile(filepath.Join(fixture.Root, "scenarios", "demo", "build", "setup.txt"))
+	setupAfter, err := os.ReadFile(filepath.Join(fixture.Root, "scenarios", "demo", ".vrooli", "setup.txt"))
 	if err != nil || !bytes.Equal(setupAfter, setupBefore) {
 		t.Fatalf("setup repeated: before=%q after=%q err=%v", setupBefore, setupAfter, err)
 	}

@@ -1,0 +1,173 @@
+package capacity
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/vrooli/vrooli/packages/capacity/kernel"
+)
+
+// trainingJob is a two-hour GPU job that fits an idle 16 GiB device.
+func trainingJob() DeferredWork {
+	return DeferredWork{
+		Work: Work{OwnerID: "forge:job", Priority: PriorityBatch, Parts: []Part{
+			{ResourceKind: ResourceKindVRAM, GPUIndex: gpu(0), Amount: 9 * gib},
+			{ResourceKind: ResourceKindRAM, Amount: 16 * gib},
+		}},
+		Run: 2 * time.Hour,
+	}
+}
+
+type startFixture struct {
+	store AdmitStore
+	now   time.Time
+	opts  StartOptions
+}
+
+// newStartFixture opens a ledger at noon local time, outside the default quiet
+// hours, on a host with room for the training job and no planned downtime.
+func newStartFixture(t *testing.T) *startFixture {
+	t.Helper()
+	ctx := context.Background()
+	noon := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
+	store, err := NewSQLiteStore(ctx, Config{DBPath: t.TempDir() + "/capacity.db", Clock: clockAdapter(func() time.Time { return noon })})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	clk := func() time.Time { return noon }
+	return &startFixture{store: store, now: noon, opts: StartOptions{
+		Admission: admitWorkOptions(workHost(2), clk, EnforceOn), Admit: true,
+		Downtime: func(time.Time) string { return "" },
+	}}
+}
+
+// history records a firm VRAM and RAM peak for every hour the run touches.
+func (f *startFixture) history(t *testing.T, run time.Duration, vramGiB, ramGiB int64) {
+	t.Helper()
+	usage := f.store.(UsageRepository)
+	lastWeek := f.now.Add(-7 * 24 * time.Hour)
+	for at := lastWeek; at.Before(lastWeek.Add(run + time.Hour)); at = at.Add(time.Hour) {
+		if err := usage.RecordUsage(context.Background(), []UsageSample{
+			{Pool: poolOf(ResourceKindVRAM, gpu(0)), At: at, Total: 16 * gib, Used: vramGiB * gib, Firm: vramGiB * gib},
+			{Pool: kernel.RAM, At: at, Total: 64 * gib, Used: ramGiB * gib, Firm: ramGiB * gib},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestDeferredWorkWaitsForQuietHoursUntilThereIsHistory(t *testing.T) {
+	f := newStartFixture(t)
+	got, err := StartDeferred(context.Background(), f.store, trainingJob(), f.opts)
+	if err != nil || got.Run || got.Hold != kernel.BusyAhead || !strings.Contains(got.Reason, "no usage history") {
+		t.Fatalf("at noon with no history = %+v, %v; want a hold for quiet hours", got, err)
+	}
+	if left := activeClaims(t, f.store, "forge:job"); len(left) != 0 {
+		t.Fatalf("a held job recorded claims: %+v", left)
+	}
+}
+
+func TestDeferredWorkStartsWhenTheForecastLeavesRoom(t *testing.T) {
+	f := newStartFixture(t)
+	f.history(t, 2*time.Hour, 4, 20)
+	got, err := StartDeferred(context.Background(), f.store, trainingJob(), f.opts)
+	if err != nil || !got.Run || len(got.Claims) != 2 {
+		t.Fatalf("quiet forecast at noon = %+v, %v; want a start with two claims", got, err)
+	}
+	for _, claim := range got.Claims {
+		if !claim.Deferred || claim.Priority != PriorityBatch {
+			t.Fatalf("claim of deferred work is not marked deferred batch work: %+v", claim)
+		}
+	}
+}
+
+func TestDeferredWorkHoldsWhenOtherWorkIsExpected(t *testing.T) {
+	f := newStartFixture(t)
+	f.history(t, 2*time.Hour, 10, 20)
+	job := trainingJob()
+	got, err := StartDeferred(context.Background(), f.store, job, f.opts)
+	if err != nil || got.Run || got.Hold != kernel.BusyAhead || !strings.Contains(got.Reason, "expected to need vram") {
+		t.Fatalf("busy forecast = %+v, %v; want a busy-ahead hold naming vram", got, err)
+	}
+	// Near its deadline the forecast no longer holds it back.
+	job.Deadline = f.now.Add(job.Run)
+	got, err = StartDeferred(context.Background(), f.store, job, f.opts)
+	if err != nil || !got.Run || !got.Urgent {
+		t.Fatalf("urgent job against a busy forecast = %+v, %v; want a start", got, err)
+	}
+}
+
+func TestDeferredWorkNeverStartsEarlyOrInDowntime(t *testing.T) {
+	f := newStartFixture(t)
+	f.history(t, 2*time.Hour, 4, 20)
+	early := trainingJob()
+	early.NotBefore = f.now.Add(time.Minute)
+	if got, err := StartDeferred(context.Background(), f.store, early, f.opts); err != nil || got.Run || got.Hold != kernel.NotDue {
+		t.Fatalf("job not yet due = %+v, %v", got, err)
+	}
+	urgent := trainingJob()
+	urgent.Deadline = f.now.Add(time.Minute)
+	f.opts.Downtime = func(time.Time) string { return "planned downtime until 05:00" }
+	if got, err := StartDeferred(context.Background(), f.store, urgent, f.opts); err != nil || got.Run || got.Hold != kernel.Downtime || got.Reason != "planned downtime until 05:00" {
+		t.Fatalf("urgent job in downtime = %+v, %v; want a downtime hold", got, err)
+	}
+}
+
+func TestDeferredWorkHoldsWhenTheHostHasNoRoomNow(t *testing.T) {
+	f := newStartFixture(t)
+	f.history(t, 2*time.Hour, 4, 20)
+	f.opts.Admission = admitWorkOptions(workHost(12), func() time.Time { return f.now }, EnforceOn)
+	got, err := StartDeferred(context.Background(), f.store, trainingJob(), f.opts)
+	if err != nil || got.Run || got.Hold != kernel.NoRoom || !strings.Contains(got.Reason, "insufficient vram") {
+		t.Fatalf("job on a full GPU = %+v, %v; want a no-room hold worded like any refusal", got, err)
+	}
+}
+
+// Work that admits itself asks only whether it may start.
+func TestDeferredDecisionWithoutAdmissionRecordsNothing(t *testing.T) {
+	f := newStartFixture(t)
+	f.history(t, 2*time.Hour, 4, 20)
+	f.opts.Admit = false
+	got, err := StartDeferred(context.Background(), f.store, trainingJob(), f.opts)
+	if err != nil || !got.Run || len(got.Claims) != 0 {
+		t.Fatalf("decision only = %+v, %v", got, err)
+	}
+	if left := activeClaims(t, f.store, "forge:job"); len(left) != 0 {
+		t.Fatalf("a decision without admission recorded claims: %+v", left)
+	}
+}
+
+// Deferred work is forecast and admitted at the sized demand admission asks
+// for: a family whose partial evidence is above its literal is held by a
+// forecast that leaves room only for the literal, and starts at the raised
+// amount.
+func TestDeferredWorkIsForecastAndAdmittedAtItsSizedAmount(t *testing.T) {
+	f := newStartFixture(t)
+	samples := int(sizingSettleSamples(DefaultPolicy())) + 40
+	recordOperationFootprint(t, f.store.(*SQLiteStore), "lama-build", 24*gib, samples)
+	literal, raised := 16*gib, kernel.WithHeadroom(DefaultSizingHeadroomPct, 24*gib)
+	_, ram, _, problem := sensePool(ResourceKindRAM, nil, workHost(2))
+	if problem != "" {
+		t.Fatal(problem)
+	}
+	usable := ram.Total - ram.Reserve
+	firmGiB := (usable - literal) / gib // the literal fits beside it; the raised amount does not
+	if firmGiB*gib+raised <= usable {
+		t.Fatalf("fixture: forecast %d GiB leaves room for the raised %d of %d usable", firmGiB, raised, usable)
+	}
+	f.history(t, 2*time.Hour, 0, firmGiB)
+	job := DeferredWork{Work: Work{OwnerID: "lama-build:job", Priority: PriorityBatch, Parts: []Part{{ResourceKind: ResourceKindRAM, Amount: literal}}}, Run: 2 * time.Hour}
+
+	got, err := StartDeferred(context.Background(), f.store, job, f.opts)
+	if err != nil || got.Run || got.Hold != kernel.BusyAhead || !strings.Contains(got.Reason, "this job "+amountText(ResourceKindRAM, raised)) {
+		t.Fatalf("forecast of the sized job = %+v, %v; want a busy-ahead hold naming the raised %s", got, err, amountText(ResourceKindRAM, raised))
+	}
+	job.Deadline = f.now.Add(job.Run)
+	got, err = StartDeferred(context.Background(), f.store, job, f.opts)
+	if err != nil || !got.Run || len(got.Claims) != 1 || got.Claims[0].AmountBytes != raised || got.Claims[0].PreferredBytes != literal {
+		t.Fatalf("urgent sized job = %+v, %v; want one claim at the raised %d declaring %d", got, err, raised, literal)
+	}
+}

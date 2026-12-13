@@ -64,11 +64,14 @@ func (e *SharedPackageProvisioningError) Unwrap() error {
 }
 
 type sharedPackageDependency struct {
-	Name       string
-	Root       string
-	Package    packagegov.Package
-	Generation []packagegov.CommandSpec
-	Build      []packagegov.CommandSpec
+	Name string
+	Root string
+	// ConsumerRoot is the resolved file: package path used by the scenario.
+	// It can be a generated projection beneath the governed package root.
+	ConsumerRoot string
+	Package      packagegov.Package
+	Generation   []packagegov.CommandSpec
+	Build        []packagegov.CommandSpec
 }
 
 type sharedPackageProvisionOptions struct {
@@ -356,11 +359,12 @@ func sharedPackageDependencies(repoRoot, uiPackageJSON string) ([]sharedPackageD
 		}
 		seen[packageRoot] = struct{}{}
 		result = append(result, sharedPackageDependency{
-			Name:       spec.Name,
-			Root:       packageRoot,
-			Package:    pkg,
-			Generation: append([]packagegov.CommandSpec(nil), pkg.Manifest.Package.Lifecycle.Generate...),
-			Build:      append([]packagegov.CommandSpec(nil), pkg.Manifest.Package.Lifecycle.Build...),
+			Name:         spec.Name,
+			Root:         packageRoot,
+			ConsumerRoot: dependencyRoot,
+			Package:      pkg,
+			Generation:   append([]packagegov.CommandSpec(nil), pkg.Manifest.Package.Lifecycle.Generate...),
+			Build:        append([]packagegov.CommandSpec(nil), pkg.Manifest.Package.Lifecycle.Build...),
 		})
 	}
 	sort.Slice(result, func(i, j int) bool { return result[i].Name < result[j].Name })

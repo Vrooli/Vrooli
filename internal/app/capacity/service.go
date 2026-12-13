@@ -31,6 +31,10 @@ type Store interface {
 type FootprintRequest struct {
 	Action   string
 	Resource string
+	// Rung and TunablesKey narrow a reset to one row set; a nil TunablesKey
+	// matches every tunables key.
+	Rung        string
+	TunablesKey *string
 }
 
 // DiskJobStore is the durable multi-filesystem lease surface used by the disk
@@ -48,14 +52,6 @@ type DiskJobStore interface {
 	ListDiskHeadroom(context.Context) (engine.DiskHeadroomSnapshot, error)
 	ReconcileDiskJob(context.Context, string, bool, bool) (engine.DiskJobReceipt, error)
 	SettleLapsedDiskLeases(context.Context) ([]engine.DiskJobReceipt, error)
-}
-
-// DiskReservationStore exposes the legacy single-path disk lease receipts.
-// These rows are still part of shared admission accounting, so operators need
-// a read path that can distinguish them from newer multi-path disk jobs.
-type DiskReservationStore interface {
-	ListDiskReservations(context.Context, engine.DiskReservationFilter) ([]engine.DiskReservationRecord, error)
-	ReconcileDiskReservation(context.Context, string, bool, bool) (engine.DiskReservationRecord, error)
 }
 
 type DiskJobCredential struct {
@@ -186,19 +182,6 @@ func (s Service) DiskHeadroom(ctx context.Context) (engine.DiskHeadroomSnapshot,
 	return repo.ListDiskHeadroom(ctx)
 }
 
-func (s Service) DiskReservationList(ctx context.Context, filter engine.DiskReservationFilter) ([]engine.DiskReservationRecord, error) {
-	store, err := s.openStore(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer store.Close()
-	repo, ok := store.(DiskReservationStore)
-	if !ok {
-		return nil, fmt.Errorf("capacity store does not support disk reservations")
-	}
-	return repo.ListDiskReservations(ctx, filter)
-}
-
 func (s Service) DiskJobReconcile(ctx context.Context, id string, processStoppedVerified, cleanupVerified bool) (engine.DiskJobReceipt, error) {
 	store, err := s.openStore(ctx)
 	if err != nil {
@@ -212,27 +195,23 @@ func (s Service) DiskJobReconcile(ctx context.Context, id string, processStopped
 	return repo.ReconcileDiskJob(ctx, id, processStoppedVerified, cleanupVerified)
 }
 
-// DiskReservationReconcile releases one abandoned legacy single-path
-// reservation on the caller's attestation that its owner is gone and its
-// staging is cleaned. See SQLiteStore.ReconcileDiskReservation.
-func (s Service) DiskReservationReconcile(ctx context.Context, id string, processStoppedVerified, cleanupVerified bool) (engine.DiskReservationRecord, error) {
-	store, err := s.openStore(ctx)
-	if err != nil {
-		return engine.DiskReservationRecord{}, err
-	}
-	defer store.Close()
-	repo, ok := store.(DiskReservationStore)
-	if !ok {
-		return engine.DiskReservationRecord{}, fmt.Errorf("capacity store does not support disk reservations")
-	}
-	return repo.ReconcileDiskReservation(ctx, id, processStoppedVerified, cleanupVerified)
+type FootprintOutput struct {
+	Footprints []FootprintView `json:"footprints,omitempty"`
+	Reset      int64           `json:"reset,omitempty"`
+	Resource   string          `json:"resource,omitempty"`
+	Rung       string          `json:"rung,omitempty"`
+	Action     string          `json:"action"`
 }
 
-type FootprintOutput struct {
-	Footprints []engine.Footprint `json:"footprints,omitempty"`
-	Reset      int64              `json:"reset,omitempty"`
-	Resource   string             `json:"resource,omitempty"`
-	Action     string             `json:"action"`
+// FootprintView is one footprint row as listed. SeedEqual marks a row whose
+// peak is exactly its rung's declared amount: a seed an earlier version wrote,
+// which sizing does not count as a measurement.
+type FootprintView struct {
+	engine.Footprint
+	SeedEqual bool `json:"seed_equal,omitempty"`
+	// Partial marks a row whose measurement may not cover the whole lease (an
+	// operation's process tree): it never settles and can only raise.
+	Partial bool `json:"partial,omitempty"`
 }
 
 type FitRequest struct {
@@ -242,8 +221,8 @@ type FitRequest struct {
 }
 
 // Fit evaluates enabled resource declarations without requiring a running
-// broker process. The ledger is optional input used only for durable measured
-// footprints; manifest defaults remain a complete fallback.
+// broker process. The ledger is optional input for durable measured footprints
+// and the sizing levers; without it every rung is its declared amount.
 func (s Service) Fit(ctx context.Context, req FitRequest) (engine.FitVerdict, error) {
 	root := s.sourceRoot()
 	if root == "" {
@@ -253,12 +232,7 @@ func (s Service) Fit(ctx context.Context, req FitRequest) (engine.FitVerdict, er
 	if err != nil {
 		return engine.FitVerdict{}, err
 	}
-	var doc operatorstate.Document
-	if s.LoadOperatorState != nil {
-		doc, err = s.LoadOperatorState(ctx, root)
-	} else {
-		doc, err = operatorstate.New(operatorstate.Config{RepoRoot: root}).Effective(ctx)
-	}
+	doc, err := s.operatorState(ctx, root)
 	if err != nil {
 		return engine.FitVerdict{}, fmt.Errorf("load operator state for capacity fit: %w", err)
 	}
@@ -296,30 +270,23 @@ func (s Service) Fit(ctx context.Context, req FitRequest) (engine.FitVerdict, er
 	if posture == "" {
 		posture = engine.CapacityPostureBalanced
 	}
-	resourceOverrides := make(map[string]engine.FitResourceChoice, len(doc.Resources))
-	for name, choice := range doc.Resources {
-		fitChoice := engine.FitResourceChoice{Enabled: choice.Enabled}
-		if choice.Capacity != nil {
-			fitChoice.Rung = choice.Capacity.Rung
-			fitChoice.Tunables = choice.Capacity.Tunables
-			fitChoice.Priority = choice.Capacity.Priority
-			fitChoice.GPUIndex = choice.Capacity.GPUIndex
-		}
-		resourceOverrides[name] = fitChoice
-	}
 	var reserveOverride *int64
 	if doc.Capacity != nil {
 		reserveOverride = doc.Capacity.TransientHeadroomReserveBytes
 	}
-	state := engine.FitStateForPosture(posture, reserveOverride, resourceOverrides)
+	state := engine.FitStateForPosture(posture, reserveOverride, doc.CapacityChoices())
 	var footprints []engine.Footprint
+	policy := engine.DefaultPolicy()
 	if store, openErr := s.openStore(ctx); openErr == nil {
 		if repo, ok := store.(engine.FootprintRepository); ok {
 			footprints, _ = repo.ListFootprints(ctx, engine.FootprintFilter{})
 		}
+		if stored, policyErr := store.GetPolicy(ctx); policyErr == nil {
+			policy = stored
+		}
 		_ = store.Close()
 	}
-	out := engine.Fit(machine, state, resources, footprints)
+	out := engine.Fit(machine, state, resources, footprints, policy)
 	out.HostSource = hostSource
 	return out, nil
 }
@@ -348,13 +315,34 @@ func (s Service) Footprint(ctx context.Context, req FootprintRequest) (Footprint
 	switch req.Action {
 	case "list":
 		rows, err := footprints.ListFootprints(ctx, engine.FootprintFilter{Resource: req.Resource})
-		return FootprintOutput{Footprints: rows, Resource: req.Resource, Action: req.Action}, err
-	case "reset":
-		count, err := footprints.ResetFootprints(ctx, req.Resource)
-		if err == nil {
-			fmt.Fprintf(os.Stderr, "capacity footprint reset: resource=%q rows=%d at=%s\n", req.Resource, count, s.now().Format(time.RFC3339))
+		if err != nil {
+			return FootprintOutput{}, err
 		}
-		return FootprintOutput{Reset: count, Resource: req.Resource, Action: req.Action}, err
+		// Declarations only mark seed-equal rows; an unreadable tree leaves
+		// every row unmarked rather than failing the list.
+		manifests, _ := engine.LoadDeclaredResources(s.sourceRoot())
+		declared := engine.Sizer{Manifests: manifests}
+		views := make([]FootprintView, 0, len(rows))
+		for _, row := range rows {
+			views = append(views, FootprintView{Footprint: row, SeedEqual: declared.SeedEqual(row), Partial: !engine.MeasuresCompletely(row.Rung)})
+		}
+		return FootprintOutput{Footprints: views, Resource: req.Resource, Action: req.Action}, nil
+	case "reset":
+		if strings.TrimSpace(req.Rung) == "" && req.TunablesKey != nil {
+			return FootprintOutput{}, fmt.Errorf("footprint reset --tunables-key needs --rung")
+		}
+		if strings.TrimSpace(req.Rung) != "" && strings.TrimSpace(req.Resource) == "" {
+			return FootprintOutput{}, fmt.Errorf("footprint reset --rung needs --resource")
+		}
+		count, err := footprints.ResetFootprints(ctx, engine.FootprintFilter{Resource: req.Resource, Rung: req.Rung, TunablesKey: req.TunablesKey})
+		if err == nil {
+			key := "*"
+			if req.TunablesKey != nil {
+				key = *req.TunablesKey
+			}
+			fmt.Fprintf(os.Stderr, "capacity footprint reset: resource=%q rung=%q tunables_key=%q rows=%d at=%s\n", req.Resource, req.Rung, key, count, s.now().Format(time.RFC3339))
+		}
+		return FootprintOutput{Reset: count, Resource: req.Resource, Rung: req.Rung, Action: req.Action}, err
 	default:
 		return FootprintOutput{}, fmt.Errorf("footprint requires an action: list|reset")
 	}
@@ -368,13 +356,16 @@ type Service struct {
 	// MemoryPressure injects fresh PSI evidence; nil uses the production reader only with the default source.
 	MemoryPressure func() hostpressure.Reading
 	Attributor     engine.Attributor
+	// Scopes reads the host's units for the consumer view. Nil reads the
+	// kernel's own accounting.
+	Scopes engine.ScopeSource
 	// Exec is the adopter callback used when enforce mode must reclaim idle
 	// lower-priority capacity. Nil uses the production resource-CLI executor;
 	// tests inject a recorder so broker actuation remains hermetic.
 	Exec  engine.ApplyExecutor
 	Clock func() time.Time
 	// SourceRoot is the Vrooli source root used to resolve a resource's declared
-	// capacity block for claim-on-observe adoption (§Phase 6). Empty falls back to
+	// capacity block for claim-on-observe adoption. Empty falls back to
 	// the canonical source-root resolver; when neither resolves, adoption is a
 	// no-op (the maintenance pass remains the always-on adoption driver).
 	SourceRoot string
@@ -453,4 +444,21 @@ type ClaimView struct {
 	IdleUnloadTTL     string  `json:"idle_unload_ttl,omitempty"`
 	IdleGrace         string  `json:"idle_grace,omitempty"`
 	IdleReclaimState  string  `json:"idle_reclaim_state,omitempty"`
+	// HolderPID is the process holding the claim's lease, when one is recorded.
+	HolderPID int `json:"holder_pid,omitempty"`
+	// Rung, Basis, DeclaredBytes and SizedBytes say how a resource claim's
+	// amount is sized: the rung it sits at, the basis of amount_bytes
+	// (measured or sourced), the rung's declared amount, and the amount the
+	// current evidence sizes it at. SizingNote explains a sourced amount that
+	// footprints could not size. Absent for claims that are not resource
+	// claims, and on mutation responses.
+	Rung          string `json:"rung,omitempty"`
+	Basis         string `json:"basis,omitempty"`
+	DeclaredBytes *int64 `json:"declared_bytes,omitempty"`
+	SizedBytes    *int64 `json:"sized_bytes,omitempty"`
+	SizingNote    string `json:"sizing_note,omitempty"`
+	// BasisPartial marks measured evidence that may not cover the whole lease
+	// (an operation's process tree): it raises the declared amount and never
+	// lowers it.
+	BasisPartial bool `json:"basis_partial,omitempty"`
 }

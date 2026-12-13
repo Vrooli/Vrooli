@@ -14,6 +14,7 @@ import (
 	"github.com/vrooli/cli-core/cliutil"
 	"github.com/vrooli/vrooli/internal/packagegov"
 	packagegovtest "github.com/vrooli/vrooli/internal/packagegov/packagegovtest"
+	"github.com/vrooli/vrooli/internal/ports"
 	"github.com/vrooli/vrooli/internal/scenario"
 )
 
@@ -67,7 +68,7 @@ func TestFreshnessInputsUsesOwnerEnumerationWithoutStamping(t *testing.T) {
 	deps := buildInputDeps(fullGoEnv(), "20")
 	deps.goListJSONContext = nil
 	deps.goListJSON = func(string) ([]byte, error) {
-		return []byte(fmt.Sprintf(`{"Dir":%q,"Module":{"Dir":%q,"GoMod":%q}} {"Dir":%q,"GoFiles":["dependency.go"],"Module":{"Dir":%q,"GoMod":%q}}`, filepath.Dir(source), filepath.Dir(source), filepath.Join(filepath.Dir(source), "go.mod"), filepath.Dir(dependency), filepath.Dir(source), filepath.Join(filepath.Dir(source), "go.mod"))), nil
+		return []byte(fmt.Sprintf(`{"ImportPath":"example.test/scenario","Dir":%q,"GoFiles":["main.go"],"Module":{"Path":"example.test/scenario","Dir":%q,"GoMod":%q}} {"ImportPath":"example.test/shared","Dir":%q,"GoFiles":["dependency.go"],"Module":{"Path":"example.test/scenario","Dir":%q,"GoMod":%q}}`, filepath.Dir(source), filepath.Dir(source), filepath.Join(filepath.Dir(source), "go.mod"), filepath.Dir(dependency), filepath.Dir(source), filepath.Join(filepath.Dir(source), "go.mod"))), nil
 	}
 	r := &Runner{Root: root}
 	report, err := r.freshnessInputs(freshnessTestItem(appPath), deps)
@@ -83,10 +84,56 @@ func TestFreshnessInputsUsesOwnerEnumerationWithoutStamping(t *testing.T) {
 	if _, err := os.Stat(cliutil.FreshnessManifestPath(binary)); !os.IsNotExist(err) {
 		t.Fatalf("input resolution must not stamp: %v", err)
 	}
-	deps.goListJSON = nil
+	deps.goListJSON = func(string) ([]byte, error) { return nil, fmt.Errorf("controlled Go list failure") }
+	deps.goListJSONContext = nil
+	deps.goListInvocation = nil
 	deps.cache = nil
+	deps.readFile = func(path string) ([]byte, error) {
+		if filepath.Clean(path) == closureCachePath(filepath.Dir(binary)) {
+			return nil, os.ErrNotExist
+		}
+		return os.ReadFile(path)
+	}
 	if _, err := r.freshnessInputs(freshnessTestItem(appPath), deps); err == nil {
 		t.Fatal("incomplete import closure must fail closed")
+	}
+}
+
+func TestFreshnessInputsUsesExpandedManifestGoFlags(t *testing.T) {
+	t.Setenv("GOFLAGS", "")
+	t.Setenv("GOPROXY", "off")
+	t.Setenv("GOSUMDB", "off")
+	root := t.TempDir()
+	api := filepath.Join(root, "scenarios", "demo", "api")
+	writeFreshnessBuildInputFile(t, filepath.Join(api, "go.mod"), "module example.com/demo\n\ngo 1.26.0\n")
+	writeFreshnessBuildInputFile(t, filepath.Join(api, "main.go"), "package main\n\nfunc main() { _ = selected }\n")
+	writeFreshnessBuildInputFile(t, filepath.Join(api, "selected_demo.go"), "//go:build demo\n\npackage main\n\nconst selected = 1\n")
+	writeFreshnessBuildInputFile(t, filepath.Join(api, "selected_default.go"), "//go:build !demo\n\npackage main\n\nconst selected = 2\n")
+	item := scenario.Scenario{
+		Slug: "demo",
+		Path: filepath.Dir(api),
+		Manifest: scenario.ServiceManifest{
+			Environment: map[string]string{"GOFLAGS": "-tags=demo"},
+			Components: map[string]scenario.Component{
+				"api": {Build: scenario.ComponentBuild{Kind: "go_module", Dir: "api", Entry: ".", Output: "api/demo-api"}},
+			},
+		},
+	}
+	portManager, err := ports.NewManager(root, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &Runner{Root: root, Ports: portManager}
+	report, err := r.freshnessInputs(item, defaultHostProbeDeps())
+	if err != nil {
+		t.Fatal(err)
+	}
+	paths := map[string]bool{}
+	for _, path := range report.Inputs.Paths {
+		paths[path] = true
+	}
+	if !paths["scenarios/demo/api/selected_demo.go"] || paths["scenarios/demo/api/selected_default.go"] {
+		t.Fatalf("freshness did not match manifest GOFLAGS package selection: %v", report.Inputs.Paths)
 	}
 }
 
@@ -108,7 +155,7 @@ func TestFreshnessInputsUsesSingleValidatedClosureWithoutDurableCache(t *testing
 		if calls > 1 {
 			return nil, fmt.Errorf("transient go list failure")
 		}
-		return []byte(fmt.Sprintf(`{"Dir":%q,"Module":{"Dir":%q,"GoMod":%q}} {"Dir":%q,"GoFiles":["dependency.go"]}`, filepath.Dir(source), filepath.Dir(source), filepath.Join(filepath.Dir(source), "go.mod"), filepath.Dir(dependency))), nil
+		return []byte(fmt.Sprintf(`{"ImportPath":"example.test/scenario","Dir":%q,"Module":{"Path":"example.test/scenario","Dir":%q,"GoMod":%q}} {"ImportPath":"example.test/shared","Dir":%q,"GoFiles":["dependency.go"]}`, filepath.Dir(source), filepath.Dir(source), filepath.Join(filepath.Dir(source), "go.mod"), filepath.Dir(dependency))), nil
 	}
 	report, err := (&Runner{Root: root}).freshnessInputs(freshnessTestItem(appPath), deps)
 	if err != nil {
@@ -122,13 +169,14 @@ func TestFreshnessInputsUsesSingleValidatedClosureWithoutDurableCache(t *testing
 	}
 }
 
-// buildInputDeps returns a hostProbeDeps whose build-environment seams return the
-// supplied canned values. goListJSON is left nil so the artifact resolver falls
-// back to the static walk (the file set we want to pin), and lookPath reports go
-// present so hostGoToolchain is exercised through its own cache.
+// buildInputDeps returns a hostProbeDeps whose build-environment seams return
+// canned values and whose Go package listing uses the typed resolver unless a
+// test installs a list fixture. Toolchain lookup remains real and cached.
 func buildInputDeps(goEnvVals map[string]string, nodeMajor string) hostProbeDeps {
 	deps := defaultHostProbeDeps()
 	deps.goListJSON = nil
+	deps.goListJSONContext = nil
+	deps.goListInvocation = nil
 	deps.goEnv = func(keys ...string) map[string]string {
 		out := map[string]string{}
 		for _, k := range keys {
@@ -152,8 +200,11 @@ func fullGoEnv() map[string]string {
 // regardless of the keyed build-environment values, so the feature cannot re-create
 // the false-positive cascade (which came from the file set, never KeyInputs).
 func TestFileSetInvariance(t *testing.T) {
-	appRoot := "/repo/scenarios/demo"
-	repoRoot := "/repo"
+	repoRoot := t.TempDir()
+	appRoot := filepath.Join(repoRoot, "scenarios", "demo")
+	apiRoot := filepath.Join(appRoot, "api")
+	writeFreshnessBuildInputFile(t, filepath.Join(apiRoot, "go.mod"), "module example.test/demo\n\ngo 1.24\n")
+	writeFreshnessBuildInputFile(t, filepath.Join(apiRoot, "main.go"), "package main\nfunc main() {}\n")
 	check := scenario.ConditionCheck{Type: "binaries", Targets: []string{"api/demo-api"}}
 
 	variants := []hostProbeDeps{

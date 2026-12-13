@@ -196,15 +196,16 @@ func ProjectStatusResponseMessage(report project.StatusReport) *cliv1.ProjectSta
 
 func projectResourceStatus(s resources.Status) *cliv1.ProjectResourceStatus {
 	return &cliv1.ProjectResourceStatus{
-		Resource:   projectResource(s.Resource),
-		Installed:  s.Installed,
-		Running:    s.Running,
-		Healthy:    projectBoolPtrValue(s.Healthy),
-		Health:     s.Health,
-		StatusCode: s.StatusCode,
-		Message:    s.Message,
-		ProbeError: s.ProbeError,
-		Raw:        projectRawValue(s.Raw),
+		Resource:             projectResource(s.Resource),
+		Installed:            s.Installed,
+		Running:              s.Running,
+		Healthy:              projectBoolPtrValue(s.Healthy),
+		Health:               s.Health,
+		StatusCode:           s.StatusCode,
+		Message:              s.Message,
+		ProbeError:           s.ProbeError,
+		Raw:                  projectRawValue(s.Raw),
+		ArtifactVerification: s.ArtifactVerification,
 	}
 }
 

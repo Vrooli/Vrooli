@@ -25,6 +25,7 @@ import (
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/coreactivation"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
+	"github.com/vrooli/vrooli/internal/tuning"
 	"github.com/vrooli/vrooli/packages/proto/protogen"
 )
 
@@ -212,7 +213,7 @@ func updateWatchdogBinaryLocked(ctx context.Context, p paths, source watchdogSou
 	}
 	defer os.Remove(stagePath)
 	// Give the invoking user ownership before its compiler opens the output.
-	if err := config.WriteOwnedFileAtomic(stagePath, nil, 0o700); err != nil {
+	if err := config.WriteOwnedFileAtomic(stagePath, nil, tuning.PermPrivateExecutable); err != nil {
 		return err
 	}
 	if source.prebuilt != "" {
@@ -226,7 +227,7 @@ func updateWatchdogBinaryLocked(ctx context.Context, p paths, source watchdogSou
 	if err != nil {
 		return fmt.Errorf("qualify staged watchdog file: %w", err)
 	}
-	chmodErr := stagedFile.Chmod(0o700)
+	chmodErr := stagedFile.Chmod(tuning.PermPrivateExecutable)
 	closeErr := stagedFile.Close()
 	if err := errors.Join(chmodErr, closeErr); err != nil {
 		return err
@@ -444,7 +445,7 @@ func copyWatchdogImage(source, destination, expected string) error {
 		return err
 	}
 	defer f.Close()
-	return config.WriteOwnedFileDurableStream(destination, 0o700, func(w io.Writer) error {
+	return config.WriteOwnedFileDurableStream(destination, tuning.PermPrivateExecutable, func(w io.Writer) error {
 		h := sha256.New()
 		n, err := io.Copy(io.MultiWriter(w, h), io.LimitReader(f, watchdogImageLimit+1))
 		if err != nil {
@@ -465,7 +466,7 @@ func writeWatchdogUpdateReceipt(p paths, r watchdogUpdateReceipt) error {
 	if err != nil {
 		return err
 	}
-	return config.WriteOwnedFileDurable(p.Binary+".update.json", data, 0o600)
+	return config.WriteOwnedFileDurable(p.Binary+".update.json", data, tuning.PermSecret)
 }
 
 func readWatchdogUpdateReceipt(p paths) (*watchdogUpdateReceipt, error) {
@@ -855,9 +856,11 @@ type retainedBaselineFile struct {
 
 var (
 	baselineRetainCurrent     = copyWatchdogImage
-	baselineDefinitionPublish = func(path string, content []byte) error { return config.WriteOwnedFileDurable(path, content, 0o644) }
-	baselineNativeProperties  = recoveryNativeProperties
-	baselineNativeCommand     = func(ctx context.Context, args []string) error {
+	baselineDefinitionPublish = func(path string, content []byte) error {
+		return config.WriteOwnedFileDurable(path, content, tuning.PermFile)
+	}
+	baselineNativeProperties = recoveryNativeProperties
+	baselineNativeCommand    = func(ctx context.Context, args []string) error {
 		name, argv := hostreqkit.InvokingUserCommand("systemctl", args...)
 		cmd := exec.CommandContext(ctx, name, argv...)
 		cmd.WaitDelay = time.Second
@@ -1069,7 +1072,7 @@ func writeBaselineJournal(path string, r baselineRestoreJournal) error {
 	if err != nil {
 		return err
 	}
-	return config.WriteOwnedFileDurable(path, b, 0o600)
+	return config.WriteOwnedFileDurable(path, b, tuning.PermSecret)
 }
 
 var baselineEvidenceLink = os.Link
@@ -1175,5 +1178,5 @@ func copyPrebuiltWatchdog(source, stage string) error {
 	if err != nil {
 		return err
 	}
-	return config.WriteOwnedFileAtomic(stage, data, 0o700)
+	return config.WriteOwnedFileAtomic(stage, data, tuning.PermPrivateExecutable)
 }

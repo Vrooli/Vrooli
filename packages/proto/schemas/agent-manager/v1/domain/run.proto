@@ -263,6 +263,26 @@ message Run {
   // task prompt names it and tells the agent to re-read it at every unit start
   // and after any context compaction. Empty when none was named.
   string charter_path = 64;
+
+  // Opaque admission contracts declared at creation for this run's direct
+  // children. Agent Manager validates JSON bytes and SHA-256 only.
+  repeated AdmissionContractSnapshot admission_contracts = 65;
+  // Exact parent declaration selected when this run was created as a child.
+  optional AdmissionContractBinding admission_contract_binding = 66;
+}
+
+// AdmissionContractSnapshot is an immutable opaque JSON byte snapshot.
+message AdmissionContractSnapshot {
+  string contract_id = 1;
+  bytes json_snapshot = 2;
+  string sha256 = 3;
+}
+
+// AdmissionContractBinding identifies one declaration on the direct parent.
+message AdmissionContractBinding {
+  string parent_run_id = 1;
+  string contract_id = 2;
+  string sha256 = 3;
 }
 
 // FinalOutputSelectionStatus describes whether provider evidence identifies a

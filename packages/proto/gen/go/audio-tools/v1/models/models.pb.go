@@ -396,7 +396,9 @@ type ModelRecord struct {
 	SourceRepo    string        `protobuf:"bytes,14,opt,name=source_repo,json=sourceRepo,proto3" json:"source_repo,omitempty"`
 	Readiness     Readiness     `protobuf:"varint,15,opt,name=readiness,proto3,enum=vrooli.audio_tools.v1.models.Readiness" json:"readiness,omitempty"`
 	Roles         []string      `protobuf:"bytes,16,rep,name=roles,proto3" json:"roles,omitempty"`
-	// default_eligible is readiness=available OR allow_default.
+	// default_eligible describes selection eligibility in this resolution
+	// scope. An audited legacy exception can keep an existing operational
+	// default selectable without qualifying its quality or reliability.
 	DefaultEligible bool `protobuf:"varint,17,opt,name=default_eligible,json=defaultEligible,proto3" json:"default_eligible,omitempty"`
 	// is_default is true when this record is the resolved default in the current
 	// response scope. ListModels uses the generic capability default; ResolveModel
@@ -415,8 +417,15 @@ type ModelRecord struct {
 	RuntimeModelId   string `protobuf:"bytes,24,opt,name=runtime_model_id,json=runtimeModelId,proto3" json:"runtime_model_id,omitempty"`
 	ArtifactResource string `protobuf:"bytes,25,opt,name=artifact_resource,json=artifactResource,proto3" json:"artifact_resource,omitempty"`
 	ArtifactName     string `protobuf:"bytes,26,opt,name=artifact_name,json=artifactName,proto3" json:"artifact_name,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// qualification_status is independent of default_eligible: qualified means
+	// owner-verified promotion receipts passed; otherwise the model is
+	// unqualified even when a legacy exception keeps it selectable.
+	QualificationStatus string `protobuf:"bytes,27,opt,name=qualification_status,json=qualificationStatus,proto3" json:"qualification_status,omitempty"`
+	// qualification_note explains the unqualified state without exposing local
+	// receipt paths. It is empty when qualification_status is qualified.
+	QualificationNote string `protobuf:"bytes,28,opt,name=qualification_note,json=qualificationNote,proto3" json:"qualification_note,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ModelRecord) Reset() {
@@ -627,6 +636,20 @@ func (x *ModelRecord) GetArtifactResource() string {
 func (x *ModelRecord) GetArtifactName() string {
 	if x != nil {
 		return x.ArtifactName
+	}
+	return ""
+}
+
+func (x *ModelRecord) GetQualificationStatus() string {
+	if x != nil {
+		return x.QualificationStatus
+	}
+	return ""
+}
+
+func (x *ModelRecord) GetQualificationNote() string {
+	if x != nil {
+		return x.QualificationNote
 	}
 	return ""
 }
@@ -926,7 +949,7 @@ const file_audio_tools_v1_models_models_proto_rawDesc = "" +
 	"\x03wer\x18\x01 \x01(\x01R\x03wer\x12\x10\n" +
 	"\x03sim\x18\x02 \x01(\x01R\x03sim\x12\x10\n" +
 	"\x03rtf\x18\x03 \x01(\x01R\x03rtf\x12\x14\n" +
-	"\x05notes\x18\x04 \x01(\tR\x05notes\"\xf1\a\n" +
+	"\x05notes\x18\x04 \x01(\tR\x05notes\"\xd3\b\n" +
 	"\vModelRecord\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12!\n" +
@@ -962,7 +985,9 @@ const file_audio_tools_v1_models_models_proto_rawDesc = "" +
 	"\x0fengine_defaults\x18\x17 \x03(\tR\x0eengineDefaults\x12(\n" +
 	"\x10runtime_model_id\x18\x18 \x01(\tR\x0eruntimeModelId\x12+\n" +
 	"\x11artifact_resource\x18\x19 \x01(\tR\x10artifactResource\x12#\n" +
-	"\rartifact_name\x18\x1a \x01(\tR\fartifactName\"\xdb\x01\n" +
+	"\rartifact_name\x18\x1a \x01(\tR\fartifactName\x121\n" +
+	"\x14qualification_status\x18\x1b \x01(\tR\x13qualificationStatus\x12-\n" +
+	"\x12qualification_note\x18\x1c \x01(\tR\x11qualificationNote\"\xdb\x01\n" +
 	"\x11ListModelsRequest\x12\x1e\n" +
 	"\n" +
 	"capability\x18\x01 \x01(\tR\n" +

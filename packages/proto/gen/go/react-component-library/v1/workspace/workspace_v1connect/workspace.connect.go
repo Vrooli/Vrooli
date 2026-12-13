@@ -42,9 +42,15 @@ const (
 	// WorkspaceServiceCreateWorkspaceProcedure is the fully-qualified name of the WorkspaceService's
 	// CreateWorkspace RPC.
 	WorkspaceServiceCreateWorkspaceProcedure = "/vrooli.react_component_library.v1.workspace.WorkspaceService/CreateWorkspace"
+	// WorkspaceServiceCreateWorkspaceWithAssetProcedure is the fully-qualified name of the
+	// WorkspaceService's CreateWorkspaceWithAsset RPC.
+	WorkspaceServiceCreateWorkspaceWithAssetProcedure = "/vrooli.react_component_library.v1.workspace.WorkspaceService/CreateWorkspaceWithAsset"
 	// WorkspaceServiceSaveWorkspaceProcedure is the fully-qualified name of the WorkspaceService's
 	// SaveWorkspace RPC.
 	WorkspaceServiceSaveWorkspaceProcedure = "/vrooli.react_component_library.v1.workspace.WorkspaceService/SaveWorkspace"
+	// WorkspaceServiceSaveWorkspaceWithAssetProcedure is the fully-qualified name of the
+	// WorkspaceService's SaveWorkspaceWithAsset RPC.
+	WorkspaceServiceSaveWorkspaceWithAssetProcedure = "/vrooli.react_component_library.v1.workspace.WorkspaceService/SaveWorkspaceWithAsset"
 	// WorkspaceServiceDeleteWorkspaceProcedure is the fully-qualified name of the WorkspaceService's
 	// DeleteWorkspace RPC.
 	WorkspaceServiceDeleteWorkspaceProcedure = "/vrooli.react_component_library.v1.workspace.WorkspaceService/DeleteWorkspace"
@@ -69,6 +75,9 @@ const (
 	// WorkspaceServiceCreateWorkspaceAssetProcedure is the fully-qualified name of the
 	// WorkspaceService's CreateWorkspaceAsset RPC.
 	WorkspaceServiceCreateWorkspaceAssetProcedure = "/vrooli.react_component_library.v1.workspace.WorkspaceService/CreateWorkspaceAsset"
+	// WorkspaceServiceSetWorkspaceAssetRightsProcedure is the fully-qualified name of the
+	// WorkspaceService's SetWorkspaceAssetRights RPC.
+	WorkspaceServiceSetWorkspaceAssetRightsProcedure = "/vrooli.react_component_library.v1.workspace.WorkspaceService/SetWorkspaceAssetRights"
 	// WorkspaceServiceDeleteWorkspaceAssetProcedure is the fully-qualified name of the
 	// WorkspaceService's DeleteWorkspaceAsset RPC.
 	WorkspaceServiceDeleteWorkspaceAssetProcedure = "/vrooli.react_component_library.v1.workspace.WorkspaceService/DeleteWorkspaceAsset"
@@ -101,8 +110,14 @@ type WorkspaceServiceClient interface {
 	GetWorkspace(context.Context, *connect.Request[workspace.GetWorkspaceRequest]) (*connect.Response[workspace.GetWorkspaceResponse], error)
 	// CreateWorkspace creates an authored workspace at revision 1.
 	CreateWorkspace(context.Context, *connect.Request[workspace.CreateWorkspaceRequest]) (*connect.Response[workspace.CreateWorkspaceResponse], error)
+	// CreateWorkspaceWithAsset atomically creates an aggregate and its first image.
+	CreateWorkspaceWithAsset(context.Context, *connect.Request[workspace.CreateWorkspaceWithAssetRequest]) (*connect.Response[workspace.CreateWorkspaceWithAssetResponse], error)
 	// SaveWorkspace replaces the aggregate and appends a revision snapshot.
 	SaveWorkspace(context.Context, *connect.Request[workspace.SaveWorkspaceRequest]) (*connect.Response[workspace.SaveWorkspaceResponse], error)
+	// SaveWorkspaceWithAsset commits an aggregate revision and one reference
+	// image in the same owner transaction. It is used when source lineage and
+	// the image evidence describe one refreshed import revision.
+	SaveWorkspaceWithAsset(context.Context, *connect.Request[workspace.SaveWorkspaceWithAssetRequest]) (*connect.Response[workspace.SaveWorkspaceWithAssetResponse], error)
 	// DeleteWorkspace removes the aggregate and its revisions.
 	DeleteWorkspace(context.Context, *connect.Request[workspace.DeleteWorkspaceRequest]) (*connect.Response[workspace.DeleteWorkspaceResponse], error)
 	// ForkWorkspace copies a workspace into an editable fork and keeps origin provenance.
@@ -118,6 +133,7 @@ type WorkspaceServiceClient interface {
 	ListWorkspaceAssets(context.Context, *connect.Request[workspace.ListWorkspaceAssetsRequest]) (*connect.Response[workspace.ListWorkspaceAssetsResponse], error)
 	ListAllWorkspaceAssets(context.Context, *connect.Request[workspace.ListAllWorkspaceAssetsRequest]) (*connect.Response[workspace.ListAllWorkspaceAssetsResponse], error)
 	CreateWorkspaceAsset(context.Context, *connect.Request[workspace.CreateWorkspaceAssetRequest]) (*connect.Response[workspace.CreateWorkspaceAssetResponse], error)
+	SetWorkspaceAssetRights(context.Context, *connect.Request[workspace.SetWorkspaceAssetRightsRequest]) (*connect.Response[workspace.SetWorkspaceAssetRightsResponse], error)
 	DeleteWorkspaceAsset(context.Context, *connect.Request[workspace.DeleteWorkspaceAssetRequest]) (*connect.Response[workspace.DeleteWorkspaceAssetResponse], error)
 	CaptureWorkspaceState(context.Context, *connect.Request[workspace.CaptureWorkspaceStateRequest]) (*connect.Response[workspace.CaptureWorkspaceStateResponse], error)
 	GetWorkspaceStateCapture(context.Context, *connect.Request[workspace.GetWorkspaceStateCaptureRequest]) (*connect.Response[workspace.CaptureWorkspaceStateResponse], error)
@@ -157,10 +173,22 @@ func NewWorkspaceServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(workspaceServiceMethods.ByName("CreateWorkspace")),
 			connect.WithClientOptions(opts...),
 		),
+		createWorkspaceWithAsset: connect.NewClient[workspace.CreateWorkspaceWithAssetRequest, workspace.CreateWorkspaceWithAssetResponse](
+			httpClient,
+			baseURL+WorkspaceServiceCreateWorkspaceWithAssetProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("CreateWorkspaceWithAsset")),
+			connect.WithClientOptions(opts...),
+		),
 		saveWorkspace: connect.NewClient[workspace.SaveWorkspaceRequest, workspace.SaveWorkspaceResponse](
 			httpClient,
 			baseURL+WorkspaceServiceSaveWorkspaceProcedure,
 			connect.WithSchema(workspaceServiceMethods.ByName("SaveWorkspace")),
+			connect.WithClientOptions(opts...),
+		),
+		saveWorkspaceWithAsset: connect.NewClient[workspace.SaveWorkspaceWithAssetRequest, workspace.SaveWorkspaceWithAssetResponse](
+			httpClient,
+			baseURL+WorkspaceServiceSaveWorkspaceWithAssetProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("SaveWorkspaceWithAsset")),
 			connect.WithClientOptions(opts...),
 		),
 		deleteWorkspace: connect.NewClient[workspace.DeleteWorkspaceRequest, workspace.DeleteWorkspaceResponse](
@@ -209,6 +237,12 @@ func NewWorkspaceServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			httpClient,
 			baseURL+WorkspaceServiceCreateWorkspaceAssetProcedure,
 			connect.WithSchema(workspaceServiceMethods.ByName("CreateWorkspaceAsset")),
+			connect.WithClientOptions(opts...),
+		),
+		setWorkspaceAssetRights: connect.NewClient[workspace.SetWorkspaceAssetRightsRequest, workspace.SetWorkspaceAssetRightsResponse](
+			httpClient,
+			baseURL+WorkspaceServiceSetWorkspaceAssetRightsProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("SetWorkspaceAssetRights")),
 			connect.WithClientOptions(opts...),
 		),
 		deleteWorkspaceAsset: connect.NewClient[workspace.DeleteWorkspaceAssetRequest, workspace.DeleteWorkspaceAssetResponse](
@@ -261,7 +295,9 @@ type workspaceServiceClient struct {
 	listWorkspaces                *connect.Client[workspace.ListWorkspacesRequest, workspace.ListWorkspacesResponse]
 	getWorkspace                  *connect.Client[workspace.GetWorkspaceRequest, workspace.GetWorkspaceResponse]
 	createWorkspace               *connect.Client[workspace.CreateWorkspaceRequest, workspace.CreateWorkspaceResponse]
+	createWorkspaceWithAsset      *connect.Client[workspace.CreateWorkspaceWithAssetRequest, workspace.CreateWorkspaceWithAssetResponse]
 	saveWorkspace                 *connect.Client[workspace.SaveWorkspaceRequest, workspace.SaveWorkspaceResponse]
+	saveWorkspaceWithAsset        *connect.Client[workspace.SaveWorkspaceWithAssetRequest, workspace.SaveWorkspaceWithAssetResponse]
 	deleteWorkspace               *connect.Client[workspace.DeleteWorkspaceRequest, workspace.DeleteWorkspaceResponse]
 	forkWorkspace                 *connect.Client[workspace.ForkWorkspaceRequest, workspace.ForkWorkspaceResponse]
 	validateWorkspace             *connect.Client[workspace.ValidateWorkspaceRequest, workspace.ValidateWorkspaceResponse]
@@ -270,6 +306,7 @@ type workspaceServiceClient struct {
 	listWorkspaceAssets           *connect.Client[workspace.ListWorkspaceAssetsRequest, workspace.ListWorkspaceAssetsResponse]
 	listAllWorkspaceAssets        *connect.Client[workspace.ListAllWorkspaceAssetsRequest, workspace.ListAllWorkspaceAssetsResponse]
 	createWorkspaceAsset          *connect.Client[workspace.CreateWorkspaceAssetRequest, workspace.CreateWorkspaceAssetResponse]
+	setWorkspaceAssetRights       *connect.Client[workspace.SetWorkspaceAssetRightsRequest, workspace.SetWorkspaceAssetRightsResponse]
 	deleteWorkspaceAsset          *connect.Client[workspace.DeleteWorkspaceAssetRequest, workspace.DeleteWorkspaceAssetResponse]
 	captureWorkspaceState         *connect.Client[workspace.CaptureWorkspaceStateRequest, workspace.CaptureWorkspaceStateResponse]
 	getWorkspaceStateCapture      *connect.Client[workspace.GetWorkspaceStateCaptureRequest, workspace.CaptureWorkspaceStateResponse]
@@ -295,9 +332,21 @@ func (c *workspaceServiceClient) CreateWorkspace(ctx context.Context, req *conne
 	return c.createWorkspace.CallUnary(ctx, req)
 }
 
+// CreateWorkspaceWithAsset calls
+// vrooli.react_component_library.v1.workspace.WorkspaceService.CreateWorkspaceWithAsset.
+func (c *workspaceServiceClient) CreateWorkspaceWithAsset(ctx context.Context, req *connect.Request[workspace.CreateWorkspaceWithAssetRequest]) (*connect.Response[workspace.CreateWorkspaceWithAssetResponse], error) {
+	return c.createWorkspaceWithAsset.CallUnary(ctx, req)
+}
+
 // SaveWorkspace calls vrooli.react_component_library.v1.workspace.WorkspaceService.SaveWorkspace.
 func (c *workspaceServiceClient) SaveWorkspace(ctx context.Context, req *connect.Request[workspace.SaveWorkspaceRequest]) (*connect.Response[workspace.SaveWorkspaceResponse], error) {
 	return c.saveWorkspace.CallUnary(ctx, req)
+}
+
+// SaveWorkspaceWithAsset calls
+// vrooli.react_component_library.v1.workspace.WorkspaceService.SaveWorkspaceWithAsset.
+func (c *workspaceServiceClient) SaveWorkspaceWithAsset(ctx context.Context, req *connect.Request[workspace.SaveWorkspaceWithAssetRequest]) (*connect.Response[workspace.SaveWorkspaceWithAssetResponse], error) {
+	return c.saveWorkspaceWithAsset.CallUnary(ctx, req)
 }
 
 // DeleteWorkspace calls
@@ -345,6 +394,12 @@ func (c *workspaceServiceClient) ListAllWorkspaceAssets(ctx context.Context, req
 // vrooli.react_component_library.v1.workspace.WorkspaceService.CreateWorkspaceAsset.
 func (c *workspaceServiceClient) CreateWorkspaceAsset(ctx context.Context, req *connect.Request[workspace.CreateWorkspaceAssetRequest]) (*connect.Response[workspace.CreateWorkspaceAssetResponse], error) {
 	return c.createWorkspaceAsset.CallUnary(ctx, req)
+}
+
+// SetWorkspaceAssetRights calls
+// vrooli.react_component_library.v1.workspace.WorkspaceService.SetWorkspaceAssetRights.
+func (c *workspaceServiceClient) SetWorkspaceAssetRights(ctx context.Context, req *connect.Request[workspace.SetWorkspaceAssetRightsRequest]) (*connect.Response[workspace.SetWorkspaceAssetRightsResponse], error) {
+	return c.setWorkspaceAssetRights.CallUnary(ctx, req)
 }
 
 // DeleteWorkspaceAsset calls
@@ -398,8 +453,14 @@ type WorkspaceServiceHandler interface {
 	GetWorkspace(context.Context, *connect.Request[workspace.GetWorkspaceRequest]) (*connect.Response[workspace.GetWorkspaceResponse], error)
 	// CreateWorkspace creates an authored workspace at revision 1.
 	CreateWorkspace(context.Context, *connect.Request[workspace.CreateWorkspaceRequest]) (*connect.Response[workspace.CreateWorkspaceResponse], error)
+	// CreateWorkspaceWithAsset atomically creates an aggregate and its first image.
+	CreateWorkspaceWithAsset(context.Context, *connect.Request[workspace.CreateWorkspaceWithAssetRequest]) (*connect.Response[workspace.CreateWorkspaceWithAssetResponse], error)
 	// SaveWorkspace replaces the aggregate and appends a revision snapshot.
 	SaveWorkspace(context.Context, *connect.Request[workspace.SaveWorkspaceRequest]) (*connect.Response[workspace.SaveWorkspaceResponse], error)
+	// SaveWorkspaceWithAsset commits an aggregate revision and one reference
+	// image in the same owner transaction. It is used when source lineage and
+	// the image evidence describe one refreshed import revision.
+	SaveWorkspaceWithAsset(context.Context, *connect.Request[workspace.SaveWorkspaceWithAssetRequest]) (*connect.Response[workspace.SaveWorkspaceWithAssetResponse], error)
 	// DeleteWorkspace removes the aggregate and its revisions.
 	DeleteWorkspace(context.Context, *connect.Request[workspace.DeleteWorkspaceRequest]) (*connect.Response[workspace.DeleteWorkspaceResponse], error)
 	// ForkWorkspace copies a workspace into an editable fork and keeps origin provenance.
@@ -415,6 +476,7 @@ type WorkspaceServiceHandler interface {
 	ListWorkspaceAssets(context.Context, *connect.Request[workspace.ListWorkspaceAssetsRequest]) (*connect.Response[workspace.ListWorkspaceAssetsResponse], error)
 	ListAllWorkspaceAssets(context.Context, *connect.Request[workspace.ListAllWorkspaceAssetsRequest]) (*connect.Response[workspace.ListAllWorkspaceAssetsResponse], error)
 	CreateWorkspaceAsset(context.Context, *connect.Request[workspace.CreateWorkspaceAssetRequest]) (*connect.Response[workspace.CreateWorkspaceAssetResponse], error)
+	SetWorkspaceAssetRights(context.Context, *connect.Request[workspace.SetWorkspaceAssetRightsRequest]) (*connect.Response[workspace.SetWorkspaceAssetRightsResponse], error)
 	DeleteWorkspaceAsset(context.Context, *connect.Request[workspace.DeleteWorkspaceAssetRequest]) (*connect.Response[workspace.DeleteWorkspaceAssetResponse], error)
 	CaptureWorkspaceState(context.Context, *connect.Request[workspace.CaptureWorkspaceStateRequest]) (*connect.Response[workspace.CaptureWorkspaceStateResponse], error)
 	GetWorkspaceStateCapture(context.Context, *connect.Request[workspace.GetWorkspaceStateCaptureRequest]) (*connect.Response[workspace.CaptureWorkspaceStateResponse], error)
@@ -449,10 +511,22 @@ func NewWorkspaceServiceHandler(svc WorkspaceServiceHandler, opts ...connect.Han
 		connect.WithSchema(workspaceServiceMethods.ByName("CreateWorkspace")),
 		connect.WithHandlerOptions(opts...),
 	)
+	workspaceServiceCreateWorkspaceWithAssetHandler := connect.NewUnaryHandler(
+		WorkspaceServiceCreateWorkspaceWithAssetProcedure,
+		svc.CreateWorkspaceWithAsset,
+		connect.WithSchema(workspaceServiceMethods.ByName("CreateWorkspaceWithAsset")),
+		connect.WithHandlerOptions(opts...),
+	)
 	workspaceServiceSaveWorkspaceHandler := connect.NewUnaryHandler(
 		WorkspaceServiceSaveWorkspaceProcedure,
 		svc.SaveWorkspace,
 		connect.WithSchema(workspaceServiceMethods.ByName("SaveWorkspace")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workspaceServiceSaveWorkspaceWithAssetHandler := connect.NewUnaryHandler(
+		WorkspaceServiceSaveWorkspaceWithAssetProcedure,
+		svc.SaveWorkspaceWithAsset,
+		connect.WithSchema(workspaceServiceMethods.ByName("SaveWorkspaceWithAsset")),
 		connect.WithHandlerOptions(opts...),
 	)
 	workspaceServiceDeleteWorkspaceHandler := connect.NewUnaryHandler(
@@ -501,6 +575,12 @@ func NewWorkspaceServiceHandler(svc WorkspaceServiceHandler, opts ...connect.Han
 		WorkspaceServiceCreateWorkspaceAssetProcedure,
 		svc.CreateWorkspaceAsset,
 		connect.WithSchema(workspaceServiceMethods.ByName("CreateWorkspaceAsset")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workspaceServiceSetWorkspaceAssetRightsHandler := connect.NewUnaryHandler(
+		WorkspaceServiceSetWorkspaceAssetRightsProcedure,
+		svc.SetWorkspaceAssetRights,
+		connect.WithSchema(workspaceServiceMethods.ByName("SetWorkspaceAssetRights")),
 		connect.WithHandlerOptions(opts...),
 	)
 	workspaceServiceDeleteWorkspaceAssetHandler := connect.NewUnaryHandler(
@@ -553,8 +633,12 @@ func NewWorkspaceServiceHandler(svc WorkspaceServiceHandler, opts ...connect.Han
 			workspaceServiceGetWorkspaceHandler.ServeHTTP(w, r)
 		case WorkspaceServiceCreateWorkspaceProcedure:
 			workspaceServiceCreateWorkspaceHandler.ServeHTTP(w, r)
+		case WorkspaceServiceCreateWorkspaceWithAssetProcedure:
+			workspaceServiceCreateWorkspaceWithAssetHandler.ServeHTTP(w, r)
 		case WorkspaceServiceSaveWorkspaceProcedure:
 			workspaceServiceSaveWorkspaceHandler.ServeHTTP(w, r)
+		case WorkspaceServiceSaveWorkspaceWithAssetProcedure:
+			workspaceServiceSaveWorkspaceWithAssetHandler.ServeHTTP(w, r)
 		case WorkspaceServiceDeleteWorkspaceProcedure:
 			workspaceServiceDeleteWorkspaceHandler.ServeHTTP(w, r)
 		case WorkspaceServiceForkWorkspaceProcedure:
@@ -571,6 +655,8 @@ func NewWorkspaceServiceHandler(svc WorkspaceServiceHandler, opts ...connect.Han
 			workspaceServiceListAllWorkspaceAssetsHandler.ServeHTTP(w, r)
 		case WorkspaceServiceCreateWorkspaceAssetProcedure:
 			workspaceServiceCreateWorkspaceAssetHandler.ServeHTTP(w, r)
+		case WorkspaceServiceSetWorkspaceAssetRightsProcedure:
+			workspaceServiceSetWorkspaceAssetRightsHandler.ServeHTTP(w, r)
 		case WorkspaceServiceDeleteWorkspaceAssetProcedure:
 			workspaceServiceDeleteWorkspaceAssetHandler.ServeHTTP(w, r)
 		case WorkspaceServiceCaptureWorkspaceStateProcedure:
@@ -606,8 +692,16 @@ func (UnimplementedWorkspaceServiceHandler) CreateWorkspace(context.Context, *co
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.workspace.WorkspaceService.CreateWorkspace is not implemented"))
 }
 
+func (UnimplementedWorkspaceServiceHandler) CreateWorkspaceWithAsset(context.Context, *connect.Request[workspace.CreateWorkspaceWithAssetRequest]) (*connect.Response[workspace.CreateWorkspaceWithAssetResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.workspace.WorkspaceService.CreateWorkspaceWithAsset is not implemented"))
+}
+
 func (UnimplementedWorkspaceServiceHandler) SaveWorkspace(context.Context, *connect.Request[workspace.SaveWorkspaceRequest]) (*connect.Response[workspace.SaveWorkspaceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.workspace.WorkspaceService.SaveWorkspace is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) SaveWorkspaceWithAsset(context.Context, *connect.Request[workspace.SaveWorkspaceWithAssetRequest]) (*connect.Response[workspace.SaveWorkspaceWithAssetResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.workspace.WorkspaceService.SaveWorkspaceWithAsset is not implemented"))
 }
 
 func (UnimplementedWorkspaceServiceHandler) DeleteWorkspace(context.Context, *connect.Request[workspace.DeleteWorkspaceRequest]) (*connect.Response[workspace.DeleteWorkspaceResponse], error) {
@@ -640,6 +734,10 @@ func (UnimplementedWorkspaceServiceHandler) ListAllWorkspaceAssets(context.Conte
 
 func (UnimplementedWorkspaceServiceHandler) CreateWorkspaceAsset(context.Context, *connect.Request[workspace.CreateWorkspaceAssetRequest]) (*connect.Response[workspace.CreateWorkspaceAssetResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.workspace.WorkspaceService.CreateWorkspaceAsset is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) SetWorkspaceAssetRights(context.Context, *connect.Request[workspace.SetWorkspaceAssetRightsRequest]) (*connect.Response[workspace.SetWorkspaceAssetRightsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.workspace.WorkspaceService.SetWorkspaceAssetRights is not implemented"))
 }
 
 func (UnimplementedWorkspaceServiceHandler) DeleteWorkspaceAsset(context.Context, *connect.Request[workspace.DeleteWorkspaceAssetRequest]) (*connect.Response[workspace.DeleteWorkspaceAssetResponse], error) {

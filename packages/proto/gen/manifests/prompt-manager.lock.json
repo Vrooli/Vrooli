@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "prompt-manager",
-  "input_digest": "sha256:0496dbb9031aafc127cf4711dc03a38dd9c9fcd8140f691f64d1520c5a31280e",
+  "input_digest": "sha256:07b8b818d4598487c8b787f678e81218c3c60b3ec80b9f5540712cdb2467765f",
   "input_files": [
     "schemas/prompt-manager/v1/actions/actions.proto",
     "schemas/prompt-manager/v1/agents/agents.proto",
@@ -23,7 +23,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:afb27ace72138a23b6637bfb46bc6aaee9958659539564a694557c22324607de",
+    "generator_digest": "sha256:219ac60ba6bd351984d966a611027b1358c836ac09f959ac9c37137ba960f50f",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -52,8 +52,8 @@
     "gen/go/prompt-manager/v1/objectives/objectives_v1connect/objectives.connect.go": "sha256:97ef3150c74b4cfeef0be7c566a5c409bd471a65afd2bfdbd4e28cfbf12be722",
     "gen/go/prompt-manager/v1/search/search.pb.go": "sha256:7f26b540ce958b85258387f6eb01aa87fb1860f180164f2e2647971755923dca",
     "gen/go/prompt-manager/v1/search/search_v1connect/search.connect.go": "sha256:ee3379dc738e559f9718888cc662db152036f5bc680a80222fabd1588dc9d784",
-    "gen/go/prompt-manager/v1/skills/skills.pb.go": "sha256:024d48500a9756820b5ea6af917d9d52eb2161b90cd947dd535f18ffcf37c8ae",
-    "gen/go/prompt-manager/v1/skills/skills_v1connect/skills.connect.go": "sha256:00572d28a617599cc29454c58f7559c8a2f18e1aa14371739093e968b486f488",
+    "gen/go/prompt-manager/v1/skills/skills.pb.go": "sha256:f6484e29823223d1fd341e2d6baee6c7f055311a132809bce556f90fd8547872",
+    "gen/go/prompt-manager/v1/skills/skills_v1connect/skills.connect.go": "sha256:8fe762d5c0f2356d498f102a169502a0596edcef937c589a0f76d308042969e8",
     "gen/go/prompt-manager/v1/tags/tags.pb.go": "sha256:1df669bf0a4e5d77f583b3b3c35e90328d0821ae5d8e81b366123ba779fb0a00",
     "gen/go/prompt-manager/v1/tags/tags_v1connect/tags.connect.go": "sha256:3fbb7df19d925ea0ac9d711c19330c6dad023a46902ca00c2776b95e44f56df9",
     "gen/go/prompt-manager/v1/teams/teams.pb.go": "sha256:e8d2c15b0214db73870fbfdc321045cc8dd9f1744bd1dd2017194bbf85bf57e8",
@@ -97,8 +97,8 @@
     "gen/python/prompt_manager/v1/search/search_pb2.py": "sha256:56f1643f430b98c489f469041731c3ea090076f1757ba05876ff8e2a3d7a9710",
     "gen/python/prompt_manager/v1/search/search_pb2.pyi": "sha256:7235f7eb2423bf577f5c1b8f8744b4b86f702deb7f57720d664da26432cdaa3d",
     "gen/python/prompt_manager/v1/skills/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/prompt_manager/v1/skills/skills_pb2.py": "sha256:7350875601107e0279109d9bdd3e5aa2d35220bae12e889e403e2fd3c2d009c0",
-    "gen/python/prompt_manager/v1/skills/skills_pb2.pyi": "sha256:2712917c671f3763bdbd76ffc47afaef707f96494600ebfc564564a2ad3425ed",
+    "gen/python/prompt_manager/v1/skills/skills_pb2.py": "sha256:512debf9734d2d99fdd011fab82182c4dfb4a1cb14568293abc6f2dcf8ae0afb",
+    "gen/python/prompt_manager/v1/skills/skills_pb2.pyi": "sha256:72045ad453b09ce9fe548757164257a1c4ea0fc370976e6b393931cd3f0e6c85",
     "gen/python/prompt_manager/v1/tags/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/prompt_manager/v1/tags/tags_pb2.py": "sha256:13d200bfe890822035e5dd76a4bc128e6f440cf5cbcb0a3f64de666bf602f8b4",
     "gen/python/prompt_manager/v1/tags/tags_pb2.pyi": "sha256:c5ecf57949c5ec53252b32234d5805d58d95b11a19fd0931ec84172d96c15858",
@@ -125,7 +125,7 @@
     "gen/typescript/prompt-manager/v1/metadata/metadata_pb.ts": "sha256:5f181d2ff706f6a0c6adde21f43eb8434186c54b1940b66a5d3df497e8c8ba43",
     "gen/typescript/prompt-manager/v1/objectives/objectives_pb.ts": "sha256:5e57b91518cb311544912c78751041a30c9ae205f2b73d0fac150b52221a3f0c",
     "gen/typescript/prompt-manager/v1/search/search_pb.ts": "sha256:c3bdb1940e20186bdf67310f997e0feca3059c9f6b8be952ce81309e04b0411e",
-    "gen/typescript/prompt-manager/v1/skills/skills_pb.ts": "sha256:5789972e1a8496d8262aa6373ec876233fa0d20bc541c67e047eca2a1b68ca0a",
+    "gen/typescript/prompt-manager/v1/skills/skills_pb.ts": "sha256:027358e75f78dc35abd3854d9089e977a470a21843597440dd6e930f8bebee2d",
     "gen/typescript/prompt-manager/v1/tags/tags_pb.ts": "sha256:79dcc7cafaeb5ab0c90a97316ed55a76f1f4579f715ebf20c4944bd2176844da",
     "gen/typescript/prompt-manager/v1/teams/teams_pb.ts": "sha256:0a207db9b08143fb4c53fcebaab834c0486fb5bd2f1af2bfed88d60fd52949fc",
     "gen/typescript/prompt-manager/v1/templates/templates_pb.ts": "sha256:629b16abb95a20fc0276ec1e7a1b97a41b063b8d449cb87265d66e5cb172be2d",

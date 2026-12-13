@@ -20,6 +20,7 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 	"github.com/vrooli/vrooli/internal/runtimesupervisor"
+	"github.com/vrooli/vrooli/internal/tuning"
 )
 
 // Seams stubbed by tests. Every host interaction goes through one of these so
@@ -31,8 +32,10 @@ var (
 	runCommandFn    = func(name string, args []string, opts hostreqkit.EnsureOptions) error {
 		return hostreqkit.RunCommandFn(name, args, opts)
 	}
-	installFileFn         = hostreqkit.InstallUserFile
-	restoreDefinitionFn   = func(path, content string) error { return config.WriteOwnedFileDurable(path, []byte(content), 0o644) }
+	installFileFn       = hostreqkit.InstallUserFile
+	restoreDefinitionFn = func(path, content string) error {
+		return config.WriteOwnedFileDurable(path, []byte(content), tuning.PermFile)
+	}
 	validateFn            = platformgo.ValidateArtifact
 	processImageMatchesFn = processImageMatches
 	executableFn          = func(home, requested string) (string, bool, error) {

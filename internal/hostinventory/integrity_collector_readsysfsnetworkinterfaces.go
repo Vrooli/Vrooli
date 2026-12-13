@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	platformgo "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 )
@@ -354,9 +353,9 @@ func collectIntegrityCrashEvidence(c *IntegrityDefaultCollector) CrashEvidencePr
 	return state
 }
 
-func collectIntegritySignals(ctx context.Context) []HostSignal {
-	result, err := platformgo.ReadHostLogs(platformgo.HostLogOptions{Arguments: integrityJournalArgs()})
-	return parseIntegritySignals(result.Raw, err)
+func collectIntegritySignals(ctx context.Context, commands IntegrityCommandRunner) []HostSignal {
+	raw, err := commands.Run(ctx, "journalctl", integrityJournalArgs()...)
+	return parseIntegritySignals(raw, err)
 }
 
 func integrityJournalArgs() []string {

@@ -181,3 +181,8 @@ func processName(pid int) (string, error) {
 	}
 	return filepath.Base(path), nil
 }
+
+func processGroupChildren() (func(int) ([]GroupMember, error), error) {
+	// Job membership, not a potentially reused parent PID, defines the tree.
+	return nil, nil
+}

@@ -11,7 +11,7 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file scenario-to-cloud/v1/releases/releases.proto.
  */
 export const file_scenario_to_cloud_v1_releases_releases: GenFile = /*@__PURE__*/
-  fileDesc("CixzY2VuYXJpby10by1jbG91ZC92MS9yZWxlYXNlcy9yZWxlYXNlcy5wcm90bxIkdnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLnJlbGVhc2VzIjkKCU5hdGl2ZUNMSRIOCgZzaGEyNTYYASABKAkSDAoEZ29vcxgCIAEoCRIOCgZnb2FyY2gYAyABKAkiLQoKUHJvdmVuYW5jZRIPCgdidWlsZGVyGAEgASgJEg4KBnBvbGljeRgCIAEoCSJSCgZMaW1pdHMSEwoLbWF4X2VudHJpZXMYASABKAMSGgoSbWF4X2V4cGFuZGVkX2J5dGVzGAIgASgDEhcKD21heF9lbnRyeV9ieXRlcxgDIAEoAyLXAgoPUmVsZWFzZU1hbmlmZXN0EhYKDnNjaGVtYV92ZXJzaW9uGAEgASgFEhYKDnJlbGVhc2VfZGlnZXN0GAIgASgJEhUKDWJ1bmRsZV9zaGEyNTYYAyABKAkSQwoKbmF0aXZlX2NsaRgEIAEoCzIvLnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5OYXRpdmVDTEkSFgoOY2xvc3VyZV9kaWdlc3QYBSABKAkSHAoUY29uZmlndXJhdGlvbl9kaWdlc3QYBiABKAkSRAoKcHJvdmVuYW5jZRgHIAEoCzIwLnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5Qcm92ZW5hbmNlEjwKBmxpbWl0cxgIIAEoCzIsLnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5MaW1pdHMixwcKDVJlbGVhc2VJbnB1dHMSFgoOc2NoZW1hX3ZlcnNpb24YASABKAUSFgoOcmVsZWFzZV9kaWdlc3QYAiABKAkSEAoIYnVpbHRfYXQYAyABKAkSRQoHYnVpbGRlchgEIAEoCzI0LnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5SZWxlYXNlQnVpbGRlchJDCgZzb3VyY2UYBSABKAsyMy52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEucmVsZWFzZXMuUmVsZWFzZVNvdXJjZRJDCgZidW5kbGUYBiABKAsyMy52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEucmVsZWFzZXMuUmVsZWFzZUJ1bmRsZRJPCgxkZXBlbmRlbmNpZXMYByABKAsyOS52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEucmVsZWFzZXMuUmVsZWFzZURlcGVuZGVuY2llcxJPCgpuYXRpdmVfY2xpGAggASgLMjsudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLnJlbGVhc2VzLlJlbGVhc2VOYXRpdmVDTElCdWlsZBJZChJyZXNvdXJjZV9hcnRpZmFjdHMYCSADKAsyPS52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEucmVsZWFzZXMuUmVsZWFzZVJlc291cmNlQXJ0aWZhY3QSSQoJdG9vbGNoYWluGAogASgLMjYudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLnJlbGVhc2VzLlJlbGVhc2VUb29sY2hhaW4SUQoNY29uZmlndXJhdGlvbhgLIAEoCzI6LnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5SZWxlYXNlQ29uZmlndXJhdGlvbhJPCgtjcmVkZW50aWFscxgMIAMoCzI6LnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5SZWxlYXNlQ3JlZGVudGlhbFJlZhJLCgpwcm92ZW5hbmNlGA0gASgLMjcudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLnJlbGVhc2VzLlJlbGVhc2VQcm92ZW5hbmNlElUKD3JlcHJvZHVjaWJpbGl0eRgOIAEoCzI8LnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5SZWxlYXNlUmVwcm9kdWNpYmlsaXR5EhMKC2xpbWl0YXRpb25zGA8gAygJIj4KDlJlbGVhc2VCdWlsZGVyEhAKCGlkZW50aXR5GAEgASgJEgwKBG5vZGUYAiABKAkSDAoEdXNlchgDIAEoCSKzAQoNUmVsZWFzZVNvdXJjZRIOCgZjb21taXQYASABKAkSDQoFZGlydHkYAiABKAgSEwoLZGlydHlfcGF0aHMYAyABKAUSEAoIc25hcHNob3QYBCABKAkSHwoXY29udGVudF9tYW5pZmVzdF9zaGEyNTYYBSABKAkSEgoKZmlsZV9jb3VudBgGIAEoBRIVCg1pbmNsdWRlX3Jvb3RzGAcgAygJEhAKCGV4Y2x1ZGVzGAggAygJIkYKDVJlbGVhc2VCdW5kbGUSEQoJZmlsZV9uYW1lGAEgASgJEg4KBnNoYTI1NhgCIAEoCRISCgpzaXplX2J5dGVzGAMgASgDIqcBChNSZWxlYXNlRGVwZW5kZW5jaWVzEhYKDmNsb3N1cmVfZGlnZXN0GAEgASgJEhUKDWFuYWx5emVyX3Rvb2wYAiABKAkSHAoUYW5hbHl6ZXJfZmluZ2VycHJpbnQYAyABKAkSHQoVYW5hbHl6ZXJfZ2VuZXJhdGVkX2F0GAQgASgJEhEKCXNjZW5hcmlvcxgFIAMoCRIRCglyZXNvdXJjZXMYBiADKAkiwAEKFVJlbGVhc2VOYXRpdmVDTElCdWlsZBIRCglmaWxlX25hbWUYASABKAkSDgoGc2hhMjU2GAIgASgJEgwKBGdvb3MYAyABKAkSDgoGZ29hcmNoGAQgASgJEhIKCnNpemVfYnl0ZXMYBSABKAMSDwoHcGFja2FnZRgGIAEoCRISCgptb2R1bGVfZGlyGAcgASgJEhIKCmdvX3ZlcnNpb24YCCABKAkSDAoEYXJncxgJIAMoCRILCgNlbnYYCiADKAkilQEKF1JlbGVhc2VSZXNvdXJjZUFydGlmYWN0EhEKCWNvbXBvbmVudBgBIAEoCRIQCghwbGF0Zm9ybRgCIAEoCRIMCgRuYW1lGAMgASgJEg4KBmRpZ2VzdBgEIAEoCRIMCgRtb2RlGAUgASgJEhMKC2VsaWdpYmlsaXR5GAYgASgJEhQKDGxpY2Vuc2VfcmVmcxgHIAMoCSJgChBSZWxlYXNlVG9vbGNoYWluEhIKCmdvX3ZlcnNpb24YASABKAkSEQoJaG9zdF9nb29zGAIgASgJEhMKC2hvc3RfZ29hcmNoGAMgASgJEhAKCGdvX2ZsYWdzGAQgAygJIkQKFFJlbGVhc2VDb25maWd1cmF0aW9uEg4KBmRpZ2VzdBgBIAEoCRIOCgZzY2hlbWEYAiABKAkSDAoEcnVsZRgDIAEoCSKQAQoUUmVsZWFzZUNyZWRlbnRpYWxSZWYSCgoCaWQYASABKAkSDQoFY2xhc3MYAiABKAkSEAoIcmVxdWlyZWQYAyABKAgSEgoKbG9naWNhbF9pZBgEIAEoCRINCgVmaWVsZBgFIAEoCRITCgt0YXJnZXRfdHlwZRgGIAEoCRITCgt0YXJnZXRfbmFtZRgHIAEoCSJmChFSZWxlYXNlUHJvdmVuYW5jZRIOCgZwb2xpY3kYASABKAkSEgoKdHJ1c3RfbW9kZRgCIAEoCRIVCg1zaWduZXJfa2V5X2lkGAMgASgJEhYKDnNpZ25hdHVyZV9maWxlGAQgASgJIkwKFlJlbGVhc2VSZXByb2R1Y2liaWxpdHkSDgoGYnVuZGxlGAEgASgJEhIKCm5hdGl2ZV9jbGkYAiABKAkSDgoGcmVhc29uGAMgASgJIs4BCgdSZWxlYXNlEhYKDnJlbGVhc2VfZGlnZXN0GAEgASgJEgsKA2RpchgCIAEoCRIQCghjb21wbGV0ZRgDIAEoCBJHCghtYW5pZmVzdBgEIAEoCzI1LnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5SZWxlYXNlTWFuaWZlc3QSQwoGaW5wdXRzGAUgASgLMjMudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLnJlbGVhc2VzLlJlbGVhc2VJbnB1dHMipwEKE0J1aWxkUmVsZWFzZVJlcXVlc3QSKQoIbWFuaWZlc3QYASABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0EhYKDmNsb3N1cmVfZGlnZXN0GAIgASgJEgwKBGdvb3MYAyABKAkSDgoGZ29hcmNoGAQgASgJEhIKCnRydXN0X21vZGUYBSABKAkSGwoTdmVyaWZ5X3JlcHJvZHVjaWJsZRgGIAEoCCJuChRCdWlsZFJlbGVhc2VSZXNwb25zZRIWCg5zY2hlbWFfdmVyc2lvbhgBIAEoCRI+CgdyZWxlYXNlGAIgASgLMi0udnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLnJlbGVhc2VzLlJlbGVhc2UiKwoRR2V0UmVsZWFzZVJlcXVlc3QSFgoOcmVsZWFzZV9kaWdlc3QYASABKAkibAoSR2V0UmVsZWFzZVJlc3BvbnNlEhYKDnNjaGVtYV92ZXJzaW9uGAEgASgJEj4KB3JlbGVhc2UYAiABKAsyLS52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEucmVsZWFzZXMuUmVsZWFzZSJgChRWZXJpZnlSZWxlYXNlUmVxdWVzdBIWCg5yZWxlYXNlX2RpZ2VzdBgBIAEoCRISCgp0cnVzdF9tb2RlGAIgASgJEgwKBGdvb3MYAyABKAkSDgoGZ29hcmNoGAQgASgJIjcKC1ZlcmlmeUNoZWNrEgoKAmlkGAEgASgJEg4KBnN0YXR1cxgCIAEoCRIMCgRjb2RlGAMgASgJItcBChVWZXJpZnlSZWxlYXNlUmVzcG9uc2USFgoOc2NoZW1hX3ZlcnNpb24YASABKAkSFgoOcmVsZWFzZV9kaWdlc3QYAiABKAkSEAoIdmVyaWZpZWQYAyABKAgSQQoGY2hlY2tzGAQgAygLMjEudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLnJlbGVhc2VzLlZlcmlmeUNoZWNrEg4KBnBvbGljeRgFIAEoCRISCgp0cnVzdF9tb2RlGAYgASgJEhUKDXNpZ25lcl9rZXlfaWQYByABKAkypQMKD1JlbGVhc2VzU2VydmljZRKFAQoMQnVpbGRSZWxlYXNlEjkudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLnJlbGVhc2VzLkJ1aWxkUmVsZWFzZVJlcXVlc3QaOi52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEucmVsZWFzZXMuQnVpbGRSZWxlYXNlUmVzcG9uc2USfwoKR2V0UmVsZWFzZRI3LnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5HZXRSZWxlYXNlUmVxdWVzdBo4LnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5HZXRSZWxlYXNlUmVzcG9uc2USiAEKDVZlcmlmeVJlbGVhc2USOi52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEucmVsZWFzZXMuVmVyaWZ5UmVsZWFzZVJlcXVlc3QaOy52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEucmVsZWFzZXMuVmVyaWZ5UmVsZWFzZVJlc3BvbnNlQllaV2dpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vc2NlbmFyaW8tdG8tY2xvdWQvdjEvcmVsZWFzZXM7cmVsZWFzZXN2MWIGcHJvdG8z", [file_google_protobuf_struct]);
+  fileDesc("CixzY2VuYXJpby10by1jbG91ZC92MS9yZWxlYXNlcy9yZWxlYXNlcy5wcm90bxIkdnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLnJlbGVhc2VzIjkKCU5hdGl2ZUNMSRIOCgZzaGEyNTYYASABKAkSDAoEZ29vcxgCIAEoCRIOCgZnb2FyY2gYAyABKAkiLQoKUHJvdmVuYW5jZRIPCgdidWlsZGVyGAEgASgJEg4KBnBvbGljeRgCIAEoCSJSCgZMaW1pdHMSEwoLbWF4X2VudHJpZXMYASABKAMSGgoSbWF4X2V4cGFuZGVkX2J5dGVzGAIgASgDEhcKD21heF9lbnRyeV9ieXRlcxgDIAEoAyLXAgoPUmVsZWFzZU1hbmlmZXN0EhYKDnNjaGVtYV92ZXJzaW9uGAEgASgFEhYKDnJlbGVhc2VfZGlnZXN0GAIgASgJEhUKDWJ1bmRsZV9zaGEyNTYYAyABKAkSQwoKbmF0aXZlX2NsaRgEIAEoCzIvLnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5OYXRpdmVDTEkSFgoOY2xvc3VyZV9kaWdlc3QYBSABKAkSHAoUY29uZmlndXJhdGlvbl9kaWdlc3QYBiABKAkSRAoKcHJvdmVuYW5jZRgHIAEoCzIwLnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5Qcm92ZW5hbmNlEjwKBmxpbWl0cxgIIAEoCzIsLnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5MaW1pdHMixwcKDVJlbGVhc2VJbnB1dHMSFgoOc2NoZW1hX3ZlcnNpb24YASABKAUSFgoOcmVsZWFzZV9kaWdlc3QYAiABKAkSEAoIYnVpbHRfYXQYAyABKAkSRQoHYnVpbGRlchgEIAEoCzI0LnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5SZWxlYXNlQnVpbGRlchJDCgZzb3VyY2UYBSABKAsyMy52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEucmVsZWFzZXMuUmVsZWFzZVNvdXJjZRJDCgZidW5kbGUYBiABKAsyMy52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEucmVsZWFzZXMuUmVsZWFzZUJ1bmRsZRJPCgxkZXBlbmRlbmNpZXMYByABKAsyOS52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEucmVsZWFzZXMuUmVsZWFzZURlcGVuZGVuY2llcxJPCgpuYXRpdmVfY2xpGAggASgLMjsudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLnJlbGVhc2VzLlJlbGVhc2VOYXRpdmVDTElCdWlsZBJZChJyZXNvdXJjZV9hcnRpZmFjdHMYCSADKAsyPS52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEucmVsZWFzZXMuUmVsZWFzZVJlc291cmNlQXJ0aWZhY3QSSQoJdG9vbGNoYWluGAogASgLMjYudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLnJlbGVhc2VzLlJlbGVhc2VUb29sY2hhaW4SUQoNY29uZmlndXJhdGlvbhgLIAEoCzI6LnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5SZWxlYXNlQ29uZmlndXJhdGlvbhJPCgtjcmVkZW50aWFscxgMIAMoCzI6LnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5SZWxlYXNlQ3JlZGVudGlhbFJlZhJLCgpwcm92ZW5hbmNlGA0gASgLMjcudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLnJlbGVhc2VzLlJlbGVhc2VQcm92ZW5hbmNlElUKD3JlcHJvZHVjaWJpbGl0eRgOIAEoCzI8LnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5SZWxlYXNlUmVwcm9kdWNpYmlsaXR5EhMKC2xpbWl0YXRpb25zGA8gAygJIj4KDlJlbGVhc2VCdWlsZGVyEhAKCGlkZW50aXR5GAEgASgJEgwKBG5vZGUYAiABKAkSDAoEdXNlchgDIAEoCSKzAQoNUmVsZWFzZVNvdXJjZRIOCgZjb21taXQYASABKAkSDQoFZGlydHkYAiABKAgSEwoLZGlydHlfcGF0aHMYAyABKAUSEAoIc25hcHNob3QYBCABKAkSHwoXY29udGVudF9tYW5pZmVzdF9zaGEyNTYYBSABKAkSEgoKZmlsZV9jb3VudBgGIAEoBRIVCg1pbmNsdWRlX3Jvb3RzGAcgAygJEhAKCGV4Y2x1ZGVzGAggAygJIkYKDVJlbGVhc2VCdW5kbGUSEQoJZmlsZV9uYW1lGAEgASgJEg4KBnNoYTI1NhgCIAEoCRISCgpzaXplX2J5dGVzGAMgASgDIqcBChNSZWxlYXNlRGVwZW5kZW5jaWVzEhYKDmNsb3N1cmVfZGlnZXN0GAEgASgJEhUKDWFuYWx5emVyX3Rvb2wYAiABKAkSHAoUYW5hbHl6ZXJfZmluZ2VycHJpbnQYAyABKAkSHQoVYW5hbHl6ZXJfZ2VuZXJhdGVkX2F0GAQgASgJEhEKCXNjZW5hcmlvcxgFIAMoCRIRCglyZXNvdXJjZXMYBiADKAkiwAEKFVJlbGVhc2VOYXRpdmVDTElCdWlsZBIRCglmaWxlX25hbWUYASABKAkSDgoGc2hhMjU2GAIgASgJEgwKBGdvb3MYAyABKAkSDgoGZ29hcmNoGAQgASgJEhIKCnNpemVfYnl0ZXMYBSABKAMSDwoHcGFja2FnZRgGIAEoCRISCgptb2R1bGVfZGlyGAcgASgJEhIKCmdvX3ZlcnNpb24YCCABKAkSDAoEYXJncxgJIAMoCRILCgNlbnYYCiADKAkilQEKF1JlbGVhc2VSZXNvdXJjZUFydGlmYWN0EhEKCWNvbXBvbmVudBgBIAEoCRIQCghwbGF0Zm9ybRgCIAEoCRIMCgRuYW1lGAMgASgJEg4KBmRpZ2VzdBgEIAEoCRIMCgRtb2RlGAUgASgJEhMKC2VsaWdpYmlsaXR5GAYgASgJEhQKDGxpY2Vuc2VfcmVmcxgHIAMoCSJgChBSZWxlYXNlVG9vbGNoYWluEhIKCmdvX3ZlcnNpb24YASABKAkSEQoJaG9zdF9nb29zGAIgASgJEhMKC2hvc3RfZ29hcmNoGAMgASgJEhAKCGdvX2ZsYWdzGAQgAygJIkQKFFJlbGVhc2VDb25maWd1cmF0aW9uEg4KBmRpZ2VzdBgBIAEoCRIOCgZzY2hlbWEYAiABKAkSDAoEcnVsZRgDIAEoCSKQAQoUUmVsZWFzZUNyZWRlbnRpYWxSZWYSCgoCaWQYASABKAkSDQoFY2xhc3MYAiABKAkSEAoIcmVxdWlyZWQYAyABKAgSEgoKbG9naWNhbF9pZBgEIAEoCRINCgVmaWVsZBgFIAEoCRITCgt0YXJnZXRfdHlwZRgGIAEoCRITCgt0YXJnZXRfbmFtZRgHIAEoCSJmChFSZWxlYXNlUHJvdmVuYW5jZRIOCgZwb2xpY3kYASABKAkSEgoKdHJ1c3RfbW9kZRgCIAEoCRIVCg1zaWduZXJfa2V5X2lkGAMgASgJEhYKDnNpZ25hdHVyZV9maWxlGAQgASgJIkwKFlJlbGVhc2VSZXByb2R1Y2liaWxpdHkSDgoGYnVuZGxlGAEgASgJEhIKCm5hdGl2ZV9jbGkYAiABKAkSDgoGcmVhc29uGAMgASgJIs4BCgdSZWxlYXNlEhYKDnJlbGVhc2VfZGlnZXN0GAEgASgJEgsKA2RpchgCIAEoCRIQCghjb21wbGV0ZRgDIAEoCBJHCghtYW5pZmVzdBgEIAEoCzI1LnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5SZWxlYXNlTWFuaWZlc3QSQwoGaW5wdXRzGAUgASgLMjMudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLnJlbGVhc2VzLlJlbGVhc2VJbnB1dHMi0wEKE0J1aWxkUmVsZWFzZVJlcXVlc3QSKQoIbWFuaWZlc3QYASABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0EhYKDmNsb3N1cmVfZGlnZXN0GAIgASgJEgwKBGdvb3MYAyABKAkSDgoGZ29hcmNoGAQgASgJEhIKCnRydXN0X21vZGUYBSABKAkSGwoTdmVyaWZ5X3JlcHJvZHVjaWJsZRgGIAEoCBIVCg1zb3VyY2VfY29tbWl0GAcgASgJEhMKC3NjZW5hcmlvX2lkGAggASgJIm4KFEJ1aWxkUmVsZWFzZVJlc3BvbnNlEhYKDnNjaGVtYV92ZXJzaW9uGAEgASgJEj4KB3JlbGVhc2UYAiABKAsyLS52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEucmVsZWFzZXMuUmVsZWFzZSIrChFHZXRSZWxlYXNlUmVxdWVzdBIWCg5yZWxlYXNlX2RpZ2VzdBgBIAEoCSJsChJHZXRSZWxlYXNlUmVzcG9uc2USFgoOc2NoZW1hX3ZlcnNpb24YASABKAkSPgoHcmVsZWFzZRgCIAEoCzItLnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5SZWxlYXNlInEKE0xpc3RSZWxlYXNlc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkSFQoNc291cmNlX2NvbW1pdBgDIAEoCRIcChRyZXF1aXJlX2NsZWFuX3NvdXJjZRgEIAEoCCL2AQoQUmVsZWFzZUNhbmRpZGF0ZRIWCg5yZWxlYXNlX2RpZ2VzdBgBIAEoCRIQCghjb21wbGV0ZRgCIAEoCBIQCghidWlsdF9hdBgDIAEoCRIVCg1idW5kbGVfc2hhMjU2GAQgASgJEhYKDmNsb3N1cmVfZGlnZXN0GAUgASgJEhwKFGNvbmZpZ3VyYXRpb25fZGlnZXN0GAYgASgJEgwKBGdvb3MYByABKAkSDgoGZ29hcmNoGAggASgJEg4KBnBvbGljeRgJIAEoCRIVCg1zb3VyY2VfY29tbWl0GAogASgJEhQKDHNvdXJjZV9kaXJ0eRgLIAEoCCKRAQoUTGlzdFJlbGVhc2VzUmVzcG9uc2USFgoOc2NoZW1hX3ZlcnNpb24YASABKAkSSAoIcmVsZWFzZXMYAiADKAsyNi52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEucmVsZWFzZXMuUmVsZWFzZUNhbmRpZGF0ZRIXCg9uZXh0X3BhZ2VfdG9rZW4YAyABKAkiYAoUVmVyaWZ5UmVsZWFzZVJlcXVlc3QSFgoOcmVsZWFzZV9kaWdlc3QYASABKAkSEgoKdHJ1c3RfbW9kZRgCIAEoCRIMCgRnb29zGAMgASgJEg4KBmdvYXJjaBgEIAEoCSI3CgtWZXJpZnlDaGVjaxIKCgJpZBgBIAEoCRIOCgZzdGF0dXMYAiABKAkSDAoEY29kZRgDIAEoCSLXAQoVVmVyaWZ5UmVsZWFzZVJlc3BvbnNlEhYKDnNjaGVtYV92ZXJzaW9uGAEgASgJEhYKDnJlbGVhc2VfZGlnZXN0GAIgASgJEhAKCHZlcmlmaWVkGAMgASgIEkEKBmNoZWNrcxgEIAMoCzIxLnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5WZXJpZnlDaGVjaxIOCgZwb2xpY3kYBSABKAkSEgoKdHJ1c3RfbW9kZRgGIAEoCRIVCg1zaWduZXJfa2V5X2lkGAcgASgJMq0ECg9SZWxlYXNlc1NlcnZpY2UShQEKDEJ1aWxkUmVsZWFzZRI5LnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5CdWlsZFJlbGVhc2VSZXF1ZXN0GjoudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLnJlbGVhc2VzLkJ1aWxkUmVsZWFzZVJlc3BvbnNlEn8KCkdldFJlbGVhc2USNy52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEucmVsZWFzZXMuR2V0UmVsZWFzZVJlcXVlc3QaOC52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEucmVsZWFzZXMuR2V0UmVsZWFzZVJlc3BvbnNlEoUBCgxMaXN0UmVsZWFzZXMSOS52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEucmVsZWFzZXMuTGlzdFJlbGVhc2VzUmVxdWVzdBo6LnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5MaXN0UmVsZWFzZXNSZXNwb25zZRKIAQoNVmVyaWZ5UmVsZWFzZRI6LnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5WZXJpZnlSZWxlYXNlUmVxdWVzdBo7LnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5yZWxlYXNlcy5WZXJpZnlSZWxlYXNlUmVzcG9uc2VCWVpXZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9zY2VuYXJpby10by1jbG91ZC92MS9yZWxlYXNlcztyZWxlYXNlc3YxYgZwcm90bzM", [file_google_protobuf_struct]);
 
 /**
  * NativeCLI binds a release to one control-plane binary build.
@@ -754,6 +754,20 @@ export type BuildReleaseRequest = Message<"vrooli.scenario_to_cloud.v1.releases.
    * @generated from field: bool verify_reproducible = 6;
    */
   verifyReproducible: boolean;
+
+  /**
+   * When set, build from this exact clean source commit in an isolated clone.
+   *
+   * @generated from field: string source_commit = 7;
+   */
+  sourceCommit: string;
+
+  /**
+   * Required with source_commit; resolves scenarios/<id>/cloud-manifest.json.
+   *
+   * @generated from field: string scenario_id = 8;
+   */
+  scenarioId: string;
 };
 
 /**
@@ -827,6 +841,143 @@ export const GetReleaseResponseSchema: GenMessage<GetReleaseResponse> = /*@__PUR
   messageDesc(file_scenario_to_cloud_v1_releases_releases, 20);
 
 /**
+ * @generated from message vrooli.scenario_to_cloud.v1.releases.ListReleasesRequest
+ */
+export type ListReleasesRequest = Message<"vrooli.scenario_to_cloud.v1.releases.ListReleasesRequest"> & {
+  /**
+   * @generated from field: int32 page_size = 1;
+   */
+  pageSize: number;
+
+  /**
+   * @generated from field: string page_token = 2;
+   */
+  pageToken: string;
+
+  /**
+   * Optional exact source revision filter. Release provenance is authoritative
+   * at Scenario-to-Cloud, so callers should not scan and re-filter the full
+   * release catalog themselves.
+   *
+   * @generated from field: string source_commit = 3;
+   */
+  sourceCommit: string;
+
+  /**
+   * When true, include only releases built from a clean source snapshot.
+   *
+   * @generated from field: bool require_clean_source = 4;
+   */
+  requireCleanSource: boolean;
+};
+
+/**
+ * Describes the message vrooli.scenario_to_cloud.v1.releases.ListReleasesRequest.
+ * Use `create(ListReleasesRequestSchema)` to create a new message.
+ */
+export const ListReleasesRequestSchema: GenMessage<ListReleasesRequest> = /*@__PURE__*/
+  messageDesc(file_scenario_to_cloud_v1_releases_releases, 21);
+
+/**
+ * ReleaseCandidate contains only immutable identity and review metadata.
+ * Credential values are never part of the release model or this projection.
+ *
+ * @generated from message vrooli.scenario_to_cloud.v1.releases.ReleaseCandidate
+ */
+export type ReleaseCandidate = Message<"vrooli.scenario_to_cloud.v1.releases.ReleaseCandidate"> & {
+  /**
+   * @generated from field: string release_digest = 1;
+   */
+  releaseDigest: string;
+
+  /**
+   * @generated from field: bool complete = 2;
+   */
+  complete: boolean;
+
+  /**
+   * @generated from field: string built_at = 3;
+   */
+  builtAt: string;
+
+  /**
+   * @generated from field: string bundle_sha256 = 4;
+   */
+  bundleSha256: string;
+
+  /**
+   * @generated from field: string closure_digest = 5;
+   */
+  closureDigest: string;
+
+  /**
+   * @generated from field: string configuration_digest = 6;
+   */
+  configurationDigest: string;
+
+  /**
+   * @generated from field: string goos = 7;
+   */
+  goos: string;
+
+  /**
+   * @generated from field: string goarch = 8;
+   */
+  goarch: string;
+
+  /**
+   * @generated from field: string policy = 9;
+   */
+  policy: string;
+
+  /**
+   * Source identity lets callers match a candidate without fetching each item.
+   *
+   * @generated from field: string source_commit = 10;
+   */
+  sourceCommit: string;
+
+  /**
+   * @generated from field: bool source_dirty = 11;
+   */
+  sourceDirty: boolean;
+};
+
+/**
+ * Describes the message vrooli.scenario_to_cloud.v1.releases.ReleaseCandidate.
+ * Use `create(ReleaseCandidateSchema)` to create a new message.
+ */
+export const ReleaseCandidateSchema: GenMessage<ReleaseCandidate> = /*@__PURE__*/
+  messageDesc(file_scenario_to_cloud_v1_releases_releases, 22);
+
+/**
+ * @generated from message vrooli.scenario_to_cloud.v1.releases.ListReleasesResponse
+ */
+export type ListReleasesResponse = Message<"vrooli.scenario_to_cloud.v1.releases.ListReleasesResponse"> & {
+  /**
+   * @generated from field: string schema_version = 1;
+   */
+  schemaVersion: string;
+
+  /**
+   * @generated from field: repeated vrooli.scenario_to_cloud.v1.releases.ReleaseCandidate releases = 2;
+   */
+  releases: ReleaseCandidate[];
+
+  /**
+   * @generated from field: string next_page_token = 3;
+   */
+  nextPageToken: string;
+};
+
+/**
+ * Describes the message vrooli.scenario_to_cloud.v1.releases.ListReleasesResponse.
+ * Use `create(ListReleasesResponseSchema)` to create a new message.
+ */
+export const ListReleasesResponseSchema: GenMessage<ListReleasesResponse> = /*@__PURE__*/
+  messageDesc(file_scenario_to_cloud_v1_releases_releases, 23);
+
+/**
  * @generated from message vrooli.scenario_to_cloud.v1.releases.VerifyReleaseRequest
  */
 export type VerifyReleaseRequest = Message<"vrooli.scenario_to_cloud.v1.releases.VerifyReleaseRequest"> & {
@@ -860,7 +1011,7 @@ export type VerifyReleaseRequest = Message<"vrooli.scenario_to_cloud.v1.releases
  * Use `create(VerifyReleaseRequestSchema)` to create a new message.
  */
 export const VerifyReleaseRequestSchema: GenMessage<VerifyReleaseRequest> = /*@__PURE__*/
-  messageDesc(file_scenario_to_cloud_v1_releases_releases, 21);
+  messageDesc(file_scenario_to_cloud_v1_releases_releases, 24);
 
 /**
  * VerifyCheck is one verification step's verdict.
@@ -891,7 +1042,7 @@ export type VerifyCheck = Message<"vrooli.scenario_to_cloud.v1.releases.VerifyCh
  * Use `create(VerifyCheckSchema)` to create a new message.
  */
 export const VerifyCheckSchema: GenMessage<VerifyCheck> = /*@__PURE__*/
-  messageDesc(file_scenario_to_cloud_v1_releases_releases, 22);
+  messageDesc(file_scenario_to_cloud_v1_releases_releases, 25);
 
 /**
  * @generated from message vrooli.scenario_to_cloud.v1.releases.VerifyReleaseResponse
@@ -938,7 +1089,7 @@ export type VerifyReleaseResponse = Message<"vrooli.scenario_to_cloud.v1.release
  * Use `create(VerifyReleaseResponseSchema)` to create a new message.
  */
 export const VerifyReleaseResponseSchema: GenMessage<VerifyReleaseResponse> = /*@__PURE__*/
-  messageDesc(file_scenario_to_cloud_v1_releases_releases, 23);
+  messageDesc(file_scenario_to_cloud_v1_releases_releases, 26);
 
 /**
  * @generated from service vrooli.scenario_to_cloud.v1.releases.ReleasesService
@@ -964,6 +1115,18 @@ export const ReleasesService: GenService<{
     methodKind: "unary";
     input: typeof GetReleaseRequestSchema;
     output: typeof GetReleaseResponseSchema;
+  },
+  /**
+   * ListReleases returns a bounded page of immutable release candidates.
+   * page_size defaults to 25 and is capped at 100; page_token is an opaque
+   * numeric offset returned by the previous response.
+   *
+   * @generated from rpc vrooli.scenario_to_cloud.v1.releases.ReleasesService.ListReleases
+   */
+  listReleases: {
+    methodKind: "unary";
+    input: typeof ListReleasesRequestSchema;
+    output: typeof ListReleasesResponseSchema;
   },
   /**
    * VerifyRelease runs every cloud-side trust check without writing.

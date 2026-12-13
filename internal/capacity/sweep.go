@@ -18,18 +18,17 @@ type SweepResult struct {
 	// they were swept to "expired" (the normal liveness sweep).
 	Expired []CapacityClaim `json:"expired"`
 	// Sampled is how many active VRAM claims had their observed usage / decaying
-	// peak refreshed this pass (§Phase 2 telemetry).
+	// peak refreshed this pass (telemetry).
 	Sampled  int              `json:"sampled"`
 	Deferred ExpiryExclusions `json:"deferred,omitempty"`
 }
 
-// Sweep is the resident-claim heartbeat driver (plan §7 engine gap).
+// Sweep is the resident-claim heartbeat driver.
 //
 // Third-party model-server containers (whisper, kyutai-stt) hold VRAM
 // continuously but have no shell hook to heartbeat their own capacity claim, so
 // without a driver their claim would expire at DefaultHeartbeatTTL while the
-// container is still very much alive — making the ledger lie (and forcing the
-// ttl_seconds=21600 stopgap the adopters use today). Sweep derives their
+// container is still alive, and the ledger would lie. Sweep derives their
 // liveness from the host snapshot instead: any active *non-op* claim whose owner
 // is currently observed holding GPU memory has its heartbeat renewed; every
 // active claim past its deadline with no observed owner is then swept to expired
@@ -37,17 +36,20 @@ type SweepResult struct {
 //
 // Op-scoped claims (owner_kind=="op", e.g. image-tools:job-<id>) are NOT
 // presence-refreshed — they own their own claim→run→release lifecycle and a
-// short TTL is correct for them. RAM/CPU claims are not refreshed either: V1
+// short TTL is correct for them. RAM/CPU claims are not refreshed either:
 // presence is GPU-process-based, the only honest residency signal we have.
 //
-// Sweep is read-mostly and never enforces. It is meant to be driven
-// periodically (system-monitor's collector loop, a cleanup pass, or
-// `vrooli capacity sweep`). Refresh happens BEFORE expiry so an observed-alive
+// Sweep is read-mostly and never enforces. The maintenance pass drives it on
+// every supervisor tick; `vrooli capacity sweep` runs it on demand. Refresh
+// happens BEFORE expiry so an observed-alive
 // owner whose deadline has technically lapsed is rescued rather than expired.
 func Sweep(ctx context.Context, store ClaimRepository, snapshot hostinventory.Snapshot, attr Attributor, policy Policy, now time.Time) (SweepResult, error) {
 	return SweepWithFootprints(ctx, store, snapshot, attr, policy, now, nil)
 }
 
+// SweepWithFootprints is Sweep that also folds each resource claim's sample
+// into the durable footprint resolve identifies. The maintenance pass calls it
+// on every pass; resolve is Sizer.Resolver.
 func SweepWithFootprints(ctx context.Context, store ClaimRepository, snapshot hostinventory.Snapshot, attr Attributor, policy Policy, now time.Time, resolve FootprintResolver) (SweepResult, error) {
 	if attr == nil {
 		attr = unknownAttributor{}
@@ -69,7 +71,7 @@ func SweepWithFootprints(ctx context.Context, store ClaimRepository, snapshot ho
 			result.Deferred[claim.ClaimID] = usage.uncertain[claim.ClaimID]
 			continue
 		}
-		if len(usage.assigned[claim.ClaimID]) == 0 {
+		if !usage.present(claim.ClaimID) {
 			if !gpuProcessAbsenceVerified(snapshot, claim, now) {
 				result.Deferred[claim.ClaimID] = "GPU process absence is unverified"
 			} else {
@@ -81,7 +83,7 @@ func SweepWithFootprints(ctx context.Context, store ClaimRepository, snapshot ho
 		// generation, so a concurrent activity report is the only thing that can
 		// invalidate this; on a stale generation we simply skip (the next sweep
 		// retries with a fresh read).
-		refreshed, hbErr := store.HeartbeatClaim(ctx, claim.ClaimID, claim.Generation, policy.DefaultHeartbeatTTL)
+		refreshed, hbErr := store.HeartbeatClaim(ctx, claim.ClaimID, claim.Generation, DefaultHeartbeatTTL)
 		if hbErr != nil {
 			continue
 		}
@@ -94,12 +96,16 @@ func SweepWithFootprints(ctx context.Context, store ClaimRepository, snapshot ho
 	}
 	result.Expired = expired
 
-	// Usage sampling (§Phase 2): fold each active VRAM claim's currently-observed
+	// Usage sampling: fold each active VRAM claim's currently-observed
 	// footprint into its decaying high-water mark. Pure telemetry — RecordObserved
 	// never bumps generation and only writes active claims, so a just-expired claim
 	// in `active` is a silent no-op. Piggybacks the snapshot the sweep already
 	// holds (no extra nvidia-smi).
 	result.Sampled = sampleClaimUsage(ctx, store, active, snapshot, usage, policy, now, resolve)
+	// Operation memory: what each holder's work holds now becomes its RAM
+	// claim's sample. Footprints are recorded on the same passes as resident
+	// ones, so a sample count means the same span of time for both.
+	result.Sampled += sampleOperationMemory(ctx, store, active, processMemoryFor(attr), policy, now, resolve != nil)
 	return result, nil
 }
 
@@ -149,11 +155,10 @@ func SweepIfDue(ctx context.Context, store SweepCursorStore, snapshot hostinvent
 // (a failed snapshot must NEVER drive expiry, or a transient hiccup would
 // falsely expire a live resident). Any error is returned for the caller to log;
 // it is never fatal to the host operation the sweep rides on.
+//
+// It records no durable footprints: the always-on maintenance pass is their one
+// writer, so a footprint's sample count keeps one cadence.
 func MaybeSweep(ctx context.Context, store ClaimRepository, source CapacitySource, attr Attributor, policy Policy, clockNow func() time.Time) (SweepResult, bool, error) {
-	return MaybeSweepWithFootprints(ctx, store, source, attr, policy, clockNow, nil)
-}
-
-func MaybeSweepWithFootprints(ctx context.Context, store ClaimRepository, source CapacitySource, attr Attributor, policy Policy, clockNow func() time.Time, resolve FootprintResolver) (SweepResult, bool, error) {
 	if clockNow == nil {
 		clockNow = time.Now
 	}
@@ -181,7 +186,7 @@ func MaybeSweepWithFootprints(ctx context.Context, store ClaimRepository, source
 		attr = NewDockerAttributor()
 	}
 	now = clockNow() // Evaluate provenance after sensing, never against a pre-probe clock.
-	result, err := SweepWithFootprints(ctx, cursor, snapshot, attr, policy, now, resolve)
+	result, err := Sweep(ctx, cursor, snapshot, attr, policy, now)
 	if err != nil {
 		return SweepResult{}, false, err
 	}
@@ -193,7 +198,7 @@ func MaybeSweepWithFootprints(ctx context.Context, store ClaimRepository, source
 
 // claimRefreshable reports whether a claim is eligible for presence-driven
 // heartbeat: an active, GPU-backed, non-op claim. Op claims own their own
-// lifecycle; non-vram claims have no GPU-process residency signal in V1.
+// lifecycle; non-vram claims have no GPU-process residency signal.
 func claimRefreshable(c CapacityClaim) bool {
 	if !IsActiveClaimStatus(c.Status) {
 		return false

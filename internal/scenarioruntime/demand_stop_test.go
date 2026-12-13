@@ -230,6 +230,10 @@ func TestGenericCleanupCannotBypassDemandStop(t *testing.T) {
 		name string
 		run  func() error
 	}{
+		{"mark-stopping", func() error {
+			_, err := store.UpdateInstanceStatus(ctx, instance.InstanceID, instance.Generation, StatusStopping, "")
+			return err
+		}},
 		{"release-one", func() error { _, err := store.ReleasePortClaim(ctx, "port"); return err }},
 		{"expire-one", func() error { _, err := store.ExpirePortClaim(ctx, "port"); return err }},
 		{"release-all", func() error { _, err := store.ReleaseActivePortClaimsForInstance(ctx, instance.InstanceID); return err }},

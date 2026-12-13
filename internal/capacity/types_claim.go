@@ -32,22 +32,27 @@ func (r CapacityRequest) Claim(v Verdict) CapacityClaim {
 		IdleGrace:      r.IdleGrace,
 		Status:         status,
 		DegradeProfile: r.Profile,
+		Holder:         r.Holder,
+		Deferred:       r.Deferred,
 	}
 }
 
-// Verdict is the output of Decide (plan §8.5). It carries no enforcement side
+// Verdict is the output of Decide. It carries no enforcement side
 // effects; the caller (advisory or enforced) acts on it.
 type Verdict struct {
-	Kind          string   `json:"kind"` // grant | degrade | queue | deny
-	GrantedBytes  int64    `json:"granted_bytes"`
-	Step          string   `json:"step,omitempty"` // profile label of the granted step
-	Reason        string   `json:"reason,omitempty"`
+	Kind         string `json:"kind"` // grant | degrade | queue | deny
+	GrantedBytes int64  `json:"granted_bytes"`
+	Step         string `json:"step,omitempty"` // profile label of the granted step
+	Reason       string `json:"reason,omitempty"`
+	// Refusal is why a deny was a deny, in the model's terms: unsized,
+	// unsensed, pressured or insufficient. Empty on any other verdict.
+	Refusal       string   `json:"refusal,omitempty"`
 	Warnings      []string `json:"warnings,omitempty"`
 	QueuePosition int      `json:"queue_position,omitempty"`
-	// ReclaimTargets are claim IDs the caller would need to reclaim (degrade or
-	// preempt, per the escalation ladder) to realize this grant. Empty when the
+	// ReclaimTargets are claim IDs the caller would need to reclaim (step down
+	// their ladders) to realize this grant. Empty when the
 	// grant fits in immediately-free capacity. Decide only names them; the
-	// actuator (§8.8) decides whether/how to act.
+	// actuator decides whether/how to act.
 	ReclaimTargets []string `json:"reclaim_targets,omitempty"`
 	// ReclaimBytes is the deficit (bytes) that must be freed from idle
 	// lower-priority claims to realize this grant — i.e. how much the granted step
@@ -62,7 +67,7 @@ func (v Verdict) Granted() bool {
 	return v.Kind == VerdictGrant || v.Kind == VerdictDegrade
 }
 
-// Finding is one reconciliation result (plan §7 Phase 2 / doc.go).
+// Finding is one reconciliation result.
 type Finding struct {
 	Class             string `json:"class"` // claimed | unclaimed | over_claim | declared_unclaimed
 	OwnerID           string `json:"owner_id"`
@@ -109,7 +114,6 @@ type ClaimRepository interface {
 	// right-sizing advisory reads.
 	ResizeClaim(ctx context.Context, claimID string, generation int64, amountBytes int64) (CapacityClaim, error)
 	ReleaseClaim(ctx context.Context, claimID string) (CapacityClaim, error)
-	PreemptClaim(ctx context.Context, claimID string, generation int64, reason string) (CapacityClaim, error)
 	ExpireStaleClaims(ctx context.Context, at time.Time, proofs AbsenceProofs) ([]CapacityClaim, error)
 	RecordObserved(ctx context.Context, claimID string, observed, peak int64, at time.Time, absence *AbsenceProof) (CapacityClaim, error)
 	GetClaim(ctx context.Context, claimID string) (CapacityClaim, error)
@@ -121,7 +125,7 @@ type ClaimRepository interface {
 type FootprintRepository interface {
 	RecordFootprint(ctx context.Context, observation FootprintObservation) (Footprint, error)
 	ListFootprints(ctx context.Context, filter FootprintFilter) ([]Footprint, error)
-	ResetFootprints(ctx context.Context, resource string) (int64, error)
+	ResetFootprints(ctx context.Context, filter FootprintFilter) (int64, error)
 }
 
 // PolicyRepository is the per-concern repository for tunable levers.

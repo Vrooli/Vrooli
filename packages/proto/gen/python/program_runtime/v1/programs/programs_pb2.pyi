@@ -435,8 +435,26 @@ class FailureSample(_message.Message):
     failure_cause: FailureCause
     def __init__(self, program_id: _Optional[str] = ..., created_at: _Optional[str] = ..., completed_at: _Optional[str] = ..., status: _Optional[_Union[ProgramStatus, str]] = ..., failure_cause: _Optional[_Union[FailureCause, str]] = ...) -> None: ...
 
+class FailureClassSummary(_message.Message):
+    __slots__ = ("shape", "count", "first_seen", "last_seen", "dominant_failure_cause", "effect_receipt_status", "retry_recovery_status")
+    SHAPE_FIELD_NUMBER: _ClassVar[int]
+    COUNT_FIELD_NUMBER: _ClassVar[int]
+    FIRST_SEEN_FIELD_NUMBER: _ClassVar[int]
+    LAST_SEEN_FIELD_NUMBER: _ClassVar[int]
+    DOMINANT_FAILURE_CAUSE_FIELD_NUMBER: _ClassVar[int]
+    EFFECT_RECEIPT_STATUS_FIELD_NUMBER: _ClassVar[int]
+    RETRY_RECOVERY_STATUS_FIELD_NUMBER: _ClassVar[int]
+    shape: str
+    count: int
+    first_seen: str
+    last_seen: str
+    dominant_failure_cause: FailureCause
+    effect_receipt_status: str
+    retry_recovery_status: str
+    def __init__(self, shape: _Optional[str] = ..., count: _Optional[int] = ..., first_seen: _Optional[str] = ..., last_seen: _Optional[str] = ..., dominant_failure_cause: _Optional[_Union[FailureCause, str]] = ..., effect_receipt_status: _Optional[str] = ..., retry_recovery_status: _Optional[str] = ...) -> None: ...
+
 class MineFailuresResponse(_message.Message):
-    __slots__ = ("shapes", "count", "window_start", "window_end", "window_run_count", "run_denominator", "failed_run_count", "ambiguous_identity_run_count", "test_runs_excluded", "test_failures_excluded", "other_provenance_runs_excluded", "unsettled_run_count", "total_failure_groups", "truncated")
+    __slots__ = ("shapes", "count", "window_start", "window_end", "window_run_count", "run_denominator", "failed_run_count", "ambiguous_identity_run_count", "test_runs_excluded", "test_failures_excluded", "other_provenance_runs_excluded", "unsettled_run_count", "total_failure_groups", "truncated", "top_classes", "total_failure_classes", "class_truncated")
     SHAPES_FIELD_NUMBER: _ClassVar[int]
     COUNT_FIELD_NUMBER: _ClassVar[int]
     WINDOW_START_FIELD_NUMBER: _ClassVar[int]
@@ -451,6 +469,9 @@ class MineFailuresResponse(_message.Message):
     UNSETTLED_RUN_COUNT_FIELD_NUMBER: _ClassVar[int]
     TOTAL_FAILURE_GROUPS_FIELD_NUMBER: _ClassVar[int]
     TRUNCATED_FIELD_NUMBER: _ClassVar[int]
+    TOP_CLASSES_FIELD_NUMBER: _ClassVar[int]
+    TOTAL_FAILURE_CLASSES_FIELD_NUMBER: _ClassVar[int]
+    CLASS_TRUNCATED_FIELD_NUMBER: _ClassVar[int]
     shapes: _containers.RepeatedCompositeFieldContainer[FailureShape]
     count: int
     window_start: str
@@ -465,7 +486,10 @@ class MineFailuresResponse(_message.Message):
     unsettled_run_count: int
     total_failure_groups: int
     truncated: bool
-    def __init__(self, shapes: _Optional[_Iterable[_Union[FailureShape, _Mapping]]] = ..., count: _Optional[int] = ..., window_start: _Optional[str] = ..., window_end: _Optional[str] = ..., window_run_count: _Optional[int] = ..., run_denominator: _Optional[int] = ..., failed_run_count: _Optional[int] = ..., ambiguous_identity_run_count: _Optional[int] = ..., test_runs_excluded: _Optional[int] = ..., test_failures_excluded: _Optional[int] = ..., other_provenance_runs_excluded: _Optional[int] = ..., unsettled_run_count: _Optional[int] = ..., total_failure_groups: _Optional[int] = ..., truncated: _Optional[bool] = ...) -> None: ...
+    top_classes: _containers.RepeatedCompositeFieldContainer[FailureClassSummary]
+    total_failure_classes: int
+    class_truncated: bool
+    def __init__(self, shapes: _Optional[_Iterable[_Union[FailureShape, _Mapping]]] = ..., count: _Optional[int] = ..., window_start: _Optional[str] = ..., window_end: _Optional[str] = ..., window_run_count: _Optional[int] = ..., run_denominator: _Optional[int] = ..., failed_run_count: _Optional[int] = ..., ambiguous_identity_run_count: _Optional[int] = ..., test_runs_excluded: _Optional[int] = ..., test_failures_excluded: _Optional[int] = ..., other_provenance_runs_excluded: _Optional[int] = ..., unsettled_run_count: _Optional[int] = ..., total_failure_groups: _Optional[int] = ..., truncated: _Optional[bool] = ..., top_classes: _Optional[_Iterable[_Union[FailureClassSummary, _Mapping]]] = ..., total_failure_classes: _Optional[int] = ..., class_truncated: _Optional[bool] = ...) -> None: ...
 
 class MineRefusalsRequest(_message.Message):
     __slots__ = ("include_operator",)

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	platform "github.com/vrooli/platform-go"
@@ -86,16 +87,34 @@ func waitForHTTPHealth(port int, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	client := &http.Client{Timeout: tuning.SetupHTTPProbeTimeout()}
 	url := fmt.Sprintf("http://127.0.0.1:%d/health", port)
+	lastStatus := 0
+	lastBody := ""
+	var lastErr error
 	for {
 		response, err := client.Get(url)
 		if err == nil {
+			body, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
 			response.Body.Close()
 			if response.StatusCode >= 200 && response.StatusCode < 300 {
 				return nil
 			}
+			lastStatus = response.StatusCode
+			lastBody = strings.TrimSpace(string(body))
+			lastErr = nil
+		} else {
+			lastErr = err
 		}
 		if time.Now().After(deadline) {
-			return fmt.Errorf("vrooli-api failed health check on port %d", port)
+			if lastStatus != 0 {
+				if lastBody != "" {
+					return fmt.Errorf("vrooli-api failed health check on port %d after %s: last response HTTP %d: %s", port, timeout, lastStatus, lastBody)
+				}
+				return fmt.Errorf("vrooli-api failed health check on port %d after %s: last response HTTP %d", port, timeout, lastStatus)
+			}
+			if lastErr != nil {
+				return fmt.Errorf("vrooli-api failed health check on port %d after %s: last probe error: %w", port, timeout, lastErr)
+			}
+			return fmt.Errorf("vrooli-api failed health check on port %d after %s without a response", port, timeout)
 		}
 		time.Sleep(tuning.SetupProgressPollInterval())
 	}

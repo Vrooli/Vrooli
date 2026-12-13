@@ -32,6 +32,7 @@ var floorIgnorePatterns = []string{
 	"**/.vrooli/operator-state.json",
 	"**/.vrooli/state/",
 	"**/.vrooli/runtime/",
+	"**/.vrooli/research",
 	"*.db",
 	"*.db-wal",
 	"*.db-shm",

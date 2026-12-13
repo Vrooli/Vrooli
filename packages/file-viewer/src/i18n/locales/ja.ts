@@ -46,6 +46,8 @@ export const ja: LocaleMessages = {
     disableWordWrap: "ワードラップを無効にする",
     download: "ダウンロード",
     emptyFile: "このファイルは空です。",
+    largeHtmlNotice: "このページの読み込みには多くのメモリと時間が必要な場合があります。",
+    openLargeHtml: "プレビューを開く",
     textUnavailable: "このファイルはテキストプレビューの上限を超えています。元のファイルをダウンロードして表示してください。",
     enableWordWrap: "ワードラップを有効にする",
     filePreviewFallback: "ファイルプレビュー",

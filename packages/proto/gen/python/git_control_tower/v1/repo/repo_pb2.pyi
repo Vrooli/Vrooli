@@ -1,4 +1,3 @@
-from buf.validate import validate_pb2 as _validate_pb2
 from git_control_tower.v1.shared import trailers_pb2 as _trailers_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf import descriptor as _descriptor
@@ -527,6 +526,100 @@ class GetRepoChangeMetricsResponse(_message.Message):
     status_snapshot_id: str
     file_stats: FileStats
     def __init__(self, status_snapshot_id: _Optional[str] = ..., file_stats: _Optional[_Union[FileStats, _Mapping]] = ...) -> None: ...
+
+class GetRepoStatusCacheMetricsRequest(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class GetRepoStatusCacheMetricsResponse(_message.Message):
+    __slots__ = ("started_at", "requests", "fresh_hits", "misses", "shared_load_requests", "loads", "load_errors", "invalidated_loads", "fresh_hit_age", "load_duration", "paged_snapshot_cache", "status_command_duration", "post_status_duration")
+    STARTED_AT_FIELD_NUMBER: _ClassVar[int]
+    REQUESTS_FIELD_NUMBER: _ClassVar[int]
+    FRESH_HITS_FIELD_NUMBER: _ClassVar[int]
+    MISSES_FIELD_NUMBER: _ClassVar[int]
+    SHARED_LOAD_REQUESTS_FIELD_NUMBER: _ClassVar[int]
+    LOADS_FIELD_NUMBER: _ClassVar[int]
+    LOAD_ERRORS_FIELD_NUMBER: _ClassVar[int]
+    INVALIDATED_LOADS_FIELD_NUMBER: _ClassVar[int]
+    FRESH_HIT_AGE_FIELD_NUMBER: _ClassVar[int]
+    LOAD_DURATION_FIELD_NUMBER: _ClassVar[int]
+    PAGED_SNAPSHOT_CACHE_FIELD_NUMBER: _ClassVar[int]
+    STATUS_COMMAND_DURATION_FIELD_NUMBER: _ClassVar[int]
+    POST_STATUS_DURATION_FIELD_NUMBER: _ClassVar[int]
+    started_at: str
+    requests: int
+    fresh_hits: int
+    misses: int
+    shared_load_requests: int
+    loads: int
+    load_errors: int
+    invalidated_loads: int
+    fresh_hit_age: MillisecondDistribution
+    load_duration: MillisecondDistribution
+    paged_snapshot_cache: RepoStatusPageCacheMetrics
+    status_command_duration: MillisecondDistribution
+    post_status_duration: MillisecondDistribution
+    def __init__(self, started_at: _Optional[str] = ..., requests: _Optional[int] = ..., fresh_hits: _Optional[int] = ..., misses: _Optional[int] = ..., shared_load_requests: _Optional[int] = ..., loads: _Optional[int] = ..., load_errors: _Optional[int] = ..., invalidated_loads: _Optional[int] = ..., fresh_hit_age: _Optional[_Union[MillisecondDistribution, _Mapping]] = ..., load_duration: _Optional[_Union[MillisecondDistribution, _Mapping]] = ..., paged_snapshot_cache: _Optional[_Union[RepoStatusPageCacheMetrics, _Mapping]] = ..., status_command_duration: _Optional[_Union[MillisecondDistribution, _Mapping]] = ..., post_status_duration: _Optional[_Union[MillisecondDistribution, _Mapping]] = ...) -> None: ...
+
+class RepoStatusPageCacheMetrics(_message.Message):
+    __slots__ = ("started_at", "store_calls", "snapshots_created", "snapshots_reused", "store_errors", "continuation_requests", "continuation_hits", "continuation_expired", "continuation_errors", "cursor_failures", "file_snapshot_requests", "file_snapshot_hits", "file_snapshot_misses", "invalidated", "evictions", "current_entries", "current_bytes", "snapshot_age")
+    STARTED_AT_FIELD_NUMBER: _ClassVar[int]
+    STORE_CALLS_FIELD_NUMBER: _ClassVar[int]
+    SNAPSHOTS_CREATED_FIELD_NUMBER: _ClassVar[int]
+    SNAPSHOTS_REUSED_FIELD_NUMBER: _ClassVar[int]
+    STORE_ERRORS_FIELD_NUMBER: _ClassVar[int]
+    CONTINUATION_REQUESTS_FIELD_NUMBER: _ClassVar[int]
+    CONTINUATION_HITS_FIELD_NUMBER: _ClassVar[int]
+    CONTINUATION_EXPIRED_FIELD_NUMBER: _ClassVar[int]
+    CONTINUATION_ERRORS_FIELD_NUMBER: _ClassVar[int]
+    CURSOR_FAILURES_FIELD_NUMBER: _ClassVar[int]
+    FILE_SNAPSHOT_REQUESTS_FIELD_NUMBER: _ClassVar[int]
+    FILE_SNAPSHOT_HITS_FIELD_NUMBER: _ClassVar[int]
+    FILE_SNAPSHOT_MISSES_FIELD_NUMBER: _ClassVar[int]
+    INVALIDATED_FIELD_NUMBER: _ClassVar[int]
+    EVICTIONS_FIELD_NUMBER: _ClassVar[int]
+    CURRENT_ENTRIES_FIELD_NUMBER: _ClassVar[int]
+    CURRENT_BYTES_FIELD_NUMBER: _ClassVar[int]
+    SNAPSHOT_AGE_FIELD_NUMBER: _ClassVar[int]
+    started_at: str
+    store_calls: int
+    snapshots_created: int
+    snapshots_reused: int
+    store_errors: int
+    continuation_requests: int
+    continuation_hits: int
+    continuation_expired: int
+    continuation_errors: int
+    cursor_failures: int
+    file_snapshot_requests: int
+    file_snapshot_hits: int
+    file_snapshot_misses: int
+    invalidated: int
+    evictions: int
+    current_entries: int
+    current_bytes: int
+    snapshot_age: MillisecondDistribution
+    def __init__(self, started_at: _Optional[str] = ..., store_calls: _Optional[int] = ..., snapshots_created: _Optional[int] = ..., snapshots_reused: _Optional[int] = ..., store_errors: _Optional[int] = ..., continuation_requests: _Optional[int] = ..., continuation_hits: _Optional[int] = ..., continuation_expired: _Optional[int] = ..., continuation_errors: _Optional[int] = ..., cursor_failures: _Optional[int] = ..., file_snapshot_requests: _Optional[int] = ..., file_snapshot_hits: _Optional[int] = ..., file_snapshot_misses: _Optional[int] = ..., invalidated: _Optional[int] = ..., evictions: _Optional[int] = ..., current_entries: _Optional[int] = ..., current_bytes: _Optional[int] = ..., snapshot_age: _Optional[_Union[MillisecondDistribution, _Mapping]] = ...) -> None: ...
+
+class MillisecondDistribution(_message.Message):
+    __slots__ = ("sample_count", "unknown_count", "samples_capped", "min_millis", "p50_millis", "p95_millis", "p99_millis", "max_millis")
+    SAMPLE_COUNT_FIELD_NUMBER: _ClassVar[int]
+    UNKNOWN_COUNT_FIELD_NUMBER: _ClassVar[int]
+    SAMPLES_CAPPED_FIELD_NUMBER: _ClassVar[int]
+    MIN_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    P50_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    P95_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    P99_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    MAX_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    sample_count: int
+    unknown_count: int
+    samples_capped: bool
+    min_millis: int
+    p50_millis: int
+    p95_millis: int
+    p99_millis: int
+    max_millis: int
+    def __init__(self, sample_count: _Optional[int] = ..., unknown_count: _Optional[int] = ..., samples_capped: _Optional[bool] = ..., min_millis: _Optional[int] = ..., p50_millis: _Optional[int] = ..., p95_millis: _Optional[int] = ..., p99_millis: _Optional[int] = ..., max_millis: _Optional[int] = ...) -> None: ...
 
 class RepoStatusPage(_message.Message):
     __slots__ = ("returned_entries", "total_entries", "snapshot_id", "next_page_token", "complete", "response_bytes")

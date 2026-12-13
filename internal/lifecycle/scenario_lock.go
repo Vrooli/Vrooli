@@ -53,6 +53,7 @@ var ErrScenarioBusy = errors.New("scenario lifecycle operation is already runnin
 type ScenarioBusyError struct {
 	Scenario  string
 	HolderPID int // 0 when the holder could not be read
+	start     startTicket
 }
 
 func (e *ScenarioBusyError) Error() string {
@@ -127,7 +128,7 @@ func scenarioMutex(key string) *sync.Mutex {
 // held, a write to a broken stdout or stderr fails instead of ending the
 // process (holdBrokenPipeTolerance), so the mutation it guards finishes.
 func (r *Runner) acquireScenarioLock(name string) (func(), error) {
-	return r.acquireScenarioLockWithMode(name, true)
+	return r.acquireScenarioLockWithMode(name, true, startTicket{})
 }
 
 // tryAcquireScenarioLock attempts the complete single-flight lock without
@@ -135,10 +136,10 @@ func (r *Runner) acquireScenarioLock(name string) (func(), error) {
 // its context and policy remain effective even when the competing lifecycle
 // invocation is another goroutine in this process.
 func (r *Runner) tryAcquireScenarioLock(name string) (func(), error) {
-	return r.acquireScenarioLockWithMode(name, false)
+	return r.acquireScenarioLockWithMode(name, false, startTicket{})
 }
 
-func (r *Runner) acquireScenarioLockWithMode(name string, blocking bool) (func(), error) {
+func (r *Runner) acquireScenarioLockWithMode(name string, blocking bool, start startTicket) (func(), error) {
 	if strings.TrimSpace(name) == "" {
 		return nil, fmt.Errorf("acquire scenario lock: name is required")
 	}
@@ -151,7 +152,7 @@ func (r *Runner) acquireScenarioLockWithMode(name string, blocking bool) (func()
 	if blocking {
 		mu.Lock()
 	} else if !mu.TryLock() {
-		return nil, &ScenarioBusyError{Scenario: name}
+		return nil, r.scenarioLockOwner(name)
 	}
 
 	lockDir, err := scenarioLockDir(home)
@@ -172,20 +173,23 @@ func (r *Runner) acquireScenarioLockWithMode(name string, blocking bool) (func()
 	}
 	releaseFile, err := lockFileFn(f, true)
 	if err != nil {
-		holder := readLockHolderPID(f)
+		holder := readScenarioOwner(f, name)
 		_ = f.Close()
 		mu.Unlock()
 		if errors.Is(err, platform.ErrLockUnavailable) {
-			return nil, &ScenarioBusyError{Scenario: name, HolderPID: holder}
+			return nil, holder
 		}
 		return nil, fmt.Errorf("acquire scenario lock %s: %w", lockPath, err)
 	}
 
-	// Record our pid in the file so contending callers can report it.
-	if _, err := f.Seek(0, 0); err == nil {
-		_ = f.Truncate(0)
-		_, _ = f.WriteString(strconv.Itoa(os.Getpid()) + "\n")
-		_ = f.Sync()
+	// Advertise the request before registry opening or preparation. This
+	// ephemeral pointer has no authority to complete or mutate an operation.
+	// Closing the descriptor releases the lock even after a process crash.
+	if err := writeScenarioOwner(f, os.Getpid(), start); err != nil {
+		releaseFile()
+		_ = f.Close()
+		mu.Unlock()
+		return nil, fmt.Errorf("publish scenario lock owner for %q: %w", name, err)
 	}
 
 	// A mutation under this lock finishes even if the CLI's output reader goes.
@@ -196,6 +200,11 @@ func (r *Runner) acquireScenarioLockWithMode(name string, blocking bool) (func()
 			return
 		}
 		released = true
+		if start.id != "" {
+			// A long-lived server can release a failed request before its
+			// operation was admitted. Its PID alone cannot signal completion.
+			_ = f.Truncate(0)
+		}
 		releaseFile()
 		_ = f.Close()
 		mu.Unlock()

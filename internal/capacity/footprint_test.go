@@ -3,6 +3,8 @@ package capacity
 import (
 	"context"
 	"path/filepath"
+	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,7 +20,7 @@ func TestFootprintIsMonotonicAndIsolatedByTunablesKey(t *testing.T) {
 	keyTwo := "num_parallel=2"
 	keyFour := "num_parallel=4"
 	for _, observation := range []FootprintObservation{
-		{Resource: "ollama", Rung: "qwen3.5:9b", TunablesKey: keyTwo, Bytes: 11 << 30, Source: FootprintSourceManifestDefault, ObservedAt: at},
+		{Resource: "ollama", Rung: "qwen3.5:9b", TunablesKey: keyTwo, Bytes: 11 << 30, Source: FootprintSourceMeasured, ObservedAt: at},
 		{Resource: "ollama", Rung: "qwen3.5:9b", TunablesKey: keyTwo, Bytes: 10 << 30, Source: FootprintSourceMeasured, ObservedAt: at.Add(time.Hour)},
 		{Resource: "ollama", Rung: "qwen3.5:9b", TunablesKey: keyFour, Bytes: 14 << 30, Source: FootprintSourceMeasured, ObservedAt: at.Add(2 * time.Hour)},
 	} {
@@ -30,8 +32,8 @@ func TestFootprintIsMonotonicAndIsolatedByTunablesKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 1 || rows[0].PeakBytes != 11<<30 || rows[0].Source != FootprintSourceManifestDefault {
-		t.Fatalf("num_parallel=2 rows = %+v, want monotonic 11 GiB declared estimate; smaller sample does not measure that peak", rows)
+	if len(rows) != 1 || rows[0].PeakBytes != 11<<30 || rows[0].Source != FootprintSourceMeasured || rows[0].Samples != 2 {
+		t.Fatalf("num_parallel=2 rows = %+v, want the 11 GiB high-water mark over two samples; a smaller sample does not lower it", rows)
 	}
 	if rows[0].LastSeenAt.Sub(rows[0].FirstSeenAt) != time.Hour {
 		t.Fatalf("footprint did not outlive sampling half-life: %+v", rows[0])
@@ -66,27 +68,65 @@ func TestClaimGCDoesNotDeleteFootprints(t *testing.T) {
 	}
 }
 
-func TestResetFootprintsCanTargetOneResource(t *testing.T) {
+// A reset clears exactly what it names: one rung under one tunables key, one
+// rung under every key, or a whole resource. Other resources are untouched.
+func TestResetFootprintsClearsExactlyTheNamedRows(t *testing.T) {
 	ctx := context.Background()
 	store := testenv.NewSQLiteStore(t, "capacity.db", func(path string) (*SQLiteStore, error) {
 		return NewSQLiteStore(ctx, Config{DBPath: path})
 	})
-	for _, resource := range []string{"ollama", "reranker"} {
-		if _, err := store.RecordFootprint(ctx, FootprintObservation{Resource: resource, Rung: "gpu", Bytes: 1, Source: FootprintSourceMeasured, ObservedAt: time.Now()}); err != nil {
+	for _, o := range []FootprintObservation{
+		{Resource: "ollama", Rung: "gemma4:12b", TunablesKey: "num_parallel=1"},
+		{Resource: "ollama", Rung: "gemma4:12b", TunablesKey: "num_parallel=2"},
+		{Resource: "ollama", Rung: "qwen3.5:9b", TunablesKey: "num_parallel=2"},
+		{Resource: "ollama", Rung: "qwen3.5:4b", TunablesKey: "num_parallel=2"},
+		{Resource: "reranker", Rung: "gemma4:12b"},
+	} {
+		o.Bytes, o.Source, o.ObservedAt = 1, FootprintSourceMeasured, time.Now()
+		if _, err := store.RecordFootprint(ctx, o); err != nil {
 			t.Fatal(err)
 		}
 	}
-	reset, err := store.ResetFootprints(ctx, "ollama")
-	if err != nil || reset != 1 {
-		t.Fatalf("ResetFootprints() = %d, %v; want 1, nil", reset, err)
+	remaining := func() []string {
+		t.Helper()
+		rows, err := store.ListFootprints(ctx, FootprintFilter{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, row := range rows {
+			out = append(out, row.Resource+"/"+row.Rung+"/"+row.TunablesKey)
+		}
+		sort.Strings(out)
+		return out
 	}
-	rows, err := store.ListFootprints(ctx, FootprintFilter{})
-	if err != nil || len(rows) != 1 || rows[0].Resource != "reranker" {
-		t.Fatalf("remaining footprints = %+v, %v; want reranker only", rows, err)
+	key := "num_parallel=2"
+	for _, step := range []struct {
+		filter FootprintFilter
+		reset  int64
+		left   []string
+	}{
+		{FootprintFilter{Resource: "ollama", Rung: "gemma4:12b", TunablesKey: &key}, 1,
+			[]string{"ollama/gemma4:12b/num_parallel=1", "ollama/qwen3.5:4b/num_parallel=2", "ollama/qwen3.5:9b/num_parallel=2", "reranker/gemma4:12b/"}},
+		{FootprintFilter{Resource: "ollama", Rung: "qwen3.5:9b"}, 1,
+			[]string{"ollama/gemma4:12b/num_parallel=1", "ollama/qwen3.5:4b/num_parallel=2", "reranker/gemma4:12b/"}},
+		{FootprintFilter{Resource: "ollama"}, 2, []string{"reranker/gemma4:12b/"}},
+	} {
+		reset, err := store.ResetFootprints(ctx, step.filter)
+		if err != nil || reset != step.reset {
+			t.Fatalf("ResetFootprints(%+v) = %d, %v; want %d", step.filter, reset, err, step.reset)
+		}
+		if got := remaining(); strings.Join(got, ",") != strings.Join(step.left, ",") {
+			t.Fatalf("after reset %+v rows = %v, want %v", step.filter, got, step.left)
+		}
 	}
 }
 
-func TestFootprintSourceDescribesWinningPeak(t *testing.T) {
+// A seed is a declared amount, not evidence. The first measurement replaces a
+// seed row outright, and a seed never changes a measured row. The last case is
+// the one that happened on a live ledger: a binary older than the sizing rule
+// wrote a claim's sized amount as a seed over the measurement it came from.
+func TestMeasurementReplacesASeedAndASeedNeverHidesAMeasurement(t *testing.T) {
 	ctx := context.Background()
 	store := testenv.NewSQLiteStore(t, "capacity.db", func(path string) (*SQLiteStore, error) { return NewSQLiteStore(ctx, Config{DBPath: path}) })
 	at := time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
@@ -100,19 +140,43 @@ func TestFootprintSourceDescribesWinningPeak(t *testing.T) {
 		return f
 	}
 	seeded := record(12*gib, FootprintSourceManifestDefault)
-	if seeded.Samples != 0 {
+	if seeded.Samples != 0 || seeded.Source != FootprintSourceManifestDefault {
 		t.Fatalf("manifest seed counted as measurement: %+v", seeded)
 	}
-	small := record(4*gib, FootprintSourceMeasured)
-	if small.PeakBytes != 12*gib || small.Source != FootprintSourceManifestDefault || small.Samples != 1 {
-		t.Fatalf("small sample relabeled unmeasured peak: %+v", small)
+	first := record(4*gib, FootprintSourceMeasured)
+	if first.PeakBytes != 4*gib || first.Source != FootprintSourceMeasured || first.Samples != 1 {
+		t.Fatalf("first measurement did not replace the seed: %+v", first)
 	}
-	tie := record(12*gib, FootprintSourceMeasured)
-	if tie.Source != FootprintSourceMeasured || tie.Samples != 2 {
-		t.Fatalf("measured peak not recognized: %+v", tie)
+	higher := record(5*gib, FootprintSourceMeasured)
+	lower := record(3*gib, FootprintSourceMeasured)
+	if higher.PeakBytes != 5*gib || lower.PeakBytes != 5*gib || lower.Samples != 3 {
+		t.Fatalf("measurements are not a high-water mark: %+v then %+v", higher, lower)
 	}
-	laterSeed := record(11*gib, FootprintSourceManifestDefault)
-	if laterSeed.Source != FootprintSourceMeasured || laterSeed.Samples != 2 {
-		t.Fatalf("losing seed changed measured evidence: %+v", laterSeed)
+	for _, seed := range []int64{4 * gib, 9 * gib} {
+		after := record(seed, FootprintSourceManifestDefault)
+		if after.PeakBytes != 5*gib || after.Source != FootprintSourceMeasured || after.Samples != 3 {
+			t.Fatalf("a %d-byte seed changed measured evidence: %+v", seed, after)
+		}
+	}
+}
+
+// An older binary writes its seed with its own statement, which lets a larger
+// seed take the peak and the label while keeping the measured sample count.
+// The next measurement must not inherit that count: one sample is one sample.
+func TestMeasurementAfterAnOlderBinarysSeedStartsCountingAgain(t *testing.T) {
+	ctx := context.Background()
+	store := testenv.NewSQLiteStore(t, "capacity.db", func(path string) (*SQLiteStore, error) { return NewSQLiteStore(ctx, Config{DBPath: path}) })
+	at := time.Date(2026, 12, 10, 11, 45, 0, 0, time.UTC)
+	if _, err := store.db.ExecContext(ctx, `
+INSERT INTO capacity_footprints(resource, rung, tunables_key, gpu_index, peak_bytes, samples, first_seen_at, last_seen_at, source)
+VALUES ('whisper', 'vulkan', '', 0, ?, 451534, ?, ?, 'manifest_default')`, int64(4303460762), formatTime(at), formatTime(at)); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.RecordFootprint(ctx, FootprintObservation{Resource: "whisper", Rung: "vulkan", Bytes: 3 * gib, Source: FootprintSourceMeasured, ObservedAt: at.Add(time.Minute)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.PeakBytes != 3*gib || got.Source != FootprintSourceMeasured || got.Samples != 1 {
+		t.Fatalf("measurement after an overwritten row = %+v, want the measurement alone with one sample", got)
 	}
 }

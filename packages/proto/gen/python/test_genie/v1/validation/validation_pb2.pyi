@@ -2,6 +2,7 @@ import datetime
 
 from common.v1 import validation_target_pb2 as _validation_target_pb2
 from scenario_validation.v1 import validation_pb2 as _validation_pb2
+from buf.validate import validate_pb2 as _validate_pb2
 from google.protobuf import duration_pb2 as _duration_pb2
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from google.protobuf.internal import containers as _containers
@@ -398,7 +399,7 @@ class FrozenReplayExecution(_message.Message):
     def __init__(self, case_id: _Optional[str] = ..., role: _Optional[_Union[WorkspaceSandboxSealRole, str]] = ..., seal_digest: _Optional[str] = ..., evaluator_bundle_id: _Optional[str] = ..., evaluator_digest: _Optional[str] = ..., evaluator_entry_point: _Optional[str] = ...) -> None: ...
 
 class ValidationIntent(_message.Message):
-    __slots__ = ("schema_version", "intent_id", "idempotency_key", "caller_scenario", "caller_execution_id", "plan_id", "phase_id", "targets", "purpose", "required_strength", "reuse_policy", "concurrency_policy", "expected_identity", "evidence_policy", "deadline_policy", "caller_attributes", "content_inputs", "behavioral_prior", "phases", "pinned_evidence_producer", "retained_evidence_sets", "frozen_replay_execution", "candidate_evidence", "repository_test_execution")
+    __slots__ = ("schema_version", "intent_id", "idempotency_key", "caller_scenario", "caller_execution_id", "plan_id", "phase_id", "targets", "purpose", "required_strength", "reuse_policy", "concurrency_policy", "expected_identity", "evidence_policy", "deadline_policy", "caller_attributes", "content_inputs", "behavioral_prior", "phases", "pinned_evidence_producer", "retained_evidence_sets", "frozen_replay_execution", "candidate_evidence", "repository_test_execution", "release_qualification", "s2d_candidate_artifact", "cloud_target_verification")
     class CallerAttributesEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -430,6 +431,9 @@ class ValidationIntent(_message.Message):
     FROZEN_REPLAY_EXECUTION_FIELD_NUMBER: _ClassVar[int]
     CANDIDATE_EVIDENCE_FIELD_NUMBER: _ClassVar[int]
     REPOSITORY_TEST_EXECUTION_FIELD_NUMBER: _ClassVar[int]
+    RELEASE_QUALIFICATION_FIELD_NUMBER: _ClassVar[int]
+    S2D_CANDIDATE_ARTIFACT_FIELD_NUMBER: _ClassVar[int]
+    CLOUD_TARGET_VERIFICATION_FIELD_NUMBER: _ClassVar[int]
     schema_version: int
     intent_id: str
     idempotency_key: str
@@ -454,7 +458,88 @@ class ValidationIntent(_message.Message):
     frozen_replay_execution: FrozenReplayExecution
     candidate_evidence: CandidateEvidenceReference
     repository_test_execution: RepositoryTestExecution
-    def __init__(self, schema_version: _Optional[int] = ..., intent_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., caller_scenario: _Optional[str] = ..., caller_execution_id: _Optional[str] = ..., plan_id: _Optional[str] = ..., phase_id: _Optional[str] = ..., targets: _Optional[_Iterable[_Union[_validation_target_pb2.ValidationTarget, _Mapping]]] = ..., purpose: _Optional[_Union[ValidationPurpose, str]] = ..., required_strength: _Optional[_Union[ValidationStrength, str]] = ..., reuse_policy: _Optional[_Union[ReusePolicy, _Mapping]] = ..., concurrency_policy: _Optional[_Union[ConcurrencyPolicy, _Mapping]] = ..., expected_identity: _Optional[_Union[SourceIdentity, _Mapping]] = ..., evidence_policy: _Optional[_Union[EvidencePolicy, _Mapping]] = ..., deadline_policy: _Optional[_Union[DeadlinePolicy, _Mapping]] = ..., caller_attributes: _Optional[_Mapping[str, str]] = ..., content_inputs: _Optional[_Iterable[_Union[ContentInputRoot, _Mapping]]] = ..., behavioral_prior: _Optional[str] = ..., phases: _Optional[_Iterable[str]] = ..., pinned_evidence_producer: _Optional[_Union[PinnedEvidenceProducer, _Mapping]] = ..., retained_evidence_sets: _Optional[_Iterable[_Union[_validation_pb2.RetainedEvidenceSet, _Mapping]]] = ..., frozen_replay_execution: _Optional[_Union[FrozenReplayExecution, _Mapping]] = ..., candidate_evidence: _Optional[_Union[CandidateEvidenceReference, _Mapping]] = ..., repository_test_execution: _Optional[_Union[RepositoryTestExecution, _Mapping]] = ...) -> None: ...
+    release_qualification: ReleaseQualificationIdentity
+    s2d_candidate_artifact: S2DCandidateArtifactBinding
+    cloud_target_verification: CloudTargetVerification
+    def __init__(self, schema_version: _Optional[int] = ..., intent_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., caller_scenario: _Optional[str] = ..., caller_execution_id: _Optional[str] = ..., plan_id: _Optional[str] = ..., phase_id: _Optional[str] = ..., targets: _Optional[_Iterable[_Union[_validation_target_pb2.ValidationTarget, _Mapping]]] = ..., purpose: _Optional[_Union[ValidationPurpose, str]] = ..., required_strength: _Optional[_Union[ValidationStrength, str]] = ..., reuse_policy: _Optional[_Union[ReusePolicy, _Mapping]] = ..., concurrency_policy: _Optional[_Union[ConcurrencyPolicy, _Mapping]] = ..., expected_identity: _Optional[_Union[SourceIdentity, _Mapping]] = ..., evidence_policy: _Optional[_Union[EvidencePolicy, _Mapping]] = ..., deadline_policy: _Optional[_Union[DeadlinePolicy, _Mapping]] = ..., caller_attributes: _Optional[_Mapping[str, str]] = ..., content_inputs: _Optional[_Iterable[_Union[ContentInputRoot, _Mapping]]] = ..., behavioral_prior: _Optional[str] = ..., phases: _Optional[_Iterable[str]] = ..., pinned_evidence_producer: _Optional[_Union[PinnedEvidenceProducer, _Mapping]] = ..., retained_evidence_sets: _Optional[_Iterable[_Union[_validation_pb2.RetainedEvidenceSet, _Mapping]]] = ..., frozen_replay_execution: _Optional[_Union[FrozenReplayExecution, _Mapping]] = ..., candidate_evidence: _Optional[_Union[CandidateEvidenceReference, _Mapping]] = ..., repository_test_execution: _Optional[_Union[RepositoryTestExecution, _Mapping]] = ..., release_qualification: _Optional[_Union[ReleaseQualificationIdentity, _Mapping]] = ..., s2d_candidate_artifact: _Optional[_Union[S2DCandidateArtifactBinding, _Mapping]] = ..., cloud_target_verification: _Optional[_Union[CloudTargetVerification, _Mapping]] = ...) -> None: ...
+
+class S2DQualificationIdentity(_message.Message):
+    __slots__ = ("scenario", "profile_id", "candidate_commit", "artifact_manifest_digest", "target", "channel", "policy_version", "candidate_id", "destination_revision_id", "authorization_epoch")
+    SCENARIO_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_ID_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_COMMIT_FIELD_NUMBER: _ClassVar[int]
+    ARTIFACT_MANIFEST_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    CHANNEL_FIELD_NUMBER: _ClassVar[int]
+    POLICY_VERSION_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_ID_FIELD_NUMBER: _ClassVar[int]
+    DESTINATION_REVISION_ID_FIELD_NUMBER: _ClassVar[int]
+    AUTHORIZATION_EPOCH_FIELD_NUMBER: _ClassVar[int]
+    scenario: str
+    profile_id: str
+    candidate_commit: str
+    artifact_manifest_digest: str
+    target: str
+    channel: str
+    policy_version: int
+    candidate_id: str
+    destination_revision_id: str
+    authorization_epoch: int
+    def __init__(self, scenario: _Optional[str] = ..., profile_id: _Optional[str] = ..., candidate_commit: _Optional[str] = ..., artifact_manifest_digest: _Optional[str] = ..., target: _Optional[str] = ..., channel: _Optional[str] = ..., policy_version: _Optional[int] = ..., candidate_id: _Optional[str] = ..., destination_revision_id: _Optional[str] = ..., authorization_epoch: _Optional[int] = ...) -> None: ...
+
+class S2DCandidateArtifactBinding(_message.Message):
+    __slots__ = ("object_id", "target_artifact_digest", "target", "platform", "qualification", "source_release_digest")
+    OBJECT_ID_FIELD_NUMBER: _ClassVar[int]
+    TARGET_ARTIFACT_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    PLATFORM_FIELD_NUMBER: _ClassVar[int]
+    QUALIFICATION_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_RELEASE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    object_id: str
+    target_artifact_digest: str
+    target: str
+    platform: str
+    qualification: S2DQualificationIdentity
+    source_release_digest: str
+    def __init__(self, object_id: _Optional[str] = ..., target_artifact_digest: _Optional[str] = ..., target: _Optional[str] = ..., platform: _Optional[str] = ..., qualification: _Optional[_Union[S2DQualificationIdentity, _Mapping]] = ..., source_release_digest: _Optional[str] = ...) -> None: ...
+
+class CloudTargetVerification(_message.Message):
+    __slots__ = ("deployment_id", "target_key", "https_origin", "expected_s2c_release_digest", "expected_deployed_bundle_sha256")
+    DEPLOYMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    TARGET_KEY_FIELD_NUMBER: _ClassVar[int]
+    HTTPS_ORIGIN_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_S2C_RELEASE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_DEPLOYED_BUNDLE_SHA256_FIELD_NUMBER: _ClassVar[int]
+    deployment_id: str
+    target_key: str
+    https_origin: str
+    expected_s2c_release_digest: str
+    expected_deployed_bundle_sha256: str
+    def __init__(self, deployment_id: _Optional[str] = ..., target_key: _Optional[str] = ..., https_origin: _Optional[str] = ..., expected_s2c_release_digest: _Optional[str] = ..., expected_deployed_bundle_sha256: _Optional[str] = ...) -> None: ...
+
+class ReleaseQualificationIdentity(_message.Message):
+    __slots__ = ("scenario", "profile_id", "candidate_commit", "artifact_digest", "targets", "channel", "policy_version", "candidate_id", "destination_revision_id", "authorization_epoch")
+    SCENARIO_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_ID_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_COMMIT_FIELD_NUMBER: _ClassVar[int]
+    ARTIFACT_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    TARGETS_FIELD_NUMBER: _ClassVar[int]
+    CHANNEL_FIELD_NUMBER: _ClassVar[int]
+    POLICY_VERSION_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_ID_FIELD_NUMBER: _ClassVar[int]
+    DESTINATION_REVISION_ID_FIELD_NUMBER: _ClassVar[int]
+    AUTHORIZATION_EPOCH_FIELD_NUMBER: _ClassVar[int]
+    scenario: str
+    profile_id: str
+    candidate_commit: str
+    artifact_digest: str
+    targets: _containers.RepeatedScalarFieldContainer[str]
+    channel: str
+    policy_version: int
+    candidate_id: str
+    destination_revision_id: str
+    authorization_epoch: int
+    def __init__(self, scenario: _Optional[str] = ..., profile_id: _Optional[str] = ..., candidate_commit: _Optional[str] = ..., artifact_digest: _Optional[str] = ..., targets: _Optional[_Iterable[str]] = ..., channel: _Optional[str] = ..., policy_version: _Optional[int] = ..., candidate_id: _Optional[str] = ..., destination_revision_id: _Optional[str] = ..., authorization_epoch: _Optional[int] = ...) -> None: ...
 
 class PinnedEvidenceProducer(_message.Message):
     __slots__ = ("provider", "producer", "argv", "working_directory", "output_root", "timeout_milliseconds", "maximum_output_bytes", "mutates_lifecycle", "descriptor_digest", "source_identity")
@@ -481,7 +566,7 @@ class PinnedEvidenceProducer(_message.Message):
     def __init__(self, provider: _Optional[str] = ..., producer: _Optional[str] = ..., argv: _Optional[_Iterable[str]] = ..., working_directory: _Optional[str] = ..., output_root: _Optional[str] = ..., timeout_milliseconds: _Optional[int] = ..., maximum_output_bytes: _Optional[int] = ..., mutates_lifecycle: _Optional[bool] = ..., descriptor_digest: _Optional[str] = ..., source_identity: _Optional[str] = ...) -> None: ...
 
 class CreateEvidenceProductionRequest(_message.Message):
-    __slots__ = ("idempotency_key", "provider", "producer", "candidate_scenario", "expected_candidate_identity", "caller_scenario", "caller_execution_id", "plan_id", "candidate_evidence")
+    __slots__ = ("idempotency_key", "provider", "producer", "candidate_scenario", "expected_candidate_identity", "caller_scenario", "caller_execution_id", "plan_id", "candidate_evidence", "release_qualification", "s2d_candidate_artifact", "cloud_target_verification")
     IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     PROVIDER_FIELD_NUMBER: _ClassVar[int]
     PRODUCER_FIELD_NUMBER: _ClassVar[int]
@@ -491,6 +576,9 @@ class CreateEvidenceProductionRequest(_message.Message):
     CALLER_EXECUTION_ID_FIELD_NUMBER: _ClassVar[int]
     PLAN_ID_FIELD_NUMBER: _ClassVar[int]
     CANDIDATE_EVIDENCE_FIELD_NUMBER: _ClassVar[int]
+    RELEASE_QUALIFICATION_FIELD_NUMBER: _ClassVar[int]
+    S2D_CANDIDATE_ARTIFACT_FIELD_NUMBER: _ClassVar[int]
+    CLOUD_TARGET_VERIFICATION_FIELD_NUMBER: _ClassVar[int]
     idempotency_key: str
     provider: str
     producer: str
@@ -500,7 +588,10 @@ class CreateEvidenceProductionRequest(_message.Message):
     caller_execution_id: str
     plan_id: str
     candidate_evidence: CandidateEvidenceReference
-    def __init__(self, idempotency_key: _Optional[str] = ..., provider: _Optional[str] = ..., producer: _Optional[str] = ..., candidate_scenario: _Optional[str] = ..., expected_candidate_identity: _Optional[_Union[SourceIdentity, _Mapping]] = ..., caller_scenario: _Optional[str] = ..., caller_execution_id: _Optional[str] = ..., plan_id: _Optional[str] = ..., candidate_evidence: _Optional[_Union[CandidateEvidenceReference, _Mapping]] = ...) -> None: ...
+    release_qualification: ReleaseQualificationIdentity
+    s2d_candidate_artifact: S2DCandidateArtifactBinding
+    cloud_target_verification: CloudTargetVerification
+    def __init__(self, idempotency_key: _Optional[str] = ..., provider: _Optional[str] = ..., producer: _Optional[str] = ..., candidate_scenario: _Optional[str] = ..., expected_candidate_identity: _Optional[_Union[SourceIdentity, _Mapping]] = ..., caller_scenario: _Optional[str] = ..., caller_execution_id: _Optional[str] = ..., plan_id: _Optional[str] = ..., candidate_evidence: _Optional[_Union[CandidateEvidenceReference, _Mapping]] = ..., release_qualification: _Optional[_Union[ReleaseQualificationIdentity, _Mapping]] = ..., s2d_candidate_artifact: _Optional[_Union[S2DCandidateArtifactBinding, _Mapping]] = ..., cloud_target_verification: _Optional[_Union[CloudTargetVerification, _Mapping]] = ...) -> None: ...
 
 class CreateEvidenceProductionResponse(_message.Message):
     __slots__ = ("receipt",)
@@ -585,7 +676,7 @@ class Degradation(_message.Message):
     def __init__(self, authorized: _Optional[bool] = ..., authorized_by: _Optional[str] = ..., authorization_reason: _Optional[str] = ..., missing_evidence_kinds: _Optional[_Iterable[str]] = ..., reason_code: _Optional[_Union[ValidationReasonCode, str]] = ...) -> None: ...
 
 class ValidationReceipt(_message.Message):
-    __slots__ = ("schema_version", "receipt_id", "lineage_id", "intent_id", "state", "achieved_strength", "admitted_identity", "observed_identity", "evidence", "children", "compatibility", "retry", "degradation", "reason_code", "detail", "created_at", "updated_at", "terminal_at", "revision", "produced_evidence_set", "frozen_replay_result", "frozen_replay_attempts", "candidate_evidence", "repository_test_result")
+    __slots__ = ("schema_version", "receipt_id", "lineage_id", "intent_id", "state", "achieved_strength", "admitted_identity", "observed_identity", "evidence", "children", "compatibility", "retry", "degradation", "reason_code", "detail", "created_at", "updated_at", "terminal_at", "revision", "produced_evidence_set", "frozen_replay_result", "frozen_replay_attempts", "candidate_evidence", "repository_test_result", "release_qualification", "s2d_candidate_artifact", "cloud_target_verification")
     SCHEMA_VERSION_FIELD_NUMBER: _ClassVar[int]
     RECEIPT_ID_FIELD_NUMBER: _ClassVar[int]
     LINEAGE_ID_FIELD_NUMBER: _ClassVar[int]
@@ -610,6 +701,9 @@ class ValidationReceipt(_message.Message):
     FROZEN_REPLAY_ATTEMPTS_FIELD_NUMBER: _ClassVar[int]
     CANDIDATE_EVIDENCE_FIELD_NUMBER: _ClassVar[int]
     REPOSITORY_TEST_RESULT_FIELD_NUMBER: _ClassVar[int]
+    RELEASE_QUALIFICATION_FIELD_NUMBER: _ClassVar[int]
+    S2D_CANDIDATE_ARTIFACT_FIELD_NUMBER: _ClassVar[int]
+    CLOUD_TARGET_VERIFICATION_FIELD_NUMBER: _ClassVar[int]
     schema_version: int
     receipt_id: str
     lineage_id: str
@@ -634,7 +728,10 @@ class ValidationReceipt(_message.Message):
     frozen_replay_attempts: _containers.RepeatedCompositeFieldContainer[FrozenReplayExecutionResult]
     candidate_evidence: CandidateEvidenceReference
     repository_test_result: RepositoryTestExecutionResult
-    def __init__(self, schema_version: _Optional[int] = ..., receipt_id: _Optional[str] = ..., lineage_id: _Optional[str] = ..., intent_id: _Optional[str] = ..., state: _Optional[_Union[ReceiptState, str]] = ..., achieved_strength: _Optional[_Union[ValidationStrength, str]] = ..., admitted_identity: _Optional[_Union[SourceIdentity, _Mapping]] = ..., observed_identity: _Optional[_Union[SourceIdentity, _Mapping]] = ..., evidence: _Optional[_Iterable[_Union[EvidenceReference, _Mapping]]] = ..., children: _Optional[_Iterable[_Union[ChildOperation, _Mapping]]] = ..., compatibility: _Optional[_Union[CompatibilityDecision, _Mapping]] = ..., retry: _Optional[_Union[RetryDisposition, _Mapping]] = ..., degradation: _Optional[_Union[Degradation, _Mapping]] = ..., reason_code: _Optional[_Union[ValidationReasonCode, str]] = ..., detail: _Optional[str] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., terminal_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., revision: _Optional[int] = ..., produced_evidence_set: _Optional[_Union[_validation_pb2.RetainedEvidenceSet, _Mapping]] = ..., frozen_replay_result: _Optional[_Union[FrozenReplayExecutionResult, _Mapping]] = ..., frozen_replay_attempts: _Optional[_Iterable[_Union[FrozenReplayExecutionResult, _Mapping]]] = ..., candidate_evidence: _Optional[_Union[CandidateEvidenceReference, _Mapping]] = ..., repository_test_result: _Optional[_Union[RepositoryTestExecutionResult, _Mapping]] = ...) -> None: ...
+    release_qualification: ReleaseQualificationIdentity
+    s2d_candidate_artifact: S2DCandidateArtifactBinding
+    cloud_target_verification: CloudTargetVerification
+    def __init__(self, schema_version: _Optional[int] = ..., receipt_id: _Optional[str] = ..., lineage_id: _Optional[str] = ..., intent_id: _Optional[str] = ..., state: _Optional[_Union[ReceiptState, str]] = ..., achieved_strength: _Optional[_Union[ValidationStrength, str]] = ..., admitted_identity: _Optional[_Union[SourceIdentity, _Mapping]] = ..., observed_identity: _Optional[_Union[SourceIdentity, _Mapping]] = ..., evidence: _Optional[_Iterable[_Union[EvidenceReference, _Mapping]]] = ..., children: _Optional[_Iterable[_Union[ChildOperation, _Mapping]]] = ..., compatibility: _Optional[_Union[CompatibilityDecision, _Mapping]] = ..., retry: _Optional[_Union[RetryDisposition, _Mapping]] = ..., degradation: _Optional[_Union[Degradation, _Mapping]] = ..., reason_code: _Optional[_Union[ValidationReasonCode, str]] = ..., detail: _Optional[str] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., terminal_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., revision: _Optional[int] = ..., produced_evidence_set: _Optional[_Union[_validation_pb2.RetainedEvidenceSet, _Mapping]] = ..., frozen_replay_result: _Optional[_Union[FrozenReplayExecutionResult, _Mapping]] = ..., frozen_replay_attempts: _Optional[_Iterable[_Union[FrozenReplayExecutionResult, _Mapping]]] = ..., candidate_evidence: _Optional[_Union[CandidateEvidenceReference, _Mapping]] = ..., repository_test_result: _Optional[_Union[RepositoryTestExecutionResult, _Mapping]] = ..., release_qualification: _Optional[_Union[ReleaseQualificationIdentity, _Mapping]] = ..., s2d_candidate_artifact: _Optional[_Union[S2DCandidateArtifactBinding, _Mapping]] = ..., cloud_target_verification: _Optional[_Union[CloudTargetVerification, _Mapping]] = ...) -> None: ...
 
 class RepositoryTestExecution(_message.Message):
     __slots__ = ("case_id", "base_tree_digest", "suite_id", "suite_digest", "timeout_seconds")

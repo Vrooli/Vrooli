@@ -64,7 +64,7 @@ func (f *lapseFixture) admits() bool {
 func TestLapsedLeaseOfLiveOwnerStopsBlockingAdmissionAndIsSettledUnverified(t *testing.T) {
 	f := newLapseFixture(t)
 	job, _ := f.reserve("silent-live-owner")
-	f.clock.Advance(diskReservationTTL - time.Second)
+	f.clock.Advance(OperationLeaseTTL - time.Second)
 	if f.admits() {
 		t.Fatal("a lease inside its deadline stopped counting")
 	}
@@ -86,7 +86,7 @@ func TestHeartbeatKeepsALeaseAndNeverRevivesALapsedOne(t *testing.T) {
 	job, capability := f.reserve("owner")
 	pid, start := job.ProcessID, job.ProcessStart
 	for i := 0; i < 3; i++ {
-		f.clock.Advance(diskReservationTTL - time.Minute)
+		f.clock.Advance(OperationLeaseTTL - time.Minute)
 		if err := f.store.HeartbeatDiskJob(f.ctx, job.ID, capability, pid, start); err != nil {
 			t.Fatalf("heartbeat %d inside the deadline: %v", i, err)
 		}
@@ -94,7 +94,7 @@ func TestHeartbeatKeepsALeaseAndNeverRevivesALapsedOne(t *testing.T) {
 	if f.admits() {
 		t.Fatal("a heartbeating lease stopped counting")
 	}
-	f.clock.Advance(diskReservationTTL + time.Second)
+	f.clock.Advance(OperationLeaseTTL + time.Second)
 	err := f.store.HeartbeatDiskJob(f.ctx, job.ID, capability, pid, start)
 	if !errors.Is(err, ErrDiskLeaseLapsed) {
 		t.Fatalf("late heartbeat error = %v, want ErrDiskLeaseLapsed", err)
@@ -109,7 +109,7 @@ func TestHeartbeatKeepsALeaseAndNeverRevivesALapsedOne(t *testing.T) {
 func TestExtendAndSampleRefuseALapsedLease(t *testing.T) {
 	f := newLapseFixture(t)
 	job, capability := f.reserve("owner")
-	f.clock.Advance(diskReservationTTL + time.Second)
+	f.clock.Advance(OperationLeaseTTL + time.Second)
 	if _, err := f.store.ExtendDiskJob(f.ctx, job.ID, capability, job.ProcessID, job.ProcessStart, []DiskJobPath{{Path: f.dir, Role: "more", PeakBytes: 1 << 20}}); !errors.Is(err, ErrDiskLeaseLapsed) {
 		t.Fatalf("extend error = %v, want ErrDiskLeaseLapsed", err)
 	}
@@ -127,7 +127,7 @@ func TestExtendAndSampleRefuseALapsedLease(t *testing.T) {
 func TestLiveOwnerCanCompleteALapsedLease(t *testing.T) {
 	f := newLapseFixture(t)
 	job, capability := f.reserve("owner")
-	f.clock.Advance(diskReservationTTL + time.Second)
+	f.clock.Advance(OperationLeaseTTL + time.Second)
 	if _, err := f.store.SettleLapsedDiskLeases(f.ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestLiveOwnerCanCompleteALapsedLease(t *testing.T) {
 func TestListActiveDiskJobsAfterSettleExcludesLapsedLeases(t *testing.T) {
 	f := newLapseFixture(t)
 	f.reserve("owner")
-	f.clock.Advance(diskReservationTTL + time.Second)
+	f.clock.Advance(OperationLeaseTTL + time.Second)
 	if _, err := f.store.SettleLapsedDiskLeases(f.ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func TestListActiveDiskJobsAfterSettleExcludesLapsedLeases(t *testing.T) {
 func TestExpireStaleClaimsSettlesLapsedDiskLeases(t *testing.T) {
 	f := newLapseFixture(t)
 	job, _ := f.reserve("owner")
-	f.clock.Advance(diskReservationTTL + time.Second)
+	f.clock.Advance(OperationLeaseTTL + time.Second)
 	if _, err := f.store.ExpireStaleClaims(f.ctx, f.clock.Now(), nil); err != nil {
 		t.Fatal(err)
 	}
@@ -171,31 +171,12 @@ func TestExpireStaleClaimsSettlesLapsedDiskLeases(t *testing.T) {
 	}
 }
 
-func TestLapsedLegacyReservationExpiresAndCannotBeHeartbeated(t *testing.T) {
-	f := newLapseFixture(t)
-	res, err := f.store.ReserveDisk(f.ctx, "legacy-owner", f.dir, f.free*3/5, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.clock.Advance(diskReservationTTL - time.Second)
-	if err := f.store.HeartbeatDisk(f.ctx, res.ID); err != nil {
-		t.Fatalf("heartbeat inside the deadline: %v", err)
-	}
-	f.clock.Advance(diskReservationTTL + time.Second)
-	if err := f.store.HeartbeatDisk(f.ctx, res.ID); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("late legacy heartbeat error = %v, want ErrNotFound", err)
-	}
-	if !f.admits() {
-		t.Fatal("lapsed legacy reservation still blocks admission")
-	}
-}
-
 func TestReattachLapsedReceiptIsCleanupOnly(t *testing.T) {
 	for _, swept := range []bool{false, true} {
 		t.Run(fmt.Sprintf("swept=%t", swept), func(t *testing.T) {
 			f := newLapseFixture(t)
 			job, _ := f.reserve("owner")
-			f.clock.Advance(diskReservationTTL + time.Second)
+			f.clock.Advance(OperationLeaseTTL + time.Second)
 			if swept {
 				if _, err := f.store.SettleLapsedDiskLeases(f.ctx); err != nil {
 					t.Fatal(err)

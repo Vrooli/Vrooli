@@ -9,6 +9,7 @@ import (
 	"github.com/vrooli/vrooli/internal/cliout"
 	"github.com/vrooli/vrooli/internal/lifecycle"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
+	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
 )
 
 func TestStatusResponseFromPreservesCanonicalHealthyStatus(t *testing.T) {
@@ -18,6 +19,7 @@ func TestStatusResponseFromPreservesCanonicalHealthyStatus(t *testing.T) {
 			Name: "alpha", DisplayName: "Alpha", Status: "running", Processes: 2,
 			Runtime: "process", Ports: map[string]int{"API_PORT": 4321},
 			Health: "healthy", BuildIdentity: "sha256:build",
+			NextAction: scenarioapp.NextAction{Kind: scenarioapp.NextActionObserve, ReasonCode: scenarioapp.NextActionReasonHealthyRunning},
 		},
 		Runtime: scenarioapp.InfoRuntimeData{Status: "running", Processes: 2, Runtime: "process", Ports: map[string]int{"API_PORT": 4321}},
 	}}
@@ -39,6 +41,10 @@ func TestStatusResponseFromPreservesCanonicalHealthyStatus(t *testing.T) {
 	if int(wire.GetPorts()["API_PORT"]) != want.Ports["API_PORT"] || wire.GetBuildIdentity() != want.BuildIdentity {
 		t.Fatalf("CLI healthy runtime facts = %+v, canonical projection = %#v", wire, want)
 	}
+	if wire.GetNextAction() == nil || wire.GetNextAction().GetKind() != cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_OBSERVE ||
+		wire.GetNextAction().GetReasonCode() != string(want.NextAction.ReasonCode) {
+		t.Fatalf("CLI next action = %+v, canonical projection = %+v", wire.GetNextAction(), want.NextAction)
+	}
 }
 
 func TestStatusResponseFromPreservesFailedOperationAndRecovery(t *testing.T) {
@@ -52,6 +58,10 @@ func TestStatusResponseFromPreservesFailedOperationAndRecovery(t *testing.T) {
 				OperationID: "operation-123", Scenario: "alpha", Variant: "live", Operation: "start",
 				Status: scenarioruntime.StartOperationStatusFailed, Verdict: "failed", Error: "dependency failed",
 				RecommendedNextCheckSeconds: 12, FinishedAt: &finished,
+				Steps: []scenarioruntime.StartOperationStep{{
+					Name: "develop", Status: scenarioruntime.StartStepFailed, StartedAt: finished.Add(-time.Second), EndedAt: &finished,
+					Evidence: map[string]string{"stage": "develop", "category": "execution_failed", "component": "start-api"},
+				}},
 			},
 		},
 	}}
@@ -70,8 +80,17 @@ func TestStatusResponseFromPreservesFailedOperationAndRecovery(t *testing.T) {
 	if item.Status != projection.Single.Scenario.Status || item.StartFailureReason != projection.Single.Scenario.StartFailureReason || item.StartFailedAt == nil || !item.StartFailedAt.Equal(finished) {
 		t.Fatalf("CLI failure/recovery facts = %+v, canonical projection = %#v", item, projection.Single.Scenario)
 	}
-	if operation == nil || operation.GetOperationId() != "operation-123" || operation.GetStatus() != scenarioruntime.StartOperationStatusFailed ||
+	if operation == nil || operation.GetOperationId() != "operation-123" || operation.GetStatus() != string(scenarioruntime.StartOperationStatusFailed) ||
 		operation.GetError() != "dependency failed" || operation.GetVerdict() != "failed" || operation.GetRecommendedNextCheckSeconds() != 12 {
 		t.Fatalf("CLI operation/recovery wire fields = %+v, canonical operation = %#v", operation, projection.Single.Scenario.StartOperation)
+	}
+	steps := operation.GetSteps()
+	if len(steps) != 1 {
+		t.Fatalf("CLI operation failure steps = %+v, want one typed failure step", steps)
+	}
+	for key, want := range projection.Single.Scenario.StartOperation.Steps[0].Evidence {
+		if steps[0].GetEvidence()[key] != want {
+			t.Errorf("CLI operation failure evidence[%q] = %q, want %q", key, steps[0].GetEvidence()[key], want)
+		}
 	}
 }

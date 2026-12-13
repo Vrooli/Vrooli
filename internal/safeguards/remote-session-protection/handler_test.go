@@ -2,6 +2,7 @@
 package remotesessionprotection
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -20,6 +21,29 @@ const (
 )
 
 const procMeminfo = "/proc/meminfo"
+
+func TestSetupProtectionRequiresVerifiedAppliedState(t *testing.T) {
+	for _, state := range []hostreqkit.ExecutionState{hostreqkit.ExecutionApplied, hostreqkit.ExecutionAlreadyPresent} {
+		if !setupProtectionApplied(hostreqkit.ItemStatus{Applied: true, ExecutionState: state}) {
+			t.Errorf("state %q with Applied=true was rejected", state)
+		}
+	}
+	for _, state := range []hostreqkit.ExecutionState{
+		hostreqkit.ExecutionUnsupported,
+		hostreqkit.ExecutionNotApplicable,
+		hostreqkit.ExecutionManualActionRequired,
+		hostreqkit.ExecutionWouldApply,
+		hostreqkit.ExecutionFailed,
+	} {
+		status := hostreqkit.ItemStatus{ExecutionState: state, Notes: []string{"state detail"}}
+		if setupProtectionApplied(status) {
+			t.Errorf("state %q was incorrectly accepted as applied", state)
+		}
+		if err := setupProtectionNotApplied(status); err == nil || !strings.Contains(err.Error(), "state detail") {
+			t.Errorf("state %q error = %v, want contextual failure", state, err)
+		}
+	}
+}
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -478,6 +502,37 @@ func TestApplyStaticCommandsNoDesktop(t *testing.T) {
 		if !found {
 			t.Fatalf("expected command containing %q, got %v", needle, calls)
 		}
+	}
+}
+
+type remoteProtectionSessionStub struct {
+	hostreqkit.SetupPrivilegeSession
+	calls int
+}
+
+func (s *remoteProtectionSessionStub) ApplyRemoteSessionProtection(context.Context) error {
+	s.calls++
+	return nil
+}
+
+func TestApplyUsesSetupPrivilegeSession(t *testing.T) {
+	cleanup := stubAll(t)
+	defer cleanup()
+	commands := 0
+	hostreqkit.RunCommandFn = func(string, []string, hostreqkit.EnsureOptions) error {
+		commands++
+		return fmt.Errorf("direct privileged command should not run")
+	}
+	session := &remoteProtectionSessionStub{}
+	status := hostreqkit.ItemStatus{SupportClass: hostreqkit.SupportSupported}
+	got, err := newTestHandler().Apply(linuxHost(), status, hostreqkit.EnsureOptions{
+		Context: context.Background(), SetupPrivilegeSession: session,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if session.calls != 1 || commands != 0 || !got.Applied || got.ExecutionState != hostreqkit.ExecutionApplied {
+		t.Fatalf("status=%+v session calls=%d direct commands=%d", got, session.calls, commands)
 	}
 }
 

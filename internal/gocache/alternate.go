@@ -7,6 +7,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // OpenAlternateStore accepts an exact, initialized Go cache root other than
@@ -29,12 +31,12 @@ func OpenAlternateStore(path string) (Store, error) {
 	if err := verifyAlternateBoundaries(path, info); err != nil {
 		return Store{}, err
 	}
-	configured := resolveGoSettings(func(key string) string {
+	configured := corestorage.ResolveGoSettings(func(key string) string {
 		if key == "GOCACHE" {
 			return ""
 		}
 		return os.Getenv(key)
-	}, ownDirs()).Cache
+	}, corestorage.HostGoDirs()).Cache
 	for _, defaultPath := range []string{os.Getenv("GOCACHE"), configured} {
 		if defaultPath == "" || defaultPath == "off" {
 			continue

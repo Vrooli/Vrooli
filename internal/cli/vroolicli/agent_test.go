@@ -77,9 +77,47 @@ func TestRunAgentCommandUsesTypedRunnerArguments(t *testing.T) {
 				t.Fatal(err)
 			}
 			if got := string(data); got != test.want {
-				t.Fatalf("runner argv = %q, want %q", got, test.want)
+				if test.runner != "claude" {
+					t.Fatalf("runner argv = %q, want %q", got, test.want)
+				}
+				if !strings.HasPrefix(got, test.want) || !strings.Contains(got, "--mcp-config\n") || !strings.Contains(got, "--strict-mcp-config\n") {
+					t.Fatalf("Claude default selection must be empty and strict; argv = %q", got)
+				}
 			}
 		})
+	}
+}
+
+func TestRunAgentCommandSelectsCatalogMCPForClaudeRun(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	config := filepath.Join(home, ".config", "vrooli", "mcp", "servers.json")
+	if err := os.MkdirAll(filepath.Dir(config), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// Keep the built-in GSC entry enabled without copying private credentials.
+	if err := os.WriteFile(config, []byte(`{"schema_version":1,"servers":[{"id":"gsc","description":"Google Search Console reporting for approved SEO properties","transport":"stdio","command":"uvx","args":["--from","open-gsc-mcp==1.4.0","open-gsc-mcp"],"env":{"GSC_ENABLE_WRITES":"0"},"enabled":true,"version":"1.4.0","package":"open-gsc-mcp","package_url":"https://pypi.org/pypi/open-gsc-mcp/json","read_only":true,"auth":{"required":true,"method":"Google OAuth with read-only Search Console scope","status":"operator_sign_in_required","next_step":"Authenticate with a private OAuth client file"},"adapters":["claude"]}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	argsPath := filepath.Join(dir, "claude-args")
+	toolPath := filepath.Join(dir, "claude")
+	contents := shelltest.POSIXShebang() + "printf '%s\\n' \"$@\" > \"" + argsPath + "\"\n"
+	if err := os.WriteFile(toolPath, []byte(contents), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ctx := &AppContext{Stdin: strings.NewReader(""), Stdout: &strings.Builder{}, Stderr: &strings.Builder{}}
+	if err := (&App{}).runAgentCommand(ctx, []string{"launch", "--runner", "claude", "--mcp", "gsc", "--arg", "-p"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(argsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), "--mcp-config\n") || !strings.Contains(string(got), "--strict-mcp-config\n") {
+		t.Fatalf("Claude run did not receive strict MCP selection flags: %q", got)
 	}
 }
 

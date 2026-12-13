@@ -3,6 +3,7 @@ package lifecycle
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"go/build"
 	"hash/crc32"
@@ -19,15 +20,44 @@ import (
 	"github.com/vrooli/vrooli/internal/lifecycle/retainedruntime"
 	"github.com/vrooli/vrooli/internal/process"
 	"github.com/vrooli/vrooli/internal/scenario"
+	"github.com/vrooli/vrooli/internal/scenarioruntime"
 )
 
-// Given a qualified native API plus a real pinned Node process, when a newer
-// retained UI exits after replacement begins, then the lifecycle owner restores
-// the prior selection and a fresh controller can launch it with canonical state.
-// The explicit gate admits the host Node executable, not an installed scenario.
+type corruptSelectedCandidate struct {
+	release  retainedruntime.Release
+	injected bool
+	err      error
+}
+
+func (c *corruptSelectedCandidate) Publish(event ProgressEvent) {
+	if event.Kind == EventRuntimeIdentitySelected && event.RuntimeReleaseID == c.release.ID && !c.injected {
+		c.injected = true
+		c.err = os.WriteFile(filepath.Join(c.release.RuntimeDir, "ui/server.cjs"), []byte("tampered"), 0o600)
+	}
+}
+
+// Terminate the isolated controller after it commits the stop, before
+// acquiring a replacement lease. No deferred cleanup runs in this child.
+type exitAfterRetainedStop struct{}
+
+func (exitAfterRetainedStop) Publish(event ProgressEvent) {
+	if event.Kind == EventOperationStarted && event.Operation == lifecycleOperationRestart {
+		os.Exit(73)
+	}
+}
+
+// Exercise both ordinary launch failure and controller death under the
+// production lock with a temporary native and interpreted application.
 func TestRetainedMixedRuntimeRecoversAfterNodeReplacementFailure(t *testing.T) {
 	if os.Getenv("VROOLI_RETAINED_NODE_LIVE") != "1" {
 		t.Skip("set VROOLI_RETAINED_NODE_LIVE=1 to qualify with a real host Node interpreter")
+	}
+	const name = "retained-mixed-fixture"
+	if root := os.Getenv("TEST_RETAINED_CHILD_ROOT"); root != "" {
+		child := newLifecycleRunnerForTest(t, root, os.Getenv("VROOLI_HOME"), noSupervisorLaunch)
+		child.WithProgressSink(exitAfterRetainedStop{})
+		_, err := child.Restart(name, StartOptions{RetainedReleaseID: os.Getenv("TEST_RETAINED_CANDIDATE"), ExpectedRetainedReleaseID: os.Getenv("TEST_RETAINED_PRIOR")})
+		t.Fatalf("expected controller exit after stop, got %v", err)
 	}
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -45,7 +75,6 @@ func TestRetainedMixedRuntimeRecoversAfterNodeReplacementFailure(t *testing.T) {
 	t.Setenv("NODE_PATH", "")
 	root, home := t.TempDir(), t.TempDir()
 	t.Setenv("VROOLI_HOME", home)
-	const name = "retained-mixed-fixture"
 	manifest := lifecycleFixtureManifest(name)
 	apiPort := retainedMixedPort(t, root, 16000, 4000)
 	uiPort := retainedMixedPort(t, root, 22000, 3000)
@@ -145,24 +174,103 @@ func TestRetainedMixedRuntimeRecoversAfterNodeReplacementFailure(t *testing.T) {
 		return pids
 	}
 	oldPIDs := assertServing(old)
+	prior, err := r.runtimeReleaseStore().ReadSelection(name, "live")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertRecoveryStart := func(status scenarioruntime.StartOperationStatus) scenarioruntime.StartOperation {
+		t.Helper()
+		op := latestStartOperation(t, home, name)
+		if op.Operation != lifecycleOperationStart || op.Status != scenarioruntime.StartOperationStatusSucceeded || op.FenceOperationID == "" {
+			t.Fatalf("missing independent healthy recovery: %+v", op)
+		}
+		var originalID string
+		for _, step := range op.Steps() {
+			if step.Name == scenarioruntime.StartStepRuntimeIdentity {
+				originalID = step.Evidence["recovery_of_operation_id"]
+				if step.Evidence["served_release_id"] != old.ID || step.Evidence["served_start_operation_id"] != op.OperationID {
+					t.Fatalf("wrong serving identity: %+v", step)
+				}
+			}
+		}
+		store, err := r.runtimeDeps().runtimeRegistry(t.Context(), home)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer store.Close()
+		original, err := store.GetStartOperation(t.Context(), originalID)
+		if err != nil || original.Status != status || original.Operation != lifecycleOperationRestart || original.FenceOperationID != op.FenceOperationID || strings.Contains(original.StepsJSON, "fixture-fence") {
+			t.Fatalf("lost original verdict or exposed fence token: %+v %v", original, err)
+		}
+		return original
+	}
+	assertRecoveryReceipt := func(candidate retainedruntime.Release, failed scenarioruntime.StartOperation) {
+		t.Helper()
+		var receipt map[string]string
+		for _, step := range failed.Steps() {
+			if step.Evidence["rollback_attempted"] == "true" {
+				receipt = step.Evidence
+			}
+		}
+		if receipt["selected_release_id"] != candidate.ID || receipt["rollback_release_id"] != old.ID ||
+			receipt["rollback_operation_id"] != prior.OperationID || receipt["rollback_error"] != "" {
+			t.Fatalf("incorrect recovery evidence: %+v", failed.Steps())
+		}
+		if !strings.Contains(failed.Error, "prior retained selection restored") {
+			t.Fatalf("missing operator guidance on recovered selection: %v", failed.Error)
+		}
+	}
+	// Force integrity verification to fail after the selection commit but
+	// before stopping anything. The surviving owner must still match its
+	// selection operation, not merely the same release bytes.
+	corrupt := &corruptSelectedCandidate{release: capture("fixture-preflight-failure")}
+	detach := r.attachSink(corrupt)
+	_, err = r.Restart(name, StartOptions{RetainedReleaseID: corrupt.release.ID, ExpectedRetainedReleaseID: old.ID})
+	detach()
+	if err == nil || !corrupt.injected || corrupt.err != nil {
+		t.Fatalf("preflight fault did not run: restart=%v injection=%v", err, corrupt.err)
+	}
+	assertRecoveryReceipt(corrupt.release, latestStartOperation(t, home, name))
+	if selected, err := r.runtimeReleaseStore().ReadSelection(name, "live"); err != nil || selected != prior {
+		t.Fatalf("preflight failure lost serving selection: %+v %v", selected, err)
+	}
+	for _, pid := range oldPIDs {
+		if !process.IsPIDRunning(pid) {
+			t.Fatalf("preflight failure stopped serving PID %d", pid)
+		}
+	}
+	assertServing(old)
 	retainedIntegrationWrite(t, uiPath, []byte("process.exit(27);\n"), 0o600)
 	broken := capture("fixture-replacement-exits")
 	if _, err = r.Restart(name, StartOptions{RetainedReleaseID: broken.ID, ExpectedRetainedReleaseID: old.ID}); err == nil {
 		t.Fatal("exiting Node replacement unexpectedly succeeded")
 	}
+	assertRecoveryReceipt(broken, assertRecoveryStart(scenarioruntime.StartOperationStatusFailed))
 	for _, pid := range oldPIDs {
 		if process.IsPIDRunning(pid) {
 			t.Fatalf("failed replacement did not pass stop boundary for prior PID %d", pid)
 		}
 	}
-	// The failed replacement restores the selection without starting it. A
-	// fresh controller must use that exact native/Node closure for ordinary start.
-	next := newLifecycleRunnerForTest(t, root, home, noSupervisorLaunch)
-	if selected, err := next.SelectedRuntimeReleaseID(context.Background(), name); err != nil || selected != old.ID {
-		t.Fatalf("prior selection was not restored after replacement failed: %q %v", selected, err)
+	assertServing(old)
+	// A second replacement loses its controller between stop and launch.
+	// The next authorized ordinary start must recover the exact prior release.
+	cmd = exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestRetainedMixedRuntimeRecoversAfterNodeReplacementFailure$")
+	cmd.Env = append(os.Environ(), "TEST_RETAINED_CHILD_ROOT="+root, "TEST_RETAINED_CANDIDATE="+broken.ID, "TEST_RETAINED_PRIOR="+old.ID)
+	out, childErr := cmd.CombinedOutput()
+	var exited *exec.ExitError
+	if !errors.As(childErr, &exited) || exited.ExitCode() != 73 {
+		t.Fatalf("controller loss fixture: %v %s", childErr, out)
 	}
+	if selected, err := r.SelectedRuntimeReleaseID(t.Context(), name); err != nil || selected != broken.ID {
+		t.Fatalf("child did not leave interrupted selection: %q %v", selected, err)
+	}
+	next := newLifecycleRunnerForTest(t, root, home, noSupervisorLaunch)
 	if _, err = next.Start(name, StartOptions{}); err != nil {
 		t.Fatalf("restore mixed prior runtime: %v", err)
+	}
+	assertRecoveryStart(scenarioruntime.StartOperationStatusAbandoned)
+	if selected, err := next.runtimeReleaseStore().ReadSelection(name, "live"); err != nil || selected != prior {
+		t.Fatalf("controller loss changed prior selection: %+v %v", selected, err)
 	}
 	restored := assertServing(old)
 	if b, err := os.ReadFile(uiPath); err != nil || string(b) != "process.exit(27);\n" {

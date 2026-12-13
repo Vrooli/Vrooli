@@ -8,7 +8,7 @@ import (
 )
 
 func fileDependenciesWithDeps(packageJSON string, deps hostProbeDeps) ([]fileDependencySpec, error) {
-	data, err := deps.readFile(packageJSON)
+	data, err := deps.read(packageJSON)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, nil

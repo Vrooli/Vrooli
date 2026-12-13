@@ -11,7 +11,9 @@ import (
 	engine "github.com/vrooli/vrooli/internal/capacity"
 )
 
-func viewClaim(c engine.CapacityClaim, policy engine.Policy, now time.Time) ClaimView {
+// viewClaim projects a claim. sizing, when given, adds how a resource claim's
+// amount is sized: its rung, basis and declared amount.
+func viewClaim(c engine.CapacityClaim, policy engine.Policy, now time.Time, sizing engine.ClaimSizer) ClaimView {
 	v := ClaimView{
 		ClaimID:           c.ClaimID,
 		OwnerKind:         c.OwnerKind,
@@ -33,6 +35,7 @@ func viewClaim(c engine.CapacityClaim, policy engine.Policy, now time.Time) Clai
 		Generation:        c.Generation,
 		ObservedBytes:     c.ObservedBytes,
 		ObservedPeakBytes: c.ObservedPeakBytes,
+		HolderPID:         c.Holder.PID,
 	}
 	// Nil VRAM indexes are the core default GPU0, including lifecycle rows.
 	// Emit that canonical identity explicitly; consumers must not guess it.
@@ -59,6 +62,13 @@ func viewClaim(c engine.CapacityClaim, policy engine.Policy, now time.Time) Clai
 		v.IdleGrace = grace.String()
 	}
 	v.IdleReclaimState = idleReclaimState(c, grace, now)
+	if sizing != nil {
+		if sized, ok := sizing.Claim(c); ok {
+			declared, target := sized.DeclaredBytes, sized.SizedBytes
+			v.Rung, v.Basis, v.DeclaredBytes, v.SizedBytes, v.SizingNote = sized.Rung, string(sized.Basis), &declared, &target, sized.Note
+			v.BasisPartial = sized.Partial
+		}
+	}
 	return v
 }
 
@@ -93,6 +103,9 @@ type ClaimRequest struct {
 	IdleGrace        time.Duration
 	ProfileJSON      string
 	TTL              time.Duration
+	// HolderPID names the long-running process that holds the claim when it is
+	// not the short-lived caller. Zero records no holder.
+	HolderPID int
 }
 
 // ClaimOutput carries the recommendation and any recorded claim. RequireAdmission
@@ -166,13 +179,7 @@ func (s Service) Admit(ctx context.Context, req AdmitRequest) (AdmitOutput, erro
 	ledger = slices.DeleteFunc(ledger, func(c engine.CapacityClaim) bool {
 		return c.OwnerKind == engReq.OwnerKind && c.OwnerID == engReq.OwnerID
 	})
-	if engReq.ResourceKind == engine.ResourceKindRAM {
-		policy, err = engine.MemoryPressurePolicy(policy, s.MemoryPressure)
-		if err != nil {
-			return AdmitOutput{}, err
-		}
-	}
-	verdict := engine.Decide(engReq, snapshot, ledger, policy, s.now())
+	verdict := engine.DecideUnderPressure(engReq, snapshot, ledger, policy, s.now(), engine.PressureReader(s.MemoryPressure, s.Source == nil))
 	return AdmitOutput{Admitted: verdict.Kind == engine.VerdictGrant, Verdict: verdict}, nil
 }
 
@@ -199,6 +206,39 @@ func (s Service) Claim(ctx context.Context, req ClaimRequest) (ClaimOutput, erro
 			return ClaimOutput{}, fmt.Errorf("parse --profile: %w", err)
 		}
 	}
+	var holder engine.Holder
+	if req.HolderPID != 0 {
+		resolved, err := engine.HolderFor(req.HolderPID)
+		if err != nil {
+			return ClaimOutput{}, fmt.Errorf("--holder-pid: %w", err)
+		}
+		holder = resolved
+	}
+	store, err := s.openStore(ctx)
+	if err != nil {
+		return ClaimOutput{}, err
+	}
+	defer store.Close()
+
+	policy, err := store.GetPolicy(ctx)
+	if err != nil {
+		return ClaimOutput{}, err
+	}
+	var sizer engine.ClaimSizer
+	var sizingWarnings []string
+	if req.OwnerKind == engine.OwnerKindResource && profile != nil {
+		// A resource that passes its manifest ladder is admitted at the sized
+		// ladder, the same amounts lifecycle admission claims.
+		loaded := s.sizer(ctx, store, policy)
+		declared := engine.ResourceClaimSpec{ResourceKind: req.ResourceKind, PreferredBytes: req.PreferredBytes, FloorBytes: req.FloorBytes, Profile: profile}
+		ladder := loaded.Ladder(req.OwnerID, req.GPUIndex, declared)
+		sized := ladder.Apply(declared)
+		req.PreferredBytes, req.FloorBytes, profile = sized.PreferredBytes, sized.FloorBytes, sized.Profile
+		if ladder.Unresolved != "" {
+			sizingWarnings = append(sizingWarnings, "sized from declared amounts: "+ladder.Unresolved)
+		}
+		sizer = loaded
+	}
 	engReq := engine.CapacityRequest{
 		OwnerKind:      req.OwnerKind,
 		OwnerID:        req.OwnerID,
@@ -209,23 +249,16 @@ func (s Service) Claim(ctx context.Context, req ClaimRequest) (ClaimOutput, erro
 		FloorBytes:     req.FloorBytes,
 		Priority:       engine.ParsePriorityTier(req.PriorityTier),
 		NoReclaim:      req.NoReclaim,
-		Protected:      req.Protected,
-		YieldWhenIdle:  req.YieldWhenIdle,
-		IdleUnloadTTL:  req.IdleUnloadTTL,
-		IdleGrace:      req.IdleGrace,
-		Profile:        profile,
-		TTL:            req.TTL,
-	}
-
-	store, err := s.openStore(ctx)
-	if err != nil {
-		return ClaimOutput{}, err
-	}
-	defer store.Close()
-
-	policy, err := store.GetPolicy(ctx)
-	if err != nil {
-		return ClaimOutput{}, err
+		// A claim taken from inside deferred work is deferred work: it stays
+		// out of the forecast the next deferred job reads.
+		Deferred:      engine.DeferredFromEnv(),
+		Protected:     req.Protected,
+		YieldWhenIdle: req.YieldWhenIdle,
+		IdleUnloadTTL: req.IdleUnloadTTL,
+		IdleGrace:     req.IdleGrace,
+		Profile:       profile,
+		TTL:           req.TTL,
+		Holder:        holder,
 	}
 	effective := policy.EffectiveEnforce(envEnforce())
 	admission := engine.AdmissionOptions{
@@ -249,6 +282,7 @@ func (s Service) Claim(ctx context.Context, req ClaimRequest) (ClaimOutput, erro
 	if err != nil {
 		return ClaimOutput{}, err
 	}
+	verdict.Warnings = append(verdict.Warnings, sizingWarnings...)
 	if req.RequireAdmission && !verdict.Granted() {
 		return ClaimOutput{Verdict: verdict, Enforce: effective}, nil
 	}
@@ -257,7 +291,7 @@ func (s Service) Claim(ctx context.Context, req ClaimRequest) (ClaimOutput, erro
 	if err != nil {
 		return ClaimOutput{}, err
 	}
-	return ClaimOutput{Verdict: verdict, Claim: viewClaim(created, policy, s.now()), Enforce: effective}, nil
+	return ClaimOutput{Verdict: verdict, Claim: viewClaim(created, policy, s.now(), sizer), Enforce: effective}, nil
 }
 
 // Ref identifies a single claim by ID, with the generation for guarded ops.
@@ -268,7 +302,6 @@ type Ref struct {
 	State      string // for activity
 	ToStep     string // for degrade
 	AmountByte int64  // for degrade
-	Reason     string // for preempt
 }
 
 // Heartbeat renews a claim's liveness.
@@ -369,7 +402,7 @@ func (s Service) mutate(ctx context.Context, fn func(Store) (engine.CapacityClai
 	if err != nil {
 		return ClaimView{}, err
 	}
-	return viewClaim(claim, policy, s.now()), nil
+	return viewClaim(claim, policy, s.now(), nil), nil
 }
 
 func resolveStepAmount(c engine.CapacityClaim, label string) (int64, bool) {
@@ -433,11 +466,12 @@ func (s Service) List(ctx context.Context, req ListRequest) (ListOutput, error) 
 		return ListOutput{}, err
 	}
 	defer store.Close()
-	// Opportunistic, debounced resident-claim sweep (§8.6) so a list reflects
+	// Opportunistic, debounced resident-claim sweep so a list reflects
 	// presence-refreshed/expired claims during active periods. Best-effort: a
-	// sensing failure or cursor-less store is a silent no-op.
+	// sensing failure or cursor-less store is a silent no-op. Footprints are
+	// recorded by the maintenance sweep, not here.
 	if policy, perr := store.GetPolicy(ctx); perr == nil {
-		_, _, _ = engine.MaybeSweepWithFootprints(ctx, store, s.source(), s.attributor(), policy, s.now, s.footprintResolver(ctx))
+		_, _, _ = engine.MaybeSweep(ctx, store, s.source(), s.attributor(), policy, s.now)
 	}
 	filter := engine.ClaimFilter{OwnerID: req.OwnerID}
 	if req.ActiveOnly || !req.AllHistory {
@@ -453,8 +487,9 @@ func (s Service) List(ctx context.Context, req ListRequest) (ListOutput, error) 
 		return ListOutput{}, err
 	}
 	now := s.now()
+	sizer := s.sizer(ctx, store, policy)
 	for _, c := range claims {
-		out.Claims = append(out.Claims, viewClaim(c, policy, now))
+		out.Claims = append(out.Claims, viewClaim(c, policy, now, sizer))
 	}
 	return out, nil
 }

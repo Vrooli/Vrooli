@@ -19,6 +19,12 @@ var (
 	digestPattern    = regexp.MustCompile(`^[a-f0-9]{64}$`)
 )
 
+// FailurePostVerificationPublication identifies a receipt-bundle publication
+// failure after a candidate has already passed native verification. The
+// installed coordinator uses it to restore the prior image before callers
+// restore the prior executable bundle.
+const FailurePostVerificationPublication = "post_verification_publication"
+
 type Phase string
 
 const (
@@ -156,7 +162,7 @@ func (r Record) validate(home string) error {
 		return fmt.Errorf("%w: contradictory restoration intent", ErrConflict)
 	}
 	switch r.FailureClass {
-	case "", "publication", "activation", "verification", "worker_lost", "deadline":
+	case "", "publication", "activation", "verification", "worker_lost", "deadline", FailurePostVerificationPublication:
 	default:
 		return fmt.Errorf("%w: invalid failure class", ErrConflict)
 	}

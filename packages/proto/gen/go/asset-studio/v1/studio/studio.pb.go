@@ -2285,7 +2285,7 @@ func (x *GetReleasedAssetReferenceResponse) GetAsset() *AssetReference {
 }
 
 // ExternalProvenance is what the producing scenario knows about how its bytes
-// came to exist. It carries no identity record on purpose: Backdrop Studio
+// came to exist. It carries no identity record on purpose: Graphics Studio
 // binds a scaffold and a palette, not a character, and requiring an identity
 // would make this door usable only by the producers that already fit the
 // identity model — which is every producer that did not need the door.

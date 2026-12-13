@@ -708,8 +708,10 @@ type SubmitReleaseRequest struct {
 	AssetIds []string `protobuf:"bytes,5,rep,name=asset_ids,json=assetIds,proto3" json:"asset_ids,omitempty"`
 	// Operator-confirmed result of the descriptor-driven rendered preview.
 	DisclosureVisible bool `protobuf:"varint,6,opt,name=disclosure_visible,json=disclosureVisible,proto3" json:"disclosure_visible,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Immutable approved Content Desk revision used for this exact release.
+	DraftRevisionId string `protobuf:"bytes,7,opt,name=draft_revision_id,json=draftRevisionId,proto3" json:"draft_revision_id,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *SubmitReleaseRequest) Reset() {
@@ -784,6 +786,13 @@ func (x *SubmitReleaseRequest) GetDisclosureVisible() bool {
 	return false
 }
 
+func (x *SubmitReleaseRequest) GetDraftRevisionId() string {
+	if x != nil {
+		return x.DraftRevisionId
+	}
+	return ""
+}
+
 type ReleaseReceipt struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	Id                 string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -793,6 +802,7 @@ type ReleaseReceipt struct {
 	PlatformPostId     string                 `protobuf:"bytes,5,opt,name=platform_post_id,json=platformPostId,proto3" json:"platform_post_id,omitempty"`
 	PublishedUrl       string                 `protobuf:"bytes,6,opt,name=published_url,json=publishedUrl,proto3" json:"published_url,omitempty"`
 	FirstCommentStatus string                 `protobuf:"bytes,7,opt,name=first_comment_status,json=firstCommentStatus,proto3" json:"first_comment_status,omitempty"`
+	DraftRevisionId    string                 `protobuf:"bytes,8,opt,name=draft_revision_id,json=draftRevisionId,proto3" json:"draft_revision_id,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -872,6 +882,13 @@ func (x *ReleaseReceipt) GetPublishedUrl() string {
 func (x *ReleaseReceipt) GetFirstCommentStatus() string {
 	if x != nil {
 		return x.FirstCommentStatus
+	}
+	return ""
+}
+
+func (x *ReleaseReceipt) GetDraftRevisionId() string {
+	if x != nil {
+		return x.DraftRevisionId
 	}
 	return ""
 }
@@ -1493,7 +1510,7 @@ const file_channel_manager_v1_channelmanager_channel_manager_proto_rawDesc = "" 
 	"identityId\x12\x12\n" +
 	"\x04lane\x18\x02 \x01(\tR\x04lane\":\n" +
 	"\x16GetEligibilityResponse\x12 \n" +
-	"\veligibility\x18\x01 \x01(\tR\veligibility\"\xdb\x01\n" +
+	"\veligibility\x18\x01 \x01(\tR\veligibility\"\x87\x02\n" +
 	"\x14SubmitReleaseRequest\x12\x1f\n" +
 	"\videntity_id\x18\x01 \x01(\tR\n" +
 	"identityId\x12\x12\n" +
@@ -1501,7 +1518,8 @@ const file_channel_manager_v1_channelmanager_channel_manager_proto_rawDesc = "" 
 	"\bdraft_id\x18\x03 \x01(\tR\adraftId\x12'\n" +
 	"\x0fidempotency_key\x18\x04 \x01(\tR\x0eidempotencyKey\x12\x1b\n" +
 	"\tasset_ids\x18\x05 \x03(\tR\bassetIds\x12-\n" +
-	"\x12disclosure_visible\x18\x06 \x01(\bR\x11disclosureVisible\"\xf1\x01\n" +
+	"\x12disclosure_visible\x18\x06 \x01(\bR\x11disclosureVisible\x12*\n" +
+	"\x11draft_revision_id\x18\a \x01(\tR\x0fdraftRevisionId\"\x9d\x02\n" +
 	"\x0eReleaseReceipt\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bdraft_id\x18\x02 \x01(\tR\adraftId\x12\x1b\n" +
@@ -1509,7 +1527,8 @@ const file_channel_manager_v1_channelmanager_channel_manager_proto_rawDesc = "" 
 	"\x06status\x18\x04 \x01(\tR\x06status\x12(\n" +
 	"\x10platform_post_id\x18\x05 \x01(\tR\x0eplatformPostId\x12#\n" +
 	"\rpublished_url\x18\x06 \x01(\tR\fpublishedUrl\x120\n" +
-	"\x14first_comment_status\x18\a \x01(\tR\x12firstCommentStatus\"k\n" +
+	"\x14first_comment_status\x18\a \x01(\tR\x12firstCommentStatus\x12*\n" +
+	"\x11draft_revision_id\x18\b \x01(\tR\x0fdraftRevisionId\"k\n" +
 	"\x15SubmitReleaseResponse\x12R\n" +
 	"\areceipt\x18\x01 \x01(\v28.vrooli.channel_manager.v1.channelmanager.ReleaseReceiptR\areceipt\"=\n" +
 	"\x1cDeliverReleaseOutcomeRequest\x12\x1d\n" +

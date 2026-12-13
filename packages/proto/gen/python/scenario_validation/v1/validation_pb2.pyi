@@ -136,20 +136,36 @@ class RetainedEvidenceSet(_message.Message):
     def __init__(self, producer_receipt_id: _Optional[str] = ..., producer: _Optional[str] = ..., target: _Optional[str] = ..., run_id: _Optional[str] = ..., candidate_identity: _Optional[str] = ..., catalog_digest: _Optional[str] = ..., artifacts: _Optional[_Iterable[_Union[_evidence_pb2.EvidenceRef, _Mapping]]] = ...) -> None: ...
 
 class ValidateScenarioRequest(_message.Message):
-    __slots__ = ("scenario", "path", "include_execution", "capability_subset", "retained_evidence_sets", "phase")
+    __slots__ = ("scenario", "path", "include_execution", "capability_subset", "retained_evidence_sets", "phase", "repository_root", "external_inputs")
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     PATH_FIELD_NUMBER: _ClassVar[int]
     INCLUDE_EXECUTION_FIELD_NUMBER: _ClassVar[int]
     CAPABILITY_SUBSET_FIELD_NUMBER: _ClassVar[int]
     RETAINED_EVIDENCE_SETS_FIELD_NUMBER: _ClassVar[int]
     PHASE_FIELD_NUMBER: _ClassVar[int]
+    REPOSITORY_ROOT_FIELD_NUMBER: _ClassVar[int]
+    EXTERNAL_INPUTS_FIELD_NUMBER: _ClassVar[int]
     scenario: str
     path: str
     include_execution: bool
     capability_subset: _containers.RepeatedScalarFieldContainer[str]
     retained_evidence_sets: _containers.RepeatedCompositeFieldContainer[RetainedEvidenceSet]
     phase: str
-    def __init__(self, scenario: _Optional[str] = ..., path: _Optional[str] = ..., include_execution: _Optional[bool] = ..., capability_subset: _Optional[_Iterable[str]] = ..., retained_evidence_sets: _Optional[_Iterable[_Union[RetainedEvidenceSet, _Mapping]]] = ..., phase: _Optional[str] = ...) -> None: ...
+    repository_root: str
+    external_inputs: _containers.RepeatedCompositeFieldContainer[ExternalInputRoot]
+    def __init__(self, scenario: _Optional[str] = ..., path: _Optional[str] = ..., include_execution: _Optional[bool] = ..., capability_subset: _Optional[_Iterable[str]] = ..., retained_evidence_sets: _Optional[_Iterable[_Union[RetainedEvidenceSet, _Mapping]]] = ..., phase: _Optional[str] = ..., repository_root: _Optional[str] = ..., external_inputs: _Optional[_Iterable[_Union[ExternalInputRoot, _Mapping]]] = ...) -> None: ...
+
+class ExternalInputRoot(_message.Message):
+    __slots__ = ("name", "path", "inputs", "files")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    INPUTS_FIELD_NUMBER: _ClassVar[int]
+    FILES_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    path: str
+    inputs: _containers.RepeatedScalarFieldContainer[str]
+    files: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, name: _Optional[str] = ..., path: _Optional[str] = ..., inputs: _Optional[_Iterable[str]] = ..., files: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class ValidateTargetRequest(_message.Message):
     __slots__ = ("target", "include_execution", "path", "capability_subset", "exclude", "retained_evidence_sets", "phase")

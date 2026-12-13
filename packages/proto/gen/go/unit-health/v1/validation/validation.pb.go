@@ -7,7 +7,8 @@
 package validation_v1
 
 import (
-	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
+	v11 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
+	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -47,8 +48,12 @@ type ValidateScenarioRequest struct {
 	ReviewedCohortId         string `protobuf:"bytes,7,opt,name=reviewed_cohort_id,json=reviewedCohortId,proto3" json:"reviewed_cohort_id,omitempty"`
 	ReviewedSourceIdentity   string `protobuf:"bytes,8,opt,name=reviewed_source_identity,json=reviewedSourceIdentity,proto3" json:"reviewed_source_identity,omitempty"`
 	ReviewedObservationCount uint32 `protobuf:"varint,9,opt,name=reviewed_observation_count,json=reviewedObservationCount,proto3" json:"reviewed_observation_count,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	// Repository-relative external files that affect test evidence. The
+	// provider resolves and hashes them into evidence and reliability identity.
+	RepositoryRoot string                  `protobuf:"bytes,10,opt,name=repository_root,json=repositoryRoot,proto3" json:"repository_root,omitempty"`
+	ExternalInputs []*v1.ExternalInputRoot `protobuf:"bytes,11,rep,name=external_inputs,json=externalInputs,proto3" json:"external_inputs,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ValidateScenarioRequest) Reset() {
@@ -144,6 +149,20 @@ func (x *ValidateScenarioRequest) GetReviewedObservationCount() uint32 {
 	return 0
 }
 
+func (x *ValidateScenarioRequest) GetRepositoryRoot() string {
+	if x != nil {
+		return x.RepositoryRoot
+	}
+	return ""
+}
+
+func (x *ValidateScenarioRequest) GetExternalInputs() []*v1.ExternalInputRoot {
+	if x != nil {
+		return x.ExternalInputs
+	}
+	return nil
+}
+
 type ValidateScenarioResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Stable run identifier for this validation invocation.
@@ -151,22 +170,22 @@ type ValidateScenarioResponse struct {
 	// Overall status. Canonical planned values: passed, failed, degraded, error.
 	Status string `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
 	// Human-readable summary for CLI and UI preview surfaces.
-	Summary        string                 `protobuf:"bytes,3,opt,name=summary,proto3" json:"summary,omitempty"`
-	Scenario       string                 `protobuf:"bytes,4,opt,name=scenario,proto3" json:"scenario,omitempty"`
-	TargetKind     string                 `protobuf:"bytes,5,opt,name=target_kind,json=targetKind,proto3" json:"target_kind,omitempty"`
-	TargetPath     string                 `protobuf:"bytes,6,opt,name=target_path,json=targetPath,proto3" json:"target_path,omitempty"`
-	DegradedReason string                 `protobuf:"bytes,7,opt,name=degraded_reason,json=degradedReason,proto3" json:"degraded_reason,omitempty"`
-	Surfaces       []*TestSurface         `protobuf:"bytes,8,rep,name=surfaces,proto3" json:"surfaces,omitempty"`
-	Workspaces     []*TestWorkspace       `protobuf:"bytes,9,rep,name=workspaces,proto3" json:"workspaces,omitempty"`
-	Plan           *ExecutionPlan         `protobuf:"bytes,10,opt,name=plan,proto3" json:"plan,omitempty"`
-	CommandResults []*CommandResult       `protobuf:"bytes,11,rep,name=command_results,json=commandResults,proto3" json:"command_results,omitempty"`
-	Coverage       []*CoverageTarget      `protobuf:"bytes,12,rep,name=coverage,proto3" json:"coverage,omitempty"`
-	Findings       []*ValidationFinding   `protobuf:"bytes,13,rep,name=findings,proto3" json:"findings,omitempty"`
-	Diagnostics    []*Diagnostic          `protobuf:"bytes,14,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
-	Maturity       *MaturitySummary       `protobuf:"bytes,15,opt,name=maturity,proto3" json:"maturity,omitempty"`
-	Counts         *ValidationCounts      `protobuf:"bytes,16,opt,name=counts,proto3" json:"counts,omitempty"`
-	NextSteps      []string               `protobuf:"bytes,17,rep,name=next_steps,json=nextSteps,proto3" json:"next_steps,omitempty"`
-	Assessment     *v1.MaturityAssessment `protobuf:"bytes,18,opt,name=assessment,proto3" json:"assessment,omitempty"`
+	Summary        string                  `protobuf:"bytes,3,opt,name=summary,proto3" json:"summary,omitempty"`
+	Scenario       string                  `protobuf:"bytes,4,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	TargetKind     string                  `protobuf:"bytes,5,opt,name=target_kind,json=targetKind,proto3" json:"target_kind,omitempty"`
+	TargetPath     string                  `protobuf:"bytes,6,opt,name=target_path,json=targetPath,proto3" json:"target_path,omitempty"`
+	DegradedReason string                  `protobuf:"bytes,7,opt,name=degraded_reason,json=degradedReason,proto3" json:"degraded_reason,omitempty"`
+	Surfaces       []*TestSurface          `protobuf:"bytes,8,rep,name=surfaces,proto3" json:"surfaces,omitempty"`
+	Workspaces     []*TestWorkspace        `protobuf:"bytes,9,rep,name=workspaces,proto3" json:"workspaces,omitempty"`
+	Plan           *ExecutionPlan          `protobuf:"bytes,10,opt,name=plan,proto3" json:"plan,omitempty"`
+	CommandResults []*CommandResult        `protobuf:"bytes,11,rep,name=command_results,json=commandResults,proto3" json:"command_results,omitempty"`
+	Coverage       []*CoverageTarget       `protobuf:"bytes,12,rep,name=coverage,proto3" json:"coverage,omitempty"`
+	Findings       []*ValidationFinding    `protobuf:"bytes,13,rep,name=findings,proto3" json:"findings,omitempty"`
+	Diagnostics    []*Diagnostic           `protobuf:"bytes,14,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
+	Maturity       *MaturitySummary        `protobuf:"bytes,15,opt,name=maturity,proto3" json:"maturity,omitempty"`
+	Counts         *ValidationCounts       `protobuf:"bytes,16,opt,name=counts,proto3" json:"counts,omitempty"`
+	NextSteps      []string                `protobuf:"bytes,17,rep,name=next_steps,json=nextSteps,proto3" json:"next_steps,omitempty"`
+	Assessment     *v11.MaturityAssessment `protobuf:"bytes,18,opt,name=assessment,proto3" json:"assessment,omitempty"`
 	// Labeled references into this run's outputs (the run id, per-command working
 	// directories, coverage artifact locations) so operators and UIs can answer
 	// "where is this run / where are its outputs" without reconstructing paths
@@ -344,7 +363,7 @@ func (x *ValidateScenarioResponse) GetNextSteps() []string {
 	return nil
 }
 
-func (x *ValidateScenarioResponse) GetAssessment() *v1.MaturityAssessment {
+func (x *ValidateScenarioResponse) GetAssessment() *v11.MaturityAssessment {
 	if x != nil {
 		return x.Assessment
 	}
@@ -3316,7 +3335,7 @@ var File_unit_health_v1_validation_validation_proto protoreflect.FileDescriptor
 
 const file_unit_health_v1_validation_validation_proto_rawDesc = "" +
 	"\n" +
-	"*unit-health/v1/validation/validation.proto\x12 vrooli.unit_health.v1.validation\x1a\x18common/v1/maturity.proto\x1a,unit-health/v1/validation/test_quality.proto\"\xff\x02\n" +
+	"*unit-health/v1/validation/validation.proto\x12 vrooli.unit_health.v1.validation\x1a\x18common/v1/maturity.proto\x1a'scenario-validation/v1/validation.proto\x1a,unit-health/v1/validation/test_quality.proto\"\x83\x04\n" +
 	"\x17ValidateScenarioRequest\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1e\n" +
@@ -3328,7 +3347,10 @@ const file_unit_health_v1_validation_validation_proto_rawDesc = "" +
 	"\x0efast_test_only\x18\x06 \x01(\bR\ffastTestOnly\x12,\n" +
 	"\x12reviewed_cohort_id\x18\a \x01(\tR\x10reviewedCohortId\x128\n" +
 	"\x18reviewed_source_identity\x18\b \x01(\tR\x16reviewedSourceIdentity\x12<\n" +
-	"\x1areviewed_observation_count\x18\t \x01(\rR\x18reviewedObservationCount\"\xe0\x0e\n" +
+	"\x1areviewed_observation_count\x18\t \x01(\rR\x18reviewedObservationCount\x12'\n" +
+	"\x0frepository_root\x18\n" +
+	" \x01(\tR\x0erepositoryRoot\x12Y\n" +
+	"\x0fexternal_inputs\x18\v \x03(\v20.vrooli.scenario_validation.v1.ExternalInputRootR\x0eexternalInputs\"\xe0\x0e\n" +
 	"\x18ValidateScenarioResponse\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x18\n" +
@@ -3712,54 +3734,56 @@ var file_unit_health_v1_validation_validation_proto_goTypes = []any{
 	(*MaturitySummary)(nil),               // 30: vrooli.unit_health.v1.validation.MaturitySummary
 	(*ValidationCounts)(nil),              // 31: vrooli.unit_health.v1.validation.ValidationCounts
 	nil,                                   // 32: vrooli.unit_health.v1.validation.PlannedCommand.EnvironmentEntry
-	(*v1.MaturityAssessment)(nil),         // 33: common.v1.MaturityAssessment
-	(*TestQualityReport)(nil),             // 34: vrooli.unit_health.v1.validation.TestQualityReport
-	(*RequirementTraceabilityReport)(nil), // 35: vrooli.unit_health.v1.validation.RequirementTraceabilityReport
+	(*v1.ExternalInputRoot)(nil),          // 33: vrooli.scenario_validation.v1.ExternalInputRoot
+	(*v11.MaturityAssessment)(nil),        // 34: common.v1.MaturityAssessment
+	(*TestQualityReport)(nil),             // 35: vrooli.unit_health.v1.validation.TestQualityReport
+	(*RequirementTraceabilityReport)(nil), // 36: vrooli.unit_health.v1.validation.RequirementTraceabilityReport
 }
 var file_unit_health_v1_validation_validation_proto_depIdxs = []int32{
-	17, // 0: vrooli.unit_health.v1.validation.ValidateScenarioResponse.surfaces:type_name -> vrooli.unit_health.v1.validation.TestSurface
-	18, // 1: vrooli.unit_health.v1.validation.ValidateScenarioResponse.workspaces:type_name -> vrooli.unit_health.v1.validation.TestWorkspace
-	19, // 2: vrooli.unit_health.v1.validation.ValidateScenarioResponse.plan:type_name -> vrooli.unit_health.v1.validation.ExecutionPlan
-	24, // 3: vrooli.unit_health.v1.validation.ValidateScenarioResponse.command_results:type_name -> vrooli.unit_health.v1.validation.CommandResult
-	25, // 4: vrooli.unit_health.v1.validation.ValidateScenarioResponse.coverage:type_name -> vrooli.unit_health.v1.validation.CoverageTarget
-	26, // 5: vrooli.unit_health.v1.validation.ValidateScenarioResponse.findings:type_name -> vrooli.unit_health.v1.validation.ValidationFinding
-	28, // 6: vrooli.unit_health.v1.validation.ValidateScenarioResponse.diagnostics:type_name -> vrooli.unit_health.v1.validation.Diagnostic
-	30, // 7: vrooli.unit_health.v1.validation.ValidateScenarioResponse.maturity:type_name -> vrooli.unit_health.v1.validation.MaturitySummary
-	31, // 8: vrooli.unit_health.v1.validation.ValidateScenarioResponse.counts:type_name -> vrooli.unit_health.v1.validation.ValidationCounts
-	33, // 9: vrooli.unit_health.v1.validation.ValidateScenarioResponse.assessment:type_name -> common.v1.MaturityAssessment
-	16, // 10: vrooli.unit_health.v1.validation.ValidateScenarioResponse.artifacts:type_name -> vrooli.unit_health.v1.validation.Artifact
-	15, // 11: vrooli.unit_health.v1.validation.ValidateScenarioResponse.projection_checks:type_name -> vrooli.unit_health.v1.validation.ProjectionCheck
-	26, // 12: vrooli.unit_health.v1.validation.ValidateScenarioResponse.suppressed_findings:type_name -> vrooli.unit_health.v1.validation.ValidationFinding
-	34, // 13: vrooli.unit_health.v1.validation.ValidateScenarioResponse.test_quality:type_name -> vrooli.unit_health.v1.validation.TestQualityReport
-	35, // 14: vrooli.unit_health.v1.validation.ValidateScenarioResponse.traceability:type_name -> vrooli.unit_health.v1.validation.RequirementTraceabilityReport
-	14, // 15: vrooli.unit_health.v1.validation.ValidateScenarioResponse.evidence_stages:type_name -> vrooli.unit_health.v1.validation.EvidenceStages
-	3,  // 16: vrooli.unit_health.v1.validation.CorpusInventory.families:type_name -> vrooli.unit_health.v1.validation.FamilyCount
-	4,  // 17: vrooli.unit_health.v1.validation.RunCalibrationResponse.corpus:type_name -> vrooli.unit_health.v1.validation.CorpusInventory
-	5,  // 18: vrooli.unit_health.v1.validation.RunCalibrationResponse.cases:type_name -> vrooli.unit_health.v1.validation.CaseOutcome
-	6,  // 19: vrooli.unit_health.v1.validation.RunCalibrationResponse.holdout:type_name -> vrooli.unit_health.v1.validation.HoldoutComparison
-	11, // 20: vrooli.unit_health.v1.validation.RunMutationPilotResponse.receipts:type_name -> vrooli.unit_health.v1.validation.MutantReceipt
-	12, // 21: vrooli.unit_health.v1.validation.RunMutationPilotResponse.summary:type_name -> vrooli.unit_health.v1.validation.MutationSummary
-	22, // 22: vrooli.unit_health.v1.validation.TestWorkspace.resources:type_name -> vrooli.unit_health.v1.validation.ResourceLimits
-	20, // 23: vrooli.unit_health.v1.validation.ExecutionPlan.commands:type_name -> vrooli.unit_health.v1.validation.PlannedCommand
-	32, // 24: vrooli.unit_health.v1.validation.PlannedCommand.environment:type_name -> vrooli.unit_health.v1.validation.PlannedCommand.EnvironmentEntry
-	21, // 25: vrooli.unit_health.v1.validation.PlannedCommand.artifacts:type_name -> vrooli.unit_health.v1.validation.CommandArtifact
-	22, // 26: vrooli.unit_health.v1.validation.PlannedCommand.resources:type_name -> vrooli.unit_health.v1.validation.ResourceLimits
-	23, // 27: vrooli.unit_health.v1.validation.PlannedCommand.hermetic:type_name -> vrooli.unit_health.v1.validation.HermeticPolicy
-	27, // 28: vrooli.unit_health.v1.validation.ValidationFinding.suppression_reasons:type_name -> vrooli.unit_health.v1.validation.SuppressionReason
-	29, // 29: vrooli.unit_health.v1.validation.Diagnostic.reliability:type_name -> vrooli.unit_health.v1.validation.ReliabilityObservation
-	0,  // 30: vrooli.unit_health.v1.validation.ValidationService.ValidateScenario:input_type -> vrooli.unit_health.v1.validation.ValidateScenarioRequest
-	2,  // 31: vrooli.unit_health.v1.validation.ValidationService.RunCalibration:input_type -> vrooli.unit_health.v1.validation.RunCalibrationRequest
-	8,  // 32: vrooli.unit_health.v1.validation.ValidationService.ReadTestBody:input_type -> vrooli.unit_health.v1.validation.ReadTestBodyRequest
-	10, // 33: vrooli.unit_health.v1.validation.ValidationService.RunMutationPilot:input_type -> vrooli.unit_health.v1.validation.RunMutationPilotRequest
-	1,  // 34: vrooli.unit_health.v1.validation.ValidationService.ValidateScenario:output_type -> vrooli.unit_health.v1.validation.ValidateScenarioResponse
-	7,  // 35: vrooli.unit_health.v1.validation.ValidationService.RunCalibration:output_type -> vrooli.unit_health.v1.validation.RunCalibrationResponse
-	9,  // 36: vrooli.unit_health.v1.validation.ValidationService.ReadTestBody:output_type -> vrooli.unit_health.v1.validation.ReadTestBodyResponse
-	13, // 37: vrooli.unit_health.v1.validation.ValidationService.RunMutationPilot:output_type -> vrooli.unit_health.v1.validation.RunMutationPilotResponse
-	34, // [34:38] is the sub-list for method output_type
-	30, // [30:34] is the sub-list for method input_type
-	30, // [30:30] is the sub-list for extension type_name
-	30, // [30:30] is the sub-list for extension extendee
-	0,  // [0:30] is the sub-list for field type_name
+	33, // 0: vrooli.unit_health.v1.validation.ValidateScenarioRequest.external_inputs:type_name -> vrooli.scenario_validation.v1.ExternalInputRoot
+	17, // 1: vrooli.unit_health.v1.validation.ValidateScenarioResponse.surfaces:type_name -> vrooli.unit_health.v1.validation.TestSurface
+	18, // 2: vrooli.unit_health.v1.validation.ValidateScenarioResponse.workspaces:type_name -> vrooli.unit_health.v1.validation.TestWorkspace
+	19, // 3: vrooli.unit_health.v1.validation.ValidateScenarioResponse.plan:type_name -> vrooli.unit_health.v1.validation.ExecutionPlan
+	24, // 4: vrooli.unit_health.v1.validation.ValidateScenarioResponse.command_results:type_name -> vrooli.unit_health.v1.validation.CommandResult
+	25, // 5: vrooli.unit_health.v1.validation.ValidateScenarioResponse.coverage:type_name -> vrooli.unit_health.v1.validation.CoverageTarget
+	26, // 6: vrooli.unit_health.v1.validation.ValidateScenarioResponse.findings:type_name -> vrooli.unit_health.v1.validation.ValidationFinding
+	28, // 7: vrooli.unit_health.v1.validation.ValidateScenarioResponse.diagnostics:type_name -> vrooli.unit_health.v1.validation.Diagnostic
+	30, // 8: vrooli.unit_health.v1.validation.ValidateScenarioResponse.maturity:type_name -> vrooli.unit_health.v1.validation.MaturitySummary
+	31, // 9: vrooli.unit_health.v1.validation.ValidateScenarioResponse.counts:type_name -> vrooli.unit_health.v1.validation.ValidationCounts
+	34, // 10: vrooli.unit_health.v1.validation.ValidateScenarioResponse.assessment:type_name -> common.v1.MaturityAssessment
+	16, // 11: vrooli.unit_health.v1.validation.ValidateScenarioResponse.artifacts:type_name -> vrooli.unit_health.v1.validation.Artifact
+	15, // 12: vrooli.unit_health.v1.validation.ValidateScenarioResponse.projection_checks:type_name -> vrooli.unit_health.v1.validation.ProjectionCheck
+	26, // 13: vrooli.unit_health.v1.validation.ValidateScenarioResponse.suppressed_findings:type_name -> vrooli.unit_health.v1.validation.ValidationFinding
+	35, // 14: vrooli.unit_health.v1.validation.ValidateScenarioResponse.test_quality:type_name -> vrooli.unit_health.v1.validation.TestQualityReport
+	36, // 15: vrooli.unit_health.v1.validation.ValidateScenarioResponse.traceability:type_name -> vrooli.unit_health.v1.validation.RequirementTraceabilityReport
+	14, // 16: vrooli.unit_health.v1.validation.ValidateScenarioResponse.evidence_stages:type_name -> vrooli.unit_health.v1.validation.EvidenceStages
+	3,  // 17: vrooli.unit_health.v1.validation.CorpusInventory.families:type_name -> vrooli.unit_health.v1.validation.FamilyCount
+	4,  // 18: vrooli.unit_health.v1.validation.RunCalibrationResponse.corpus:type_name -> vrooli.unit_health.v1.validation.CorpusInventory
+	5,  // 19: vrooli.unit_health.v1.validation.RunCalibrationResponse.cases:type_name -> vrooli.unit_health.v1.validation.CaseOutcome
+	6,  // 20: vrooli.unit_health.v1.validation.RunCalibrationResponse.holdout:type_name -> vrooli.unit_health.v1.validation.HoldoutComparison
+	11, // 21: vrooli.unit_health.v1.validation.RunMutationPilotResponse.receipts:type_name -> vrooli.unit_health.v1.validation.MutantReceipt
+	12, // 22: vrooli.unit_health.v1.validation.RunMutationPilotResponse.summary:type_name -> vrooli.unit_health.v1.validation.MutationSummary
+	22, // 23: vrooli.unit_health.v1.validation.TestWorkspace.resources:type_name -> vrooli.unit_health.v1.validation.ResourceLimits
+	20, // 24: vrooli.unit_health.v1.validation.ExecutionPlan.commands:type_name -> vrooli.unit_health.v1.validation.PlannedCommand
+	32, // 25: vrooli.unit_health.v1.validation.PlannedCommand.environment:type_name -> vrooli.unit_health.v1.validation.PlannedCommand.EnvironmentEntry
+	21, // 26: vrooli.unit_health.v1.validation.PlannedCommand.artifacts:type_name -> vrooli.unit_health.v1.validation.CommandArtifact
+	22, // 27: vrooli.unit_health.v1.validation.PlannedCommand.resources:type_name -> vrooli.unit_health.v1.validation.ResourceLimits
+	23, // 28: vrooli.unit_health.v1.validation.PlannedCommand.hermetic:type_name -> vrooli.unit_health.v1.validation.HermeticPolicy
+	27, // 29: vrooli.unit_health.v1.validation.ValidationFinding.suppression_reasons:type_name -> vrooli.unit_health.v1.validation.SuppressionReason
+	29, // 30: vrooli.unit_health.v1.validation.Diagnostic.reliability:type_name -> vrooli.unit_health.v1.validation.ReliabilityObservation
+	0,  // 31: vrooli.unit_health.v1.validation.ValidationService.ValidateScenario:input_type -> vrooli.unit_health.v1.validation.ValidateScenarioRequest
+	2,  // 32: vrooli.unit_health.v1.validation.ValidationService.RunCalibration:input_type -> vrooli.unit_health.v1.validation.RunCalibrationRequest
+	8,  // 33: vrooli.unit_health.v1.validation.ValidationService.ReadTestBody:input_type -> vrooli.unit_health.v1.validation.ReadTestBodyRequest
+	10, // 34: vrooli.unit_health.v1.validation.ValidationService.RunMutationPilot:input_type -> vrooli.unit_health.v1.validation.RunMutationPilotRequest
+	1,  // 35: vrooli.unit_health.v1.validation.ValidationService.ValidateScenario:output_type -> vrooli.unit_health.v1.validation.ValidateScenarioResponse
+	7,  // 36: vrooli.unit_health.v1.validation.ValidationService.RunCalibration:output_type -> vrooli.unit_health.v1.validation.RunCalibrationResponse
+	9,  // 37: vrooli.unit_health.v1.validation.ValidationService.ReadTestBody:output_type -> vrooli.unit_health.v1.validation.ReadTestBodyResponse
+	13, // 38: vrooli.unit_health.v1.validation.ValidationService.RunMutationPilot:output_type -> vrooli.unit_health.v1.validation.RunMutationPilotResponse
+	35, // [35:39] is the sub-list for method output_type
+	31, // [31:35] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_unit_health_v1_validation_validation_proto_init() }

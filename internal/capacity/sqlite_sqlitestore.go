@@ -18,24 +18,8 @@ import (
 )
 
 func (s *SQLiteStore) ListFootprints(ctx context.Context, filter FootprintFilter) ([]Footprint, error) {
-	query := `SELECT resource, rung, tunables_key, gpu_index, peak_bytes, samples, first_seen_at, last_seen_at, source FROM capacity_footprints WHERE 1=1`
-	var args []any
-	if filter.Resource != "" {
-		query += ` AND resource = ?`
-		args = append(args, filter.Resource)
-	}
-	if filter.Rung != "" {
-		query += ` AND rung = ?`
-		args = append(args, filter.Rung)
-	}
-	if filter.TunablesKey != nil {
-		query += ` AND tunables_key = ?`
-		args = append(args, *filter.TunablesKey)
-	}
-	if filter.GPUIndex != nil {
-		query += ` AND gpu_index = ?`
-		args = append(args, *filter.GPUIndex)
-	}
+	where, args := footprintWhere(filter)
+	query := `SELECT resource, rung, tunables_key, gpu_index, peak_bytes, samples, first_seen_at, last_seen_at, source FROM capacity_footprints` + where
 	query += ` ORDER BY resource, peak_bytes DESC, rung, tunables_key, gpu_index`
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -53,14 +37,35 @@ func (s *SQLiteStore) ListFootprints(ctx context.Context, filter FootprintFilter
 	return out, rows.Err()
 }
 
-func (s *SQLiteStore) ResetFootprints(ctx context.Context, resource string) (int64, error) {
-	query := `DELETE FROM capacity_footprints`
+// footprintWhere selects the footprint rows a filter names; an empty filter
+// names every row.
+func footprintWhere(filter FootprintFilter) (string, []any) {
+	where := ` WHERE 1=1`
 	var args []any
-	if strings.TrimSpace(resource) != "" {
-		query += ` WHERE resource = ?`
-		args = append(args, strings.TrimSpace(resource))
+	if resource := strings.TrimSpace(filter.Resource); resource != "" {
+		where += ` AND resource = ?`
+		args = append(args, resource)
 	}
-	result, err := s.db.ExecContext(ctx, query, args...)
+	if rung := strings.TrimSpace(filter.Rung); rung != "" {
+		where += ` AND rung = ?`
+		args = append(args, rung)
+	}
+	if filter.TunablesKey != nil {
+		where += ` AND tunables_key = ?`
+		args = append(args, *filter.TunablesKey)
+	}
+	if filter.GPUIndex != nil {
+		where += ` AND gpu_index = ?`
+		args = append(args, *filter.GPUIndex)
+	}
+	return where, args
+}
+
+// ResetFootprints deletes the footprint rows the filter names: one resource,
+// one rung of it, or one rung under one tunables key.
+func (s *SQLiteStore) ResetFootprints(ctx context.Context, filter FootprintFilter) (int64, error) {
+	where, args := footprintWhere(filter)
+	result, err := s.db.ExecContext(ctx, `DELETE FROM capacity_footprints`+where, args...)
 	if err != nil {
 		return 0, fmt.Errorf("reset capacity footprints: %w", err)
 	}
@@ -169,7 +174,7 @@ func (s *SQLiteStore) GetPolicy(ctx context.Context) (Policy, error) {
 }
 
 // sweepCursorKey is the reserved capacity_policy row holding the last
-// resident-claim sweep time (§8.6). It is NOT a tunable lever: withKey rejects
+// resident-claim sweep time. It is NOT a tunable lever: withKey rejects
 // it as unknown, so GetPolicy skips it and `policy get` never lists it. Storing
 // it in the existing key/value table avoids a schema migration while letting the
 // debounce survive across the short-lived CLI/maintenance processes that drive
@@ -280,7 +285,8 @@ SELECT claim_id, owner_kind, owner_id, instance_id, resource_kind, gpu_index,
   amount_bytes, preferred_bytes, floor_bytes, priority, protected, yield_when_idle, status,
   activity_state, generation, created_at, updated_at, last_heartbeat_at,
   heartbeat_deadline_at, last_active_at, degrade_profile,
-  observed_bytes, observed_peak_bytes, observed_at, idle_unload_ttl_seconds, idle_grace_seconds
+  observed_bytes, observed_peak_bytes, observed_at, idle_unload_ttl_seconds, idle_grace_seconds,
+  holder_pid, holder_start, holder_namespace, deferred, amount_changed_at
 FROM capacity_claims`
 
 func getClaimTx(ctx context.Context, tx *sql.Tx, claimID string) (CapacityClaim, error) {
@@ -322,6 +328,8 @@ func scanClaimRow(row rowScanner) (CapacityClaim, error) {
 		observedAt   sql.NullString
 		idleUnloadTS int64
 		idleGraceS   int64
+		deferred     int64
+		amountAt     sql.NullString
 	)
 	if err := row.Scan(
 		&c.ClaimID, &c.OwnerKind, &c.OwnerID, &c.InstanceID, &c.ResourceKind, &gpuIndex,
@@ -329,6 +337,7 @@ func scanClaimRow(row rowScanner) (CapacityClaim, error) {
 		&c.ActivityState, &c.Generation, &created, &updated, &lastHB,
 		&hbDeadline, &lastActive, &profile,
 		&c.ObservedBytes, &c.ObservedPeakBytes, &observedAt, &idleUnloadTS, &idleGraceS,
+		&c.Holder.PID, &c.Holder.Start, &c.Holder.Namespace, &deferred, &amountAt,
 	); err != nil {
 		return CapacityClaim{}, err
 	}
@@ -340,6 +349,7 @@ func scanClaimRow(row rowScanner) (CapacityClaim, error) {
 	}
 	c.Protected = protected != 0
 	c.YieldWhenIdle = yieldOnIdle != 0
+	c.Deferred = deferred != 0
 	var err error
 	if c.CreatedAt, err = sqliteutil.ParseRequiredTime(created); err != nil {
 		return CapacityClaim{}, err
@@ -357,6 +367,9 @@ func scanClaimRow(row rowScanner) (CapacityClaim, error) {
 		return CapacityClaim{}, err
 	}
 	if c.ObservedAt, err = sqliteutil.ParseOptionalTime(observedAt); err != nil {
+		return CapacityClaim{}, err
+	}
+	if c.AmountChangedAt, err = sqliteutil.ParseOptionalTime(amountAt); err != nil {
 		return CapacityClaim{}, err
 	}
 	if c.DegradeProfile, err = unmarshalProfile(profile); err != nil {

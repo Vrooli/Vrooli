@@ -642,9 +642,14 @@ type ValidateScenarioRequest struct {
 	RetainedEvidenceSets []*RetainedEvidenceSet `protobuf:"bytes,5,rep,name=retained_evidence_sets,json=retainedEvidenceSets,proto3" json:"retained_evidence_sets,omitempty"`
 	// Test Genie phase selected by the descriptor. Providers that serve several
 	// phases use this to select the corresponding assessment and execution.
-	Phase         string `protobuf:"bytes,6,opt,name=phase,proto3" json:"phase,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Phase string `protobuf:"bytes,6,opt,name=phase,proto3" json:"phase,omitempty"`
+	// Repository root used to resolve repository-relative external inputs.
+	// Providers must keep resolution inside this root and include the resulting
+	// file inputs in their own evidence identity.
+	RepositoryRoot string               `protobuf:"bytes,7,opt,name=repository_root,json=repositoryRoot,proto3" json:"repository_root,omitempty"`
+	ExternalInputs []*ExternalInputRoot `protobuf:"bytes,8,rep,name=external_inputs,json=externalInputs,proto3" json:"external_inputs,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ValidateScenarioRequest) Reset() {
@@ -719,6 +724,92 @@ func (x *ValidateScenarioRequest) GetPhase() string {
 	return ""
 }
 
+func (x *ValidateScenarioRequest) GetRepositoryRoot() string {
+	if x != nil {
+		return x.RepositoryRoot
+	}
+	return ""
+}
+
+func (x *ValidateScenarioRequest) GetExternalInputs() []*ExternalInputRoot {
+	if x != nil {
+		return x.ExternalInputs
+	}
+	return nil
+}
+
+// ExternalInputRoot declares repository-local files outside the scenario path
+// that affect a validation result. The receiving provider resolves and hashes
+// these inputs; callers do not supply a digest that could hide missing inputs.
+type ExternalInputRoot struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Name   string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Path   string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	Inputs []string               `protobuf:"bytes,3,rep,name=inputs,proto3" json:"inputs,omitempty"`
+	// Exact files discovered from a provider's build graph, rooted at path.
+	Files         []string `protobuf:"bytes,4,rep,name=files,proto3" json:"files,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExternalInputRoot) Reset() {
+	*x = ExternalInputRoot{}
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExternalInputRoot) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExternalInputRoot) ProtoMessage() {}
+
+func (x *ExternalInputRoot) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExternalInputRoot.ProtoReflect.Descriptor instead.
+func (*ExternalInputRoot) Descriptor() ([]byte, []int) {
+	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ExternalInputRoot) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ExternalInputRoot) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *ExternalInputRoot) GetInputs() []string {
+	if x != nil {
+		return x.Inputs
+	}
+	return nil
+}
+
+func (x *ExternalInputRoot) GetFiles() []string {
+	if x != nil {
+		return x.Files
+	}
+	return nil
+}
+
 type ValidateTargetRequest struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	Target           *v1.ValidationTarget   `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
@@ -738,7 +829,7 @@ type ValidateTargetRequest struct {
 
 func (x *ValidateTargetRequest) Reset() {
 	*x = ValidateTargetRequest{}
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[6]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -750,7 +841,7 @@ func (x *ValidateTargetRequest) String() string {
 func (*ValidateTargetRequest) ProtoMessage() {}
 
 func (x *ValidateTargetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[6]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -763,7 +854,7 @@ func (x *ValidateTargetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateTargetRequest.ProtoReflect.Descriptor instead.
 func (*ValidateTargetRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{6}
+	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ValidateTargetRequest) GetTarget() *v1.ValidationTarget {
@@ -832,7 +923,7 @@ type ValidateTargetResponse struct {
 
 func (x *ValidateTargetResponse) Reset() {
 	*x = ValidateTargetResponse{}
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[7]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -844,7 +935,7 @@ func (x *ValidateTargetResponse) String() string {
 func (*ValidateTargetResponse) ProtoMessage() {}
 
 func (x *ValidateTargetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[7]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -857,7 +948,7 @@ func (x *ValidateTargetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateTargetResponse.ProtoReflect.Descriptor instead.
 func (*ValidateTargetResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{7}
+	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ValidateTargetResponse) GetTarget() *v1.ValidationTarget {
@@ -924,7 +1015,7 @@ type ValidateScenarioResponse struct {
 
 func (x *ValidateScenarioResponse) Reset() {
 	*x = ValidateScenarioResponse{}
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[8]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -936,7 +1027,7 @@ func (x *ValidateScenarioResponse) String() string {
 func (*ValidateScenarioResponse) ProtoMessage() {}
 
 func (x *ValidateScenarioResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[8]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -949,7 +1040,7 @@ func (x *ValidateScenarioResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateScenarioResponse.ProtoReflect.Descriptor instead.
 func (*ValidateScenarioResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{8}
+	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ValidateScenarioResponse) GetScenario() string {
@@ -1005,7 +1096,7 @@ type ValidationRunError struct {
 
 func (x *ValidationRunError) Reset() {
 	*x = ValidationRunError{}
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[9]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1017,7 +1108,7 @@ func (x *ValidationRunError) String() string {
 func (*ValidationRunError) ProtoMessage() {}
 
 func (x *ValidationRunError) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[9]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1030,7 +1121,7 @@ func (x *ValidationRunError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidationRunError.ProtoReflect.Descriptor instead.
 func (*ValidationRunError) Descriptor() ([]byte, []int) {
-	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{9}
+	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ValidationRunError) GetCode() ValidationRunErrorCode {
@@ -1082,7 +1173,7 @@ type ValidationRun struct {
 
 func (x *ValidationRun) Reset() {
 	*x = ValidationRun{}
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[10]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1094,7 +1185,7 @@ func (x *ValidationRun) String() string {
 func (*ValidationRun) ProtoMessage() {}
 
 func (x *ValidationRun) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[10]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1107,7 +1198,7 @@ func (x *ValidationRun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidationRun.ProtoReflect.Descriptor instead.
 func (*ValidationRun) Descriptor() ([]byte, []int) {
-	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{10}
+	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ValidationRun) GetRunId() string {
@@ -1249,7 +1340,7 @@ type StartValidationRunRequest struct {
 
 func (x *StartValidationRunRequest) Reset() {
 	*x = StartValidationRunRequest{}
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[11]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1261,7 +1352,7 @@ func (x *StartValidationRunRequest) String() string {
 func (*StartValidationRunRequest) ProtoMessage() {}
 
 func (x *StartValidationRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[11]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1274,7 +1365,7 @@ func (x *StartValidationRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartValidationRunRequest.ProtoReflect.Descriptor instead.
 func (*StartValidationRunRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{11}
+	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *StartValidationRunRequest) GetScenario() string {
@@ -1342,7 +1433,7 @@ type BrowserCaseSelector struct {
 
 func (x *BrowserCaseSelector) Reset() {
 	*x = BrowserCaseSelector{}
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[12]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1354,7 +1445,7 @@ func (x *BrowserCaseSelector) String() string {
 func (*BrowserCaseSelector) ProtoMessage() {}
 
 func (x *BrowserCaseSelector) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[12]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1367,7 +1458,7 @@ func (x *BrowserCaseSelector) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BrowserCaseSelector.ProtoReflect.Descriptor instead.
 func (*BrowserCaseSelector) Descriptor() ([]byte, []int) {
-	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{12}
+	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *BrowserCaseSelector) GetCasePaths() []string {
@@ -1426,7 +1517,7 @@ type DesktopValidationBinding struct {
 
 func (x *DesktopValidationBinding) Reset() {
 	*x = DesktopValidationBinding{}
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[13]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1438,7 +1529,7 @@ func (x *DesktopValidationBinding) String() string {
 func (*DesktopValidationBinding) ProtoMessage() {}
 
 func (x *DesktopValidationBinding) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[13]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1451,7 +1542,7 @@ func (x *DesktopValidationBinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopValidationBinding.ProtoReflect.Descriptor instead.
 func (*DesktopValidationBinding) Descriptor() ([]byte, []int) {
-	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{13}
+	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *DesktopValidationBinding) GetTargetId() string {
@@ -1596,7 +1687,7 @@ type StartValidationRunResponse struct {
 
 func (x *StartValidationRunResponse) Reset() {
 	*x = StartValidationRunResponse{}
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[14]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1608,7 +1699,7 @@ func (x *StartValidationRunResponse) String() string {
 func (*StartValidationRunResponse) ProtoMessage() {}
 
 func (x *StartValidationRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[14]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1621,7 +1712,7 @@ func (x *StartValidationRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartValidationRunResponse.ProtoReflect.Descriptor instead.
 func (*StartValidationRunResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{14}
+	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *StartValidationRunResponse) GetRun() *ValidationRun {
@@ -1640,7 +1731,7 @@ type GetValidationRunRequest struct {
 
 func (x *GetValidationRunRequest) Reset() {
 	*x = GetValidationRunRequest{}
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[15]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1652,7 +1743,7 @@ func (x *GetValidationRunRequest) String() string {
 func (*GetValidationRunRequest) ProtoMessage() {}
 
 func (x *GetValidationRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[15]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1665,7 +1756,7 @@ func (x *GetValidationRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetValidationRunRequest.ProtoReflect.Descriptor instead.
 func (*GetValidationRunRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{15}
+	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetValidationRunRequest) GetRunId() string {
@@ -1684,7 +1775,7 @@ type GetValidationRunResponse struct {
 
 func (x *GetValidationRunResponse) Reset() {
 	*x = GetValidationRunResponse{}
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[16]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1696,7 +1787,7 @@ func (x *GetValidationRunResponse) String() string {
 func (*GetValidationRunResponse) ProtoMessage() {}
 
 func (x *GetValidationRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[16]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1709,7 +1800,7 @@ func (x *GetValidationRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetValidationRunResponse.ProtoReflect.Descriptor instead.
 func (*GetValidationRunResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{16}
+	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetValidationRunResponse) GetRun() *ValidationRun {
@@ -1731,7 +1822,7 @@ type WaitValidationRunRequest struct {
 
 func (x *WaitValidationRunRequest) Reset() {
 	*x = WaitValidationRunRequest{}
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[17]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1743,7 +1834,7 @@ func (x *WaitValidationRunRequest) String() string {
 func (*WaitValidationRunRequest) ProtoMessage() {}
 
 func (x *WaitValidationRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[17]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1756,7 +1847,7 @@ func (x *WaitValidationRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitValidationRunRequest.ProtoReflect.Descriptor instead.
 func (*WaitValidationRunRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{17}
+	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *WaitValidationRunRequest) GetRunId() string {
@@ -1782,7 +1873,7 @@ type WaitValidationRunResponse struct {
 
 func (x *WaitValidationRunResponse) Reset() {
 	*x = WaitValidationRunResponse{}
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[18]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1794,7 +1885,7 @@ func (x *WaitValidationRunResponse) String() string {
 func (*WaitValidationRunResponse) ProtoMessage() {}
 
 func (x *WaitValidationRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[18]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1807,7 +1898,7 @@ func (x *WaitValidationRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitValidationRunResponse.ProtoReflect.Descriptor instead.
 func (*WaitValidationRunResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{18}
+	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *WaitValidationRunResponse) GetRun() *ValidationRun {
@@ -1827,7 +1918,7 @@ type AbortValidationRunRequest struct {
 
 func (x *AbortValidationRunRequest) Reset() {
 	*x = AbortValidationRunRequest{}
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[19]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1839,7 +1930,7 @@ func (x *AbortValidationRunRequest) String() string {
 func (*AbortValidationRunRequest) ProtoMessage() {}
 
 func (x *AbortValidationRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[19]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1852,7 +1943,7 @@ func (x *AbortValidationRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbortValidationRunRequest.ProtoReflect.Descriptor instead.
 func (*AbortValidationRunRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{19}
+	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *AbortValidationRunRequest) GetRunId() string {
@@ -1878,7 +1969,7 @@ type AbortValidationRunResponse struct {
 
 func (x *AbortValidationRunResponse) Reset() {
 	*x = AbortValidationRunResponse{}
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[20]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1890,7 +1981,7 @@ func (x *AbortValidationRunResponse) String() string {
 func (*AbortValidationRunResponse) ProtoMessage() {}
 
 func (x *AbortValidationRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[20]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1903,7 +1994,7 @@ func (x *AbortValidationRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbortValidationRunResponse.ProtoReflect.Descriptor instead.
 func (*AbortValidationRunResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{20}
+	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *AbortValidationRunResponse) GetRun() *ValidationRun {
@@ -1931,7 +2022,7 @@ type FixRequest struct {
 
 func (x *FixRequest) Reset() {
 	*x = FixRequest{}
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[21]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1943,7 +2034,7 @@ func (x *FixRequest) String() string {
 func (*FixRequest) ProtoMessage() {}
 
 func (x *FixRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[21]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1956,7 +2047,7 @@ func (x *FixRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FixRequest.ProtoReflect.Descriptor instead.
 func (*FixRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{21}
+	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *FixRequest) GetScenario() string {
@@ -2003,7 +2094,7 @@ type FixCandidate struct {
 
 func (x *FixCandidate) Reset() {
 	*x = FixCandidate{}
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[22]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2015,7 +2106,7 @@ func (x *FixCandidate) String() string {
 func (*FixCandidate) ProtoMessage() {}
 
 func (x *FixCandidate) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[22]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2028,7 +2119,7 @@ func (x *FixCandidate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FixCandidate.ProtoReflect.Descriptor instead.
 func (*FixCandidate) Descriptor() ([]byte, []int) {
-	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{22}
+	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *FixCandidate) GetRuleId() string {
@@ -2090,7 +2181,7 @@ type FixResponse struct {
 
 func (x *FixResponse) Reset() {
 	*x = FixResponse{}
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[23]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2102,7 +2193,7 @@ func (x *FixResponse) String() string {
 func (*FixResponse) ProtoMessage() {}
 
 func (x *FixResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_validation_v1_validation_proto_msgTypes[23]
+	mi := &file_scenario_validation_v1_validation_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2115,7 +2206,7 @@ func (x *FixResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FixResponse.ProtoReflect.Descriptor instead.
 func (*FixResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{23}
+	return file_scenario_validation_v1_validation_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *FixResponse) GetScenario() string {
@@ -2178,14 +2269,21 @@ const file_scenario_validation_v1_validation_proto_rawDesc = "" +
 	"\x06run_id\x18\x04 \x01(\tR\x05runId\x12-\n" +
 	"\x12candidate_identity\x18\x05 \x01(\tR\x11candidateIdentity\x12%\n" +
 	"\x0ecatalog_digest\x18\x06 \x01(\tR\rcatalogDigest\x124\n" +
-	"\tartifacts\x18\a \x03(\v2\x16.common.v1.EvidenceRefR\tartifacts\"\xa3\x02\n" +
+	"\tartifacts\x18\a \x03(\v2\x16.common.v1.EvidenceRefR\tartifacts\"\xa7\x03\n" +
 	"\x17ValidateScenarioRequest\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12+\n" +
 	"\x11include_execution\x18\x03 \x01(\bR\x10includeExecution\x12+\n" +
 	"\x11capability_subset\x18\x04 \x03(\tR\x10capabilitySubset\x12h\n" +
 	"\x16retained_evidence_sets\x18\x05 \x03(\v22.vrooli.scenario_validation.v1.RetainedEvidenceSetR\x14retainedEvidenceSets\x12\x14\n" +
-	"\x05phase\x18\x06 \x01(\tR\x05phase\"\xd4\x02\n" +
+	"\x05phase\x18\x06 \x01(\tR\x05phase\x12'\n" +
+	"\x0frepository_root\x18\a \x01(\tR\x0erepositoryRoot\x12Y\n" +
+	"\x0fexternal_inputs\x18\b \x03(\v20.vrooli.scenario_validation.v1.ExternalInputRootR\x0eexternalInputs\"i\n" +
+	"\x11ExternalInputRoot\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x16\n" +
+	"\x06inputs\x18\x03 \x03(\tR\x06inputs\x12\x14\n" +
+	"\x05files\x18\x04 \x03(\tR\x05files\"\xd4\x02\n" +
 	"\x15ValidateTargetRequest\x123\n" +
 	"\x06target\x18\x01 \x01(\v2\x1b.common.v1.ValidationTargetR\x06target\x12+\n" +
 	"\x11include_execution\x18\x02 \x01(\bR\x10includeExecution\x12\x12\n" +
@@ -2361,7 +2459,7 @@ func file_scenario_validation_v1_validation_proto_rawDescGZIP() []byte {
 }
 
 var file_scenario_validation_v1_validation_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_scenario_validation_v1_validation_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_scenario_validation_v1_validation_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_scenario_validation_v1_validation_proto_goTypes = []any{
 	(ValidationStatus)(0),              // 0: vrooli.scenario_validation.v1.ValidationStatus
 	(ValidationRunState)(0),            // 1: vrooli.scenario_validation.v1.ValidationRunState
@@ -2372,96 +2470,98 @@ var file_scenario_validation_v1_validation_proto_goTypes = []any{
 	(*ProviderCapabilities)(nil),       // 6: vrooli.scenario_validation.v1.ProviderCapabilities
 	(*RetainedEvidenceSet)(nil),        // 7: vrooli.scenario_validation.v1.RetainedEvidenceSet
 	(*ValidateScenarioRequest)(nil),    // 8: vrooli.scenario_validation.v1.ValidateScenarioRequest
-	(*ValidateTargetRequest)(nil),      // 9: vrooli.scenario_validation.v1.ValidateTargetRequest
-	(*ValidateTargetResponse)(nil),     // 10: vrooli.scenario_validation.v1.ValidateTargetResponse
-	(*ValidateScenarioResponse)(nil),   // 11: vrooli.scenario_validation.v1.ValidateScenarioResponse
-	(*ValidationRunError)(nil),         // 12: vrooli.scenario_validation.v1.ValidationRunError
-	(*ValidationRun)(nil),              // 13: vrooli.scenario_validation.v1.ValidationRun
-	(*StartValidationRunRequest)(nil),  // 14: vrooli.scenario_validation.v1.StartValidationRunRequest
-	(*BrowserCaseSelector)(nil),        // 15: vrooli.scenario_validation.v1.BrowserCaseSelector
-	(*DesktopValidationBinding)(nil),   // 16: vrooli.scenario_validation.v1.DesktopValidationBinding
-	(*StartValidationRunResponse)(nil), // 17: vrooli.scenario_validation.v1.StartValidationRunResponse
-	(*GetValidationRunRequest)(nil),    // 18: vrooli.scenario_validation.v1.GetValidationRunRequest
-	(*GetValidationRunResponse)(nil),   // 19: vrooli.scenario_validation.v1.GetValidationRunResponse
-	(*WaitValidationRunRequest)(nil),   // 20: vrooli.scenario_validation.v1.WaitValidationRunRequest
-	(*WaitValidationRunResponse)(nil),  // 21: vrooli.scenario_validation.v1.WaitValidationRunResponse
-	(*AbortValidationRunRequest)(nil),  // 22: vrooli.scenario_validation.v1.AbortValidationRunRequest
-	(*AbortValidationRunResponse)(nil), // 23: vrooli.scenario_validation.v1.AbortValidationRunResponse
-	(*FixRequest)(nil),                 // 24: vrooli.scenario_validation.v1.FixRequest
-	(*FixCandidate)(nil),               // 25: vrooli.scenario_validation.v1.FixCandidate
-	(*FixResponse)(nil),                // 26: vrooli.scenario_validation.v1.FixResponse
-	(*timestamppb.Timestamp)(nil),      // 27: google.protobuf.Timestamp
-	(v1.ValidationTargetKind)(0),       // 28: common.v1.ValidationTargetKind
-	(*v1.EvidenceRef)(nil),             // 29: common.v1.EvidenceRef
-	(*v1.ValidationTarget)(nil),        // 30: common.v1.ValidationTarget
-	(*v1.MaturityAssessment)(nil),      // 31: common.v1.MaturityAssessment
-	(*anypb.Any)(nil),                  // 32: google.protobuf.Any
-	(*v1.ExecutionMetrics)(nil),        // 33: common.v1.ExecutionMetrics
-	(*durationpb.Duration)(nil),        // 34: google.protobuf.Duration
+	(*ExternalInputRoot)(nil),          // 9: vrooli.scenario_validation.v1.ExternalInputRoot
+	(*ValidateTargetRequest)(nil),      // 10: vrooli.scenario_validation.v1.ValidateTargetRequest
+	(*ValidateTargetResponse)(nil),     // 11: vrooli.scenario_validation.v1.ValidateTargetResponse
+	(*ValidateScenarioResponse)(nil),   // 12: vrooli.scenario_validation.v1.ValidateScenarioResponse
+	(*ValidationRunError)(nil),         // 13: vrooli.scenario_validation.v1.ValidationRunError
+	(*ValidationRun)(nil),              // 14: vrooli.scenario_validation.v1.ValidationRun
+	(*StartValidationRunRequest)(nil),  // 15: vrooli.scenario_validation.v1.StartValidationRunRequest
+	(*BrowserCaseSelector)(nil),        // 16: vrooli.scenario_validation.v1.BrowserCaseSelector
+	(*DesktopValidationBinding)(nil),   // 17: vrooli.scenario_validation.v1.DesktopValidationBinding
+	(*StartValidationRunResponse)(nil), // 18: vrooli.scenario_validation.v1.StartValidationRunResponse
+	(*GetValidationRunRequest)(nil),    // 19: vrooli.scenario_validation.v1.GetValidationRunRequest
+	(*GetValidationRunResponse)(nil),   // 20: vrooli.scenario_validation.v1.GetValidationRunResponse
+	(*WaitValidationRunRequest)(nil),   // 21: vrooli.scenario_validation.v1.WaitValidationRunRequest
+	(*WaitValidationRunResponse)(nil),  // 22: vrooli.scenario_validation.v1.WaitValidationRunResponse
+	(*AbortValidationRunRequest)(nil),  // 23: vrooli.scenario_validation.v1.AbortValidationRunRequest
+	(*AbortValidationRunResponse)(nil), // 24: vrooli.scenario_validation.v1.AbortValidationRunResponse
+	(*FixRequest)(nil),                 // 25: vrooli.scenario_validation.v1.FixRequest
+	(*FixCandidate)(nil),               // 26: vrooli.scenario_validation.v1.FixCandidate
+	(*FixResponse)(nil),                // 27: vrooli.scenario_validation.v1.FixResponse
+	(*timestamppb.Timestamp)(nil),      // 28: google.protobuf.Timestamp
+	(v1.ValidationTargetKind)(0),       // 29: common.v1.ValidationTargetKind
+	(*v1.EvidenceRef)(nil),             // 30: common.v1.EvidenceRef
+	(*v1.ValidationTarget)(nil),        // 31: common.v1.ValidationTarget
+	(*v1.MaturityAssessment)(nil),      // 32: common.v1.MaturityAssessment
+	(*anypb.Any)(nil),                  // 33: google.protobuf.Any
+	(*v1.ExecutionMetrics)(nil),        // 34: common.v1.ExecutionMetrics
+	(*durationpb.Duration)(nil),        // 35: google.protobuf.Duration
 }
 var file_scenario_validation_v1_validation_proto_depIdxs = []int32{
 	5,  // 0: vrooli.scenario_validation.v1.DescribeProviderResponse.build:type_name -> vrooli.scenario_validation.v1.ProviderBuild
 	6,  // 1: vrooli.scenario_validation.v1.DescribeProviderResponse.capabilities:type_name -> vrooli.scenario_validation.v1.ProviderCapabilities
-	27, // 2: vrooli.scenario_validation.v1.ProviderBuild.built_at:type_name -> google.protobuf.Timestamp
-	27, // 3: vrooli.scenario_validation.v1.ProviderBuild.binary_modified_at:type_name -> google.protobuf.Timestamp
-	28, // 4: vrooli.scenario_validation.v1.ProviderCapabilities.target_kinds:type_name -> common.v1.ValidationTargetKind
-	29, // 5: vrooli.scenario_validation.v1.RetainedEvidenceSet.artifacts:type_name -> common.v1.EvidenceRef
+	28, // 2: vrooli.scenario_validation.v1.ProviderBuild.built_at:type_name -> google.protobuf.Timestamp
+	28, // 3: vrooli.scenario_validation.v1.ProviderBuild.binary_modified_at:type_name -> google.protobuf.Timestamp
+	29, // 4: vrooli.scenario_validation.v1.ProviderCapabilities.target_kinds:type_name -> common.v1.ValidationTargetKind
+	30, // 5: vrooli.scenario_validation.v1.RetainedEvidenceSet.artifacts:type_name -> common.v1.EvidenceRef
 	7,  // 6: vrooli.scenario_validation.v1.ValidateScenarioRequest.retained_evidence_sets:type_name -> vrooli.scenario_validation.v1.RetainedEvidenceSet
-	30, // 7: vrooli.scenario_validation.v1.ValidateTargetRequest.target:type_name -> common.v1.ValidationTarget
-	7,  // 8: vrooli.scenario_validation.v1.ValidateTargetRequest.retained_evidence_sets:type_name -> vrooli.scenario_validation.v1.RetainedEvidenceSet
-	30, // 9: vrooli.scenario_validation.v1.ValidateTargetResponse.target:type_name -> common.v1.ValidationTarget
-	0,  // 10: vrooli.scenario_validation.v1.ValidateTargetResponse.status:type_name -> vrooli.scenario_validation.v1.ValidationStatus
-	31, // 11: vrooli.scenario_validation.v1.ValidateTargetResponse.assessment:type_name -> common.v1.MaturityAssessment
-	32, // 12: vrooli.scenario_validation.v1.ValidateTargetResponse.native_detail:type_name -> google.protobuf.Any
-	33, // 13: vrooli.scenario_validation.v1.ValidateTargetResponse.metrics:type_name -> common.v1.ExecutionMetrics
-	0,  // 14: vrooli.scenario_validation.v1.ValidateScenarioResponse.status:type_name -> vrooli.scenario_validation.v1.ValidationStatus
-	31, // 15: vrooli.scenario_validation.v1.ValidateScenarioResponse.assessment:type_name -> common.v1.MaturityAssessment
-	32, // 16: vrooli.scenario_validation.v1.ValidateScenarioResponse.native_detail:type_name -> google.protobuf.Any
-	33, // 17: vrooli.scenario_validation.v1.ValidateScenarioResponse.metrics:type_name -> common.v1.ExecutionMetrics
-	2,  // 18: vrooli.scenario_validation.v1.ValidationRunError.code:type_name -> vrooli.scenario_validation.v1.ValidationRunErrorCode
-	1,  // 19: vrooli.scenario_validation.v1.ValidationRun.state:type_name -> vrooli.scenario_validation.v1.ValidationRunState
-	27, // 20: vrooli.scenario_validation.v1.ValidationRun.created_at:type_name -> google.protobuf.Timestamp
-	27, // 21: vrooli.scenario_validation.v1.ValidationRun.started_at:type_name -> google.protobuf.Timestamp
-	27, // 22: vrooli.scenario_validation.v1.ValidationRun.completed_at:type_name -> google.protobuf.Timestamp
-	34, // 23: vrooli.scenario_validation.v1.ValidationRun.estimated_remaining:type_name -> google.protobuf.Duration
-	11, // 24: vrooli.scenario_validation.v1.ValidationRun.preliminary_static_result:type_name -> vrooli.scenario_validation.v1.ValidateScenarioResponse
-	11, // 25: vrooli.scenario_validation.v1.ValidationRun.terminal_result:type_name -> vrooli.scenario_validation.v1.ValidateScenarioResponse
-	12, // 26: vrooli.scenario_validation.v1.ValidationRun.error:type_name -> vrooli.scenario_validation.v1.ValidationRunError
-	32, // 27: vrooli.scenario_validation.v1.ValidationRun.artifact_references:type_name -> google.protobuf.Any
-	15, // 28: vrooli.scenario_validation.v1.ValidationRun.browser_case_selector:type_name -> vrooli.scenario_validation.v1.BrowserCaseSelector
-	16, // 29: vrooli.scenario_validation.v1.StartValidationRunRequest.desktop_binding:type_name -> vrooli.scenario_validation.v1.DesktopValidationBinding
-	15, // 30: vrooli.scenario_validation.v1.StartValidationRunRequest.browser_case_selector:type_name -> vrooli.scenario_validation.v1.BrowserCaseSelector
-	13, // 31: vrooli.scenario_validation.v1.StartValidationRunResponse.run:type_name -> vrooli.scenario_validation.v1.ValidationRun
-	13, // 32: vrooli.scenario_validation.v1.GetValidationRunResponse.run:type_name -> vrooli.scenario_validation.v1.ValidationRun
-	34, // 33: vrooli.scenario_validation.v1.WaitValidationRunRequest.timeout:type_name -> google.protobuf.Duration
-	13, // 34: vrooli.scenario_validation.v1.WaitValidationRunResponse.run:type_name -> vrooli.scenario_validation.v1.ValidationRun
-	13, // 35: vrooli.scenario_validation.v1.AbortValidationRunResponse.run:type_name -> vrooli.scenario_validation.v1.ValidationRun
-	25, // 36: vrooli.scenario_validation.v1.FixResponse.candidates:type_name -> vrooli.scenario_validation.v1.FixCandidate
-	8,  // 37: vrooli.scenario_validation.v1.ScenarioValidationService.ValidateScenario:input_type -> vrooli.scenario_validation.v1.ValidateScenarioRequest
-	9,  // 38: vrooli.scenario_validation.v1.ScenarioValidationService.ValidateTarget:input_type -> vrooli.scenario_validation.v1.ValidateTargetRequest
-	3,  // 39: vrooli.scenario_validation.v1.ScenarioValidationService.DescribeProvider:input_type -> vrooli.scenario_validation.v1.DescribeProviderRequest
-	24, // 40: vrooli.scenario_validation.v1.ScenarioValidationService.PreviewFix:input_type -> vrooli.scenario_validation.v1.FixRequest
-	24, // 41: vrooli.scenario_validation.v1.ScenarioValidationService.ApplyFix:input_type -> vrooli.scenario_validation.v1.FixRequest
-	14, // 42: vrooli.scenario_validation.v1.DurableValidationRunService.StartValidationRun:input_type -> vrooli.scenario_validation.v1.StartValidationRunRequest
-	18, // 43: vrooli.scenario_validation.v1.DurableValidationRunService.GetValidationRun:input_type -> vrooli.scenario_validation.v1.GetValidationRunRequest
-	20, // 44: vrooli.scenario_validation.v1.DurableValidationRunService.WaitValidationRun:input_type -> vrooli.scenario_validation.v1.WaitValidationRunRequest
-	22, // 45: vrooli.scenario_validation.v1.DurableValidationRunService.AbortValidationRun:input_type -> vrooli.scenario_validation.v1.AbortValidationRunRequest
-	14, // 46: vrooli.scenario_validation.v1.SelectedValidationRunService.StartSelectedValidationRun:input_type -> vrooli.scenario_validation.v1.StartValidationRunRequest
-	11, // 47: vrooli.scenario_validation.v1.ScenarioValidationService.ValidateScenario:output_type -> vrooli.scenario_validation.v1.ValidateScenarioResponse
-	10, // 48: vrooli.scenario_validation.v1.ScenarioValidationService.ValidateTarget:output_type -> vrooli.scenario_validation.v1.ValidateTargetResponse
-	4,  // 49: vrooli.scenario_validation.v1.ScenarioValidationService.DescribeProvider:output_type -> vrooli.scenario_validation.v1.DescribeProviderResponse
-	26, // 50: vrooli.scenario_validation.v1.ScenarioValidationService.PreviewFix:output_type -> vrooli.scenario_validation.v1.FixResponse
-	26, // 51: vrooli.scenario_validation.v1.ScenarioValidationService.ApplyFix:output_type -> vrooli.scenario_validation.v1.FixResponse
-	17, // 52: vrooli.scenario_validation.v1.DurableValidationRunService.StartValidationRun:output_type -> vrooli.scenario_validation.v1.StartValidationRunResponse
-	19, // 53: vrooli.scenario_validation.v1.DurableValidationRunService.GetValidationRun:output_type -> vrooli.scenario_validation.v1.GetValidationRunResponse
-	21, // 54: vrooli.scenario_validation.v1.DurableValidationRunService.WaitValidationRun:output_type -> vrooli.scenario_validation.v1.WaitValidationRunResponse
-	23, // 55: vrooli.scenario_validation.v1.DurableValidationRunService.AbortValidationRun:output_type -> vrooli.scenario_validation.v1.AbortValidationRunResponse
-	17, // 56: vrooli.scenario_validation.v1.SelectedValidationRunService.StartSelectedValidationRun:output_type -> vrooli.scenario_validation.v1.StartValidationRunResponse
-	47, // [47:57] is the sub-list for method output_type
-	37, // [37:47] is the sub-list for method input_type
-	37, // [37:37] is the sub-list for extension type_name
-	37, // [37:37] is the sub-list for extension extendee
-	0,  // [0:37] is the sub-list for field type_name
+	9,  // 7: vrooli.scenario_validation.v1.ValidateScenarioRequest.external_inputs:type_name -> vrooli.scenario_validation.v1.ExternalInputRoot
+	31, // 8: vrooli.scenario_validation.v1.ValidateTargetRequest.target:type_name -> common.v1.ValidationTarget
+	7,  // 9: vrooli.scenario_validation.v1.ValidateTargetRequest.retained_evidence_sets:type_name -> vrooli.scenario_validation.v1.RetainedEvidenceSet
+	31, // 10: vrooli.scenario_validation.v1.ValidateTargetResponse.target:type_name -> common.v1.ValidationTarget
+	0,  // 11: vrooli.scenario_validation.v1.ValidateTargetResponse.status:type_name -> vrooli.scenario_validation.v1.ValidationStatus
+	32, // 12: vrooli.scenario_validation.v1.ValidateTargetResponse.assessment:type_name -> common.v1.MaturityAssessment
+	33, // 13: vrooli.scenario_validation.v1.ValidateTargetResponse.native_detail:type_name -> google.protobuf.Any
+	34, // 14: vrooli.scenario_validation.v1.ValidateTargetResponse.metrics:type_name -> common.v1.ExecutionMetrics
+	0,  // 15: vrooli.scenario_validation.v1.ValidateScenarioResponse.status:type_name -> vrooli.scenario_validation.v1.ValidationStatus
+	32, // 16: vrooli.scenario_validation.v1.ValidateScenarioResponse.assessment:type_name -> common.v1.MaturityAssessment
+	33, // 17: vrooli.scenario_validation.v1.ValidateScenarioResponse.native_detail:type_name -> google.protobuf.Any
+	34, // 18: vrooli.scenario_validation.v1.ValidateScenarioResponse.metrics:type_name -> common.v1.ExecutionMetrics
+	2,  // 19: vrooli.scenario_validation.v1.ValidationRunError.code:type_name -> vrooli.scenario_validation.v1.ValidationRunErrorCode
+	1,  // 20: vrooli.scenario_validation.v1.ValidationRun.state:type_name -> vrooli.scenario_validation.v1.ValidationRunState
+	28, // 21: vrooli.scenario_validation.v1.ValidationRun.created_at:type_name -> google.protobuf.Timestamp
+	28, // 22: vrooli.scenario_validation.v1.ValidationRun.started_at:type_name -> google.protobuf.Timestamp
+	28, // 23: vrooli.scenario_validation.v1.ValidationRun.completed_at:type_name -> google.protobuf.Timestamp
+	35, // 24: vrooli.scenario_validation.v1.ValidationRun.estimated_remaining:type_name -> google.protobuf.Duration
+	12, // 25: vrooli.scenario_validation.v1.ValidationRun.preliminary_static_result:type_name -> vrooli.scenario_validation.v1.ValidateScenarioResponse
+	12, // 26: vrooli.scenario_validation.v1.ValidationRun.terminal_result:type_name -> vrooli.scenario_validation.v1.ValidateScenarioResponse
+	13, // 27: vrooli.scenario_validation.v1.ValidationRun.error:type_name -> vrooli.scenario_validation.v1.ValidationRunError
+	33, // 28: vrooli.scenario_validation.v1.ValidationRun.artifact_references:type_name -> google.protobuf.Any
+	16, // 29: vrooli.scenario_validation.v1.ValidationRun.browser_case_selector:type_name -> vrooli.scenario_validation.v1.BrowserCaseSelector
+	17, // 30: vrooli.scenario_validation.v1.StartValidationRunRequest.desktop_binding:type_name -> vrooli.scenario_validation.v1.DesktopValidationBinding
+	16, // 31: vrooli.scenario_validation.v1.StartValidationRunRequest.browser_case_selector:type_name -> vrooli.scenario_validation.v1.BrowserCaseSelector
+	14, // 32: vrooli.scenario_validation.v1.StartValidationRunResponse.run:type_name -> vrooli.scenario_validation.v1.ValidationRun
+	14, // 33: vrooli.scenario_validation.v1.GetValidationRunResponse.run:type_name -> vrooli.scenario_validation.v1.ValidationRun
+	35, // 34: vrooli.scenario_validation.v1.WaitValidationRunRequest.timeout:type_name -> google.protobuf.Duration
+	14, // 35: vrooli.scenario_validation.v1.WaitValidationRunResponse.run:type_name -> vrooli.scenario_validation.v1.ValidationRun
+	14, // 36: vrooli.scenario_validation.v1.AbortValidationRunResponse.run:type_name -> vrooli.scenario_validation.v1.ValidationRun
+	26, // 37: vrooli.scenario_validation.v1.FixResponse.candidates:type_name -> vrooli.scenario_validation.v1.FixCandidate
+	8,  // 38: vrooli.scenario_validation.v1.ScenarioValidationService.ValidateScenario:input_type -> vrooli.scenario_validation.v1.ValidateScenarioRequest
+	10, // 39: vrooli.scenario_validation.v1.ScenarioValidationService.ValidateTarget:input_type -> vrooli.scenario_validation.v1.ValidateTargetRequest
+	3,  // 40: vrooli.scenario_validation.v1.ScenarioValidationService.DescribeProvider:input_type -> vrooli.scenario_validation.v1.DescribeProviderRequest
+	25, // 41: vrooli.scenario_validation.v1.ScenarioValidationService.PreviewFix:input_type -> vrooli.scenario_validation.v1.FixRequest
+	25, // 42: vrooli.scenario_validation.v1.ScenarioValidationService.ApplyFix:input_type -> vrooli.scenario_validation.v1.FixRequest
+	15, // 43: vrooli.scenario_validation.v1.DurableValidationRunService.StartValidationRun:input_type -> vrooli.scenario_validation.v1.StartValidationRunRequest
+	19, // 44: vrooli.scenario_validation.v1.DurableValidationRunService.GetValidationRun:input_type -> vrooli.scenario_validation.v1.GetValidationRunRequest
+	21, // 45: vrooli.scenario_validation.v1.DurableValidationRunService.WaitValidationRun:input_type -> vrooli.scenario_validation.v1.WaitValidationRunRequest
+	23, // 46: vrooli.scenario_validation.v1.DurableValidationRunService.AbortValidationRun:input_type -> vrooli.scenario_validation.v1.AbortValidationRunRequest
+	15, // 47: vrooli.scenario_validation.v1.SelectedValidationRunService.StartSelectedValidationRun:input_type -> vrooli.scenario_validation.v1.StartValidationRunRequest
+	12, // 48: vrooli.scenario_validation.v1.ScenarioValidationService.ValidateScenario:output_type -> vrooli.scenario_validation.v1.ValidateScenarioResponse
+	11, // 49: vrooli.scenario_validation.v1.ScenarioValidationService.ValidateTarget:output_type -> vrooli.scenario_validation.v1.ValidateTargetResponse
+	4,  // 50: vrooli.scenario_validation.v1.ScenarioValidationService.DescribeProvider:output_type -> vrooli.scenario_validation.v1.DescribeProviderResponse
+	27, // 51: vrooli.scenario_validation.v1.ScenarioValidationService.PreviewFix:output_type -> vrooli.scenario_validation.v1.FixResponse
+	27, // 52: vrooli.scenario_validation.v1.ScenarioValidationService.ApplyFix:output_type -> vrooli.scenario_validation.v1.FixResponse
+	18, // 53: vrooli.scenario_validation.v1.DurableValidationRunService.StartValidationRun:output_type -> vrooli.scenario_validation.v1.StartValidationRunResponse
+	20, // 54: vrooli.scenario_validation.v1.DurableValidationRunService.GetValidationRun:output_type -> vrooli.scenario_validation.v1.GetValidationRunResponse
+	22, // 55: vrooli.scenario_validation.v1.DurableValidationRunService.WaitValidationRun:output_type -> vrooli.scenario_validation.v1.WaitValidationRunResponse
+	24, // 56: vrooli.scenario_validation.v1.DurableValidationRunService.AbortValidationRun:output_type -> vrooli.scenario_validation.v1.AbortValidationRunResponse
+	18, // 57: vrooli.scenario_validation.v1.SelectedValidationRunService.StartSelectedValidationRun:output_type -> vrooli.scenario_validation.v1.StartValidationRunResponse
+	48, // [48:58] is the sub-list for method output_type
+	38, // [38:48] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_scenario_validation_v1_validation_proto_init() }
@@ -2475,7 +2575,7 @@ func file_scenario_validation_v1_validation_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_scenario_validation_v1_validation_proto_rawDesc), len(file_scenario_validation_v1_validation_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   24,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   3,
 		},

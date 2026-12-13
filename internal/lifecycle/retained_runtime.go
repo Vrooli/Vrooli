@@ -230,18 +230,18 @@ func (r *Runner) VerifyRuntimeRelease(ctx context.Context, name, id string) (ret
 
 // selectRequestedRuntime is called under the ordinary scenario lock, after the
 // durable start operation exists and before any build, provider fence or stop.
-func (r *Runner) selectRequestedRuntime(name string, opts StartOptions) error {
+func (r *Runner) selectRequestedRuntime(name string, opts StartOptions) (retainedruntime.SelectionChange, error) {
 	if opts.RetainedReleaseID == "" {
 		if opts.ExpectedRetainedReleaseID != "" {
-			return fmt.Errorf("expected runtime release requires an explicit selection")
+			return retainedruntime.SelectionChange{}, fmt.Errorf("expected runtime release requires an explicit selection")
 		}
-		return nil
+		return retainedruntime.SelectionChange{}, nil
 	}
 	if opts.ExpectedRetainedReleaseID == "" {
-		return fmt.Errorf("runtime release selection requires its expected current release (source when none)")
+		return retainedruntime.SelectionChange{}, fmt.Errorf("runtime release selection requires its expected current release (source when none)")
 	}
 	if opts.lifecycleOperationID == "" {
-		return fmt.Errorf("runtime release selection requires a durable start-operation identity")
+		return retainedruntime.SelectionChange{}, fmt.Errorf("runtime release selection requires a durable start-operation identity")
 	}
 	id, expected := opts.RetainedReleaseID, opts.ExpectedRetainedReleaseID
 	if id == "source" {
@@ -251,32 +251,35 @@ func (r *Runner) selectRequestedRuntime(name string, opts StartOptions) error {
 		expected = ""
 	}
 	if id != "" && opts.ForceSetup {
-		return fmt.Errorf("retained runtime cannot be rebuilt; select source explicitly first")
+		return retainedruntime.SelectionChange{}, fmt.Errorf("retained runtime cannot be rebuilt; select source explicitly first")
 	}
 	item, err := r.loadScenarioVariant(name, opts.CustomPath, opts.Variant)
 	if err != nil {
+		return retainedruntime.SelectionChange{}, err
+	}
+	if err := r.checkRuntimeEngagement(name); err != nil {
+		return retainedruntime.SelectionChange{}, err
+	}
+	return r.runtimeReleaseStore().SelectBound(ctxOrBackground(opts.Context), name, opts.Variant, id, expected, opts.lifecycleOperationID, func(release retainedruntime.Release) error {
+		_, err := r.bindRetainedRuntime(item, release)
 		return err
-	}
-	if r.Engagements != nil {
-		info, engaged, e := r.Engagements.Engagement(name)
-		if e != nil {
-			return e
+	})
+}
+
+// Re-read owner policy after failure. A previously valid binding may no
+// longer be safe, even when the stored artifact is byte-for-byte intact.
+func (r *Runner) restoreRuntimeSelection(ctx context.Context, change retainedruntime.SelectionChange, customPath string) (retainedruntime.Selection, error) {
+	return r.runtimeReleaseStore().RollbackPrevious(ctx, change, func(prior retainedruntime.Release) error {
+		item, err := r.loadScenarioVariant(prior.Scenario, customPath, prior.Variant)
+		if err != nil {
+			return err
 		}
-		if engaged || info.Slug != "" {
-			return fmt.Errorf("runtime release selection conflicts with a baseline engagement")
+		if err := r.checkRuntimeEngagement(prior.Scenario); err != nil {
+			return err
 		}
-	}
-	if id != "" {
-		release, e := r.runtimeReleaseStore().Verify(ctxOrBackground(opts.Context), name, opts.Variant, id)
-		if e != nil {
-			return e
-		}
-		if _, e = r.bindRetainedRuntime(item, release); e != nil {
-			return e
-		}
-	}
-	_, err = r.runtimeReleaseStore().Select(ctxOrBackground(opts.Context), name, opts.Variant, id, expected, opts.lifecycleOperationID)
-	return err
+		_, err = r.bindRetainedRuntime(item, prior)
+		return err
+	})
 }
 
 // retainedSourceLayout resolves a durable selection without mutating it. A
@@ -312,15 +315,23 @@ func (r *Runner) retainedSourceLayout(item scenario.Scenario) (scenario.Scenario
 	return item, true, err
 }
 
+func (r *Runner) checkRuntimeEngagement(name string) error {
+	if r.Engagements == nil {
+		return nil
+	}
+	info, engaged, err := r.Engagements.Engagement(name)
+	if err != nil {
+		return err
+	}
+	if engaged || info.Slug != "" {
+		return fmt.Errorf("runtime release selection conflicts with a baseline engagement")
+	}
+	return nil
+}
+
 func (r *Runner) verifyRuntimeSelection(ctx context.Context, item scenario.Scenario, selection retainedruntime.Selection) (retainedruntime.Release, error) {
-	if r.Engagements != nil {
-		info, engaged, e := r.Engagements.Engagement(item.Slug)
-		if e != nil {
-			return retainedruntime.Release{}, e
-		}
-		if engaged || info.Slug != "" {
-			return retainedruntime.Release{}, fmt.Errorf("selected runtime conflicts with baseline engagement")
-		}
+	if err := r.checkRuntimeEngagement(item.Slug); err != nil {
+		return retainedruntime.Release{}, err
 	}
 	return r.runtimeReleaseStore().Verify(ctx, selection.Scenario, selection.Variant, selection.ReleaseID)
 }

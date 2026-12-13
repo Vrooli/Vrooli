@@ -73,12 +73,68 @@ STAGED_MESSAGE_SCOPE_UNSPECIFIED: StagedMessageScope
 STAGED_MESSAGE_SCOPE_WHOLE_SELECTION: StagedMessageScope
 STAGED_MESSAGE_SCOPE_LIMITED: StagedMessageScope
 
+class WorktreeSuggestionQueueConflict(_message.Message):
+    __slots__ = ("kind",)
+    class Kind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+        __slots__ = ()
+        KIND_UNSPECIFIED: _ClassVar[WorktreeSuggestionQueueConflict.Kind]
+        KIND_QUEUE_SNAPSHOT_CHANGED: _ClassVar[WorktreeSuggestionQueueConflict.Kind]
+        KIND_SUGGESTION_START_IN_PROGRESS: _ClassVar[WorktreeSuggestionQueueConflict.Kind]
+        KIND_SAVED_SELECTION_MISMATCH: _ClassVar[WorktreeSuggestionQueueConflict.Kind]
+    KIND_UNSPECIFIED: WorktreeSuggestionQueueConflict.Kind
+    KIND_QUEUE_SNAPSHOT_CHANGED: WorktreeSuggestionQueueConflict.Kind
+    KIND_SUGGESTION_START_IN_PROGRESS: WorktreeSuggestionQueueConflict.Kind
+    KIND_SAVED_SELECTION_MISMATCH: WorktreeSuggestionQueueConflict.Kind
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    kind: WorktreeSuggestionQueueConflict.Kind
+    def __init__(self, kind: _Optional[_Union[WorktreeSuggestionQueueConflict.Kind, str]] = ...) -> None: ...
+
+class GetWorktreeSelectionTimelineRequest(_message.Message):
+    __slots__ = ("repository_id", "selection_id")
+    REPOSITORY_ID_FIELD_NUMBER: _ClassVar[int]
+    SELECTION_ID_FIELD_NUMBER: _ClassVar[int]
+    repository_id: str
+    selection_id: str
+    def __init__(self, repository_id: _Optional[str] = ..., selection_id: _Optional[str] = ...) -> None: ...
+
+class WorktreeSelectionTimeline(_message.Message):
+    __slots__ = ("selection_id", "entry_id", "queue_accepted_at", "first_staged_at", "suggestion_authorized_at", "job_id", "job_created_at", "provider_start_call_started_at", "provider_start_call_returned_at", "execution_started", "job_state", "terminal_job_updated_at", "stage_apply_started_at", "stage_apply_returned_at")
+    SELECTION_ID_FIELD_NUMBER: _ClassVar[int]
+    ENTRY_ID_FIELD_NUMBER: _ClassVar[int]
+    QUEUE_ACCEPTED_AT_FIELD_NUMBER: _ClassVar[int]
+    FIRST_STAGED_AT_FIELD_NUMBER: _ClassVar[int]
+    SUGGESTION_AUTHORIZED_AT_FIELD_NUMBER: _ClassVar[int]
+    JOB_ID_FIELD_NUMBER: _ClassVar[int]
+    JOB_CREATED_AT_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_START_CALL_STARTED_AT_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_START_CALL_RETURNED_AT_FIELD_NUMBER: _ClassVar[int]
+    EXECUTION_STARTED_FIELD_NUMBER: _ClassVar[int]
+    JOB_STATE_FIELD_NUMBER: _ClassVar[int]
+    TERMINAL_JOB_UPDATED_AT_FIELD_NUMBER: _ClassVar[int]
+    STAGE_APPLY_STARTED_AT_FIELD_NUMBER: _ClassVar[int]
+    STAGE_APPLY_RETURNED_AT_FIELD_NUMBER: _ClassVar[int]
+    selection_id: str
+    entry_id: str
+    queue_accepted_at: str
+    first_staged_at: str
+    suggestion_authorized_at: str
+    job_id: str
+    job_created_at: str
+    provider_start_call_started_at: str
+    provider_start_call_returned_at: str
+    execution_started: bool
+    job_state: str
+    terminal_job_updated_at: str
+    stage_apply_started_at: str
+    stage_apply_returned_at: str
+    def __init__(self, selection_id: _Optional[str] = ..., entry_id: _Optional[str] = ..., queue_accepted_at: _Optional[str] = ..., first_staged_at: _Optional[str] = ..., suggestion_authorized_at: _Optional[str] = ..., job_id: _Optional[str] = ..., job_created_at: _Optional[str] = ..., provider_start_call_started_at: _Optional[str] = ..., provider_start_call_returned_at: _Optional[str] = ..., execution_started: _Optional[bool] = ..., job_state: _Optional[str] = ..., terminal_job_updated_at: _Optional[str] = ..., stage_apply_started_at: _Optional[str] = ..., stage_apply_returned_at: _Optional[str] = ...) -> None: ...
+
 class GetStagedMessageMetricsRequest(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
 
 class StagedMessageMetrics(_message.Message):
-    __slots__ = ("observed_at", "jobs", "terminal_jobs", "awaiting_provider_jobs", "failed_jobs", "failure_rate", "failures_by_code", "terminal_duration_count", "terminal_duration_millis_total", "proven_zero_work_refusals", "duplicate_retries", "stuck_dispatch", "stuck_reconciliation", "stuck_threshold_seconds")
+    __slots__ = ("observed_at", "jobs", "terminal_jobs", "awaiting_provider_jobs", "failed_jobs", "failure_rate", "failures_by_code", "terminal_duration_count", "terminal_duration_millis_total", "proven_zero_work_refusals", "duplicate_retries", "stuck_dispatch", "stuck_reconciliation", "stuck_threshold_seconds", "active_queue_age_count", "active_queue_age_unknown_count", "active_queue_age_p50_millis", "active_queue_age_p95_millis", "active_queue_age_p99_millis", "queue_to_stage_count", "queue_to_stage_unknown_count", "queue_to_stage_samples_capped", "queue_to_stage_p50_millis", "queue_to_stage_p95_millis", "queue_to_stage_p99_millis", "queue_to_attached_job_count", "queue_to_attached_job_unknown_count", "queue_to_attached_job_samples_capped", "queue_to_attached_job_p50_millis", "queue_to_attached_job_p95_millis", "queue_to_attached_job_p99_millis", "terminal_duration_sample_count", "terminal_duration_unknown_count", "terminal_duration_samples_capped", "terminal_duration_p50_millis", "terminal_duration_p95_millis", "terminal_duration_p99_millis", "tokens_used_total", "token_usage_known_jobs", "token_usage_unknown_jobs", "charge_micro_usd_total", "charge_known_jobs", "charge_unknown_jobs", "execution_start_known_jobs", "execution_start_unknown_jobs", "ambiguous_outcome_jobs", "jobs_with_duplicate_retries", "retry_attempts", "retry_eligible_jobs", "retried_eligible_jobs", "retry_rate", "retry_lineage_known_jobs", "retry_lineage_unknown_jobs", "ambiguous_outcome_rate", "provider_start_call_sample_count", "provider_start_call_unknown_count", "provider_start_call_pending_count", "provider_start_call_samples_capped", "provider_start_call_p50_millis", "provider_start_call_p95_millis", "provider_start_call_p99_millis")
     class FailuresByCodeEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -100,6 +156,53 @@ class StagedMessageMetrics(_message.Message):
     STUCK_DISPATCH_FIELD_NUMBER: _ClassVar[int]
     STUCK_RECONCILIATION_FIELD_NUMBER: _ClassVar[int]
     STUCK_THRESHOLD_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    ACTIVE_QUEUE_AGE_COUNT_FIELD_NUMBER: _ClassVar[int]
+    ACTIVE_QUEUE_AGE_UNKNOWN_COUNT_FIELD_NUMBER: _ClassVar[int]
+    ACTIVE_QUEUE_AGE_P50_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    ACTIVE_QUEUE_AGE_P95_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    ACTIVE_QUEUE_AGE_P99_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    QUEUE_TO_STAGE_COUNT_FIELD_NUMBER: _ClassVar[int]
+    QUEUE_TO_STAGE_UNKNOWN_COUNT_FIELD_NUMBER: _ClassVar[int]
+    QUEUE_TO_STAGE_SAMPLES_CAPPED_FIELD_NUMBER: _ClassVar[int]
+    QUEUE_TO_STAGE_P50_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    QUEUE_TO_STAGE_P95_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    QUEUE_TO_STAGE_P99_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    QUEUE_TO_ATTACHED_JOB_COUNT_FIELD_NUMBER: _ClassVar[int]
+    QUEUE_TO_ATTACHED_JOB_UNKNOWN_COUNT_FIELD_NUMBER: _ClassVar[int]
+    QUEUE_TO_ATTACHED_JOB_SAMPLES_CAPPED_FIELD_NUMBER: _ClassVar[int]
+    QUEUE_TO_ATTACHED_JOB_P50_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    QUEUE_TO_ATTACHED_JOB_P95_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    QUEUE_TO_ATTACHED_JOB_P99_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    TERMINAL_DURATION_SAMPLE_COUNT_FIELD_NUMBER: _ClassVar[int]
+    TERMINAL_DURATION_UNKNOWN_COUNT_FIELD_NUMBER: _ClassVar[int]
+    TERMINAL_DURATION_SAMPLES_CAPPED_FIELD_NUMBER: _ClassVar[int]
+    TERMINAL_DURATION_P50_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    TERMINAL_DURATION_P95_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    TERMINAL_DURATION_P99_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    TOKENS_USED_TOTAL_FIELD_NUMBER: _ClassVar[int]
+    TOKEN_USAGE_KNOWN_JOBS_FIELD_NUMBER: _ClassVar[int]
+    TOKEN_USAGE_UNKNOWN_JOBS_FIELD_NUMBER: _ClassVar[int]
+    CHARGE_MICRO_USD_TOTAL_FIELD_NUMBER: _ClassVar[int]
+    CHARGE_KNOWN_JOBS_FIELD_NUMBER: _ClassVar[int]
+    CHARGE_UNKNOWN_JOBS_FIELD_NUMBER: _ClassVar[int]
+    EXECUTION_START_KNOWN_JOBS_FIELD_NUMBER: _ClassVar[int]
+    EXECUTION_START_UNKNOWN_JOBS_FIELD_NUMBER: _ClassVar[int]
+    AMBIGUOUS_OUTCOME_JOBS_FIELD_NUMBER: _ClassVar[int]
+    JOBS_WITH_DUPLICATE_RETRIES_FIELD_NUMBER: _ClassVar[int]
+    RETRY_ATTEMPTS_FIELD_NUMBER: _ClassVar[int]
+    RETRY_ELIGIBLE_JOBS_FIELD_NUMBER: _ClassVar[int]
+    RETRIED_ELIGIBLE_JOBS_FIELD_NUMBER: _ClassVar[int]
+    RETRY_RATE_FIELD_NUMBER: _ClassVar[int]
+    RETRY_LINEAGE_KNOWN_JOBS_FIELD_NUMBER: _ClassVar[int]
+    RETRY_LINEAGE_UNKNOWN_JOBS_FIELD_NUMBER: _ClassVar[int]
+    AMBIGUOUS_OUTCOME_RATE_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_START_CALL_SAMPLE_COUNT_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_START_CALL_UNKNOWN_COUNT_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_START_CALL_PENDING_COUNT_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_START_CALL_SAMPLES_CAPPED_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_START_CALL_P50_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_START_CALL_P95_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_START_CALL_P99_MILLIS_FIELD_NUMBER: _ClassVar[int]
     observed_at: str
     jobs: int
     terminal_jobs: int
@@ -114,31 +217,86 @@ class StagedMessageMetrics(_message.Message):
     stuck_dispatch: int
     stuck_reconciliation: int
     stuck_threshold_seconds: int
-    def __init__(self, observed_at: _Optional[str] = ..., jobs: _Optional[int] = ..., terminal_jobs: _Optional[int] = ..., awaiting_provider_jobs: _Optional[int] = ..., failed_jobs: _Optional[int] = ..., failure_rate: _Optional[float] = ..., failures_by_code: _Optional[_Mapping[str, int]] = ..., terminal_duration_count: _Optional[int] = ..., terminal_duration_millis_total: _Optional[int] = ..., proven_zero_work_refusals: _Optional[int] = ..., duplicate_retries: _Optional[int] = ..., stuck_dispatch: _Optional[int] = ..., stuck_reconciliation: _Optional[int] = ..., stuck_threshold_seconds: _Optional[int] = ...) -> None: ...
+    active_queue_age_count: int
+    active_queue_age_unknown_count: int
+    active_queue_age_p50_millis: int
+    active_queue_age_p95_millis: int
+    active_queue_age_p99_millis: int
+    queue_to_stage_count: int
+    queue_to_stage_unknown_count: int
+    queue_to_stage_samples_capped: bool
+    queue_to_stage_p50_millis: int
+    queue_to_stage_p95_millis: int
+    queue_to_stage_p99_millis: int
+    queue_to_attached_job_count: int
+    queue_to_attached_job_unknown_count: int
+    queue_to_attached_job_samples_capped: bool
+    queue_to_attached_job_p50_millis: int
+    queue_to_attached_job_p95_millis: int
+    queue_to_attached_job_p99_millis: int
+    terminal_duration_sample_count: int
+    terminal_duration_unknown_count: int
+    terminal_duration_samples_capped: bool
+    terminal_duration_p50_millis: int
+    terminal_duration_p95_millis: int
+    terminal_duration_p99_millis: int
+    tokens_used_total: int
+    token_usage_known_jobs: int
+    token_usage_unknown_jobs: int
+    charge_micro_usd_total: int
+    charge_known_jobs: int
+    charge_unknown_jobs: int
+    execution_start_known_jobs: int
+    execution_start_unknown_jobs: int
+    ambiguous_outcome_jobs: int
+    jobs_with_duplicate_retries: int
+    retry_attempts: int
+    retry_eligible_jobs: int
+    retried_eligible_jobs: int
+    retry_rate: float
+    retry_lineage_known_jobs: int
+    retry_lineage_unknown_jobs: int
+    ambiguous_outcome_rate: float
+    provider_start_call_sample_count: int
+    provider_start_call_unknown_count: int
+    provider_start_call_pending_count: int
+    provider_start_call_samples_capped: bool
+    provider_start_call_p50_millis: int
+    provider_start_call_p95_millis: int
+    provider_start_call_p99_millis: int
+    def __init__(self, observed_at: _Optional[str] = ..., jobs: _Optional[int] = ..., terminal_jobs: _Optional[int] = ..., awaiting_provider_jobs: _Optional[int] = ..., failed_jobs: _Optional[int] = ..., failure_rate: _Optional[float] = ..., failures_by_code: _Optional[_Mapping[str, int]] = ..., terminal_duration_count: _Optional[int] = ..., terminal_duration_millis_total: _Optional[int] = ..., proven_zero_work_refusals: _Optional[int] = ..., duplicate_retries: _Optional[int] = ..., stuck_dispatch: _Optional[int] = ..., stuck_reconciliation: _Optional[int] = ..., stuck_threshold_seconds: _Optional[int] = ..., active_queue_age_count: _Optional[int] = ..., active_queue_age_unknown_count: _Optional[int] = ..., active_queue_age_p50_millis: _Optional[int] = ..., active_queue_age_p95_millis: _Optional[int] = ..., active_queue_age_p99_millis: _Optional[int] = ..., queue_to_stage_count: _Optional[int] = ..., queue_to_stage_unknown_count: _Optional[int] = ..., queue_to_stage_samples_capped: _Optional[bool] = ..., queue_to_stage_p50_millis: _Optional[int] = ..., queue_to_stage_p95_millis: _Optional[int] = ..., queue_to_stage_p99_millis: _Optional[int] = ..., queue_to_attached_job_count: _Optional[int] = ..., queue_to_attached_job_unknown_count: _Optional[int] = ..., queue_to_attached_job_samples_capped: _Optional[bool] = ..., queue_to_attached_job_p50_millis: _Optional[int] = ..., queue_to_attached_job_p95_millis: _Optional[int] = ..., queue_to_attached_job_p99_millis: _Optional[int] = ..., terminal_duration_sample_count: _Optional[int] = ..., terminal_duration_unknown_count: _Optional[int] = ..., terminal_duration_samples_capped: _Optional[bool] = ..., terminal_duration_p50_millis: _Optional[int] = ..., terminal_duration_p95_millis: _Optional[int] = ..., terminal_duration_p99_millis: _Optional[int] = ..., tokens_used_total: _Optional[int] = ..., token_usage_known_jobs: _Optional[int] = ..., token_usage_unknown_jobs: _Optional[int] = ..., charge_micro_usd_total: _Optional[int] = ..., charge_known_jobs: _Optional[int] = ..., charge_unknown_jobs: _Optional[int] = ..., execution_start_known_jobs: _Optional[int] = ..., execution_start_unknown_jobs: _Optional[int] = ..., ambiguous_outcome_jobs: _Optional[int] = ..., jobs_with_duplicate_retries: _Optional[int] = ..., retry_attempts: _Optional[int] = ..., retry_eligible_jobs: _Optional[int] = ..., retried_eligible_jobs: _Optional[int] = ..., retry_rate: _Optional[float] = ..., retry_lineage_known_jobs: _Optional[int] = ..., retry_lineage_unknown_jobs: _Optional[int] = ..., ambiguous_outcome_rate: _Optional[float] = ..., provider_start_call_sample_count: _Optional[int] = ..., provider_start_call_unknown_count: _Optional[int] = ..., provider_start_call_pending_count: _Optional[int] = ..., provider_start_call_samples_capped: _Optional[bool] = ..., provider_start_call_p50_millis: _Optional[int] = ..., provider_start_call_p95_millis: _Optional[int] = ..., provider_start_call_p99_millis: _Optional[int] = ...) -> None: ...
 
 class QueueWorktreeSelectionRequest(_message.Message):
-    __slots__ = ("repository_id", "selection_id", "source", "paths")
+    __slots__ = ("repository_id", "selection_id", "source", "paths", "preserve_staged_commit_head", "start_suggestion_mode", "authorize_background_stage")
     REPOSITORY_ID_FIELD_NUMBER: _ClassVar[int]
     SELECTION_ID_FIELD_NUMBER: _ClassVar[int]
     SOURCE_FIELD_NUMBER: _ClassVar[int]
     PATHS_FIELD_NUMBER: _ClassVar[int]
+    PRESERVE_STAGED_COMMIT_HEAD_FIELD_NUMBER: _ClassVar[int]
+    START_SUGGESTION_MODE_FIELD_NUMBER: _ClassVar[int]
+    AUTHORIZE_BACKGROUND_STAGE_FIELD_NUMBER: _ClassVar[int]
     repository_id: str
     selection_id: str
     source: WorktreeSelectionSource
     paths: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, repository_id: _Optional[str] = ..., selection_id: _Optional[str] = ..., source: _Optional[_Union[WorktreeSelectionSource, str]] = ..., paths: _Optional[_Iterable[str]] = ...) -> None: ...
+    preserve_staged_commit_head: bool
+    start_suggestion_mode: StagedMessageMode
+    authorize_background_stage: bool
+    def __init__(self, repository_id: _Optional[str] = ..., selection_id: _Optional[str] = ..., source: _Optional[_Union[WorktreeSelectionSource, str]] = ..., paths: _Optional[_Iterable[str]] = ..., preserve_staged_commit_head: _Optional[bool] = ..., start_suggestion_mode: _Optional[_Union[StagedMessageMode, str]] = ..., authorize_background_stage: _Optional[bool] = ...) -> None: ...
 
 class ExtendQueuedSelectionRequest(_message.Message):
-    __slots__ = ("repository_id", "selection_id", "expected_snapshot_digest", "paths")
+    __slots__ = ("repository_id", "selection_id", "expected_snapshot_digest", "paths", "start_suggestion_mode")
     REPOSITORY_ID_FIELD_NUMBER: _ClassVar[int]
     SELECTION_ID_FIELD_NUMBER: _ClassVar[int]
     EXPECTED_SNAPSHOT_DIGEST_FIELD_NUMBER: _ClassVar[int]
     PATHS_FIELD_NUMBER: _ClassVar[int]
+    START_SUGGESTION_MODE_FIELD_NUMBER: _ClassVar[int]
     repository_id: str
     selection_id: str
     expected_snapshot_digest: str
     paths: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, repository_id: _Optional[str] = ..., selection_id: _Optional[str] = ..., expected_snapshot_digest: _Optional[str] = ..., paths: _Optional[_Iterable[str]] = ...) -> None: ...
+    start_suggestion_mode: StagedMessageMode
+    def __init__(self, repository_id: _Optional[str] = ..., selection_id: _Optional[str] = ..., expected_snapshot_digest: _Optional[str] = ..., paths: _Optional[_Iterable[str]] = ..., start_suggestion_mode: _Optional[_Union[StagedMessageMode, str]] = ...) -> None: ...
 
 class FinalizeQueuedSelectionRequest(_message.Message):
     __slots__ = ("repository_id", "selection_id", "expected_snapshot_digest")
@@ -402,7 +560,7 @@ class ListWorktreeSuggestionQueueRequest(_message.Message):
     def __init__(self, repository_id: _Optional[str] = ...) -> None: ...
 
 class WorktreeSuggestionQueueEntry(_message.Message):
-    __slots__ = ("id", "repository_id", "job_id", "snapshot_digest", "paths", "mode", "request_key", "sequence", "state", "failure_reason", "created_at", "updated_at", "selection_source", "selection_id")
+    __slots__ = ("id", "repository_id", "job_id", "snapshot_digest", "paths", "mode", "request_key", "sequence", "state", "failure_reason", "created_at", "updated_at", "selection_source", "selection_id", "background_stage_authorized", "suggestion_status", "suggestion_observed_unix_nanos")
     ID_FIELD_NUMBER: _ClassVar[int]
     REPOSITORY_ID_FIELD_NUMBER: _ClassVar[int]
     JOB_ID_FIELD_NUMBER: _ClassVar[int]
@@ -417,6 +575,9 @@ class WorktreeSuggestionQueueEntry(_message.Message):
     UPDATED_AT_FIELD_NUMBER: _ClassVar[int]
     SELECTION_SOURCE_FIELD_NUMBER: _ClassVar[int]
     SELECTION_ID_FIELD_NUMBER: _ClassVar[int]
+    BACKGROUND_STAGE_AUTHORIZED_FIELD_NUMBER: _ClassVar[int]
+    SUGGESTION_STATUS_FIELD_NUMBER: _ClassVar[int]
+    SUGGESTION_OBSERVED_UNIX_NANOS_FIELD_NUMBER: _ClassVar[int]
     id: str
     repository_id: str
     job_id: str
@@ -431,17 +592,22 @@ class WorktreeSuggestionQueueEntry(_message.Message):
     updated_at: str
     selection_source: WorktreeSelectionSource
     selection_id: str
-    def __init__(self, id: _Optional[str] = ..., repository_id: _Optional[str] = ..., job_id: _Optional[str] = ..., snapshot_digest: _Optional[str] = ..., paths: _Optional[_Iterable[str]] = ..., mode: _Optional[_Union[StagedMessageMode, str]] = ..., request_key: _Optional[str] = ..., sequence: _Optional[int] = ..., state: _Optional[_Union[WorktreeSuggestionQueueState, str]] = ..., failure_reason: _Optional[str] = ..., created_at: _Optional[str] = ..., updated_at: _Optional[str] = ..., selection_source: _Optional[_Union[WorktreeSelectionSource, str]] = ..., selection_id: _Optional[str] = ...) -> None: ...
+    background_stage_authorized: bool
+    suggestion_status: str
+    suggestion_observed_unix_nanos: int
+    def __init__(self, id: _Optional[str] = ..., repository_id: _Optional[str] = ..., job_id: _Optional[str] = ..., snapshot_digest: _Optional[str] = ..., paths: _Optional[_Iterable[str]] = ..., mode: _Optional[_Union[StagedMessageMode, str]] = ..., request_key: _Optional[str] = ..., sequence: _Optional[int] = ..., state: _Optional[_Union[WorktreeSuggestionQueueState, str]] = ..., failure_reason: _Optional[str] = ..., created_at: _Optional[str] = ..., updated_at: _Optional[str] = ..., selection_source: _Optional[_Union[WorktreeSelectionSource, str]] = ..., selection_id: _Optional[str] = ..., background_stage_authorized: _Optional[bool] = ..., suggestion_status: _Optional[str] = ..., suggestion_observed_unix_nanos: _Optional[int] = ...) -> None: ...
 
 class WorktreeSuggestionQueue(_message.Message):
-    __slots__ = ("repository_id", "revision", "entries")
+    __slots__ = ("repository_id", "revision", "entries", "stage_dispatch_entry_id")
     REPOSITORY_ID_FIELD_NUMBER: _ClassVar[int]
     REVISION_FIELD_NUMBER: _ClassVar[int]
     ENTRIES_FIELD_NUMBER: _ClassVar[int]
+    STAGE_DISPATCH_ENTRY_ID_FIELD_NUMBER: _ClassVar[int]
     repository_id: str
     revision: int
     entries: _containers.RepeatedCompositeFieldContainer[WorktreeSuggestionQueueEntry]
-    def __init__(self, repository_id: _Optional[str] = ..., revision: _Optional[int] = ..., entries: _Optional[_Iterable[_Union[WorktreeSuggestionQueueEntry, _Mapping]]] = ...) -> None: ...
+    stage_dispatch_entry_id: str
+    def __init__(self, repository_id: _Optional[str] = ..., revision: _Optional[int] = ..., entries: _Optional[_Iterable[_Union[WorktreeSuggestionQueueEntry, _Mapping]]] = ..., stage_dispatch_entry_id: _Optional[str] = ...) -> None: ...
 
 class EnqueueWorktreeSuggestionRequest(_message.Message):
     __slots__ = ("repository_id", "job_id", "snapshot_digest", "paths", "mode", "request_key")

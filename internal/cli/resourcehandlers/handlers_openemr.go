@@ -6,8 +6,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
-	"strings"
 
 	"github.com/vrooli/vrooli/internal/cli/commandtree"
 	"github.com/vrooli/vrooli/internal/cli/resourcecli"
@@ -27,16 +25,16 @@ func buildResourceOpenEMRHandlers[C any](deps rootcli.HandlerDeps[C]) map[string
 				return err
 			}
 			opCtx := rootcli.ResolveOperationContext(deps, ctx)
+			owner, err := newOpenEMRResourceOwner(controller)
+			if err != nil {
+				return err
+			}
 			if action == resourcecli.OpenEMRCredentials {
-				credentials, err := readOpenEMRCredentials(controller.Home, req.InstanceID)
+				credentials, err := owner.Credentials(req.InstanceID)
 				if err != nil {
 					return err
 				}
 				return writeN8NRuntimeResponse(deps.Stdout(ctx), credentials, req.JSON || format == cliout.FormatJSON)
-			}
-			owner, err := newOpenEMRResourceOwner(controller)
-			if err != nil {
-				return err
 			}
 			var response any
 			switch action {
@@ -103,33 +101,11 @@ func newOpenEMRResourceOwner(controller *resources.Controller) (*openemrresource
 	if manifest.Runtime.Image != images.OpenEMR["8.5.0"] || images.Database != openemrresource.DatabaseImage || images.OpenEMR["8.4.1"] != openemrresource.Image841 || images.OpenEMR["8.5.0"] != openemrresource.Image850 {
 		return nil, fmt.Errorf("OpenEMR resource manifest and owner image pins differ")
 	}
-	return openemrresource.NewOwner(controller.Home, images), nil
-}
-
-func readOpenEMRCredentials(home, id string) (map[string]string, error) {
-	if !regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,30}$`).MatchString(id) {
-		return nil, fmt.Errorf("--instance-id must be a lowercase slug")
-	}
-	path := filepath.Join(home, ".local", "share", "vrooli", "resources", "openemr", "secrets", id+".env")
-	info, err := os.Stat(path)
+	paths, err := controller.StoragePaths("openemr")
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("resolve OpenEMR storage roots: %w", err)
 	}
-	if info.Mode().Perm()&0o077 != 0 {
-		return nil, fmt.Errorf("OpenEMR credential file permissions are not private")
-	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]string{}
-	for _, line := range strings.Split(string(b), "\n") {
-		k, v, ok := strings.Cut(line, "=")
-		if ok {
-			out[k] = v
-		}
-	}
-	return out, nil
+	return openemrresource.NewOwner(controller.Home, paths.DataDir, paths.CredentialDir, images), nil
 }
 
 func showResourceOpenEMRHelp(w io.Writer) {

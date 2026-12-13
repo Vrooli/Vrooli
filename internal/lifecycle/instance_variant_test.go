@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/vrooli/cli-core/cliutil"
 
+	"github.com/vrooli/vrooli/internal/network"
 	"github.com/vrooli/vrooli/internal/process"
 	"github.com/vrooli/vrooli/internal/scenario"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
@@ -159,6 +160,13 @@ func TestStopVariantLeavesLiveFixedPortListener(t *testing.T) {
 			var signaled []int
 			runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
 				deps.readScenarioRecords = func(string, string) ([]process.Record, error) { return nil, nil }
+				deps.inspectPort = func(port int) network.PortInspection {
+					if port == fixedUIPort && listening {
+						return listenerInspection(livePID)
+					}
+					return listenerInspection()
+				}
+				deps.readProcessEnv = func(int) (map[string]string, error) { return managedListenerEnv("alpha", "live"), nil }
 				deps.listeningPIDs = func(port int) ([]int, error) {
 					if port == fixedUIPort && listening {
 						return []int{livePID}, nil

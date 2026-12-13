@@ -10,6 +10,7 @@ import (
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
+	"github.com/vrooli/vrooli/internal/safeguards"
 )
 
 // The safeguard keeps the invoking user's gnome-keyring-daemon from wedging on
@@ -37,28 +38,13 @@ type settings struct {
 
 func resolveSettings(config map[string]any) settings {
 	s := settings{NoFileLimit: defaultNoFileLimit, RestartSaturation: defaultRestartSaturation}
-	if v, ok := intFromConfig(config["nofile_limit"]); ok && v >= minimumNoFileLimit {
+	if v, ok := safeguards.IntFromConfig(config["nofile_limit"]); ok && v >= minimumNoFileLimit {
 		s.NoFileLimit = v
 	}
-	if v, ok := intFromConfig(config["restart_saturation_percent"]); ok && v > 0 && v <= percent {
+	if v, ok := safeguards.IntFromConfig(config["restart_saturation_percent"]); ok && v > 0 && v <= percent {
 		s.RestartSaturation = v
 	}
 	return s
-}
-
-func intFromConfig(value any) (int, bool) {
-	switch v := value.(type) {
-	case int:
-		return v, true
-	case int64:
-		return int(v), true
-	case float64:
-		return int(v), true
-	case string:
-		n, err := strconv.Atoi(strings.TrimSpace(v))
-		return n, err == nil
-	}
-	return 0, false
 }
 
 func dropInContent(s settings) string {

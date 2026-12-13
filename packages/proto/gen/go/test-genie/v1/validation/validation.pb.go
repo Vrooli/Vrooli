@@ -7,6 +7,7 @@
 package validation_v1
 
 import (
+	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	v11 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -1783,6 +1784,12 @@ type ValidationIntent struct {
 	// Optional Code Facts candidate identity and exact source observation. Missing remains UNKNOWN.
 	CandidateEvidence       *CandidateEvidenceReference `protobuf:"bytes,23,opt,name=candidate_evidence,json=candidateEvidence,proto3" json:"candidate_evidence,omitempty"`
 	RepositoryTestExecution *RepositoryTestExecution    `protobuf:"bytes,24,opt,name=repository_test_execution,json=repositoryTestExecution,proto3" json:"repository_test_execution,omitempty"`
+	// DM-owned identity binding for reviewed release qualification evidence.
+	ReleaseQualification *ReleaseQualificationIdentity `protobuf:"bytes,25,opt,name=release_qualification,json=releaseQualification,proto3" json:"release_qualification,omitempty"`
+	// S2D-issued immutable candidate bytes selected for this qualification. The
+	// release identity digest above is multi-target and is never an artifact digest.
+	S2DCandidateArtifact    *S2DCandidateArtifactBinding `protobuf:"bytes,26,opt,name=s2d_candidate_artifact,json=s2dCandidateArtifact,proto3" json:"s2d_candidate_artifact,omitempty"`
+	CloudTargetVerification *CloudTargetVerification     `protobuf:"bytes,27,opt,name=cloud_target_verification,json=cloudTargetVerification,proto3" json:"cloud_target_verification,omitempty"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
@@ -1985,6 +1992,427 @@ func (x *ValidationIntent) GetRepositoryTestExecution() *RepositoryTestExecution
 	return nil
 }
 
+func (x *ValidationIntent) GetReleaseQualification() *ReleaseQualificationIdentity {
+	if x != nil {
+		return x.ReleaseQualification
+	}
+	return nil
+}
+
+func (x *ValidationIntent) GetS2DCandidateArtifact() *S2DCandidateArtifactBinding {
+	if x != nil {
+		return x.S2DCandidateArtifact
+	}
+	return nil
+}
+
+func (x *ValidationIntent) GetCloudTargetVerification() *CloudTargetVerification {
+	if x != nil {
+		return x.CloudTargetVerification
+	}
+	return nil
+}
+
+// Full S2D response identity required to read one opaque retained object.
+type S2DQualificationIdentity struct {
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	Scenario               string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	ProfileId              string                 `protobuf:"bytes,2,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
+	CandidateCommit        string                 `protobuf:"bytes,3,opt,name=candidate_commit,json=candidateCommit,proto3" json:"candidate_commit,omitempty"`
+	ArtifactManifestDigest string                 `protobuf:"bytes,4,opt,name=artifact_manifest_digest,json=artifactManifestDigest,proto3" json:"artifact_manifest_digest,omitempty"`
+	Target                 string                 `protobuf:"bytes,5,opt,name=target,proto3" json:"target,omitempty"`
+	Channel                string                 `protobuf:"bytes,6,opt,name=channel,proto3" json:"channel,omitempty"`
+	PolicyVersion          int32                  `protobuf:"varint,7,opt,name=policy_version,json=policyVersion,proto3" json:"policy_version,omitempty"`
+	CandidateId            string                 `protobuf:"bytes,8,opt,name=candidate_id,json=candidateId,proto3" json:"candidate_id,omitempty"`
+	DestinationRevisionId  string                 `protobuf:"bytes,9,opt,name=destination_revision_id,json=destinationRevisionId,proto3" json:"destination_revision_id,omitempty"`
+	AuthorizationEpoch     uint64                 `protobuf:"varint,10,opt,name=authorization_epoch,json=authorizationEpoch,proto3" json:"authorization_epoch,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *S2DQualificationIdentity) Reset() {
+	*x = S2DQualificationIdentity{}
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *S2DQualificationIdentity) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*S2DQualificationIdentity) ProtoMessage() {}
+
+func (x *S2DQualificationIdentity) ProtoReflect() protoreflect.Message {
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use S2DQualificationIdentity.ProtoReflect.Descriptor instead.
+func (*S2DQualificationIdentity) Descriptor() ([]byte, []int) {
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *S2DQualificationIdentity) GetScenario() string {
+	if x != nil {
+		return x.Scenario
+	}
+	return ""
+}
+
+func (x *S2DQualificationIdentity) GetProfileId() string {
+	if x != nil {
+		return x.ProfileId
+	}
+	return ""
+}
+
+func (x *S2DQualificationIdentity) GetCandidateCommit() string {
+	if x != nil {
+		return x.CandidateCommit
+	}
+	return ""
+}
+
+func (x *S2DQualificationIdentity) GetArtifactManifestDigest() string {
+	if x != nil {
+		return x.ArtifactManifestDigest
+	}
+	return ""
+}
+
+func (x *S2DQualificationIdentity) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *S2DQualificationIdentity) GetChannel() string {
+	if x != nil {
+		return x.Channel
+	}
+	return ""
+}
+
+func (x *S2DQualificationIdentity) GetPolicyVersion() int32 {
+	if x != nil {
+		return x.PolicyVersion
+	}
+	return 0
+}
+
+func (x *S2DQualificationIdentity) GetCandidateId() string {
+	if x != nil {
+		return x.CandidateId
+	}
+	return ""
+}
+
+func (x *S2DQualificationIdentity) GetDestinationRevisionId() string {
+	if x != nil {
+		return x.DestinationRevisionId
+	}
+	return ""
+}
+
+func (x *S2DQualificationIdentity) GetAuthorizationEpoch() uint64 {
+	if x != nil {
+		return x.AuthorizationEpoch
+	}
+	return 0
+}
+
+type S2DCandidateArtifactBinding struct {
+	state                protoimpl.MessageState    `protogen:"open.v1"`
+	ObjectId             string                    `protobuf:"bytes,1,opt,name=object_id,json=objectId,proto3" json:"object_id,omitempty"`
+	TargetArtifactDigest string                    `protobuf:"bytes,2,opt,name=target_artifact_digest,json=targetArtifactDigest,proto3" json:"target_artifact_digest,omitempty"`
+	Target               string                    `protobuf:"bytes,3,opt,name=target,proto3" json:"target,omitempty"`
+	Platform             string                    `protobuf:"bytes,4,opt,name=platform,proto3" json:"platform,omitempty"`
+	Qualification        *S2DQualificationIdentity `protobuf:"bytes,5,opt,name=qualification,proto3" json:"qualification,omitempty"`
+	// Immutable S2C release whose verified source bundle is used for LPBS
+	// journey qualification. This is distinct from the S2D artifact manifest.
+	SourceReleaseDigest string `protobuf:"bytes,6,opt,name=source_release_digest,json=sourceReleaseDigest,proto3" json:"source_release_digest,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *S2DCandidateArtifactBinding) Reset() {
+	*x = S2DCandidateArtifactBinding{}
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *S2DCandidateArtifactBinding) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*S2DCandidateArtifactBinding) ProtoMessage() {}
+
+func (x *S2DCandidateArtifactBinding) ProtoReflect() protoreflect.Message {
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use S2DCandidateArtifactBinding.ProtoReflect.Descriptor instead.
+func (*S2DCandidateArtifactBinding) Descriptor() ([]byte, []int) {
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *S2DCandidateArtifactBinding) GetObjectId() string {
+	if x != nil {
+		return x.ObjectId
+	}
+	return ""
+}
+
+func (x *S2DCandidateArtifactBinding) GetTargetArtifactDigest() string {
+	if x != nil {
+		return x.TargetArtifactDigest
+	}
+	return ""
+}
+
+func (x *S2DCandidateArtifactBinding) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *S2DCandidateArtifactBinding) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *S2DCandidateArtifactBinding) GetQualification() *S2DQualificationIdentity {
+	if x != nil {
+		return x.Qualification
+	}
+	return nil
+}
+
+func (x *S2DCandidateArtifactBinding) GetSourceReleaseDigest() string {
+	if x != nil {
+		return x.SourceReleaseDigest
+	}
+	return ""
+}
+
+// Exact deployment and release identity for target-bound verification.
+type CloudTargetVerification struct {
+	state                        protoimpl.MessageState `protogen:"open.v1"`
+	DeploymentId                 string                 `protobuf:"bytes,1,opt,name=deployment_id,json=deploymentId,proto3" json:"deployment_id,omitempty"`
+	TargetKey                    string                 `protobuf:"bytes,2,opt,name=target_key,json=targetKey,proto3" json:"target_key,omitempty"`
+	HttpsOrigin                  string                 `protobuf:"bytes,3,opt,name=https_origin,json=httpsOrigin,proto3" json:"https_origin,omitempty"`
+	ExpectedS2CReleaseDigest     string                 `protobuf:"bytes,4,opt,name=expected_s2c_release_digest,json=expectedS2cReleaseDigest,proto3" json:"expected_s2c_release_digest,omitempty"`
+	ExpectedDeployedBundleSha256 string                 `protobuf:"bytes,5,opt,name=expected_deployed_bundle_sha256,json=expectedDeployedBundleSha256,proto3" json:"expected_deployed_bundle_sha256,omitempty"`
+	unknownFields                protoimpl.UnknownFields
+	sizeCache                    protoimpl.SizeCache
+}
+
+func (x *CloudTargetVerification) Reset() {
+	*x = CloudTargetVerification{}
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloudTargetVerification) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloudTargetVerification) ProtoMessage() {}
+
+func (x *CloudTargetVerification) ProtoReflect() protoreflect.Message {
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloudTargetVerification.ProtoReflect.Descriptor instead.
+func (*CloudTargetVerification) Descriptor() ([]byte, []int) {
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *CloudTargetVerification) GetDeploymentId() string {
+	if x != nil {
+		return x.DeploymentId
+	}
+	return ""
+}
+
+func (x *CloudTargetVerification) GetTargetKey() string {
+	if x != nil {
+		return x.TargetKey
+	}
+	return ""
+}
+
+func (x *CloudTargetVerification) GetHttpsOrigin() string {
+	if x != nil {
+		return x.HttpsOrigin
+	}
+	return ""
+}
+
+func (x *CloudTargetVerification) GetExpectedS2CReleaseDigest() string {
+	if x != nil {
+		return x.ExpectedS2CReleaseDigest
+	}
+	return ""
+}
+
+func (x *CloudTargetVerification) GetExpectedDeployedBundleSha256() string {
+	if x != nil {
+		return x.ExpectedDeployedBundleSha256
+	}
+	return ""
+}
+
+// Exact preapproval Deployment Manager readiness identity this evidence
+// production qualifies. Review and operation IDs are minted later; this full
+// identity tuple resolves to the same review after preparation. Deployment
+// Manager remains authoritative for review and release effects.
+type ReleaseQualificationIdentity struct {
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	Scenario              string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	ProfileId             string                 `protobuf:"bytes,2,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
+	CandidateCommit       string                 `protobuf:"bytes,3,opt,name=candidate_commit,json=candidateCommit,proto3" json:"candidate_commit,omitempty"`
+	ArtifactDigest        string                 `protobuf:"bytes,4,opt,name=artifact_digest,json=artifactDigest,proto3" json:"artifact_digest,omitempty"`
+	Targets               []string               `protobuf:"bytes,5,rep,name=targets,proto3" json:"targets,omitempty"`
+	Channel               string                 `protobuf:"bytes,6,opt,name=channel,proto3" json:"channel,omitempty"`
+	PolicyVersion         int32                  `protobuf:"varint,7,opt,name=policy_version,json=policyVersion,proto3" json:"policy_version,omitempty"`
+	CandidateId           string                 `protobuf:"bytes,8,opt,name=candidate_id,json=candidateId,proto3" json:"candidate_id,omitempty"`
+	DestinationRevisionId string                 `protobuf:"bytes,9,opt,name=destination_revision_id,json=destinationRevisionId,proto3" json:"destination_revision_id,omitempty"`
+	AuthorizationEpoch    uint64                 `protobuf:"varint,10,opt,name=authorization_epoch,json=authorizationEpoch,proto3" json:"authorization_epoch,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *ReleaseQualificationIdentity) Reset() {
+	*x = ReleaseQualificationIdentity{}
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseQualificationIdentity) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseQualificationIdentity) ProtoMessage() {}
+
+func (x *ReleaseQualificationIdentity) ProtoReflect() protoreflect.Message {
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseQualificationIdentity.ProtoReflect.Descriptor instead.
+func (*ReleaseQualificationIdentity) Descriptor() ([]byte, []int) {
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ReleaseQualificationIdentity) GetScenario() string {
+	if x != nil {
+		return x.Scenario
+	}
+	return ""
+}
+
+func (x *ReleaseQualificationIdentity) GetProfileId() string {
+	if x != nil {
+		return x.ProfileId
+	}
+	return ""
+}
+
+func (x *ReleaseQualificationIdentity) GetCandidateCommit() string {
+	if x != nil {
+		return x.CandidateCommit
+	}
+	return ""
+}
+
+func (x *ReleaseQualificationIdentity) GetArtifactDigest() string {
+	if x != nil {
+		return x.ArtifactDigest
+	}
+	return ""
+}
+
+func (x *ReleaseQualificationIdentity) GetTargets() []string {
+	if x != nil {
+		return x.Targets
+	}
+	return nil
+}
+
+func (x *ReleaseQualificationIdentity) GetChannel() string {
+	if x != nil {
+		return x.Channel
+	}
+	return ""
+}
+
+func (x *ReleaseQualificationIdentity) GetPolicyVersion() int32 {
+	if x != nil {
+		return x.PolicyVersion
+	}
+	return 0
+}
+
+func (x *ReleaseQualificationIdentity) GetCandidateId() string {
+	if x != nil {
+		return x.CandidateId
+	}
+	return ""
+}
+
+func (x *ReleaseQualificationIdentity) GetDestinationRevisionId() string {
+	if x != nil {
+		return x.DestinationRevisionId
+	}
+	return ""
+}
+
+func (x *ReleaseQualificationIdentity) GetAuthorizationEpoch() uint64 {
+	if x != nil {
+		return x.AuthorizationEpoch
+	}
+	return 0
+}
+
 type PinnedEvidenceProducer struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
 	Provider            string                 `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
@@ -2003,7 +2431,7 @@ type PinnedEvidenceProducer struct {
 
 func (x *PinnedEvidenceProducer) Reset() {
 	*x = PinnedEvidenceProducer{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[15]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2015,7 +2443,7 @@ func (x *PinnedEvidenceProducer) String() string {
 func (*PinnedEvidenceProducer) ProtoMessage() {}
 
 func (x *PinnedEvidenceProducer) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[15]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2028,7 +2456,7 @@ func (x *PinnedEvidenceProducer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PinnedEvidenceProducer.ProtoReflect.Descriptor instead.
 func (*PinnedEvidenceProducer) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{15}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *PinnedEvidenceProducer) GetProvider() string {
@@ -2102,23 +2530,26 @@ func (x *PinnedEvidenceProducer) GetSourceIdentity() string {
 }
 
 type CreateEvidenceProductionRequest struct {
-	state                     protoimpl.MessageState      `protogen:"open.v1"`
-	IdempotencyKey            string                      `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	Provider                  string                      `protobuf:"bytes,2,opt,name=provider,proto3" json:"provider,omitempty"`
-	Producer                  string                      `protobuf:"bytes,3,opt,name=producer,proto3" json:"producer,omitempty"`
-	CandidateScenario         string                      `protobuf:"bytes,4,opt,name=candidate_scenario,json=candidateScenario,proto3" json:"candidate_scenario,omitempty"`
-	ExpectedCandidateIdentity *SourceIdentity             `protobuf:"bytes,5,opt,name=expected_candidate_identity,json=expectedCandidateIdentity,proto3" json:"expected_candidate_identity,omitempty"`
-	CallerScenario            string                      `protobuf:"bytes,6,opt,name=caller_scenario,json=callerScenario,proto3" json:"caller_scenario,omitempty"`
-	CallerExecutionId         string                      `protobuf:"bytes,7,opt,name=caller_execution_id,json=callerExecutionId,proto3" json:"caller_execution_id,omitempty"`
-	PlanId                    string                      `protobuf:"bytes,8,opt,name=plan_id,json=planId,proto3" json:"plan_id,omitempty"`
-	CandidateEvidence         *CandidateEvidenceReference `protobuf:"bytes,9,opt,name=candidate_evidence,json=candidateEvidence,proto3" json:"candidate_evidence,omitempty"`
+	state                     protoimpl.MessageState        `protogen:"open.v1"`
+	IdempotencyKey            string                        `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	Provider                  string                        `protobuf:"bytes,2,opt,name=provider,proto3" json:"provider,omitempty"`
+	Producer                  string                        `protobuf:"bytes,3,opt,name=producer,proto3" json:"producer,omitempty"`
+	CandidateScenario         string                        `protobuf:"bytes,4,opt,name=candidate_scenario,json=candidateScenario,proto3" json:"candidate_scenario,omitempty"`
+	ExpectedCandidateIdentity *SourceIdentity               `protobuf:"bytes,5,opt,name=expected_candidate_identity,json=expectedCandidateIdentity,proto3" json:"expected_candidate_identity,omitempty"`
+	CallerScenario            string                        `protobuf:"bytes,6,opt,name=caller_scenario,json=callerScenario,proto3" json:"caller_scenario,omitempty"`
+	CallerExecutionId         string                        `protobuf:"bytes,7,opt,name=caller_execution_id,json=callerExecutionId,proto3" json:"caller_execution_id,omitempty"`
+	PlanId                    string                        `protobuf:"bytes,8,opt,name=plan_id,json=planId,proto3" json:"plan_id,omitempty"`
+	CandidateEvidence         *CandidateEvidenceReference   `protobuf:"bytes,9,opt,name=candidate_evidence,json=candidateEvidence,proto3" json:"candidate_evidence,omitempty"`
+	ReleaseQualification      *ReleaseQualificationIdentity `protobuf:"bytes,10,opt,name=release_qualification,json=releaseQualification,proto3" json:"release_qualification,omitempty"`
+	S2DCandidateArtifact      *S2DCandidateArtifactBinding  `protobuf:"bytes,11,opt,name=s2d_candidate_artifact,json=s2dCandidateArtifact,proto3" json:"s2d_candidate_artifact,omitempty"`
+	CloudTargetVerification   *CloudTargetVerification      `protobuf:"bytes,12,opt,name=cloud_target_verification,json=cloudTargetVerification,proto3" json:"cloud_target_verification,omitempty"`
 	unknownFields             protoimpl.UnknownFields
 	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *CreateEvidenceProductionRequest) Reset() {
 	*x = CreateEvidenceProductionRequest{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[16]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2130,7 +2561,7 @@ func (x *CreateEvidenceProductionRequest) String() string {
 func (*CreateEvidenceProductionRequest) ProtoMessage() {}
 
 func (x *CreateEvidenceProductionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[16]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2143,7 +2574,7 @@ func (x *CreateEvidenceProductionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateEvidenceProductionRequest.ProtoReflect.Descriptor instead.
 func (*CreateEvidenceProductionRequest) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{16}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *CreateEvidenceProductionRequest) GetIdempotencyKey() string {
@@ -2209,6 +2640,27 @@ func (x *CreateEvidenceProductionRequest) GetCandidateEvidence() *CandidateEvide
 	return nil
 }
 
+func (x *CreateEvidenceProductionRequest) GetReleaseQualification() *ReleaseQualificationIdentity {
+	if x != nil {
+		return x.ReleaseQualification
+	}
+	return nil
+}
+
+func (x *CreateEvidenceProductionRequest) GetS2DCandidateArtifact() *S2DCandidateArtifactBinding {
+	if x != nil {
+		return x.S2DCandidateArtifact
+	}
+	return nil
+}
+
+func (x *CreateEvidenceProductionRequest) GetCloudTargetVerification() *CloudTargetVerification {
+	if x != nil {
+		return x.CloudTargetVerification
+	}
+	return nil
+}
+
 type CreateEvidenceProductionResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Receipt       *ValidationReceipt     `protobuf:"bytes,1,opt,name=receipt,proto3" json:"receipt,omitempty"`
@@ -2218,7 +2670,7 @@ type CreateEvidenceProductionResponse struct {
 
 func (x *CreateEvidenceProductionResponse) Reset() {
 	*x = CreateEvidenceProductionResponse{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[17]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2230,7 +2682,7 @@ func (x *CreateEvidenceProductionResponse) String() string {
 func (*CreateEvidenceProductionResponse) ProtoMessage() {}
 
 func (x *CreateEvidenceProductionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[17]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2243,7 +2695,7 @@ func (x *CreateEvidenceProductionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateEvidenceProductionResponse.ProtoReflect.Descriptor instead.
 func (*CreateEvidenceProductionResponse) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{17}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CreateEvidenceProductionResponse) GetReceipt() *ValidationReceipt {
@@ -2267,7 +2719,7 @@ type EvidenceReference struct {
 
 func (x *EvidenceReference) Reset() {
 	*x = EvidenceReference{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[18]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2279,7 +2731,7 @@ func (x *EvidenceReference) String() string {
 func (*EvidenceReference) ProtoMessage() {}
 
 func (x *EvidenceReference) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[18]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2292,7 +2744,7 @@ func (x *EvidenceReference) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EvidenceReference.ProtoReflect.Descriptor instead.
 func (*EvidenceReference) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{18}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *EvidenceReference) GetEvidenceId() string {
@@ -2352,7 +2804,7 @@ type ChildOperation struct {
 
 func (x *ChildOperation) Reset() {
 	*x = ChildOperation{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[19]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2364,7 +2816,7 @@ func (x *ChildOperation) String() string {
 func (*ChildOperation) ProtoMessage() {}
 
 func (x *ChildOperation) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[19]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2377,7 +2829,7 @@ func (x *ChildOperation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChildOperation.ProtoReflect.Descriptor instead.
 func (*ChildOperation) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{19}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ChildOperation) GetChildId() string {
@@ -2442,7 +2894,7 @@ type CompatibilityDecision struct {
 
 func (x *CompatibilityDecision) Reset() {
 	*x = CompatibilityDecision{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[20]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2454,7 +2906,7 @@ func (x *CompatibilityDecision) String() string {
 func (*CompatibilityDecision) ProtoMessage() {}
 
 func (x *CompatibilityDecision) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[20]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2467,7 +2919,7 @@ func (x *CompatibilityDecision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompatibilityDecision.ProtoReflect.Descriptor instead.
 func (*CompatibilityDecision) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{20}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CompatibilityDecision) GetKind() CompatibilityKind {
@@ -2518,7 +2970,7 @@ type RetryDisposition struct {
 
 func (x *RetryDisposition) Reset() {
 	*x = RetryDisposition{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[21]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2530,7 +2982,7 @@ func (x *RetryDisposition) String() string {
 func (*RetryDisposition) ProtoMessage() {}
 
 func (x *RetryDisposition) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[21]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2543,7 +2995,7 @@ func (x *RetryDisposition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetryDisposition.ProtoReflect.Descriptor instead.
 func (*RetryDisposition) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{21}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *RetryDisposition) GetKind() RetryKind {
@@ -2594,7 +3046,7 @@ type Degradation struct {
 
 func (x *Degradation) Reset() {
 	*x = Degradation{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[22]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2606,7 +3058,7 @@ func (x *Degradation) String() string {
 func (*Degradation) ProtoMessage() {}
 
 func (x *Degradation) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[22]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2619,7 +3071,7 @@ func (x *Degradation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Degradation.ProtoReflect.Descriptor instead.
 func (*Degradation) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{22}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *Degradation) GetAuthorized() bool {
@@ -2688,13 +3140,18 @@ type ValidationReceipt struct {
 	// The exact source candidate bound to this durable run; absent on legacy receipts.
 	CandidateEvidence    *CandidateEvidenceReference    `protobuf:"bytes,23,opt,name=candidate_evidence,json=candidateEvidence,proto3" json:"candidate_evidence,omitempty"`
 	RepositoryTestResult *RepositoryTestExecutionResult `protobuf:"bytes,24,opt,name=repository_test_result,json=repositoryTestResult,proto3" json:"repository_test_result,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Copied from the admitted intent and retained on every durable receipt.
+	ReleaseQualification *ReleaseQualificationIdentity `protobuf:"bytes,25,opt,name=release_qualification,json=releaseQualification,proto3" json:"release_qualification,omitempty"`
+	// Copied from the admitted intent for durable serialization and replay.
+	S2DCandidateArtifact    *S2DCandidateArtifactBinding `protobuf:"bytes,26,opt,name=s2d_candidate_artifact,json=s2dCandidateArtifact,proto3" json:"s2d_candidate_artifact,omitempty"`
+	CloudTargetVerification *CloudTargetVerification     `protobuf:"bytes,27,opt,name=cloud_target_verification,json=cloudTargetVerification,proto3" json:"cloud_target_verification,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *ValidationReceipt) Reset() {
 	*x = ValidationReceipt{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[23]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2706,7 +3163,7 @@ func (x *ValidationReceipt) String() string {
 func (*ValidationReceipt) ProtoMessage() {}
 
 func (x *ValidationReceipt) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[23]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2719,7 +3176,7 @@ func (x *ValidationReceipt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidationReceipt.ProtoReflect.Descriptor instead.
 func (*ValidationReceipt) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{23}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ValidationReceipt) GetSchemaVersion() uint32 {
@@ -2890,6 +3347,27 @@ func (x *ValidationReceipt) GetRepositoryTestResult() *RepositoryTestExecutionRe
 	return nil
 }
 
+func (x *ValidationReceipt) GetReleaseQualification() *ReleaseQualificationIdentity {
+	if x != nil {
+		return x.ReleaseQualification
+	}
+	return nil
+}
+
+func (x *ValidationReceipt) GetS2DCandidateArtifact() *S2DCandidateArtifactBinding {
+	if x != nil {
+		return x.S2DCandidateArtifact
+	}
+	return nil
+}
+
+func (x *ValidationReceipt) GetCloudTargetVerification() *CloudTargetVerification {
+	if x != nil {
+		return x.CloudTargetVerification
+	}
+	return nil
+}
+
 // RepositoryTestExecution binds one LM22 source seal to one Workspace
 // Sandbox allowlisted objective suite. The command remains owner-defined.
 type RepositoryTestExecution struct {
@@ -2905,7 +3383,7 @@ type RepositoryTestExecution struct {
 
 func (x *RepositoryTestExecution) Reset() {
 	*x = RepositoryTestExecution{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[24]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2917,7 +3395,7 @@ func (x *RepositoryTestExecution) String() string {
 func (*RepositoryTestExecution) ProtoMessage() {}
 
 func (x *RepositoryTestExecution) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[24]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2930,7 +3408,7 @@ func (x *RepositoryTestExecution) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RepositoryTestExecution.ProtoReflect.Descriptor instead.
 func (*RepositoryTestExecution) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{24}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *RepositoryTestExecution) GetCaseId() string {
@@ -2990,7 +3468,7 @@ type RepositoryTestExecutionResult struct {
 
 func (x *RepositoryTestExecutionResult) Reset() {
 	*x = RepositoryTestExecutionResult{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[25]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3002,7 +3480,7 @@ func (x *RepositoryTestExecutionResult) String() string {
 func (*RepositoryTestExecutionResult) ProtoMessage() {}
 
 func (x *RepositoryTestExecutionResult) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[25]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3015,7 +3493,7 @@ func (x *RepositoryTestExecutionResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RepositoryTestExecutionResult.ProtoReflect.Descriptor instead.
 func (*RepositoryTestExecutionResult) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{25}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *RepositoryTestExecutionResult) GetOperationId() string {
@@ -3124,7 +3602,7 @@ type FrozenReplayExecutionResult struct {
 
 func (x *FrozenReplayExecutionResult) Reset() {
 	*x = FrozenReplayExecutionResult{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[26]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3136,7 +3614,7 @@ func (x *FrozenReplayExecutionResult) String() string {
 func (*FrozenReplayExecutionResult) ProtoMessage() {}
 
 func (x *FrozenReplayExecutionResult) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[26]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3149,7 +3627,7 @@ func (x *FrozenReplayExecutionResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FrozenReplayExecutionResult.ProtoReflect.Descriptor instead.
 func (*FrozenReplayExecutionResult) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{26}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *FrozenReplayExecutionResult) GetRunId() string {
@@ -3259,7 +3737,7 @@ type CreateValidationRequest struct {
 
 func (x *CreateValidationRequest) Reset() {
 	*x = CreateValidationRequest{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[27]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3271,7 +3749,7 @@ func (x *CreateValidationRequest) String() string {
 func (*CreateValidationRequest) ProtoMessage() {}
 
 func (x *CreateValidationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[27]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3284,7 +3762,7 @@ func (x *CreateValidationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateValidationRequest.ProtoReflect.Descriptor instead.
 func (*CreateValidationRequest) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{27}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *CreateValidationRequest) GetIntent() *ValidationIntent {
@@ -3303,7 +3781,7 @@ type CreateValidationResponse struct {
 
 func (x *CreateValidationResponse) Reset() {
 	*x = CreateValidationResponse{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[28]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3315,7 +3793,7 @@ func (x *CreateValidationResponse) String() string {
 func (*CreateValidationResponse) ProtoMessage() {}
 
 func (x *CreateValidationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[28]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3328,7 +3806,7 @@ func (x *CreateValidationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateValidationResponse.ProtoReflect.Descriptor instead.
 func (*CreateValidationResponse) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{28}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *CreateValidationResponse) GetReceipt() *ValidationReceipt {
@@ -3347,7 +3825,7 @@ type GetValidationRequest struct {
 
 func (x *GetValidationRequest) Reset() {
 	*x = GetValidationRequest{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[29]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3359,7 +3837,7 @@ func (x *GetValidationRequest) String() string {
 func (*GetValidationRequest) ProtoMessage() {}
 
 func (x *GetValidationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[29]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3372,7 +3850,7 @@ func (x *GetValidationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetValidationRequest.ProtoReflect.Descriptor instead.
 func (*GetValidationRequest) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{29}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *GetValidationRequest) GetReceiptId() string {
@@ -3391,7 +3869,7 @@ type GetValidationResponse struct {
 
 func (x *GetValidationResponse) Reset() {
 	*x = GetValidationResponse{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[30]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3403,7 +3881,7 @@ func (x *GetValidationResponse) String() string {
 func (*GetValidationResponse) ProtoMessage() {}
 
 func (x *GetValidationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[30]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3416,7 +3894,7 @@ func (x *GetValidationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetValidationResponse.ProtoReflect.Descriptor instead.
 func (*GetValidationResponse) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{30}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *GetValidationResponse) GetReceipt() *ValidationReceipt {
@@ -3435,7 +3913,7 @@ type GetRepositoryTestEvidenceRequest struct {
 
 func (x *GetRepositoryTestEvidenceRequest) Reset() {
 	*x = GetRepositoryTestEvidenceRequest{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[31]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3447,7 +3925,7 @@ func (x *GetRepositoryTestEvidenceRequest) String() string {
 func (*GetRepositoryTestEvidenceRequest) ProtoMessage() {}
 
 func (x *GetRepositoryTestEvidenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[31]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3460,7 +3938,7 @@ func (x *GetRepositoryTestEvidenceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRepositoryTestEvidenceRequest.ProtoReflect.Descriptor instead.
 func (*GetRepositoryTestEvidenceRequest) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{31}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *GetRepositoryTestEvidenceRequest) GetReceiptId() string {
@@ -3493,7 +3971,7 @@ type GetRepositoryTestEvidenceResponse struct {
 
 func (x *GetRepositoryTestEvidenceResponse) Reset() {
 	*x = GetRepositoryTestEvidenceResponse{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[32]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3505,7 +3983,7 @@ func (x *GetRepositoryTestEvidenceResponse) String() string {
 func (*GetRepositoryTestEvidenceResponse) ProtoMessage() {}
 
 func (x *GetRepositoryTestEvidenceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[32]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3518,7 +3996,7 @@ func (x *GetRepositoryTestEvidenceResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use GetRepositoryTestEvidenceResponse.ProtoReflect.Descriptor instead.
 func (*GetRepositoryTestEvidenceResponse) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{32}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *GetRepositoryTestEvidenceResponse) GetReceiptId() string {
@@ -3641,7 +4119,7 @@ type CandidateEvidenceReference struct {
 
 func (x *CandidateEvidenceReference) Reset() {
 	*x = CandidateEvidenceReference{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[33]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3653,7 +4131,7 @@ func (x *CandidateEvidenceReference) String() string {
 func (*CandidateEvidenceReference) ProtoMessage() {}
 
 func (x *CandidateEvidenceReference) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[33]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3666,7 +4144,7 @@ func (x *CandidateEvidenceReference) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CandidateEvidenceReference.ProtoReflect.Descriptor instead.
 func (*CandidateEvidenceReference) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{33}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *CandidateEvidenceReference) GetCandidateId() string {
@@ -3714,7 +4192,7 @@ type GetCandidateReceiptMatchRequest struct {
 
 func (x *GetCandidateReceiptMatchRequest) Reset() {
 	*x = GetCandidateReceiptMatchRequest{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[34]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3726,7 +4204,7 @@ func (x *GetCandidateReceiptMatchRequest) String() string {
 func (*GetCandidateReceiptMatchRequest) ProtoMessage() {}
 
 func (x *GetCandidateReceiptMatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[34]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3739,7 +4217,7 @@ func (x *GetCandidateReceiptMatchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCandidateReceiptMatchRequest.ProtoReflect.Descriptor instead.
 func (*GetCandidateReceiptMatchRequest) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{34}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *GetCandidateReceiptMatchRequest) GetReceiptId() string {
@@ -3768,7 +4246,7 @@ type GetCandidateReceiptMatchResponse struct {
 
 func (x *GetCandidateReceiptMatchResponse) Reset() {
 	*x = GetCandidateReceiptMatchResponse{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[35]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3780,7 +4258,7 @@ func (x *GetCandidateReceiptMatchResponse) String() string {
 func (*GetCandidateReceiptMatchResponse) ProtoMessage() {}
 
 func (x *GetCandidateReceiptMatchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[35]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3793,7 +4271,7 @@ func (x *GetCandidateReceiptMatchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCandidateReceiptMatchResponse.ProtoReflect.Descriptor instead.
 func (*GetCandidateReceiptMatchResponse) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{35}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *GetCandidateReceiptMatchResponse) GetStatus() CandidateReceiptMatchStatus {
@@ -3836,7 +4314,7 @@ type WaitValidationRequest struct {
 
 func (x *WaitValidationRequest) Reset() {
 	*x = WaitValidationRequest{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[36]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3848,7 +4326,7 @@ func (x *WaitValidationRequest) String() string {
 func (*WaitValidationRequest) ProtoMessage() {}
 
 func (x *WaitValidationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[36]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3861,7 +4339,7 @@ func (x *WaitValidationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitValidationRequest.ProtoReflect.Descriptor instead.
 func (*WaitValidationRequest) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{36}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *WaitValidationRequest) GetReceiptId() string {
@@ -3903,7 +4381,7 @@ type WaitValidationResponse struct {
 
 func (x *WaitValidationResponse) Reset() {
 	*x = WaitValidationResponse{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[37]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3915,7 +4393,7 @@ func (x *WaitValidationResponse) String() string {
 func (*WaitValidationResponse) ProtoMessage() {}
 
 func (x *WaitValidationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[37]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3928,7 +4406,7 @@ func (x *WaitValidationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitValidationResponse.ProtoReflect.Descriptor instead.
 func (*WaitValidationResponse) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{37}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *WaitValidationResponse) GetReceipt() *ValidationReceipt {
@@ -3966,7 +4444,7 @@ type ListValidationsRequest struct {
 
 func (x *ListValidationsRequest) Reset() {
 	*x = ListValidationsRequest{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[38]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3978,7 +4456,7 @@ func (x *ListValidationsRequest) String() string {
 func (*ListValidationsRequest) ProtoMessage() {}
 
 func (x *ListValidationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[38]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3991,7 +4469,7 @@ func (x *ListValidationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListValidationsRequest.ProtoReflect.Descriptor instead.
 func (*ListValidationsRequest) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{38}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ListValidationsRequest) GetCallerScenario() string {
@@ -4046,7 +4524,7 @@ type ListValidationsResponse struct {
 
 func (x *ListValidationsResponse) Reset() {
 	*x = ListValidationsResponse{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[39]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4058,7 +4536,7 @@ func (x *ListValidationsResponse) String() string {
 func (*ListValidationsResponse) ProtoMessage() {}
 
 func (x *ListValidationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[39]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4071,7 +4549,7 @@ func (x *ListValidationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListValidationsResponse.ProtoReflect.Descriptor instead.
 func (*ListValidationsResponse) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{39}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ListValidationsResponse) GetReceipts() []*ValidationReceipt {
@@ -4098,7 +4576,7 @@ type CancelValidationWaitRequest struct {
 
 func (x *CancelValidationWaitRequest) Reset() {
 	*x = CancelValidationWaitRequest{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[40]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4110,7 +4588,7 @@ func (x *CancelValidationWaitRequest) String() string {
 func (*CancelValidationWaitRequest) ProtoMessage() {}
 
 func (x *CancelValidationWaitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[40]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4123,7 +4601,7 @@ func (x *CancelValidationWaitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelValidationWaitRequest.ProtoReflect.Descriptor instead.
 func (*CancelValidationWaitRequest) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{40}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *CancelValidationWaitRequest) GetReceiptId() string {
@@ -4150,7 +4628,7 @@ type CancelValidationWaitResponse struct {
 
 func (x *CancelValidationWaitResponse) Reset() {
 	*x = CancelValidationWaitResponse{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[41]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4162,7 +4640,7 @@ func (x *CancelValidationWaitResponse) String() string {
 func (*CancelValidationWaitResponse) ProtoMessage() {}
 
 func (x *CancelValidationWaitResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[41]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4175,7 +4653,7 @@ func (x *CancelValidationWaitResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelValidationWaitResponse.ProtoReflect.Descriptor instead.
 func (*CancelValidationWaitResponse) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{41}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *CancelValidationWaitResponse) GetCancelled() bool {
@@ -4203,7 +4681,7 @@ type AbortValidationWorkRequest struct {
 
 func (x *AbortValidationWorkRequest) Reset() {
 	*x = AbortValidationWorkRequest{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[42]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4215,7 +4693,7 @@ func (x *AbortValidationWorkRequest) String() string {
 func (*AbortValidationWorkRequest) ProtoMessage() {}
 
 func (x *AbortValidationWorkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[42]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4228,7 +4706,7 @@ func (x *AbortValidationWorkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbortValidationWorkRequest.ProtoReflect.Descriptor instead.
 func (*AbortValidationWorkRequest) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{42}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *AbortValidationWorkRequest) GetReceiptId() string {
@@ -4261,7 +4739,7 @@ type AbortValidationWorkResponse struct {
 
 func (x *AbortValidationWorkResponse) Reset() {
 	*x = AbortValidationWorkResponse{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[43]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4273,7 +4751,7 @@ func (x *AbortValidationWorkResponse) String() string {
 func (*AbortValidationWorkResponse) ProtoMessage() {}
 
 func (x *AbortValidationWorkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[43]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4286,7 +4764,7 @@ func (x *AbortValidationWorkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbortValidationWorkResponse.ProtoReflect.Descriptor instead.
 func (*AbortValidationWorkResponse) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{43}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *AbortValidationWorkResponse) GetReceipt() *ValidationReceipt {
@@ -4305,7 +4783,7 @@ type ExplainValidationRequest struct {
 
 func (x *ExplainValidationRequest) Reset() {
 	*x = ExplainValidationRequest{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[44]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4317,7 +4795,7 @@ func (x *ExplainValidationRequest) String() string {
 func (*ExplainValidationRequest) ProtoMessage() {}
 
 func (x *ExplainValidationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[44]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4330,7 +4808,7 @@ func (x *ExplainValidationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExplainValidationRequest.ProtoReflect.Descriptor instead.
 func (*ExplainValidationRequest) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{44}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *ExplainValidationRequest) GetReceiptId() string {
@@ -4351,7 +4829,7 @@ type ExplainValidationResponse struct {
 
 func (x *ExplainValidationResponse) Reset() {
 	*x = ExplainValidationResponse{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[45]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4363,7 +4841,7 @@ func (x *ExplainValidationResponse) String() string {
 func (*ExplainValidationResponse) ProtoMessage() {}
 
 func (x *ExplainValidationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[45]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4376,7 +4854,7 @@ func (x *ExplainValidationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExplainValidationResponse.ProtoReflect.Descriptor instead.
 func (*ExplainValidationResponse) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{45}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ExplainValidationResponse) GetReceipt() *ValidationReceipt {
@@ -4409,7 +4887,7 @@ type ListValidationShadowsRequest struct {
 
 func (x *ListValidationShadowsRequest) Reset() {
 	*x = ListValidationShadowsRequest{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[46]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4421,7 +4899,7 @@ func (x *ListValidationShadowsRequest) String() string {
 func (*ListValidationShadowsRequest) ProtoMessage() {}
 
 func (x *ListValidationShadowsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[46]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4434,7 +4912,7 @@ func (x *ListValidationShadowsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListValidationShadowsRequest.ProtoReflect.Descriptor instead.
 func (*ListValidationShadowsRequest) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{46}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ListValidationShadowsRequest) GetPageSize() uint32 {
@@ -4453,7 +4931,7 @@ type ListValidationShadowsResponse struct {
 
 func (x *ListValidationShadowsResponse) Reset() {
 	*x = ListValidationShadowsResponse{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[47]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4465,7 +4943,7 @@ func (x *ListValidationShadowsResponse) String() string {
 func (*ListValidationShadowsResponse) ProtoMessage() {}
 
 func (x *ListValidationShadowsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[47]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4478,7 +4956,7 @@ func (x *ListValidationShadowsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListValidationShadowsResponse.ProtoReflect.Descriptor instead.
 func (*ListValidationShadowsResponse) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{47}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ListValidationShadowsResponse) GetComparisons() []*ValidationShadowComparison {
@@ -4508,7 +4986,7 @@ type ValidationShadowComparison struct {
 
 func (x *ValidationShadowComparison) Reset() {
 	*x = ValidationShadowComparison{}
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[48]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4520,7 +4998,7 @@ func (x *ValidationShadowComparison) String() string {
 func (*ValidationShadowComparison) ProtoMessage() {}
 
 func (x *ValidationShadowComparison) ProtoReflect() protoreflect.Message {
-	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[48]
+	mi := &file_test_genie_v1_validation_validation_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4533,7 +5011,7 @@ func (x *ValidationShadowComparison) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidationShadowComparison.ProtoReflect.Descriptor instead.
 func (*ValidationShadowComparison) Descriptor() ([]byte, []int) {
-	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{48}
+	return file_test_genie_v1_validation_validation_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ValidationShadowComparison) GetComparisonId() string {
@@ -4624,7 +5102,7 @@ var File_test_genie_v1_validation_validation_proto protoreflect.FileDescriptor
 
 const file_test_genie_v1_validation_validation_proto_rawDesc = "" +
 	"\n" +
-	")test-genie/v1/validation/validation.proto\x12\x1fvrooli.test_genie.v1.validation\x1a!common/v1/validation_target.proto\x1a'scenario-validation/v1/validation.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xaf\x01\n" +
+	")test-genie/v1/validation/validation.proto\x12\x1fvrooli.test_genie.v1.validation\x1a!common/v1/validation_target.proto\x1a'scenario-validation/v1/validation.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xaf\x01\n" +
 	"\x1cResolveSourceIdentityRequest\x125\n" +
 	"\atargets\x18\x01 \x03(\v2\x1b.common.v1.ValidationTargetR\atargets\x12X\n" +
 	"\x0econtent_inputs\x18\x02 \x03(\v21.vrooli.test_genie.v1.validation.ContentInputRootR\rcontentInputs\"l\n" +
@@ -4700,7 +5178,7 @@ const file_test_genie_v1_validation_validation_proto_rawDesc = "" +
 	"sealDigest\x12.\n" +
 	"\x13evaluator_bundle_id\x18\x04 \x01(\tR\x11evaluatorBundleId\x12)\n" +
 	"\x10evaluator_digest\x18\x05 \x01(\tR\x0fevaluatorDigest\x122\n" +
-	"\x15evaluator_entry_point\x18\x06 \x01(\tR\x13evaluatorEntryPoint\"\xc0\x0e\n" +
+	"\x15evaluator_entry_point\x18\x06 \x01(\tR\x13evaluatorEntryPoint\"\x9e\x11\n" +
 	"\x10ValidationIntent\x12%\n" +
 	"\x0eschema_version\x18\x01 \x01(\rR\rschemaVersion\x12\x1b\n" +
 	"\tintent_id\x18\x02 \x01(\tR\bintentId\x12'\n" +
@@ -4726,10 +5204,53 @@ const file_test_genie_v1_validation_validation_proto_rawDesc = "" +
 	"\x16retained_evidence_sets\x18\x15 \x03(\v22.vrooli.scenario_validation.v1.RetainedEvidenceSetR\x14retainedEvidenceSets\x12n\n" +
 	"\x17frozen_replay_execution\x18\x16 \x01(\v26.vrooli.test_genie.v1.validation.FrozenReplayExecutionR\x15frozenReplayExecution\x12j\n" +
 	"\x12candidate_evidence\x18\x17 \x01(\v2;.vrooli.test_genie.v1.validation.CandidateEvidenceReferenceR\x11candidateEvidence\x12t\n" +
-	"\x19repository_test_execution\x18\x18 \x01(\v28.vrooli.test_genie.v1.validation.RepositoryTestExecutionR\x17repositoryTestExecution\x1aC\n" +
+	"\x19repository_test_execution\x18\x18 \x01(\v28.vrooli.test_genie.v1.validation.RepositoryTestExecutionR\x17repositoryTestExecution\x12r\n" +
+	"\x15release_qualification\x18\x19 \x01(\v2=.vrooli.test_genie.v1.validation.ReleaseQualificationIdentityR\x14releaseQualification\x12r\n" +
+	"\x16s2d_candidate_artifact\x18\x1a \x01(\v2<.vrooli.test_genie.v1.validation.S2DCandidateArtifactBindingR\x14s2dCandidateArtifact\x12t\n" +
+	"\x19cloud_target_verification\x18\x1b \x01(\v28.vrooli.test_genie.v1.validation.CloudTargetVerificationR\x17cloudTargetVerification\x1aC\n" +
 	"\x15CallerAttributesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x9a\x03\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x9f\x03\n" +
+	"\x18S2DQualificationIdentity\x12\x1a\n" +
+	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x1d\n" +
+	"\n" +
+	"profile_id\x18\x02 \x01(\tR\tprofileId\x12)\n" +
+	"\x10candidate_commit\x18\x03 \x01(\tR\x0fcandidateCommit\x128\n" +
+	"\x18artifact_manifest_digest\x18\x04 \x01(\tR\x16artifactManifestDigest\x12\x16\n" +
+	"\x06target\x18\x05 \x01(\tR\x06target\x12\x18\n" +
+	"\achannel\x18\x06 \x01(\tR\achannel\x12%\n" +
+	"\x0epolicy_version\x18\a \x01(\x05R\rpolicyVersion\x12!\n" +
+	"\fcandidate_id\x18\b \x01(\tR\vcandidateId\x126\n" +
+	"\x17destination_revision_id\x18\t \x01(\tR\x15destinationRevisionId\x12/\n" +
+	"\x13authorization_epoch\x18\n" +
+	" \x01(\x04R\x12authorizationEpoch\"\xb9\x02\n" +
+	"\x1bS2DCandidateArtifactBinding\x12\x1b\n" +
+	"\tobject_id\x18\x01 \x01(\tR\bobjectId\x124\n" +
+	"\x16target_artifact_digest\x18\x02 \x01(\tR\x14targetArtifactDigest\x12\x16\n" +
+	"\x06target\x18\x03 \x01(\tR\x06target\x12\x1a\n" +
+	"\bplatform\x18\x04 \x01(\tR\bplatform\x12_\n" +
+	"\rqualification\x18\x05 \x01(\v29.vrooli.test_genie.v1.validation.S2DQualificationIdentityR\rqualification\x122\n" +
+	"\x15source_release_digest\x18\x06 \x01(\tR\x13sourceReleaseDigest\"\x86\x02\n" +
+	"\x17CloudTargetVerification\x12#\n" +
+	"\rdeployment_id\x18\x01 \x01(\tR\fdeploymentId\x12\x1d\n" +
+	"\n" +
+	"target_key\x18\x02 \x01(\tR\ttargetKey\x12!\n" +
+	"\fhttps_origin\x18\x03 \x01(\tR\vhttpsOrigin\x12=\n" +
+	"\x1bexpected_s2c_release_digest\x18\x04 \x01(\tR\x18expectedS2cReleaseDigest\x12E\n" +
+	"\x1fexpected_deployed_bundle_sha256\x18\x05 \x01(\tR\x1cexpectedDeployedBundleSha256\"\xef\x03\n" +
+	"\x1cReleaseQualificationIdentity\x12#\n" +
+	"\bscenario\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\bscenario\x12&\n" +
+	"\n" +
+	"profile_id\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\tprofileId\x122\n" +
+	"\x10candidate_commit\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fcandidateCommit\x120\n" +
+	"\x0fartifact_digest\x18\x04 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0eartifactDigest\x12\"\n" +
+	"\atargets\x18\x05 \x03(\tB\b\xbaH\x05\x92\x01\x02\b\x01R\atargets\x12!\n" +
+	"\achannel\x18\x06 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\achannel\x12.\n" +
+	"\x0epolicy_version\x18\a \x01(\x05B\a\xbaH\x04\x1a\x02 \x00R\rpolicyVersion\x12*\n" +
+	"\fcandidate_id\x18\b \x01(\tB\a\xbaH\x04r\x02\x10\x01R\vcandidateId\x12?\n" +
+	"\x17destination_revision_id\x18\t \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x15destinationRevisionId\x128\n" +
+	"\x13authorization_epoch\x18\n" +
+	" \x01(\x04B\a\xbaH\x042\x02 \x00R\x12authorizationEpoch\"\x9a\x03\n" +
 	"\x16PinnedEvidenceProducer\x12\x1a\n" +
 	"\bprovider\x18\x01 \x01(\tR\bprovider\x12\x1a\n" +
 	"\bproducer\x18\x02 \x01(\tR\bproducer\x12\x12\n" +
@@ -4742,7 +5263,7 @@ const file_test_genie_v1_validation_validation_proto_rawDesc = "" +
 	"\x11mutates_lifecycle\x18\b \x01(\bR\x10mutatesLifecycle\x12+\n" +
 	"\x11descriptor_digest\x18\t \x01(\tR\x10descriptorDigest\x12'\n" +
 	"\x0fsource_identity\x18\n" +
-	" \x01(\tR\x0esourceIdentity\"\x80\x04\n" +
+	" \x01(\tR\x0esourceIdentity\"\xde\x06\n" +
 	"\x1fCreateEvidenceProductionRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x1a\n" +
 	"\bprovider\x18\x02 \x01(\tR\bprovider\x12\x1a\n" +
@@ -4752,7 +5273,11 @@ const file_test_genie_v1_validation_validation_proto_rawDesc = "" +
 	"\x0fcaller_scenario\x18\x06 \x01(\tR\x0ecallerScenario\x12.\n" +
 	"\x13caller_execution_id\x18\a \x01(\tR\x11callerExecutionId\x12\x17\n" +
 	"\aplan_id\x18\b \x01(\tR\x06planId\x12j\n" +
-	"\x12candidate_evidence\x18\t \x01(\v2;.vrooli.test_genie.v1.validation.CandidateEvidenceReferenceR\x11candidateEvidence\"p\n" +
+	"\x12candidate_evidence\x18\t \x01(\v2;.vrooli.test_genie.v1.validation.CandidateEvidenceReferenceR\x11candidateEvidence\x12r\n" +
+	"\x15release_qualification\x18\n" +
+	" \x01(\v2=.vrooli.test_genie.v1.validation.ReleaseQualificationIdentityR\x14releaseQualification\x12r\n" +
+	"\x16s2d_candidate_artifact\x18\v \x01(\v2<.vrooli.test_genie.v1.validation.S2DCandidateArtifactBindingR\x14s2dCandidateArtifact\x12t\n" +
+	"\x19cloud_target_verification\x18\f \x01(\v28.vrooli.test_genie.v1.validation.CloudTargetVerificationR\x17cloudTargetVerification\"p\n" +
 	" CreateEvidenceProductionResponse\x12L\n" +
 	"\areceipt\x18\x01 \x01(\v22.vrooli.test_genie.v1.validation.ValidationReceiptR\areceipt\"\xa7\x01\n" +
 	"\x11EvidenceReference\x12\x1f\n" +
@@ -4795,7 +5320,7 @@ const file_test_genie_v1_validation_validation_proto_rawDesc = "" +
 	"\x14authorization_reason\x18\x03 \x01(\tR\x13authorizationReason\x124\n" +
 	"\x16missing_evidence_kinds\x18\x04 \x03(\tR\x14missingEvidenceKinds\x12V\n" +
 	"\vreason_code\x18\x05 \x01(\x0e25.vrooli.test_genie.v1.validation.ValidationReasonCodeR\n" +
-	"reasonCode\"\xf9\r\n" +
+	"reasonCode\"\xd7\x10\n" +
 	"\x11ValidationReceipt\x12%\n" +
 	"\x0eschema_version\x18\x01 \x01(\rR\rschemaVersion\x12\x1d\n" +
 	"\n" +
@@ -4827,7 +5352,10 @@ const file_test_genie_v1_validation_validation_proto_rawDesc = "" +
 	"\x14frozen_replay_result\x18\x15 \x01(\v2<.vrooli.test_genie.v1.validation.FrozenReplayExecutionResultR\x12frozenReplayResult\x12r\n" +
 	"\x16frozen_replay_attempts\x18\x16 \x03(\v2<.vrooli.test_genie.v1.validation.FrozenReplayExecutionResultR\x14frozenReplayAttempts\x12j\n" +
 	"\x12candidate_evidence\x18\x17 \x01(\v2;.vrooli.test_genie.v1.validation.CandidateEvidenceReferenceR\x11candidateEvidence\x12t\n" +
-	"\x16repository_test_result\x18\x18 \x01(\v2>.vrooli.test_genie.v1.validation.RepositoryTestExecutionResultR\x14repositoryTestResult\"\xc3\x01\n" +
+	"\x16repository_test_result\x18\x18 \x01(\v2>.vrooli.test_genie.v1.validation.RepositoryTestExecutionResultR\x14repositoryTestResult\x12r\n" +
+	"\x15release_qualification\x18\x19 \x01(\v2=.vrooli.test_genie.v1.validation.ReleaseQualificationIdentityR\x14releaseQualification\x12r\n" +
+	"\x16s2d_candidate_artifact\x18\x1a \x01(\v2<.vrooli.test_genie.v1.validation.S2DCandidateArtifactBindingR\x14s2dCandidateArtifact\x12t\n" +
+	"\x19cloud_target_verification\x18\x1b \x01(\v28.vrooli.test_genie.v1.validation.CloudTargetVerificationR\x17cloudTargetVerification\"\xc3\x01\n" +
 	"\x17RepositoryTestExecution\x12\x17\n" +
 	"\acase_id\x18\x01 \x01(\tR\x06caseId\x12(\n" +
 	"\x10base_tree_digest\x18\x02 \x01(\tR\x0ebaseTreeDigest\x12\x19\n" +
@@ -5107,7 +5635,7 @@ func file_test_genie_v1_validation_validation_proto_rawDescGZIP() []byte {
 }
 
 var file_test_genie_v1_validation_validation_proto_enumTypes = make([]protoimpl.EnumInfo, 14)
-var file_test_genie_v1_validation_validation_proto_msgTypes = make([]protoimpl.MessageInfo, 52)
+var file_test_genie_v1_validation_validation_proto_msgTypes = make([]protoimpl.MessageInfo, 56)
 var file_test_genie_v1_validation_validation_proto_goTypes = []any{
 	(ValidationPurpose)(0),                    // 0: vrooli.test_genie.v1.validation.ValidationPurpose
 	(ValidationStrength)(0),                   // 1: vrooli.test_genie.v1.validation.ValidationStrength
@@ -5138,161 +5666,175 @@ var file_test_genie_v1_validation_validation_proto_goTypes = []any{
 	(*ContentInputRoot)(nil),                  // 26: vrooli.test_genie.v1.validation.ContentInputRoot
 	(*FrozenReplayExecution)(nil),             // 27: vrooli.test_genie.v1.validation.FrozenReplayExecution
 	(*ValidationIntent)(nil),                  // 28: vrooli.test_genie.v1.validation.ValidationIntent
-	(*PinnedEvidenceProducer)(nil),            // 29: vrooli.test_genie.v1.validation.PinnedEvidenceProducer
-	(*CreateEvidenceProductionRequest)(nil),   // 30: vrooli.test_genie.v1.validation.CreateEvidenceProductionRequest
-	(*CreateEvidenceProductionResponse)(nil),  // 31: vrooli.test_genie.v1.validation.CreateEvidenceProductionResponse
-	(*EvidenceReference)(nil),                 // 32: vrooli.test_genie.v1.validation.EvidenceReference
-	(*ChildOperation)(nil),                    // 33: vrooli.test_genie.v1.validation.ChildOperation
-	(*CompatibilityDecision)(nil),             // 34: vrooli.test_genie.v1.validation.CompatibilityDecision
-	(*RetryDisposition)(nil),                  // 35: vrooli.test_genie.v1.validation.RetryDisposition
-	(*Degradation)(nil),                       // 36: vrooli.test_genie.v1.validation.Degradation
-	(*ValidationReceipt)(nil),                 // 37: vrooli.test_genie.v1.validation.ValidationReceipt
-	(*RepositoryTestExecution)(nil),           // 38: vrooli.test_genie.v1.validation.RepositoryTestExecution
-	(*RepositoryTestExecutionResult)(nil),     // 39: vrooli.test_genie.v1.validation.RepositoryTestExecutionResult
-	(*FrozenReplayExecutionResult)(nil),       // 40: vrooli.test_genie.v1.validation.FrozenReplayExecutionResult
-	(*CreateValidationRequest)(nil),           // 41: vrooli.test_genie.v1.validation.CreateValidationRequest
-	(*CreateValidationResponse)(nil),          // 42: vrooli.test_genie.v1.validation.CreateValidationResponse
-	(*GetValidationRequest)(nil),              // 43: vrooli.test_genie.v1.validation.GetValidationRequest
-	(*GetValidationResponse)(nil),             // 44: vrooli.test_genie.v1.validation.GetValidationResponse
-	(*GetRepositoryTestEvidenceRequest)(nil),  // 45: vrooli.test_genie.v1.validation.GetRepositoryTestEvidenceRequest
-	(*GetRepositoryTestEvidenceResponse)(nil), // 46: vrooli.test_genie.v1.validation.GetRepositoryTestEvidenceResponse
-	(*CandidateEvidenceReference)(nil),        // 47: vrooli.test_genie.v1.validation.CandidateEvidenceReference
-	(*GetCandidateReceiptMatchRequest)(nil),   // 48: vrooli.test_genie.v1.validation.GetCandidateReceiptMatchRequest
-	(*GetCandidateReceiptMatchResponse)(nil),  // 49: vrooli.test_genie.v1.validation.GetCandidateReceiptMatchResponse
-	(*WaitValidationRequest)(nil),             // 50: vrooli.test_genie.v1.validation.WaitValidationRequest
-	(*WaitValidationResponse)(nil),            // 51: vrooli.test_genie.v1.validation.WaitValidationResponse
-	(*ListValidationsRequest)(nil),            // 52: vrooli.test_genie.v1.validation.ListValidationsRequest
-	(*ListValidationsResponse)(nil),           // 53: vrooli.test_genie.v1.validation.ListValidationsResponse
-	(*CancelValidationWaitRequest)(nil),       // 54: vrooli.test_genie.v1.validation.CancelValidationWaitRequest
-	(*CancelValidationWaitResponse)(nil),      // 55: vrooli.test_genie.v1.validation.CancelValidationWaitResponse
-	(*AbortValidationWorkRequest)(nil),        // 56: vrooli.test_genie.v1.validation.AbortValidationWorkRequest
-	(*AbortValidationWorkResponse)(nil),       // 57: vrooli.test_genie.v1.validation.AbortValidationWorkResponse
-	(*ExplainValidationRequest)(nil),          // 58: vrooli.test_genie.v1.validation.ExplainValidationRequest
-	(*ExplainValidationResponse)(nil),         // 59: vrooli.test_genie.v1.validation.ExplainValidationResponse
-	(*ListValidationShadowsRequest)(nil),      // 60: vrooli.test_genie.v1.validation.ListValidationShadowsRequest
-	(*ListValidationShadowsResponse)(nil),     // 61: vrooli.test_genie.v1.validation.ListValidationShadowsResponse
-	(*ValidationShadowComparison)(nil),        // 62: vrooli.test_genie.v1.validation.ValidationShadowComparison
-	nil,                                       // 63: vrooli.test_genie.v1.validation.SourceIdentity.ConfigurationEntry
-	nil,                                       // 64: vrooli.test_genie.v1.validation.SourceIdentity.ToolchainEntry
-	nil,                                       // 65: vrooli.test_genie.v1.validation.ValidationIntent.CallerAttributesEntry
-	(*v1.ValidationTarget)(nil),               // 66: common.v1.ValidationTarget
-	(*durationpb.Duration)(nil),               // 67: google.protobuf.Duration
-	(*v11.RetainedEvidenceSet)(nil),           // 68: vrooli.scenario_validation.v1.RetainedEvidenceSet
-	(*timestamppb.Timestamp)(nil),             // 69: google.protobuf.Timestamp
+	(*S2DQualificationIdentity)(nil),          // 29: vrooli.test_genie.v1.validation.S2DQualificationIdentity
+	(*S2DCandidateArtifactBinding)(nil),       // 30: vrooli.test_genie.v1.validation.S2DCandidateArtifactBinding
+	(*CloudTargetVerification)(nil),           // 31: vrooli.test_genie.v1.validation.CloudTargetVerification
+	(*ReleaseQualificationIdentity)(nil),      // 32: vrooli.test_genie.v1.validation.ReleaseQualificationIdentity
+	(*PinnedEvidenceProducer)(nil),            // 33: vrooli.test_genie.v1.validation.PinnedEvidenceProducer
+	(*CreateEvidenceProductionRequest)(nil),   // 34: vrooli.test_genie.v1.validation.CreateEvidenceProductionRequest
+	(*CreateEvidenceProductionResponse)(nil),  // 35: vrooli.test_genie.v1.validation.CreateEvidenceProductionResponse
+	(*EvidenceReference)(nil),                 // 36: vrooli.test_genie.v1.validation.EvidenceReference
+	(*ChildOperation)(nil),                    // 37: vrooli.test_genie.v1.validation.ChildOperation
+	(*CompatibilityDecision)(nil),             // 38: vrooli.test_genie.v1.validation.CompatibilityDecision
+	(*RetryDisposition)(nil),                  // 39: vrooli.test_genie.v1.validation.RetryDisposition
+	(*Degradation)(nil),                       // 40: vrooli.test_genie.v1.validation.Degradation
+	(*ValidationReceipt)(nil),                 // 41: vrooli.test_genie.v1.validation.ValidationReceipt
+	(*RepositoryTestExecution)(nil),           // 42: vrooli.test_genie.v1.validation.RepositoryTestExecution
+	(*RepositoryTestExecutionResult)(nil),     // 43: vrooli.test_genie.v1.validation.RepositoryTestExecutionResult
+	(*FrozenReplayExecutionResult)(nil),       // 44: vrooli.test_genie.v1.validation.FrozenReplayExecutionResult
+	(*CreateValidationRequest)(nil),           // 45: vrooli.test_genie.v1.validation.CreateValidationRequest
+	(*CreateValidationResponse)(nil),          // 46: vrooli.test_genie.v1.validation.CreateValidationResponse
+	(*GetValidationRequest)(nil),              // 47: vrooli.test_genie.v1.validation.GetValidationRequest
+	(*GetValidationResponse)(nil),             // 48: vrooli.test_genie.v1.validation.GetValidationResponse
+	(*GetRepositoryTestEvidenceRequest)(nil),  // 49: vrooli.test_genie.v1.validation.GetRepositoryTestEvidenceRequest
+	(*GetRepositoryTestEvidenceResponse)(nil), // 50: vrooli.test_genie.v1.validation.GetRepositoryTestEvidenceResponse
+	(*CandidateEvidenceReference)(nil),        // 51: vrooli.test_genie.v1.validation.CandidateEvidenceReference
+	(*GetCandidateReceiptMatchRequest)(nil),   // 52: vrooli.test_genie.v1.validation.GetCandidateReceiptMatchRequest
+	(*GetCandidateReceiptMatchResponse)(nil),  // 53: vrooli.test_genie.v1.validation.GetCandidateReceiptMatchResponse
+	(*WaitValidationRequest)(nil),             // 54: vrooli.test_genie.v1.validation.WaitValidationRequest
+	(*WaitValidationResponse)(nil),            // 55: vrooli.test_genie.v1.validation.WaitValidationResponse
+	(*ListValidationsRequest)(nil),            // 56: vrooli.test_genie.v1.validation.ListValidationsRequest
+	(*ListValidationsResponse)(nil),           // 57: vrooli.test_genie.v1.validation.ListValidationsResponse
+	(*CancelValidationWaitRequest)(nil),       // 58: vrooli.test_genie.v1.validation.CancelValidationWaitRequest
+	(*CancelValidationWaitResponse)(nil),      // 59: vrooli.test_genie.v1.validation.CancelValidationWaitResponse
+	(*AbortValidationWorkRequest)(nil),        // 60: vrooli.test_genie.v1.validation.AbortValidationWorkRequest
+	(*AbortValidationWorkResponse)(nil),       // 61: vrooli.test_genie.v1.validation.AbortValidationWorkResponse
+	(*ExplainValidationRequest)(nil),          // 62: vrooli.test_genie.v1.validation.ExplainValidationRequest
+	(*ExplainValidationResponse)(nil),         // 63: vrooli.test_genie.v1.validation.ExplainValidationResponse
+	(*ListValidationShadowsRequest)(nil),      // 64: vrooli.test_genie.v1.validation.ListValidationShadowsRequest
+	(*ListValidationShadowsResponse)(nil),     // 65: vrooli.test_genie.v1.validation.ListValidationShadowsResponse
+	(*ValidationShadowComparison)(nil),        // 66: vrooli.test_genie.v1.validation.ValidationShadowComparison
+	nil,                                       // 67: vrooli.test_genie.v1.validation.SourceIdentity.ConfigurationEntry
+	nil,                                       // 68: vrooli.test_genie.v1.validation.SourceIdentity.ToolchainEntry
+	nil,                                       // 69: vrooli.test_genie.v1.validation.ValidationIntent.CallerAttributesEntry
+	(*v1.ValidationTarget)(nil),               // 70: common.v1.ValidationTarget
+	(*durationpb.Duration)(nil),               // 71: google.protobuf.Duration
+	(*v11.RetainedEvidenceSet)(nil),           // 72: vrooli.scenario_validation.v1.RetainedEvidenceSet
+	(*timestamppb.Timestamp)(nil),             // 73: google.protobuf.Timestamp
 }
 var file_test_genie_v1_validation_validation_proto_depIdxs = []int32{
-	66, // 0: vrooli.test_genie.v1.validation.ResolveSourceIdentityRequest.targets:type_name -> common.v1.ValidationTarget
-	26, // 1: vrooli.test_genie.v1.validation.ResolveSourceIdentityRequest.content_inputs:type_name -> vrooli.test_genie.v1.validation.ContentInputRoot
-	22, // 2: vrooli.test_genie.v1.validation.ResolveSourceIdentityResponse.identity:type_name -> vrooli.test_genie.v1.validation.SourceIdentity
-	2,  // 3: vrooli.test_genie.v1.validation.ReusePolicy.mode:type_name -> vrooli.test_genie.v1.validation.ReuseMode
-	67, // 4: vrooli.test_genie.v1.validation.ReusePolicy.maximum_age:type_name -> google.protobuf.Duration
-	3,  // 5: vrooli.test_genie.v1.validation.ConcurrencyPolicy.mode:type_name -> vrooli.test_genie.v1.validation.ConcurrencyMode
-	67, // 6: vrooli.test_genie.v1.validation.DeadlinePolicy.queue_budget:type_name -> google.protobuf.Duration
-	67, // 7: vrooli.test_genie.v1.validation.DeadlinePolicy.execution_budget:type_name -> google.protobuf.Duration
-	21, // 8: vrooli.test_genie.v1.validation.ContentRootIdentity.files:type_name -> vrooli.test_genie.v1.validation.ContentFileIdentity
-	20, // 9: vrooli.test_genie.v1.validation.SourceIdentity.roots:type_name -> vrooli.test_genie.v1.validation.ContentRootIdentity
-	63, // 10: vrooli.test_genie.v1.validation.SourceIdentity.configuration:type_name -> vrooli.test_genie.v1.validation.SourceIdentity.ConfigurationEntry
-	64, // 11: vrooli.test_genie.v1.validation.SourceIdentity.toolchain:type_name -> vrooli.test_genie.v1.validation.SourceIdentity.ToolchainEntry
-	10, // 12: vrooli.test_genie.v1.validation.WorkspaceSandboxSealReference.role:type_name -> vrooli.test_genie.v1.validation.WorkspaceSandboxSealRole
-	23, // 13: vrooli.test_genie.v1.validation.ContentInputRoot.selections:type_name -> vrooli.test_genie.v1.validation.InputSelection
-	24, // 14: vrooli.test_genie.v1.validation.ContentInputRoot.workspace_sandbox_seal:type_name -> vrooli.test_genie.v1.validation.WorkspaceSandboxSealReference
-	25, // 15: vrooli.test_genie.v1.validation.ContentInputRoot.frozen_evaluator_bundle:type_name -> vrooli.test_genie.v1.validation.FrozenEvaluatorBundleReference
-	10, // 16: vrooli.test_genie.v1.validation.FrozenReplayExecution.role:type_name -> vrooli.test_genie.v1.validation.WorkspaceSandboxSealRole
-	66, // 17: vrooli.test_genie.v1.validation.ValidationIntent.targets:type_name -> common.v1.ValidationTarget
-	0,  // 18: vrooli.test_genie.v1.validation.ValidationIntent.purpose:type_name -> vrooli.test_genie.v1.validation.ValidationPurpose
-	1,  // 19: vrooli.test_genie.v1.validation.ValidationIntent.required_strength:type_name -> vrooli.test_genie.v1.validation.ValidationStrength
-	16, // 20: vrooli.test_genie.v1.validation.ValidationIntent.reuse_policy:type_name -> vrooli.test_genie.v1.validation.ReusePolicy
-	17, // 21: vrooli.test_genie.v1.validation.ValidationIntent.concurrency_policy:type_name -> vrooli.test_genie.v1.validation.ConcurrencyPolicy
-	22, // 22: vrooli.test_genie.v1.validation.ValidationIntent.expected_identity:type_name -> vrooli.test_genie.v1.validation.SourceIdentity
-	19, // 23: vrooli.test_genie.v1.validation.ValidationIntent.evidence_policy:type_name -> vrooli.test_genie.v1.validation.EvidencePolicy
-	18, // 24: vrooli.test_genie.v1.validation.ValidationIntent.deadline_policy:type_name -> vrooli.test_genie.v1.validation.DeadlinePolicy
-	65, // 25: vrooli.test_genie.v1.validation.ValidationIntent.caller_attributes:type_name -> vrooli.test_genie.v1.validation.ValidationIntent.CallerAttributesEntry
-	26, // 26: vrooli.test_genie.v1.validation.ValidationIntent.content_inputs:type_name -> vrooli.test_genie.v1.validation.ContentInputRoot
-	29, // 27: vrooli.test_genie.v1.validation.ValidationIntent.pinned_evidence_producer:type_name -> vrooli.test_genie.v1.validation.PinnedEvidenceProducer
-	68, // 28: vrooli.test_genie.v1.validation.ValidationIntent.retained_evidence_sets:type_name -> vrooli.scenario_validation.v1.RetainedEvidenceSet
-	27, // 29: vrooli.test_genie.v1.validation.ValidationIntent.frozen_replay_execution:type_name -> vrooli.test_genie.v1.validation.FrozenReplayExecution
-	47, // 30: vrooli.test_genie.v1.validation.ValidationIntent.candidate_evidence:type_name -> vrooli.test_genie.v1.validation.CandidateEvidenceReference
-	38, // 31: vrooli.test_genie.v1.validation.ValidationIntent.repository_test_execution:type_name -> vrooli.test_genie.v1.validation.RepositoryTestExecution
-	22, // 32: vrooli.test_genie.v1.validation.CreateEvidenceProductionRequest.expected_candidate_identity:type_name -> vrooli.test_genie.v1.validation.SourceIdentity
-	47, // 33: vrooli.test_genie.v1.validation.CreateEvidenceProductionRequest.candidate_evidence:type_name -> vrooli.test_genie.v1.validation.CandidateEvidenceReference
-	37, // 34: vrooli.test_genie.v1.validation.CreateEvidenceProductionResponse.receipt:type_name -> vrooli.test_genie.v1.validation.ValidationReceipt
-	8,  // 35: vrooli.test_genie.v1.validation.ChildOperation.kind:type_name -> vrooli.test_genie.v1.validation.ChildOperationKind
-	9,  // 36: vrooli.test_genie.v1.validation.ChildOperation.state:type_name -> vrooli.test_genie.v1.validation.ChildOperationState
-	7,  // 37: vrooli.test_genie.v1.validation.ChildOperation.reason_code:type_name -> vrooli.test_genie.v1.validation.ValidationReasonCode
-	5,  // 38: vrooli.test_genie.v1.validation.CompatibilityDecision.kind:type_name -> vrooli.test_genie.v1.validation.CompatibilityKind
-	7,  // 39: vrooli.test_genie.v1.validation.CompatibilityDecision.reason_code:type_name -> vrooli.test_genie.v1.validation.ValidationReasonCode
-	6,  // 40: vrooli.test_genie.v1.validation.RetryDisposition.kind:type_name -> vrooli.test_genie.v1.validation.RetryKind
-	7,  // 41: vrooli.test_genie.v1.validation.RetryDisposition.reason_code:type_name -> vrooli.test_genie.v1.validation.ValidationReasonCode
-	69, // 42: vrooli.test_genie.v1.validation.RetryDisposition.retry_at:type_name -> google.protobuf.Timestamp
-	7,  // 43: vrooli.test_genie.v1.validation.Degradation.reason_code:type_name -> vrooli.test_genie.v1.validation.ValidationReasonCode
-	4,  // 44: vrooli.test_genie.v1.validation.ValidationReceipt.state:type_name -> vrooli.test_genie.v1.validation.ReceiptState
-	1,  // 45: vrooli.test_genie.v1.validation.ValidationReceipt.achieved_strength:type_name -> vrooli.test_genie.v1.validation.ValidationStrength
-	22, // 46: vrooli.test_genie.v1.validation.ValidationReceipt.admitted_identity:type_name -> vrooli.test_genie.v1.validation.SourceIdentity
-	22, // 47: vrooli.test_genie.v1.validation.ValidationReceipt.observed_identity:type_name -> vrooli.test_genie.v1.validation.SourceIdentity
-	32, // 48: vrooli.test_genie.v1.validation.ValidationReceipt.evidence:type_name -> vrooli.test_genie.v1.validation.EvidenceReference
-	33, // 49: vrooli.test_genie.v1.validation.ValidationReceipt.children:type_name -> vrooli.test_genie.v1.validation.ChildOperation
-	34, // 50: vrooli.test_genie.v1.validation.ValidationReceipt.compatibility:type_name -> vrooli.test_genie.v1.validation.CompatibilityDecision
-	35, // 51: vrooli.test_genie.v1.validation.ValidationReceipt.retry:type_name -> vrooli.test_genie.v1.validation.RetryDisposition
-	36, // 52: vrooli.test_genie.v1.validation.ValidationReceipt.degradation:type_name -> vrooli.test_genie.v1.validation.Degradation
-	7,  // 53: vrooli.test_genie.v1.validation.ValidationReceipt.reason_code:type_name -> vrooli.test_genie.v1.validation.ValidationReasonCode
-	69, // 54: vrooli.test_genie.v1.validation.ValidationReceipt.created_at:type_name -> google.protobuf.Timestamp
-	69, // 55: vrooli.test_genie.v1.validation.ValidationReceipt.updated_at:type_name -> google.protobuf.Timestamp
-	69, // 56: vrooli.test_genie.v1.validation.ValidationReceipt.terminal_at:type_name -> google.protobuf.Timestamp
-	68, // 57: vrooli.test_genie.v1.validation.ValidationReceipt.produced_evidence_set:type_name -> vrooli.scenario_validation.v1.RetainedEvidenceSet
-	40, // 58: vrooli.test_genie.v1.validation.ValidationReceipt.frozen_replay_result:type_name -> vrooli.test_genie.v1.validation.FrozenReplayExecutionResult
-	40, // 59: vrooli.test_genie.v1.validation.ValidationReceipt.frozen_replay_attempts:type_name -> vrooli.test_genie.v1.validation.FrozenReplayExecutionResult
-	47, // 60: vrooli.test_genie.v1.validation.ValidationReceipt.candidate_evidence:type_name -> vrooli.test_genie.v1.validation.CandidateEvidenceReference
-	39, // 61: vrooli.test_genie.v1.validation.ValidationReceipt.repository_test_result:type_name -> vrooli.test_genie.v1.validation.RepositoryTestExecutionResult
-	11, // 62: vrooli.test_genie.v1.validation.RepositoryTestExecutionResult.outcome:type_name -> vrooli.test_genie.v1.validation.RepositoryTestOutcome
-	12, // 63: vrooli.test_genie.v1.validation.FrozenReplayExecutionResult.outcome:type_name -> vrooli.test_genie.v1.validation.FrozenReplayTestOutcome
-	10, // 64: vrooli.test_genie.v1.validation.FrozenReplayExecutionResult.role:type_name -> vrooli.test_genie.v1.validation.WorkspaceSandboxSealRole
-	28, // 65: vrooli.test_genie.v1.validation.CreateValidationRequest.intent:type_name -> vrooli.test_genie.v1.validation.ValidationIntent
-	37, // 66: vrooli.test_genie.v1.validation.CreateValidationResponse.receipt:type_name -> vrooli.test_genie.v1.validation.ValidationReceipt
-	37, // 67: vrooli.test_genie.v1.validation.GetValidationResponse.receipt:type_name -> vrooli.test_genie.v1.validation.ValidationReceipt
-	11, // 68: vrooli.test_genie.v1.validation.GetRepositoryTestEvidenceResponse.outcome:type_name -> vrooli.test_genie.v1.validation.RepositoryTestOutcome
-	4,  // 69: vrooli.test_genie.v1.validation.GetRepositoryTestEvidenceResponse.receipt_state:type_name -> vrooli.test_genie.v1.validation.ReceiptState
-	47, // 70: vrooli.test_genie.v1.validation.GetCandidateReceiptMatchRequest.candidate:type_name -> vrooli.test_genie.v1.validation.CandidateEvidenceReference
-	13, // 71: vrooli.test_genie.v1.validation.GetCandidateReceiptMatchResponse.status:type_name -> vrooli.test_genie.v1.validation.CandidateReceiptMatchStatus
-	47, // 72: vrooli.test_genie.v1.validation.GetCandidateReceiptMatchResponse.candidate:type_name -> vrooli.test_genie.v1.validation.CandidateEvidenceReference
-	67, // 73: vrooli.test_genie.v1.validation.WaitValidationRequest.timeout:type_name -> google.protobuf.Duration
-	37, // 74: vrooli.test_genie.v1.validation.WaitValidationResponse.receipt:type_name -> vrooli.test_genie.v1.validation.ValidationReceipt
-	4,  // 75: vrooli.test_genie.v1.validation.ListValidationsRequest.state:type_name -> vrooli.test_genie.v1.validation.ReceiptState
-	37, // 76: vrooli.test_genie.v1.validation.ListValidationsResponse.receipts:type_name -> vrooli.test_genie.v1.validation.ValidationReceipt
-	37, // 77: vrooli.test_genie.v1.validation.CancelValidationWaitResponse.receipt:type_name -> vrooli.test_genie.v1.validation.ValidationReceipt
-	37, // 78: vrooli.test_genie.v1.validation.AbortValidationWorkResponse.receipt:type_name -> vrooli.test_genie.v1.validation.ValidationReceipt
-	37, // 79: vrooli.test_genie.v1.validation.ExplainValidationResponse.receipt:type_name -> vrooli.test_genie.v1.validation.ValidationReceipt
-	62, // 80: vrooli.test_genie.v1.validation.ListValidationShadowsResponse.comparisons:type_name -> vrooli.test_genie.v1.validation.ValidationShadowComparison
-	4,  // 81: vrooli.test_genie.v1.validation.ValidationShadowComparison.receipt_state:type_name -> vrooli.test_genie.v1.validation.ReceiptState
-	69, // 82: vrooli.test_genie.v1.validation.ValidationShadowComparison.observed_at:type_name -> google.protobuf.Timestamp
-	14, // 83: vrooli.test_genie.v1.validation.ValidationService.ResolveSourceIdentity:input_type -> vrooli.test_genie.v1.validation.ResolveSourceIdentityRequest
-	30, // 84: vrooli.test_genie.v1.validation.ValidationService.CreateEvidenceProduction:input_type -> vrooli.test_genie.v1.validation.CreateEvidenceProductionRequest
-	41, // 85: vrooli.test_genie.v1.validation.ValidationService.CreateValidation:input_type -> vrooli.test_genie.v1.validation.CreateValidationRequest
-	43, // 86: vrooli.test_genie.v1.validation.ValidationService.GetValidation:input_type -> vrooli.test_genie.v1.validation.GetValidationRequest
-	45, // 87: vrooli.test_genie.v1.validation.ValidationService.GetRepositoryTestEvidence:input_type -> vrooli.test_genie.v1.validation.GetRepositoryTestEvidenceRequest
-	48, // 88: vrooli.test_genie.v1.validation.ValidationService.GetCandidateReceiptMatch:input_type -> vrooli.test_genie.v1.validation.GetCandidateReceiptMatchRequest
-	50, // 89: vrooli.test_genie.v1.validation.ValidationService.WaitValidation:input_type -> vrooli.test_genie.v1.validation.WaitValidationRequest
-	52, // 90: vrooli.test_genie.v1.validation.ValidationService.ListValidations:input_type -> vrooli.test_genie.v1.validation.ListValidationsRequest
-	54, // 91: vrooli.test_genie.v1.validation.ValidationService.CancelValidationWait:input_type -> vrooli.test_genie.v1.validation.CancelValidationWaitRequest
-	56, // 92: vrooli.test_genie.v1.validation.ValidationService.AbortValidationWork:input_type -> vrooli.test_genie.v1.validation.AbortValidationWorkRequest
-	58, // 93: vrooli.test_genie.v1.validation.ValidationService.ExplainValidation:input_type -> vrooli.test_genie.v1.validation.ExplainValidationRequest
-	60, // 94: vrooli.test_genie.v1.validation.ValidationService.ListValidationShadows:input_type -> vrooli.test_genie.v1.validation.ListValidationShadowsRequest
-	15, // 95: vrooli.test_genie.v1.validation.ValidationService.ResolveSourceIdentity:output_type -> vrooli.test_genie.v1.validation.ResolveSourceIdentityResponse
-	31, // 96: vrooli.test_genie.v1.validation.ValidationService.CreateEvidenceProduction:output_type -> vrooli.test_genie.v1.validation.CreateEvidenceProductionResponse
-	42, // 97: vrooli.test_genie.v1.validation.ValidationService.CreateValidation:output_type -> vrooli.test_genie.v1.validation.CreateValidationResponse
-	44, // 98: vrooli.test_genie.v1.validation.ValidationService.GetValidation:output_type -> vrooli.test_genie.v1.validation.GetValidationResponse
-	46, // 99: vrooli.test_genie.v1.validation.ValidationService.GetRepositoryTestEvidence:output_type -> vrooli.test_genie.v1.validation.GetRepositoryTestEvidenceResponse
-	49, // 100: vrooli.test_genie.v1.validation.ValidationService.GetCandidateReceiptMatch:output_type -> vrooli.test_genie.v1.validation.GetCandidateReceiptMatchResponse
-	51, // 101: vrooli.test_genie.v1.validation.ValidationService.WaitValidation:output_type -> vrooli.test_genie.v1.validation.WaitValidationResponse
-	53, // 102: vrooli.test_genie.v1.validation.ValidationService.ListValidations:output_type -> vrooli.test_genie.v1.validation.ListValidationsResponse
-	55, // 103: vrooli.test_genie.v1.validation.ValidationService.CancelValidationWait:output_type -> vrooli.test_genie.v1.validation.CancelValidationWaitResponse
-	57, // 104: vrooli.test_genie.v1.validation.ValidationService.AbortValidationWork:output_type -> vrooli.test_genie.v1.validation.AbortValidationWorkResponse
-	59, // 105: vrooli.test_genie.v1.validation.ValidationService.ExplainValidation:output_type -> vrooli.test_genie.v1.validation.ExplainValidationResponse
-	61, // 106: vrooli.test_genie.v1.validation.ValidationService.ListValidationShadows:output_type -> vrooli.test_genie.v1.validation.ListValidationShadowsResponse
-	95, // [95:107] is the sub-list for method output_type
-	83, // [83:95] is the sub-list for method input_type
-	83, // [83:83] is the sub-list for extension type_name
-	83, // [83:83] is the sub-list for extension extendee
-	0,  // [0:83] is the sub-list for field type_name
+	70,  // 0: vrooli.test_genie.v1.validation.ResolveSourceIdentityRequest.targets:type_name -> common.v1.ValidationTarget
+	26,  // 1: vrooli.test_genie.v1.validation.ResolveSourceIdentityRequest.content_inputs:type_name -> vrooli.test_genie.v1.validation.ContentInputRoot
+	22,  // 2: vrooli.test_genie.v1.validation.ResolveSourceIdentityResponse.identity:type_name -> vrooli.test_genie.v1.validation.SourceIdentity
+	2,   // 3: vrooli.test_genie.v1.validation.ReusePolicy.mode:type_name -> vrooli.test_genie.v1.validation.ReuseMode
+	71,  // 4: vrooli.test_genie.v1.validation.ReusePolicy.maximum_age:type_name -> google.protobuf.Duration
+	3,   // 5: vrooli.test_genie.v1.validation.ConcurrencyPolicy.mode:type_name -> vrooli.test_genie.v1.validation.ConcurrencyMode
+	71,  // 6: vrooli.test_genie.v1.validation.DeadlinePolicy.queue_budget:type_name -> google.protobuf.Duration
+	71,  // 7: vrooli.test_genie.v1.validation.DeadlinePolicy.execution_budget:type_name -> google.protobuf.Duration
+	21,  // 8: vrooli.test_genie.v1.validation.ContentRootIdentity.files:type_name -> vrooli.test_genie.v1.validation.ContentFileIdentity
+	20,  // 9: vrooli.test_genie.v1.validation.SourceIdentity.roots:type_name -> vrooli.test_genie.v1.validation.ContentRootIdentity
+	67,  // 10: vrooli.test_genie.v1.validation.SourceIdentity.configuration:type_name -> vrooli.test_genie.v1.validation.SourceIdentity.ConfigurationEntry
+	68,  // 11: vrooli.test_genie.v1.validation.SourceIdentity.toolchain:type_name -> vrooli.test_genie.v1.validation.SourceIdentity.ToolchainEntry
+	10,  // 12: vrooli.test_genie.v1.validation.WorkspaceSandboxSealReference.role:type_name -> vrooli.test_genie.v1.validation.WorkspaceSandboxSealRole
+	23,  // 13: vrooli.test_genie.v1.validation.ContentInputRoot.selections:type_name -> vrooli.test_genie.v1.validation.InputSelection
+	24,  // 14: vrooli.test_genie.v1.validation.ContentInputRoot.workspace_sandbox_seal:type_name -> vrooli.test_genie.v1.validation.WorkspaceSandboxSealReference
+	25,  // 15: vrooli.test_genie.v1.validation.ContentInputRoot.frozen_evaluator_bundle:type_name -> vrooli.test_genie.v1.validation.FrozenEvaluatorBundleReference
+	10,  // 16: vrooli.test_genie.v1.validation.FrozenReplayExecution.role:type_name -> vrooli.test_genie.v1.validation.WorkspaceSandboxSealRole
+	70,  // 17: vrooli.test_genie.v1.validation.ValidationIntent.targets:type_name -> common.v1.ValidationTarget
+	0,   // 18: vrooli.test_genie.v1.validation.ValidationIntent.purpose:type_name -> vrooli.test_genie.v1.validation.ValidationPurpose
+	1,   // 19: vrooli.test_genie.v1.validation.ValidationIntent.required_strength:type_name -> vrooli.test_genie.v1.validation.ValidationStrength
+	16,  // 20: vrooli.test_genie.v1.validation.ValidationIntent.reuse_policy:type_name -> vrooli.test_genie.v1.validation.ReusePolicy
+	17,  // 21: vrooli.test_genie.v1.validation.ValidationIntent.concurrency_policy:type_name -> vrooli.test_genie.v1.validation.ConcurrencyPolicy
+	22,  // 22: vrooli.test_genie.v1.validation.ValidationIntent.expected_identity:type_name -> vrooli.test_genie.v1.validation.SourceIdentity
+	19,  // 23: vrooli.test_genie.v1.validation.ValidationIntent.evidence_policy:type_name -> vrooli.test_genie.v1.validation.EvidencePolicy
+	18,  // 24: vrooli.test_genie.v1.validation.ValidationIntent.deadline_policy:type_name -> vrooli.test_genie.v1.validation.DeadlinePolicy
+	69,  // 25: vrooli.test_genie.v1.validation.ValidationIntent.caller_attributes:type_name -> vrooli.test_genie.v1.validation.ValidationIntent.CallerAttributesEntry
+	26,  // 26: vrooli.test_genie.v1.validation.ValidationIntent.content_inputs:type_name -> vrooli.test_genie.v1.validation.ContentInputRoot
+	33,  // 27: vrooli.test_genie.v1.validation.ValidationIntent.pinned_evidence_producer:type_name -> vrooli.test_genie.v1.validation.PinnedEvidenceProducer
+	72,  // 28: vrooli.test_genie.v1.validation.ValidationIntent.retained_evidence_sets:type_name -> vrooli.scenario_validation.v1.RetainedEvidenceSet
+	27,  // 29: vrooli.test_genie.v1.validation.ValidationIntent.frozen_replay_execution:type_name -> vrooli.test_genie.v1.validation.FrozenReplayExecution
+	51,  // 30: vrooli.test_genie.v1.validation.ValidationIntent.candidate_evidence:type_name -> vrooli.test_genie.v1.validation.CandidateEvidenceReference
+	42,  // 31: vrooli.test_genie.v1.validation.ValidationIntent.repository_test_execution:type_name -> vrooli.test_genie.v1.validation.RepositoryTestExecution
+	32,  // 32: vrooli.test_genie.v1.validation.ValidationIntent.release_qualification:type_name -> vrooli.test_genie.v1.validation.ReleaseQualificationIdentity
+	30,  // 33: vrooli.test_genie.v1.validation.ValidationIntent.s2d_candidate_artifact:type_name -> vrooli.test_genie.v1.validation.S2DCandidateArtifactBinding
+	31,  // 34: vrooli.test_genie.v1.validation.ValidationIntent.cloud_target_verification:type_name -> vrooli.test_genie.v1.validation.CloudTargetVerification
+	29,  // 35: vrooli.test_genie.v1.validation.S2DCandidateArtifactBinding.qualification:type_name -> vrooli.test_genie.v1.validation.S2DQualificationIdentity
+	22,  // 36: vrooli.test_genie.v1.validation.CreateEvidenceProductionRequest.expected_candidate_identity:type_name -> vrooli.test_genie.v1.validation.SourceIdentity
+	51,  // 37: vrooli.test_genie.v1.validation.CreateEvidenceProductionRequest.candidate_evidence:type_name -> vrooli.test_genie.v1.validation.CandidateEvidenceReference
+	32,  // 38: vrooli.test_genie.v1.validation.CreateEvidenceProductionRequest.release_qualification:type_name -> vrooli.test_genie.v1.validation.ReleaseQualificationIdentity
+	30,  // 39: vrooli.test_genie.v1.validation.CreateEvidenceProductionRequest.s2d_candidate_artifact:type_name -> vrooli.test_genie.v1.validation.S2DCandidateArtifactBinding
+	31,  // 40: vrooli.test_genie.v1.validation.CreateEvidenceProductionRequest.cloud_target_verification:type_name -> vrooli.test_genie.v1.validation.CloudTargetVerification
+	41,  // 41: vrooli.test_genie.v1.validation.CreateEvidenceProductionResponse.receipt:type_name -> vrooli.test_genie.v1.validation.ValidationReceipt
+	8,   // 42: vrooli.test_genie.v1.validation.ChildOperation.kind:type_name -> vrooli.test_genie.v1.validation.ChildOperationKind
+	9,   // 43: vrooli.test_genie.v1.validation.ChildOperation.state:type_name -> vrooli.test_genie.v1.validation.ChildOperationState
+	7,   // 44: vrooli.test_genie.v1.validation.ChildOperation.reason_code:type_name -> vrooli.test_genie.v1.validation.ValidationReasonCode
+	5,   // 45: vrooli.test_genie.v1.validation.CompatibilityDecision.kind:type_name -> vrooli.test_genie.v1.validation.CompatibilityKind
+	7,   // 46: vrooli.test_genie.v1.validation.CompatibilityDecision.reason_code:type_name -> vrooli.test_genie.v1.validation.ValidationReasonCode
+	6,   // 47: vrooli.test_genie.v1.validation.RetryDisposition.kind:type_name -> vrooli.test_genie.v1.validation.RetryKind
+	7,   // 48: vrooli.test_genie.v1.validation.RetryDisposition.reason_code:type_name -> vrooli.test_genie.v1.validation.ValidationReasonCode
+	73,  // 49: vrooli.test_genie.v1.validation.RetryDisposition.retry_at:type_name -> google.protobuf.Timestamp
+	7,   // 50: vrooli.test_genie.v1.validation.Degradation.reason_code:type_name -> vrooli.test_genie.v1.validation.ValidationReasonCode
+	4,   // 51: vrooli.test_genie.v1.validation.ValidationReceipt.state:type_name -> vrooli.test_genie.v1.validation.ReceiptState
+	1,   // 52: vrooli.test_genie.v1.validation.ValidationReceipt.achieved_strength:type_name -> vrooli.test_genie.v1.validation.ValidationStrength
+	22,  // 53: vrooli.test_genie.v1.validation.ValidationReceipt.admitted_identity:type_name -> vrooli.test_genie.v1.validation.SourceIdentity
+	22,  // 54: vrooli.test_genie.v1.validation.ValidationReceipt.observed_identity:type_name -> vrooli.test_genie.v1.validation.SourceIdentity
+	36,  // 55: vrooli.test_genie.v1.validation.ValidationReceipt.evidence:type_name -> vrooli.test_genie.v1.validation.EvidenceReference
+	37,  // 56: vrooli.test_genie.v1.validation.ValidationReceipt.children:type_name -> vrooli.test_genie.v1.validation.ChildOperation
+	38,  // 57: vrooli.test_genie.v1.validation.ValidationReceipt.compatibility:type_name -> vrooli.test_genie.v1.validation.CompatibilityDecision
+	39,  // 58: vrooli.test_genie.v1.validation.ValidationReceipt.retry:type_name -> vrooli.test_genie.v1.validation.RetryDisposition
+	40,  // 59: vrooli.test_genie.v1.validation.ValidationReceipt.degradation:type_name -> vrooli.test_genie.v1.validation.Degradation
+	7,   // 60: vrooli.test_genie.v1.validation.ValidationReceipt.reason_code:type_name -> vrooli.test_genie.v1.validation.ValidationReasonCode
+	73,  // 61: vrooli.test_genie.v1.validation.ValidationReceipt.created_at:type_name -> google.protobuf.Timestamp
+	73,  // 62: vrooli.test_genie.v1.validation.ValidationReceipt.updated_at:type_name -> google.protobuf.Timestamp
+	73,  // 63: vrooli.test_genie.v1.validation.ValidationReceipt.terminal_at:type_name -> google.protobuf.Timestamp
+	72,  // 64: vrooli.test_genie.v1.validation.ValidationReceipt.produced_evidence_set:type_name -> vrooli.scenario_validation.v1.RetainedEvidenceSet
+	44,  // 65: vrooli.test_genie.v1.validation.ValidationReceipt.frozen_replay_result:type_name -> vrooli.test_genie.v1.validation.FrozenReplayExecutionResult
+	44,  // 66: vrooli.test_genie.v1.validation.ValidationReceipt.frozen_replay_attempts:type_name -> vrooli.test_genie.v1.validation.FrozenReplayExecutionResult
+	51,  // 67: vrooli.test_genie.v1.validation.ValidationReceipt.candidate_evidence:type_name -> vrooli.test_genie.v1.validation.CandidateEvidenceReference
+	43,  // 68: vrooli.test_genie.v1.validation.ValidationReceipt.repository_test_result:type_name -> vrooli.test_genie.v1.validation.RepositoryTestExecutionResult
+	32,  // 69: vrooli.test_genie.v1.validation.ValidationReceipt.release_qualification:type_name -> vrooli.test_genie.v1.validation.ReleaseQualificationIdentity
+	30,  // 70: vrooli.test_genie.v1.validation.ValidationReceipt.s2d_candidate_artifact:type_name -> vrooli.test_genie.v1.validation.S2DCandidateArtifactBinding
+	31,  // 71: vrooli.test_genie.v1.validation.ValidationReceipt.cloud_target_verification:type_name -> vrooli.test_genie.v1.validation.CloudTargetVerification
+	11,  // 72: vrooli.test_genie.v1.validation.RepositoryTestExecutionResult.outcome:type_name -> vrooli.test_genie.v1.validation.RepositoryTestOutcome
+	12,  // 73: vrooli.test_genie.v1.validation.FrozenReplayExecutionResult.outcome:type_name -> vrooli.test_genie.v1.validation.FrozenReplayTestOutcome
+	10,  // 74: vrooli.test_genie.v1.validation.FrozenReplayExecutionResult.role:type_name -> vrooli.test_genie.v1.validation.WorkspaceSandboxSealRole
+	28,  // 75: vrooli.test_genie.v1.validation.CreateValidationRequest.intent:type_name -> vrooli.test_genie.v1.validation.ValidationIntent
+	41,  // 76: vrooli.test_genie.v1.validation.CreateValidationResponse.receipt:type_name -> vrooli.test_genie.v1.validation.ValidationReceipt
+	41,  // 77: vrooli.test_genie.v1.validation.GetValidationResponse.receipt:type_name -> vrooli.test_genie.v1.validation.ValidationReceipt
+	11,  // 78: vrooli.test_genie.v1.validation.GetRepositoryTestEvidenceResponse.outcome:type_name -> vrooli.test_genie.v1.validation.RepositoryTestOutcome
+	4,   // 79: vrooli.test_genie.v1.validation.GetRepositoryTestEvidenceResponse.receipt_state:type_name -> vrooli.test_genie.v1.validation.ReceiptState
+	51,  // 80: vrooli.test_genie.v1.validation.GetCandidateReceiptMatchRequest.candidate:type_name -> vrooli.test_genie.v1.validation.CandidateEvidenceReference
+	13,  // 81: vrooli.test_genie.v1.validation.GetCandidateReceiptMatchResponse.status:type_name -> vrooli.test_genie.v1.validation.CandidateReceiptMatchStatus
+	51,  // 82: vrooli.test_genie.v1.validation.GetCandidateReceiptMatchResponse.candidate:type_name -> vrooli.test_genie.v1.validation.CandidateEvidenceReference
+	71,  // 83: vrooli.test_genie.v1.validation.WaitValidationRequest.timeout:type_name -> google.protobuf.Duration
+	41,  // 84: vrooli.test_genie.v1.validation.WaitValidationResponse.receipt:type_name -> vrooli.test_genie.v1.validation.ValidationReceipt
+	4,   // 85: vrooli.test_genie.v1.validation.ListValidationsRequest.state:type_name -> vrooli.test_genie.v1.validation.ReceiptState
+	41,  // 86: vrooli.test_genie.v1.validation.ListValidationsResponse.receipts:type_name -> vrooli.test_genie.v1.validation.ValidationReceipt
+	41,  // 87: vrooli.test_genie.v1.validation.CancelValidationWaitResponse.receipt:type_name -> vrooli.test_genie.v1.validation.ValidationReceipt
+	41,  // 88: vrooli.test_genie.v1.validation.AbortValidationWorkResponse.receipt:type_name -> vrooli.test_genie.v1.validation.ValidationReceipt
+	41,  // 89: vrooli.test_genie.v1.validation.ExplainValidationResponse.receipt:type_name -> vrooli.test_genie.v1.validation.ValidationReceipt
+	66,  // 90: vrooli.test_genie.v1.validation.ListValidationShadowsResponse.comparisons:type_name -> vrooli.test_genie.v1.validation.ValidationShadowComparison
+	4,   // 91: vrooli.test_genie.v1.validation.ValidationShadowComparison.receipt_state:type_name -> vrooli.test_genie.v1.validation.ReceiptState
+	73,  // 92: vrooli.test_genie.v1.validation.ValidationShadowComparison.observed_at:type_name -> google.protobuf.Timestamp
+	14,  // 93: vrooli.test_genie.v1.validation.ValidationService.ResolveSourceIdentity:input_type -> vrooli.test_genie.v1.validation.ResolveSourceIdentityRequest
+	34,  // 94: vrooli.test_genie.v1.validation.ValidationService.CreateEvidenceProduction:input_type -> vrooli.test_genie.v1.validation.CreateEvidenceProductionRequest
+	45,  // 95: vrooli.test_genie.v1.validation.ValidationService.CreateValidation:input_type -> vrooli.test_genie.v1.validation.CreateValidationRequest
+	47,  // 96: vrooli.test_genie.v1.validation.ValidationService.GetValidation:input_type -> vrooli.test_genie.v1.validation.GetValidationRequest
+	49,  // 97: vrooli.test_genie.v1.validation.ValidationService.GetRepositoryTestEvidence:input_type -> vrooli.test_genie.v1.validation.GetRepositoryTestEvidenceRequest
+	52,  // 98: vrooli.test_genie.v1.validation.ValidationService.GetCandidateReceiptMatch:input_type -> vrooli.test_genie.v1.validation.GetCandidateReceiptMatchRequest
+	54,  // 99: vrooli.test_genie.v1.validation.ValidationService.WaitValidation:input_type -> vrooli.test_genie.v1.validation.WaitValidationRequest
+	56,  // 100: vrooli.test_genie.v1.validation.ValidationService.ListValidations:input_type -> vrooli.test_genie.v1.validation.ListValidationsRequest
+	58,  // 101: vrooli.test_genie.v1.validation.ValidationService.CancelValidationWait:input_type -> vrooli.test_genie.v1.validation.CancelValidationWaitRequest
+	60,  // 102: vrooli.test_genie.v1.validation.ValidationService.AbortValidationWork:input_type -> vrooli.test_genie.v1.validation.AbortValidationWorkRequest
+	62,  // 103: vrooli.test_genie.v1.validation.ValidationService.ExplainValidation:input_type -> vrooli.test_genie.v1.validation.ExplainValidationRequest
+	64,  // 104: vrooli.test_genie.v1.validation.ValidationService.ListValidationShadows:input_type -> vrooli.test_genie.v1.validation.ListValidationShadowsRequest
+	15,  // 105: vrooli.test_genie.v1.validation.ValidationService.ResolveSourceIdentity:output_type -> vrooli.test_genie.v1.validation.ResolveSourceIdentityResponse
+	35,  // 106: vrooli.test_genie.v1.validation.ValidationService.CreateEvidenceProduction:output_type -> vrooli.test_genie.v1.validation.CreateEvidenceProductionResponse
+	46,  // 107: vrooli.test_genie.v1.validation.ValidationService.CreateValidation:output_type -> vrooli.test_genie.v1.validation.CreateValidationResponse
+	48,  // 108: vrooli.test_genie.v1.validation.ValidationService.GetValidation:output_type -> vrooli.test_genie.v1.validation.GetValidationResponse
+	50,  // 109: vrooli.test_genie.v1.validation.ValidationService.GetRepositoryTestEvidence:output_type -> vrooli.test_genie.v1.validation.GetRepositoryTestEvidenceResponse
+	53,  // 110: vrooli.test_genie.v1.validation.ValidationService.GetCandidateReceiptMatch:output_type -> vrooli.test_genie.v1.validation.GetCandidateReceiptMatchResponse
+	55,  // 111: vrooli.test_genie.v1.validation.ValidationService.WaitValidation:output_type -> vrooli.test_genie.v1.validation.WaitValidationResponse
+	57,  // 112: vrooli.test_genie.v1.validation.ValidationService.ListValidations:output_type -> vrooli.test_genie.v1.validation.ListValidationsResponse
+	59,  // 113: vrooli.test_genie.v1.validation.ValidationService.CancelValidationWait:output_type -> vrooli.test_genie.v1.validation.CancelValidationWaitResponse
+	61,  // 114: vrooli.test_genie.v1.validation.ValidationService.AbortValidationWork:output_type -> vrooli.test_genie.v1.validation.AbortValidationWorkResponse
+	63,  // 115: vrooli.test_genie.v1.validation.ValidationService.ExplainValidation:output_type -> vrooli.test_genie.v1.validation.ExplainValidationResponse
+	65,  // 116: vrooli.test_genie.v1.validation.ValidationService.ListValidationShadows:output_type -> vrooli.test_genie.v1.validation.ListValidationShadowsResponse
+	105, // [105:117] is the sub-list for method output_type
+	93,  // [93:105] is the sub-list for method input_type
+	93,  // [93:93] is the sub-list for extension type_name
+	93,  // [93:93] is the sub-list for extension extendee
+	0,   // [0:93] is the sub-list for field type_name
 }
 
 func init() { file_test_genie_v1_validation_validation_proto_init() }
@@ -5306,7 +5848,7 @@ func file_test_genie_v1_validation_validation_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_test_genie_v1_validation_validation_proto_rawDesc), len(file_test_genie_v1_validation_validation_proto_rawDesc)),
 			NumEnums:      14,
-			NumMessages:   52,
+			NumMessages:   56,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

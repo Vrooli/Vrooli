@@ -2,7 +2,6 @@ package generatedtreeownership
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -11,6 +10,7 @@ import (
 	"github.com/vrooli/cli-core/cliutil"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
+	"github.com/vrooli/vrooli/internal/safeguards/ownershipapply"
 )
 
 // Seams. Setup runs as root, and the files belong to the invoking operator.
@@ -75,55 +75,10 @@ func (h handler) Inspect(host hostreqkit.Host, requirement hostreqspec.ResolvedR
 }
 
 func (h handler) Apply(_ hostreqkit.Host, status hostreqkit.ItemStatus, opts hostreqkit.EnsureOptions) (hostreqkit.ItemStatus, error) {
-	switch status.SupportClass {
-	case hostreqkit.SupportUnsupported:
-		status.ExecutionState = hostreqkit.ExecutionUnsupported
-		return status, nil
-	case hostreqkit.SupportNotApplicable:
-		status.ExecutionState = hostreqkit.ExecutionNotApplicable
-		return status, nil
-	case hostreqkit.SupportManualOnly:
-		status.ExecutionState = hostreqkit.ExecutionManualActionRequired
-		return status, nil
-	}
-	if status.Applied {
-		status.ExecutionState = hostreqkit.ExecutionAlreadyPresent
-		return status, nil
-	}
-	trees, err := rootOwned(repoRoot())
-	if err != nil {
-		return status, err
-	}
-	if opts.DryRun {
-		status.ExecutionState = hostreqkit.ExecutionWouldApply
-		status.Notes = append(status.Notes, "would change ownership of: "+strings.Join(trees, ", "))
-		return status, nil
-	}
-	if len(trees) == 0 {
-		status.Applied = true
-		status.ExecutionState = hostreqkit.ExecutionAlreadyPresent
-		return status, nil
-	}
-	uid, gid := invokingIDs()
-	if uid == 0 {
-		status.ExecutionState = hostreqkit.ExecutionFailed
-		status.Notes = append(status.Notes, "refusing to hand files to root: no invoking user is known; run through sudo from your own account")
-		return status, nil
-	}
-	// -hR changes each tree recursively without following symlinks.
-	args := []string{"-hR", fmt.Sprintf("%d:%d", uid, gid)}
-	args = append(args, trees...)
-	if err := runPrivileged(opts.SudoMode, "chown", args, opts); err != nil {
-		status.ExecutionState = hostreqkit.ExecutionFailed
-		status.Notes = append(status.Notes, fmt.Sprintf("chown generated trees failed: %v", err))
-		return status, nil
-	}
-	status.Applied = true
-	status.ExecutionState = hostreqkit.ExecutionApplied
-	if len(trees) > 0 {
-		status.Notes = append(status.Notes, "handed back to the operator: "+strings.Join(trees, ", "))
-	}
-	return status, nil
+	return ownershipapply.Apply(status, opts, func() ([]string, error) { return rootOwned(repoRoot()) }, invokingIDs, runPrivileged, ownershipapply.Policy{
+		Mode: "-hR", Description: "generated trees",
+		FormatPaths: func(paths []string) string { return strings.Join(paths, ", ") },
+	})
 }
 
 // rootOwnedTrees returns each generated tree under root that holds at least one

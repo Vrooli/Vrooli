@@ -36,7 +36,7 @@ class ReviewIdentity(_message.Message):
     def __init__(self, scenario: _Optional[str] = ..., profile_id: _Optional[str] = ..., candidate_commit: _Optional[str] = ..., artifact_digest: _Optional[str] = ..., targets: _Optional[_Iterable[str]] = ..., channel: _Optional[str] = ..., policy_version: _Optional[int] = ..., candidate_id: _Optional[str] = ..., destination_revision_id: _Optional[str] = ..., authorization_epoch: _Optional[int] = ...) -> None: ...
 
 class PrepareReviewRequest(_message.Message):
-    __slots__ = ("scenario", "profile_id", "candidate_commit", "artifact_digest", "targets", "channel", "policy_version", "deliverable", "trigger", "facts", "candidate_id", "destination_revision_id", "authorization_epoch")
+    __slots__ = ("scenario", "profile_id", "candidate_commit", "artifact_digest", "targets", "channel", "policy_version", "deliverable", "trigger", "facts", "candidate_id", "destination_revision_id", "authorization_epoch", "existing_cloud_update_preview")
     class FactsEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -57,6 +57,7 @@ class PrepareReviewRequest(_message.Message):
     CANDIDATE_ID_FIELD_NUMBER: _ClassVar[int]
     DESTINATION_REVISION_ID_FIELD_NUMBER: _ClassVar[int]
     AUTHORIZATION_EPOCH_FIELD_NUMBER: _ClassVar[int]
+    EXISTING_CLOUD_UPDATE_PREVIEW_FIELD_NUMBER: _ClassVar[int]
     scenario: str
     profile_id: str
     candidate_commit: str
@@ -70,7 +71,28 @@ class PrepareReviewRequest(_message.Message):
     candidate_id: str
     destination_revision_id: str
     authorization_epoch: int
-    def __init__(self, scenario: _Optional[str] = ..., profile_id: _Optional[str] = ..., candidate_commit: _Optional[str] = ..., artifact_digest: _Optional[str] = ..., targets: _Optional[_Iterable[str]] = ..., channel: _Optional[str] = ..., policy_version: _Optional[int] = ..., deliverable: _Optional[str] = ..., trigger: _Optional[str] = ..., facts: _Optional[_Mapping[str, str]] = ..., candidate_id: _Optional[str] = ..., destination_revision_id: _Optional[str] = ..., authorization_epoch: _Optional[int] = ...) -> None: ...
+    existing_cloud_update_preview: ExistingCloudUpdatePreviewInput
+    def __init__(self, scenario: _Optional[str] = ..., profile_id: _Optional[str] = ..., candidate_commit: _Optional[str] = ..., artifact_digest: _Optional[str] = ..., targets: _Optional[_Iterable[str]] = ..., channel: _Optional[str] = ..., policy_version: _Optional[int] = ..., deliverable: _Optional[str] = ..., trigger: _Optional[str] = ..., facts: _Optional[_Mapping[str, str]] = ..., candidate_id: _Optional[str] = ..., destination_revision_id: _Optional[str] = ..., authorization_epoch: _Optional[int] = ..., existing_cloud_update_preview: _Optional[_Union[ExistingCloudUpdatePreviewInput, _Mapping]] = ...) -> None: ...
+
+class ExistingCloudUpdatePreviewInput(_message.Message):
+    __slots__ = ("deployment_id", "target_id", "manifest_json", "candidate_bundle_sha256", "candidate_bundle_size_bytes", "candidate_bundle_path", "data_compatibility", "candidate_release_digest")
+    DEPLOYMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    TARGET_ID_FIELD_NUMBER: _ClassVar[int]
+    MANIFEST_JSON_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_BUNDLE_SHA256_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_BUNDLE_SIZE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_BUNDLE_PATH_FIELD_NUMBER: _ClassVar[int]
+    DATA_COMPATIBILITY_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_RELEASE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    deployment_id: str
+    target_id: str
+    manifest_json: str
+    candidate_bundle_sha256: str
+    candidate_bundle_size_bytes: int
+    candidate_bundle_path: str
+    data_compatibility: str
+    candidate_release_digest: str
+    def __init__(self, deployment_id: _Optional[str] = ..., target_id: _Optional[str] = ..., manifest_json: _Optional[str] = ..., candidate_bundle_sha256: _Optional[str] = ..., candidate_bundle_size_bytes: _Optional[int] = ..., candidate_bundle_path: _Optional[str] = ..., data_compatibility: _Optional[str] = ..., candidate_release_digest: _Optional[str] = ...) -> None: ...
 
 class ReviewResponse(_message.Message):
     __slots__ = ("review_key", "status", "identity", "comparison_mode", "predecessor_release_id", "predecessor_commit", "predecessor_artifact_digest", "goal_ref", "goal_closed_at", "approved_at", "approved_by", "findings", "evidence", "next_actions", "deduped")

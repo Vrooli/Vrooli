@@ -7,20 +7,16 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"reflect"
-	"slices"
 	"strings"
 	"time"
 
 	"github.com/vrooli/vrooli/internal/clock"
-	"github.com/vrooli/vrooli/internal/hostinventory"
 	"github.com/vrooli/vrooli/internal/hostpressure"
 )
 
 // ResourceClaimSpec is the optional `acceleration.claim` block declared in
 // resource.json so the lifecycle can claim on its behalf at admission. Absent
-// block => the resource is not (yet) a capacity adopter and admission is a
-// no-op (the dormant-by-default property that keeps Phase 3 parity-safe).
+// block => the resource is not a capacity adopter and admission is a no-op.
 type ResourceClaimSpec struct {
 	ResourceKind   string `json:"resource_kind"`
 	PreferredBytes int64  `json:"default_preferred_bytes"`
@@ -28,11 +24,11 @@ type ResourceClaimSpec struct {
 	Priority       string `json:"default_priority"` // tier seed, overridable by operator state
 	Confidence     string `json:"confidence"`
 	Protected      bool   `json:"protected,omitempty"`
-	// YieldWhenIdle opts the resource's claim into the idle-yield rule (§8.3): an
+	// YieldWhenIdle opts the resource's claim into the idle-yield rule: an
 	// idle (beyond grace) claim yields its capacity to active work at/above the
 	// idle_yield_floor. Default false keeps the strict-priority rule.
 	YieldWhenIdle bool `json:"yield_when_idle,omitempty"`
-	// IdleUnloadTTLSeconds opts the resource into autonomous idle-unload (§Phase 3):
+	// IdleUnloadTTLSeconds opts the resource into autonomous idle-unload:
 	// once its claim has been idle this long the broker proactively unloads it to
 	// floor (advisory logs / enforce actuates), accepting a cold start on next use.
 	// 0 (the default) disables it for this resource — autonomous unload is opt-in.
@@ -110,6 +106,11 @@ type AdmitOptions struct {
 	MinimumClaimBytes int64
 	Root              string
 	ResourceName      string
+	// OperatorChoices reads the operator's per-resource capacity choices, which
+	// sizing needs for a resource whose footprint depends on a tunable. Nil, or
+	// an error, means operator state is unavailable: such a resource is then
+	// admitted at its declared amounts and the verdict says why.
+	OperatorChoices func(context.Context) (map[string]FitResourceChoice, error)
 	// EnforceEnv overrides the VROOLI_CAPACITY_ENFORCE read (tests).
 	EnforceEnv string
 	Source     CapacitySource
@@ -173,7 +174,7 @@ func AdmitResource(ctx context.Context, opts AdmitOptions) (AdmissionResult, err
 	if strings.TrimSpace(enforceEnv) == "" {
 		enforceEnv = strings.TrimSpace(os.Getenv(EnvEnforce))
 	}
-	// Fast parity path: explicit env-off short-circuits before touching disk/DB.
+	// Explicit env-off short-circuits before touching disk/DB.
 	if enforceEnv == EnforceOff {
 		return AdmissionResult{Skipped: true, Reason: "enforcement disabled (env off)", Enforce: EnforceOff}, nil
 	}
@@ -219,7 +220,10 @@ func AdmitResource(ctx context.Context, opts AdmitOptions) (AdmissionResult, err
 		defer release()
 	}
 
-	req := spec.toRequest(opts.ResourceName)
+	// The manifest ladder is sized from the measured footprints of exactly this
+	// configuration before anything compares or claims it.
+	ladder := NewSizer(ctx, store, opts.Root, opts.OperatorChoices, policy).Ladder(opts.ResourceName, nil, spec)
+	req := ladder.Apply(spec).toRequest(opts.ResourceName)
 	if claimID := strings.TrimSpace(opts.ReuseClaimID); claimID != "" {
 		unlock, err := store.LockAdmission(ctx)
 		if err != nil {
@@ -268,7 +272,8 @@ func AdmitResource(ctx context.Context, opts AdmitOptions) (AdmissionResult, err
 	var reusable *CapacityClaim
 	var replaced []string
 	for _, claim := range existing {
-		if reusable == nil && claimMatchesResourceRequest(claim, req) && claim.Status != StatusReserved && (!opts.NoReclaim || claim.AmountBytes == req.PreferredBytes) {
+		matches := claimMatchesResourceRequest(claim, req) && (!opts.NoReclaim || claim.AmountBytes == req.PreferredBytes)
+		if reusable == nil && claim.Status != StatusReserved && (matches || keepsHolding(claim, req, policy, admitNow(opts))) {
 			c := claim
 			reusable = &c
 		} else {
@@ -280,6 +285,7 @@ func AdmitResource(ctx context.Context, opts AdmitOptions) (AdmissionResult, err
 		// Residency renewal is not a new placement. Do not reclaim someone else's
 		// capacity merely to renew accounting for an already admitted resident.
 		verdict = reusedClaimVerdict(*reusable)
+		verdict.Warnings = append(verdict.Warnings, sizingWarnings(ladder)...)
 	} else {
 		ignored := append([]string(nil), replaced...)
 		decisionReq := req
@@ -306,6 +312,7 @@ func AdmitResource(ctx context.Context, opts AdmitOptions) (AdmissionResult, err
 		if err != nil {
 			return AdmissionResult{}, err
 		}
+		verdict.Warnings = append(verdict.Warnings, sizingWarnings(ladder)...)
 		if opts.NoReclaim && !verdict.Granted() {
 			return AdmissionResult{Enforce: effective, Verdict: verdict}, &NoReclaimRefusal{Verdict: verdict}
 		}
@@ -428,240 +435,4 @@ func reusedClaimVerdict(claim CapacityClaim) Verdict {
 		}
 	}
 	return v
-}
-
-// AdmissionOptions binds the shared sensing/decision pipeline. ExcludeClaims is
-// only the exact reservations this owner is replacing, never other owners.
-type AdmissionOptions struct {
-	Source         CapacitySource
-	MemoryPressure func() hostpressure.Reading
-	Attributor     Attributor
-	// RequireGPUProcessOwners captures pre-lock attribution when an owner-only
-	// resident correction needs to prove exact process ownership.
-	RequireGPUProcessOwners bool
-	Exec                    ApplyExecutor
-	Policy                  Policy
-	Enforce                 string
-	Clock                   func() time.Time
-	ExcludeClaims           []string
-}
-
-// AdmissionSensing is the host observation an admission decision rests on:
-// one capacity snapshot and the liveness sweep run against it. It is gathered
-// WITHOUT the admission lock - sensing shells out to nvidia-smi, docker and
-// systemd and takes seconds on a loaded host - and handed to DecideAdmission,
-// which takes the lock only around the ledger read, the decision and the write.
-type AdmissionSensing struct {
-	Snapshot hostinventory.Snapshot
-	// gpuOwners is resolved before the admission lock for owner-specific
-	// accounting corrections; those corrections must not shell out while the
-	// shared admission lock is held.
-	gpuOwners map[int]Attribution
-	// Unavailable is non-empty when the host could not be sensed; the decision
-	// is then a denial, in advisory mode too.
-	Unavailable string
-	swept       SweepResult
-	sensedAt    time.Time
-}
-
-// SensedAt is when the snapshot was taken.
-func (a AdmissionSensing) SensedAt() time.Time { return a.sensedAt }
-
-// MaxAdmissionSensingAge bounds how stale sensing may be when the decision is
-// made. A caller that queued longer than this for the admission lock senses
-// again before it decides (see SenseThenLock).
-const MaxAdmissionSensingAge = 10 * time.Second
-
-// SenseAdmission reads the host and sweeps stale claims. It never holds the
-// admission lock; every ledger write inside Sweep is its own short transaction.
-func SenseAdmission(ctx context.Context, store ClaimRepository, opts AdmissionOptions) (AdmissionSensing, error) {
-	source := opts.Source
-	if source == nil {
-		source = HostInventorySource{}
-	}
-	snapshot, err := source.Snapshot(ctx)
-	if err != nil {
-		return AdmissionSensing{Unavailable: err.Error()}, nil
-	}
-	now := clock.Real{}.Now()
-	if opts.Clock != nil {
-		now = opts.Clock().UTC()
-	}
-	attr := opts.Attributor
-	if attr == nil {
-		attr = NewDockerAttributor()
-	}
-	var gpuOwners map[int]Attribution
-	if opts.RequireGPUProcessOwners {
-		gpuOwners = make(map[int]Attribution, len(snapshot.GPUProcesses))
-		for _, process := range snapshot.GPUProcesses {
-			gpuOwners[process.PID] = attr.Attribute(ctx, process.PID)
-		}
-	}
-	swept, err := Sweep(ctx, store, snapshot, attr, opts.Policy, now)
-	if err != nil {
-		return AdmissionSensing{}, err
-	}
-	return AdmissionSensing{Snapshot: snapshot, gpuOwners: gpuOwners, swept: swept, sensedAt: time.Now()}, nil
-}
-
-// SenseThenLock senses outside the admission lock, takes the lock, and
-// guarantees the sensing it returns is no older than MaxAdmissionSensingAge at
-// the moment the lock is held. If the lock queue made it older, the sensing is
-// redone and the lock retaken (bounded), so a long queue never turns into a
-// decision on a stale host reading and the lock is still never held while
-// sensing. The returned release must be called exactly once.
-func SenseThenLock(ctx context.Context, store ClaimRepository, opts AdmissionOptions) (AdmissionSensing, func(), error) {
-	var lastErr error
-	for attempt := 0; attempt < 3; attempt++ {
-		sensing, err := SenseAdmission(ctx, store, opts)
-		if err != nil {
-			return AdmissionSensing{}, nil, err
-		}
-		release, err := LockAdmission(ctx, store)
-		if err != nil {
-			return AdmissionSensing{}, nil, err
-		}
-		if sensing.Unavailable != "" || time.Since(sensing.sensedAt) <= MaxAdmissionSensingAge || attempt == 2 {
-			return sensing, release, nil
-		}
-		release()
-		lastErr = fmt.Errorf("admission sensing aged past %s while queued for the admission lock", MaxAdmissionSensingAge)
-	}
-	return AdmissionSensing{}, nil, lastErr
-}
-
-// EvaluateAdmission is the shared native CLI/resource decision boundary. It
-// senses once, preserves residents through Sweep, applies pressure policy and
-// realizes only the reclaim cohort selected by Decide. Recording is separate
-// from a grant; unavailable sensing is a denial, including in advisory mode.
-// Callers that hold the admission lock use SenseThenLock + DecideAdmission so
-// the lock never spans sensing.
-func EvaluateAdmission(ctx context.Context, store ClaimRepository, req CapacityRequest, opts AdmissionOptions) (Verdict, error) {
-	sensing, err := SenseAdmission(ctx, store, opts)
-	if err != nil {
-		return Verdict{}, err
-	}
-	return DecideAdmission(ctx, store, req, opts, sensing)
-}
-
-// DecideAdmission is the decision half of EvaluateAdmission: it reads the
-// ledger, applies pressure policy and Decide to sensing taken earlier, and
-// realizes the selected reclaim cohort.
-func DecideAdmission(ctx context.Context, store ClaimRepository, req CapacityRequest, opts AdmissionOptions, sensing AdmissionSensing) (Verdict, error) {
-	if sensing.Unavailable != "" {
-		return Verdict{Kind: VerdictDeny, Reason: "capacity sensing unavailable: " + sensing.Unavailable}, nil
-	}
-	snapshot, swept := sensing.Snapshot, sensing.swept
-	now := clock.Real{}.Now()
-	if opts.Clock != nil {
-		now = opts.Clock().UTC()
-	}
-	ledger, err := store.ListClaims(ctx, ClaimFilter{ResourceKind: req.ResourceKind, Statuses: ActiveClaimStatuses()})
-	if err != nil {
-		return Verdict{}, err
-	}
-	ledger = slices.DeleteFunc(ledger, func(c CapacityClaim) bool {
-		return slices.Contains(opts.ExcludeClaims, c.ClaimID) && c.OwnerKind == req.OwnerKind && c.OwnerID == req.OwnerID
-	})
-	policy := opts.Policy
-	pressure := opts.MemoryPressure
-	if pressure == nil && opts.Source == nil {
-		pressure = ReadHostMemoryPressure
-	}
-	if req.ResourceKind == ResourceKindRAM {
-		policy, err = MemoryPressurePolicy(policy, pressure)
-		if err != nil {
-			return Verdict{Kind: VerdictDeny, Reason: err.Error()}, nil
-		}
-	}
-	verdict := Decide(req, snapshot, ledger, policy, now)
-	if len(swept.Deferred) > 0 {
-		verdict.Warnings = append(verdict.Warnings, fmt.Sprintf("preserved %d resident claim(s) whose GPU presence is unverified", len(swept.Deferred)))
-	}
-	if len(snapshot.GPUs) > 0 && (snapshot.ProbeStatuses["nvidia_gpu"] != "ok" || snapshot.ProbeStatuses["nvidia_gpu_processes"] != "ok") {
-		verdict.Warnings = append(verdict.Warnings, "GPU process absence is unverified; resident claims were preserved")
-	}
-	return AdmitReclaim(ctx, store, req.Priority, verdict, ledger, opts.Exec, policy, opts.Enforce, now), nil
-}
-
-func claimMatchesResourceRequest(claim CapacityClaim, req CapacityRequest) bool {
-	return claim.ResourceKind == req.ResourceKind &&
-		(req.ResourceKind != ResourceKindVRAM || sameGPU(claim.GPUIndex, req.GPUIndex)) &&
-		claim.PreferredBytes == req.PreferredBytes &&
-		claim.FloorBytes == req.FloorBytes &&
-		claim.Priority == req.Priority &&
-		claim.Protected == req.Protected &&
-		claim.YieldWhenIdle == req.YieldWhenIdle &&
-		claim.IdleUnloadTTL == req.IdleUnloadTTL &&
-		claim.IdleGrace == req.IdleGrace &&
-		reflect.DeepEqual(claim.DegradeProfile, req.Profile)
-}
-
-func claimMatchesLifecyclePolicy(claim CapacityClaim, req CapacityRequest) bool {
-	return claim.OwnerKind == req.OwnerKind && claim.OwnerID == req.OwnerID &&
-		claim.ResourceKind == req.ResourceKind &&
-		(req.ResourceKind != ResourceKindVRAM || sameGPU(claim.GPUIndex, req.GPUIndex)) &&
-		claim.Priority == req.Priority && claim.Protected == req.Protected &&
-		claim.YieldWhenIdle == req.YieldWhenIdle &&
-		claim.IdleUnloadTTL == req.IdleUnloadTTL && claim.IdleGrace == req.IdleGrace
-}
-
-// normalizeAdmitTTL resolves the heartbeat TTL for a reused claim: a declared
-// positive TTL is honored, otherwise the engine default (the sweep keeps
-// residents alive regardless, but a renewed deadline gives the next sweep slack).
-func normalizeAdmitTTL(ttl time.Duration) time.Duration {
-	if ttl > 0 {
-		return ttl
-	}
-	return DefaultHeartbeatTTL
-}
-
-func (spec ResourceClaimSpec) toRequest(resourceName string) CapacityRequest {
-	kind := spec.ResourceKind
-	if kind == "" {
-		kind = ResourceKindVRAM
-	}
-	ttl := time.Duration(spec.TTLSeconds) * time.Second
-	return CapacityRequest{
-		OwnerKind:      OwnerKindResource,
-		OwnerID:        resourceName,
-		ResourceKind:   kind,
-		GPUIndex:       nil,
-		PreferredBytes: spec.PreferredBytes,
-		FloorBytes:     spec.FloorBytes,
-		Priority:       ParsePriorityTier(spec.Priority),
-		Protected:      spec.Protected,
-		YieldWhenIdle:  spec.YieldWhenIdle,
-		IdleUnloadTTL:  time.Duration(spec.IdleUnloadTTLSeconds) * time.Second,
-		IdleGrace:      time.Duration(spec.IdleGraceSeconds) * time.Second,
-		Profile:        spec.Profile,
-		TTL:            ttl,
-	}
-}
-
-func openAdmitStore(ctx context.Context, opts AdmitOptions) (AdmitStore, error) {
-	if opts.OpenStore != nil {
-		return opts.OpenStore(ctx)
-	}
-	cfg := Config{}
-	if opts.Clock != nil {
-		cfg.Clock = clockAdapter(opts.Clock)
-	}
-	return NewSQLiteStore(ctx, cfg)
-}
-
-type clockAdapter func() time.Time
-
-func (c clockAdapter) Now() time.Time { return c() }
-
-// WithResourceAdmission keeps the exact manifest-derived claim alive throughout
-// a bounded start/restart operation, including CPU-only verification/loading.
-// Ordinary starts remain advisory. Explicit NoReclaim refuses startup when
-// admission or the initial startup lease cannot be established.
-// Completion hands residency to the resource companion with one final renewal.
-// Failure/cancellation does not mean the supervised process stopped, so it never
-// releases the claim. Explicit verified stop owns release.
-func WithResourceAdmission(ctx context.Context, opts AdmitOptions, run func(context.Context) error) error {
-	return withResourceAdmissionTicks(ctx, opts, nil, run)
 }

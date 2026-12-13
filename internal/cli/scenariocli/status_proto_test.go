@@ -4,9 +4,19 @@ import (
 	"testing"
 	"time"
 
+	scenarioapp "github.com/vrooli/vrooli/internal/app/scenario"
 	"github.com/vrooli/vrooli/internal/lifecycle"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
+	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
 )
+
+func TestScenarioNextActionMessagePreservesRetryStop(t *testing.T) {
+	action := scenarioapp.NextAction{Kind: scenarioapp.NextActionRetryStop, ReasonCode: scenarioapp.NextActionReasonStopAbandoned, OperationID: "stop-operation"}
+	message := ScenarioNextActionMessage(action)
+	if message.GetKind() != cliv1.ScenarioNextActionKind_SCENARIO_NEXT_ACTION_KIND_RETRY_STOP || message.GetReasonCode() != string(action.ReasonCode) || message.GetOperationId() != action.OperationID {
+		t.Fatalf("CLI retry-stop action = %+v, want %+v", message, action)
+	}
+}
 
 func TestScenarioStartOperationMessageIncludesProviderFenceLink(t *testing.T) {
 	started := time.Date(2026, 11, 13, 15, 0, 0, 0, time.UTC)

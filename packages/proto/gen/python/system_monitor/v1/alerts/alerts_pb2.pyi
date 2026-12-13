@@ -74,18 +74,20 @@ class ListAlertsRequest(_message.Message):
     def __init__(self, status: _Optional[str] = ..., include_events: _Optional[bool] = ..., limit: _Optional[int] = ...) -> None: ...
 
 class ListAlertsResponse(_message.Message):
-    __slots__ = ("alerts", "rules", "evaluated_at", "sustain_seconds", "monitoring_active")
+    __slots__ = ("alerts", "rules", "evaluated_at", "sustain_seconds", "monitoring_active", "evaluation_interval_seconds")
     ALERTS_FIELD_NUMBER: _ClassVar[int]
     RULES_FIELD_NUMBER: _ClassVar[int]
     EVALUATED_AT_FIELD_NUMBER: _ClassVar[int]
     SUSTAIN_SECONDS_FIELD_NUMBER: _ClassVar[int]
     MONITORING_ACTIVE_FIELD_NUMBER: _ClassVar[int]
+    EVALUATION_INTERVAL_SECONDS_FIELD_NUMBER: _ClassVar[int]
     alerts: _containers.RepeatedCompositeFieldContainer[Alert]
     rules: _containers.RepeatedCompositeFieldContainer[RuleState]
     evaluated_at: _timestamp_pb2.Timestamp
     sustain_seconds: int
     monitoring_active: bool
-    def __init__(self, alerts: _Optional[_Iterable[_Union[Alert, _Mapping]]] = ..., rules: _Optional[_Iterable[_Union[RuleState, _Mapping]]] = ..., evaluated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., sustain_seconds: _Optional[int] = ..., monitoring_active: _Optional[bool] = ...) -> None: ...
+    evaluation_interval_seconds: int
+    def __init__(self, alerts: _Optional[_Iterable[_Union[Alert, _Mapping]]] = ..., rules: _Optional[_Iterable[_Union[RuleState, _Mapping]]] = ..., evaluated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., sustain_seconds: _Optional[int] = ..., monitoring_active: _Optional[bool] = ..., evaluation_interval_seconds: _Optional[int] = ...) -> None: ...
 
 class AcknowledgeAlertRequest(_message.Message):
     __slots__ = ("id", "acked_by")

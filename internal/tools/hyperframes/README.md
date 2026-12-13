@@ -78,7 +78,7 @@ Each invocation acquires its requested RAM ceiling and 2000 CPU millicores throu
 `packages/capacity.NewBroker` before snapshotting or starting renderer processes.
 It also atomically reserves 6 GiB on the output/candidate filesystem and records
 the already-acquired source filesystem in the same disk job. The source entry is
-read-only participation in the shared 120 GiB free-space floor; AV2 acquisition
+read-only participation in the shared host disk floor (`disk_floor`); AV2 acquisition
 must hold its own disk lease before downloading. Candidate HOME, XDG caches,
 runtime directory, TMPDIR, copied inputs, temporary frames, logs and final bundle
 are confined beneath the candidate/output parent covered by that reservation.

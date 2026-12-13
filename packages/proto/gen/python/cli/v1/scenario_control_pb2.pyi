@@ -22,12 +22,14 @@ class GetScenarioStatusRequest(_message.Message):
     def __init__(self, name: _Optional[str] = ...) -> None: ...
 
 class WaitScenarioRequest(_message.Message):
-    __slots__ = ("name", "timeout_seconds")
+    __slots__ = ("name", "timeout_seconds", "operation_id")
     NAME_FIELD_NUMBER: _ClassVar[int]
     TIMEOUT_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
     name: str
     timeout_seconds: int
-    def __init__(self, name: _Optional[str] = ..., timeout_seconds: _Optional[int] = ...) -> None: ...
+    operation_id: str
+    def __init__(self, name: _Optional[str] = ..., timeout_seconds: _Optional[int] = ..., operation_id: _Optional[str] = ...) -> None: ...
 
 class GetScenarioDeployReportRequest(_message.Message):
     __slots__ = ("name",)

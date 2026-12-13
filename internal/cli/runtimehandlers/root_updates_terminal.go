@@ -51,6 +51,11 @@ func writeRebaselinePlan(out io.Writer, plan runtimeapp.RebaselinePlan) {
 	}
 	_, _ = fmt.Fprintf(out, "  serving:   build %.12s  persistent-state contract %.12s\n", plan.ServingBuild, plan.ServingContract)
 	_, _ = fmt.Fprintf(out, "  candidate: build %.12s  persistent-state contract %.12s\n", plan.CandidateBuild, plan.CandidateContract)
+	if plan.RuntimeHomeChanged {
+		_, _ = fmt.Fprintf(out, "  runtime-home contract: serving %.12s -> candidate %.12s\n", plan.ServingRuntimeHomeContract, plan.CandidateRuntimeHomeContract)
+		_, _ = fmt.Fprintln(out, "  The serving image publishes a contract digest, not an entry-level diff; review the candidate runtime-home contract in its source before approving.")
+		_, _ = fmt.Fprintln(out, "  This changes runtime-home path or ownership authority. The serving image is retained for manual recovery; automatic rollback is unavailable across this boundary.")
+	}
 	_, _ = fmt.Fprintln(out, "  Stored-state changes:")
 	for _, change := range plan.Changes {
 		_, _ = fmt.Fprintf(out, "    - %s\n", change)

@@ -1,10 +1,12 @@
 package clock
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -38,6 +40,35 @@ func newTestHandler() hostreqkit.Handler {
 		Name:    "clock",
 		Handler: "clock",
 	})
+}
+
+type fakeClockPrivilegeSession struct {
+	methods    []hostreqkit.ClockSyncMethod
+	errors     map[hostreqkit.ClockSyncMethod]error
+	accurate   *bool
+	accurateOn hostreqkit.ClockSyncMethod
+}
+
+func (s *fakeClockPrivilegeSession) InstallPackage(string, string) error { return nil }
+func (s *fakeClockPrivilegeSession) InstallAptRepository(string, []byte, string) error {
+	return nil
+}
+func (s *fakeClockPrivilegeSession) InstallOnboardingApplyGrant([]string, []string) error {
+	return nil
+}
+func (s *fakeClockPrivilegeSession) InstallAppArmorProfile(string) error { return nil }
+func (s *fakeClockPrivilegeSession) SyncClock(ctx context.Context, method hostreqkit.ClockSyncMethod) error {
+	if ctx == nil {
+		return fmt.Errorf("setup context was not forwarded")
+	}
+	s.methods = append(s.methods, method)
+	if s.errors[method] != nil {
+		return s.errors[method]
+	}
+	if method == s.accurateOn && s.accurate != nil {
+		*s.accurate = true
+	}
+	return nil
 }
 
 func mockAccurateClock() {
@@ -276,4 +307,60 @@ func TestApplyAllMethodsFail(t *testing.T) {
 	if status.ExecutionState != hostreqkit.ExecutionFailed {
 		t.Fatalf("ExecutionState = %q, want failed", status.ExecutionState)
 	}
+}
+
+func TestApplyUsesSetupSessionAndPreservesMethodFallback(t *testing.T) {
+	restore := stubAll(t)
+	defer restore()
+	accurate := false
+	session := &fakeClockPrivilegeSession{
+		errors:     map[hostreqkit.ClockSyncMethod]error{hostreqkit.ClockSyncHwclock: fmt.Errorf("device unavailable")},
+		accurate:   &accurate,
+		accurateOn: hostreqkit.ClockSyncTimedatectl,
+	}
+	hostreqkit.LookPathFn = func(name string) (string, error) {
+		return "/usr/bin/" + name, nil
+	}
+	commandCalls := 0
+	hostreqkit.RunCommandFn = func(string, []string, hostreqkit.EnsureOptions) error {
+		commandCalls++
+		return nil
+	}
+	now := time.Date(2026, 4, 16, 12, 0, 0, 0, time.UTC)
+	remote := now.Add(-10 * time.Minute)
+	NowFn = func() time.Time { return now }
+	HTTPHeadFn = func(url string) (*http.Response, error) {
+		date := remote
+		if accurate {
+			date = now
+		}
+		return &http.Response{
+			StatusCode: 200,
+			Header:     http.Header{"Date": []string{date.Format(http.TimeFormat)}},
+			Body:       io.NopCloser(strings.NewReader("")),
+		}, nil
+	}
+	ctx := context.WithValue(context.Background(), struct{}{}, "setup")
+	status, err := newTestHandler().Apply(hostreqkit.Host{OS: "linux"}, hostreqkit.ItemStatus{
+		SupportClass: hostreqkit.SupportSupported,
+	}, hostreqkit.EnsureOptions{Context: ctx, SudoMode: "ask", SetupPrivilegeSession: session})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantMethods := []hostreqkit.ClockSyncMethod{hostreqkit.ClockSyncHwclock, hostreqkit.ClockSyncNtpdate, hostreqkit.ClockSyncTimedatectl}
+	if !reflect.DeepEqual(session.methods, wantMethods) || commandCalls != 0 {
+		t.Fatalf("session methods=%v generic command calls=%d, want %v and no caller-side commands", session.methods, commandCalls, wantMethods)
+	}
+	if !status.Applied || status.ExecutionState != hostreqkit.ExecutionApplied || !containsClockNote(status.Notes, "hwclock failed: device unavailable") || !containsClockNote(status.Notes, "ntpdate ran but clock is still inaccurate") || !containsClockNote(status.Notes, "clock synchronized via timedatectl") {
+		t.Fatalf("status did not preserve fallback and accuracy semantics: %+v", status)
+	}
+}
+
+func containsClockNote(notes []string, want string) bool {
+	for _, note := range notes {
+		if note == want {
+			return true
+		}
+	}
+	return false
 }

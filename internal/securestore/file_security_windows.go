@@ -13,14 +13,19 @@ import (
 // granting access only to the current user, LocalSystem, and Administrators.
 // FileMode is not a meaningful confidentiality boundary on Windows.
 func RestrictCredentialFile(path string) error {
-	return restrictCredentialPath(path, windows.SE_FILE_OBJECT)
+	return restrictCredentialPath(path, windows.SE_FILE_OBJECT, false)
 }
 
-func restrictCredentialDirectory(path string) error {
-	return restrictCredentialPath(path, windows.SE_FILE_OBJECT)
+// RestrictCredentialDirectory replaces inherited permissions with a protected
+// DACL for the current user, LocalSystem, and Administrators. Its ACEs also
+// protect files and directories created beneath this directory.
+func RestrictCredentialDirectory(path string) error {
+	return restrictCredentialPath(path, windows.SE_FILE_OBJECT, true)
 }
 
-func restrictCredentialPath(path string, objectType windows.SE_OBJECT_TYPE) error {
+func restrictCredentialDirectory(path string) error { return RestrictCredentialDirectory(path) }
+
+func restrictCredentialPath(path string, objectType windows.SE_OBJECT_TYPE, inherit bool) error {
 	token, err := windows.OpenCurrentProcessToken()
 	if err != nil {
 		return fmt.Errorf("open current Windows token: %w", err)
@@ -44,10 +49,14 @@ func restrictCredentialPath(path string, objectType windows.SE_OBJECT_TYPE) erro
 		pin.Pin(sid)
 	}
 	const permissions = windows.FILE_GENERIC_READ | windows.FILE_GENERIC_WRITE
+	var inheritance uint32
+	if inherit {
+		inheritance = windows.OBJECT_INHERIT_ACE | windows.CONTAINER_INHERIT_ACE
+	}
 	entries := []windows.EXPLICIT_ACCESS{
-		{AccessPermissions: permissions, AccessMode: windows.SET_ACCESS, Trustee: windows.TRUSTEE{TrusteeForm: windows.TRUSTEE_IS_SID, TrusteeType: windows.TRUSTEE_IS_USER, TrusteeValue: windows.TrusteeValueFromSID(user.User.Sid)}},
-		{AccessPermissions: permissions, AccessMode: windows.SET_ACCESS, Trustee: windows.TRUSTEE{TrusteeForm: windows.TRUSTEE_IS_SID, TrusteeType: windows.TRUSTEE_IS_GROUP, TrusteeValue: windows.TrusteeValueFromSID(system)}},
-		{AccessPermissions: permissions, AccessMode: windows.SET_ACCESS, Trustee: windows.TRUSTEE{TrusteeForm: windows.TRUSTEE_IS_SID, TrusteeType: windows.TRUSTEE_IS_GROUP, TrusteeValue: windows.TrusteeValueFromSID(admins)}},
+		{AccessPermissions: permissions, AccessMode: windows.SET_ACCESS, Inheritance: inheritance, Trustee: windows.TRUSTEE{TrusteeForm: windows.TRUSTEE_IS_SID, TrusteeType: windows.TRUSTEE_IS_USER, TrusteeValue: windows.TrusteeValueFromSID(user.User.Sid)}},
+		{AccessPermissions: permissions, AccessMode: windows.SET_ACCESS, Inheritance: inheritance, Trustee: windows.TRUSTEE{TrusteeForm: windows.TRUSTEE_IS_SID, TrusteeType: windows.TRUSTEE_IS_GROUP, TrusteeValue: windows.TrusteeValueFromSID(system)}},
+		{AccessPermissions: permissions, AccessMode: windows.SET_ACCESS, Inheritance: inheritance, Trustee: windows.TRUSTEE{TrusteeForm: windows.TRUSTEE_IS_SID, TrusteeType: windows.TRUSTEE_IS_GROUP, TrusteeValue: windows.TrusteeValueFromSID(admins)}},
 	}
 	acl, err := windows.ACLFromEntries(entries, nil)
 	if err != nil {

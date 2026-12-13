@@ -27,7 +27,7 @@ from swarm_manager.v1.domain import backlog_pb2 as swarm__manager_dot_v1_dot_dom
 from swarm_manager.v1.domain import execution_pb2 as swarm__manager_dot_v1_dot_domain_dot_execution__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n$swarm-manager/v1/api/execution.proto\x12\x1bvrooli.swarm_manager.v1.api\x1a\x1b\x62uf/validate/validate.proto\x1a%swarm-manager/v1/domain/backlog.proto\x1a\'swarm-manager/v1/domain/execution.proto\"^\n\x15ListExecutionResponse\x12\x45\n\x05items\x18\x01 \x03(\x0b\x32/.vrooli.swarm_manager.v1.domain.ExecutionRecordR\x05items\"b\n\x11\x45xecutionResponse\x12M\n\texecution\x18\x01 \x01(\x0b\x32/.vrooli.swarm_manager.v1.domain.ExecutionRecordR\texecution\"b\n\x17\x45xecutionPolicyResponse\x12G\n\x06policy\x18\x01 \x01(\x0b\x32/.vrooli.swarm_manager.v1.domain.ExecutionPolicyR\x06policy\"\xc7\x04\n\x16\x43reateExecutionRequest\x12*\n\x0c\x62\x61\x63klog_kind\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01R\x0b\x62\x61\x63klogKind\x12*\n\x0c\x62\x61\x63klog_name\x18\x02 \x01(\tB\x07\xbaH\x04r\x02\x10\x01R\x0b\x62\x61\x63klogName\x12\'\n\x04mode\x18\x03 \x01(\tB\x13\xbaH\x10r\x0eR\x06manualR\x04yoloR\x04mode\x12\"\n\nstarted_by\x18\x05 \x01(\tH\x00R\tstartedBy\x88\x01\x01\x12!\n\toperation\x18\x06 \x01(\tH\x01R\toperation\x88\x01\x01\x12*\n\x0e\x65xecution_mode\x18\x07 \x01(\tH\x02R\rexecutionMode\x88\x01\x01\x12.\n\nmax_slices\x18\x08 \x01(\x05\x42\n\xbaH\x07\x1a\x05\x18\x80\x04(\x01H\x03R\tmaxSlices\x88\x01\x01\x12n\n\x15\x65xecution_preferences\x18\t \x01(\x0b\x32\x34.vrooli.swarm_manager.v1.domain.ExecutionPreferencesH\x04R\x14\x65xecutionPreferences\x88\x01\x01\x12(\n\roperator_note\x18\n \x01(\tH\x05R\x0coperatorNote\x88\x01\x01\x42\r\n\x0b_started_byB\x0c\n\n_operationB\x11\n\x0f_execution_modeB\r\n\x0b_max_slicesB\x18\n\x16_execution_preferencesB\x10\n\x0e_operator_noteJ\x04\x08\x04\x10\x05\"\xe8\x01\n\x18\x46ollowUpExecutionRequest\x12*\n\x0c\x65xecution_id\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01R\x0b\x65xecutionId\x12\x44\n\x0e\x66ollow_up_type\x18\x02 \x01(\tB\x1e\xbaH\x1br\x19R\x05\x66ixupR\x08\x66ollowupR\x06\x63ustomR\x0c\x66ollowUpType\x12\x1d\n\x07\x63ontext\x18\x03 \x01(\tH\x00R\x07\x63ontext\x88\x01\x01\x12/\n\x08run_mode\x18\x04 \x01(\tB\x14\xbaH\x11r\x0fR\x08\x63ontinueR\x03newR\x07runModeB\n\n\x08_contextBIZGgithub.com/vrooli/vrooli/packages/proto/gen/go/swarm-manager/v1/api;apib\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n$swarm-manager/v1/api/execution.proto\x12\x1bvrooli.swarm_manager.v1.api\x1a\x1b\x62uf/validate/validate.proto\x1a%swarm-manager/v1/domain/backlog.proto\x1a\'swarm-manager/v1/domain/execution.proto\"P\n\x15ListExecutionsRequest\x12\x1f\n\x05limit\x18\x01 \x01(\rB\t\xbaH\x06*\x04\x18\x64(\x01R\x05limit\x12\x16\n\x06offset\x18\x02 \x01(\x04R\x06offset\"\xf3\x01\n\x16ListExecutionsResponse\x12\x45\n\x05items\x18\x01 \x03(\x0b\x32/.vrooli.swarm_manager.v1.domain.ExecutionRecordR\x05items\x12\x1f\n\x0btotal_count\x18\x02 \x01(\x04R\ntotalCount\x12\x14\n\x05limit\x18\x03 \x01(\rR\x05limit\x12\x16\n\x06offset\x18\x04 \x01(\x04R\x06offset\x12\x19\n\x08has_more\x18\x05 \x01(\x08R\x07hasMore\x12(\n\x0bobserved_at\x18\x06 \x01(\tB\x07\xbaH\x04r\x02\x10\x01R\nobservedAt\"^\n\x15ListExecutionResponse\x12\x45\n\x05items\x18\x01 \x03(\x0b\x32/.vrooli.swarm_manager.v1.domain.ExecutionRecordR\x05items\"b\n\x11\x45xecutionResponse\x12M\n\texecution\x18\x01 \x01(\x0b\x32/.vrooli.swarm_manager.v1.domain.ExecutionRecordR\texecution\"b\n\x17\x45xecutionPolicyResponse\x12G\n\x06policy\x18\x01 \x01(\x0b\x32/.vrooli.swarm_manager.v1.domain.ExecutionPolicyR\x06policy\"\xc7\x04\n\x16\x43reateExecutionRequest\x12*\n\x0c\x62\x61\x63klog_kind\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01R\x0b\x62\x61\x63klogKind\x12*\n\x0c\x62\x61\x63klog_name\x18\x02 \x01(\tB\x07\xbaH\x04r\x02\x10\x01R\x0b\x62\x61\x63klogName\x12\'\n\x04mode\x18\x03 \x01(\tB\x13\xbaH\x10r\x0eR\x06manualR\x04yoloR\x04mode\x12\"\n\nstarted_by\x18\x05 \x01(\tH\x00R\tstartedBy\x88\x01\x01\x12!\n\toperation\x18\x06 \x01(\tH\x01R\toperation\x88\x01\x01\x12*\n\x0e\x65xecution_mode\x18\x07 \x01(\tH\x02R\rexecutionMode\x88\x01\x01\x12.\n\nmax_slices\x18\x08 \x01(\x05\x42\n\xbaH\x07\x1a\x05\x18\x80\x04(\x01H\x03R\tmaxSlices\x88\x01\x01\x12n\n\x15\x65xecution_preferences\x18\t \x01(\x0b\x32\x34.vrooli.swarm_manager.v1.domain.ExecutionPreferencesH\x04R\x14\x65xecutionPreferences\x88\x01\x01\x12(\n\roperator_note\x18\n \x01(\tH\x05R\x0coperatorNote\x88\x01\x01\x42\r\n\x0b_started_byB\x0c\n\n_operationB\x11\n\x0f_execution_modeB\r\n\x0b_max_slicesB\x18\n\x16_execution_preferencesB\x10\n\x0e_operator_noteJ\x04\x08\x04\x10\x05\"\xe8\x01\n\x18\x46ollowUpExecutionRequest\x12*\n\x0c\x65xecution_id\x18\x01 \x01(\tB\x07\xbaH\x04r\x02\x10\x01R\x0b\x65xecutionId\x12\x44\n\x0e\x66ollow_up_type\x18\x02 \x01(\tB\x1e\xbaH\x1br\x19R\x05\x66ixupR\x08\x66ollowupR\x06\x63ustomR\x0c\x66ollowUpType\x12\x1d\n\x07\x63ontext\x18\x03 \x01(\tH\x00R\x07\x63ontext\x88\x01\x01\x12/\n\x08run_mode\x18\x04 \x01(\tB\x14\xbaH\x11r\x0fR\x08\x63ontinueR\x03newR\x07runModeB\n\n\x08_context2\x8d\x01\n\x10\x45xecutionService\x12y\n\x0eListExecutions\x12\x32.vrooli.swarm_manager.v1.api.ListExecutionsRequest\x1a\x33.vrooli.swarm_manager.v1.api.ListExecutionsResponseBIZGgithub.com/vrooli/vrooli/packages/proto/gen/go/swarm-manager/v1/api;apib\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -35,6 +35,10 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'swarm_manager.v1.api.execut
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZGgithub.com/vrooli/vrooli/packages/proto/gen/go/swarm-manager/v1/api;api'
+  _globals['_LISTEXECUTIONSREQUEST'].fields_by_name['limit']._loaded_options = None
+  _globals['_LISTEXECUTIONSREQUEST'].fields_by_name['limit']._serialized_options = b'\272H\006*\004\030d(\001'
+  _globals['_LISTEXECUTIONSRESPONSE'].fields_by_name['observed_at']._loaded_options = None
+  _globals['_LISTEXECUTIONSRESPONSE'].fields_by_name['observed_at']._serialized_options = b'\272H\004r\002\020\001'
   _globals['_CREATEEXECUTIONREQUEST'].fields_by_name['backlog_kind']._loaded_options = None
   _globals['_CREATEEXECUTIONREQUEST'].fields_by_name['backlog_kind']._serialized_options = b'\272H\004r\002\020\001'
   _globals['_CREATEEXECUTIONREQUEST'].fields_by_name['backlog_name']._loaded_options = None
@@ -49,14 +53,20 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_FOLLOWUPEXECUTIONREQUEST'].fields_by_name['follow_up_type']._serialized_options = b'\272H\033r\031R\005fixupR\010followupR\006custom'
   _globals['_FOLLOWUPEXECUTIONREQUEST'].fields_by_name['run_mode']._loaded_options = None
   _globals['_FOLLOWUPEXECUTIONREQUEST'].fields_by_name['run_mode']._serialized_options = b'\272H\021r\017R\010continueR\003new'
-  _globals['_LISTEXECUTIONRESPONSE']._serialized_start=178
-  _globals['_LISTEXECUTIONRESPONSE']._serialized_end=272
-  _globals['_EXECUTIONRESPONSE']._serialized_start=274
-  _globals['_EXECUTIONRESPONSE']._serialized_end=372
-  _globals['_EXECUTIONPOLICYRESPONSE']._serialized_start=374
-  _globals['_EXECUTIONPOLICYRESPONSE']._serialized_end=472
-  _globals['_CREATEEXECUTIONREQUEST']._serialized_start=475
-  _globals['_CREATEEXECUTIONREQUEST']._serialized_end=1058
-  _globals['_FOLLOWUPEXECUTIONREQUEST']._serialized_start=1061
-  _globals['_FOLLOWUPEXECUTIONREQUEST']._serialized_end=1293
+  _globals['_LISTEXECUTIONSREQUEST']._serialized_start=178
+  _globals['_LISTEXECUTIONSREQUEST']._serialized_end=258
+  _globals['_LISTEXECUTIONSRESPONSE']._serialized_start=261
+  _globals['_LISTEXECUTIONSRESPONSE']._serialized_end=504
+  _globals['_LISTEXECUTIONRESPONSE']._serialized_start=506
+  _globals['_LISTEXECUTIONRESPONSE']._serialized_end=600
+  _globals['_EXECUTIONRESPONSE']._serialized_start=602
+  _globals['_EXECUTIONRESPONSE']._serialized_end=700
+  _globals['_EXECUTIONPOLICYRESPONSE']._serialized_start=702
+  _globals['_EXECUTIONPOLICYRESPONSE']._serialized_end=800
+  _globals['_CREATEEXECUTIONREQUEST']._serialized_start=803
+  _globals['_CREATEEXECUTIONREQUEST']._serialized_end=1386
+  _globals['_FOLLOWUPEXECUTIONREQUEST']._serialized_start=1389
+  _globals['_FOLLOWUPEXECUTIONREQUEST']._serialized_end=1621
+  _globals['_EXECUTIONSERVICE']._serialized_start=1624
+  _globals['_EXECUTIONSERVICE']._serialized_end=1765
 # @@protoc_insertion_point(module_scope)

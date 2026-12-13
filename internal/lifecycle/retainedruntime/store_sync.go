@@ -162,37 +162,72 @@ func (s *Store) ReadSelection(scenario, variant string) (Selection, error) {
 // Select requires the caller's cross-process scenario lock. CAS compares IDs,
 // including the empty working-source selection. It never launches anything.
 func (s *Store) Select(ctx context.Context, scenario, variant, id, expected, operation string) (Selection, error) {
-	selectionMu.Lock()
-	defer selectionMu.Unlock()
+	change, err := s.SelectBound(ctx, scenario, variant, id, expected, operation, nil)
+	return change.after, err
+}
+
+// SelectionChange is an in-memory receipt issued only after a successful CAS.
+// It preserves the exact pointer a still-serving runtime was launched with.
+type SelectionChange struct {
+	before, after Selection
+	stateContract string
+}
+
+// RetainedReplacement excludes working source and re-selection of identical bytes.
+func (c SelectionChange) RetainedReplacement() bool {
+	return c.before.ReleaseID != "" && c.after.ReleaseID != "" && c.before.ReleaseID != c.after.ReleaseID
+}
+
+// SelectBound lets the lifecycle owner check the verified candidate against its
+// current launch policy without hashing the entire release a second time.
+// The binding check must not change selections.
+func (s *Store) SelectBound(ctx context.Context, scenario, variant, id, expected, operation string, bind func(Release) error) (SelectionChange, error) {
 	if e := ctx.Err(); e != nil {
-		return Selection{}, e
+		return SelectionChange{}, e
 	}
 	if strings.TrimSpace(operation) == "" {
-		return Selection{}, fmt.Errorf("operation ID required")
+		return SelectionChange{}, fmt.Errorf("operation ID required")
 	}
 	scope, e := s.scope(scenario, variant)
 	if e != nil {
-		return Selection{}, e
+		return SelectionChange{}, e
 	}
 	current, e := s.ReadSelection(scenario, variant)
 	if e != nil {
-		return Selection{}, e
+		return SelectionChange{}, e
 	}
 	if current.ReleaseID != expected {
-		return Selection{}, ErrSelectionConflict
+		return SelectionChange{}, ErrSelectionConflict
 	}
+	var release Release
 	if id != "" {
-		if _, e = s.Verify(ctx, scenario, variant, id); e != nil {
-			return Selection{}, e
+		if release, e = s.Verify(ctx, scenario, variant, id); e != nil {
+			return SelectionChange{}, e
 		}
+		if bind != nil {
+			if e = bind(release); e != nil {
+				return SelectionChange{}, e
+			}
+		}
+	}
+	// Hashing and owner checks need no process-wide lock. Compare the full
+	// snapshot again before committing, including the selecting operation.
+	selectionMu.Lock()
+	defer selectionMu.Unlock()
+	latest, e := s.ReadSelection(scenario, variant)
+	if e != nil {
+		return SelectionChange{}, e
+	}
+	if latest != current {
+		return SelectionChange{}, ErrSelectionConflict
 	}
 	for _, p := range []string{s.base, filepath.Dir(scope), scope} {
 		if e = privateDir(p); e != nil {
-			return Selection{}, e
+			return SelectionChange{}, e
 		}
 	}
 	if e = ctx.Err(); e != nil {
-		return Selection{}, e
+		return SelectionChange{}, e
 	}
 	previous := current.ReleaseID
 	if id == current.ReleaseID {
@@ -200,54 +235,52 @@ func (s *Store) Select(ctx context.Context, scenario, variant, id, expected, ope
 	}
 	sel := Selection{SchemaVersion: 1, Scenario: scenario, Variant: variant, ReleaseID: id, PreviousReleaseID: previous, OperationID: operation}
 	if e = writeSelection(scope, sel); e != nil {
-		return Selection{}, e
+		return SelectionChange{}, e
 	}
-	return sel, nil
+	return SelectionChange{before: current, after: sel, stateContract: release.StateContract}, nil
 }
 
-// RollbackPrevious restores the retained release that was active before the
-// current candidate was selected. Mutable source is never an automatic target.
-// The candidate comparison makes crash recovery safe against a newer operator
-// selection that arrived after the failed replacement.
-func (s *Store) RollbackPrevious(ctx context.Context, scenario, variant, candidateID, operation string) (Selection, error) {
-	selectionMu.Lock()
-	defer selectionMu.Unlock()
+// RollbackPrevious restores intent only. The caller holds the scenario lock.
+// An operator reselecting even the same candidate supersedes this receipt.
+// Never synthesize a new selection identity for the prior serving process.
+func (s *Store) RollbackPrevious(ctx context.Context, change SelectionChange, bind func(Release) error) (Selection, error) {
+	if !change.RetainedReplacement() || strings.TrimSpace(change.before.OperationID) == "" || bind == nil {
+		return Selection{}, fmt.Errorf("rollback requires a retained replacement, prior operation identity and binding check")
+	}
 	if err := ctx.Err(); err != nil {
 		return Selection{}, err
 	}
-	if strings.TrimSpace(operation) == "" || candidateID == "" {
-		return Selection{}, fmt.Errorf("candidate and rollback operation ID required")
-	}
+	scenario, variant := change.after.Scenario, change.after.Variant
 	scope, err := s.scope(scenario, variant)
 	if err != nil {
 		return Selection{}, err
 	}
+	prior, err := s.Verify(ctx, scenario, variant, change.before.ReleaseID)
+	if err != nil {
+		return Selection{}, fmt.Errorf("verify previous retained release: %w", err)
+	}
+	if prior.StateContract != change.stateContract {
+		return Selection{}, fmt.Errorf("retained releases have different state contracts")
+	}
+	if err := bind(prior); err != nil {
+		return Selection{}, fmt.Errorf("validate previous runtime binding: %w", err)
+	}
+	selectionMu.Lock()
+	defer selectionMu.Unlock()
 	current, err := s.ReadSelection(scenario, variant)
 	if err != nil {
 		return Selection{}, err
 	}
-	if current.ReleaseID != candidateID {
+	if current != change.after {
 		return Selection{}, ErrSelectionConflict
 	}
-	if current.PreviousReleaseID == "" {
-		return Selection{}, fmt.Errorf("no retained previous release available for rollback")
-	}
-	if _, err := s.Verify(ctx, scenario, variant, current.PreviousReleaseID); err != nil {
-		return Selection{}, fmt.Errorf("verify previous retained release: %w", err)
-	}
-	for _, path := range []string{s.base, filepath.Dir(scope), scope} {
-		if err = privateDir(path); err != nil {
-			return Selection{}, err
-		}
-	}
-	if err = ctx.Err(); err != nil {
+	if err := ctx.Err(); err != nil {
 		return Selection{}, err
 	}
-	selection := Selection{SchemaVersion: 1, Scenario: scenario, Variant: variant, ReleaseID: current.PreviousReleaseID, OperationID: operation}
-	if err = writeSelection(scope, selection); err != nil {
+	if err := writeSelection(scope, change.before); err != nil {
 		return Selection{}, err
 	}
-	return selection, nil
+	return change.before, nil
 }
 
 func writeSelection(scope string, selection Selection) error {
@@ -259,4 +292,30 @@ func writeSelection(scope string, selection Selection) error {
 		return e
 	}
 	return nil
+}
+
+// Previous is the pre-CAS selection, including its original launch provenance.
+func (c SelectionChange) Previous() Selection { return c.before }
+
+// ResumeChange reconstructs the rollback receipt after controller loss. The
+// caller proves the prior generation and holds the scenario lock. The mutable
+// pointer must still belong to the same candidate and operation.
+func (s *Store) ResumeChange(ctx context.Context, prior Selection, candidateID, operationID string) (SelectionChange, error) {
+	if prior.SchemaVersion != 1 || !ids.MatchString(prior.ReleaseID) || prior.OperationID == "" ||
+		prior.PreviousReleaseID != "" && (!ids.MatchString(prior.PreviousReleaseID) || prior.PreviousReleaseID == prior.ReleaseID) ||
+		operationID == "" || prior.ReleaseID == candidateID {
+		return SelectionChange{}, ErrSelectionConflict
+	}
+	current, err := s.ReadSelection(prior.Scenario, prior.Variant)
+	if err != nil {
+		return SelectionChange{}, err
+	}
+	if current.OperationID != operationID || current.ReleaseID != candidateID || current.PreviousReleaseID != prior.ReleaseID {
+		return SelectionChange{}, ErrSelectionConflict
+	}
+	release, err := s.Verify(ctx, prior.Scenario, prior.Variant, candidateID)
+	if err != nil {
+		return SelectionChange{}, err
+	}
+	return SelectionChange{before: prior, after: current, stateContract: release.StateContract}, nil
 }

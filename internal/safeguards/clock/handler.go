@@ -113,8 +113,14 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 		if _, err := hostreqkit.LookPathFn(method.Command); err != nil {
 			continue
 		}
-		if err := hostreqkit.RunPrivilegedCommand(opts.SudoMode, method.Command, method.Args, opts); err != nil {
-			status.Notes = append(status.Notes, fmt.Sprintf("%s failed: %s", method.Name, err))
+		var syncErr error
+		if session, ok := opts.SetupPrivilegeSession.(hostreqkit.ClockSetupPrivilegeSession); ok {
+			syncErr = session.SyncClock(opts.Context, hostreqkit.ClockSyncMethod(method.Name))
+		} else {
+			syncErr = hostreqkit.RunPrivilegedCommand(opts.SudoMode, method.Command, method.Args, opts)
+		}
+		if syncErr != nil {
+			status.Notes = append(status.Notes, fmt.Sprintf("%s failed: %s", method.Name, syncErr))
 			continue
 		}
 		accurate, _ := checkClockAccuracy()

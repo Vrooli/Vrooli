@@ -29,7 +29,7 @@ func (l *admissionLease) Release(ctx context.Context) error {
 func (l *admissionLease) Heartbeat(ctx context.Context) error { return l.heartbeatErr }
 
 type admissionBroker struct {
-	lease     capacity.Lease
+	lease     capacity.RenewableLease
 	diskLease capacity.DiskJobLease
 	verdict   capacity.Verdict
 	err       error
@@ -38,9 +38,16 @@ type admissionBroker struct {
 	closed    bool
 }
 
-func (b *admissionBroker) Acquire(_ context.Context, owner string, ram, cpu int64) (capacity.Lease, capacity.Verdict, error) {
-	b.owner, b.ram, b.cpu = owner, ram, cpu
+func (b *admissionBroker) Admit(_ context.Context, work capacity.Work) (capacity.RenewableLease, capacity.Verdict, error) {
+	b.owner, b.ram, b.cpu = work.OwnerID, work.Demand.RAMBytes, work.Demand.CPUMilli
 	return b.lease, b.verdict, b.err
+}
+
+// every renews at a fixed cadence so tests control how often heartbeats fire.
+func every(interval time.Duration) renewalMaintainer {
+	return func(ctx context.Context, lease capacity.RenewableLease) *capacity.Scope {
+		return capacity.MaintainWithInterval(ctx, lease, interval)
+	}
 }
 
 func (b *admissionBroker) ReserveDiskJob(context.Context, capacity.DiskJobRequest) (capacity.DiskJobLease, error) {
@@ -63,13 +70,13 @@ func TestRenderAdmissionRefusesUnavailableDeniedAndQueuedBeforeWork(t *testing.T
 		t.Run(kind, func(t *testing.T) {
 			b := &admissionBroker{verdict: capacity.Verdict{Kind: kind, Reason: "insufficient headroom"}}
 			called := false
-			r, err := withRenderAdmission(context.Background(), 4096, factory(b), time.Hour, func(context.Context) (Receipt, error) { called = true; return Receipt{}, nil })
+			r, err := withRenderAdmission(context.Background(), 4096, factory(b), every(time.Hour), func(context.Context) (Receipt, error) { called = true; return Receipt{}, nil })
 			if err == nil || called || !b.closed || r.Admission.Release != "not_acquired" {
 				t.Fatalf("unsafe admission: %+v %v called=%v", r, err, called)
 			}
 		})
 	}
-	_, err := withRenderAdmission(context.Background(), 4096, func(context.Context) (renderBroker, error) { return nil, errors.New("sensor offline") }, time.Hour, func(context.Context) (Receipt, error) {
+	_, err := withRenderAdmission(context.Background(), 4096, func(context.Context) (renderBroker, error) { return nil, errors.New("sensor offline") }, every(time.Hour), func(context.Context) (Receipt, error) {
 		t.Fatal("work after unavailable broker")
 		return Receipt{}, nil
 	})
@@ -107,7 +114,7 @@ func TestReadDiskJobCredentialRequiresStablePrivateRegularFile(t *testing.T) {
 func TestRenderAdmissionHoldsBudgetUntilWorkReturnsAndReleases(t *testing.T) {
 	l := &admissionLease{}
 	b := &admissionBroker{lease: l, verdict: capacity.Verdict{Kind: "grant"}}
-	r, err := withRenderAdmission(context.Background(), 4096, factory(b), time.Hour, func(context.Context) (Receipt, error) {
+	r, err := withRenderAdmission(context.Background(), 4096, factory(b), every(time.Hour), func(context.Context) (Receipt, error) {
 		if l.released.Load() {
 			t.Fatal("released before render cleanup")
 		}
@@ -123,7 +130,7 @@ func TestRenderAdmissionCancellationReleasesWithIndependentCleanupContext(t *tes
 	b := &admissionBroker{lease: l, verdict: capacity.Verdict{Kind: "grant"}}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	r, err := withRenderAdmission(ctx, 1024, factory(b), time.Hour, func(work context.Context) (Receipt, error) { cancel(); <-work.Done(); return Receipt{}, work.Err() })
+	r, err := withRenderAdmission(ctx, 1024, factory(b), every(time.Hour), func(work context.Context) (Receipt, error) { cancel(); <-work.Done(); return Receipt{}, work.Err() })
 	if !errors.Is(err, context.Canceled) || !l.released.Load() || r.Admission.Release != "released" {
 		t.Fatalf("cancel cleanup: %+v %v", r, err)
 	}
@@ -134,7 +141,7 @@ func TestRenderAdmissionRenewalFailureCancelsWorkBeforeRelease(t *testing.T) {
 	b := &admissionBroker{lease: l, verdict: capacity.Verdict{Kind: "grant"}}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	r, err := withRenderAdmission(ctx, 1024, factory(b), time.Millisecond, func(work context.Context) (Receipt, error) {
+	r, err := withRenderAdmission(ctx, 1024, factory(b), every(time.Millisecond), func(work context.Context) (Receipt, error) {
 		<-work.Done()
 		if l.released.Load() {
 			t.Error("released before owned cleanup joined")
@@ -149,7 +156,7 @@ func TestRenderAdmissionRenewalFailureCancelsWorkBeforeRelease(t *testing.T) {
 func TestRenderAdmissionRetainsClaimWhenOwnedCleanupIsUnknown(t *testing.T) {
 	l := &admissionLease{}
 	b := &admissionBroker{lease: l, verdict: capacity.Verdict{Kind: "grant"}}
-	r, err := withRenderAdmission(context.Background(), 1024, factory(b), time.Hour, func(context.Context) (Receipt, error) {
+	r, err := withRenderAdmission(context.Background(), 1024, factory(b), every(time.Hour), func(context.Context) (Receipt, error) {
 		return Receipt{}, errors.Join(errOwnedCleanup, errors.New("scope cannot be read"))
 	})
 	if !errors.Is(err, errOwnedCleanup) || l.released.Load() || r.Admission.Release != "retained_until_expiry_cleanup_unverified" {
@@ -160,7 +167,7 @@ func TestRenderAdmissionRetainsClaimWhenOwnedCleanupIsUnknown(t *testing.T) {
 func TestRenderAdmissionReleaseFailurePreservesOutputIdentityAndFailsInvocation(t *testing.T) {
 	l := &admissionLease{releaseErr: errors.New("ledger unavailable")}
 	b := &admissionBroker{lease: l, verdict: capacity.Verdict{Kind: "grant"}}
-	r, err := withRenderAdmission(context.Background(), 1024, factory(b), time.Hour, func(context.Context) (Receipt, error) { return Receipt{OutputSHA256: "already-published"}, nil })
+	r, err := withRenderAdmission(context.Background(), 1024, factory(b), every(time.Hour), func(context.Context) (Receipt, error) { return Receipt{OutputSHA256: "already-published"}, nil })
 	if err == nil || !strings.Contains(err.Error(), "ledger unavailable") || r.OutputSHA256 != "already-published" || r.Admission.Release != "failed" {
 		t.Fatalf("lost retained output/release error: %+v %v", r, err)
 	}
@@ -191,7 +198,7 @@ func TestRenderCompletionCancelsInflightHeartbeatWithoutFalseFailure(t *testing.
 	b := &admissionBroker{lease: l, verdict: capacity.Verdict{Kind: "grant"}}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	r, err := withRenderAdmission(ctx, 1024, factory(b), time.Millisecond, func(context.Context) (Receipt, error) {
+	r, err := withRenderAdmission(ctx, 1024, factory(b), every(time.Millisecond), func(context.Context) (Receipt, error) {
 		<-l.started
 		return Receipt{Status: "completed"}, nil
 	})
@@ -256,7 +263,7 @@ func TestRenderDelegatesAndExtendsParentDiskLeaseWithoutCompletingIt(t *testing.
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	r, err := withRenderAdmissionAndDisk(ctx, 1024, factory(b), time.Millisecond, diskPaths, leaseFile, func(context.Context) (Receipt, error) {
+	r, err := withRenderAdmissionAndDisk(ctx, 1024, factory(b), every(time.Millisecond), diskPaths, leaseFile, func(context.Context) (Receipt, error) {
 		deadline := time.Now().Add(250 * time.Millisecond)
 		for disk.heartbeats.Load() == 0 && time.Now().Before(deadline) {
 			time.Sleep(time.Millisecond)
@@ -297,7 +304,7 @@ func TestRenderDelegatedDiskExtensionDenialStopsBeforeWorkAndKeepsParentOwned(t 
 		t.Fatal(err)
 	}
 	called := false
-	_, err = withRenderAdmissionAndDisk(context.Background(), 1024, factory(b), time.Hour, diskPaths, leaseFile, func(context.Context) (Receipt, error) {
+	_, err = withRenderAdmissionAndDisk(context.Background(), 1024, factory(b), every(time.Hour), diskPaths, leaseFile, func(context.Context) (Receipt, error) {
 		called = true
 		return Receipt{Status: "completed"}, nil
 	})

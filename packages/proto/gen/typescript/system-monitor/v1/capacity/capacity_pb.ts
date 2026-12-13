@@ -11,7 +11,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file system-monitor/v1/capacity/capacity.proto.
  */
 export const file_system_monitor_v1_capacity_capacity: GenFile = /*@__PURE__*/
-  fileDesc("CilzeXN0ZW0tbW9uaXRvci92MS9jYXBhY2l0eS9jYXBhY2l0eS5wcm90bxIhdnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5IpUDCg1DYXBhY2l0eUNsYWltEhAKCGNsYWltX2lkGAEgASgJEhIKCm93bmVyX2tpbmQYAiABKAkSEAoIb3duZXJfaWQYAyABKAkSEwoLaW5zdGFuY2VfaWQYBCABKAkSFQoNcmVzb3VyY2Vfa2luZBgFIAEoCRIWCglncHVfaW5kZXgYBiABKAVIAIgBARIUCgxhbW91bnRfYnl0ZXMYByABKAMSFwoPcHJlZmVycmVkX2J5dGVzGAggASgDEhMKC2Zsb29yX2J5dGVzGAkgASgDEhAKCHByaW9yaXR5GAogASgFEhUKDXByaW9yaXR5X3RpZXIYCyABKAkSEQoJcHJvdGVjdGVkGAwgASgIEg4KBnN0YXR1cxgNIAEoCRIWCg5hY3Rpdml0eV9zdGF0ZRgOIAEoCRISCgpnZW5lcmF0aW9uGA8gASgDEhYKDmxhc3RfYWN0aXZlX2F0GBAgASgJEhIKCmNyZWF0ZWRfYXQYESABKAkSEgoKdXBkYXRlZF9hdBgSIAEoCUIMCgpfZ3B1X2luZGV4IqIBCgtHcHVDYXBhY2l0eRINCgVpbmRleBgBIAEoBRIMCgRuYW1lGAIgASgJEhMKC3RvdGFsX2J5dGVzGAMgASgDEhIKCnVzZWRfYnl0ZXMYBCABKAMSEgoKZnJlZV9ieXRlcxgFIAEoAxIVCg1jbGFpbWVkX2J5dGVzGAYgASgDEiIKGm1lbW9yeV91dGlsaXphdGlvbl9wZXJjZW50GAcgASgBIpgCCg9DYXBhY2l0eUZpbmRpbmcSDQoFY2xhc3MYASABKAkSEAoIb3duZXJfaWQYAiABKAkSEgoKb3duZXJfa2luZBgDIAEoCRIVCg1yZXNvdXJjZV9raW5kGAQgASgJEhYKCWdwdV9pbmRleBgFIAEoBUgAiAEBEgsKA3BpZBgGIAEoBRIUCgxwcm9jZXNzX25hbWUYByABKAkSFgoOb2JzZXJ2ZWRfYnl0ZXMYCCABKAMSFQoNY2xhaW1lZF9ieXRlcxgJIAEoAxIQCghjbGFpbV9pZBgKIAEoCRIQCghzZXZlcml0eRgLIAEoCRIPCgdtZXNzYWdlGAwgASgJEgwKBHBpZHMYDSADKAVCDAoKX2dwdV9pbmRleCIpCgtQb2xpY3lMZXZlchILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAkiHAoaR2V0Q2FwYWNpdHlPdmVydmlld1JlcXVlc3Qi6gEKG0dldENhcGFjaXR5T3ZlcnZpZXdSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEjwKBGdwdXMYAiADKAsyLi52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuR3B1Q2FwYWNpdHkSQAoGY2xhaW1zGAMgAygLMjAudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkNhcGFjaXR5Q2xhaW0SGQoRc2Vuc2luZ19hdmFpbGFibGUYBCABKAgSEAoId2FybmluZ3MYBSADKAkSDQoFZXJyb3IYBiABKAkiQgoZTGlzdENhcGFjaXR5Q2xhaW1zUmVxdWVzdBIQCghvd25lcl9pZBgBIAEoCRITCgthY3RpdmVfb25seRgCIAEoCCJ+ChpMaXN0Q2FwYWNpdHlDbGFpbXNSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEkAKBmNsYWltcxgCIAMoCzIwLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5DYXBhY2l0eUNsYWltEg0KBWVycm9yGAMgASgJIhoKGFJlY29uY2lsZUNhcGFjaXR5UmVxdWVzdCKBAQoZUmVjb25jaWxlQ2FwYWNpdHlSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEkQKCGZpbmRpbmdzGAIgAygLMjIudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkNhcGFjaXR5RmluZGluZxINCgVlcnJvchgDIAEoCSIaChhHZXRDYXBhY2l0eVBvbGljeVJlcXVlc3QiewoZR2V0Q2FwYWNpdHlQb2xpY3lSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEj4KBmxldmVycxgCIAMoCzIuLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5Qb2xpY3lMZXZlchINCgVlcnJvchgDIAEoCSI2ChhTZXRDYXBhY2l0eVBvbGljeVJlcXVlc3QSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJInsKGVNldENhcGFjaXR5UG9saWN5UmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBI+CgZsZXZlcnMYAiADKAsyLi52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuUG9saWN5TGV2ZXISDQoFZXJyb3IYAyABKAkynAcKD0NhcGFjaXR5U2VydmljZRK3AQoTR2V0Q2FwYWNpdHlPdmVydmlldxI9LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5HZXRDYXBhY2l0eU92ZXJ2aWV3UmVxdWVzdBo+LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5HZXRDYXBhY2l0eU92ZXJ2aWV3UmVzcG9uc2UiIYLT5JMCGxIZL2FwaS92MS9jYXBhY2l0eS9vdmVydmlldxKyAQoSTGlzdENhcGFjaXR5Q2xhaW1zEjwudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5Lkxpc3RDYXBhY2l0eUNsYWltc1JlcXVlc3QaPS52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuTGlzdENhcGFjaXR5Q2xhaW1zUmVzcG9uc2UiH4LT5JMCGRIXL2FwaS92MS9jYXBhY2l0eS9jbGFpbXMSsgEKEVJlY29uY2lsZUNhcGFjaXR5EjsudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LlJlY29uY2lsZUNhcGFjaXR5UmVxdWVzdBo8LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5SZWNvbmNpbGVDYXBhY2l0eVJlc3BvbnNlIiKC0+STAhwSGi9hcGkvdjEvY2FwYWNpdHkvcmVjb25jaWxlEq8BChFHZXRDYXBhY2l0eVBvbGljeRI7LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5HZXRDYXBhY2l0eVBvbGljeVJlcXVlc3QaPC52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuR2V0Q2FwYWNpdHlQb2xpY3lSZXNwb25zZSIfgtPkkwIZEhcvYXBpL3YxL2NhcGFjaXR5L3BvbGljeRKyAQoRU2V0Q2FwYWNpdHlQb2xpY3kSOy52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuU2V0Q2FwYWNpdHlQb2xpY3lSZXF1ZXN0GjwudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LlNldENhcGFjaXR5UG9saWN5UmVzcG9uc2UiIoLT5JMCHDoBKiIXL2FwaS92MS9jYXBhY2l0eS9wb2xpY3lCVFpSZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9zeXN0ZW0tbW9uaXRvci92MS9jYXBhY2l0eTtjYXBhY2l0eWIGcHJvdG8z", [file_google_api_annotations]);
+  fileDesc("CilzeXN0ZW0tbW9uaXRvci92MS9jYXBhY2l0eS9jYXBhY2l0eS5wcm90bxIhdnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5IqIFCg1DYXBhY2l0eUNsYWltEhAKCGNsYWltX2lkGAEgASgJEhIKCm93bmVyX2tpbmQYAiABKAkSEAoIb3duZXJfaWQYAyABKAkSEwoLaW5zdGFuY2VfaWQYBCABKAkSFQoNcmVzb3VyY2Vfa2luZBgFIAEoCRIWCglncHVfaW5kZXgYBiABKAVIAIgBARIUCgxhbW91bnRfYnl0ZXMYByABKAMSFwoPcHJlZmVycmVkX2J5dGVzGAggASgDEhMKC2Zsb29yX2J5dGVzGAkgASgDEhAKCHByaW9yaXR5GAogASgFEhUKDXByaW9yaXR5X3RpZXIYCyABKAkSEQoJcHJvdGVjdGVkGAwgASgIEg4KBnN0YXR1cxgNIAEoCRIWCg5hY3Rpdml0eV9zdGF0ZRgOIAEoCRISCgpnZW5lcmF0aW9uGA8gASgDEhYKDmxhc3RfYWN0aXZlX2F0GBAgASgJEhIKCmNyZWF0ZWRfYXQYESABKAkSEgoKdXBkYXRlZF9hdBgSIAEoCRIWCg5vYnNlcnZlZF9ieXRlcxgTIAEoAxIbChNvYnNlcnZlZF9wZWFrX2J5dGVzGBQgASgDEhcKD3lpZWxkX3doZW5faWRsZRgVIAEoCBIaChJpZGxlX3JlY2xhaW1fc3RhdGUYFiABKAkSDAoEcnVuZxgXIAEoCRINCgViYXNpcxgYIAEoCRIbCg5kZWNsYXJlZF9ieXRlcxgZIAEoA0gBiAEBEhgKC3NpemVkX2J5dGVzGBogASgDSAKIAQESEwoLc2l6aW5nX25vdGUYGyABKAkSFQoNYmFzaXNfcGFydGlhbBgcIAEoCEIMCgpfZ3B1X2luZGV4QhEKD19kZWNsYXJlZF9ieXRlc0IOCgxfc2l6ZWRfYnl0ZXMiogEKC0dwdUNhcGFjaXR5Eg0KBWluZGV4GAEgASgFEgwKBG5hbWUYAiABKAkSEwoLdG90YWxfYnl0ZXMYAyABKAMSEgoKdXNlZF9ieXRlcxgEIAEoAxISCgpmcmVlX2J5dGVzGAUgASgDEhUKDWNsYWltZWRfYnl0ZXMYBiABKAMSIgoabWVtb3J5X3V0aWxpemF0aW9uX3BlcmNlbnQYByABKAEimAIKD0NhcGFjaXR5RmluZGluZxINCgVjbGFzcxgBIAEoCRIQCghvd25lcl9pZBgCIAEoCRISCgpvd25lcl9raW5kGAMgASgJEhUKDXJlc291cmNlX2tpbmQYBCABKAkSFgoJZ3B1X2luZGV4GAUgASgFSACIAQESCwoDcGlkGAYgASgFEhQKDHByb2Nlc3NfbmFtZRgHIAEoCRIWCg5vYnNlcnZlZF9ieXRlcxgIIAEoAxIVCg1jbGFpbWVkX2J5dGVzGAkgASgDEhAKCGNsYWltX2lkGAogASgJEhAKCHNldmVyaXR5GAsgASgJEg8KB21lc3NhZ2UYDCABKAkSDAoEcGlkcxgNIAMoBUIMCgpfZ3B1X2luZGV4IikKC1BvbGljeUxldmVyEgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCSJBCgdQb29sTm93EgwKBHVzZWQYASABKAMSDAoEZmlybRgCIAEoAxIMCgRoZWxkGAMgASgDEgwKBGZyZWUYBCABKAMidgoJVXNhZ2VIb3VyEgwKBGhvdXIYASABKAkSDwoHc2FtcGxlcxgCIAEoAxIRCgl1c2VkX3BlYWsYAyABKAMSEQoJdXNlZF9tZWFuGAQgASgDEhEKCWZpcm1fcGVhaxgFIAEoAxIRCgloZWxkX3BlYWsYBiABKAMiLAoHV2Vla0RheRIPCgd3ZWVrZGF5GAEgASgFEhAKCGZpcm1fcGN0GAIgAygFIkcKDEZvcmVjYXN0SG91chIMCgRob3VyGAEgASgJEg0KBWtub3duGAIgASgIEgwKBGZpcm0YAyABKAMSDAoEcm9vbRgEIAEoAyKWAwoJUG9vbFVzYWdlEgwKBHBvb2wYASABKAkSFQoNcmVzb3VyY2Vfa2luZBgCIAEoCRIWCglncHVfaW5kZXgYAyABKAVIAIgBARINCgV0b3RhbBgEIAEoAxI3CgNub3cYBSABKAsyKi52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuUG9vbE5vdxINCgVob3VycxgGIAEoBRI/CglsYXN0X2hvdXIYByABKAsyLC52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuVXNhZ2VIb3VyEjgKBHdlZWsYCCADKAsyKi52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuV2Vla0RheRI+CgVhaGVhZBgJIAMoCzIvLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5Gb3JlY2FzdEhvdXISFQoNcGVha191c2VkX3BjdBgKIAEoBRIVCg1tZWFuX3VzZWRfcGN0GAsgASgFQgwKCl9ncHVfaW5kZXgihQIKDkFkbWlzc2lvblVzYWdlEg0KBW93bmVyGAEgASgJEgwKBHBvb2wYAiABKAkSDAoEdGllchgDIAEoCRIPCgdncmFudGVkGAQgASgDEg4KBnF1ZXVlZBgFIAEoAxIOCgZkZW5pZWQYBiABKAMSUgoJZGVuaWVkX2J5GAcgAygLMj8udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkFkbWlzc2lvblVzYWdlLkRlbmllZEJ5RW50cnkSEgoKYW1vdW50X3N1bRgIIAEoAxovCg1EZW5pZWRCeUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoAzoCOAEiXAoORGVmZXJyZWREZW1hbmQSEQoJcmFtX2J5dGVzGAEgASgDEhEKCWNwdV9taWxsaRgCIAEoAxISCgp2cmFtX2J5dGVzGAMgASgDEhAKCGdwdV91dWlkGAQgASgJIuwCCgtEZWZlcnJlZEpvYhIKCgJpZBgBIAEoCRINCgVvd25lchgCIAEoCRIOCgZzZXJpZXMYAyABKAkSDAoEa2luZBgEIAEoCRIMCgR0aWVyGAUgASgJEg0KBXN0YXRlGAYgASgJEgwKBGhvbGQYByABKAkSDgoGcmVhc29uGAggASgJEgsKA2R1ZRgJIAEoCRIQCghkZWFkbGluZRgKIAEoCRIQCghhdHRlbXB0cxgLIAEoBRIUCgxtYXhfYXR0ZW1wdHMYDCABKAUSQQoGZGVtYW5kGA0gASgLMjEudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkRlZmVycmVkRGVtYW5kEhMKC3NlbGZfYWRtaXRzGA4gASgIEhMKC3J1bl9zZWNvbmRzGA8gASgBEhAKCG1lYXN1cmVkGBAgASgIEg8KB2NvbW1hbmQYESADKAkSEgoKc3RhcnRlZF9hdBgSIAEoCSK/AQoLRmluaXNoZWRKb2ISCgoCaWQYASABKAkSDQoFb3duZXIYAiABKAkSDgoGc2VyaWVzGAMgASgJEg0KBXN0YXRlGAQgASgJEg4KBnJlYXNvbhgFIAEoCRIUCgxjb21wbGV0ZWRfYXQYBiABKAkSEAoIYXR0ZW1wdHMYByABKAUSCwoDcmFuGAggASgIEhkKEWVzdGltYXRlZF9zZWNvbmRzGAkgASgBEhYKDmFjdHVhbF9zZWNvbmRzGAogASgBIhwKGkdldENhcGFjaXR5T3ZlcnZpZXdSZXF1ZXN0IuoBChtHZXRDYXBhY2l0eU92ZXJ2aWV3UmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBI8CgRncHVzGAIgAygLMi4udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkdwdUNhcGFjaXR5EkAKBmNsYWltcxgDIAMoCzIwLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5DYXBhY2l0eUNsYWltEhkKEXNlbnNpbmdfYXZhaWxhYmxlGAQgASgIEhAKCHdhcm5pbmdzGAUgAygJEg0KBWVycm9yGAYgASgJIkIKGUxpc3RDYXBhY2l0eUNsYWltc1JlcXVlc3QSEAoIb3duZXJfaWQYASABKAkSEwoLYWN0aXZlX29ubHkYAiABKAgifgoaTGlzdENhcGFjaXR5Q2xhaW1zUmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBJACgZjbGFpbXMYAiADKAsyMC52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuQ2FwYWNpdHlDbGFpbRINCgVlcnJvchgDIAEoCSIaChhSZWNvbmNpbGVDYXBhY2l0eVJlcXVlc3QigQEKGVJlY29uY2lsZUNhcGFjaXR5UmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBJECghmaW5kaW5ncxgCIAMoCzIyLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5DYXBhY2l0eUZpbmRpbmcSDQoFZXJyb3IYAyABKAkiNQoXR2V0Q2FwYWNpdHlVc2FnZVJlcXVlc3QSDAoEcG9vbBgBIAEoCRIMCgRkYXlzGAIgASgFIqECChhHZXRDYXBhY2l0eVVzYWdlUmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBITCgtvYnNlcnZlZF9hdBgCIAEoCRINCgVzaW5jZRgDIAEoCRITCgtxdWlldF9ob3VycxgEIAEoCRI7CgVwb29scxgFIAMoCzIsLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5Qb29sVXNhZ2USRQoKYWRtaXNzaW9ucxgGIAMoCzIxLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5BZG1pc3Npb25Vc2FnZRINCgVlcnJvchgHIAEoCRIMCgR6b25lGAggASgJEhoKEnV0Y19vZmZzZXRfc2Vjb25kcxgJIAEoBSIZChdHZXRDYXBhY2l0eVF1ZXVlUmVxdWVzdCKTAgoYR2V0Q2FwYWNpdHlRdWV1ZVJlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSEwoLb2JzZXJ2ZWRfYXQYAiABKAkSPwoHd2FpdGluZxgDIAMoCzIuLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5EZWZlcnJlZEpvYhI/CgdydW5uaW5nGAQgAygLMi4udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkRlZmVycmVkSm9iEkAKCGZpbmlzaGVkGAUgAygLMi4udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkZpbmlzaGVkSm9iEg0KBWVycm9yGAYgASgJIhoKGEdldENhcGFjaXR5UG9saWN5UmVxdWVzdCJ7ChlHZXRDYXBhY2l0eVBvbGljeVJlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSPgoGbGV2ZXJzGAIgAygLMi4udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LlBvbGljeUxldmVyEg0KBWVycm9yGAMgASgJIjYKGFNldENhcGFjaXR5UG9saWN5UmVxdWVzdBILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAkiewoZU2V0Q2FwYWNpdHlQb2xpY3lSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEj4KBmxldmVycxgCIAMoCzIuLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5Qb2xpY3lMZXZlchINCgVlcnJvchgDIAEoCSLjAQoRQ2FwYWNpdHlGb290cHJpbnQSEAoIcmVzb3VyY2UYASABKAkSDAoEcnVuZxgCIAEoCRIUCgx0dW5hYmxlc19rZXkYAyABKAkSEQoJZ3B1X2luZGV4GAQgASgFEhIKCnBlYWtfYnl0ZXMYBSABKAMSDwoHc2FtcGxlcxgGIAEoAxIVCg1maXJzdF9zZWVuX2F0GAcgASgJEhQKDGxhc3Rfc2Vlbl9hdBgIIAEoCRIOCgZzb3VyY2UYCSABKAkSEgoKc2VlZF9lcXVhbBgKIAEoCBIPCgdwYXJ0aWFsGAsgASgIIjAKHEdldENhcGFjaXR5Rm9vdHByaW50c1JlcXVlc3QSEAoIcmVzb3VyY2UYASABKAkiiQEKHUdldENhcGFjaXR5Rm9vdHByaW50c1Jlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSSAoKZm9vdHByaW50cxgCIAMoCzI0LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5DYXBhY2l0eUZvb3RwcmludBINCgVlcnJvchgDIAEoCSLEAgoQQ2FwYWNpdHlDb25zdW1lchINCgVzY29wZRgBIAEoCRIMCgRraW5kGAIgASgJEgwKBG5hbWUYAyABKAkSEAoIaW5zdGFuY2UYBCABKAkSDQoFdGFza3MYBSABKAMSFAoMbWVtb3J5X2J5dGVzGAYgASgDEhMKC2NhY2hlX2J5dGVzGAcgASgDEhIKCnN3YXBfYnl0ZXMYCCABKAMSEgoKY3B1X21pbGxpcxgJIAEoAxIOCgZjbGFpbXMYCiABKAUSUQoHY2xhaW1lZBgLIAMoCzJALnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5DYXBhY2l0eUNvbnN1bWVyLkNsYWltZWRFbnRyeRouCgxDbGFpbWVkRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgDOgI4ASI6ChtHZXRDYXBhY2l0eUNvbnN1bWVyc1JlcXVlc3QSDAoEc29ydBgBIAEoCRINCgVsaW1pdBgCIAEoBSK9AwocR2V0Q2FwYWNpdHlDb25zdW1lcnNSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEhMKC29ic2VydmVkX2F0GAIgASgJEhYKDndpbmRvd19zZWNvbmRzGAMgASgBEgwKBHNvcnQYBCABKAkSDQoFdW5pdHMYBSABKAUSEAoIY2xhaW1pbmcYBiABKAUSRQoIbW9zdF9jcHUYByABKAsyMy52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuQ2FwYWNpdHlDb25zdW1lchJHCgptb3N0X3Rhc2tzGAggASgLMjMudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkNhcGFjaXR5Q29uc3VtZXISGgoSdG90YWxfbWVtb3J5X2J5dGVzGAkgASgDEhgKEHRvdGFsX2NwdV9taWxsaXMYCiABKAMSEwoLdG90YWxfdGFza3MYCyABKAMSRgoJY29uc3VtZXJzGAwgAygLMjMudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkNhcGFjaXR5Q29uc3VtZXISDQoFZXJyb3IYDSABKAky+AwKD0NhcGFjaXR5U2VydmljZRK3AQoTR2V0Q2FwYWNpdHlPdmVydmlldxI9LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5HZXRDYXBhY2l0eU92ZXJ2aWV3UmVxdWVzdBo+LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5HZXRDYXBhY2l0eU92ZXJ2aWV3UmVzcG9uc2UiIYLT5JMCGxIZL2FwaS92MS9jYXBhY2l0eS9vdmVydmlldxKyAQoSTGlzdENhcGFjaXR5Q2xhaW1zEjwudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5Lkxpc3RDYXBhY2l0eUNsYWltc1JlcXVlc3QaPS52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuTGlzdENhcGFjaXR5Q2xhaW1zUmVzcG9uc2UiH4LT5JMCGRIXL2FwaS92MS9jYXBhY2l0eS9jbGFpbXMSsgEKEVJlY29uY2lsZUNhcGFjaXR5EjsudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LlJlY29uY2lsZUNhcGFjaXR5UmVxdWVzdBo8LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5SZWNvbmNpbGVDYXBhY2l0eVJlc3BvbnNlIiKC0+STAhwSGi9hcGkvdjEvY2FwYWNpdHkvcmVjb25jaWxlEqsBChBHZXRDYXBhY2l0eVVzYWdlEjoudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkdldENhcGFjaXR5VXNhZ2VSZXF1ZXN0GjsudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkdldENhcGFjaXR5VXNhZ2VSZXNwb25zZSIegtPkkwIYEhYvYXBpL3YxL2NhcGFjaXR5L3VzYWdlEqsBChBHZXRDYXBhY2l0eVF1ZXVlEjoudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkdldENhcGFjaXR5UXVldWVSZXF1ZXN0GjsudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkdldENhcGFjaXR5UXVldWVSZXNwb25zZSIegtPkkwIYEhYvYXBpL3YxL2NhcGFjaXR5L3F1ZXVlEr8BChVHZXRDYXBhY2l0eUZvb3RwcmludHMSPy52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuR2V0Q2FwYWNpdHlGb290cHJpbnRzUmVxdWVzdBpALnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5HZXRDYXBhY2l0eUZvb3RwcmludHNSZXNwb25zZSIjgtPkkwIdEhsvYXBpL3YxL2NhcGFjaXR5L2Zvb3RwcmludHMSuwEKFEdldENhcGFjaXR5Q29uc3VtZXJzEj4udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LkdldENhcGFjaXR5Q29uc3VtZXJzUmVxdWVzdBo/LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5HZXRDYXBhY2l0eUNvbnN1bWVyc1Jlc3BvbnNlIiKC0+STAhwSGi9hcGkvdjEvY2FwYWNpdHkvY29uc3VtZXJzEq8BChFHZXRDYXBhY2l0eVBvbGljeRI7LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5jYXBhY2l0eS5HZXRDYXBhY2l0eVBvbGljeVJlcXVlc3QaPC52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuR2V0Q2FwYWNpdHlQb2xpY3lSZXNwb25zZSIfgtPkkwIZEhcvYXBpL3YxL2NhcGFjaXR5L3BvbGljeRKyAQoRU2V0Q2FwYWNpdHlQb2xpY3kSOy52cm9vbGkuc3lzdGVtX21vbml0b3IudjEuY2FwYWNpdHkuU2V0Q2FwYWNpdHlQb2xpY3lSZXF1ZXN0GjwudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLmNhcGFjaXR5LlNldENhcGFjaXR5UG9saWN5UmVzcG9uc2UiIoLT5JMCHDoBKiIXL2FwaS92MS9jYXBhY2l0eS9wb2xpY3lCVFpSZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9zeXN0ZW0tbW9uaXRvci92MS9jYXBhY2l0eTtjYXBhY2l0eWIGcHJvdG8z", [file_google_api_annotations]);
 
 /**
  * CapacityClaim is one row of the claim ledger (mirrors the engine's ClaimView).
@@ -145,6 +145,87 @@ export type CapacityClaim = Message<"vrooli.system_monitor.v1.capacity.CapacityC
    * @generated from field: string updated_at = 18;
    */
   updatedAt: string;
+
+  /**
+   * Bytes the claim's holder was last observed using; zero when never observed.
+   *
+   * @generated from field: int64 observed_bytes = 19;
+   */
+  observedBytes: bigint;
+
+  /**
+   * Highest bytes the claim's holder has been observed using; zero when never observed.
+   *
+   * @generated from field: int64 observed_peak_bytes = 20;
+   */
+  observedPeakBytes: bigint;
+
+  /**
+   * Whether the claim gives way to other work while its owner reports idle.
+   *
+   * @generated from field: bool yield_when_idle = 21;
+   */
+  yieldWhenIdle: boolean;
+
+  /**
+   * Idle reclaim position: "active" | "warm_idle" (inside its grace period) |
+   * "cold_idle" (reclaimable) | "terminal". Empty when the engine reported none.
+   *
+   * @generated from field: string idle_reclaim_state = 22;
+   */
+  idleReclaimState: string;
+
+  /**
+   * Ladder rung the claim sits at ("dynamic" when the owner set the amount
+   * itself, "operation" for operation RAM claims). Empty for claims the broker
+   * does not size.
+   *
+   * @generated from field: string rung = 23;
+   */
+  rung: string;
+
+  /**
+   * Basis of amount_bytes: "measured" (a settled footprint measurement set
+   * it) | "sourced" (the declared amount stands) | "assumed" | "unknown".
+   * Empty for claims the broker does not size.
+   *
+   * @generated from field: string basis = 24;
+   */
+  basis: string;
+
+  /**
+   * The rung's declared amount in bytes. Unset for claims the broker does not
+   * size; set (possibly zero) when it does.
+   *
+   * @generated from field: optional int64 declared_bytes = 25;
+   */
+  declaredBytes?: bigint | undefined;
+
+  /**
+   * The amount current evidence sizes the rung at, in bytes. Larger than
+   * declared_bytes when the owner under-declared. Unset for claims the broker
+   * does not size.
+   *
+   * @generated from field: optional int64 sized_bytes = 26;
+   */
+  sizedBytes?: bigint | undefined;
+
+  /**
+   * Why a sized claim's amount is not measured (no manifest, footprints
+   * unavailable, recorded before the current evidence). Empty when measured.
+   *
+   * @generated from field: string sizing_note = 27;
+   */
+  sizingNote: string;
+
+  /**
+   * Whether the measured evidence may not cover the whole lease (an
+   * operation's memory measured from its own child processes). Partial
+   * evidence only ever raises the declared amount, never lowers it.
+   *
+   * @generated from field: bool basis_partial = 28;
+   */
+  basisPartial: boolean;
 };
 
 /**
@@ -352,6 +433,613 @@ export const PolicyLeverSchema: GenMessage<PolicyLever> = /*@__PURE__*/
   messageDesc(file_system_monitor_v1_capacity_capacity, 3);
 
 /**
+ * PoolNow is one pool at this moment, in admission's terms. Units are bytes
+ * for vram/ram pools and millicores for cpu pools.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.PoolNow
+ */
+export type PoolNow = Message<"vrooli.system_monitor.v1.capacity.PoolNow"> & {
+  /**
+   * Occupied capacity: what sensing shows plus what live claims hold that it
+   * does not show.
+   *
+   * @generated from field: int64 used = 1;
+   */
+  used: bigint;
+
+  /**
+   * Occupied capacity that does not give way to deferred work. used - firm is
+   * the part that yields (idle models, deferred work itself).
+   *
+   * @generated from field: int64 firm = 2;
+   */
+  firm: bigint;
+
+  /**
+   * Sum of live grants.
+   *
+   * @generated from field: int64 held = 3;
+   */
+  held: bigint;
+
+  /**
+   * Capacity admission would grant from (total - used, never negative).
+   *
+   * @generated from field: int64 free = 4;
+   */
+  free: bigint;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.PoolNow.
+ * Use `create(PoolNowSchema)` to create a new message.
+ */
+export const PoolNowSchema: GenMessage<PoolNow> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 4);
+
+/**
+ * UsageHour is one recorded clock hour of a pool. Units follow the pool.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.UsageHour
+ */
+export type UsageHour = Message<"vrooli.system_monitor.v1.capacity.UsageHour"> & {
+  /**
+   * Hour start (RFC3339).
+   *
+   * @generated from field: string hour = 1;
+   */
+  hour: string;
+
+  /**
+   * Readings folded into the hour.
+   *
+   * @generated from field: int64 samples = 2;
+   */
+  samples: bigint;
+
+  /**
+   * Highest occupied capacity seen in the hour.
+   *
+   * @generated from field: int64 used_peak = 3;
+   */
+  usedPeak: bigint;
+
+  /**
+   * Mean occupied capacity over the hour.
+   *
+   * @generated from field: int64 used_mean = 4;
+   */
+  usedMean: bigint;
+
+  /**
+   * Highest firm use seen in the hour.
+   *
+   * @generated from field: int64 firm_peak = 5;
+   */
+  firmPeak: bigint;
+
+  /**
+   * Highest sum of live grants seen in the hour.
+   *
+   * @generated from field: int64 held_peak = 6;
+   */
+  heldPeak: bigint;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.UsageHour.
+ * Use `create(UsageHourSchema)` to create a new message.
+ */
+export const UsageHourSchema: GenMessage<UsageHour> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 5);
+
+/**
+ * WeekDay is one local weekday's row of the week-by-hour profile.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.WeekDay
+ */
+export type WeekDay = Message<"vrooli.system_monitor.v1.capacity.WeekDay"> & {
+  /**
+   * Weekday, 0 = Sunday through 6 = Saturday.
+   *
+   * @generated from field: int32 weekday = 1;
+   */
+  weekday: number;
+
+  /**
+   * Highest firm use seen in each local hour 00..23, as a percent (0-100) of
+   * the pool. -1 marks an hour with no history. Always 24 entries.
+   *
+   * @generated from field: repeated int32 firm_pct = 2;
+   */
+  firmPct: number[];
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.WeekDay.
+ * Use `create(WeekDaySchema)` to create a new message.
+ */
+export const WeekDaySchema: GenMessage<WeekDay> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 6);
+
+/**
+ * ForecastHour is the expected firm use of one upcoming hour.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.ForecastHour
+ */
+export type ForecastHour = Message<"vrooli.system_monitor.v1.capacity.ForecastHour"> & {
+  /**
+   * Hour start (RFC3339).
+   *
+   * @generated from field: string hour = 1;
+   */
+  hour: string;
+
+  /**
+   * Whether the usage record has history for this hour of the week. When
+   * false, firm and room are zero and mean "no forecast", not "empty".
+   *
+   * @generated from field: bool known = 2;
+   */
+  known: boolean;
+
+  /**
+   * Expected firm use in the pool's unit.
+   *
+   * @generated from field: int64 firm = 3;
+   */
+  firm: bigint;
+
+  /**
+   * Pool total less the forecast: what deferred work can count on that hour.
+   *
+   * @generated from field: int64 room = 4;
+   */
+  room: bigint;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.ForecastHour.
+ * Use `create(ForecastHourSchema)` to create a new message.
+ */
+export const ForecastHourSchema: GenMessage<ForecastHour> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 7);
+
+/**
+ * PoolUsage is one pool's usage record (mirrors the engine's PoolUsage).
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.PoolUsage
+ */
+export type PoolUsage = Message<"vrooli.system_monitor.v1.capacity.PoolUsage"> & {
+  /**
+   * Pool name, e.g. "vram:0", "ram", "cpu".
+   *
+   * @generated from field: string pool = 1;
+   */
+  pool: string;
+
+  /**
+   * Resource kind: "vram" | "ram" | "cpu".
+   *
+   * @generated from field: string resource_kind = 2;
+   */
+  resourceKind: string;
+
+  /**
+   * GPU index for vram pools; unset otherwise.
+   *
+   * @generated from field: optional int32 gpu_index = 3;
+   */
+  gpuIndex?: number | undefined;
+
+  /**
+   * Pool size: bytes for vram/ram, millicores for cpu.
+   *
+   * @generated from field: int64 total = 4;
+   */
+  total: bigint;
+
+  /**
+   * The pool at this moment. Unset when the host could not be sensed.
+   *
+   * @generated from field: vrooli.system_monitor.v1.capacity.PoolNow now = 5;
+   */
+  now?: PoolNow | undefined;
+
+  /**
+   * Clock hours the record holds for this pool; zero means no history yet.
+   *
+   * @generated from field: int32 hours = 6;
+   */
+  hours: number;
+
+  /**
+   * The most recent recorded hour; unset when there is no history.
+   *
+   * @generated from field: vrooli.system_monitor.v1.capacity.UsageHour last_hour = 7;
+   */
+  lastHour?: UsageHour | undefined;
+
+  /**
+   * Firm use by local hour of the week, Sunday first. Always 7 rows.
+   *
+   * @generated from field: repeated vrooli.system_monitor.v1.capacity.WeekDay week = 8;
+   */
+  week: WeekDay[];
+
+  /**
+   * Forecast for each of the next 24 hours, current hour first.
+   *
+   * @generated from field: repeated vrooli.system_monitor.v1.capacity.ForecastHour ahead = 9;
+   */
+  ahead: ForecastHour[];
+
+  /**
+   * Highest occupied capacity over the history, percent of the pool (0-100).
+   *
+   * @generated from field: int32 peak_used_pct = 10;
+   */
+  peakUsedPct: number;
+
+  /**
+   * Mean occupied capacity over the history, percent of the pool (0-100).
+   *
+   * @generated from field: int32 mean_used_pct = 11;
+   */
+  meanUsedPct: number;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.PoolUsage.
+ * Use `create(PoolUsageSchema)` to create a new message.
+ */
+export const PoolUsageSchema: GenMessage<PoolUsage> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 8);
+
+/**
+ * AdmissionUsage is how one owner family's requests to one pool at one tier
+ * were answered.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.AdmissionUsage
+ */
+export type AdmissionUsage = Message<"vrooli.system_monitor.v1.capacity.AdmissionUsage"> & {
+  /**
+   * Owner family, e.g. "image-tools", "model-forge".
+   *
+   * @generated from field: string owner = 1;
+   */
+  owner: string;
+
+  /**
+   * Pool asked of.
+   *
+   * @generated from field: string pool = 2;
+   */
+  pool: string;
+
+  /**
+   * Priority tier: "interactive" | "service" | "batch".
+   *
+   * @generated from field: string tier = 3;
+   */
+  tier: string;
+
+  /**
+   * Requests granted (including degraded grants).
+   *
+   * @generated from field: int64 granted = 4;
+   */
+  granted: bigint;
+
+  /**
+   * Requests queued to wait for room.
+   *
+   * @generated from field: int64 queued = 5;
+   */
+  queued: bigint;
+
+  /**
+   * Requests refused.
+   *
+   * @generated from field: int64 denied = 6;
+   */
+  denied: bigint;
+
+  /**
+   * Denials by reason.
+   * Key: "pressured" (the host was already stalling on memory) |
+   * "insufficient" (it did not fit) | "unsensed" (the host could not be read) |
+   * "unsized" (the request named no size).
+   * Value: number of denials for that reason.
+   *
+   * @generated from field: map<string, int64> denied_by = 7;
+   */
+  deniedBy: { [key: string]: bigint };
+
+  /**
+   * Everything the family asked of the pool, in the pool's unit.
+   *
+   * @generated from field: int64 amount_sum = 8;
+   */
+  amountSum: bigint;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.AdmissionUsage.
+ * Use `create(AdmissionUsageSchema)` to create a new message.
+ */
+export const AdmissionUsageSchema: GenMessage<AdmissionUsage> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 9);
+
+/**
+ * DeferredDemand is what a deferred job needs while it runs. Zero means the
+ * job does not ask that pool.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.DeferredDemand
+ */
+export type DeferredDemand = Message<"vrooli.system_monitor.v1.capacity.DeferredDemand"> & {
+  /**
+   * RAM in bytes.
+   *
+   * @generated from field: int64 ram_bytes = 1;
+   */
+  ramBytes: bigint;
+
+  /**
+   * CPU in millicores.
+   *
+   * @generated from field: int64 cpu_milli = 2;
+   */
+  cpuMilli: bigint;
+
+  /**
+   * VRAM in bytes.
+   *
+   * @generated from field: int64 vram_bytes = 3;
+   */
+  vramBytes: bigint;
+
+  /**
+   * GPU the VRAM is asked of; empty on a single-GPU host.
+   *
+   * @generated from field: string gpu_uuid = 4;
+   */
+  gpuUuid: string;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.DeferredDemand.
+ * Use `create(DeferredDemandSchema)` to create a new message.
+ */
+export const DeferredDemandSchema: GenMessage<DeferredDemand> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 10);
+
+/**
+ * DeferredJob is one waiting or running job in the host queue.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.DeferredJob
+ */
+export type DeferredJob = Message<"vrooli.system_monitor.v1.capacity.DeferredJob"> & {
+  /**
+   * Job identifier.
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * Owner of the work, e.g. "model-forge".
+   *
+   * @generated from field: string owner = 2;
+   */
+  owner: string;
+
+  /**
+   * Series naming repeated runs of the same work; empty when unnamed.
+   *
+   * @generated from field: string series = 3;
+   */
+  series: string;
+
+  /**
+   * Job kind, e.g. "command".
+   *
+   * @generated from field: string kind = 4;
+   */
+  kind: string;
+
+  /**
+   * Priority tier: "interactive" | "service" | "batch".
+   *
+   * @generated from field: string tier = 5;
+   */
+  tier: string;
+
+  /**
+   * Queue state: "queued" | "deferred" | "running".
+   *
+   * @generated from field: string state = 6;
+   */
+  state: string;
+
+  /**
+   * What holds the job back: "notDue" | "downtime" | "busyAhead" | "noRoom" |
+   * "error". Empty when the start rule has not been asked yet.
+   *
+   * @generated from field: string hold = 7;
+   */
+  hold: string;
+
+  /**
+   * The start rule's last answer in words; empty when not asked yet.
+   *
+   * @generated from field: string reason = 8;
+   */
+  reason: string;
+
+  /**
+   * Earliest start (RFC3339).
+   *
+   * @generated from field: string due = 9;
+   */
+  due: string;
+
+  /**
+   * Deadline (RFC3339); empty when the job has none.
+   *
+   * @generated from field: string deadline = 10;
+   */
+  deadline: string;
+
+  /**
+   * Attempts made so far.
+   *
+   * @generated from field: int32 attempts = 11;
+   */
+  attempts: number;
+
+  /**
+   * Attempts allowed.
+   *
+   * @generated from field: int32 max_attempts = 12;
+   */
+  maxAttempts: number;
+
+  /**
+   * What the job needs while it runs.
+   *
+   * @generated from field: vrooli.system_monitor.v1.capacity.DeferredDemand demand = 13;
+   */
+  demand?: DeferredDemand | undefined;
+
+  /**
+   * Whether the command takes its own claims (the queue only asks whether it may start).
+   *
+   * @generated from field: bool self_admits = 14;
+   */
+  selfAdmits: boolean;
+
+  /**
+   * Expected run time in seconds.
+   *
+   * @generated from field: double run_seconds = 15;
+   */
+  runSeconds: number;
+
+  /**
+   * Whether run_seconds is measured from completed runs of the series rather than submitted.
+   *
+   * @generated from field: bool measured = 16;
+   */
+  measured: boolean;
+
+  /**
+   * Command argv, program first; empty for non-command jobs.
+   *
+   * @generated from field: repeated string command = 17;
+   */
+  command: string[];
+
+  /**
+   * Start time of the current run (RFC3339); empty when not running.
+   *
+   * @generated from field: string started_at = 18;
+   */
+  startedAt: string;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.DeferredJob.
+ * Use `create(DeferredJobSchema)` to create a new message.
+ */
+export const DeferredJobSchema: GenMessage<DeferredJob> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 11);
+
+/**
+ * FinishedJob is a job that will not run again.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.FinishedJob
+ */
+export type FinishedJob = Message<"vrooli.system_monitor.v1.capacity.FinishedJob"> & {
+  /**
+   * Job identifier.
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * Owner of the work.
+   *
+   * @generated from field: string owner = 2;
+   */
+  owner: string;
+
+  /**
+   * Series naming repeated runs of the same work; empty when unnamed.
+   *
+   * @generated from field: string series = 3;
+   */
+  series: string;
+
+  /**
+   * Final state: "completed" | "failed" | "canceled".
+   *
+   * @generated from field: string state = 4;
+   */
+  state: string;
+
+  /**
+   * Last reason recorded for the job (why it failed or was canceled).
+   *
+   * @generated from field: string reason = 5;
+   */
+  reason: string;
+
+  /**
+   * Finish time (RFC3339); empty when unknown.
+   *
+   * @generated from field: string completed_at = 6;
+   */
+  completedAt: string;
+
+  /**
+   * Attempts made.
+   *
+   * @generated from field: int32 attempts = 7;
+   */
+  attempts: number;
+
+  /**
+   * Whether the job ran at all; estimated/actual are meaningful only when true.
+   *
+   * @generated from field: bool ran = 8;
+   */
+  ran: boolean;
+
+  /**
+   * Estimated run time of its last run, in seconds.
+   *
+   * @generated from field: double estimated_seconds = 9;
+   */
+  estimatedSeconds: number;
+
+  /**
+   * Actual run time of its last run, in seconds.
+   *
+   * @generated from field: double actual_seconds = 10;
+   */
+  actualSeconds: number;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.FinishedJob.
+ * Use `create(FinishedJobSchema)` to create a new message.
+ */
+export const FinishedJobSchema: GenMessage<FinishedJob> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 12);
+
+/**
  * GetCapacityOverviewRequest is empty - no parameters needed.
  *
  * @generated from message vrooli.system_monitor.v1.capacity.GetCapacityOverviewRequest
@@ -364,7 +1052,7 @@ export type GetCapacityOverviewRequest = Message<"vrooli.system_monitor.v1.capac
  * Use `create(GetCapacityOverviewRequestSchema)` to create a new message.
  */
 export const GetCapacityOverviewRequestSchema: GenMessage<GetCapacityOverviewRequest> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 4);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 13);
 
 /**
  * GetCapacityOverviewResponse is the dashboard payload: live per-GPU
@@ -421,7 +1109,7 @@ export type GetCapacityOverviewResponse = Message<"vrooli.system_monitor.v1.capa
  * Use `create(GetCapacityOverviewResponseSchema)` to create a new message.
  */
 export const GetCapacityOverviewResponseSchema: GenMessage<GetCapacityOverviewResponse> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 5);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 14);
 
 /**
  * ListCapacityClaimsRequest narrows the claim listing.
@@ -449,7 +1137,7 @@ export type ListCapacityClaimsRequest = Message<"vrooli.system_monitor.v1.capaci
  * Use `create(ListCapacityClaimsRequestSchema)` to create a new message.
  */
 export const ListCapacityClaimsRequestSchema: GenMessage<ListCapacityClaimsRequest> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 6);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 15);
 
 /**
  * ListCapacityClaimsResponse returns the claim listing.
@@ -478,7 +1166,7 @@ export type ListCapacityClaimsResponse = Message<"vrooli.system_monitor.v1.capac
  * Use `create(ListCapacityClaimsResponseSchema)` to create a new message.
  */
 export const ListCapacityClaimsResponseSchema: GenMessage<ListCapacityClaimsResponse> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 7);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 16);
 
 /**
  * ReconcileCapacityRequest is empty - no parameters needed.
@@ -493,7 +1181,7 @@ export type ReconcileCapacityRequest = Message<"vrooli.system_monitor.v1.capacit
  * Use `create(ReconcileCapacityRequestSchema)` to create a new message.
  */
 export const ReconcileCapacityRequestSchema: GenMessage<ReconcileCapacityRequest> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 8);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 17);
 
 /**
  * ReconcileCapacityResponse returns the reconciliation findings (the
@@ -523,7 +1211,188 @@ export type ReconcileCapacityResponse = Message<"vrooli.system_monitor.v1.capaci
  * Use `create(ReconcileCapacityResponseSchema)` to create a new message.
  */
 export const ReconcileCapacityResponseSchema: GenMessage<ReconcileCapacityResponse> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 9);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 18);
+
+/**
+ * GetCapacityUsageRequest selects the usage record to read.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.GetCapacityUsageRequest
+ */
+export type GetCapacityUsageRequest = Message<"vrooli.system_monitor.v1.capacity.GetCapacityUsageRequest"> & {
+  /**
+   * Pool kind prefix: "" (all) | "vram" | "ram" | "cpu". Anything else is
+   * rejected as invalid.
+   *
+   * @generated from field: string pool = 1;
+   */
+  pool: string;
+
+  /**
+   * Days of history to read, 0-366; zero reads everything retained.
+   *
+   * @generated from field: int32 days = 2;
+   */
+  days: number;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.GetCapacityUsageRequest.
+ * Use `create(GetCapacityUsageRequestSchema)` to create a new message.
+ */
+export const GetCapacityUsageRequestSchema: GenMessage<GetCapacityUsageRequest> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 19);
+
+/**
+ * GetCapacityUsageResponse is the host's account of how full it has been,
+ * what that means for the hours ahead, and how requests were answered.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.GetCapacityUsageResponse
+ */
+export type GetCapacityUsageResponse = Message<"vrooli.system_monitor.v1.capacity.GetCapacityUsageResponse"> & {
+  /**
+   * Whether the operation succeeded.
+   *
+   * @generated from field: bool success = 1;
+   */
+  success: boolean;
+
+  /**
+   * When the reading was taken (RFC3339).
+   *
+   * @generated from field: string observed_at = 2;
+   */
+  observedAt: string;
+
+  /**
+   * Start of the history read (RFC3339).
+   *
+   * @generated from field: string since = 3;
+   */
+  since: string;
+
+  /**
+   * Configured quiet hours deferred work waits for where there is no
+   * history, e.g. "01:00-06:00".
+   *
+   * @generated from field: string quiet_hours = 4;
+   */
+  quietHours: string;
+
+  /**
+   * Pools ordered by name.
+   *
+   * @generated from field: repeated vrooli.system_monitor.v1.capacity.PoolUsage pools = 5;
+   */
+  pools: PoolUsage[];
+
+  /**
+   * Admission answers by owner family, most requests first.
+   *
+   * @generated from field: repeated vrooli.system_monitor.v1.capacity.AdmissionUsage admissions = 6;
+   */
+  admissions: AdmissionUsage[];
+
+  /**
+   * Error message (if failed).
+   *
+   * @generated from field: string error = 7;
+   */
+  error: string;
+
+  /**
+   * The host's time zone abbreviation at observed_at, e.g. "EST". The week
+   * grid, the forecast hours and the quiet hours are host local time.
+   *
+   * @generated from field: string zone = 8;
+   */
+  zone: string;
+
+  /**
+   * The host's offset from UTC at observed_at, in seconds (east positive).
+   * A reader in another zone uses it to mark the host's current hour.
+   *
+   * @generated from field: int32 utc_offset_seconds = 9;
+   */
+  utcOffsetSeconds: number;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.GetCapacityUsageResponse.
+ * Use `create(GetCapacityUsageResponseSchema)` to create a new message.
+ */
+export const GetCapacityUsageResponseSchema: GenMessage<GetCapacityUsageResponse> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 20);
+
+/**
+ * GetCapacityQueueRequest is empty - no parameters needed.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.GetCapacityQueueRequest
+ */
+export type GetCapacityQueueRequest = Message<"vrooli.system_monitor.v1.capacity.GetCapacityQueueRequest"> & {
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.GetCapacityQueueRequest.
+ * Use `create(GetCapacityQueueRequestSchema)` to create a new message.
+ */
+export const GetCapacityQueueRequestSchema: GenMessage<GetCapacityQueueRequest> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 21);
+
+/**
+ * GetCapacityQueueResponse is the host queue for deferred work.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.GetCapacityQueueResponse
+ */
+export type GetCapacityQueueResponse = Message<"vrooli.system_monitor.v1.capacity.GetCapacityQueueResponse"> & {
+  /**
+   * Whether the operation succeeded.
+   *
+   * @generated from field: bool success = 1;
+   */
+  success: boolean;
+
+  /**
+   * When the queue was read (RFC3339).
+   *
+   * @generated from field: string observed_at = 2;
+   */
+  observedAt: string;
+
+  /**
+   * Jobs waiting to start, in queue order.
+   *
+   * @generated from field: repeated vrooli.system_monitor.v1.capacity.DeferredJob waiting = 3;
+   */
+  waiting: DeferredJob[];
+
+  /**
+   * Jobs running now.
+   *
+   * @generated from field: repeated vrooli.system_monitor.v1.capacity.DeferredJob running = 4;
+   */
+  running: DeferredJob[];
+
+  /**
+   * Recently finished jobs, newest first (bounded by the engine).
+   *
+   * @generated from field: repeated vrooli.system_monitor.v1.capacity.FinishedJob finished = 5;
+   */
+  finished: FinishedJob[];
+
+  /**
+   * Error message (if failed).
+   *
+   * @generated from field: string error = 6;
+   */
+  error: string;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.GetCapacityQueueResponse.
+ * Use `create(GetCapacityQueueResponseSchema)` to create a new message.
+ */
+export const GetCapacityQueueResponseSchema: GenMessage<GetCapacityQueueResponse> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 22);
 
 /**
  * GetCapacityPolicyRequest is empty - no parameters needed.
@@ -538,7 +1407,7 @@ export type GetCapacityPolicyRequest = Message<"vrooli.system_monitor.v1.capacit
  * Use `create(GetCapacityPolicyRequestSchema)` to create a new message.
  */
 export const GetCapacityPolicyRequestSchema: GenMessage<GetCapacityPolicyRequest> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 10);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 23);
 
 /**
  * GetCapacityPolicyResponse returns all tunable policy levers.
@@ -567,7 +1436,7 @@ export type GetCapacityPolicyResponse = Message<"vrooli.system_monitor.v1.capaci
  * Use `create(GetCapacityPolicyResponseSchema)` to create a new message.
  */
 export const GetCapacityPolicyResponseSchema: GenMessage<GetCapacityPolicyResponse> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 11);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 24);
 
 /**
  * SetCapacityPolicyRequest sets a single policy lever.
@@ -595,7 +1464,7 @@ export type SetCapacityPolicyRequest = Message<"vrooli.system_monitor.v1.capacit
  * Use `create(SetCapacityPolicyRequestSchema)` to create a new message.
  */
 export const SetCapacityPolicyRequestSchema: GenMessage<SetCapacityPolicyRequest> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 12);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 25);
 
 /**
  * SetCapacityPolicyResponse returns the full policy after the update.
@@ -624,7 +1493,381 @@ export type SetCapacityPolicyResponse = Message<"vrooli.system_monitor.v1.capaci
  * Use `create(SetCapacityPolicyResponseSchema)` to create a new message.
  */
 export const SetCapacityPolicyResponseSchema: GenMessage<SetCapacityPolicyResponse> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_capacity_capacity, 13);
+  messageDesc(file_system_monitor_v1_capacity_capacity, 26);
+
+/**
+ * CapacityFootprint is one measured configuration of a resource: the highest
+ * memory use seen for one rung, the evidence sizing reads.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.CapacityFootprint
+ */
+export type CapacityFootprint = Message<"vrooli.system_monitor.v1.capacity.CapacityFootprint"> & {
+  /**
+   * Resource or operation family the evidence belongs to.
+   *
+   * @generated from field: string resource = 1;
+   */
+  resource: string;
+
+  /**
+   * Declared rung the evidence sizes; "operation" for an operation family's
+   * RAM, "dynamic" for an owner-set amount that matches no declared rung.
+   *
+   * @generated from field: string rung = 2;
+   */
+  rung: string;
+
+  /**
+   * Values of the resource's footprint-scaling tunables; empty when none.
+   *
+   * @generated from field: string tunables_key = 3;
+   */
+  tunablesKey: string;
+
+  /**
+   * GPU the evidence was measured on.
+   *
+   * @generated from field: int32 gpu_index = 4;
+   */
+  gpuIndex: number;
+
+  /**
+   * Highest use measured, in bytes.
+   *
+   * @generated from field: int64 peak_bytes = 5;
+   */
+  peakBytes: bigint;
+
+  /**
+   * Number of measurements folded into the peak.
+   *
+   * @generated from field: int64 samples = 6;
+   */
+  samples: bigint;
+
+  /**
+   * First and most recent measurement (RFC3339).
+   *
+   * @generated from field: string first_seen_at = 7;
+   */
+  firstSeenAt: string;
+
+  /**
+   * @generated from field: string last_seen_at = 8;
+   */
+  lastSeenAt: string;
+
+  /**
+   * What recorded the evidence.
+   *
+   * @generated from field: string source = 9;
+   */
+  source: string;
+
+  /**
+   * Whether the peak is exactly the rung's declared amount: a seed an earlier
+   * version wrote, which sizing does not count as a measurement.
+   *
+   * @generated from field: bool seed_equal = 10;
+   */
+  seedEqual: boolean;
+
+  /**
+   * Whether the measurement may not cover the whole lease (an operation's
+   * process tree): it never settles and can only raise the declared amount.
+   *
+   * @generated from field: bool partial = 11;
+   */
+  partial: boolean;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.CapacityFootprint.
+ * Use `create(CapacityFootprintSchema)` to create a new message.
+ */
+export const CapacityFootprintSchema: GenMessage<CapacityFootprint> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 27);
+
+/**
+ * GetCapacityFootprintsRequest optionally narrows the evidence to one resource.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.GetCapacityFootprintsRequest
+ */
+export type GetCapacityFootprintsRequest = Message<"vrooli.system_monitor.v1.capacity.GetCapacityFootprintsRequest"> & {
+  /**
+   * Resource to list; empty lists every resource.
+   *
+   * @generated from field: string resource = 1;
+   */
+  resource: string;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.GetCapacityFootprintsRequest.
+ * Use `create(GetCapacityFootprintsRequestSchema)` to create a new message.
+ */
+export const GetCapacityFootprintsRequestSchema: GenMessage<GetCapacityFootprintsRequest> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 28);
+
+/**
+ * GetCapacityFootprintsResponse is the recorded sizing evidence.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.GetCapacityFootprintsResponse
+ */
+export type GetCapacityFootprintsResponse = Message<"vrooli.system_monitor.v1.capacity.GetCapacityFootprintsResponse"> & {
+  /**
+   * Whether the operation succeeded.
+   *
+   * @generated from field: bool success = 1;
+   */
+  success: boolean;
+
+  /**
+   * Evidence rows in the store's order.
+   *
+   * @generated from field: repeated vrooli.system_monitor.v1.capacity.CapacityFootprint footprints = 2;
+   */
+  footprints: CapacityFootprint[];
+
+  /**
+   * Error message (if failed).
+   *
+   * @generated from field: string error = 3;
+   */
+  error: string;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.GetCapacityFootprintsResponse.
+ * Use `create(GetCapacityFootprintsResponseSchema)` to create a new message.
+ */
+export const GetCapacityFootprintsResponseSchema: GenMessage<GetCapacityFootprintsResponse> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 29);
+
+/**
+ * CapacityConsumer is one unit of the host's process tree: a service, a
+ * resource component, an agent session, or a unit that is not Vrooli's. Every
+ * figure that could not be read is -1, never 0.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.CapacityConsumer
+ */
+export type CapacityConsumer = Message<"vrooli.system_monitor.v1.capacity.CapacityConsumer"> & {
+  /**
+   * The unit's path in the host's process tree.
+   *
+   * @generated from field: string scope = 1;
+   */
+  scope: string;
+
+  /**
+   * What kind of unit it is (service, resource, agent session, other).
+   *
+   * @generated from field: string kind = 2;
+   */
+  kind: string;
+
+  /**
+   * The unit's stable name across restarts.
+   *
+   * @generated from field: string name = 3;
+   */
+  name: string;
+
+  /**
+   * What the unit's name carries beyond its stable name (a session or start
+   * identifier); empty when it carries nothing.
+   *
+   * @generated from field: string instance = 4;
+   */
+  instance: string;
+
+  /**
+   * Threads the unit runs; -1 when not read.
+   *
+   * @generated from field: int64 tasks = 5;
+   */
+  tasks: bigint;
+
+  /**
+   * Memory the host cannot drop without swapping, in bytes; -1 when not read.
+   *
+   * @generated from field: int64 memory_bytes = 6;
+   */
+  memoryBytes: bigint;
+
+  /**
+   * File cache, which gives way under pressure, in bytes; -1 when not read.
+   *
+   * @generated from field: int64 cache_bytes = 7;
+   */
+  cacheBytes: bigint;
+
+  /**
+   * Memory already swapped out, in bytes; -1 when not read.
+   *
+   * @generated from field: int64 swap_bytes = 8;
+   */
+  swapBytes: bigint;
+
+  /**
+   * CPU use over the measured window, in thousandths of a core; -1 when not
+   * read.
+   *
+   * @generated from field: int64 cpu_millis = 9;
+   */
+  cpuMillis: bigint;
+
+  /**
+   * Active claims the unit holds.
+   *
+   * @generated from field: int32 claims = 10;
+   */
+  claims: number;
+
+  /**
+   * What those claims reserve by resource kind: bytes, or thousandths of a
+   * core for CPU.
+   *
+   * @generated from field: map<string, int64> claimed = 11;
+   */
+  claimed: { [key: string]: bigint };
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.CapacityConsumer.
+ * Use `create(CapacityConsumerSchema)` to create a new message.
+ */
+export const CapacityConsumerSchema: GenMessage<CapacityConsumer> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 30);
+
+/**
+ * GetCapacityConsumersRequest asks who is using the machine.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.GetCapacityConsumersRequest
+ */
+export type GetCapacityConsumersRequest = Message<"vrooli.system_monitor.v1.capacity.GetCapacityConsumersRequest"> & {
+  /**
+   * Ordering of the units: "memory", "cpu" or "tasks"; empty means memory.
+   *
+   * @generated from field: string sort = 1;
+   */
+  sort: string;
+
+  /**
+   * Keep the first this many units; 0 keeps all. Totals always cover all.
+   *
+   * @generated from field: int32 limit = 2;
+   */
+  limit: number;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.GetCapacityConsumersRequest.
+ * Use `create(GetCapacityConsumersRequestSchema)` to create a new message.
+ */
+export const GetCapacityConsumersRequestSchema: GenMessage<GetCapacityConsumersRequest> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 31);
+
+/**
+ * GetCapacityConsumersResponse is every unit of the host with what it uses and
+ * what its claims reserve, as the engine reads it.
+ *
+ * @generated from message vrooli.system_monitor.v1.capacity.GetCapacityConsumersResponse
+ */
+export type GetCapacityConsumersResponse = Message<"vrooli.system_monitor.v1.capacity.GetCapacityConsumersResponse"> & {
+  /**
+   * Whether the operation succeeded.
+   *
+   * @generated from field: bool success = 1;
+   */
+  success: boolean;
+
+  /**
+   * When the units were read (RFC3339).
+   *
+   * @generated from field: string observed_at = 2;
+   */
+  observedAt: string;
+
+  /**
+   * Seconds CPU use was measured over.
+   *
+   * @generated from field: double window_seconds = 3;
+   */
+  windowSeconds: number;
+
+  /**
+   * Ordering applied.
+   *
+   * @generated from field: string sort = 4;
+   */
+  sort: string;
+
+  /**
+   * Units on the host, shown or not.
+   *
+   * @generated from field: int32 units = 5;
+   */
+  units: number;
+
+  /**
+   * Units holding at least one active claim.
+   *
+   * @generated from field: int32 claiming = 6;
+   */
+  claiming: number;
+
+  /**
+   * The unit using the most CPU, and the unit running the most threads;
+   * absent when none uses any.
+   *
+   * @generated from field: vrooli.system_monitor.v1.capacity.CapacityConsumer most_cpu = 7;
+   */
+  mostCpu?: CapacityConsumer | undefined;
+
+  /**
+   * @generated from field: vrooli.system_monitor.v1.capacity.CapacityConsumer most_tasks = 8;
+   */
+  mostTasks?: CapacityConsumer | undefined;
+
+  /**
+   * Totals over every unit, shown or not; unread figures count as zero.
+   *
+   * @generated from field: int64 total_memory_bytes = 9;
+   */
+  totalMemoryBytes: bigint;
+
+  /**
+   * @generated from field: int64 total_cpu_millis = 10;
+   */
+  totalCpuMillis: bigint;
+
+  /**
+   * @generated from field: int64 total_tasks = 11;
+   */
+  totalTasks: bigint;
+
+  /**
+   * The units in the requested order, limited by the request.
+   *
+   * @generated from field: repeated vrooli.system_monitor.v1.capacity.CapacityConsumer consumers = 12;
+   */
+  consumers: CapacityConsumer[];
+
+  /**
+   * Error message (if failed).
+   *
+   * @generated from field: string error = 13;
+   */
+  error: string;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.capacity.GetCapacityConsumersResponse.
+ * Use `create(GetCapacityConsumersResponseSchema)` to create a new message.
+ */
+export const GetCapacityConsumersResponseSchema: GenMessage<GetCapacityConsumersResponse> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_capacity_capacity, 32);
 
 /**
  * CapacityService provides the capacity governance RPC surface.
@@ -661,6 +1904,49 @@ export const CapacityService: GenService<{
     methodKind: "unary";
     input: typeof ReconcileCapacityRequestSchema;
     output: typeof ReconcileCapacityResponseSchema;
+  },
+  /**
+   * GetCapacityUsage returns the usage record: each pool now, by hour of the
+   * week, the next 24 hours, and how admission requests were answered.
+   *
+   * @generated from rpc vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityUsage
+   */
+  getCapacityUsage: {
+    methodKind: "unary";
+    input: typeof GetCapacityUsageRequestSchema;
+    output: typeof GetCapacityUsageResponseSchema;
+  },
+  /**
+   * GetCapacityQueue returns the deferred-work queue: waiting, running and
+   * recently finished jobs.
+   *
+   * @generated from rpc vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityQueue
+   */
+  getCapacityQueue: {
+    methodKind: "unary";
+    input: typeof GetCapacityQueueRequestSchema;
+    output: typeof GetCapacityQueueResponseSchema;
+  },
+  /**
+   * GetCapacityFootprints returns the measured footprints sizing reads.
+   *
+   * @generated from rpc vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityFootprints
+   */
+  getCapacityFootprints: {
+    methodKind: "unary";
+    input: typeof GetCapacityFootprintsRequestSchema;
+    output: typeof GetCapacityFootprintsResponseSchema;
+  },
+  /**
+   * GetCapacityConsumers returns who is using the machine right now: each
+   * unit's memory, CPU and threads beside what its claims reserve.
+   *
+   * @generated from rpc vrooli.system_monitor.v1.capacity.CapacityService.GetCapacityConsumers
+   */
+  getCapacityConsumers: {
+    methodKind: "unary";
+    input: typeof GetCapacityConsumersRequestSchema;
+    output: typeof GetCapacityConsumersResponseSchema;
   },
   /**
    * GetCapacityPolicy returns all tunable policy levers.

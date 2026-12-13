@@ -9,11 +9,12 @@ import (
 
 func TestRenderValue(t *testing.T) {
 	r := NewRenderer("/repo", "/home/tester", "redis", runtimestorage.Paths{
-		ConfigDir: filepath.Join("/cfg", "vrooli", "resources", "redis"),
-		DataDir:   filepath.Join("/data", "vrooli", "resources", "redis"),
-		CacheDir:  filepath.Join("/cache", "vrooli", "resources", "redis"),
-		LogsDir:   filepath.Join("/logs", "vrooli", "resources", "redis"),
-		StateDir:  filepath.Join("/state", "vrooli", "resources", "redis"),
+		ConfigDir:     filepath.Join("/cfg", "vrooli", "resources", "redis"),
+		DataDir:       filepath.Join("/data", "vrooli", "resources", "redis"),
+		CredentialDir: filepath.Join("/data", "vrooli", "credentials", "resources", "redis"),
+		CacheDir:      filepath.Join("/cache", "vrooli", "resources", "redis"),
+		LogsDir:       filepath.Join("/logs", "vrooli", "resources", "redis"),
+		StateDir:      filepath.Join("/state", "vrooli", "resources", "redis"),
 	})
 
 	got := r.RenderValue("${RESOURCE_DATA_DIR}/dump.rdb")

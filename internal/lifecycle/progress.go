@@ -2,7 +2,10 @@ package lifecycle
 
 import (
 	"fmt"
+	"strings"
 	"time"
+
+	"github.com/vrooli/vrooli/internal/lifecycle/transition"
 )
 
 // Typed lifecycle progress (plan Phase 2). Start/stop/restart orchestration
@@ -15,6 +18,13 @@ import (
 // ProgressEventKind names one observable lifecycle transition. The set is
 // closed: sinks are entitled to exhaustively switch on it.
 type ProgressEventKind string
+
+type DependencyKind string
+
+const (
+	DependencyKindScenario DependencyKind = "scenario"
+	DependencyKindResource DependencyKind = "resource"
+)
 
 type lifecycleFailureStage string
 
@@ -36,6 +46,7 @@ const (
 	lifecycleFailureCancelled lifecycleFailureCategory = "cancelled"
 	lifecycleFailureTimedOut  lifecycleFailureCategory = "timed_out"
 	lifecycleFailureExecution lifecycleFailureCategory = "execution_failed"
+	lifecycleFailureAbandoned lifecycleFailureCategory = "abandoned"
 	lifecycleFailureCleanup   lifecycleFailureCategory = "cleanup_failed"
 )
 
@@ -70,6 +81,10 @@ const (
 	// AfterLockWait distinguishes reuse discovered while waiting on the
 	// dependency's lifecycle lock.
 	EventDependencyReused ProgressEventKind = "dependency_reused"
+	// EventDependencyCancelled records cancellation at a named dependency edge.
+	// The operation recorder persists the policy, kind, and cause with the
+	// existing dependencies step so a cancelled edge is queryable after return.
+	EventDependencyCancelled ProgressEventKind = "dependency_cancelled"
 	// EventDependencyStalePolicy marks a running-but-stale dependency being
 	// kept per its freshness policy (Policy: reuse_running|rebuild_only).
 	EventDependencyStalePolicy ProgressEventKind = "dependency_stale_policy"
@@ -90,13 +105,18 @@ type ProgressEvent struct {
 	At                              time.Time
 	Kind                            ProgressEventKind
 	Scenario                        string
-	Operation                       string // start|restart|stop (top-level verb)
-	Phase                           string // setup|develop for phase events
-	Dependency                      string // scenario-dependency or resource name
-	Reason                          string // human reason for a (re)start decision
-	Policy                          string // freshness policy for stale-policy events
-	Verdict                         string // health verdict for completion events
+	Operation                       string         // start|restart|stop (top-level verb)
+	Phase                           string         // setup|develop for phase events
+	Dependency                      string         // scenario-dependency or resource name
+	DependencyKind                  DependencyKind // scenario|resource for dependency outcome events
+	DependencyPolicy                string         // effective startup policy for dependency outcome events
+	Reason                          string         // human reason for a (re)start decision
+	Policy                          string         // freshness policy for stale-policy events
+	Verdict                         string         // health verdict for completion events
 	AlreadyRunning                  bool
+	FailedDependencies              []string
+	FailedResources                 []string
+	Freshness                       transition.Freshness
 	AfterLockWait                   bool
 	Index                           int // 1-based dependency position (dependency events)
 	Total                           int // dependency count (dependency events)
@@ -118,7 +138,9 @@ type ProgressEvent struct {
 }
 
 // ProgressSink consumes lifecycle progress events. Implementations must be
-// cheap and non-blocking: they run inline on the orchestration path.
+// cheap and non-blocking: they run inline on the orchestration path. Dependency
+// fan-out can publish from multiple goroutines, so sinks must also be safe for
+// concurrent calls.
 type ProgressSink interface {
 	Publish(ProgressEvent)
 }
@@ -175,6 +197,12 @@ func renderProgressLine(ev ProgressEvent) string {
 		return fmt.Sprintf("starting %s...\n", ev.Scenario)
 	case EventOperationCompleted:
 		if ev.AlreadyRunning {
+			if ev.Freshness == transition.Stale {
+				return fmt.Sprintf("%s is already running with drift (%s). Restart to deploy changes.\n", ev.Scenario, ev.Reason)
+			}
+			if ev.Freshness == transition.Unknown {
+				return fmt.Sprintf("%s is already running. Freshness unknown (%s).\n", ev.Scenario, ev.Reason)
+			}
 			return fmt.Sprintf("%s is already running\n", ev.Scenario)
 		}
 		return ""
@@ -209,4 +237,15 @@ func renderProgressLine(ev ProgressEvent) string {
 		return fmt.Sprintf("%s: ensuring %s dependency config\n", ev.Scenario, ev.Dependency)
 	}
 	return ""
+}
+
+func (r *Runner) publishStartCompletion(name string, opts StartOptions, result Result) {
+	r.publish(ProgressEvent{
+		Kind: EventOperationCompleted, Scenario: name, Operation: defaultIfEmpty(opts.Operation, lifecycleOperationStart), Verdict: result.Health,
+		FailedDependencies: result.FailedDependencies, FailedResources: result.FailedResources,
+		AlreadyRunning: result.AlreadyRunning, Freshness: result.Freshness, Reason: strings.Join(result.FreshnessReasons, "; "),
+		RuntimeInstanceID: result.RuntimeInstanceID, RuntimeReleaseID: result.RuntimeReleaseID, RuntimeReleaseOperationID: result.RuntimeReleaseOperationID,
+		RuntimeBuildIdentity: result.RuntimeBuildIdentity, HealthBuildIdentity: result.HealthBuildIdentity, HealthRuntimeReleaseID: result.HealthRuntimeReleaseID,
+		HealthRuntimeReleaseOperationID: result.HealthRuntimeReleaseOperationID, HealthStartOperationID: result.HealthStartOperationID,
+	})
 }

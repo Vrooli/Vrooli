@@ -1,6 +1,7 @@
 package natprotection
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strings"
@@ -41,6 +42,15 @@ func natProtectionLinuxHost() hostreqkit.Host {
 	}
 }
 
+func useCombinedOutputContextStub(t *testing.T) {
+	t.Helper()
+	original := hostreqkit.CombinedOutputContextFn
+	t.Cleanup(func() { hostreqkit.CombinedOutputContextFn = original })
+	hostreqkit.CombinedOutputContextFn = func(_ context.Context, name string, args ...string) ([]byte, error) {
+		return hostreqkit.CombinedOutputFn(name, args...)
+	}
+}
+
 // iptables output with two REDIRECT rules.
 const iptablesWithRedirects = `-P OUTPUT ACCEPT
 -A OUTPUT -p tcp -m tcp --dport 443 -j REDIRECT --to-ports 8085
@@ -76,6 +86,70 @@ func TestInspectNoIptablesNotApplicable(t *testing.T) {
 	status := h.Inspect(linuxHost(), linuxReq())
 	if status.SupportClass != hostreqkit.SupportNotApplicable {
 		t.Fatalf("SupportClass = %q", status.SupportClass)
+	}
+}
+
+func TestInspectProbeErrorsRemainPending(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		stub func()
+	}{
+		{
+			name: "iptables",
+			stub: func() {
+				hostreqkit.CombinedOutputFn = func(string, ...string) ([]byte, error) {
+					return nil, fmt.Errorf("permission denied")
+				}
+			},
+		},
+		{
+			name: "ss",
+			stub: func() {
+				hostreqkit.CombinedOutputFn = func(name string, _ ...string) ([]byte, error) {
+					if name == "iptables" {
+						return []byte(iptablesWithRedirects), nil
+					}
+					return nil, fmt.Errorf("ss unavailable")
+				}
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			restore := stubLookups(t)
+			defer restore()
+			originalContextOutput := hostreqkit.CombinedOutputContextFn
+			t.Cleanup(func() { hostreqkit.CombinedOutputContextFn = originalContextOutput })
+			hostreqkit.LookPathFn = func(name string) (string, error) { return "/usr/sbin/" + name, nil }
+			tc.stub()
+
+			status := newTestHandler().Inspect(linuxHost(), linuxReq())
+			if status.Applied || status.ExecutionState != hostreqkit.ExecutionPending {
+				t.Fatalf("probe error reported as satisfied: %+v", status)
+			}
+			if !strings.Contains(strings.Join(status.Notes, " "), "could not inspect NAT redirect rules") {
+				t.Fatalf("probe error not reported in notes: %v", status.Notes)
+			}
+		})
+	}
+}
+
+func TestInspectUnsupportedTCPRedirectRemainsPending(t *testing.T) {
+	restore := stubLookups(t)
+	defer restore()
+	hostreqkit.LookPathFn = func(name string) (string, error) { return "/usr/sbin/" + name, nil }
+	hostreqkit.CombinedOutputFn = func(name string, _ ...string) ([]byte, error) {
+		if name == "iptables" {
+			return []byte("-A OUTPUT -p tcp -m tcp -s 192.0.2.0/24 --dport 443 -j REDIRECT --to-ports 8085\n"), nil
+		}
+		return []byte(ssNoneListening), nil
+	}
+
+	status := newTestHandler().Inspect(linuxHost(), linuxReq())
+	if status.Applied || status.ExecutionState != hostreqkit.ExecutionPending {
+		t.Fatalf("unsupported TCP rule reported as satisfied: %+v", status)
+	}
+	if !strings.Contains(strings.Join(status.Notes, " "), "unsupported TCP NAT REDIRECT rule") {
+		t.Fatalf("unsupported TCP rule not reported: %v", status.Notes)
 	}
 }
 
@@ -224,6 +298,7 @@ func TestApplyRemovesDeadRedirects(t *testing.T) {
 		}
 		return nil, fmt.Errorf("unexpected: %s", name)
 	}
+	useCombinedOutputContextStub(t)
 
 	hostreqkit.RunCommandFn = func(name string, args []string, opts hostreqkit.EnsureOptions) error {
 		removals = append(removals, strings.Join(args, " "))
@@ -248,6 +323,189 @@ func TestApplyRemovesDeadRedirects(t *testing.T) {
 	}
 }
 
+func TestApplyUsesSetupPrivilegeSession(t *testing.T) {
+	restore := stubLookups(t)
+	defer restore()
+	session := &natSetupPrivilegeSessionStub{}
+	runCommands := 0
+	hostreqkit.RunCommandFn = func(string, []string, hostreqkit.EnsureOptions) error {
+		runCommands++
+		return nil
+	}
+
+	status, err := newTestHandler().Apply(linuxHost(), hostreqkit.ItemStatus{
+		SupportClass: hostreqkit.SupportSupported,
+	}, hostreqkit.EnsureOptions{SudoMode: "ask", SetupPrivilegeSession: session})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !status.Applied || status.ExecutionState != hostreqkit.ExecutionApplied {
+		t.Fatalf("setup-session status = %+v", status)
+	}
+	if session.calls != 1 || runCommands != 0 {
+		t.Fatalf("setup session calls = %d, direct privileged commands = %d", session.calls, runCommands)
+	}
+}
+
+func TestApplyForSetupPrivilegeWorkerUsesSafeguardOwner(t *testing.T) {
+	restore := stubLookups(t)
+	defer restore()
+	originalContextOutput := hostreqkit.CombinedOutputContextFn
+	t.Cleanup(func() { hostreqkit.CombinedOutputContextFn = originalContextOutput })
+	originalElevationFacts := hostreqkit.ElevationFactsFn
+	t.Cleanup(func() { hostreqkit.ElevationFactsFn = originalElevationFacts })
+	hostreqkit.ElevationFactsFn = func() hostreqkit.ElevationFacts {
+		return hostreqkit.ElevationFacts{Platform: "linux", Elevated: true}
+	}
+	hostreqkit.LookPathFn = func(name string) (string, error) { return "/usr/sbin/" + name, nil }
+	ipTablesCalls, removals := 0, 0
+	hostreqkit.CombinedOutputContextFn = func(_ context.Context, name string, _ ...string) ([]byte, error) {
+		if name == "iptables" {
+			ipTablesCalls++
+			if ipTablesCalls == 1 {
+				return []byte(iptablesWithRedirects), nil
+			}
+			return []byte("-P OUTPUT ACCEPT\n"), nil
+		}
+		return []byte(ssNoneListening), nil
+	}
+	hostreqkit.RunCommandFn = func(name string, args []string, _ hostreqkit.EnsureOptions) error {
+		if name != "iptables" || len(args) == 0 || args[len(args)-1] == "-D" {
+			return fmt.Errorf("unexpected privileged operation: %s %v", name, args)
+		}
+		removals++
+		return nil
+	}
+
+	if err := ApplyForSetupPrivilegeWorker(context.Background(), linuxHost()); err != nil {
+		t.Fatal(err)
+	}
+	if removals != 2 || ipTablesCalls != 2 {
+		t.Fatalf("worker applied removals=%d, iptables probes=%d; want 2 and 2", removals, ipTablesCalls)
+	}
+}
+
+func TestApplyProbeErrorsDoNotReportApplied(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		stub func()
+	}{
+		{
+			name: "iptables",
+			stub: func() {
+				hostreqkit.CombinedOutputContextFn = func(context.Context, string, ...string) ([]byte, error) {
+					return nil, fmt.Errorf("iptables unavailable")
+				}
+			},
+		},
+		{
+			name: "ss",
+			stub: func() {
+				hostreqkit.CombinedOutputContextFn = func(_ context.Context, name string, _ ...string) ([]byte, error) {
+					if name == "iptables" {
+						return []byte(iptablesWithRedirects), nil
+					}
+					return nil, fmt.Errorf("ss unavailable")
+				}
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			restore := stubLookups(t)
+			defer restore()
+			originalContextOutput := hostreqkit.CombinedOutputContextFn
+			t.Cleanup(func() { hostreqkit.CombinedOutputContextFn = originalContextOutput })
+			hostreqkit.LookPathFn = func(name string) (string, error) { return "/usr/sbin/" + name, nil }
+			tc.stub()
+
+			status, err := newTestHandler().Apply(linuxHost(), hostreqkit.ItemStatus{
+				SupportClass: hostreqkit.SupportSupported,
+			}, hostreqkit.EnsureOptions{Context: context.Background(), SudoMode: "ask"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if status.Applied || status.ExecutionState != hostreqkit.ExecutionFailed {
+				t.Fatalf("probe error reported as applied: %+v", status)
+			}
+		})
+	}
+}
+
+func TestApplyVerificationProbeErrorDoesNotReportApplied(t *testing.T) {
+	restore := stubLookups(t)
+	defer restore()
+	originalContextOutput := hostreqkit.CombinedOutputContextFn
+	t.Cleanup(func() { hostreqkit.CombinedOutputContextFn = originalContextOutput })
+	hostreqkit.LookPathFn = func(name string) (string, error) { return "/usr/sbin/" + name, nil }
+	ipTablesCalls := 0
+	hostreqkit.CombinedOutputContextFn = func(_ context.Context, name string, _ ...string) ([]byte, error) {
+		if name == "iptables" {
+			ipTablesCalls++
+			if ipTablesCalls > 1 {
+				return nil, fmt.Errorf("verification unavailable")
+			}
+			return []byte(iptablesWithRedirects), nil
+		}
+		return []byte(ssNoneListening), nil
+	}
+	hostreqkit.RunCommandFn = func(string, []string, hostreqkit.EnsureOptions) error { return nil }
+
+	status, err := newTestHandler().Apply(linuxHost(), hostreqkit.ItemStatus{
+		SupportClass: hostreqkit.SupportSupported,
+	}, hostreqkit.EnsureOptions{Context: context.Background(), SudoMode: "ask"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status.Applied || status.ExecutionState != hostreqkit.ExecutionFailed {
+		t.Fatalf("verification error reported as applied: %+v", status)
+	}
+}
+
+func TestApplyDoesNotDeletePartialTCPRuleMatch(t *testing.T) {
+	restore := stubLookups(t)
+	defer restore()
+	originalContextOutput := hostreqkit.CombinedOutputContextFn
+	t.Cleanup(func() { hostreqkit.CombinedOutputContextFn = originalContextOutput })
+	hostreqkit.LookPathFn = func(name string) (string, error) { return "/usr/sbin/" + name, nil }
+	hostreqkit.CombinedOutputContextFn = func(_ context.Context, name string, _ ...string) ([]byte, error) {
+		if name == "iptables" {
+			return []byte("-A OUTPUT -p tcp -m tcp -s 192.0.2.0/24 --dport 443 -j REDIRECT --to-ports 8085\n"), nil
+		}
+		return []byte(ssNoneListening), nil
+	}
+	commands := 0
+	hostreqkit.RunCommandFn = func(string, []string, hostreqkit.EnsureOptions) error {
+		commands++
+		return nil
+	}
+
+	status, err := newTestHandler().Apply(linuxHost(), hostreqkit.ItemStatus{
+		SupportClass: hostreqkit.SupportSupported,
+	}, hostreqkit.EnsureOptions{Context: context.Background(), SudoMode: "ask"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status.Applied || status.ExecutionState != hostreqkit.ExecutionFailed || commands != 0 {
+		t.Fatalf("partial TCP rule match was not refused: status=%+v commands=%d", status, commands)
+	}
+}
+
+type natSetupPrivilegeSessionStub struct{ calls int }
+
+func (*natSetupPrivilegeSessionStub) InstallPackage(string, string) error { return nil }
+func (*natSetupPrivilegeSessionStub) InstallAptRepository(string, []byte, string) error {
+	return nil
+}
+func (*natSetupPrivilegeSessionStub) InstallOnboardingApplyGrant([]string, []string) error {
+	return nil
+}
+func (*natSetupPrivilegeSessionStub) InstallAppArmorProfile(string) error { return nil }
+
+func (s *natSetupPrivilegeSessionStub) ApplyNATProtection(context.Context) error {
+	s.calls++
+	return nil
+}
+
 func TestApplyPartialRemovalFailure(t *testing.T) {
 	restore := stubLookups(t)
 	defer restore()
@@ -266,6 +524,7 @@ func TestApplyPartialRemovalFailure(t *testing.T) {
 		}
 		return nil, fmt.Errorf("unexpected: %s", name)
 	}
+	useCombinedOutputContextStub(t)
 
 	hostreqkit.RunCommandFn = func(name string, args []string, opts hostreqkit.EnsureOptions) error {
 		return fmt.Errorf("permission denied")
@@ -299,6 +558,7 @@ func TestApplyNoDeadRedirectsAtApplyTime(t *testing.T) {
 		}
 		return nil, fmt.Errorf("unexpected: %s", name)
 	}
+	useCombinedOutputContextStub(t)
 
 	h := newTestHandler()
 	status, err := h.Apply(linuxHost(), hostreqkit.ItemStatus{

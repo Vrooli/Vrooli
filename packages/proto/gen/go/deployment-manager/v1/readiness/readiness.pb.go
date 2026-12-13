@@ -157,8 +157,12 @@ type PrepareReviewRequest struct {
 	CandidateId           string            `protobuf:"bytes,11,opt,name=candidate_id,json=candidateId,proto3" json:"candidate_id,omitempty"`
 	DestinationRevisionId string            `protobuf:"bytes,12,opt,name=destination_revision_id,json=destinationRevisionId,proto3" json:"destination_revision_id,omitempty"`
 	AuthorizationEpoch    uint64            `protobuf:"varint,13,opt,name=authorization_epoch,json=authorizationEpoch,proto3" json:"authorization_epoch,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// Owner inputs used to compile a read-only preview for an existing S2C
+	// deployment. Preview evidence is always produced by the DM owner adapter;
+	// callers cannot submit a preview or pass result directly.
+	ExistingCloudUpdatePreview *ExistingCloudUpdatePreviewInput `protobuf:"bytes,14,opt,name=existing_cloud_update_preview,json=existingCloudUpdatePreview,proto3" json:"existing_cloud_update_preview,omitempty"`
+	unknownFields              protoimpl.UnknownFields
+	sizeCache                  protoimpl.SizeCache
 }
 
 func (x *PrepareReviewRequest) Reset() {
@@ -282,6 +286,119 @@ func (x *PrepareReviewRequest) GetAuthorizationEpoch() uint64 {
 	return 0
 }
 
+func (x *PrepareReviewRequest) GetExistingCloudUpdatePreview() *ExistingCloudUpdatePreviewInput {
+	if x != nil {
+		return x.ExistingCloudUpdatePreview
+	}
+	return nil
+}
+
+type ExistingCloudUpdatePreviewInput struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	DeploymentId string                 `protobuf:"bytes,1,opt,name=deployment_id,json=deploymentId,proto3" json:"deployment_id,omitempty"`
+	TargetId     string                 `protobuf:"bytes,2,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	// Legacy caller-supplied bundle fields remain optional for compatibility.
+	ManifestJson             string `protobuf:"bytes,3,opt,name=manifest_json,json=manifestJson,proto3" json:"manifest_json,omitempty"`
+	CandidateBundleSha256    string `protobuf:"bytes,4,opt,name=candidate_bundle_sha256,json=candidateBundleSha256,proto3" json:"candidate_bundle_sha256,omitempty"`
+	CandidateBundleSizeBytes int64  `protobuf:"varint,5,opt,name=candidate_bundle_size_bytes,json=candidateBundleSizeBytes,proto3" json:"candidate_bundle_size_bytes,omitempty"`
+	// Optional local immutable bundle path; S2C verifies its bytes when present.
+	CandidateBundlePath string `protobuf:"bytes,6,opt,name=candidate_bundle_path,json=candidateBundlePath,proto3" json:"candidate_bundle_path,omitempty"`
+	// Caller declaration only. S2C does not independently prove data
+	// compatibility from this value.
+	DataCompatibility string `protobuf:"bytes,7,opt,name=data_compatibility,json=dataCompatibility,proto3" json:"data_compatibility,omitempty"`
+	// Exact immutable release digest from the S2C release store. Source revision
+	// is resolved from the persisted DM candidate identity.
+	CandidateReleaseDigest string `protobuf:"bytes,8,opt,name=candidate_release_digest,json=candidateReleaseDigest,proto3" json:"candidate_release_digest,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *ExistingCloudUpdatePreviewInput) Reset() {
+	*x = ExistingCloudUpdatePreviewInput{}
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExistingCloudUpdatePreviewInput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExistingCloudUpdatePreviewInput) ProtoMessage() {}
+
+func (x *ExistingCloudUpdatePreviewInput) ProtoReflect() protoreflect.Message {
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExistingCloudUpdatePreviewInput.ProtoReflect.Descriptor instead.
+func (*ExistingCloudUpdatePreviewInput) Descriptor() ([]byte, []int) {
+	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ExistingCloudUpdatePreviewInput) GetDeploymentId() string {
+	if x != nil {
+		return x.DeploymentId
+	}
+	return ""
+}
+
+func (x *ExistingCloudUpdatePreviewInput) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+func (x *ExistingCloudUpdatePreviewInput) GetManifestJson() string {
+	if x != nil {
+		return x.ManifestJson
+	}
+	return ""
+}
+
+func (x *ExistingCloudUpdatePreviewInput) GetCandidateBundleSha256() string {
+	if x != nil {
+		return x.CandidateBundleSha256
+	}
+	return ""
+}
+
+func (x *ExistingCloudUpdatePreviewInput) GetCandidateBundleSizeBytes() int64 {
+	if x != nil {
+		return x.CandidateBundleSizeBytes
+	}
+	return 0
+}
+
+func (x *ExistingCloudUpdatePreviewInput) GetCandidateBundlePath() string {
+	if x != nil {
+		return x.CandidateBundlePath
+	}
+	return ""
+}
+
+func (x *ExistingCloudUpdatePreviewInput) GetDataCompatibility() string {
+	if x != nil {
+		return x.DataCompatibility
+	}
+	return ""
+}
+
+func (x *ExistingCloudUpdatePreviewInput) GetCandidateReleaseDigest() string {
+	if x != nil {
+		return x.CandidateReleaseDigest
+	}
+	return ""
+}
+
 type ReviewResponse struct {
 	state                     protoimpl.MessageState `protogen:"open.v1"`
 	ReviewKey                 string                 `protobuf:"bytes,1,opt,name=review_key,json=reviewKey,proto3" json:"review_key,omitempty"`
@@ -305,7 +422,7 @@ type ReviewResponse struct {
 
 func (x *ReviewResponse) Reset() {
 	*x = ReviewResponse{}
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[2]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -317,7 +434,7 @@ func (x *ReviewResponse) String() string {
 func (*ReviewResponse) ProtoMessage() {}
 
 func (x *ReviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[2]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -330,7 +447,7 @@ func (x *ReviewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewResponse.ProtoReflect.Descriptor instead.
 func (*ReviewResponse) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{2}
+	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ReviewResponse) GetReviewKey() string {
@@ -447,7 +564,7 @@ type GetReviewRequest struct {
 
 func (x *GetReviewRequest) Reset() {
 	*x = GetReviewRequest{}
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[3]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -459,7 +576,7 @@ func (x *GetReviewRequest) String() string {
 func (*GetReviewRequest) ProtoMessage() {}
 
 func (x *GetReviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[3]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -472,7 +589,7 @@ func (x *GetReviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReviewRequest.ProtoReflect.Descriptor instead.
 func (*GetReviewRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{3}
+	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetReviewRequest) GetReviewKey() string {
@@ -492,7 +609,7 @@ type ListReviewsRequest struct {
 
 func (x *ListReviewsRequest) Reset() {
 	*x = ListReviewsRequest{}
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[4]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -504,7 +621,7 @@ func (x *ListReviewsRequest) String() string {
 func (*ListReviewsRequest) ProtoMessage() {}
 
 func (x *ListReviewsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[4]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -517,7 +634,7 @@ func (x *ListReviewsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReviewsRequest.ProtoReflect.Descriptor instead.
 func (*ListReviewsRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{4}
+	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListReviewsRequest) GetStatus() string {
@@ -544,7 +661,7 @@ type ListReviewsResponse struct {
 
 func (x *ListReviewsResponse) Reset() {
 	*x = ListReviewsResponse{}
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[5]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -556,7 +673,7 @@ func (x *ListReviewsResponse) String() string {
 func (*ListReviewsResponse) ProtoMessage() {}
 
 func (x *ListReviewsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[5]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -569,7 +686,7 @@ func (x *ListReviewsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReviewsResponse.ProtoReflect.Descriptor instead.
 func (*ListReviewsResponse) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{5}
+	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListReviewsResponse) GetReviews() []*ReviewResponse {
@@ -596,7 +713,7 @@ type ListReviewWaiversRequest struct {
 
 func (x *ListReviewWaiversRequest) Reset() {
 	*x = ListReviewWaiversRequest{}
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[6]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -608,7 +725,7 @@ func (x *ListReviewWaiversRequest) String() string {
 func (*ListReviewWaiversRequest) ProtoMessage() {}
 
 func (x *ListReviewWaiversRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[6]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -621,7 +738,7 @@ func (x *ListReviewWaiversRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReviewWaiversRequest.ProtoReflect.Descriptor instead.
 func (*ListReviewWaiversRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{6}
+	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListReviewWaiversRequest) GetReviewKey() string {
@@ -653,7 +770,7 @@ type ReviewWaiver struct {
 
 func (x *ReviewWaiver) Reset() {
 	*x = ReviewWaiver{}
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[7]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -665,7 +782,7 @@ func (x *ReviewWaiver) String() string {
 func (*ReviewWaiver) ProtoMessage() {}
 
 func (x *ReviewWaiver) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[7]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -678,7 +795,7 @@ func (x *ReviewWaiver) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewWaiver.ProtoReflect.Descriptor instead.
 func (*ReviewWaiver) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{7}
+	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ReviewWaiver) GetReviewKey() string {
@@ -740,7 +857,7 @@ type ListReviewWaiversResponse struct {
 
 func (x *ListReviewWaiversResponse) Reset() {
 	*x = ListReviewWaiversResponse{}
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[8]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -752,7 +869,7 @@ func (x *ListReviewWaiversResponse) String() string {
 func (*ListReviewWaiversResponse) ProtoMessage() {}
 
 func (x *ListReviewWaiversResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[8]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -765,7 +882,7 @@ func (x *ListReviewWaiversResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReviewWaiversResponse.ProtoReflect.Descriptor instead.
 func (*ListReviewWaiversResponse) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{8}
+	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListReviewWaiversResponse) GetWaivers() []*ReviewWaiver {
@@ -791,7 +908,7 @@ type SynchronizeGoalClosureRequest struct {
 
 func (x *SynchronizeGoalClosureRequest) Reset() {
 	*x = SynchronizeGoalClosureRequest{}
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[9]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -803,7 +920,7 @@ func (x *SynchronizeGoalClosureRequest) String() string {
 func (*SynchronizeGoalClosureRequest) ProtoMessage() {}
 
 func (x *SynchronizeGoalClosureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[9]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -816,7 +933,7 @@ func (x *SynchronizeGoalClosureRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SynchronizeGoalClosureRequest.ProtoReflect.Descriptor instead.
 func (*SynchronizeGoalClosureRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{9}
+	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SynchronizeGoalClosureRequest) GetReviewKey() string {
@@ -837,7 +954,7 @@ type ApproveReviewRequest struct {
 
 func (x *ApproveReviewRequest) Reset() {
 	*x = ApproveReviewRequest{}
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[10]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -849,7 +966,7 @@ func (x *ApproveReviewRequest) String() string {
 func (*ApproveReviewRequest) ProtoMessage() {}
 
 func (x *ApproveReviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[10]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -862,7 +979,7 @@ func (x *ApproveReviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveReviewRequest.ProtoReflect.Descriptor instead.
 func (*ApproveReviewRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{10}
+	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ApproveReviewRequest) GetReviewKey() string {
@@ -900,7 +1017,7 @@ type CreateWaiverRequest struct {
 
 func (x *CreateWaiverRequest) Reset() {
 	*x = CreateWaiverRequest{}
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[11]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -912,7 +1029,7 @@ func (x *CreateWaiverRequest) String() string {
 func (*CreateWaiverRequest) ProtoMessage() {}
 
 func (x *CreateWaiverRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[11]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -925,7 +1042,7 @@ func (x *CreateWaiverRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateWaiverRequest.ProtoReflect.Descriptor instead.
 func (*CreateWaiverRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{11}
+	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *CreateWaiverRequest) GetReviewKey() string {
@@ -984,7 +1101,7 @@ type RecordHumanCheckRequest struct {
 
 func (x *RecordHumanCheckRequest) Reset() {
 	*x = RecordHumanCheckRequest{}
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[12]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -996,7 +1113,7 @@ func (x *RecordHumanCheckRequest) String() string {
 func (*RecordHumanCheckRequest) ProtoMessage() {}
 
 func (x *RecordHumanCheckRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[12]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1009,7 +1126,7 @@ func (x *RecordHumanCheckRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordHumanCheckRequest.ProtoReflect.Descriptor instead.
 func (*RecordHumanCheckRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{12}
+	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RecordHumanCheckRequest) GetReviewKey() string {
@@ -1063,7 +1180,7 @@ type CheckPolicyProjectionRequest struct {
 
 func (x *CheckPolicyProjectionRequest) Reset() {
 	*x = CheckPolicyProjectionRequest{}
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[13]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1075,7 +1192,7 @@ func (x *CheckPolicyProjectionRequest) String() string {
 func (*CheckPolicyProjectionRequest) ProtoMessage() {}
 
 func (x *CheckPolicyProjectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[13]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1088,7 +1205,7 @@ func (x *CheckPolicyProjectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckPolicyProjectionRequest.ProtoReflect.Descriptor instead.
 func (*CheckPolicyProjectionRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{13}
+	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CheckPolicyProjectionRequest) GetPolicyJson() []byte {
@@ -1109,7 +1226,7 @@ type CheckPolicyProjectionResponse struct {
 
 func (x *CheckPolicyProjectionResponse) Reset() {
 	*x = CheckPolicyProjectionResponse{}
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[14]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1121,7 +1238,7 @@ func (x *CheckPolicyProjectionResponse) String() string {
 func (*CheckPolicyProjectionResponse) ProtoMessage() {}
 
 func (x *CheckPolicyProjectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[14]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1134,7 +1251,7 @@ func (x *CheckPolicyProjectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckPolicyProjectionResponse.ProtoReflect.Descriptor instead.
 func (*CheckPolicyProjectionResponse) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{14}
+	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CheckPolicyProjectionResponse) GetPolicyVersion() int32 {
@@ -1186,7 +1303,7 @@ type ReportEvidenceRequest struct {
 
 func (x *ReportEvidenceRequest) Reset() {
 	*x = ReportEvidenceRequest{}
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[15]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1198,7 +1315,7 @@ func (x *ReportEvidenceRequest) String() string {
 func (*ReportEvidenceRequest) ProtoMessage() {}
 
 func (x *ReportEvidenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[15]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1211,7 +1328,7 @@ func (x *ReportEvidenceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportEvidenceRequest.ProtoReflect.Descriptor instead.
 func (*ReportEvidenceRequest) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{15}
+	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ReportEvidenceRequest) GetScenario() string {
@@ -1345,7 +1462,7 @@ type ReportEvidenceResponse struct {
 
 func (x *ReportEvidenceResponse) Reset() {
 	*x = ReportEvidenceResponse{}
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[16]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1357,7 +1474,7 @@ func (x *ReportEvidenceResponse) String() string {
 func (*ReportEvidenceResponse) ProtoMessage() {}
 
 func (x *ReportEvidenceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[16]
+	mi := &file_deployment_manager_v1_readiness_readiness_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1370,7 +1487,7 @@ func (x *ReportEvidenceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportEvidenceResponse.ProtoReflect.Descriptor instead.
 func (*ReportEvidenceResponse) Descriptor() ([]byte, []int) {
-	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{16}
+	return file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ReportEvidenceResponse) GetIdentityKey() string {
@@ -1418,7 +1535,7 @@ const file_deployment_manager_v1_readiness_readiness_proto_rawDesc = "" +
 	"\fcandidate_id\x18\b \x01(\tR\vcandidateId\x126\n" +
 	"\x17destination_revision_id\x18\t \x01(\tR\x15destinationRevisionId\x12/\n" +
 	"\x13authorization_epoch\x18\n" +
-	" \x01(\x04R\x12authorizationEpoch\"\xa1\x05\n" +
+	" \x01(\x04R\x12authorizationEpoch\"\xae\x06\n" +
 	"\x14PrepareReviewRequest\x12#\n" +
 	"\bscenario\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\bscenario\x12&\n" +
 	"\n" +
@@ -1434,11 +1551,21 @@ const file_deployment_manager_v1_readiness_readiness_proto_rawDesc = "" +
 	" \x03(\v2G.vrooli.deployment_manager.v1.readiness.PrepareReviewRequest.FactsEntryR\x05facts\x12!\n" +
 	"\fcandidate_id\x18\v \x01(\tR\vcandidateId\x126\n" +
 	"\x17destination_revision_id\x18\f \x01(\tR\x15destinationRevisionId\x12/\n" +
-	"\x13authorization_epoch\x18\r \x01(\x04R\x12authorizationEpoch\x1a8\n" +
+	"\x13authorization_epoch\x18\r \x01(\x04R\x12authorizationEpoch\x12\x8a\x01\n" +
+	"\x1dexisting_cloud_update_preview\x18\x0e \x01(\v2G.vrooli.deployment_manager.v1.readiness.ExistingCloudUpdatePreviewInputR\x1aexistingCloudUpdatePreview\x1a8\n" +
 	"\n" +
 	"FactsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xcb\x05\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc0\x03\n" +
+	"\x1fExistingCloudUpdatePreviewInput\x12,\n" +
+	"\rdeployment_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\fdeploymentId\x12$\n" +
+	"\ttarget_id\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\btargetId\x12#\n" +
+	"\rmanifest_json\x18\x03 \x01(\tR\fmanifestJson\x126\n" +
+	"\x17candidate_bundle_sha256\x18\x04 \x01(\tR\x15candidateBundleSha256\x12=\n" +
+	"\x1bcandidate_bundle_size_bytes\x18\x05 \x01(\x03R\x18candidateBundleSizeBytes\x122\n" +
+	"\x15candidate_bundle_path\x18\x06 \x01(\tR\x13candidateBundlePath\x126\n" +
+	"\x12data_compatibility\x18\a \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x11dataCompatibility\x12A\n" +
+	"\x18candidate_release_digest\x18\b \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x16candidateReleaseDigest\"\xcb\x05\n" +
 	"\x0eReviewResponse\x12\x1d\n" +
 	"\n" +
 	"review_key\x18\x01 \x01(\tR\treviewKey\x12\x16\n" +
@@ -1571,69 +1698,71 @@ func file_deployment_manager_v1_readiness_readiness_proto_rawDescGZIP() []byte {
 	return file_deployment_manager_v1_readiness_readiness_proto_rawDescData
 }
 
-var file_deployment_manager_v1_readiness_readiness_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_deployment_manager_v1_readiness_readiness_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_deployment_manager_v1_readiness_readiness_proto_goTypes = []any{
-	(*ReviewIdentity)(nil),                // 0: vrooli.deployment_manager.v1.readiness.ReviewIdentity
-	(*PrepareReviewRequest)(nil),          // 1: vrooli.deployment_manager.v1.readiness.PrepareReviewRequest
-	(*ReviewResponse)(nil),                // 2: vrooli.deployment_manager.v1.readiness.ReviewResponse
-	(*GetReviewRequest)(nil),              // 3: vrooli.deployment_manager.v1.readiness.GetReviewRequest
-	(*ListReviewsRequest)(nil),            // 4: vrooli.deployment_manager.v1.readiness.ListReviewsRequest
-	(*ListReviewsResponse)(nil),           // 5: vrooli.deployment_manager.v1.readiness.ListReviewsResponse
-	(*ListReviewWaiversRequest)(nil),      // 6: vrooli.deployment_manager.v1.readiness.ListReviewWaiversRequest
-	(*ReviewWaiver)(nil),                  // 7: vrooli.deployment_manager.v1.readiness.ReviewWaiver
-	(*ListReviewWaiversResponse)(nil),     // 8: vrooli.deployment_manager.v1.readiness.ListReviewWaiversResponse
-	(*SynchronizeGoalClosureRequest)(nil), // 9: vrooli.deployment_manager.v1.readiness.SynchronizeGoalClosureRequest
-	(*ApproveReviewRequest)(nil),          // 10: vrooli.deployment_manager.v1.readiness.ApproveReviewRequest
-	(*CreateWaiverRequest)(nil),           // 11: vrooli.deployment_manager.v1.readiness.CreateWaiverRequest
-	(*RecordHumanCheckRequest)(nil),       // 12: vrooli.deployment_manager.v1.readiness.RecordHumanCheckRequest
-	(*CheckPolicyProjectionRequest)(nil),  // 13: vrooli.deployment_manager.v1.readiness.CheckPolicyProjectionRequest
-	(*CheckPolicyProjectionResponse)(nil), // 14: vrooli.deployment_manager.v1.readiness.CheckPolicyProjectionResponse
-	(*ReportEvidenceRequest)(nil),         // 15: vrooli.deployment_manager.v1.readiness.ReportEvidenceRequest
-	(*ReportEvidenceResponse)(nil),        // 16: vrooli.deployment_manager.v1.readiness.ReportEvidenceResponse
-	nil,                                   // 17: vrooli.deployment_manager.v1.readiness.PrepareReviewRequest.FactsEntry
-	(*timestamppb.Timestamp)(nil),         // 18: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),               // 19: google.protobuf.Struct
+	(*ReviewIdentity)(nil),                  // 0: vrooli.deployment_manager.v1.readiness.ReviewIdentity
+	(*PrepareReviewRequest)(nil),            // 1: vrooli.deployment_manager.v1.readiness.PrepareReviewRequest
+	(*ExistingCloudUpdatePreviewInput)(nil), // 2: vrooli.deployment_manager.v1.readiness.ExistingCloudUpdatePreviewInput
+	(*ReviewResponse)(nil),                  // 3: vrooli.deployment_manager.v1.readiness.ReviewResponse
+	(*GetReviewRequest)(nil),                // 4: vrooli.deployment_manager.v1.readiness.GetReviewRequest
+	(*ListReviewsRequest)(nil),              // 5: vrooli.deployment_manager.v1.readiness.ListReviewsRequest
+	(*ListReviewsResponse)(nil),             // 6: vrooli.deployment_manager.v1.readiness.ListReviewsResponse
+	(*ListReviewWaiversRequest)(nil),        // 7: vrooli.deployment_manager.v1.readiness.ListReviewWaiversRequest
+	(*ReviewWaiver)(nil),                    // 8: vrooli.deployment_manager.v1.readiness.ReviewWaiver
+	(*ListReviewWaiversResponse)(nil),       // 9: vrooli.deployment_manager.v1.readiness.ListReviewWaiversResponse
+	(*SynchronizeGoalClosureRequest)(nil),   // 10: vrooli.deployment_manager.v1.readiness.SynchronizeGoalClosureRequest
+	(*ApproveReviewRequest)(nil),            // 11: vrooli.deployment_manager.v1.readiness.ApproveReviewRequest
+	(*CreateWaiverRequest)(nil),             // 12: vrooli.deployment_manager.v1.readiness.CreateWaiverRequest
+	(*RecordHumanCheckRequest)(nil),         // 13: vrooli.deployment_manager.v1.readiness.RecordHumanCheckRequest
+	(*CheckPolicyProjectionRequest)(nil),    // 14: vrooli.deployment_manager.v1.readiness.CheckPolicyProjectionRequest
+	(*CheckPolicyProjectionResponse)(nil),   // 15: vrooli.deployment_manager.v1.readiness.CheckPolicyProjectionResponse
+	(*ReportEvidenceRequest)(nil),           // 16: vrooli.deployment_manager.v1.readiness.ReportEvidenceRequest
+	(*ReportEvidenceResponse)(nil),          // 17: vrooli.deployment_manager.v1.readiness.ReportEvidenceResponse
+	nil,                                     // 18: vrooli.deployment_manager.v1.readiness.PrepareReviewRequest.FactsEntry
+	(*timestamppb.Timestamp)(nil),           // 19: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),                 // 20: google.protobuf.Struct
 }
 var file_deployment_manager_v1_readiness_readiness_proto_depIdxs = []int32{
-	17, // 0: vrooli.deployment_manager.v1.readiness.PrepareReviewRequest.facts:type_name -> vrooli.deployment_manager.v1.readiness.PrepareReviewRequest.FactsEntry
-	0,  // 1: vrooli.deployment_manager.v1.readiness.ReviewResponse.identity:type_name -> vrooli.deployment_manager.v1.readiness.ReviewIdentity
-	18, // 2: vrooli.deployment_manager.v1.readiness.ReviewResponse.goal_closed_at:type_name -> google.protobuf.Timestamp
-	18, // 3: vrooli.deployment_manager.v1.readiness.ReviewResponse.approved_at:type_name -> google.protobuf.Timestamp
-	19, // 4: vrooli.deployment_manager.v1.readiness.ReviewResponse.findings:type_name -> google.protobuf.Struct
-	19, // 5: vrooli.deployment_manager.v1.readiness.ReviewResponse.evidence:type_name -> google.protobuf.Struct
-	2,  // 6: vrooli.deployment_manager.v1.readiness.ListReviewsResponse.reviews:type_name -> vrooli.deployment_manager.v1.readiness.ReviewResponse
-	18, // 7: vrooli.deployment_manager.v1.readiness.ReviewWaiver.expires_at:type_name -> google.protobuf.Timestamp
-	18, // 8: vrooli.deployment_manager.v1.readiness.ReviewWaiver.created_at:type_name -> google.protobuf.Timestamp
-	7,  // 9: vrooli.deployment_manager.v1.readiness.ListReviewWaiversResponse.waivers:type_name -> vrooli.deployment_manager.v1.readiness.ReviewWaiver
-	0,  // 10: vrooli.deployment_manager.v1.readiness.ApproveReviewRequest.identity:type_name -> vrooli.deployment_manager.v1.readiness.ReviewIdentity
-	18, // 11: vrooli.deployment_manager.v1.readiness.CreateWaiverRequest.expires_at:type_name -> google.protobuf.Timestamp
-	18, // 12: vrooli.deployment_manager.v1.readiness.RecordHumanCheckRequest.reviewed_at:type_name -> google.protobuf.Timestamp
-	18, // 13: vrooli.deployment_manager.v1.readiness.ReportEvidenceRequest.observed_at:type_name -> google.protobuf.Timestamp
-	15, // 14: vrooli.deployment_manager.v1.readiness.ReadinessService.ReportEvidence:input_type -> vrooli.deployment_manager.v1.readiness.ReportEvidenceRequest
-	1,  // 15: vrooli.deployment_manager.v1.readiness.ReadinessService.PrepareReview:input_type -> vrooli.deployment_manager.v1.readiness.PrepareReviewRequest
-	3,  // 16: vrooli.deployment_manager.v1.readiness.ReadinessService.GetReview:input_type -> vrooli.deployment_manager.v1.readiness.GetReviewRequest
-	4,  // 17: vrooli.deployment_manager.v1.readiness.ReadinessService.ListReviews:input_type -> vrooli.deployment_manager.v1.readiness.ListReviewsRequest
-	6,  // 18: vrooli.deployment_manager.v1.readiness.ReadinessService.ListReviewWaivers:input_type -> vrooli.deployment_manager.v1.readiness.ListReviewWaiversRequest
-	9,  // 19: vrooli.deployment_manager.v1.readiness.ReadinessService.SynchronizeGoalClosure:input_type -> vrooli.deployment_manager.v1.readiness.SynchronizeGoalClosureRequest
-	10, // 20: vrooli.deployment_manager.v1.readiness.ReadinessService.ApproveReview:input_type -> vrooli.deployment_manager.v1.readiness.ApproveReviewRequest
-	11, // 21: vrooli.deployment_manager.v1.readiness.ReadinessService.CreateWaiver:input_type -> vrooli.deployment_manager.v1.readiness.CreateWaiverRequest
-	12, // 22: vrooli.deployment_manager.v1.readiness.ReadinessService.RecordHumanCheck:input_type -> vrooli.deployment_manager.v1.readiness.RecordHumanCheckRequest
-	13, // 23: vrooli.deployment_manager.v1.readiness.ReadinessService.CheckPolicyProjection:input_type -> vrooli.deployment_manager.v1.readiness.CheckPolicyProjectionRequest
-	16, // 24: vrooli.deployment_manager.v1.readiness.ReadinessService.ReportEvidence:output_type -> vrooli.deployment_manager.v1.readiness.ReportEvidenceResponse
-	2,  // 25: vrooli.deployment_manager.v1.readiness.ReadinessService.PrepareReview:output_type -> vrooli.deployment_manager.v1.readiness.ReviewResponse
-	2,  // 26: vrooli.deployment_manager.v1.readiness.ReadinessService.GetReview:output_type -> vrooli.deployment_manager.v1.readiness.ReviewResponse
-	5,  // 27: vrooli.deployment_manager.v1.readiness.ReadinessService.ListReviews:output_type -> vrooli.deployment_manager.v1.readiness.ListReviewsResponse
-	8,  // 28: vrooli.deployment_manager.v1.readiness.ReadinessService.ListReviewWaivers:output_type -> vrooli.deployment_manager.v1.readiness.ListReviewWaiversResponse
-	2,  // 29: vrooli.deployment_manager.v1.readiness.ReadinessService.SynchronizeGoalClosure:output_type -> vrooli.deployment_manager.v1.readiness.ReviewResponse
-	2,  // 30: vrooli.deployment_manager.v1.readiness.ReadinessService.ApproveReview:output_type -> vrooli.deployment_manager.v1.readiness.ReviewResponse
-	2,  // 31: vrooli.deployment_manager.v1.readiness.ReadinessService.CreateWaiver:output_type -> vrooli.deployment_manager.v1.readiness.ReviewResponse
-	2,  // 32: vrooli.deployment_manager.v1.readiness.ReadinessService.RecordHumanCheck:output_type -> vrooli.deployment_manager.v1.readiness.ReviewResponse
-	14, // 33: vrooli.deployment_manager.v1.readiness.ReadinessService.CheckPolicyProjection:output_type -> vrooli.deployment_manager.v1.readiness.CheckPolicyProjectionResponse
-	24, // [24:34] is the sub-list for method output_type
-	14, // [14:24] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	18, // 0: vrooli.deployment_manager.v1.readiness.PrepareReviewRequest.facts:type_name -> vrooli.deployment_manager.v1.readiness.PrepareReviewRequest.FactsEntry
+	2,  // 1: vrooli.deployment_manager.v1.readiness.PrepareReviewRequest.existing_cloud_update_preview:type_name -> vrooli.deployment_manager.v1.readiness.ExistingCloudUpdatePreviewInput
+	0,  // 2: vrooli.deployment_manager.v1.readiness.ReviewResponse.identity:type_name -> vrooli.deployment_manager.v1.readiness.ReviewIdentity
+	19, // 3: vrooli.deployment_manager.v1.readiness.ReviewResponse.goal_closed_at:type_name -> google.protobuf.Timestamp
+	19, // 4: vrooli.deployment_manager.v1.readiness.ReviewResponse.approved_at:type_name -> google.protobuf.Timestamp
+	20, // 5: vrooli.deployment_manager.v1.readiness.ReviewResponse.findings:type_name -> google.protobuf.Struct
+	20, // 6: vrooli.deployment_manager.v1.readiness.ReviewResponse.evidence:type_name -> google.protobuf.Struct
+	3,  // 7: vrooli.deployment_manager.v1.readiness.ListReviewsResponse.reviews:type_name -> vrooli.deployment_manager.v1.readiness.ReviewResponse
+	19, // 8: vrooli.deployment_manager.v1.readiness.ReviewWaiver.expires_at:type_name -> google.protobuf.Timestamp
+	19, // 9: vrooli.deployment_manager.v1.readiness.ReviewWaiver.created_at:type_name -> google.protobuf.Timestamp
+	8,  // 10: vrooli.deployment_manager.v1.readiness.ListReviewWaiversResponse.waivers:type_name -> vrooli.deployment_manager.v1.readiness.ReviewWaiver
+	0,  // 11: vrooli.deployment_manager.v1.readiness.ApproveReviewRequest.identity:type_name -> vrooli.deployment_manager.v1.readiness.ReviewIdentity
+	19, // 12: vrooli.deployment_manager.v1.readiness.CreateWaiverRequest.expires_at:type_name -> google.protobuf.Timestamp
+	19, // 13: vrooli.deployment_manager.v1.readiness.RecordHumanCheckRequest.reviewed_at:type_name -> google.protobuf.Timestamp
+	19, // 14: vrooli.deployment_manager.v1.readiness.ReportEvidenceRequest.observed_at:type_name -> google.protobuf.Timestamp
+	16, // 15: vrooli.deployment_manager.v1.readiness.ReadinessService.ReportEvidence:input_type -> vrooli.deployment_manager.v1.readiness.ReportEvidenceRequest
+	1,  // 16: vrooli.deployment_manager.v1.readiness.ReadinessService.PrepareReview:input_type -> vrooli.deployment_manager.v1.readiness.PrepareReviewRequest
+	4,  // 17: vrooli.deployment_manager.v1.readiness.ReadinessService.GetReview:input_type -> vrooli.deployment_manager.v1.readiness.GetReviewRequest
+	5,  // 18: vrooli.deployment_manager.v1.readiness.ReadinessService.ListReviews:input_type -> vrooli.deployment_manager.v1.readiness.ListReviewsRequest
+	7,  // 19: vrooli.deployment_manager.v1.readiness.ReadinessService.ListReviewWaivers:input_type -> vrooli.deployment_manager.v1.readiness.ListReviewWaiversRequest
+	10, // 20: vrooli.deployment_manager.v1.readiness.ReadinessService.SynchronizeGoalClosure:input_type -> vrooli.deployment_manager.v1.readiness.SynchronizeGoalClosureRequest
+	11, // 21: vrooli.deployment_manager.v1.readiness.ReadinessService.ApproveReview:input_type -> vrooli.deployment_manager.v1.readiness.ApproveReviewRequest
+	12, // 22: vrooli.deployment_manager.v1.readiness.ReadinessService.CreateWaiver:input_type -> vrooli.deployment_manager.v1.readiness.CreateWaiverRequest
+	13, // 23: vrooli.deployment_manager.v1.readiness.ReadinessService.RecordHumanCheck:input_type -> vrooli.deployment_manager.v1.readiness.RecordHumanCheckRequest
+	14, // 24: vrooli.deployment_manager.v1.readiness.ReadinessService.CheckPolicyProjection:input_type -> vrooli.deployment_manager.v1.readiness.CheckPolicyProjectionRequest
+	17, // 25: vrooli.deployment_manager.v1.readiness.ReadinessService.ReportEvidence:output_type -> vrooli.deployment_manager.v1.readiness.ReportEvidenceResponse
+	3,  // 26: vrooli.deployment_manager.v1.readiness.ReadinessService.PrepareReview:output_type -> vrooli.deployment_manager.v1.readiness.ReviewResponse
+	3,  // 27: vrooli.deployment_manager.v1.readiness.ReadinessService.GetReview:output_type -> vrooli.deployment_manager.v1.readiness.ReviewResponse
+	6,  // 28: vrooli.deployment_manager.v1.readiness.ReadinessService.ListReviews:output_type -> vrooli.deployment_manager.v1.readiness.ListReviewsResponse
+	9,  // 29: vrooli.deployment_manager.v1.readiness.ReadinessService.ListReviewWaivers:output_type -> vrooli.deployment_manager.v1.readiness.ListReviewWaiversResponse
+	3,  // 30: vrooli.deployment_manager.v1.readiness.ReadinessService.SynchronizeGoalClosure:output_type -> vrooli.deployment_manager.v1.readiness.ReviewResponse
+	3,  // 31: vrooli.deployment_manager.v1.readiness.ReadinessService.ApproveReview:output_type -> vrooli.deployment_manager.v1.readiness.ReviewResponse
+	3,  // 32: vrooli.deployment_manager.v1.readiness.ReadinessService.CreateWaiver:output_type -> vrooli.deployment_manager.v1.readiness.ReviewResponse
+	3,  // 33: vrooli.deployment_manager.v1.readiness.ReadinessService.RecordHumanCheck:output_type -> vrooli.deployment_manager.v1.readiness.ReviewResponse
+	15, // 34: vrooli.deployment_manager.v1.readiness.ReadinessService.CheckPolicyProjection:output_type -> vrooli.deployment_manager.v1.readiness.CheckPolicyProjectionResponse
+	25, // [25:35] is the sub-list for method output_type
+	15, // [15:25] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_deployment_manager_v1_readiness_readiness_proto_init() }
@@ -1647,7 +1776,7 @@ func file_deployment_manager_v1_readiness_readiness_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_deployment_manager_v1_readiness_readiness_proto_rawDesc), len(file_deployment_manager_v1_readiness_readiness_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   18,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -267,9 +267,9 @@ func (c *Controller) CleanStaleLocks() (control.StopReport, error) {
 		}
 	}
 
-	// Always-on resident-claim sweep (capacity §8.6): refresh GPU claims still
-	// observed on the host and expire dead ones, so resident model-server claims
-	// no longer depend on a 6h ttl_seconds stopgap. Best-effort: a ledger that
+	// Always-on resident-claim sweep: refresh GPU claims still
+	// observed on the host and expire dead ones, so a resident model-server
+	// claim stays live while it is present. Best-effort: a ledger that
 	// does not exist yet, or transient sensing/DB trouble, never fails the lock
 	// sweep this rides on.
 	var observed []control.ResultItem

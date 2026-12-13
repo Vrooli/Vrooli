@@ -12,8 +12,13 @@ import (
 )
 
 func rootVersionInfo() vroolicli.VersionInfo {
-	digest, _ := buildinfo.RuntimeHomeSnapshotDigest()
-	return vroolicli.VersionInfo{CLIVersion: cliVersion, PlatformVersion: vrooliVersion, BuildIdentity: buildinfo.Fingerprint, RuntimeHomeContractSHA256: digest, PersistentStateContractSHA256: runtimeapp.NativeStateFormatDigest()}
+	return vroolicli.VersionInfo{
+		CLIVersion: cliVersion, PlatformVersion: vrooliVersion, BuildIdentity: buildinfo.Fingerprint,
+		ContractDigests: func() (string, string) {
+			home, _ := buildinfo.RuntimeHomeSnapshotDigest()
+			return home, runtimeapp.NativeStateFormatDigest()
+		},
+	}
 }
 
 // Basic version probes must not repair PATH shims, register sessions, open

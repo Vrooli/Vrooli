@@ -1,9 +1,7 @@
 package lifecycle
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -15,17 +13,21 @@ import (
 	"sort"
 	"strings"
 
-	envkit "github.com/vrooli/envkit-go"
+	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/packagegov"
 	"github.com/vrooli/vrooli/internal/repocontractmeta"
 	"github.com/vrooli/vrooli/internal/scenario"
-	"github.com/vrooli/vrooli/internal/shell"
 	"github.com/vrooli/vrooli/internal/tuning"
 )
 
 // ProtoArtifactStampPath is the repo-relative identity stamp of the Proto
 // artifact installed as the compatibility view under packages/proto/gen.
 const ProtoArtifactStampPath = "packages/proto/gen/.vrooli-proto-artifact.json"
+
+// resolveSharedGoCompilerClosure is the single compiler-closure seam for
+// shared-source discovery. Production calls use the buildinfo resolver; tests
+// can prove exact invocation and cancellation behavior without parsing go list.
+var resolveSharedGoCompilerClosure = buildinfo.ResolveGoCompilerInputClosure
 
 // SharedSourceRoot is one repo-relative path (directory or file) a scenario
 // build reads outside the scenario directory, with the reference requiring it.
@@ -39,7 +41,8 @@ type SharedSourceRoot struct {
 // component builds reach outside the scenario directory. It is the single
 // resolver the baseline freeze copies into an engagement:
 //
-//   - go_module components: the `go list -deps` closure of every build entry.
+//   - go_module components: the shared compiler-resolved closure of every
+//     typed target invocation, including its selected entry, flags and env.
 //     A package of a separately versioned module freezes the module's first
 //     two directory levels below its root (packages/proto/gen/go), and a
 //     package of the repository module its top two levels (internal/tuning).
@@ -59,6 +62,14 @@ type SharedSourceRoot struct {
 // reference is an error: a freeze that silently misses a root would let the
 // serving build read the moving working tree.
 func SharedSourceRoots(ctx context.Context, repoRoot string, item scenario.Scenario) ([]SharedSourceRoot, error) {
+	return SharedSourceRootsWithBuildEnvironment(ctx, repoRoot, item, nil)
+}
+
+// SharedSourceRootsWithBuildEnvironment resolves the source roots for the
+// exact expanded component environment passed to lifecycle builds. In
+// particular, manifest GOFLAGS, GOROOT and compiler variables can affect which
+// package graph a frozen source tree must contain.
+func SharedSourceRootsWithBuildEnvironment(ctx context.Context, repoRoot string, item scenario.Scenario, buildEnv map[string]string) ([]SharedSourceRoot, error) {
 	repo, err := filepath.Abs(filepath.Clean(repoRoot))
 	if err != nil {
 		return nil, err
@@ -81,18 +92,13 @@ func SharedSourceRoots(ctx context.Context, repoRoot string, item scenario.Scena
 		if err != nil {
 			return nil, fmt.Errorf("component %s: %w", name, err)
 		}
-		if spec.ClosureResolver == closureResolverGoList {
-			if err := collector.addGoClosure(ctx, name, buildDir, goBuildEntries(component)); err != nil {
-				return nil, err
-			}
+		provider, err := spec.provider()
+		if err != nil {
+			return nil, err
 		}
-		if spec.FollowsWorkspaceFileDeps {
-			if err := collector.addFileDependencies(name, filepath.Join(buildDir, "package.json"), map[string]struct{}{}); err != nil {
-				return nil, err
-			}
-			if err := collector.addConfigReferences(name, buildDir); err != nil {
-				return nil, err
-			}
+		request := buildRequest{root: repo, dir: buildDir, name: name, item: item, component: component, spec: spec, env: buildEnv}
+		if err := provider.sharedSources(ctx, request, &collector); err != nil {
+			return nil, err
 		}
 	}
 	for root := range collector.roots {
@@ -194,93 +200,122 @@ func (c *sharedRootCollector) repoRel(abs string) (string, bool) {
 	return relUnder(c.repo, clean), true
 }
 
-func goBuildEntries(component scenario.Component) []string {
-	entries := []string{strings.TrimSpace(component.Build.Entry)}
-	for _, extra := range component.Build.Outputs {
-		entries = append(entries, strings.TrimSpace(extra.Entry))
+func (c *sharedRootCollector) addGoClosure(ctx context.Context, component string, invocation goBuildInvocation) error {
+	if err := ctx.Err(); err != nil {
+		return err
 	}
-	seen := map[string]struct{}{}
-	out := make([]string, 0, len(entries))
-	for _, entry := range entries {
-		if entry == "" {
-			entry = "."
-		}
-		if _, ok := seen[entry]; ok {
-			continue
-		}
-		seen[entry] = struct{}{}
-		out = append(out, entry)
-	}
-	return out
-}
-
-// goListDeps runs `go list -deps -json` for build entries. It is a variable
-// so tests can substitute the toolchain.
-var goListDeps = func(ctx context.Context, dir string, entries []string) ([]byte, error) {
-	goBin, err := exec.LookPath("go")
+	goBin, err := goDriverForInvocation(invocation, exec.LookPath)
 	if err != nil {
-		return nil, err
+		return fmt.Errorf("component %s target %s: locate Go toolchain: %w", component, invocation.Package, err)
 	}
-	ctx, cancel := context.WithTimeout(ctx, tuning.LifecycleOperationTimeout())
+	flags, err := invocation.goCompilerBuildFlags()
+	if err != nil {
+		return fmt.Errorf("component %s target %s: %w", component, invocation.Package, err)
+	}
+	closureCtx, cancel := context.WithTimeout(ctx, tuning.LifecycleOperationTimeout())
 	defer cancel()
-	// VCS stamping is irrelevant to a dependency listing and fails outside a
-	// checkout (or under a stray ancestor .git).
-	args := append([]string{"list", "-buildvcs=false", "-deps", "-json"}, entries...)
-	cmd := shell.NewCommandContext(ctx, goBin, args...)
-	cmd.Dir = dir
-	cmd.Env = envkit.WithOverlay(envkit.Env(os.Environ()), envkit.SameScenario, envkit.Env{"GOWORK=off"})
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
+	closure, err := resolveSharedGoCompilerClosure(buildinfo.GoCompilerInputOptions{
+		Root: invocation.Dir, GoCommand: goBin, Environment: invocation.Env, ExactEnvironment: true,
+		Target: invocation.Package, BuildFlags: flags, Context: closureCtx,
+	})
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s", err, strings.TrimSpace(lastLines(stderr.String(), 6)))
-	}
-	return out, nil
-}
-
-func (c *sharedRootCollector) addGoClosure(ctx context.Context, component, buildDir string, entries []string) error {
-	if _, err := os.Stat(filepath.Join(buildDir, "go.mod")); err != nil {
-		return fmt.Errorf("component %s: go module %s: %w", component, buildDir, err)
-	}
-	raw, err := goListDeps(ctx, buildDir, entries)
-	if err != nil {
-		return fmt.Errorf("component %s: go list -deps in %s: %w", component, buildDir, err)
-	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	for dec.More() {
-		var pkg goListPackage
-		if err := dec.Decode(&pkg); err != nil {
-			return fmt.Errorf("component %s: parse go list output: %w", component, err)
+		if ctx.Err() != nil {
+			return ctx.Err()
 		}
-		if pkg.Standard || strings.TrimSpace(pkg.Dir) == "" {
+		return fmt.Errorf("component %s target %s Go compiler closure in %s: %w", component, invocation.Package, invocation.Dir, err)
+	}
+	moduleRoots := moduleRootsFromAuthorities(closure.Authorities)
+	for _, pkg := range closure.Packages {
+		if pkg.Standard || strings.TrimSpace(pkg.Directory) == "" {
 			continue
 		}
-		dirRel, ok := c.repoRel(pkg.Dir)
-		if !ok {
-			continue // module cache
+		packageDir := pkg.ResolvedDirectory
+		if strings.TrimSpace(packageDir) == "" {
+			packageDir = pkg.Directory
 		}
-		moduleRel := ""
-		if pkg.Module != nil && strings.TrimSpace(pkg.Module.Dir) != "" {
-			if rel, ok := c.repoRel(pkg.Module.Dir); ok {
-				moduleRel = rel
+		dirRel, inRepo := c.repoRel(packageDir)
+		if !inRepo {
+			if packageUsesLocalReplacement(pkg, closure.ResolvedFiles) {
+				return fmt.Errorf("component %s target %s package %s uses a local replacement outside the repository (%s); shared source capture cannot freeze it", component, invocation.Package, pkg.ImportPath, packageDir)
 			}
+			continue // immutable module-cache dependencies are not repository roots.
 		}
-		within := strings.TrimPrefix(strings.TrimPrefix(dirRel, moduleRel), "/")
-		if moduleRel == "." || moduleRel == "" {
-			moduleRel, within = "", dirRel
+		moduleDir := nearestModuleRoot(packageDir, moduleRoots)
+		if moduleDir == "" {
+			return fmt.Errorf("component %s target %s package %s has no resolved go.mod authority for %s", component, invocation.Package, pkg.ImportPath, packageDir)
+		}
+		moduleRel, moduleInRepo := c.repoRel(moduleDir)
+		if !moduleInRepo {
+			if packageUsesLocalReplacement(pkg, closure.ResolvedFiles) {
+				return fmt.Errorf("component %s target %s package %s is under an external local replacement module (%s)", component, invocation.Package, pkg.ImportPath, moduleDir)
+			}
+			continue
+		}
+		within := dirRel
+		if moduleRel != "" && moduleRel != "." {
+			within = strings.TrimPrefix(strings.TrimPrefix(dirRel, moduleRel), "/")
 		}
 		root := path.Join(moduleRel, firstSegments(within, 2))
-		c.add(root, "go:"+component)
-		if pkg.Module != nil && strings.TrimSpace(pkg.Module.GoMod) != "" {
-			if goMod, ok := c.repoRel(pkg.Module.GoMod); ok {
-				c.add(goMod, "go:module "+path.Dir(goMod))
-				if _, err := os.Stat(filepath.Join(c.repo, filepath.FromSlash(path.Join(path.Dir(goMod), "go.sum")))); err == nil {
-					c.add(path.Join(path.Dir(goMod), "go.sum"), "go:module "+path.Dir(goMod))
-				}
-			}
+		c.add(root, "go:"+component+":"+invocation.Package)
+	}
+	for _, authority := range closure.Authorities {
+		if authority.Module == "go-toolchain" || strings.TrimSpace(authority.Path) == "" {
+			continue
+		}
+		base := filepath.Base(authority.Path)
+		isGoMod := authority.Kind == "go.mod" || strings.Contains(authority.Kind, "modfile") || strings.HasSuffix(base, ".mod")
+		isGoSum := strings.Contains(authority.Kind, "sum") || strings.HasSuffix(base, ".sum")
+		if !isGoMod && !isGoSum {
+			continue
+		}
+		if _, err := os.Stat(authority.Path); err != nil {
+			continue
+		}
+		if goMod, ok := c.repoRel(authority.Path); ok {
+			c.add(goMod, "go:module "+path.Dir(goMod))
 		}
 	}
 	return nil
+}
+
+func moduleRootsFromAuthorities(authorities []buildinfo.GoCompilerInputAuthority) []string {
+	seen := map[string]struct{}{}
+	roots := make([]string, 0)
+	for _, authority := range authorities {
+		if authority.Module == "go-toolchain" || authority.Kind != "go.mod" || authority.Digest == "absent" || strings.TrimSpace(authority.Path) == "" {
+			continue
+		}
+		root := filepath.Clean(filepath.Dir(authority.ResolvedPath))
+		if root == "." || root == "" {
+			root = filepath.Clean(filepath.Dir(authority.Path))
+		}
+		if _, exists := seen[root]; exists {
+			continue
+		}
+		seen[root] = struct{}{}
+		roots = append(roots, root)
+	}
+	sort.Slice(roots, func(i, j int) bool { return len(roots[i]) > len(roots[j]) })
+	return roots
+}
+
+func nearestModuleRoot(packageDir string, roots []string) string {
+	for _, root := range roots {
+		if pathUnderRoot(root, packageDir) {
+			return root
+		}
+	}
+	return ""
+}
+
+func packageUsesLocalReplacement(pkg buildinfo.GoCompilerInputPackage, files []buildinfo.GoCompilerInputFile) bool {
+	prefix := pkg.ImportPath + "/"
+	for _, file := range files {
+		if strings.HasPrefix(file.LogicalName, prefix) && file.LocalReplacement {
+			return true
+		}
+	}
+	return false
 }
 
 func firstSegments(rel string, n int) string {
@@ -485,12 +520,4 @@ func (c *sharedRootCollector) compact() []SharedSourceRoot {
 		sort.Strings(out[i].KeepOutputs)
 	}
 	return out
-}
-
-func lastLines(text string, n int) string {
-	lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
-	if len(lines) > n {
-		lines = lines[len(lines)-n:]
-	}
-	return strings.Join(lines, "\n")
 }

@@ -74,6 +74,9 @@ type rootUpdateOutput struct {
 	overflow bool
 }
 
+var requestRootUpdateDetailedFn = RequestRootUpdateDetailed
+var requestVerifiedRootRollbackFn = RequestVerifiedRootRollback
+
 func (o *rootUpdateOutput) Write(p []byte) (int, error) {
 	n := len(p)
 	remaining := 8192 - o.data.Len()
@@ -91,7 +94,15 @@ type rootUpdateReceipt struct {
 	ID           string               `json:"id"`
 	Phase        coreactivation.Phase `json:"phase"`
 	FailureClass string               `json:"failure_class"`
+	CandidateSHA string               `json:"candidate_sha256,omitempty"`
 	Reason       string               `json:"reason,omitempty"`
+}
+
+// RootUpdateResult is the verified identity needed to request coordinator-owned
+// recovery if publishing the matching executable receipts later fails.
+type RootUpdateResult struct {
+	ID           string
+	CandidateSHA string
 }
 
 // RequestRootUpdate hands off to the independent installed coordinator. Its
@@ -101,20 +112,27 @@ type rootUpdateReceipt struct {
 // verification. A request that never reached admission is explained from the
 // coordinator's stated reason and a local comparison of the two images.
 func RequestRootUpdate(ctx context.Context, candidate, source string) error {
+	_, err := RequestRootUpdateDetailed(ctx, candidate, source)
+	return err
+}
+
+// RequestRootUpdateDetailed returns the verified coordinator identity while
+// retaining RequestRootUpdate's error-only compatibility for existing callers.
+func RequestRootUpdateDetailed(ctx context.Context, candidate, source string) (RootUpdateResult, error) {
 	if ctx == nil {
-		return fmt.Errorf("root update context is required")
+		return RootUpdateResult{}, fmt.Errorf("root update context is required")
 	}
 	home, err := homeDirFn()
 	if err != nil {
-		return err
+		return RootUpdateResult{}, err
 	}
 	worker, err := coreactivation.InstalledWatchdogPath(home)
 	if err != nil {
-		return err
+		return RootUpdateResult{}, err
 	}
 	candidate, err = filepath.Abs(candidate)
 	if err != nil {
-		return err
+		return RootUpdateResult{}, err
 	}
 	// The coordinator waits up to eight minutes for its admitted worker; give
 	// it longer so this caller never kills it between admission and receipt.
@@ -129,40 +147,43 @@ func RequestRootUpdate(ctx context.Context, candidate, source string) error {
 	cmd.Stderr = &diagnostics
 	runErr := cmd.Run()
 	if output.overflow {
-		return fmt.Errorf("root update receipt exceeded its bound; inspect `vrooli runtime update status --json`%s", diagnostics.suffix())
+		return RootUpdateResult{}, fmt.Errorf("root update receipt exceeded its bound; inspect `vrooli runtime update status --json`%s", diagnostics.suffix())
 	}
 	if len(bytes.TrimSpace(output.data.Bytes())) == 0 {
-		return diagnoseRootRefusalFn(home, candidate, source, "", diagnostics.suffix())
+		return RootUpdateResult{}, diagnoseRootRefusalFn(home, candidate, source, "", diagnostics.suffix())
 	}
 	var receipt rootUpdateReceipt
 	decoder := json.NewDecoder(bytes.NewReader(output.data.Bytes()))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&receipt); err != nil {
-		return fmt.Errorf("root update outcome is unresolved: the coordinator receipt is malformed; inspect `vrooli runtime update status --json`%s", diagnostics.suffix())
+		return RootUpdateResult{}, fmt.Errorf("root update outcome is unresolved: the coordinator receipt is malformed; inspect `vrooli runtime update status --json`%s", diagnostics.suffix())
 	}
 	if decoder.Decode(new(any)) != io.EOF {
-		return fmt.Errorf("root update returned an ambiguous receipt; inspect `vrooli runtime update status --json`%s", diagnostics.suffix())
+		return RootUpdateResult{}, fmt.Errorf("root update returned an ambiguous receipt; inspect `vrooli runtime update status --json`%s", diagnostics.suffix())
 	}
 	if receipt.ID == "" {
 		reason := strings.TrimSpace(receipt.Reason)
 		if reason == "" {
 			reason = "the installed coordinator refused the request before admission"
 		}
-		return diagnoseRootRefusalFn(home, candidate, source, reason, "")
+		return RootUpdateResult{}, diagnoseRootRefusalFn(home, candidate, source, reason, "")
 	}
 	if runErr != nil || receipt.Phase != coreactivation.Verified {
-		return fmt.Errorf("root update %s did not verify (phase=%s, failure=%s); inspect `vrooli runtime update status --json`%s", receipt.ID, receipt.Phase, receipt.FailureClass, diagnostics.suffix())
+		return RootUpdateResult{}, fmt.Errorf("root update %s did not verify (phase=%s, failure=%s); inspect `vrooli runtime update status --json`%s", receipt.ID, receipt.Phase, receipt.FailureClass, diagnostics.suffix())
+	}
+	if !isSHA256(receipt.CandidateSHA) {
+		return RootUpdateResult{}, fmt.Errorf("root update %s verified but did not return its candidate image identity; inspect `vrooli runtime update status --json`%s", receipt.ID, diagnostics.suffix())
 	}
 	// Verified is recorded by the worker before its native unit and cgroup
 	// retire. Wait outside publication locks so companion publication does
 	// not race that final process exit.
 	store, err := coreactivation.NewStore(home)
 	if err != nil {
-		return err
+		return RootUpdateResult{}, err
 	}
 	retirement, cancelRetirement := context.WithTimeout(ctx, 90*time.Second)
 	defer cancelRetirement()
-	return waitRootUpdateRetirement(retirement, receipt.ID, func() (bool, error) {
+	if err := waitRootUpdateRetirement(retirement, receipt.ID, func() (bool, error) {
 		return store.ObserveVerifiedRetirement(retirement, receipt.ID)
 	}, func() error {
 		release, err := AcquireRebaselineTransition(retirement, home)
@@ -186,7 +207,64 @@ func RequestRootUpdate(ctx context.Context, candidate, source string) error {
 			return fmt.Errorf("root update %s verified but native reconciliation failed: %w; resume the retained bundle%s", receipt.ID, err, reconciliationDiagnostics.suffix())
 		}
 		return nil
-	})
+	}); err != nil {
+		return RootUpdateResult{}, err
+	}
+	return RootUpdateResult{ID: receipt.ID, CandidateSHA: receipt.CandidateSHA}, nil
+}
+
+// RequestVerifiedRootRollback asks the installed coordinator to restore the
+// exact prior image after post-verification receipt publication failed. The
+// coordinator owns both the durable activation transition and native restore.
+func RequestVerifiedRootRollback(ctx context.Context, update RootUpdateResult) error {
+	if ctx == nil {
+		return fmt.Errorf("verified root rollback context is required")
+	}
+	if strings.TrimSpace(update.ID) == "" || !isSHA256(update.CandidateSHA) {
+		return fmt.Errorf("verified root rollback requires a coordinator ID and candidate image identity")
+	}
+	home, err := homeDirFn()
+	if err != nil {
+		return err
+	}
+	worker, err := coreactivation.InstalledWatchdogPath(home)
+	if err != nil {
+		return err
+	}
+	rollbackContext, cancel := context.WithTimeout(ctx, 12*time.Minute)
+	defer cancel()
+	name, args := hostreqkit.InvokingUserCommand(worker, "--rollback-verified-core-update", update.ID, update.CandidateSHA)
+	cmd := exec.CommandContext(rollbackContext, name, args...)
+	cmd.WaitDelay = time.Second
+	var output rootUpdateOutput
+	var diagnostics rootUpdateTail
+	cmd.Stdout = &output
+	cmd.Stderr = &diagnostics
+	runErr := cmd.Run()
+	if output.overflow || len(bytes.TrimSpace(output.data.Bytes())) == 0 {
+		return fmt.Errorf("verified root rollback outcome is unresolved; inspect `vrooli runtime update status --json`%s", diagnostics.suffix())
+	}
+	var receipt rootUpdateReceipt
+	decoder := json.NewDecoder(bytes.NewReader(output.data.Bytes()))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&receipt); err != nil || decoder.Decode(new(any)) != io.EOF {
+		return fmt.Errorf("verified root rollback returned a malformed or ambiguous receipt; inspect `vrooli runtime update status --json`%s", diagnostics.suffix())
+	}
+	if runErr != nil || receipt.ID != update.ID || receipt.Phase != coreactivation.FailedRestored || receipt.FailureClass != coreactivation.FailurePostVerificationPublication {
+		return fmt.Errorf("root update %s prior-image rollback is not verified (phase=%s, failure=%s); inspect `vrooli runtime update status --json`%s", update.ID, receipt.Phase, receipt.FailureClass, diagnostics.suffix())
+	}
+	store, err := coreactivation.NewStore(home)
+	if err != nil {
+		return err
+	}
+	current, exists, err := store.Current()
+	if err != nil {
+		return err
+	}
+	if !exists || current.ID != update.ID || current.CandidateSHA != update.CandidateSHA || current.Phase != coreactivation.FailedRestored || current.FailureClass != coreactivation.FailurePostVerificationPublication {
+		return fmt.Errorf("root update %s rollback receipt does not match durable coordinator state; inspect `vrooli runtime update status --json`", update.ID)
+	}
+	return nil
 }
 
 func waitRootUpdateRetirement(ctx context.Context, id string, observe func() (bool, error), reconcile func() error) error {

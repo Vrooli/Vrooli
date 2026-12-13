@@ -189,6 +189,17 @@ func (f *providerFence) resume(ctx context.Context) error {
 	if err := validateStatusStanding(f.scenario, standing); err != nil {
 		return err
 	}
+	if f.recoveryTokenDigest != "" && !standing.GetAdmissionClosed() && standing.GetProviderInstanceId() == f.providerInstanceID {
+		return fmt.Errorf("retained provider %q opened before its recorded fence was resumed", f.scenario)
+	}
+	if f.recoveryTokenDigest != "" && standing.GetAdmissionClosed() {
+		if standing.GetOperationId() != f.operationID || standing.GetRevision() != f.revision || standing.GetInterlock() != f.interlock ||
+			standing.GetFenceToken() == "" || fenceTokenDigest(standing.GetFenceToken()) != f.recoveryTokenDigest ||
+			!standing.GetDrained() || !standing.GetInventoryComplete() || standing.GetQuiescencePending() || standing.GetAdmitting() != 0 || standing.GetRemaining() != 0 || len(standing.GetBlockers()) != 0 {
+			return fmt.Errorf("retained provider %q does not match the drained operation", f.scenario)
+		}
+		f.token = standing.GetFenceToken()
+	}
 	if standing.GetProviderInstanceId() != f.providerInstanceID {
 		if !standing.GetAdmissionClosed() {
 			if f.persistence == commonv1.LifecycleFencePersistence_LIFECYCLE_FENCE_PERSISTENCE_OPERATION_DURABLE {
@@ -246,8 +257,22 @@ func (f *providerFence) resume(ctx context.Context) error {
 		return nil
 	}
 	_, err = f.client.Resume(ctx, &commonv1.LifecycleResumeRequest{OperationId: f.operationID, FenceToken: f.token, Revision: f.revision})
-	if err == nil {
-		f.active = false
+	if err != nil {
+		return err
 	}
-	return err
+	if f.recoveryTokenDigest != "" {
+		status, err := f.client.Status(ctx, &commonv1.LifecycleStatusRequest{})
+		if err != nil {
+			return err
+		}
+		opened := status.GetStanding()
+		if err := validateStatusStanding(f.scenario, opened); err != nil {
+			return err
+		}
+		if opened.GetProviderInstanceId() != f.providerInstanceID || opened.GetAdmissionClosed() {
+			return fmt.Errorf("retained provider %q did not confirm reopened admission", f.scenario)
+		}
+	}
+	f.active = false
+	return nil
 }

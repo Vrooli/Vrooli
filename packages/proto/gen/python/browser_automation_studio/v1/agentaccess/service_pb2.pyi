@@ -281,7 +281,7 @@ class ReadTraceRequest(_message.Message):
     def __init__(self, session_id: _Optional[str] = ...) -> None: ...
 
 class TraceEvent(_message.Message):
-    __slots__ = ("sequence", "kind", "occurred_at", "url", "title", "instruction", "action_succeeded", "parameters", "unpromotable_reason")
+    __slots__ = ("sequence", "kind", "occurred_at", "url", "title", "instruction", "action_succeeded", "parameters", "unpromotable_reason", "permission_class", "effect_class", "target_origin")
     SEQUENCE_FIELD_NUMBER: _ClassVar[int]
     KIND_FIELD_NUMBER: _ClassVar[int]
     OCCURRED_AT_FIELD_NUMBER: _ClassVar[int]
@@ -291,6 +291,9 @@ class TraceEvent(_message.Message):
     ACTION_SUCCEEDED_FIELD_NUMBER: _ClassVar[int]
     PARAMETERS_FIELD_NUMBER: _ClassVar[int]
     UNPROMOTABLE_REASON_FIELD_NUMBER: _ClassVar[int]
+    PERMISSION_CLASS_FIELD_NUMBER: _ClassVar[int]
+    EFFECT_CLASS_FIELD_NUMBER: _ClassVar[int]
+    TARGET_ORIGIN_FIELD_NUMBER: _ClassVar[int]
     sequence: int
     kind: str
     occurred_at: _timestamp_pb2.Timestamp
@@ -300,7 +303,10 @@ class TraceEvent(_message.Message):
     action_succeeded: bool
     parameters: _containers.RepeatedCompositeFieldContainer[TraceParameter]
     unpromotable_reason: str
-    def __init__(self, sequence: _Optional[int] = ..., kind: _Optional[str] = ..., occurred_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., url: _Optional[str] = ..., title: _Optional[str] = ..., instruction: _Optional[_Union[_action_pb2.ActionDefinition, _Mapping]] = ..., action_succeeded: _Optional[bool] = ..., parameters: _Optional[_Iterable[_Union[TraceParameter, _Mapping]]] = ..., unpromotable_reason: _Optional[str] = ...) -> None: ...
+    permission_class: str
+    effect_class: str
+    target_origin: str
+    def __init__(self, sequence: _Optional[int] = ..., kind: _Optional[str] = ..., occurred_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., url: _Optional[str] = ..., title: _Optional[str] = ..., instruction: _Optional[_Union[_action_pb2.ActionDefinition, _Mapping]] = ..., action_succeeded: _Optional[bool] = ..., parameters: _Optional[_Iterable[_Union[TraceParameter, _Mapping]]] = ..., unpromotable_reason: _Optional[str] = ..., permission_class: _Optional[str] = ..., effect_class: _Optional[str] = ..., target_origin: _Optional[str] = ...) -> None: ...
 
 class TraceParameter(_message.Message):
     __slots__ = ("name", "kind")

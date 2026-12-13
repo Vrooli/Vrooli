@@ -2,8 +2,11 @@ package lifecycle
 
 import (
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"hash"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -14,18 +17,31 @@ import (
 	"github.com/vrooli/vrooli/internal/tuning"
 )
 
-const closureCacheVersion = 3
+// Version 7 separates compiler environment watches from source files.
+const closureCacheVersion = 7
+
+type goExternalCompilerInput struct {
+	LogicalName string `json:"logical_name"`
+	Path        string `json:"path"`
+	Digest      string `json:"digest"`
+	Kind        string `json:"kind,omitempty"`
+}
 
 // closureCache is the durable dependency-closure record for one Go component.
 // It lives beside the component's build output, not in a shared global cache,
 // so two scenarios cannot invalidate or consume one another's inputs.
 type closureCache struct {
-	Version      int      `json:"version"`
-	Key          string   `json:"key"`
-	Inputs       []string `json:"inputs"`
-	Files        []string `json:"files"`
-	EmbedWatches []string `json:"embed_watches,omitempty"`
-	Toolchain    string   `json:"toolchain"`
+	Version         int                       `json:"version"`
+	Key             string                    `json:"key"`
+	Inputs          []string                  `json:"inputs"`
+	Files           []string                  `json:"files"`
+	RepositoryFiles []string                  `json:"repository_files"`
+	ExternalInputs  []goExternalCompilerInput `json:"external_inputs,omitempty"`
+	EmbedWatches    []string                  `json:"embed_watches,omitempty"`
+	Toolchain       string                    `json:"toolchain"`
+	Invocation      string                    `json:"invocation"`
+	Closure         string                    `json:"closure_fingerprint"`
+	Authority       string                    `json:"authority_fingerprint"`
 }
 
 type sourceFingerprint struct {
@@ -36,14 +52,36 @@ type sourceFingerprint struct {
 type closureFingerprinter struct {
 	readFile func(string) ([]byte, error)
 	files    map[string]sourceFingerprint
+	hash     hash.Hash
+	buffer   []byte
 }
 
 func newClosureFingerprinter(deps hostProbeDeps) *closureFingerprinter {
-	readFile := deps.readFile
-	if readFile == nil {
-		readFile = os.ReadFile
+	return &closureFingerprinter{readFile: deps.readFile, files: make(map[string]sourceFingerprint), hash: sha256.New(), buffer: make([]byte, 64<<10)}
+}
+
+// Reuse one buffer for this query, including large compiler executables. Read
+// every byte on each independent check. No metadata substitutes for content.
+func (f *closureFingerprinter) checksum(path string) (string, error) {
+	if f.readFile != nil {
+		data, err := f.readFile(path)
+		if err != nil {
+			return "", err
+		}
+		sum := sha256.Sum256(data)
+		return hex.EncodeToString(sum[:]), nil
 	}
-	return &closureFingerprinter{readFile: readFile, files: make(map[string]sourceFingerprint)}
+	file, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	f.hash.Reset()
+	// Hide File.WriteTo so io.CopyBuffer uses our buffer on every platform.
+	if _, err := io.CopyBuffer(f.hash, struct{ io.Reader }{file}, f.buffer); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(f.hash.Sum(nil)), nil
 }
 
 func (f *closureFingerprinter) digest(path string) (string, error) {
@@ -51,11 +89,8 @@ func (f *closureFingerprinter) digest(path string) (string, error) {
 	if cached, ok := f.files[path]; ok {
 		return cached.digest, cached.err
 	}
-	data, err := f.readFile(path)
-	result := sourceFingerprint{err: err}
-	if err == nil {
-		result.digest = fmt.Sprintf("%x", sha256.Sum256(data))
-	}
+	sum, err := f.checksum(path)
+	result := sourceFingerprint{digest: sum, err: err}
 	f.files[path] = result
 	return result.digest, result.err
 }
@@ -64,9 +99,31 @@ func closureCachePath(dir string) string {
 	return filepath.Join(dir, ".vrooli-closure-go_module.json")
 }
 
-func closureCacheKey(dir, repoRoot, toolchain string, inputs []string, deps hostProbeDeps) string {
+// A module with several entry points would evict every target on each
+// pass. Give each output a stable slot. The invocation and all watched
+// content are still verified on every hit. Single-output modules keep their original cache location.
+func (i goBuildInvocation) closureCachePath() string {
+	if !i.MultiOutput {
+		return closureCachePath(i.Dir)
+	}
+	return filepath.Join(i.Dir, fmt.Sprintf(".vrooli-closure-go_module-%x.json", sha256.Sum256([]byte(i.Target))))
+}
+
+// closureCacheInputsRepresentable reports whether every watched input can be
+// expressed relative to the repository root. On platforms where filepath.Rel
+// cannot cross volume roots, an absolute watch path cannot be reconstructed
+// from a future cache hit, so that closure must be resolved again.
+func closureCacheInputsRepresentable(inputs []string) bool {
+	for _, input := range inputs {
+		if filepath.IsAbs(filepath.FromSlash(input)) {
+			return false
+		}
+	}
+	return true
+}
+
+func (fingerprints *closureFingerprinter) cacheKey(dir, repoRoot, toolchain string, inputs []string, deps hostProbeDeps) string {
 	h := sha256.New()
-	fingerprints := newClosureFingerprinter(deps)
 	sourceDigest, sourceTreeComplete := closureSourceDigest(dir, fingerprints, deps)
 	fmt.Fprintf(h, "component:%s\nrepository:%s\nsource:%s\n", filepath.Clean(dir), filepath.Clean(repoRoot), sourceDigest)
 	addFile := func(label, path string) {
@@ -84,13 +141,10 @@ func closureCacheKey(dir, repoRoot, toolchain string, inputs []string, deps host
 	sort.Strings(paths)
 	for _, input := range paths {
 		clean := filepath.Clean(filepath.FromSlash(input))
-		if filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
+		if filepath.IsAbs(clean) {
 			continue
 		}
 		path := filepath.Join(root, clean)
-		if !pathUnderRoot(root, path) {
-			continue
-		}
 		info, err := os.Stat(path)
 		if err != nil {
 			fmt.Fprintf(h, "input:%s:error:%v\n", clean, err)
@@ -218,11 +272,9 @@ func readClosureCache(path, toolchain string, read func(string) ([]byte, error))
 		return closureCache{}, false
 	}
 	var cached closureCache
-	if json.Unmarshal(data, &cached) != nil || cached.Version != closureCacheVersion || cached.Toolchain != toolchain || len(cached.Inputs) == 0 || len(cached.Files) == 0 {
+	if json.Unmarshal(data, &cached) != nil || cached.Version != closureCacheVersion || cached.Toolchain != toolchain || len(cached.Inputs) == 0 || len(cached.Files) == 0 || len(cached.Closure) != 64 || len(cached.Authority) != 64 {
 		return closureCache{}, false
 	}
-	cached.Inputs = append([]string(nil), cached.Inputs...)
-	cached.Files = append([]string(nil), cached.Files...)
 	return cached, true
 }
 
@@ -255,9 +307,13 @@ func writeClosureCache(path string, cached closureCache) error {
 // Embed patterns can acquire new files without changing a Go source. Watch the
 // matched trees for cache refresh; only go-list's actual EmbedFiles enter the
 // build manifest (so hidden or otherwise excluded assets are not build inputs).
-func resolvedClosureCacheKey(dir, root, toolchain string, cached closureCache, deps hostProbeDeps) string {
+func resolvedClosureCacheKey(dir, root, toolchain string, cached closureCache, deps hostProbeDeps, watches *closureFingerprinter) string {
+	if watches == nil {
+		watches = newClosureFingerprinter(deps)
+	}
 	h := sha256.New()
-	fmt.Fprintln(h, closureCacheKey(dir, root, toolchain, cached.Inputs, deps))
+	fmt.Fprintln(h, watches.cacheKey(dir, root, toolchain, cached.Inputs, deps))
+	fmt.Fprintf(h, "closure:%s\n", cached.Closure)
 	for _, pattern := range cached.EmbedWatches {
 		matches, err := filepath.Glob(pattern)
 		fmt.Fprintf(h, "pattern:%s:error:%v\n", pattern, err)

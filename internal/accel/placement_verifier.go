@@ -3,9 +3,6 @@ package accel
 import (
 	"errors"
 	"fmt"
-	"io"
-	"os"
-	"strconv"
 	"strings"
 
 	"github.com/vrooli/vrooli/internal/hostinventory"
@@ -51,15 +48,7 @@ func (v Verifier) readVulkanProcessMaps(pid int) (string, error) {
 	if before == "" {
 		return "", errors.New("process incarnation before maps is empty")
 	}
-	readMaps := func(pid int) (string, error) {
-		f, err := os.Open("/proc/" + strconv.Itoa(pid) + "/maps")
-		if err != nil {
-			return "", err
-		}
-		defer f.Close()
-		data, err := io.ReadAll(io.LimitReader(f, 4<<20))
-		return string(data), err
-	}
+	readMaps := readProcessMaps
 	if v.ProcessMaps != nil {
 		readMaps = v.ProcessMaps
 	}

@@ -2,7 +2,6 @@ syntax = "proto3";
 
 package vrooli.git_control_tower.v1.repo;
 
-import "buf/validate/validate.proto";
 import "git-control-tower/v1/shared/trailers.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/repo;repo_v1";
@@ -32,6 +31,7 @@ service RepoService {
   rpc RemoveRepository(RemoveRepositoryRequest) returns (RemoveRepositoryResponse);
   rpc GetRepoStatus(GetRepoStatusRequest) returns (GetRepoStatusResponse);
   rpc GetRepoChangeMetrics(GetRepoChangeMetricsRequest) returns (GetRepoChangeMetricsResponse);
+  rpc GetRepoStatusCacheMetrics(GetRepoStatusCacheMetricsRequest) returns (GetRepoStatusCacheMetricsResponse);
   rpc GetRepoDiff(GetRepoDiffRequest) returns (GetRepoDiffResponse);
   rpc GetRepoGroups(GetRepoGroupsRequest) returns (GetRepoGroupsResponse);
   rpc GetSyncStatus(GetSyncStatusRequest) returns (GetSyncStatusResponse);
@@ -403,6 +403,58 @@ message GetRepoChangeMetricsResponse {
   // Echo of the requested status snapshot, checked against current Git status.
   string status_snapshot_id = 1;
   FileStats file_stats = 2;
+}
+
+message GetRepoStatusCacheMetricsRequest {}
+
+// Cache counters and bounded duration samples since this API process started.
+// Repository paths and cache keys are intentionally omitted.
+message GetRepoStatusCacheMetricsResponse {
+  string started_at = 1;
+  int64 requests = 2;
+  int64 fresh_hits = 3;
+  int64 misses = 4;
+  int64 shared_load_requests = 5;
+  int64 loads = 6;
+  int64 load_errors = 7;
+  int64 invalidated_loads = 8;
+  MillisecondDistribution fresh_hit_age = 9;
+  MillisecondDistribution load_duration = 10;
+  RepoStatusPageCacheMetrics paged_snapshot_cache = 11;
+  MillisecondDistribution status_command_duration = 12;
+  MillisecondDistribution post_status_duration = 13;
+}
+
+message RepoStatusPageCacheMetrics {
+  string started_at = 1;
+  int64 store_calls = 2;
+  int64 snapshots_created = 3;
+  int64 snapshots_reused = 4;
+  int64 store_errors = 5;
+  int64 continuation_requests = 6;
+  int64 continuation_hits = 7;
+  int64 continuation_expired = 8;
+  int64 continuation_errors = 9;
+  int64 cursor_failures = 10;
+  int64 file_snapshot_requests = 11;
+  int64 file_snapshot_hits = 12;
+  int64 file_snapshot_misses = 13;
+  int64 invalidated = 14;
+  int64 evictions = 15;
+  int64 current_entries = 16;
+  int64 current_bytes = 17;
+  MillisecondDistribution snapshot_age = 18;
+}
+
+message MillisecondDistribution {
+  int64 sample_count = 1;
+  int64 unknown_count = 2;
+  bool samples_capped = 3;
+  optional int64 min_millis = 4;
+  optional int64 p50_millis = 5;
+  optional int64 p95_millis = 6;
+  optional int64 p99_millis = 7;
+  optional int64 max_millis = 8;
 }
 
 // Page metadata counts category entries (a path staged and unstaged is two

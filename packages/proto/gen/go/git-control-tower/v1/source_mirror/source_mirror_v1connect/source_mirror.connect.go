@@ -39,6 +39,9 @@ const (
 	// SourceMirrorServiceGetMirrorOperationProcedure is the fully-qualified name of the
 	// SourceMirrorService's GetMirrorOperation RPC.
 	SourceMirrorServiceGetMirrorOperationProcedure = "/vrooli.git_control_tower.v1.source_mirror.SourceMirrorService/GetMirrorOperation"
+	// SourceMirrorServiceListMirrorOperationsProcedure is the fully-qualified name of the
+	// SourceMirrorService's ListMirrorOperations RPC.
+	SourceMirrorServiceListMirrorOperationsProcedure = "/vrooli.git_control_tower.v1.source_mirror.SourceMirrorService/ListMirrorOperations"
 	// SourceMirrorServiceConfirmMirrorProcedure is the fully-qualified name of the
 	// SourceMirrorService's ConfirmMirror RPC.
 	SourceMirrorServiceConfirmMirrorProcedure = "/vrooli.git_control_tower.v1.source_mirror.SourceMirrorService/ConfirmMirror"
@@ -52,6 +55,7 @@ const (
 type SourceMirrorServiceClient interface {
 	PrepareMirror(context.Context, *connect.Request[source_mirror.PrepareMirrorRequest]) (*connect.Response[source_mirror.MirrorOperation], error)
 	GetMirrorOperation(context.Context, *connect.Request[source_mirror.GetMirrorOperationRequest]) (*connect.Response[source_mirror.MirrorOperation], error)
+	ListMirrorOperations(context.Context, *connect.Request[source_mirror.ListMirrorOperationsRequest]) (*connect.Response[source_mirror.ListMirrorOperationsResponse], error)
 	ConfirmMirror(context.Context, *connect.Request[source_mirror.ConfirmMirrorRequest]) (*connect.Response[source_mirror.MirrorIntent], error)
 	ApplyMirror(context.Context, *connect.Request[source_mirror.ApplyMirrorRequest]) (*connect.Response[source_mirror.MirrorOperation], error)
 }
@@ -80,6 +84,12 @@ func NewSourceMirrorServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(sourceMirrorServiceMethods.ByName("GetMirrorOperation")),
 			connect.WithClientOptions(opts...),
 		),
+		listMirrorOperations: connect.NewClient[source_mirror.ListMirrorOperationsRequest, source_mirror.ListMirrorOperationsResponse](
+			httpClient,
+			baseURL+SourceMirrorServiceListMirrorOperationsProcedure,
+			connect.WithSchema(sourceMirrorServiceMethods.ByName("ListMirrorOperations")),
+			connect.WithClientOptions(opts...),
+		),
 		confirmMirror: connect.NewClient[source_mirror.ConfirmMirrorRequest, source_mirror.MirrorIntent](
 			httpClient,
 			baseURL+SourceMirrorServiceConfirmMirrorProcedure,
@@ -97,10 +107,11 @@ func NewSourceMirrorServiceClient(httpClient connect.HTTPClient, baseURL string,
 
 // sourceMirrorServiceClient implements SourceMirrorServiceClient.
 type sourceMirrorServiceClient struct {
-	prepareMirror      *connect.Client[source_mirror.PrepareMirrorRequest, source_mirror.MirrorOperation]
-	getMirrorOperation *connect.Client[source_mirror.GetMirrorOperationRequest, source_mirror.MirrorOperation]
-	confirmMirror      *connect.Client[source_mirror.ConfirmMirrorRequest, source_mirror.MirrorIntent]
-	applyMirror        *connect.Client[source_mirror.ApplyMirrorRequest, source_mirror.MirrorOperation]
+	prepareMirror        *connect.Client[source_mirror.PrepareMirrorRequest, source_mirror.MirrorOperation]
+	getMirrorOperation   *connect.Client[source_mirror.GetMirrorOperationRequest, source_mirror.MirrorOperation]
+	listMirrorOperations *connect.Client[source_mirror.ListMirrorOperationsRequest, source_mirror.ListMirrorOperationsResponse]
+	confirmMirror        *connect.Client[source_mirror.ConfirmMirrorRequest, source_mirror.MirrorIntent]
+	applyMirror          *connect.Client[source_mirror.ApplyMirrorRequest, source_mirror.MirrorOperation]
 }
 
 // PrepareMirror calls vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.PrepareMirror.
@@ -112,6 +123,12 @@ func (c *sourceMirrorServiceClient) PrepareMirror(ctx context.Context, req *conn
 // vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.GetMirrorOperation.
 func (c *sourceMirrorServiceClient) GetMirrorOperation(ctx context.Context, req *connect.Request[source_mirror.GetMirrorOperationRequest]) (*connect.Response[source_mirror.MirrorOperation], error) {
 	return c.getMirrorOperation.CallUnary(ctx, req)
+}
+
+// ListMirrorOperations calls
+// vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.ListMirrorOperations.
+func (c *sourceMirrorServiceClient) ListMirrorOperations(ctx context.Context, req *connect.Request[source_mirror.ListMirrorOperationsRequest]) (*connect.Response[source_mirror.ListMirrorOperationsResponse], error) {
+	return c.listMirrorOperations.CallUnary(ctx, req)
 }
 
 // ConfirmMirror calls vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.ConfirmMirror.
@@ -129,6 +146,7 @@ func (c *sourceMirrorServiceClient) ApplyMirror(ctx context.Context, req *connec
 type SourceMirrorServiceHandler interface {
 	PrepareMirror(context.Context, *connect.Request[source_mirror.PrepareMirrorRequest]) (*connect.Response[source_mirror.MirrorOperation], error)
 	GetMirrorOperation(context.Context, *connect.Request[source_mirror.GetMirrorOperationRequest]) (*connect.Response[source_mirror.MirrorOperation], error)
+	ListMirrorOperations(context.Context, *connect.Request[source_mirror.ListMirrorOperationsRequest]) (*connect.Response[source_mirror.ListMirrorOperationsResponse], error)
 	ConfirmMirror(context.Context, *connect.Request[source_mirror.ConfirmMirrorRequest]) (*connect.Response[source_mirror.MirrorIntent], error)
 	ApplyMirror(context.Context, *connect.Request[source_mirror.ApplyMirrorRequest]) (*connect.Response[source_mirror.MirrorOperation], error)
 }
@@ -152,6 +170,12 @@ func NewSourceMirrorServiceHandler(svc SourceMirrorServiceHandler, opts ...conne
 		connect.WithSchema(sourceMirrorServiceMethods.ByName("GetMirrorOperation")),
 		connect.WithHandlerOptions(opts...),
 	)
+	sourceMirrorServiceListMirrorOperationsHandler := connect.NewUnaryHandler(
+		SourceMirrorServiceListMirrorOperationsProcedure,
+		svc.ListMirrorOperations,
+		connect.WithSchema(sourceMirrorServiceMethods.ByName("ListMirrorOperations")),
+		connect.WithHandlerOptions(opts...),
+	)
 	sourceMirrorServiceConfirmMirrorHandler := connect.NewUnaryHandler(
 		SourceMirrorServiceConfirmMirrorProcedure,
 		svc.ConfirmMirror,
@@ -170,6 +194,8 @@ func NewSourceMirrorServiceHandler(svc SourceMirrorServiceHandler, opts ...conne
 			sourceMirrorServicePrepareMirrorHandler.ServeHTTP(w, r)
 		case SourceMirrorServiceGetMirrorOperationProcedure:
 			sourceMirrorServiceGetMirrorOperationHandler.ServeHTTP(w, r)
+		case SourceMirrorServiceListMirrorOperationsProcedure:
+			sourceMirrorServiceListMirrorOperationsHandler.ServeHTTP(w, r)
 		case SourceMirrorServiceConfirmMirrorProcedure:
 			sourceMirrorServiceConfirmMirrorHandler.ServeHTTP(w, r)
 		case SourceMirrorServiceApplyMirrorProcedure:
@@ -189,6 +215,10 @@ func (UnimplementedSourceMirrorServiceHandler) PrepareMirror(context.Context, *c
 
 func (UnimplementedSourceMirrorServiceHandler) GetMirrorOperation(context.Context, *connect.Request[source_mirror.GetMirrorOperationRequest]) (*connect.Response[source_mirror.MirrorOperation], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.GetMirrorOperation is not implemented"))
+}
+
+func (UnimplementedSourceMirrorServiceHandler) ListMirrorOperations(context.Context, *connect.Request[source_mirror.ListMirrorOperationsRequest]) (*connect.Response[source_mirror.ListMirrorOperationsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.git_control_tower.v1.source_mirror.SourceMirrorService.ListMirrorOperations is not implemented"))
 }
 
 func (UnimplementedSourceMirrorServiceHandler) ConfirmMirror(context.Context, *connect.Request[source_mirror.ConfirmMirrorRequest]) (*connect.Response[source_mirror.MirrorIntent], error) {

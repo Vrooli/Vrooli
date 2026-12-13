@@ -1,138 +1,127 @@
 package lifecycle
 
 import (
-	"strings"
+	"fmt"
 
+	"github.com/vrooli/vrooli/internal/lifecycle/transition"
 	"github.com/vrooli/vrooli/internal/scenario"
+	"github.com/vrooli/vrooli/internal/scenarioruntime"
 )
 
-// Plan → execute decomposition of startScenario (plan Phase 2). The runtime
-// state is OBSERVED once (observeRuntime, all the IO), the start decision is
-// PLANNED purely (planStart, table-tested without processes), and the steps
-// are EXECUTED by executeStart. Restart shares the pipeline: it is a start
-// whose options carry stopFirst.
-
-// runtimeObservation is everything planStart needs to know about the world:
-// the registry view of this instance plus the health and freshness verdicts
-// (both only evaluated for an authoritative instance — freshness first, then
-// the health probe, preserving the historical evaluation order and cost).
 type runtimeObservation struct {
-	View           registryRuntimeView
-	Healthy        bool
-	FreshnessStale bool
+	View     registryRuntimeView
+	Snapshot scenarioruntime.HealthSnapshot
+	Facts    transition.Facts
+	Reasons  []string
+	BuildEnv map[string]string
 }
 
-func (r *Runner) observeRuntime(item scenario.Scenario, forceSetup bool, session *startSession) (runtimeObservation, error) {
-	view, err := r.lookupRegistryRuntime(session.context(), item)
-	if err != nil {
-		return runtimeObservation{}, err
+func startIntent(opts StartOptions, forceSetup bool) transition.Intent {
+	switch {
+	case opts.stopFirst:
+		return transition.Restart
+	case forceSetup:
+		return transition.ForceSetup
+	case opts.refreshDependency:
+		return transition.RefreshDependency
+	default:
+		return transition.Ensure
 	}
-	obs := runtimeObservation{View: view}
+}
+
+func (r *Runner) observeRuntime(item scenario.Scenario, opts StartOptions, forceSetup bool, session *startSession) (runtimeObservation, error) {
+	obs := runtimeObservation{Facts: transition.Facts{Intent: startIntent(opts, forceSetup), Presence: transition.Absent, Freshness: transition.Unknown}}
+	if opts.restartAfterStop {
+		return obs, nil
+	}
+	ctx := session.context()
+	view, err := r.lookupRegistryRuntime(ctx, item)
+	if err != nil {
+		return obs, err
+	}
+	obs.View = view
+	obs.Facts.Presence = view.presence()
 	if !view.Authoritative {
 		return obs, nil
 	}
-	// Reuse is gated on FRESHNESS only (not provisioning): a healthy running
-	// instance is kept unless a binaries/ui-bundle check is stale.
-	stale, _, err := r.setupNeededCached(item, forceSetup, session)
+	var serving bool
+	obs.Snapshot, serving = r.probeRegistryRuntime(ctx, item, view, false)
+	if err := ctx.Err(); err != nil {
+		return obs, err
+	}
+	if !serving && obs.Snapshot.Status == scenarioruntime.HealthStatusUnknown {
+		// Missing process or generation evidence is insufficient for replacement.
+		return obs, fmt.Errorf("cannot verify serving owner of %q: %s", item.Slug, obs.Snapshot.Error)
+	}
+	obs.Facts.Readiness = transition.Unavailable
+	if serving {
+		obs.Facts.Readiness = transition.Serving
+	}
+	err = r.observeFreshness(&obs, item, forceSetup, session)
 	if err != nil {
-		return runtimeObservation{}, err
-	}
-	obs.FreshnessStale = stale
-	obs.Healthy = r.isRegistryRuntimeHealthy(item, view)
-	return obs, nil
-}
-
-func (o runtimeObservation) planInput() startPlanInput {
-	return startPlanInput{
-		RegistryPresent:       o.View.Present,
-		RegistryAuthoritative: o.View.Authoritative,
-		Healthy:               o.Healthy,
-		FreshnessStale:        o.FreshnessStale,
-	}
-}
-
-// startPlanInput is the pure decision input for planStart.
-type startPlanInput struct {
-	// RegistryPresent: some registry instance row exists for this instance
-	// (authoritative or not).
-	RegistryPresent bool
-	// RegistryAuthoritative: the registry instance survived reconciliation
-	// (lease fresh, evidence consistent) and speaks for a live runtime.
-	RegistryAuthoritative bool
-	// Healthy: the authoritative instance passed the strict data-plane probe
-	// (isRegistryRuntimeHealthy). Meaningless unless RegistryAuthoritative.
-	Healthy bool
-	// FreshnessStale: the freshness engine reports a checked artifact stale.
-	// Meaningless unless RegistryAuthoritative (only evaluated then).
-	FreshnessStale bool
-}
-
-// startAction is the action the executor must take for one observed instance.
-// Keeping the action separate from its causes prevents restart policy from
-// being encoded as presentation text.
-type startAction uint8
-
-const (
-	// actionStartFresh launches without stopping a prior runtime.
-	actionStartFresh startAction = iota
-	// actionReuse keeps the healthy, current runtime and returns AlreadyRunning.
-	actionReuse
-	// actionReplace retires the observed runtime before starting its replacement.
-	actionReplace
-)
-
-// restartCauses captures policy facts that made replacement necessary. Causes
-// stay typed through planning and become display text only at the logging
-// boundary.
-type restartCauses struct {
-	unhealthy       bool
-	stale           bool
-	staleRegistry   bool
-	explicitRestart bool
-}
-
-func (c restartCauses) String() string {
-	reasons := make([]string, 0, 2)
-	if c.unhealthy {
-		reasons = append(reasons, "unhealthy")
-	}
-	if c.stale {
-		reasons = append(reasons, "stale")
-	}
-	if c.staleRegistry {
-		reasons = append(reasons, "stale registry instance")
-	}
-	if c.explicitRestart {
-		reasons = append(reasons, "restart requested")
-	}
-	return strings.Join(reasons, "; ")
-}
-
-// startPlan is planStart's pure output: one action plus the facts that justify
-// replacing an existing runtime. Fresh start and reuse have no restart causes.
-type startPlan struct {
-	Action startAction
-	Causes restartCauses
-}
-
-// planStart is the pure reuse-vs-restart-vs-fresh decision, table-tested
-// without processes. Policy:
-//   - authoritative + healthy + fresh → reuse
-//   - authoritative but unhealthy or stale → stop, settle, start
-//   - present but non-authoritative → stop (cleanup leftover claims), settle, start
-//   - absent → fresh start
-func planStart(in startPlanInput) startPlan {
-	if in.RegistryAuthoritative {
-		if in.Healthy && !in.FreshnessStale {
-			return startPlan{Action: actionReuse}
+		if ctx.Err() != nil || !serving || obs.Facts.Intent != transition.Ensure {
+			return obs, err
 		}
-		return startPlan{
-			Action: actionReplace,
-			Causes: restartCauses{unhealthy: !in.Healthy, stale: in.FreshnessStale},
+		obs.Reasons = []string{err.Error()}
+		return obs, nil
+	}
+	return obs, ctx.Err()
+}
+
+// observeFreshness never infers a serving failure from a source read.
+// Only affirmative evidence of drift can activate a declared refresh.
+func (r *Runner) observeFreshness(obs *runtimeObservation, item scenario.Scenario, forceSetup bool, session *startSession) error {
+	ctx, view := session.context(), obs.View
+	var err error
+	obs.BuildEnv, err = r.compilerBuildEnvironmentForRuntime(ctx, item, view)
+	if err != nil {
+		return err
+	}
+	stale, reasons, err := r.setupNeededCachedWithBuildEnv(item, forceSetup, session, obs.BuildEnv)
+	if err != nil {
+		return err
+	}
+	obs.Reasons = reasons
+	obs.Facts.Freshness = transition.Current
+	if stale {
+		obs.Facts.Freshness = transition.Stale
+		return nil
+	}
+	if obs.Facts.Readiness == transition.Serving {
+		switch {
+		case view.Instance.RuntimeReleaseID != item.RetainedReleaseID:
+			obs.Facts.Freshness = transition.Stale
+			obs.Reasons = append(obs.Reasons, "serving release differs from selected release")
+		case view.Instance.BuildIdentity == "":
+			obs.Facts.Freshness = transition.Unknown
+			obs.Reasons = append(obs.Reasons, "serving build identity unavailable")
+		default:
+			current, err := scenarioBuildIdentity(item)
+			if err != nil {
+				obs.Facts.Freshness = transition.Unknown
+				obs.Reasons = append(obs.Reasons, err.Error())
+			} else if !buildIdentityMatches(view.Instance.BuildIdentity, current) {
+				obs.Facts.Freshness = transition.Stale
+				obs.Reasons = append(obs.Reasons, "serving build identity differs from current sources")
+			}
 		}
 	}
-	if in.RegistryPresent {
-		return startPlan{Action: actionReplace, Causes: restartCauses{staleRegistry: true}}
+	return ctx.Err()
+}
+
+func (view registryRuntimeView) presence() transition.Presence {
+	switch {
+	case view.UnverifiedReason != "":
+		return transition.Unverified
+	case view.Authoritative:
+		return transition.Authoritative
+	case view.Present:
+		return transition.Registered
+	default:
+		return transition.Absent
 	}
-	return startPlan{Action: actionStartFresh}
+}
+
+func (view registryRuntimeView) blockedTransition(name string) error {
+	return fmt.Errorf("cannot replace %q while runtime ownership is unverified: %s", name, view.UnverifiedReason)
 }

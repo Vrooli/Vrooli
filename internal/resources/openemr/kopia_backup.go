@@ -41,7 +41,7 @@ func (o *Owner) BackupKopiaSnapshot(ctx context.Context, id, snapshot, destinati
 	if err != nil {
 		return Receipt{}, err
 	}
-	if inside(o.DataRoot, dest) {
+	if inside(o.DataRoot, dest) || inside(o.pathsRootCredential(), dest) {
 		return Receipt{}, errors.New("Kopia repository must be outside OpenEMR resource state")
 	}
 	if err = rejectSymlinkPath(dest); err != nil {
@@ -129,7 +129,10 @@ func (o *Owner) backupKopiaSnapshot(ctx context.Context, id, snapshot, destinati
 	} else {
 		connectionArgs = append(connectionArgs, "--disable-file-logging", "--disable-content-log")
 	}
-	password, err := o.ensureKopiaSecret(p.KopiaSecret)
+	if err = o.migrateKopiaConfig(p, repoKey, config, legacyConfig); err != nil {
+		return Receipt{}, err
+	}
+	password, err := o.ensureKopiaSecret(p.KopiaSecret, p.LegacyKopiaSecret)
 	if err != nil {
 		return Receipt{}, err
 	}
@@ -224,8 +227,8 @@ func snapshotVersion(snapshot string) string {
 	return m.Version
 }
 
-func (o *Owner) ensureKopiaSecret(path string) (string, error) {
-	if err := rejectSymlinkPath(filepath.Dir(path)); err != nil {
+func (o *Owner) ensureKopiaSecret(path, legacyPath string) (string, error) {
+	if err := ensurePrivateDirectoryTree(o.pathsRootCredential(), filepath.Dir(path)); err != nil {
 		return "", err
 	}
 	if info, err := os.Lstat(path); err == nil {
@@ -240,6 +243,15 @@ func (o *Owner) ensureKopiaSecret(path string) (string, error) {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", err
 	}
+	if copied, copyErr := copyPrivateFileIfPresent(legacyPath, path); copyErr != nil {
+		return "", fmt.Errorf("migrate legacy Kopia password: %w", copyErr)
+	} else if copied {
+		b, readErr := os.ReadFile(path)
+		if readErr != nil {
+			return "", readErr
+		}
+		return strings.TrimSpace(string(b)), nil
+	}
 	value, err := secret()
 	if err != nil {
 		return "", err
@@ -248,6 +260,27 @@ func (o *Owner) ensureKopiaSecret(path string) (string, error) {
 		return "", err
 	}
 	return value, nil
+}
+
+func (o *Owner) migrateKopiaConfig(p paths, repoKey, destination, previousInstanceConfig string) error {
+	if err := ensurePrivateDirectoryTree(o.pathsRootCredential(), p.KopiaRoot); err != nil {
+		return err
+	}
+	if _, err := os.Lstat(destination); err == nil {
+		return nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	for _, source := range []string{filepath.Join(p.LegacyKopiaRoot, repoKey+".config"), previousInstanceConfig} {
+		copied, err := copyPrivateFileIfPresent(source, destination)
+		if err != nil {
+			return fmt.Errorf("migrate legacy Kopia config: %w", err)
+		}
+		if copied {
+			return nil
+		}
+	}
+	return nil
 }
 
 func runKopia(ctx context.Context, overrides map[string]string, args ...string) ([]byte, error) {

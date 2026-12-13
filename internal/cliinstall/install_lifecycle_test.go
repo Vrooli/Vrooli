@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -59,22 +60,22 @@ func TestCLIInstallAdmissionReleasesLeaseOnTerminationSignal(t *testing.T) {
 	}
 }
 
-// The owner identity carries the holder's PID and start token so the ledger can
-// release the claim when the holder is killed before it can.
-func TestCLIBuildOwnerIDBindsProcessIdentity(t *testing.T) {
+// The owner identity names the CLI and the run only. The broker records the
+// holding process as a typed holder, so no PID is encoded in the owner id.
+func TestCLIBuildOwnerIDCarriesNoProcessIdentity(t *testing.T) {
 	id, err := cliBuildOwnerID("resource-demo")
 	if err != nil {
 		t.Fatal(err)
 	}
-	match := regexp.MustCompile(`^cli-install:pid-(\d+)-(\d+):resource-demo-[0-9a-f]{24}$`).FindStringSubmatch(id)
-	if match == nil {
-		t.Fatalf("owner id %q does not carry pid and start token", id)
+	if !regexp.MustCompile(`^cli-install:resource-demo:[0-9a-f]{24}$`).MatchString(id) {
+		t.Fatalf("owner id %q, want cli-install:resource-demo:<nonce>", id)
 	}
-	if pid, _ := strconv.Atoi(match[1]); pid != os.Getpid() {
-		t.Fatalf("owner id pid = %d, want %d", pid, os.Getpid())
+	if strings.Contains(id, "pid") || strings.Contains(id, strconv.Itoa(os.Getpid())) {
+		t.Fatalf("owner id %q encodes the process identity", id)
 	}
-	if want, err := internalcapacity.ProcessStartIdentity(os.Getpid()); err != nil || match[2] != want {
-		t.Fatalf("owner id start token = %s, want %s (%v)", match[2], want, err)
+	other, err := cliBuildOwnerID("resource-demo")
+	if err != nil || other == id {
+		t.Fatalf("second owner id = %q (%v), want a distinct run", other, err)
 	}
 }
 

@@ -17,6 +17,7 @@ import (
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/artifactlock"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
+	"github.com/vrooli/vrooli/internal/tuning"
 )
 
 const (
@@ -207,7 +208,7 @@ func (p Profile) stage(ctx context.Context, parent string, items []input) (strin
 			return "", fmt.Errorf("stage %s: %w", item.Name, err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(candidate, Manifest), p.manifest, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(candidate, Manifest), p.manifest, tuning.PermSecret); err != nil {
 		return "", err
 	}
 	if err := ctx.Err(); err != nil {

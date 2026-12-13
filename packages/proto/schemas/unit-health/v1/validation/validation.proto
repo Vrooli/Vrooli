@@ -3,6 +3,7 @@ syntax = "proto3";
 package vrooli.unit_health.v1.validation;
 
 import "common/v1/maturity.proto";
+import "scenario-validation/v1/validation.proto";
 import "unit-health/v1/validation/test_quality.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/unit-health/v1/validation;validation_v1";
@@ -79,6 +80,10 @@ message ValidateScenarioRequest {
   string reviewed_cohort_id = 7;
   string reviewed_source_identity = 8;
   uint32 reviewed_observation_count = 9;
+  // Repository-relative external files that affect test evidence. The
+  // provider resolves and hashes them into evidence and reliability identity.
+  string repository_root = 10;
+  repeated vrooli.scenario_validation.v1.ExternalInputRoot external_inputs = 11;
 }
 
 message ValidateScenarioResponse {

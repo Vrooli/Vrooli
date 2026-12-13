@@ -637,7 +637,6 @@ func TestResidencyStartedTransitionBlocksClaimGenerationMutations(t *testing.T) 
 			_, err := store.UpshiftClaim(ctx, claim.ClaimID, claim.Generation, "larger", 150)
 			return err
 		}},
-		{"preempt", func() error { _, err := store.PreemptClaim(ctx, claim.ClaimID, claim.Generation, "idle"); return err }},
 	}
 	for _, mutation := range mutations {
 		t.Run(mutation.name, func(t *testing.T) {

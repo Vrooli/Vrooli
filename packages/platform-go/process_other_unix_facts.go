@@ -29,3 +29,7 @@ func pidIsAlive(pid int) bool {
 func readProcessEnvironment(int) (map[string]string, error) {
 	return nil, fmt.Errorf("platform: process environment inspection is not supported on this platform: %w", ErrUnsupported)
 }
+
+func processGroupChildren() (func(int) ([]GroupMember, error), error) {
+	return nil, ErrUnsupported
+}

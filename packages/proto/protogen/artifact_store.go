@@ -29,6 +29,7 @@ const (
 	artifactSelectionSchemaVersion = 1
 	artifactLeaseSchemaVersion     = 1
 	defaultReaderLeaseTTL          = 2 * time.Minute
+	defaultMalformedLeaseGrace     = 10 * time.Minute
 	defaultSnapshotRetention       = 24 * time.Hour
 	// Each snapshot is a full copy of the generated tree (~100 MB). The
 	// retention window alone grows with publication frequency, so collection
@@ -341,14 +342,13 @@ func (s *Store) selectionStatus(path string) ArtifactSelectionStatus {
 	}
 	status.Artifact = record.ArtifactID
 	status.Snapshot = record.Snapshot
-	snapshot, err := s.snapshotForSelectionLocked(record)
+	metadata, err := s.metadataForSelectionLocked(record)
 	if err != nil {
 		status.Error = err.Error()
 		return status
 	}
-	status.Metadata = snapshot.Metadata
+	status.Metadata = metadata
 	status.Valid = true
-	_ = snapshot.Close()
 	return status
 }
 
@@ -629,28 +629,44 @@ func (s *Store) resolveLastGoodLocked() (*Snapshot, error) {
 }
 
 func (s *Store) snapshotForSelectionLocked(record selectionRecord) (*Snapshot, error) {
-	if err := validateSelection(record); err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrArtifactRecordCorrupt, err)
-	}
-	path, err := secureJoin(s.Root, record.Snapshot)
+	metadata, err := s.metadataForSelectionLocked(record)
 	if err != nil {
-		return nil, err
-	}
-	metadata, err := readMetadata(filepath.Join(path, "metadata.json"))
-	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrArtifactIncomplete, err)
-	}
-	if metadata.ArtifactID != record.ArtifactID || metadataDigest(metadata) != record.Metadata {
-		return nil, fmt.Errorf("%w: selection metadata does not match snapshot", ErrArtifactDigestMismatch)
-	}
-	if err := validateSnapshot(path, metadata); err != nil {
 		return nil, err
 	}
 	lease, err := s.acquireLeaseLocked(metadata.ArtifactID)
 	if err != nil {
 		return nil, err
 	}
+	path, err := secureJoin(s.Root, record.Snapshot)
+	if err != nil {
+		_ = lease.Close()
+		return nil, err
+	}
 	return &Snapshot{ArtifactID: metadata.ArtifactID, Root: filepath.Join(path, "gen"), Metadata: metadata, lease: lease}, nil
+}
+
+// metadataForSelectionLocked validates a selection and its snapshot without
+// acquiring a reader lease. Status uses this read-only path; consumers use
+// snapshotForSelectionLocked so collection cannot remove a snapshot they read.
+func (s *Store) metadataForSelectionLocked(record selectionRecord) (ArtifactMetadata, error) {
+	if err := validateSelection(record); err != nil {
+		return ArtifactMetadata{}, fmt.Errorf("%w: %v", ErrArtifactRecordCorrupt, err)
+	}
+	path, err := secureJoin(s.Root, record.Snapshot)
+	if err != nil {
+		return ArtifactMetadata{}, err
+	}
+	metadata, err := readMetadata(filepath.Join(path, "metadata.json"))
+	if err != nil {
+		return ArtifactMetadata{}, fmt.Errorf("%w: %v", ErrArtifactIncomplete, err)
+	}
+	if metadata.ArtifactID != record.ArtifactID || metadataDigest(metadata) != record.Metadata {
+		return ArtifactMetadata{}, fmt.Errorf("%w: selection metadata does not match snapshot", ErrArtifactDigestMismatch)
+	}
+	if err := validateSnapshot(path, metadata); err != nil {
+		return ArtifactMetadata{}, err
+	}
+	return metadata, nil
 }
 
 type Snapshot struct {
@@ -861,7 +877,21 @@ func (s *Store) collectLocked(now time.Time) (int, error) {
 		path := filepath.Join(leaseRoot, entry.Name())
 		record, readErr := readLease(path)
 		if readErr != nil {
-			// Possibly a lease still being written; leave it alone.
+			// A recently created record may still be in its write window. Old
+			// partial records cannot represent a live lease and otherwise become
+			// permanent GC blockers after a killed writer.
+			info, statErr := os.Stat(path)
+			if errors.Is(statErr, fs.ErrNotExist) {
+				continue
+			}
+			if statErr != nil {
+				return 0, fmt.Errorf("inspect malformed reader lease: %w", statErr)
+			}
+			if now.Sub(info.ModTime()) >= defaultMalformedLeaseGrace {
+				if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+					return 0, fmt.Errorf("remove stale malformed reader lease: %w", err)
+				}
+			}
 			continue
 		}
 		if record.ExpiresAt.After(now) {

@@ -3,11 +3,12 @@ package storage
 type Class string
 
 const (
-	ClassConfig Class = "config"
-	ClassData   Class = "data"
-	ClassCache  Class = "cache"
-	ClassLogs   Class = "logs"
-	ClassState  Class = "state"
+	ClassConfig     Class = "config"
+	ClassData       Class = "data"
+	ClassCredential Class = "credential"
+	ClassCache      Class = "cache"
+	ClassLogs       Class = "logs"
+	ClassState      Class = "state"
 )
 
 type Profile string
@@ -20,11 +21,12 @@ const (
 )
 
 type Paths struct {
-	ConfigDir string
-	DataDir   string
-	CacheDir  string
-	LogsDir   string
-	StateDir  string
+	ConfigDir     string
+	DataDir       string
+	CredentialDir string
+	CacheDir      string
+	LogsDir       string
+	StateDir      string
 }
 
 func (p Paths) ForClass(class Class) (string, error) {
@@ -33,6 +35,8 @@ func (p Paths) ForClass(class Class) (string, error) {
 		return p.ConfigDir, nil
 	case ClassData:
 		return p.DataDir, nil
+	case ClassCredential:
+		return p.CredentialDir, nil
 	case ClassCache:
 		return p.CacheDir, nil
 	case ClassLogs:

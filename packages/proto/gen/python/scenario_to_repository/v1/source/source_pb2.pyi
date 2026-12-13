@@ -10,23 +10,49 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class AnalyzeClosureRequest(_message.Message):
-    __slots__ = ("scenario", "source_root", "source_digest", "recipe_digest", "recipe", "snapshot")
+    __slots__ = ("scenario", "source_root", "source_digest", "recipe_digest", "recipe", "snapshot", "target_kind", "target_id")
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     SOURCE_ROOT_FIELD_NUMBER: _ClassVar[int]
     SOURCE_DIGEST_FIELD_NUMBER: _ClassVar[int]
     RECIPE_DIGEST_FIELD_NUMBER: _ClassVar[int]
     RECIPE_FIELD_NUMBER: _ClassVar[int]
     SNAPSHOT_FIELD_NUMBER: _ClassVar[int]
+    TARGET_KIND_FIELD_NUMBER: _ClassVar[int]
+    TARGET_ID_FIELD_NUMBER: _ClassVar[int]
     scenario: str
     source_root: str
     source_digest: str
     recipe_digest: str
     recipe: ExportRecipe
     snapshot: SourceSnapshot
-    def __init__(self, scenario: _Optional[str] = ..., source_root: _Optional[str] = ..., source_digest: _Optional[str] = ..., recipe_digest: _Optional[str] = ..., recipe: _Optional[_Union[ExportRecipe, _Mapping]] = ..., snapshot: _Optional[_Union[SourceSnapshot, _Mapping]] = ...) -> None: ...
+    target_kind: str
+    target_id: str
+    def __init__(self, scenario: _Optional[str] = ..., source_root: _Optional[str] = ..., source_digest: _Optional[str] = ..., recipe_digest: _Optional[str] = ..., recipe: _Optional[_Union[ExportRecipe, _Mapping]] = ..., snapshot: _Optional[_Union[SourceSnapshot, _Mapping]] = ..., target_kind: _Optional[str] = ..., target_id: _Optional[str] = ...) -> None: ...
+
+class ListSourceTargetsRequest(_message.Message):
+    __slots__ = ("kind", "query", "limit")
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    QUERY_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
+    kind: str
+    query: str
+    limit: int
+    def __init__(self, kind: _Optional[str] = ..., query: _Optional[str] = ..., limit: _Optional[int] = ...) -> None: ...
+
+class ListSourceTargetsResponse(_message.Message):
+    __slots__ = ("targets", "source_of_truth", "observed_at", "freshness")
+    TARGETS_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_OF_TRUTH_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    FRESHNESS_FIELD_NUMBER: _ClassVar[int]
+    targets: _containers.RepeatedCompositeFieldContainer[SourceTarget]
+    source_of_truth: str
+    observed_at: _timestamp_pb2.Timestamp
+    freshness: str
+    def __init__(self, targets: _Optional[_Iterable[_Union[SourceTarget, _Mapping]]] = ..., source_of_truth: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., freshness: _Optional[str] = ...) -> None: ...
 
 class ExportRecipe(_message.Message):
-    __slots__ = ("schema_version", "scenario", "mode", "closure_ref", "publish_policy_ref", "runtime_profile_ref", "archive_format", "deterministic", "recipe_digest")
+    __slots__ = ("schema_version", "scenario", "mode", "closure_ref", "publish_policy_ref", "runtime_profile_ref", "archive_format", "deterministic", "recipe_digest", "target_kind", "target_id", "layout_profile")
     SCHEMA_VERSION_FIELD_NUMBER: _ClassVar[int]
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     MODE_FIELD_NUMBER: _ClassVar[int]
@@ -36,6 +62,9 @@ class ExportRecipe(_message.Message):
     ARCHIVE_FORMAT_FIELD_NUMBER: _ClassVar[int]
     DETERMINISTIC_FIELD_NUMBER: _ClassVar[int]
     RECIPE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    TARGET_KIND_FIELD_NUMBER: _ClassVar[int]
+    TARGET_ID_FIELD_NUMBER: _ClassVar[int]
+    LAYOUT_PROFILE_FIELD_NUMBER: _ClassVar[int]
     schema_version: int
     scenario: str
     mode: str
@@ -45,7 +74,10 @@ class ExportRecipe(_message.Message):
     archive_format: str
     deterministic: bool
     recipe_digest: str
-    def __init__(self, schema_version: _Optional[int] = ..., scenario: _Optional[str] = ..., mode: _Optional[str] = ..., closure_ref: _Optional[str] = ..., publish_policy_ref: _Optional[str] = ..., runtime_profile_ref: _Optional[str] = ..., archive_format: _Optional[str] = ..., deterministic: _Optional[bool] = ..., recipe_digest: _Optional[str] = ...) -> None: ...
+    target_kind: str
+    target_id: str
+    layout_profile: str
+    def __init__(self, schema_version: _Optional[int] = ..., scenario: _Optional[str] = ..., mode: _Optional[str] = ..., closure_ref: _Optional[str] = ..., publish_policy_ref: _Optional[str] = ..., runtime_profile_ref: _Optional[str] = ..., archive_format: _Optional[str] = ..., deterministic: _Optional[bool] = ..., recipe_digest: _Optional[str] = ..., target_kind: _Optional[str] = ..., target_id: _Optional[str] = ..., layout_profile: _Optional[str] = ...) -> None: ...
 
 class SourceSnapshot(_message.Message):
     __slots__ = ("scenario", "source_digest", "closure_digest", "captured_at", "standing")
@@ -92,7 +124,7 @@ class RewriteProposal(_message.Message):
     def __init__(self, kind: _Optional[str] = ..., proposal_ref: _Optional[str] = ...) -> None: ...
 
 class SourceClosure(_message.Message):
-    __slots__ = ("source_digest", "scenario", "nodes", "files", "rewrites", "unresolved", "closure_digest")
+    __slots__ = ("source_digest", "scenario", "nodes", "files", "rewrites", "unresolved", "closure_digest", "source_targets")
     SOURCE_DIGEST_FIELD_NUMBER: _ClassVar[int]
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     NODES_FIELD_NUMBER: _ClassVar[int]
@@ -100,6 +132,7 @@ class SourceClosure(_message.Message):
     REWRITES_FIELD_NUMBER: _ClassVar[int]
     UNRESOLVED_FIELD_NUMBER: _ClassVar[int]
     CLOSURE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_TARGETS_FIELD_NUMBER: _ClassVar[int]
     source_digest: str
     scenario: str
     nodes: _containers.RepeatedCompositeFieldContainer[ClosureNode]
@@ -107,7 +140,18 @@ class SourceClosure(_message.Message):
     rewrites: _containers.RepeatedCompositeFieldContainer[RewriteProposal]
     unresolved: _containers.RepeatedScalarFieldContainer[str]
     closure_digest: str
-    def __init__(self, source_digest: _Optional[str] = ..., scenario: _Optional[str] = ..., nodes: _Optional[_Iterable[_Union[ClosureNode, _Mapping]]] = ..., files: _Optional[_Iterable[_Union[SourceFile, _Mapping]]] = ..., rewrites: _Optional[_Iterable[_Union[RewriteProposal, _Mapping]]] = ..., unresolved: _Optional[_Iterable[str]] = ..., closure_digest: _Optional[str] = ...) -> None: ...
+    source_targets: _containers.RepeatedCompositeFieldContainer[SourceTarget]
+    def __init__(self, source_digest: _Optional[str] = ..., scenario: _Optional[str] = ..., nodes: _Optional[_Iterable[_Union[ClosureNode, _Mapping]]] = ..., files: _Optional[_Iterable[_Union[SourceFile, _Mapping]]] = ..., rewrites: _Optional[_Iterable[_Union[RewriteProposal, _Mapping]]] = ..., unresolved: _Optional[_Iterable[str]] = ..., closure_digest: _Optional[str] = ..., source_targets: _Optional[_Iterable[_Union[SourceTarget, _Mapping]]] = ...) -> None: ...
+
+class SourceTarget(_message.Message):
+    __slots__ = ("kind", "id", "label")
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    ID_FIELD_NUMBER: _ClassVar[int]
+    LABEL_FIELD_NUMBER: _ClassVar[int]
+    kind: str
+    id: str
+    label: str
+    def __init__(self, kind: _Optional[str] = ..., id: _Optional[str] = ..., label: _Optional[str] = ...) -> None: ...
 
 class ClosureResponse(_message.Message):
     __slots__ = ("closure",)
@@ -116,18 +160,22 @@ class ClosureResponse(_message.Message):
     def __init__(self, closure: _Optional[_Union[SourceClosure, _Mapping]] = ...) -> None: ...
 
 class AssembleExportRequest(_message.Message):
-    __slots__ = ("scenario", "source_root", "source_digest", "recipe_yaml", "output_path")
+    __slots__ = ("scenario", "source_root", "source_digest", "recipe_yaml", "output_path", "target_kind", "target_id")
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     SOURCE_ROOT_FIELD_NUMBER: _ClassVar[int]
     SOURCE_DIGEST_FIELD_NUMBER: _ClassVar[int]
     RECIPE_YAML_FIELD_NUMBER: _ClassVar[int]
     OUTPUT_PATH_FIELD_NUMBER: _ClassVar[int]
+    TARGET_KIND_FIELD_NUMBER: _ClassVar[int]
+    TARGET_ID_FIELD_NUMBER: _ClassVar[int]
     scenario: str
     source_root: str
     source_digest: str
     recipe_yaml: str
     output_path: str
-    def __init__(self, scenario: _Optional[str] = ..., source_root: _Optional[str] = ..., source_digest: _Optional[str] = ..., recipe_yaml: _Optional[str] = ..., output_path: _Optional[str] = ...) -> None: ...
+    target_kind: str
+    target_id: str
+    def __init__(self, scenario: _Optional[str] = ..., source_root: _Optional[str] = ..., source_digest: _Optional[str] = ..., recipe_yaml: _Optional[str] = ..., output_path: _Optional[str] = ..., target_kind: _Optional[str] = ..., target_id: _Optional[str] = ...) -> None: ...
 
 class ArtifactManifestEntry(_message.Message):
     __slots__ = ("path", "sha256", "mode", "source_path", "size_bytes")
@@ -144,7 +192,7 @@ class ArtifactManifestEntry(_message.Message):
     def __init__(self, path: _Optional[str] = ..., sha256: _Optional[str] = ..., mode: _Optional[int] = ..., source_path: _Optional[str] = ..., size_bytes: _Optional[int] = ...) -> None: ...
 
 class Artifact(_message.Message):
-    __slots__ = ("artifact_id", "source_digest", "recipe_digest", "closure_digest", "files", "manifest_digest", "archive_digest", "archive_path", "status")
+    __slots__ = ("artifact_id", "source_digest", "recipe_digest", "closure_digest", "files", "manifest_digest", "archive_digest", "archive_path", "status", "layout_profile")
     ARTIFACT_ID_FIELD_NUMBER: _ClassVar[int]
     SOURCE_DIGEST_FIELD_NUMBER: _ClassVar[int]
     RECIPE_DIGEST_FIELD_NUMBER: _ClassVar[int]
@@ -154,6 +202,7 @@ class Artifact(_message.Message):
     ARCHIVE_DIGEST_FIELD_NUMBER: _ClassVar[int]
     ARCHIVE_PATH_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
+    LAYOUT_PROFILE_FIELD_NUMBER: _ClassVar[int]
     artifact_id: str
     source_digest: str
     recipe_digest: str
@@ -163,7 +212,8 @@ class Artifact(_message.Message):
     archive_digest: str
     archive_path: str
     status: str
-    def __init__(self, artifact_id: _Optional[str] = ..., source_digest: _Optional[str] = ..., recipe_digest: _Optional[str] = ..., closure_digest: _Optional[str] = ..., files: _Optional[_Iterable[_Union[ArtifactManifestEntry, _Mapping]]] = ..., manifest_digest: _Optional[str] = ..., archive_digest: _Optional[str] = ..., archive_path: _Optional[str] = ..., status: _Optional[str] = ...) -> None: ...
+    layout_profile: str
+    def __init__(self, artifact_id: _Optional[str] = ..., source_digest: _Optional[str] = ..., recipe_digest: _Optional[str] = ..., closure_digest: _Optional[str] = ..., files: _Optional[_Iterable[_Union[ArtifactManifestEntry, _Mapping]]] = ..., manifest_digest: _Optional[str] = ..., archive_digest: _Optional[str] = ..., archive_path: _Optional[str] = ..., status: _Optional[str] = ..., layout_profile: _Optional[str] = ...) -> None: ...
 
 class ArtifactResponse(_message.Message):
     __slots__ = ("artifact",)
@@ -282,7 +332,7 @@ class GetDistributionRequest(_message.Message):
     def __init__(self, distribution_id: _Optional[str] = ...) -> None: ...
 
 class Distribution(_message.Message):
-    __slots__ = ("distribution_id", "scenario", "source_digest", "recipe_digest", "artifact_id", "verification_status", "publication_status", "destination_kind", "destination_reference", "last_verified_revision", "updated_at", "closure_digest", "policy_digest", "artifact_digest", "verification_receipt", "deployment_manager_decision", "source_of_truth", "source_timestamp", "freshness", "drift_state", "destination_revision", "readback_receipt", "workflow_url")
+    __slots__ = ("distribution_id", "scenario", "source_digest", "recipe_digest", "artifact_id", "verification_status", "publication_status", "destination_kind", "destination_reference", "last_verified_revision", "updated_at", "closure_digest", "policy_digest", "artifact_digest", "verification_receipt", "deployment_manager_decision", "source_of_truth", "source_timestamp", "freshness", "drift_state", "destination_revision", "readback_receipt", "workflow_url", "target_kind", "target_id", "layout_profile")
     DISTRIBUTION_ID_FIELD_NUMBER: _ClassVar[int]
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     SOURCE_DIGEST_FIELD_NUMBER: _ClassVar[int]
@@ -306,6 +356,9 @@ class Distribution(_message.Message):
     DESTINATION_REVISION_FIELD_NUMBER: _ClassVar[int]
     READBACK_RECEIPT_FIELD_NUMBER: _ClassVar[int]
     WORKFLOW_URL_FIELD_NUMBER: _ClassVar[int]
+    TARGET_KIND_FIELD_NUMBER: _ClassVar[int]
+    TARGET_ID_FIELD_NUMBER: _ClassVar[int]
+    LAYOUT_PROFILE_FIELD_NUMBER: _ClassVar[int]
     distribution_id: str
     scenario: str
     source_digest: str
@@ -329,7 +382,10 @@ class Distribution(_message.Message):
     destination_revision: str
     readback_receipt: str
     workflow_url: str
-    def __init__(self, distribution_id: _Optional[str] = ..., scenario: _Optional[str] = ..., source_digest: _Optional[str] = ..., recipe_digest: _Optional[str] = ..., artifact_id: _Optional[str] = ..., verification_status: _Optional[str] = ..., publication_status: _Optional[str] = ..., destination_kind: _Optional[str] = ..., destination_reference: _Optional[str] = ..., last_verified_revision: _Optional[str] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., closure_digest: _Optional[str] = ..., policy_digest: _Optional[str] = ..., artifact_digest: _Optional[str] = ..., verification_receipt: _Optional[str] = ..., deployment_manager_decision: _Optional[str] = ..., source_of_truth: _Optional[str] = ..., source_timestamp: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., freshness: _Optional[str] = ..., drift_state: _Optional[str] = ..., destination_revision: _Optional[str] = ..., readback_receipt: _Optional[str] = ..., workflow_url: _Optional[str] = ...) -> None: ...
+    target_kind: str
+    target_id: str
+    layout_profile: str
+    def __init__(self, distribution_id: _Optional[str] = ..., scenario: _Optional[str] = ..., source_digest: _Optional[str] = ..., recipe_digest: _Optional[str] = ..., artifact_id: _Optional[str] = ..., verification_status: _Optional[str] = ..., publication_status: _Optional[str] = ..., destination_kind: _Optional[str] = ..., destination_reference: _Optional[str] = ..., last_verified_revision: _Optional[str] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., closure_digest: _Optional[str] = ..., policy_digest: _Optional[str] = ..., artifact_digest: _Optional[str] = ..., verification_receipt: _Optional[str] = ..., deployment_manager_decision: _Optional[str] = ..., source_of_truth: _Optional[str] = ..., source_timestamp: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., freshness: _Optional[str] = ..., drift_state: _Optional[str] = ..., destination_revision: _Optional[str] = ..., readback_receipt: _Optional[str] = ..., workflow_url: _Optional[str] = ..., target_kind: _Optional[str] = ..., target_id: _Optional[str] = ..., layout_profile: _Optional[str] = ...) -> None: ...
 
 class DistributionResponse(_message.Message):
     __slots__ = ("distribution",)

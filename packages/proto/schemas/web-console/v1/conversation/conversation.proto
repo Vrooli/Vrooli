@@ -357,6 +357,16 @@ message GetResponse {
   // MESSAGES projection of the main thread's newest page only: the session's
   // agent threads, placed in the timeline at first_sequence.
   repeated ConversationThread threads = 9;
+  // Whole-session standing for the main Messages projection's current cursor.
+  // Absent on historical pages or other projections.
+  ConversationUnreadReplies unread_replies = 10;
+}
+
+message ConversationUnreadReplies {
+  int64 count = 1;
+  int64 first_sequence = 2;
+  string first_event_id = 3;
+  int64 through_sequence = 4;
 }
 
 // MessageCaptureState says whether Web Console can record this session's

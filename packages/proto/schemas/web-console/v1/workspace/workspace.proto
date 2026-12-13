@@ -30,6 +30,9 @@ service WorkspaceService {
   rpc CreateGroup(CreateGroupRequest) returns (CreateGroupResponse);
   rpc UpdateGroup(UpdateGroupRequest) returns (UpdateGroupResponse);
   rpc DeleteGroup(DeleteGroupRequest) returns (DeleteGroupResponse);
+  // Restores a closed group as one replay-safe aggregate operation. The
+  // operation_key and supplied group/role IDs are stable across retries.
+  rpc RestoreGroup(RestoreGroupRequest) returns (RestoreGroupResponse);
 
   // Roles are named positions inside a group. They are additive: a group
   // with no roles behaves exactly as it did before roles existed.
@@ -196,6 +199,23 @@ message DeleteGroupRequest {
 }
 
 message DeleteGroupResponse {}
+
+// RestoreGroupRequest replays a captured group snapshot. Group and role IDs
+// are the identities that existed before deletion, making a retry after a
+// committed-but-lost response recreate the same records instead of duplicates.
+message RestoreGroupRequest {
+  string operation_key = 1;
+  Group group = 2;
+  repeated Role roles = 3;
+  repeated string member_session_ids = 4;
+}
+
+// RestoreGroupResponse contains canonical persisted state after restoration.
+message RestoreGroupResponse {
+  Group group = 1;
+  repeated Role roles = 2;
+  repeated Pane panes = 3;
+}
 
 // ListRolesRequest returns every role, ordered by group then sort_order.
 // group_id filters to one group when non-empty.

@@ -42,7 +42,7 @@ func interruptContext() (context.Context, context.CancelFunc) {
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: protogen <generate|verify|descriptor|artifact|lint|format|breaking|clean|cleanup|refresh-vendor>")
+		return fmt.Errorf("usage: protogen <generate|verify|descriptor|artifact|lint|format|breaking|clean|clean-staging|cleanup|refresh-vendor>")
 	}
 	workingDir, err := os.Getwd()
 	if err != nil {
@@ -118,6 +118,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 			return err
 		}
 		return protogen.Clean(filepath.Join(protoRoot, "gen"))
+	case "clean-staging":
+		parents := append([]string{protogen.StagingRoot(protogen.ResolveArtifactRoot())}, protogen.InTreeStageParents(protoRoot)...)
+		return protogen.CleanStages(parents...)
 	case "cleanup":
 		fs := flag.NewFlagSet(command, flag.ContinueOnError)
 		fs.SetOutput(stderr)

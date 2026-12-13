@@ -634,8 +634,12 @@ type RunConfig struct {
 	// Effective weighted-token cap: the profile cap, narrowed by the run
 	// override. 0 means none.
 	MaxWeightedTokens int64 `protobuf:"varint,30,opt,name=max_weighted_tokens,json=maxWeightedTokens,proto3" json:"max_weighted_tokens,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Explicit shared-catalog MCP server IDs enabled for this run.
+	McpServers []string `protobuf:"bytes,31,rep,name=mcp_servers,json=mcpServers,proto3" json:"mcp_servers,omitempty"`
+	// Digest of the selected non-secret catalog definitions resolved at admission.
+	McpCatalogDigest string `protobuf:"bytes,32,opt,name=mcp_catalog_digest,json=mcpCatalogDigest,proto3" json:"mcp_catalog_digest,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *RunConfig) Reset() {
@@ -836,6 +840,20 @@ func (x *RunConfig) GetMaxWeightedTokens() int64 {
 	return 0
 }
 
+func (x *RunConfig) GetMcpServers() []string {
+	if x != nil {
+		return x.McpServers
+	}
+	return nil
+}
+
+func (x *RunConfig) GetMcpCatalogDigest() string {
+	if x != nil {
+		return x.McpCatalogDigest
+	}
+	return ""
+}
+
 // RunAdmission is the immutable required/effective configuration record written
 // when a run is admitted. It keeps the requested side, the owner-resolved
 // effective side, and the source policy digests in one replay-readable place so
@@ -887,9 +905,13 @@ type RunAdmission struct {
 	// by one bounded live qualification run. Empty until that evidence exists.
 	// A reader must be able to tell "not observed" from "observed and equal", so
 	// an unqualified run never carries a synthesized receipt here.
-	Receipt       *QualificationReceipt `protobuf:"bytes,22,opt,name=receipt,proto3" json:"receipt,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Receipt *QualificationReceipt `protobuf:"bytes,22,opt,name=receipt,proto3" json:"receipt,omitempty"`
+	// Requested and effective MCP selections from the shared catalog.
+	RequestedMcpServers []string `protobuf:"bytes,23,rep,name=requested_mcp_servers,json=requestedMcpServers,proto3" json:"requested_mcp_servers,omitempty"`
+	EffectiveMcpServers []string `protobuf:"bytes,24,rep,name=effective_mcp_servers,json=effectiveMcpServers,proto3" json:"effective_mcp_servers,omitempty"`
+	McpCatalogDigest    string   `protobuf:"bytes,25,opt,name=mcp_catalog_digest,json=mcpCatalogDigest,proto3" json:"mcp_catalog_digest,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *RunAdmission) Reset() {
@@ -1074,6 +1096,27 @@ func (x *RunAdmission) GetReceipt() *QualificationReceipt {
 		return x.Receipt
 	}
 	return nil
+}
+
+func (x *RunAdmission) GetRequestedMcpServers() []string {
+	if x != nil {
+		return x.RequestedMcpServers
+	}
+	return nil
+}
+
+func (x *RunAdmission) GetEffectiveMcpServers() []string {
+	if x != nil {
+		return x.EffectiveMcpServers
+	}
+	return nil
+}
+
+func (x *RunAdmission) GetMcpCatalogDigest() string {
+	if x != nil {
+		return x.McpCatalogDigest
+	}
+	return ""
 }
 
 // QualificationUsage separates provider-reported usage from usage the provider
@@ -2040,6 +2083,10 @@ type RunConfigOverrides struct {
 	Until *string `protobuf:"bytes,30,opt,name=until,proto3,oneof" json:"until,omitempty"`
 	// Weighted-token cap for this run. It may only lower the profile cap.
 	MaxWeightedTokens *int64 `protobuf:"varint,31,opt,name=max_weighted_tokens,json=maxWeightedTokens,proto3,oneof" json:"max_weighted_tokens,omitempty"`
+	// Explicit per-run MCP server allowlist from the shared catalog.
+	McpServers []string `protobuf:"bytes,32,rep,name=mcp_servers,json=mcpServers,proto3" json:"mcp_servers,omitempty"`
+	// Clears MCP servers inherited from a profile when true.
+	ClearMcpServers bool `protobuf:"varint,33,opt,name=clear_mcp_servers,json=clearMcpServers,proto3" json:"clear_mcp_servers,omitempty"`
 	// Sandbox lifecycle + acceptance configuration.
 	SandboxConfig *SandboxConfig `protobuf:"bytes,17,opt,name=sandbox_config,json=sandboxConfig,proto3" json:"sandbox_config,omitempty"`
 	// Paths the agent is allowed to access.
@@ -2191,6 +2238,20 @@ func (x *RunConfigOverrides) GetMaxWeightedTokens() int64 {
 		return *x.MaxWeightedTokens
 	}
 	return 0
+}
+
+func (x *RunConfigOverrides) GetMcpServers() []string {
+	if x != nil {
+		return x.McpServers
+	}
+	return nil
+}
+
+func (x *RunConfigOverrides) GetClearMcpServers() bool {
+	if x != nil {
+		return x.ClearMcpServers
+	}
+	return false
 }
 
 func (x *RunConfigOverrides) GetSandboxConfig() *SandboxConfig {
@@ -2377,7 +2438,7 @@ const file_agent_manager_v1_domain_profile_proto_rawDesc = "" +
 	"\x0fextraction_mode\x18\x06 \x01(\x0e2*.agent_manager.v1.StructuredExtractionModeR\x0eextractionMode\x12'\n" +
 	"\x0fextraction_role\x18\a \x01(\tR\x0eextractionRole\x129\n" +
 	"\x16schema_repair_attempts\x18\b \x01(\x05H\x00R\x14schemaRepairAttempts\x88\x01\x01B\x19\n" +
-	"\x17_schema_repair_attempts\"\x81\v\n" +
+	"\x17_schema_repair_attempts\"\xd0\v\n" +
 	"\tRunConfig\x12=\n" +
 	"\vrunner_type\x18\x01 \x01(\x0e2\x1c.agent_manager.v1.RunnerTypeR\n" +
 	"runnerType\x12\x14\n" +
@@ -2406,12 +2467,15 @@ const file_agent_manager_v1_domain_profile_proto_rawDesc = "" +
 	"\x16transcript_codec_score\x18\x1b \x01(\x01R\x14transcriptCodecScore\x12\x14\n" +
 	"\x05until\x18\x1c \x01(\tR\x05until\x12<\n" +
 	"\tadmission\x18\x1d \x01(\v2\x1e.agent_manager.v1.RunAdmissionR\tadmission\x12.\n" +
-	"\x13max_weighted_tokens\x18\x1e \x01(\x03R\x11maxWeightedTokens\x1a^\n" +
+	"\x13max_weighted_tokens\x18\x1e \x01(\x03R\x11maxWeightedTokens\x12\x1f\n" +
+	"\vmcp_servers\x18\x1f \x03(\tR\n" +
+	"mcpServers\x12,\n" +
+	"\x12mcp_catalog_digest\x18  \x01(\tR\x10mcpCatalogDigest\x1a^\n" +
 	"\x0fExtraFlagsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x125\n" +
 	"\x05value\x18\x02 \x01(\v2\x1f.agent_manager.v1.ExtraFlagListR\x05value:\x028\x01J\x04\b\b\x10\tJ\x04\b\t\x10\n" +
 	"J\x04\b\f\x10\rJ\x04\b\x0f\x10\x10J\x04\b\x14\x10\x15R\n" +
-	"policy_refR\x10requires_sandboxR\x11requires_approvalR\fmodel_presetR\x15fallback_runner_types\"\xa8\b\n" +
+	"policy_refR\x10requires_sandboxR\x11requires_approvalR\fmodel_presetR\x15fallback_runner_types\"\xbe\t\n" +
 	"\fRunAdmission\x12)\n" +
 	"\x10requested_runner\x18\x01 \x01(\tR\x0frequestedRunner\x12'\n" +
 	"\x0frequested_model\x18\x02 \x01(\tR\x0erequestedModel\x12,\n" +
@@ -2436,7 +2500,10 @@ const file_agent_manager_v1_domain_profile_proto_rawDesc = "" +
 	"\x17translation_diagnostics\x18\x13 \x03(\tR\x16translationDiagnostics\x12'\n" +
 	"\x0fruntime_version\x18\x14 \x01(\tR\x0eruntimeVersion\x127\n" +
 	"\x17provider_acknowledgment\x18\x15 \x03(\tR\x16providerAcknowledgment\x12@\n" +
-	"\areceipt\x18\x16 \x01(\v2&.agent_manager.v1.QualificationReceiptR\areceipt\"\xb8\x01\n" +
+	"\areceipt\x18\x16 \x01(\v2&.agent_manager.v1.QualificationReceiptR\areceipt\x122\n" +
+	"\x15requested_mcp_servers\x18\x17 \x03(\tR\x13requestedMcpServers\x122\n" +
+	"\x15effective_mcp_servers\x18\x18 \x03(\tR\x13effectiveMcpServers\x12,\n" +
+	"\x12mcp_catalog_digest\x18\x19 \x01(\tR\x10mcpCatalogDigest\"\xb8\x01\n" +
 	"\x12QualificationUsage\x12\x14\n" +
 	"\x05state\x18\x01 \x01(\tR\x05state\x12!\n" +
 	"\finput_tokens\x18\x02 \x01(\x03R\vinputTokens\x12#\n" +
@@ -2527,7 +2594,7 @@ const file_agent_manager_v1_domain_profile_proto_rawDesc = "" +
 	"\x14ExecutionPreferences\x12)\n" +
 	"\x10preferred_runner\x18\x01 \x01(\tR\x0fpreferredRunner\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12\x16\n" +
-	"\x06effort\x18\x03 \x01(\tR\x06effort\"\xe9\v\n" +
+	"\x06effort\x18\x03 \x01(\tR\x06effort\"\xb6\f\n" +
 	"\x12RunConfigOverrides\x12\x1e\n" +
 	"\brole_ref\x18\x1a \x01(\tH\x00R\aroleRef\x88\x01\x01\x12=\n" +
 	"\vresult_spec\x18\x1b \x01(\v2\x1c.agent_manager.v1.ResultSpecR\n" +
@@ -2545,7 +2612,10 @@ const file_agent_manager_v1_domain_profile_proto_rawDesc = "" +
 	"\x06effort\x18\x1c \x01(\tH\x06R\x06effort\x88\x01\x01\x12\x19\n" +
 	"\x05model\x18\x1d \x01(\tH\aR\x05model\x88\x01\x01\x12\x19\n" +
 	"\x05until\x18\x1e \x01(\tH\bR\x05until\x88\x01\x01\x12<\n" +
-	"\x13max_weighted_tokens\x18\x1f \x01(\x03B\a\xbaH\x04\"\x02 \x00H\tR\x11maxWeightedTokens\x88\x01\x01\x12F\n" +
+	"\x13max_weighted_tokens\x18\x1f \x01(\x03B\a\xbaH\x04\"\x02 \x00H\tR\x11maxWeightedTokens\x88\x01\x01\x12\x1f\n" +
+	"\vmcp_servers\x18  \x03(\tR\n" +
+	"mcpServers\x12*\n" +
+	"\x11clear_mcp_servers\x18! \x01(\bR\x0fclearMcpServers\x12F\n" +
 	"\x0esandbox_config\x18\x11 \x01(\v2\x1f.agent_manager.v1.SandboxConfigR\rsandboxConfig\x12#\n" +
 	"\rallowed_paths\x18\n" +
 	" \x03(\tR\fallowedPaths\x12!\n" +

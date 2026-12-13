@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/vrooli/binaryfetch"
+	"github.com/vrooli/vrooli/internal/tuning"
 )
 
 const (
@@ -180,7 +181,7 @@ func Resolve(ctx context.Context, optDir string, owned bool, artifact Artifact, 
 		response.Detail = "the pinned Blender executable is missing from its managed tree"
 		return response, nil
 	}
-	if err != nil || !binaryInfo.Mode().IsRegular() || binaryInfo.Mode()&os.ModeSymlink != 0 || binaryInfo.Size() != artifact.BinarySize || binaryInfo.Mode().Perm()&0o111 == 0 {
+	if err != nil || !binaryInfo.Mode().IsRegular() || binaryInfo.Mode()&os.ModeSymlink != 0 || binaryInfo.Size() != artifact.BinarySize || binaryInfo.Mode().Perm()&tuning.PermExecuteMask == 0 {
 		response.State = StateTampered
 		response.Detail = "the pinned Blender executable has unexpected type, mode, or size"
 		return response, nil

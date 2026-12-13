@@ -2,6 +2,8 @@ syntax = "proto3";
 package vrooli.deployment_manager.v1.releases;
 
 import "deployment-manager/v1/releases/contracts.proto";
+import "test-genie/v1/validation/validation.proto";
+import "google/protobuf/duration.proto";
 import "buf/validate/validate.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/releases;releasesv1";
@@ -29,10 +31,45 @@ service ReleasesService {
   rpc Recover(RecoverReleaseRequest) returns (RecoverReleaseResponse);
   rpc Start(StartReleaseRequest) returns (StartReleaseResponse);
   rpc RegisterCandidate(RegisterCandidateRequest) returns (RegisterCandidateResponse);
+  rpc CreateCandidateIntent(CreateCandidateIntentRequest) returns (CreateCandidateIntentResponse);
+  rpc GetCandidateIntent(GetCandidateIntentRequest) returns (GetCandidateIntentResponse);
+  rpc GetCandidatePreparationContext(GetCandidatePreparationContextRequest) returns (GetCandidatePreparationContextResponse);
+  // Starts or reattaches to durable pre-review evidence production for this exact finalized candidate.
+  rpc StartCandidateQualification(StartCandidateQualificationRequest) returns (StartCandidateQualificationResponse);
+  // Reads the canonical durable Test Genie receipt by its owner-issued ID.
+  rpc GetCandidateQualification(GetCandidateQualificationRequest) returns (GetCandidateQualificationResponse);
+  rpc WaitCandidateQualification(WaitCandidateQualificationRequest) returns (WaitCandidateQualificationResponse);
   rpc RegisterDestinationRevision(RegisterDestinationRevisionRequest)
       returns (RegisterDestinationRevisionResponse);
   rpc RecordClientUpdateReceipt(RecordClientUpdateReceiptRequest)
       returns (RecordClientUpdateReceiptResponse);
+}
+
+message StartCandidateQualificationRequest {
+  string candidate_id = 1 [(buf.validate.field).string.min_len = 1];
+  string candidate_intent_id = 2 [(buf.validate.field).string.min_len = 1];
+}
+message StartCandidateQualificationResponse {
+  string candidate_id = 1;
+  string candidate_intent_id = 2;
+  vrooli.test_genie.v1.validation.ValidationReceipt receipt = 3 [(buf.validate.field).required = true];
+}
+message GetCandidateQualificationRequest {
+  string receipt_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+message GetCandidateQualificationResponse {
+  vrooli.test_genie.v1.validation.ValidationReceipt receipt = 1 [(buf.validate.field).required = true];
+}
+message WaitCandidateQualificationRequest {
+  string receipt_id = 1 [(buf.validate.field).string.min_len = 1];
+  string wait_id = 2 [(buf.validate.field).string.min_len = 1];
+  google.protobuf.Duration timeout = 3;
+  uint64 after_revision = 4;
+}
+message WaitCandidateQualificationResponse {
+  vrooli.test_genie.v1.validation.ValidationReceipt receipt = 1 [(buf.validate.field).required = true];
+  bool timed_out = 2;
+  bool wait_cancelled = 3;
 }
 
 message RegisterCandidateRequest {
@@ -41,6 +78,26 @@ message RegisterCandidateRequest {
 
 message RegisterCandidateResponse {
   CandidateRecord candidate = 1 [(buf.validate.field).required = true];
+}
+
+message CreateCandidateIntentRequest {
+  CandidateIntent intent = 1 [(buf.validate.field).required = true];
+}
+message CreateCandidateIntentResponse {
+  CandidateIntentRecord candidate_intent = 1 [(buf.validate.field).required = true];
+  CandidateRecord candidate = 2 [(buf.validate.field).required = true];
+}
+message GetCandidateIntentRequest {
+  string candidate_intent_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+message GetCandidateIntentResponse {
+  CandidateIntentRecord candidate_intent = 1 [(buf.validate.field).required = true];
+}
+message GetCandidatePreparationContextRequest {
+  string profile_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+message GetCandidatePreparationContextResponse {
+  CandidatePreparationContext context = 1 [(buf.validate.field).required = true];
 }
 
 message RegisterDestinationRevisionRequest {

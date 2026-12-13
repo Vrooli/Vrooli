@@ -248,7 +248,7 @@ func TestOwnerMaintenanceRestartDrainedAndRevisionRevalidated(t *testing.T) {
 					}
 					return state, nil
 				}
-				deps.enforceHostRequirements = func(vrooliruntime.Options) (hostreqkit.Report, error) {
+				deps.enforceHostRequirements = func(context.Context, vrooliruntime.Options) (hostreqkit.Report, error) {
 					// A stale preflight receipt must not authorize Stop, even if
 					// a misbehaving owner reports another closed, empty revision.
 					if changed {

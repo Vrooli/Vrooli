@@ -179,7 +179,7 @@ func AtomicInstallVerifiedSource(src, dst, expected string) error {
 		}
 	}
 	if parent == filepath.Clean(bin) {
-		release, err := buildinfo.AcquireRootBundleWorkflow(context.Background(), home)
+		release, err := buildinfo.AcquireRootBundleMutationWorkflow(context.Background(), home)
 		if err != nil {
 			return err
 		}
@@ -242,12 +242,13 @@ func AtomicInstallExpected(src, dst, expectedCurrentSHA string) error {
 }
 
 // AtomicInstallRebaseline is for the transition owner, which already holds
-// the rebaseline lock. It retains the expected-image and activation guards.
+// the root workflow and rebaseline locks. It retains the expected-image and
+// activation guards.
 func AtomicInstallRebaseline(src, dst, expectedCurrentSHA string) error {
 	if !rootCLIBuildIdentity.MatchString(expectedCurrentSHA) {
 		return fmt.Errorf("exact expected installed SHA-256 required")
 	}
-	return atomicInstall(src, dst, expectedCurrentSHA, atomicInstallOptions{purpose: atomicInstallRebaseline})
+	return atomicInstall(src, dst, expectedCurrentSHA, atomicInstallOptions{purpose: atomicInstallRebaseline, workflowHeld: true})
 }
 
 // AtomicInstallRebaselineLocked requires the caller to retain the install
@@ -256,7 +257,7 @@ func AtomicInstallRebaselineLocked(src, dst, expectedCurrentSHA string) error {
 	if !rootCLIBuildIdentity.MatchString(expectedCurrentSHA) {
 		return fmt.Errorf("exact expected installed SHA-256 required")
 	}
-	return atomicInstall(src, dst, expectedCurrentSHA, atomicInstallOptions{purpose: atomicInstallRebaseline, lock: atomicInstallLockHeld})
+	return atomicInstall(src, dst, expectedCurrentSHA, atomicInstallOptions{purpose: atomicInstallRebaseline, lock: atomicInstallLockHeld, workflowHeld: true})
 }
 
 type atomicInstallPurpose uint8
@@ -275,9 +276,10 @@ const (
 )
 
 type atomicInstallOptions struct {
-	purpose    atomicInstallPurpose
-	lock       atomicInstallLock
-	sourceRoot string
+	purpose      atomicInstallPurpose
+	lock         atomicInstallLock
+	workflowHeld bool
+	sourceRoot   string
 }
 
 func (options atomicInstallOptions) activationGuard(src string) func(context.Context, string) error {
@@ -294,6 +296,21 @@ func (options atomicInstallOptions) activationGuard(src string) func(context.Con
 }
 
 func atomicInstall(src, dst, expectedCurrentSHA string, options atomicInstallOptions) (resultErr error) {
+	rootImage := filepath.Base(dst) == "vrooli" || filepath.Base(dst) == "vrooli.exe"
+	var releaseWorkflow func()
+	if rootImage && !options.workflowHeld && options.purpose != atomicInstallRebaseline {
+		var err error
+		releaseWorkflow, err = buildinfo.AcquireRootBundleMutationWorkflowForTarget(context.Background(), dst)
+		if err != nil {
+			return fmt.Errorf("lock root bundle workflow for direct installation: %w", err)
+		}
+		defer func() {
+			if releaseWorkflow != nil {
+				releaseWorkflow()
+			}
+		}()
+		options.workflowHeld = true
+	}
 	var attempt *rootmetrics.Attempt
 	delegated := false
 	if options.purpose != atomicInstallRebaseline {
@@ -322,16 +339,24 @@ func atomicInstall(src, dst, expectedCurrentSHA string, options atomicInstallOpt
 		if expectedCurrentSHA != "" {
 			return fmt.Errorf("guarded manual root restoration requires automatic enrollment disabled")
 		}
-		root := options.sourceRoot
-		if root == "" {
-			root, err = buildinfo.ResolveSourceRoot()
-			if err != nil {
-				return err
-			}
+		if releaseWorkflow == nil {
+			return fmt.Errorf("enrolled root installation requires a releasable workflow lock; use the root activation owner")
 		}
 		recordEvent("route", "coordinator")
 		delegated = true
-		return buildinfo.RequestRootUpdate(context.Background(), src, root)
+		home, canonical, err := buildinfo.CanonicalRootHome(dst)
+		if err != nil || !canonical {
+			if err != nil {
+				return err
+			}
+			return fmt.Errorf("enrolled root install target is no longer canonical")
+		}
+		release, err := handoffEnrolledRootInstall(context.Background(), home, dst, src, options.sourceRoot, "", releaseWorkflow)
+		if err != nil {
+			return err
+		}
+		releaseWorkflow = release
+		return nil
 	}
 	release := func() {}
 	if options.lock != atomicInstallLockHeld {
@@ -349,19 +374,26 @@ func atomicInstall(src, dst, expectedCurrentSHA string, options atomicInstallOpt
 			return fmt.Errorf("guarded manual root restoration requires automatic enrollment disabled")
 		}
 		release()
-		root := options.sourceRoot
-		if root == "" {
-			root, err = buildinfo.ResolveSourceRoot()
-			if err != nil {
-				return err
-			}
+		if releaseWorkflow == nil {
+			return fmt.Errorf("enrolled root installation requires a releasable workflow lock; use the root activation owner")
 		}
 		recordEvent("route", "coordinator")
 		delegated = true
-		return buildinfo.RequestRootUpdate(context.Background(), src, root)
+		home, canonical, err := buildinfo.CanonicalRootHome(dst)
+		if err != nil || !canonical {
+			if err != nil {
+				return err
+			}
+			return fmt.Errorf("enrolled root install target is no longer canonical")
+		}
+		nextRelease, err := handoffEnrolledRootInstall(context.Background(), home, dst, src, options.sourceRoot, "", releaseWorkflow)
+		if err != nil {
+			return err
+		}
+		releaseWorkflow = nextRelease
+		return nil
 	}
 	recordEvent("direct_route", "")
-	rootImage := filepath.Base(dst) == "vrooli" || filepath.Base(dst) == "vrooli.exe"
 	if rootImage {
 		if err := options.activationGuard(src)(context.Background(), dst); err != nil {
 			return err
@@ -539,11 +571,17 @@ func (m *Manager) InspectResourceCLIInstallLocation(name string, lookPath func(s
 }
 
 func (m *Manager) EnsureResourceCLI(name string) error {
+	return m.EnsureResourceCLIContext(context.Background(), name)
+}
+
+// EnsureResourceCLIContext makes one resource-local CLI available while
+// preserving the lifecycle caller's cancellation through any required build.
+func (m *Manager) EnsureResourceCLIContext(ctx context.Context, name string) error {
 	item, err := m.DiscoverResourceCLI(name)
 	if err != nil {
 		return err
 	}
-	return m.ensure(context.Background(), item)
+	return m.ensure(ctx, item)
 }
 
 // RefreshCLI forces one manager-discovered Go CLI install after verifying that

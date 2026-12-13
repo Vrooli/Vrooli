@@ -2,8 +2,8 @@
 // @generated from file swarm-manager/v1/api/execution.proto (package vrooli.swarm_manager.v1.api, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_buf_validate_validate } from "../../../buf/validate/validate_pb";
 import type { ExecutionPreferences } from "../domain/backlog_pb";
 import { file_swarm_manager_v1_domain_backlog } from "../domain/backlog_pb";
@@ -15,7 +15,79 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file swarm-manager/v1/api/execution.proto.
  */
 export const file_swarm_manager_v1_api_execution: GenFile = /*@__PURE__*/
-  fileDesc("CiRzd2FybS1tYW5hZ2VyL3YxL2FwaS9leGVjdXRpb24ucHJvdG8SG3Zyb29saS5zd2FybV9tYW5hZ2VyLnYxLmFwaSJXChVMaXN0RXhlY3V0aW9uUmVzcG9uc2USPgoFaXRlbXMYASADKAsyLy52cm9vbGkuc3dhcm1fbWFuYWdlci52MS5kb21haW4uRXhlY3V0aW9uUmVjb3JkIlcKEUV4ZWN1dGlvblJlc3BvbnNlEkIKCWV4ZWN1dGlvbhgBIAEoCzIvLnZyb29saS5zd2FybV9tYW5hZ2VyLnYxLmRvbWFpbi5FeGVjdXRpb25SZWNvcmQiWgoXRXhlY3V0aW9uUG9saWN5UmVzcG9uc2USPwoGcG9saWN5GAEgASgLMi8udnJvb2xpLnN3YXJtX21hbmFnZXIudjEuZG9tYWluLkV4ZWN1dGlvblBvbGljeSLTAwoWQ3JlYXRlRXhlY3V0aW9uUmVxdWVzdBIdCgxiYWNrbG9nX2tpbmQYASABKAlCB7pIBHICEAESHQoMYmFja2xvZ19uYW1lGAIgASgJQge6SARyAhABEiEKBG1vZGUYAyABKAlCE7pIEHIOUgZtYW51YWxSBHlvbG8SFwoKc3RhcnRlZF9ieRgFIAEoCUgAiAEBEhYKCW9wZXJhdGlvbhgGIAEoCUgBiAEBEhsKDmV4ZWN1dGlvbl9tb2RlGAcgASgJSAKIAQESIwoKbWF4X3NsaWNlcxgIIAEoBUIKukgHGgUYgAQoAUgDiAEBElgKFWV4ZWN1dGlvbl9wcmVmZXJlbmNlcxgJIAEoCzI0LnZyb29saS5zd2FybV9tYW5hZ2VyLnYxLmRvbWFpbi5FeGVjdXRpb25QcmVmZXJlbmNlc0gEiAEBEhoKDW9wZXJhdG9yX25vdGUYCiABKAlIBYgBAUINCgtfc3RhcnRlZF9ieUIMCgpfb3BlcmF0aW9uQhEKD19leGVjdXRpb25fbW9kZUINCgtfbWF4X3NsaWNlc0IYChZfZXhlY3V0aW9uX3ByZWZlcmVuY2VzQhAKDl9vcGVyYXRvcl9ub3RlSgQIBBAFIrsBChhGb2xsb3dVcEV4ZWN1dGlvblJlcXVlc3QSHQoMZXhlY3V0aW9uX2lkGAEgASgJQge6SARyAhABEjYKDmZvbGxvd191cF90eXBlGAIgASgJQh66SBtyGVIFZml4dXBSCGZvbGxvd3VwUgZjdXN0b20SFAoHY29udGV4dBgDIAEoCUgAiAEBEiYKCHJ1bl9tb2RlGAQgASgJQhS6SBFyD1IIY29udGludWVSA25ld0IKCghfY29udGV4dEJJWkdnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3N3YXJtLW1hbmFnZXIvdjEvYXBpO2FwaWIGcHJvdG8z", [file_buf_validate_validate, file_swarm_manager_v1_domain_backlog, file_swarm_manager_v1_domain_execution]);
+  fileDesc("CiRzd2FybS1tYW5hZ2VyL3YxL2FwaS9leGVjdXRpb24ucHJvdG8SG3Zyb29saS5zd2FybV9tYW5hZ2VyLnYxLmFwaSJBChVMaXN0RXhlY3V0aW9uc1JlcXVlc3QSGAoFbGltaXQYASABKA1CCbpIBioEGGQoARIOCgZvZmZzZXQYAiABKAQivAEKFkxpc3RFeGVjdXRpb25zUmVzcG9uc2USPgoFaXRlbXMYASADKAsyLy52cm9vbGkuc3dhcm1fbWFuYWdlci52MS5kb21haW4uRXhlY3V0aW9uUmVjb3JkEhMKC3RvdGFsX2NvdW50GAIgASgEEg0KBWxpbWl0GAMgASgNEg4KBm9mZnNldBgEIAEoBBIQCghoYXNfbW9yZRgFIAEoCBIcCgtvYnNlcnZlZF9hdBgGIAEoCUIHukgEcgIQASJXChVMaXN0RXhlY3V0aW9uUmVzcG9uc2USPgoFaXRlbXMYASADKAsyLy52cm9vbGkuc3dhcm1fbWFuYWdlci52MS5kb21haW4uRXhlY3V0aW9uUmVjb3JkIlcKEUV4ZWN1dGlvblJlc3BvbnNlEkIKCWV4ZWN1dGlvbhgBIAEoCzIvLnZyb29saS5zd2FybV9tYW5hZ2VyLnYxLmRvbWFpbi5FeGVjdXRpb25SZWNvcmQiWgoXRXhlY3V0aW9uUG9saWN5UmVzcG9uc2USPwoGcG9saWN5GAEgASgLMi8udnJvb2xpLnN3YXJtX21hbmFnZXIudjEuZG9tYWluLkV4ZWN1dGlvblBvbGljeSLTAwoWQ3JlYXRlRXhlY3V0aW9uUmVxdWVzdBIdCgxiYWNrbG9nX2tpbmQYASABKAlCB7pIBHICEAESHQoMYmFja2xvZ19uYW1lGAIgASgJQge6SARyAhABEiEKBG1vZGUYAyABKAlCE7pIEHIOUgZtYW51YWxSBHlvbG8SFwoKc3RhcnRlZF9ieRgFIAEoCUgAiAEBEhYKCW9wZXJhdGlvbhgGIAEoCUgBiAEBEhsKDmV4ZWN1dGlvbl9tb2RlGAcgASgJSAKIAQESIwoKbWF4X3NsaWNlcxgIIAEoBUIKukgHGgUYgAQoAUgDiAEBElgKFWV4ZWN1dGlvbl9wcmVmZXJlbmNlcxgJIAEoCzI0LnZyb29saS5zd2FybV9tYW5hZ2VyLnYxLmRvbWFpbi5FeGVjdXRpb25QcmVmZXJlbmNlc0gEiAEBEhoKDW9wZXJhdG9yX25vdGUYCiABKAlIBYgBAUINCgtfc3RhcnRlZF9ieUIMCgpfb3BlcmF0aW9uQhEKD19leGVjdXRpb25fbW9kZUINCgtfbWF4X3NsaWNlc0IYChZfZXhlY3V0aW9uX3ByZWZlcmVuY2VzQhAKDl9vcGVyYXRvcl9ub3RlSgQIBBAFIrsBChhGb2xsb3dVcEV4ZWN1dGlvblJlcXVlc3QSHQoMZXhlY3V0aW9uX2lkGAEgASgJQge6SARyAhABEjYKDmZvbGxvd191cF90eXBlGAIgASgJQh66SBtyGVIFZml4dXBSCGZvbGxvd3VwUgZjdXN0b20SFAoHY29udGV4dBgDIAEoCUgAiAEBEiYKCHJ1bl9tb2RlGAQgASgJQhS6SBFyD1IIY29udGludWVSA25ld0IKCghfY29udGV4dDKNAQoQRXhlY3V0aW9uU2VydmljZRJ5Cg5MaXN0RXhlY3V0aW9ucxIyLnZyb29saS5zd2FybV9tYW5hZ2VyLnYxLmFwaS5MaXN0RXhlY3V0aW9uc1JlcXVlc3QaMy52cm9vbGkuc3dhcm1fbWFuYWdlci52MS5hcGkuTGlzdEV4ZWN1dGlvbnNSZXNwb25zZUJJWkdnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3N3YXJtLW1hbmFnZXIvdjEvYXBpO2FwaWIGcHJvdG8z", [file_buf_validate_validate, file_swarm_manager_v1_domain_backlog, file_swarm_manager_v1_domain_execution]);
+
+/**
+ * @generated from message vrooli.swarm_manager.v1.api.ListExecutionsRequest
+ */
+export type ListExecutionsRequest = Message<"vrooli.swarm_manager.v1.api.ListExecutionsRequest"> & {
+  /**
+   * Maximum number of records to return. Required range is 1..100.
+   *
+   * @generated from field: uint32 limit = 1;
+   */
+  limit: number;
+
+  /**
+   * Zero-based offset into the owner-defined deterministic order.
+   *
+   * @generated from field: uint64 offset = 2;
+   */
+  offset: bigint;
+};
+
+/**
+ * Describes the message vrooli.swarm_manager.v1.api.ListExecutionsRequest.
+ * Use `create(ListExecutionsRequestSchema)` to create a new message.
+ */
+export const ListExecutionsRequestSchema: GenMessage<ListExecutionsRequest> = /*@__PURE__*/
+  messageDesc(file_swarm_manager_v1_api_execution, 0);
+
+/**
+ * @generated from message vrooli.swarm_manager.v1.api.ListExecutionsResponse
+ */
+export type ListExecutionsResponse = Message<"vrooli.swarm_manager.v1.api.ListExecutionsResponse"> & {
+  /**
+   * @generated from field: repeated vrooli.swarm_manager.v1.domain.ExecutionRecord items = 1;
+   */
+  items: ExecutionRecord[];
+
+  /**
+   * Number of records in the snapshot before pagination.
+   *
+   * @generated from field: uint64 total_count = 2;
+   */
+  totalCount: bigint;
+
+  /**
+   * @generated from field: uint32 limit = 3;
+   */
+  limit: number;
+
+  /**
+   * @generated from field: uint64 offset = 4;
+   */
+  offset: bigint;
+
+  /**
+   * @generated from field: bool has_more = 5;
+   */
+  hasMore: boolean;
+
+  /**
+   * UTC time at which this response snapshot was observed.
+   *
+   * @generated from field: string observed_at = 6;
+   */
+  observedAt: string;
+};
+
+/**
+ * Describes the message vrooli.swarm_manager.v1.api.ListExecutionsResponse.
+ * Use `create(ListExecutionsResponseSchema)` to create a new message.
+ */
+export const ListExecutionsResponseSchema: GenMessage<ListExecutionsResponse> = /*@__PURE__*/
+  messageDesc(file_swarm_manager_v1_api_execution, 1);
 
 /**
  * @generated from message vrooli.swarm_manager.v1.api.ListExecutionResponse
@@ -32,7 +104,7 @@ export type ListExecutionResponse = Message<"vrooli.swarm_manager.v1.api.ListExe
  * Use `create(ListExecutionResponseSchema)` to create a new message.
  */
 export const ListExecutionResponseSchema: GenMessage<ListExecutionResponse> = /*@__PURE__*/
-  messageDesc(file_swarm_manager_v1_api_execution, 0);
+  messageDesc(file_swarm_manager_v1_api_execution, 2);
 
 /**
  * @generated from message vrooli.swarm_manager.v1.api.ExecutionResponse
@@ -49,7 +121,7 @@ export type ExecutionResponse = Message<"vrooli.swarm_manager.v1.api.ExecutionRe
  * Use `create(ExecutionResponseSchema)` to create a new message.
  */
 export const ExecutionResponseSchema: GenMessage<ExecutionResponse> = /*@__PURE__*/
-  messageDesc(file_swarm_manager_v1_api_execution, 1);
+  messageDesc(file_swarm_manager_v1_api_execution, 3);
 
 /**
  * @generated from message vrooli.swarm_manager.v1.api.ExecutionPolicyResponse
@@ -66,7 +138,7 @@ export type ExecutionPolicyResponse = Message<"vrooli.swarm_manager.v1.api.Execu
  * Use `create(ExecutionPolicyResponseSchema)` to create a new message.
  */
 export const ExecutionPolicyResponseSchema: GenMessage<ExecutionPolicyResponse> = /*@__PURE__*/
-  messageDesc(file_swarm_manager_v1_api_execution, 2);
+  messageDesc(file_swarm_manager_v1_api_execution, 4);
 
 /**
  * @generated from message vrooli.swarm_manager.v1.api.CreateExecutionRequest
@@ -123,7 +195,7 @@ export type CreateExecutionRequest = Message<"vrooli.swarm_manager.v1.api.Create
  * Use `create(CreateExecutionRequestSchema)` to create a new message.
  */
 export const CreateExecutionRequestSchema: GenMessage<CreateExecutionRequest> = /*@__PURE__*/
-  messageDesc(file_swarm_manager_v1_api_execution, 3);
+  messageDesc(file_swarm_manager_v1_api_execution, 5);
 
 /**
  * FollowUpExecutionRequest triggers a follow-up from a completed/failed execution.
@@ -163,5 +235,23 @@ export type FollowUpExecutionRequest = Message<"vrooli.swarm_manager.v1.api.Foll
  * Use `create(FollowUpExecutionRequestSchema)` to create a new message.
  */
 export const FollowUpExecutionRequestSchema: GenMessage<FollowUpExecutionRequest> = /*@__PURE__*/
-  messageDesc(file_swarm_manager_v1_api_execution, 4);
+  messageDesc(file_swarm_manager_v1_api_execution, 6);
+
+/**
+ * @generated from service vrooli.swarm_manager.v1.api.ExecutionService
+ */
+export const ExecutionService: GenService<{
+  /**
+   * ListExecutions returns a bounded page of persisted Swarm execution records.
+   * It does not refresh Agent Manager state or advance queued work.
+   *
+   * @generated from rpc vrooli.swarm_manager.v1.api.ExecutionService.ListExecutions
+   */
+  listExecutions: {
+    methodKind: "unary";
+    input: typeof ListExecutionsRequestSchema;
+    output: typeof ListExecutionsResponseSchema;
+  },
+}> = /*@__PURE__*/
+  serviceDesc(file_swarm_manager_v1_api_execution, 0);
 

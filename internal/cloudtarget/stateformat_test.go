@@ -47,6 +47,7 @@ func TestStateFormatDescribesDeploymentControlRecords(t *testing.T) {
 			"edgeActiveFile",
 			"edgeDirName",
 			"edgePreviousFile",
+			"edgePreviousSpecFile",
 			"edgeSpecFile",
 			"fenceFile",
 			"incompleteMarker",

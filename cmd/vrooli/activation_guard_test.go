@@ -52,27 +52,30 @@ func TestUnstampedEntrypointStillChecksUnresolvedActivationState(t *testing.T) {
 
 type nativeGuardStoreFixture struct {
 	actual  string
+	state   string
 	current bool
 	native  bool
 }
 
-func (f *nativeGuardStoreFixture) GuardEntrypoint(_ context.Context, sha, _, _ string, native bool) error {
+func (f *nativeGuardStoreFixture) GuardEntrypoint(_ context.Context, sha, _, state string, native bool) error {
 	f.actual = sha
+	f.state = state
 	f.native = native
 	return nil
 }
-func (f *nativeGuardStoreFixture) GuardCurrentEntrypoint(context.Context, string, string, bool) error {
+func (f *nativeGuardStoreFixture) GuardCurrentEntrypoint(_ context.Context, _, state string, _ bool) error {
 	f.current = true
+	f.state = state
 	return errors.New("generic mapped image unsupported")
 }
 func TestNativeSystemActivationUsesVerifiedImageEvidenceWithoutGenericReprobe(t *testing.T) {
 	f := &nativeGuardStoreFixture{}
 	sha := strings.Repeat("a", 64)
-	if err := guardRootActivationStore(context.Background(), f, sha, true); err != nil || f.actual != sha || !f.native || f.current {
+	if err := guardRootActivationStore(context.Background(), f, sha, true); err != nil || f.actual != sha || !f.native || f.current || len(f.state) != 64 {
 		t.Fatalf("verified native digest discarded %+v %v", f, err)
 	}
 	f = &nativeGuardStoreFixture{}
-	if err := guardRootActivationStore(context.Background(), f, "", false); err == nil || !f.current {
+	if err := guardRootActivationStore(context.Background(), f, "", false); err == nil || !f.current || f.state != "" {
 		t.Fatal("ordinary entrypoint bypassed actual mapped image evidence")
 	}
 }

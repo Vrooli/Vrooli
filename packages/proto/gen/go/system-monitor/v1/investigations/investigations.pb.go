@@ -24,440 +24,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// InvestigationStatus represents the lifecycle state of an investigation.
-//
-// State machine:
-//
-//	queued -> in_progress -> completed
-//	                     \-> failed
-//	                     \-> stopped
-//	                     \-> cancelled
-type InvestigationStatus int32
-
-const (
-	// Default/unspecified.
-	InvestigationStatus_INVESTIGATION_STATUS_UNSPECIFIED InvestigationStatus = 0
-	// Investigation is waiting to be processed.
-	InvestigationStatus_INVESTIGATION_STATUS_QUEUED InvestigationStatus = 1
-	// Investigation is actively running.
-	InvestigationStatus_INVESTIGATION_STATUS_IN_PROGRESS InvestigationStatus = 2
-	// Investigation completed successfully.
-	InvestigationStatus_INVESTIGATION_STATUS_COMPLETED InvestigationStatus = 3
-	// Investigation failed with error.
-	InvestigationStatus_INVESTIGATION_STATUS_FAILED InvestigationStatus = 4
-	// Investigation was stopped by user.
-	InvestigationStatus_INVESTIGATION_STATUS_STOPPED InvestigationStatus = 5
-	// Investigation was cancelled.
-	InvestigationStatus_INVESTIGATION_STATUS_CANCELLED InvestigationStatus = 6
-)
-
-// Enum value maps for InvestigationStatus.
-var (
-	InvestigationStatus_name = map[int32]string{
-		0: "INVESTIGATION_STATUS_UNSPECIFIED",
-		1: "INVESTIGATION_STATUS_QUEUED",
-		2: "INVESTIGATION_STATUS_IN_PROGRESS",
-		3: "INVESTIGATION_STATUS_COMPLETED",
-		4: "INVESTIGATION_STATUS_FAILED",
-		5: "INVESTIGATION_STATUS_STOPPED",
-		6: "INVESTIGATION_STATUS_CANCELLED",
-	}
-	InvestigationStatus_value = map[string]int32{
-		"INVESTIGATION_STATUS_UNSPECIFIED": 0,
-		"INVESTIGATION_STATUS_QUEUED":      1,
-		"INVESTIGATION_STATUS_IN_PROGRESS": 2,
-		"INVESTIGATION_STATUS_COMPLETED":   3,
-		"INVESTIGATION_STATUS_FAILED":      4,
-		"INVESTIGATION_STATUS_STOPPED":     5,
-		"INVESTIGATION_STATUS_CANCELLED":   6,
-	}
-)
-
-func (x InvestigationStatus) Enum() *InvestigationStatus {
-	p := new(InvestigationStatus)
-	*p = x
-	return p
-}
-
-func (x InvestigationStatus) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (InvestigationStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_system_monitor_v1_investigations_investigations_proto_enumTypes[0].Descriptor()
-}
-
-func (InvestigationStatus) Type() protoreflect.EnumType {
-	return &file_system_monitor_v1_investigations_investigations_proto_enumTypes[0]
-}
-
-func (x InvestigationStatus) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use InvestigationStatus.Descriptor instead.
-func (InvestigationStatus) EnumDescriptor() ([]byte, []int) {
-	return file_system_monitor_v1_investigations_investigations_proto_rawDescGZIP(), []int{0}
-}
-
-// InvestigationStepStatus represents the state of an individual step.
-type InvestigationStepStatus int32
-
-const (
-	// Default/unspecified.
-	InvestigationStepStatus_INVESTIGATION_STEP_STATUS_UNSPECIFIED InvestigationStepStatus = 0
-	// Step is waiting to execute.
-	InvestigationStepStatus_INVESTIGATION_STEP_STATUS_PENDING InvestigationStepStatus = 1
-	// Step is currently executing.
-	InvestigationStepStatus_INVESTIGATION_STEP_STATUS_IN_PROGRESS InvestigationStepStatus = 2
-	// Step completed successfully.
-	InvestigationStepStatus_INVESTIGATION_STEP_STATUS_COMPLETED InvestigationStepStatus = 3
-	// Step failed with error.
-	InvestigationStepStatus_INVESTIGATION_STEP_STATUS_FAILED InvestigationStepStatus = 4
-	// Step was skipped.
-	InvestigationStepStatus_INVESTIGATION_STEP_STATUS_SKIPPED InvestigationStepStatus = 5
-)
-
-// Enum value maps for InvestigationStepStatus.
-var (
-	InvestigationStepStatus_name = map[int32]string{
-		0: "INVESTIGATION_STEP_STATUS_UNSPECIFIED",
-		1: "INVESTIGATION_STEP_STATUS_PENDING",
-		2: "INVESTIGATION_STEP_STATUS_IN_PROGRESS",
-		3: "INVESTIGATION_STEP_STATUS_COMPLETED",
-		4: "INVESTIGATION_STEP_STATUS_FAILED",
-		5: "INVESTIGATION_STEP_STATUS_SKIPPED",
-	}
-	InvestigationStepStatus_value = map[string]int32{
-		"INVESTIGATION_STEP_STATUS_UNSPECIFIED": 0,
-		"INVESTIGATION_STEP_STATUS_PENDING":     1,
-		"INVESTIGATION_STEP_STATUS_IN_PROGRESS": 2,
-		"INVESTIGATION_STEP_STATUS_COMPLETED":   3,
-		"INVESTIGATION_STEP_STATUS_FAILED":      4,
-		"INVESTIGATION_STEP_STATUS_SKIPPED":     5,
-	}
-)
-
-func (x InvestigationStepStatus) Enum() *InvestigationStepStatus {
-	p := new(InvestigationStepStatus)
-	*p = x
-	return p
-}
-
-func (x InvestigationStepStatus) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (InvestigationStepStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_system_monitor_v1_investigations_investigations_proto_enumTypes[1].Descriptor()
-}
-
-func (InvestigationStepStatus) Type() protoreflect.EnumType {
-	return &file_system_monitor_v1_investigations_investigations_proto_enumTypes[1]
-}
-
-func (x InvestigationStepStatus) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use InvestigationStepStatus.Descriptor instead.
-func (InvestigationStepStatus) EnumDescriptor() ([]byte, []int) {
-	return file_system_monitor_v1_investigations_investigations_proto_rawDescGZIP(), []int{1}
-}
-
-// FindingType categorizes investigation findings by data source.
-type FindingType int32
-
-const (
-	// Default/unspecified.
-	FindingType_FINDING_TYPE_UNSPECIFIED FindingType = 0
-	// Finding based on metric data.
-	FindingType_FINDING_TYPE_METRIC FindingType = 1
-	// Finding based on log analysis.
-	FindingType_FINDING_TYPE_LOG FindingType = 2
-	// Finding based on process analysis.
-	FindingType_FINDING_TYPE_PROCESS FindingType = 3
-	// Finding based on network analysis.
-	FindingType_FINDING_TYPE_NETWORK FindingType = 4
-)
-
-// Enum value maps for FindingType.
-var (
-	FindingType_name = map[int32]string{
-		0: "FINDING_TYPE_UNSPECIFIED",
-		1: "FINDING_TYPE_METRIC",
-		2: "FINDING_TYPE_LOG",
-		3: "FINDING_TYPE_PROCESS",
-		4: "FINDING_TYPE_NETWORK",
-	}
-	FindingType_value = map[string]int32{
-		"FINDING_TYPE_UNSPECIFIED": 0,
-		"FINDING_TYPE_METRIC":      1,
-		"FINDING_TYPE_LOG":         2,
-		"FINDING_TYPE_PROCESS":     3,
-		"FINDING_TYPE_NETWORK":     4,
-	}
-)
-
-func (x FindingType) Enum() *FindingType {
-	p := new(FindingType)
-	*p = x
-	return p
-}
-
-func (x FindingType) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (FindingType) Descriptor() protoreflect.EnumDescriptor {
-	return file_system_monitor_v1_investigations_investigations_proto_enumTypes[2].Descriptor()
-}
-
-func (FindingType) Type() protoreflect.EnumType {
-	return &file_system_monitor_v1_investigations_investigations_proto_enumTypes[2]
-}
-
-func (x FindingType) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use FindingType.Descriptor instead.
-func (FindingType) EnumDescriptor() ([]byte, []int) {
-	return file_system_monitor_v1_investigations_investigations_proto_rawDescGZIP(), []int{2}
-}
-
-// Severity indicates the impact level of a finding or anomaly.
-type Severity int32
-
-const (
-	// Default/unspecified.
-	Severity_SEVERITY_UNSPECIFIED Severity = 0
-	// Low impact, informational.
-	Severity_SEVERITY_LOW Severity = 1
-	// Medium impact, may require attention.
-	Severity_SEVERITY_MEDIUM Severity = 2
-	// High impact, requires attention.
-	Severity_SEVERITY_HIGH Severity = 3
-	// Critical impact, requires immediate action.
-	Severity_SEVERITY_CRITICAL Severity = 4
-)
-
-// Enum value maps for Severity.
-var (
-	Severity_name = map[int32]string{
-		0: "SEVERITY_UNSPECIFIED",
-		1: "SEVERITY_LOW",
-		2: "SEVERITY_MEDIUM",
-		3: "SEVERITY_HIGH",
-		4: "SEVERITY_CRITICAL",
-	}
-	Severity_value = map[string]int32{
-		"SEVERITY_UNSPECIFIED": 0,
-		"SEVERITY_LOW":         1,
-		"SEVERITY_MEDIUM":      2,
-		"SEVERITY_HIGH":        3,
-		"SEVERITY_CRITICAL":    4,
-	}
-)
-
-func (x Severity) Enum() *Severity {
-	p := new(Severity)
-	*p = x
-	return p
-}
-
-func (x Severity) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (Severity) Descriptor() protoreflect.EnumDescriptor {
-	return file_system_monitor_v1_investigations_investigations_proto_enumTypes[3].Descriptor()
-}
-
-func (Severity) Type() protoreflect.EnumType {
-	return &file_system_monitor_v1_investigations_investigations_proto_enumTypes[3]
-}
-
-func (x Severity) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use Severity.Descriptor instead.
-func (Severity) EnumDescriptor() ([]byte, []int) {
-	return file_system_monitor_v1_investigations_investigations_proto_rawDescGZIP(), []int{3}
-}
-
-// Relevance indicates how relevant a timeline event is to the investigation.
-type Relevance int32
-
-const (
-	// Default/unspecified.
-	Relevance_RELEVANCE_UNSPECIFIED Relevance = 0
-	// Low relevance.
-	Relevance_RELEVANCE_LOW Relevance = 1
-	// Medium relevance.
-	Relevance_RELEVANCE_MEDIUM Relevance = 2
-	// High relevance.
-	Relevance_RELEVANCE_HIGH Relevance = 3
-)
-
-// Enum value maps for Relevance.
-var (
-	Relevance_name = map[int32]string{
-		0: "RELEVANCE_UNSPECIFIED",
-		1: "RELEVANCE_LOW",
-		2: "RELEVANCE_MEDIUM",
-		3: "RELEVANCE_HIGH",
-	}
-	Relevance_value = map[string]int32{
-		"RELEVANCE_UNSPECIFIED": 0,
-		"RELEVANCE_LOW":         1,
-		"RELEVANCE_MEDIUM":      2,
-		"RELEVANCE_HIGH":        3,
-	}
-)
-
-func (x Relevance) Enum() *Relevance {
-	p := new(Relevance)
-	*p = x
-	return p
-}
-
-func (x Relevance) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (Relevance) Descriptor() protoreflect.EnumDescriptor {
-	return file_system_monitor_v1_investigations_investigations_proto_enumTypes[4].Descriptor()
-}
-
-func (Relevance) Type() protoreflect.EnumType {
-	return &file_system_monitor_v1_investigations_investigations_proto_enumTypes[4]
-}
-
-func (x Relevance) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use Relevance.Descriptor instead.
-func (Relevance) EnumDescriptor() ([]byte, []int) {
-	return file_system_monitor_v1_investigations_investigations_proto_rawDescGZIP(), []int{4}
-}
-
-// TriggerCondition defines when a trigger fires relative to its threshold.
-type TriggerCondition int32
-
-const (
-	// Default/unspecified.
-	TriggerCondition_TRIGGER_CONDITION_UNSPECIFIED TriggerCondition = 0
-	// Trigger when metric exceeds threshold.
-	TriggerCondition_TRIGGER_CONDITION_ABOVE TriggerCondition = 1
-	// Trigger when metric falls below threshold.
-	TriggerCondition_TRIGGER_CONDITION_BELOW TriggerCondition = 2
-)
-
-// Enum value maps for TriggerCondition.
-var (
-	TriggerCondition_name = map[int32]string{
-		0: "TRIGGER_CONDITION_UNSPECIFIED",
-		1: "TRIGGER_CONDITION_ABOVE",
-		2: "TRIGGER_CONDITION_BELOW",
-	}
-	TriggerCondition_value = map[string]int32{
-		"TRIGGER_CONDITION_UNSPECIFIED": 0,
-		"TRIGGER_CONDITION_ABOVE":       1,
-		"TRIGGER_CONDITION_BELOW":       2,
-	}
-)
-
-func (x TriggerCondition) Enum() *TriggerCondition {
-	p := new(TriggerCondition)
-	*p = x
-	return p
-}
-
-func (x TriggerCondition) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (TriggerCondition) Descriptor() protoreflect.EnumDescriptor {
-	return file_system_monitor_v1_investigations_investigations_proto_enumTypes[5].Descriptor()
-}
-
-func (TriggerCondition) Type() protoreflect.EnumType {
-	return &file_system_monitor_v1_investigations_investigations_proto_enumTypes[5]
-}
-
-func (x TriggerCondition) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use TriggerCondition.Descriptor instead.
-func (TriggerCondition) EnumDescriptor() ([]byte, []int) {
-	return file_system_monitor_v1_investigations_investigations_proto_rawDescGZIP(), []int{5}
-}
-
-// RiskLevel indicates the risk associated with a resolution plan or action.
-type RiskLevel int32
-
-const (
-	// Default/unspecified.
-	RiskLevel_RISK_LEVEL_UNSPECIFIED RiskLevel = 0
-	// Low risk, safe to execute.
-	RiskLevel_RISK_LEVEL_LOW RiskLevel = 1
-	// Medium risk, review recommended.
-	RiskLevel_RISK_LEVEL_MEDIUM RiskLevel = 2
-	// High risk, manual approval required.
-	RiskLevel_RISK_LEVEL_HIGH RiskLevel = 3
-	// Critical risk, expert supervision required.
-	RiskLevel_RISK_LEVEL_CRITICAL RiskLevel = 4
-)
-
-// Enum value maps for RiskLevel.
-var (
-	RiskLevel_name = map[int32]string{
-		0: "RISK_LEVEL_UNSPECIFIED",
-		1: "RISK_LEVEL_LOW",
-		2: "RISK_LEVEL_MEDIUM",
-		3: "RISK_LEVEL_HIGH",
-		4: "RISK_LEVEL_CRITICAL",
-	}
-	RiskLevel_value = map[string]int32{
-		"RISK_LEVEL_UNSPECIFIED": 0,
-		"RISK_LEVEL_LOW":         1,
-		"RISK_LEVEL_MEDIUM":      2,
-		"RISK_LEVEL_HIGH":        3,
-		"RISK_LEVEL_CRITICAL":    4,
-	}
-)
-
-func (x RiskLevel) Enum() *RiskLevel {
-	p := new(RiskLevel)
-	*p = x
-	return p
-}
-
-func (x RiskLevel) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (RiskLevel) Descriptor() protoreflect.EnumDescriptor {
-	return file_system_monitor_v1_investigations_investigations_proto_enumTypes[6].Descriptor()
-}
-
-func (RiskLevel) Type() protoreflect.EnumType {
-	return &file_system_monitor_v1_investigations_investigations_proto_enumTypes[6]
-}
-
-func (x RiskLevel) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use RiskLevel.Descriptor instead.
-func (RiskLevel) EnumDescriptor() ([]byte, []int) {
-	return file_system_monitor_v1_investigations_investigations_proto_rawDescGZIP(), []int{6}
-}
-
 // Investigation represents an anomaly investigation.
 type Investigation struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2868,7 +2434,7 @@ var File_system_monitor_v1_investigations_investigations_proto protoreflect.File
 
 const file_system_monitor_v1_investigations_investigations_proto_rawDesc = "" +
 	"\n" +
-	"5system-monitor/v1/investigations/investigations.proto\x12'vrooli.system_monitor.v1.investigations\x1a\x1cgoogle/api/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x86\x05\n" +
+	"5system-monitor/v1/investigations/investigations.proto\x12'vrooli.system_monitor.v1.investigations\x1a\x1cgoogle/api/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a:system-monitor/v1/investigations/investigation_enums.proto\"\x86\x05\n" +
 	"\rInvestigation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12T\n" +
 	"\x06status\x18\x02 \x01(\x0e2<.vrooli.system_monitor.v1.investigations.InvestigationStatusR\x06status\x12\x1d\n" +
@@ -3042,49 +2608,7 @@ const file_system_monitor_v1_investigations_investigations_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\";\n" +
 	"\x11StopAgentResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12\x0e\n" +
-	"\x02id\x18\x02 \x01(\tR\x02id*\x8d\x02\n" +
-	"\x13InvestigationStatus\x12$\n" +
-	" INVESTIGATION_STATUS_UNSPECIFIED\x10\x00\x12\x1f\n" +
-	"\x1bINVESTIGATION_STATUS_QUEUED\x10\x01\x12$\n" +
-	" INVESTIGATION_STATUS_IN_PROGRESS\x10\x02\x12\"\n" +
-	"\x1eINVESTIGATION_STATUS_COMPLETED\x10\x03\x12\x1f\n" +
-	"\x1bINVESTIGATION_STATUS_FAILED\x10\x04\x12 \n" +
-	"\x1cINVESTIGATION_STATUS_STOPPED\x10\x05\x12\"\n" +
-	"\x1eINVESTIGATION_STATUS_CANCELLED\x10\x06*\x8c\x02\n" +
-	"\x17InvestigationStepStatus\x12)\n" +
-	"%INVESTIGATION_STEP_STATUS_UNSPECIFIED\x10\x00\x12%\n" +
-	"!INVESTIGATION_STEP_STATUS_PENDING\x10\x01\x12)\n" +
-	"%INVESTIGATION_STEP_STATUS_IN_PROGRESS\x10\x02\x12'\n" +
-	"#INVESTIGATION_STEP_STATUS_COMPLETED\x10\x03\x12$\n" +
-	" INVESTIGATION_STEP_STATUS_FAILED\x10\x04\x12%\n" +
-	"!INVESTIGATION_STEP_STATUS_SKIPPED\x10\x05*\x8e\x01\n" +
-	"\vFindingType\x12\x1c\n" +
-	"\x18FINDING_TYPE_UNSPECIFIED\x10\x00\x12\x17\n" +
-	"\x13FINDING_TYPE_METRIC\x10\x01\x12\x14\n" +
-	"\x10FINDING_TYPE_LOG\x10\x02\x12\x18\n" +
-	"\x14FINDING_TYPE_PROCESS\x10\x03\x12\x18\n" +
-	"\x14FINDING_TYPE_NETWORK\x10\x04*u\n" +
-	"\bSeverity\x12\x18\n" +
-	"\x14SEVERITY_UNSPECIFIED\x10\x00\x12\x10\n" +
-	"\fSEVERITY_LOW\x10\x01\x12\x13\n" +
-	"\x0fSEVERITY_MEDIUM\x10\x02\x12\x11\n" +
-	"\rSEVERITY_HIGH\x10\x03\x12\x15\n" +
-	"\x11SEVERITY_CRITICAL\x10\x04*c\n" +
-	"\tRelevance\x12\x19\n" +
-	"\x15RELEVANCE_UNSPECIFIED\x10\x00\x12\x11\n" +
-	"\rRELEVANCE_LOW\x10\x01\x12\x14\n" +
-	"\x10RELEVANCE_MEDIUM\x10\x02\x12\x12\n" +
-	"\x0eRELEVANCE_HIGH\x10\x03*o\n" +
-	"\x10TriggerCondition\x12!\n" +
-	"\x1dTRIGGER_CONDITION_UNSPECIFIED\x10\x00\x12\x1b\n" +
-	"\x17TRIGGER_CONDITION_ABOVE\x10\x01\x12\x1b\n" +
-	"\x17TRIGGER_CONDITION_BELOW\x10\x02*\x80\x01\n" +
-	"\tRiskLevel\x12\x1a\n" +
-	"\x16RISK_LEVEL_UNSPECIFIED\x10\x00\x12\x12\n" +
-	"\x0eRISK_LEVEL_LOW\x10\x01\x12\x15\n" +
-	"\x11RISK_LEVEL_MEDIUM\x10\x02\x12\x13\n" +
-	"\x0fRISK_LEVEL_HIGH\x10\x03\x12\x17\n" +
-	"\x13RISK_LEVEL_CRITICAL\x10\x042\xd9\x16\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id2\xd9\x16\n" +
 	"\x15InvestigationsService\x12\xce\x01\n" +
 	"\x14TriggerInvestigation\x12D.vrooli.system_monitor.v1.investigations.TriggerInvestigationRequest\x1aE.vrooli.system_monitor.v1.investigations.TriggerInvestigationResponse\")\x82\xd3\xe4\x93\x02#:\x01*\"\x1e/api/v1/investigations/trigger\x12\xbc\x01\n" +
 	"\x10GetInvestigation\x12@.vrooli.system_monitor.v1.investigations.GetInvestigationRequest\x1aA.vrooli.system_monitor.v1.investigations.GetInvestigationResponse\"#\x82\xd3\xe4\x93\x02\x1d\x12\x1b/api/v1/investigations/{id}\x12\xd0\x01\n" +
@@ -3113,121 +2637,120 @@ func file_system_monitor_v1_investigations_investigations_proto_rawDescGZIP() []
 	return file_system_monitor_v1_investigations_investigations_proto_rawDescData
 }
 
-var file_system_monitor_v1_investigations_investigations_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
 var file_system_monitor_v1_investigations_investigations_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
 var file_system_monitor_v1_investigations_investigations_proto_goTypes = []any{
-	(InvestigationStatus)(0),                    // 0: vrooli.system_monitor.v1.investigations.InvestigationStatus
-	(InvestigationStepStatus)(0),                // 1: vrooli.system_monitor.v1.investigations.InvestigationStepStatus
-	(FindingType)(0),                            // 2: vrooli.system_monitor.v1.investigations.FindingType
-	(Severity)(0),                               // 3: vrooli.system_monitor.v1.investigations.Severity
-	(Relevance)(0),                              // 4: vrooli.system_monitor.v1.investigations.Relevance
-	(TriggerCondition)(0),                       // 5: vrooli.system_monitor.v1.investigations.TriggerCondition
-	(RiskLevel)(0),                              // 6: vrooli.system_monitor.v1.investigations.RiskLevel
-	(*Investigation)(nil),                       // 7: vrooli.system_monitor.v1.investigations.Investigation
-	(*InvestigationStep)(nil),                   // 8: vrooli.system_monitor.v1.investigations.InvestigationStep
-	(*InvestigationFinding)(nil),                // 9: vrooli.system_monitor.v1.investigations.InvestigationFinding
-	(*RootCause)(nil),                           // 10: vrooli.system_monitor.v1.investigations.RootCause
-	(*TimelineEvent)(nil),                       // 11: vrooli.system_monitor.v1.investigations.TimelineEvent
-	(*ImpactAssessment)(nil),                    // 12: vrooli.system_monitor.v1.investigations.ImpactAssessment
-	(*ResolutionPlan)(nil),                      // 13: vrooli.system_monitor.v1.investigations.ResolutionPlan
-	(*ResolutionStep)(nil),                      // 14: vrooli.system_monitor.v1.investigations.ResolutionStep
-	(*TriggerConfig)(nil),                       // 15: vrooli.system_monitor.v1.investigations.TriggerConfig
-	(*CooldownStatus)(nil),                      // 16: vrooli.system_monitor.v1.investigations.CooldownStatus
-	(*Anomaly)(nil),                             // 17: vrooli.system_monitor.v1.investigations.Anomaly
-	(*TriggerInvestigationRequest)(nil),         // 18: vrooli.system_monitor.v1.investigations.TriggerInvestigationRequest
-	(*TriggerInvestigationResponse)(nil),        // 19: vrooli.system_monitor.v1.investigations.TriggerInvestigationResponse
-	(*GetInvestigationRequest)(nil),             // 20: vrooli.system_monitor.v1.investigations.GetInvestigationRequest
-	(*GetInvestigationResponse)(nil),            // 21: vrooli.system_monitor.v1.investigations.GetInvestigationResponse
-	(*GetLatestInvestigationRequest)(nil),       // 22: vrooli.system_monitor.v1.investigations.GetLatestInvestigationRequest
-	(*GetLatestInvestigationResponse)(nil),      // 23: vrooli.system_monitor.v1.investigations.GetLatestInvestigationResponse
-	(*ListInvestigationsRequest)(nil),           // 24: vrooli.system_monitor.v1.investigations.ListInvestigationsRequest
-	(*ListInvestigationsResponse)(nil),          // 25: vrooli.system_monitor.v1.investigations.ListInvestigationsResponse
-	(*UpdateInvestigationStatusRequest)(nil),    // 26: vrooli.system_monitor.v1.investigations.UpdateInvestigationStatusRequest
-	(*UpdateInvestigationStatusResponse)(nil),   // 27: vrooli.system_monitor.v1.investigations.UpdateInvestigationStatusResponse
-	(*UpdateInvestigationFindingsRequest)(nil),  // 28: vrooli.system_monitor.v1.investigations.UpdateInvestigationFindingsRequest
-	(*UpdateInvestigationFindingsResponse)(nil), // 29: vrooli.system_monitor.v1.investigations.UpdateInvestigationFindingsResponse
-	(*UpdateInvestigationProgressRequest)(nil),  // 30: vrooli.system_monitor.v1.investigations.UpdateInvestigationProgressRequest
-	(*UpdateInvestigationProgressResponse)(nil), // 31: vrooli.system_monitor.v1.investigations.UpdateInvestigationProgressResponse
-	(*AddInvestigationStepRequest)(nil),         // 32: vrooli.system_monitor.v1.investigations.AddInvestigationStepRequest
-	(*AddInvestigationStepResponse)(nil),        // 33: vrooli.system_monitor.v1.investigations.AddInvestigationStepResponse
-	(*GetCooldownStatusRequest)(nil),            // 34: vrooli.system_monitor.v1.investigations.GetCooldownStatusRequest
-	(*GetCooldownStatusResponse)(nil),           // 35: vrooli.system_monitor.v1.investigations.GetCooldownStatusResponse
-	(*ResetCooldownRequest)(nil),                // 36: vrooli.system_monitor.v1.investigations.ResetCooldownRequest
-	(*ResetCooldownResponse)(nil),               // 37: vrooli.system_monitor.v1.investigations.ResetCooldownResponse
-	(*UpdateCooldownPeriodRequest)(nil),         // 38: vrooli.system_monitor.v1.investigations.UpdateCooldownPeriodRequest
-	(*UpdateCooldownPeriodResponse)(nil),        // 39: vrooli.system_monitor.v1.investigations.UpdateCooldownPeriodResponse
-	(*GetTriggersRequest)(nil),                  // 40: vrooli.system_monitor.v1.investigations.GetTriggersRequest
-	(*GetTriggersResponse)(nil),                 // 41: vrooli.system_monitor.v1.investigations.GetTriggersResponse
-	(*UpdateTriggerRequest)(nil),                // 42: vrooli.system_monitor.v1.investigations.UpdateTriggerRequest
-	(*UpdateTriggerResponse)(nil),               // 43: vrooli.system_monitor.v1.investigations.UpdateTriggerResponse
-	(*StopAgentRequest)(nil),                    // 44: vrooli.system_monitor.v1.investigations.StopAgentRequest
-	(*StopAgentResponse)(nil),                   // 45: vrooli.system_monitor.v1.investigations.StopAgentResponse
-	nil,                                         // 46: vrooli.system_monitor.v1.investigations.GetTriggersResponse.TriggersEntry
-	(*timestamppb.Timestamp)(nil),               // 47: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),                     // 48: google.protobuf.Struct
+	(*Investigation)(nil),                       // 0: vrooli.system_monitor.v1.investigations.Investigation
+	(*InvestigationStep)(nil),                   // 1: vrooli.system_monitor.v1.investigations.InvestigationStep
+	(*InvestigationFinding)(nil),                // 2: vrooli.system_monitor.v1.investigations.InvestigationFinding
+	(*RootCause)(nil),                           // 3: vrooli.system_monitor.v1.investigations.RootCause
+	(*TimelineEvent)(nil),                       // 4: vrooli.system_monitor.v1.investigations.TimelineEvent
+	(*ImpactAssessment)(nil),                    // 5: vrooli.system_monitor.v1.investigations.ImpactAssessment
+	(*ResolutionPlan)(nil),                      // 6: vrooli.system_monitor.v1.investigations.ResolutionPlan
+	(*ResolutionStep)(nil),                      // 7: vrooli.system_monitor.v1.investigations.ResolutionStep
+	(*TriggerConfig)(nil),                       // 8: vrooli.system_monitor.v1.investigations.TriggerConfig
+	(*CooldownStatus)(nil),                      // 9: vrooli.system_monitor.v1.investigations.CooldownStatus
+	(*Anomaly)(nil),                             // 10: vrooli.system_monitor.v1.investigations.Anomaly
+	(*TriggerInvestigationRequest)(nil),         // 11: vrooli.system_monitor.v1.investigations.TriggerInvestigationRequest
+	(*TriggerInvestigationResponse)(nil),        // 12: vrooli.system_monitor.v1.investigations.TriggerInvestigationResponse
+	(*GetInvestigationRequest)(nil),             // 13: vrooli.system_monitor.v1.investigations.GetInvestigationRequest
+	(*GetInvestigationResponse)(nil),            // 14: vrooli.system_monitor.v1.investigations.GetInvestigationResponse
+	(*GetLatestInvestigationRequest)(nil),       // 15: vrooli.system_monitor.v1.investigations.GetLatestInvestigationRequest
+	(*GetLatestInvestigationResponse)(nil),      // 16: vrooli.system_monitor.v1.investigations.GetLatestInvestigationResponse
+	(*ListInvestigationsRequest)(nil),           // 17: vrooli.system_monitor.v1.investigations.ListInvestigationsRequest
+	(*ListInvestigationsResponse)(nil),          // 18: vrooli.system_monitor.v1.investigations.ListInvestigationsResponse
+	(*UpdateInvestigationStatusRequest)(nil),    // 19: vrooli.system_monitor.v1.investigations.UpdateInvestigationStatusRequest
+	(*UpdateInvestigationStatusResponse)(nil),   // 20: vrooli.system_monitor.v1.investigations.UpdateInvestigationStatusResponse
+	(*UpdateInvestigationFindingsRequest)(nil),  // 21: vrooli.system_monitor.v1.investigations.UpdateInvestigationFindingsRequest
+	(*UpdateInvestigationFindingsResponse)(nil), // 22: vrooli.system_monitor.v1.investigations.UpdateInvestigationFindingsResponse
+	(*UpdateInvestigationProgressRequest)(nil),  // 23: vrooli.system_monitor.v1.investigations.UpdateInvestigationProgressRequest
+	(*UpdateInvestigationProgressResponse)(nil), // 24: vrooli.system_monitor.v1.investigations.UpdateInvestigationProgressResponse
+	(*AddInvestigationStepRequest)(nil),         // 25: vrooli.system_monitor.v1.investigations.AddInvestigationStepRequest
+	(*AddInvestigationStepResponse)(nil),        // 26: vrooli.system_monitor.v1.investigations.AddInvestigationStepResponse
+	(*GetCooldownStatusRequest)(nil),            // 27: vrooli.system_monitor.v1.investigations.GetCooldownStatusRequest
+	(*GetCooldownStatusResponse)(nil),           // 28: vrooli.system_monitor.v1.investigations.GetCooldownStatusResponse
+	(*ResetCooldownRequest)(nil),                // 29: vrooli.system_monitor.v1.investigations.ResetCooldownRequest
+	(*ResetCooldownResponse)(nil),               // 30: vrooli.system_monitor.v1.investigations.ResetCooldownResponse
+	(*UpdateCooldownPeriodRequest)(nil),         // 31: vrooli.system_monitor.v1.investigations.UpdateCooldownPeriodRequest
+	(*UpdateCooldownPeriodResponse)(nil),        // 32: vrooli.system_monitor.v1.investigations.UpdateCooldownPeriodResponse
+	(*GetTriggersRequest)(nil),                  // 33: vrooli.system_monitor.v1.investigations.GetTriggersRequest
+	(*GetTriggersResponse)(nil),                 // 34: vrooli.system_monitor.v1.investigations.GetTriggersResponse
+	(*UpdateTriggerRequest)(nil),                // 35: vrooli.system_monitor.v1.investigations.UpdateTriggerRequest
+	(*UpdateTriggerResponse)(nil),               // 36: vrooli.system_monitor.v1.investigations.UpdateTriggerResponse
+	(*StopAgentRequest)(nil),                    // 37: vrooli.system_monitor.v1.investigations.StopAgentRequest
+	(*StopAgentResponse)(nil),                   // 38: vrooli.system_monitor.v1.investigations.StopAgentResponse
+	nil,                                         // 39: vrooli.system_monitor.v1.investigations.GetTriggersResponse.TriggersEntry
+	(InvestigationStatus)(0),                    // 40: vrooli.system_monitor.v1.investigations.InvestigationStatus
+	(*timestamppb.Timestamp)(nil),               // 41: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),                     // 42: google.protobuf.Struct
+	(InvestigationStepStatus)(0),                // 43: vrooli.system_monitor.v1.investigations.InvestigationStepStatus
+	(FindingType)(0),                            // 44: vrooli.system_monitor.v1.investigations.FindingType
+	(Severity)(0),                               // 45: vrooli.system_monitor.v1.investigations.Severity
+	(Relevance)(0),                              // 46: vrooli.system_monitor.v1.investigations.Relevance
+	(RiskLevel)(0),                              // 47: vrooli.system_monitor.v1.investigations.RiskLevel
+	(TriggerCondition)(0),                       // 48: vrooli.system_monitor.v1.investigations.TriggerCondition
 }
 var file_system_monitor_v1_investigations_investigations_proto_depIdxs = []int32{
-	0,  // 0: vrooli.system_monitor.v1.investigations.Investigation.status:type_name -> vrooli.system_monitor.v1.investigations.InvestigationStatus
-	47, // 1: vrooli.system_monitor.v1.investigations.Investigation.start_time:type_name -> google.protobuf.Timestamp
-	47, // 2: vrooli.system_monitor.v1.investigations.Investigation.end_time:type_name -> google.protobuf.Timestamp
-	48, // 3: vrooli.system_monitor.v1.investigations.Investigation.details:type_name -> google.protobuf.Struct
-	8,  // 4: vrooli.system_monitor.v1.investigations.Investigation.steps:type_name -> vrooli.system_monitor.v1.investigations.InvestigationStep
-	1,  // 5: vrooli.system_monitor.v1.investigations.InvestigationStep.status:type_name -> vrooli.system_monitor.v1.investigations.InvestigationStepStatus
-	47, // 6: vrooli.system_monitor.v1.investigations.InvestigationStep.start_time:type_name -> google.protobuf.Timestamp
-	47, // 7: vrooli.system_monitor.v1.investigations.InvestigationStep.end_time:type_name -> google.protobuf.Timestamp
-	2,  // 8: vrooli.system_monitor.v1.investigations.InvestigationFinding.type:type_name -> vrooli.system_monitor.v1.investigations.FindingType
-	47, // 9: vrooli.system_monitor.v1.investigations.InvestigationFinding.timestamp:type_name -> google.protobuf.Timestamp
-	3,  // 10: vrooli.system_monitor.v1.investigations.InvestigationFinding.impact:type_name -> vrooli.system_monitor.v1.investigations.Severity
-	11, // 11: vrooli.system_monitor.v1.investigations.RootCause.timeline:type_name -> vrooli.system_monitor.v1.investigations.TimelineEvent
-	47, // 12: vrooli.system_monitor.v1.investigations.TimelineEvent.timestamp:type_name -> google.protobuf.Timestamp
-	4,  // 13: vrooli.system_monitor.v1.investigations.TimelineEvent.relevance:type_name -> vrooli.system_monitor.v1.investigations.Relevance
-	3,  // 14: vrooli.system_monitor.v1.investigations.ImpactAssessment.severity:type_name -> vrooli.system_monitor.v1.investigations.Severity
-	14, // 15: vrooli.system_monitor.v1.investigations.ResolutionPlan.steps:type_name -> vrooli.system_monitor.v1.investigations.ResolutionStep
-	6,  // 16: vrooli.system_monitor.v1.investigations.ResolutionPlan.risk_level:type_name -> vrooli.system_monitor.v1.investigations.RiskLevel
-	5,  // 17: vrooli.system_monitor.v1.investigations.TriggerConfig.condition:type_name -> vrooli.system_monitor.v1.investigations.TriggerCondition
-	47, // 18: vrooli.system_monitor.v1.investigations.CooldownStatus.last_trigger_time:type_name -> google.protobuf.Timestamp
-	3,  // 19: vrooli.system_monitor.v1.investigations.Anomaly.severity:type_name -> vrooli.system_monitor.v1.investigations.Severity
-	48, // 20: vrooli.system_monitor.v1.investigations.Anomaly.metric_data:type_name -> google.protobuf.Struct
-	47, // 21: vrooli.system_monitor.v1.investigations.Anomaly.detected_at:type_name -> google.protobuf.Timestamp
-	47, // 22: vrooli.system_monitor.v1.investigations.Anomaly.resolved_at:type_name -> google.protobuf.Timestamp
-	0,  // 23: vrooli.system_monitor.v1.investigations.Anomaly.status:type_name -> vrooli.system_monitor.v1.investigations.InvestigationStatus
-	7,  // 24: vrooli.system_monitor.v1.investigations.GetInvestigationResponse.investigation:type_name -> vrooli.system_monitor.v1.investigations.Investigation
-	7,  // 25: vrooli.system_monitor.v1.investigations.GetLatestInvestigationResponse.investigation:type_name -> vrooli.system_monitor.v1.investigations.Investigation
-	7,  // 26: vrooli.system_monitor.v1.investigations.ListInvestigationsResponse.investigations:type_name -> vrooli.system_monitor.v1.investigations.Investigation
-	0,  // 27: vrooli.system_monitor.v1.investigations.UpdateInvestigationStatusRequest.status:type_name -> vrooli.system_monitor.v1.investigations.InvestigationStatus
-	48, // 28: vrooli.system_monitor.v1.investigations.UpdateInvestigationFindingsRequest.details:type_name -> google.protobuf.Struct
-	8,  // 29: vrooli.system_monitor.v1.investigations.AddInvestigationStepRequest.step:type_name -> vrooli.system_monitor.v1.investigations.InvestigationStep
-	16, // 30: vrooli.system_monitor.v1.investigations.GetCooldownStatusResponse.cooldown:type_name -> vrooli.system_monitor.v1.investigations.CooldownStatus
-	46, // 31: vrooli.system_monitor.v1.investigations.GetTriggersResponse.triggers:type_name -> vrooli.system_monitor.v1.investigations.GetTriggersResponse.TriggersEntry
-	15, // 32: vrooli.system_monitor.v1.investigations.GetTriggersResponse.TriggersEntry.value:type_name -> vrooli.system_monitor.v1.investigations.TriggerConfig
-	18, // 33: vrooli.system_monitor.v1.investigations.InvestigationsService.TriggerInvestigation:input_type -> vrooli.system_monitor.v1.investigations.TriggerInvestigationRequest
-	20, // 34: vrooli.system_monitor.v1.investigations.InvestigationsService.GetInvestigation:input_type -> vrooli.system_monitor.v1.investigations.GetInvestigationRequest
-	22, // 35: vrooli.system_monitor.v1.investigations.InvestigationsService.GetLatestInvestigation:input_type -> vrooli.system_monitor.v1.investigations.GetLatestInvestigationRequest
-	24, // 36: vrooli.system_monitor.v1.investigations.InvestigationsService.ListInvestigations:input_type -> vrooli.system_monitor.v1.investigations.ListInvestigationsRequest
-	26, // 37: vrooli.system_monitor.v1.investigations.InvestigationsService.UpdateInvestigationStatus:input_type -> vrooli.system_monitor.v1.investigations.UpdateInvestigationStatusRequest
-	28, // 38: vrooli.system_monitor.v1.investigations.InvestigationsService.UpdateInvestigationFindings:input_type -> vrooli.system_monitor.v1.investigations.UpdateInvestigationFindingsRequest
-	30, // 39: vrooli.system_monitor.v1.investigations.InvestigationsService.UpdateInvestigationProgress:input_type -> vrooli.system_monitor.v1.investigations.UpdateInvestigationProgressRequest
-	32, // 40: vrooli.system_monitor.v1.investigations.InvestigationsService.AddInvestigationStep:input_type -> vrooli.system_monitor.v1.investigations.AddInvestigationStepRequest
-	34, // 41: vrooli.system_monitor.v1.investigations.InvestigationsService.GetCooldownStatus:input_type -> vrooli.system_monitor.v1.investigations.GetCooldownStatusRequest
-	36, // 42: vrooli.system_monitor.v1.investigations.InvestigationsService.ResetCooldown:input_type -> vrooli.system_monitor.v1.investigations.ResetCooldownRequest
-	38, // 43: vrooli.system_monitor.v1.investigations.InvestigationsService.UpdateCooldownPeriod:input_type -> vrooli.system_monitor.v1.investigations.UpdateCooldownPeriodRequest
-	40, // 44: vrooli.system_monitor.v1.investigations.InvestigationsService.GetTriggers:input_type -> vrooli.system_monitor.v1.investigations.GetTriggersRequest
-	42, // 45: vrooli.system_monitor.v1.investigations.InvestigationsService.UpdateTrigger:input_type -> vrooli.system_monitor.v1.investigations.UpdateTriggerRequest
-	44, // 46: vrooli.system_monitor.v1.investigations.InvestigationsService.StopAgent:input_type -> vrooli.system_monitor.v1.investigations.StopAgentRequest
-	19, // 47: vrooli.system_monitor.v1.investigations.InvestigationsService.TriggerInvestigation:output_type -> vrooli.system_monitor.v1.investigations.TriggerInvestigationResponse
-	21, // 48: vrooli.system_monitor.v1.investigations.InvestigationsService.GetInvestigation:output_type -> vrooli.system_monitor.v1.investigations.GetInvestigationResponse
-	23, // 49: vrooli.system_monitor.v1.investigations.InvestigationsService.GetLatestInvestigation:output_type -> vrooli.system_monitor.v1.investigations.GetLatestInvestigationResponse
-	25, // 50: vrooli.system_monitor.v1.investigations.InvestigationsService.ListInvestigations:output_type -> vrooli.system_monitor.v1.investigations.ListInvestigationsResponse
-	27, // 51: vrooli.system_monitor.v1.investigations.InvestigationsService.UpdateInvestigationStatus:output_type -> vrooli.system_monitor.v1.investigations.UpdateInvestigationStatusResponse
-	29, // 52: vrooli.system_monitor.v1.investigations.InvestigationsService.UpdateInvestigationFindings:output_type -> vrooli.system_monitor.v1.investigations.UpdateInvestigationFindingsResponse
-	31, // 53: vrooli.system_monitor.v1.investigations.InvestigationsService.UpdateInvestigationProgress:output_type -> vrooli.system_monitor.v1.investigations.UpdateInvestigationProgressResponse
-	33, // 54: vrooli.system_monitor.v1.investigations.InvestigationsService.AddInvestigationStep:output_type -> vrooli.system_monitor.v1.investigations.AddInvestigationStepResponse
-	35, // 55: vrooli.system_monitor.v1.investigations.InvestigationsService.GetCooldownStatus:output_type -> vrooli.system_monitor.v1.investigations.GetCooldownStatusResponse
-	37, // 56: vrooli.system_monitor.v1.investigations.InvestigationsService.ResetCooldown:output_type -> vrooli.system_monitor.v1.investigations.ResetCooldownResponse
-	39, // 57: vrooli.system_monitor.v1.investigations.InvestigationsService.UpdateCooldownPeriod:output_type -> vrooli.system_monitor.v1.investigations.UpdateCooldownPeriodResponse
-	41, // 58: vrooli.system_monitor.v1.investigations.InvestigationsService.GetTriggers:output_type -> vrooli.system_monitor.v1.investigations.GetTriggersResponse
-	43, // 59: vrooli.system_monitor.v1.investigations.InvestigationsService.UpdateTrigger:output_type -> vrooli.system_monitor.v1.investigations.UpdateTriggerResponse
-	45, // 60: vrooli.system_monitor.v1.investigations.InvestigationsService.StopAgent:output_type -> vrooli.system_monitor.v1.investigations.StopAgentResponse
+	40, // 0: vrooli.system_monitor.v1.investigations.Investigation.status:type_name -> vrooli.system_monitor.v1.investigations.InvestigationStatus
+	41, // 1: vrooli.system_monitor.v1.investigations.Investigation.start_time:type_name -> google.protobuf.Timestamp
+	41, // 2: vrooli.system_monitor.v1.investigations.Investigation.end_time:type_name -> google.protobuf.Timestamp
+	42, // 3: vrooli.system_monitor.v1.investigations.Investigation.details:type_name -> google.protobuf.Struct
+	1,  // 4: vrooli.system_monitor.v1.investigations.Investigation.steps:type_name -> vrooli.system_monitor.v1.investigations.InvestigationStep
+	43, // 5: vrooli.system_monitor.v1.investigations.InvestigationStep.status:type_name -> vrooli.system_monitor.v1.investigations.InvestigationStepStatus
+	41, // 6: vrooli.system_monitor.v1.investigations.InvestigationStep.start_time:type_name -> google.protobuf.Timestamp
+	41, // 7: vrooli.system_monitor.v1.investigations.InvestigationStep.end_time:type_name -> google.protobuf.Timestamp
+	44, // 8: vrooli.system_monitor.v1.investigations.InvestigationFinding.type:type_name -> vrooli.system_monitor.v1.investigations.FindingType
+	41, // 9: vrooli.system_monitor.v1.investigations.InvestigationFinding.timestamp:type_name -> google.protobuf.Timestamp
+	45, // 10: vrooli.system_monitor.v1.investigations.InvestigationFinding.impact:type_name -> vrooli.system_monitor.v1.investigations.Severity
+	4,  // 11: vrooli.system_monitor.v1.investigations.RootCause.timeline:type_name -> vrooli.system_monitor.v1.investigations.TimelineEvent
+	41, // 12: vrooli.system_monitor.v1.investigations.TimelineEvent.timestamp:type_name -> google.protobuf.Timestamp
+	46, // 13: vrooli.system_monitor.v1.investigations.TimelineEvent.relevance:type_name -> vrooli.system_monitor.v1.investigations.Relevance
+	45, // 14: vrooli.system_monitor.v1.investigations.ImpactAssessment.severity:type_name -> vrooli.system_monitor.v1.investigations.Severity
+	7,  // 15: vrooli.system_monitor.v1.investigations.ResolutionPlan.steps:type_name -> vrooli.system_monitor.v1.investigations.ResolutionStep
+	47, // 16: vrooli.system_monitor.v1.investigations.ResolutionPlan.risk_level:type_name -> vrooli.system_monitor.v1.investigations.RiskLevel
+	48, // 17: vrooli.system_monitor.v1.investigations.TriggerConfig.condition:type_name -> vrooli.system_monitor.v1.investigations.TriggerCondition
+	41, // 18: vrooli.system_monitor.v1.investigations.CooldownStatus.last_trigger_time:type_name -> google.protobuf.Timestamp
+	45, // 19: vrooli.system_monitor.v1.investigations.Anomaly.severity:type_name -> vrooli.system_monitor.v1.investigations.Severity
+	42, // 20: vrooli.system_monitor.v1.investigations.Anomaly.metric_data:type_name -> google.protobuf.Struct
+	41, // 21: vrooli.system_monitor.v1.investigations.Anomaly.detected_at:type_name -> google.protobuf.Timestamp
+	41, // 22: vrooli.system_monitor.v1.investigations.Anomaly.resolved_at:type_name -> google.protobuf.Timestamp
+	40, // 23: vrooli.system_monitor.v1.investigations.Anomaly.status:type_name -> vrooli.system_monitor.v1.investigations.InvestigationStatus
+	0,  // 24: vrooli.system_monitor.v1.investigations.GetInvestigationResponse.investigation:type_name -> vrooli.system_monitor.v1.investigations.Investigation
+	0,  // 25: vrooli.system_monitor.v1.investigations.GetLatestInvestigationResponse.investigation:type_name -> vrooli.system_monitor.v1.investigations.Investigation
+	0,  // 26: vrooli.system_monitor.v1.investigations.ListInvestigationsResponse.investigations:type_name -> vrooli.system_monitor.v1.investigations.Investigation
+	40, // 27: vrooli.system_monitor.v1.investigations.UpdateInvestigationStatusRequest.status:type_name -> vrooli.system_monitor.v1.investigations.InvestigationStatus
+	42, // 28: vrooli.system_monitor.v1.investigations.UpdateInvestigationFindingsRequest.details:type_name -> google.protobuf.Struct
+	1,  // 29: vrooli.system_monitor.v1.investigations.AddInvestigationStepRequest.step:type_name -> vrooli.system_monitor.v1.investigations.InvestigationStep
+	9,  // 30: vrooli.system_monitor.v1.investigations.GetCooldownStatusResponse.cooldown:type_name -> vrooli.system_monitor.v1.investigations.CooldownStatus
+	39, // 31: vrooli.system_monitor.v1.investigations.GetTriggersResponse.triggers:type_name -> vrooli.system_monitor.v1.investigations.GetTriggersResponse.TriggersEntry
+	8,  // 32: vrooli.system_monitor.v1.investigations.GetTriggersResponse.TriggersEntry.value:type_name -> vrooli.system_monitor.v1.investigations.TriggerConfig
+	11, // 33: vrooli.system_monitor.v1.investigations.InvestigationsService.TriggerInvestigation:input_type -> vrooli.system_monitor.v1.investigations.TriggerInvestigationRequest
+	13, // 34: vrooli.system_monitor.v1.investigations.InvestigationsService.GetInvestigation:input_type -> vrooli.system_monitor.v1.investigations.GetInvestigationRequest
+	15, // 35: vrooli.system_monitor.v1.investigations.InvestigationsService.GetLatestInvestigation:input_type -> vrooli.system_monitor.v1.investigations.GetLatestInvestigationRequest
+	17, // 36: vrooli.system_monitor.v1.investigations.InvestigationsService.ListInvestigations:input_type -> vrooli.system_monitor.v1.investigations.ListInvestigationsRequest
+	19, // 37: vrooli.system_monitor.v1.investigations.InvestigationsService.UpdateInvestigationStatus:input_type -> vrooli.system_monitor.v1.investigations.UpdateInvestigationStatusRequest
+	21, // 38: vrooli.system_monitor.v1.investigations.InvestigationsService.UpdateInvestigationFindings:input_type -> vrooli.system_monitor.v1.investigations.UpdateInvestigationFindingsRequest
+	23, // 39: vrooli.system_monitor.v1.investigations.InvestigationsService.UpdateInvestigationProgress:input_type -> vrooli.system_monitor.v1.investigations.UpdateInvestigationProgressRequest
+	25, // 40: vrooli.system_monitor.v1.investigations.InvestigationsService.AddInvestigationStep:input_type -> vrooli.system_monitor.v1.investigations.AddInvestigationStepRequest
+	27, // 41: vrooli.system_monitor.v1.investigations.InvestigationsService.GetCooldownStatus:input_type -> vrooli.system_monitor.v1.investigations.GetCooldownStatusRequest
+	29, // 42: vrooli.system_monitor.v1.investigations.InvestigationsService.ResetCooldown:input_type -> vrooli.system_monitor.v1.investigations.ResetCooldownRequest
+	31, // 43: vrooli.system_monitor.v1.investigations.InvestigationsService.UpdateCooldownPeriod:input_type -> vrooli.system_monitor.v1.investigations.UpdateCooldownPeriodRequest
+	33, // 44: vrooli.system_monitor.v1.investigations.InvestigationsService.GetTriggers:input_type -> vrooli.system_monitor.v1.investigations.GetTriggersRequest
+	35, // 45: vrooli.system_monitor.v1.investigations.InvestigationsService.UpdateTrigger:input_type -> vrooli.system_monitor.v1.investigations.UpdateTriggerRequest
+	37, // 46: vrooli.system_monitor.v1.investigations.InvestigationsService.StopAgent:input_type -> vrooli.system_monitor.v1.investigations.StopAgentRequest
+	12, // 47: vrooli.system_monitor.v1.investigations.InvestigationsService.TriggerInvestigation:output_type -> vrooli.system_monitor.v1.investigations.TriggerInvestigationResponse
+	14, // 48: vrooli.system_monitor.v1.investigations.InvestigationsService.GetInvestigation:output_type -> vrooli.system_monitor.v1.investigations.GetInvestigationResponse
+	16, // 49: vrooli.system_monitor.v1.investigations.InvestigationsService.GetLatestInvestigation:output_type -> vrooli.system_monitor.v1.investigations.GetLatestInvestigationResponse
+	18, // 50: vrooli.system_monitor.v1.investigations.InvestigationsService.ListInvestigations:output_type -> vrooli.system_monitor.v1.investigations.ListInvestigationsResponse
+	20, // 51: vrooli.system_monitor.v1.investigations.InvestigationsService.UpdateInvestigationStatus:output_type -> vrooli.system_monitor.v1.investigations.UpdateInvestigationStatusResponse
+	22, // 52: vrooli.system_monitor.v1.investigations.InvestigationsService.UpdateInvestigationFindings:output_type -> vrooli.system_monitor.v1.investigations.UpdateInvestigationFindingsResponse
+	24, // 53: vrooli.system_monitor.v1.investigations.InvestigationsService.UpdateInvestigationProgress:output_type -> vrooli.system_monitor.v1.investigations.UpdateInvestigationProgressResponse
+	26, // 54: vrooli.system_monitor.v1.investigations.InvestigationsService.AddInvestigationStep:output_type -> vrooli.system_monitor.v1.investigations.AddInvestigationStepResponse
+	28, // 55: vrooli.system_monitor.v1.investigations.InvestigationsService.GetCooldownStatus:output_type -> vrooli.system_monitor.v1.investigations.GetCooldownStatusResponse
+	30, // 56: vrooli.system_monitor.v1.investigations.InvestigationsService.ResetCooldown:output_type -> vrooli.system_monitor.v1.investigations.ResetCooldownResponse
+	32, // 57: vrooli.system_monitor.v1.investigations.InvestigationsService.UpdateCooldownPeriod:output_type -> vrooli.system_monitor.v1.investigations.UpdateCooldownPeriodResponse
+	34, // 58: vrooli.system_monitor.v1.investigations.InvestigationsService.GetTriggers:output_type -> vrooli.system_monitor.v1.investigations.GetTriggersResponse
+	36, // 59: vrooli.system_monitor.v1.investigations.InvestigationsService.UpdateTrigger:output_type -> vrooli.system_monitor.v1.investigations.UpdateTriggerResponse
+	38, // 60: vrooli.system_monitor.v1.investigations.InvestigationsService.StopAgent:output_type -> vrooli.system_monitor.v1.investigations.StopAgentResponse
 	47, // [47:61] is the sub-list for method output_type
 	33, // [33:47] is the sub-list for method input_type
 	33, // [33:33] is the sub-list for extension type_name
@@ -3240,6 +2763,7 @@ func file_system_monitor_v1_investigations_investigations_proto_init() {
 	if File_system_monitor_v1_investigations_investigations_proto != nil {
 		return
 	}
+	file_system_monitor_v1_investigations_investigation_enums_proto_init()
 	file_system_monitor_v1_investigations_investigations_proto_msgTypes[0].OneofWrappers = []any{}
 	file_system_monitor_v1_investigations_investigations_proto_msgTypes[1].OneofWrappers = []any{}
 	file_system_monitor_v1_investigations_investigations_proto_msgTypes[10].OneofWrappers = []any{}
@@ -3250,14 +2774,13 @@ func file_system_monitor_v1_investigations_investigations_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_system_monitor_v1_investigations_investigations_proto_rawDesc), len(file_system_monitor_v1_investigations_investigations_proto_rawDesc)),
-			NumEnums:      7,
+			NumEnums:      0,
 			NumMessages:   40,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_system_monitor_v1_investigations_investigations_proto_goTypes,
 		DependencyIndexes: file_system_monitor_v1_investigations_investigations_proto_depIdxs,
-		EnumInfos:         file_system_monitor_v1_investigations_investigations_proto_enumTypes,
 		MessageInfos:      file_system_monitor_v1_investigations_investigations_proto_msgTypes,
 	}.Build()
 	File_system_monitor_v1_investigations_investigations_proto = out.File

@@ -45,6 +45,18 @@ const (
 	// ActivityServiceGetCommissionRunTreeProcedure is the fully-qualified name of the ActivityService's
 	// GetCommissionRunTree RPC.
 	ActivityServiceGetCommissionRunTreeProcedure = "/vrooli.research_desk.v1.activity.ActivityService/GetCommissionRunTree"
+	// ActivityServiceGetCommissionSupervisionHierarchyProcedure is the fully-qualified name of the
+	// ActivityService's GetCommissionSupervisionHierarchy RPC.
+	ActivityServiceGetCommissionSupervisionHierarchyProcedure = "/vrooli.research_desk.v1.activity.ActivityService/GetCommissionSupervisionHierarchy"
+	// ActivityServiceGetManagedChildResultProcedure is the fully-qualified name of the
+	// ActivityService's GetManagedChildResult RPC.
+	ActivityServiceGetManagedChildResultProcedure = "/vrooli.research_desk.v1.activity.ActivityService/GetManagedChildResult"
+	// ActivityServiceGetCommissionRunTreeEffortWindowProcedure is the fully-qualified name of the
+	// ActivityService's GetCommissionRunTreeEffortWindow RPC.
+	ActivityServiceGetCommissionRunTreeEffortWindowProcedure = "/vrooli.research_desk.v1.activity.ActivityService/GetCommissionRunTreeEffortWindow"
+	// ActivityServiceGetSupervisionEpisodeManagerEffortWindowProcedure is the fully-qualified name of
+	// the ActivityService's GetSupervisionEpisodeManagerEffortWindow RPC.
+	ActivityServiceGetSupervisionEpisodeManagerEffortWindowProcedure = "/vrooli.research_desk.v1.activity.ActivityService/GetSupervisionEpisodeManagerEffortWindow"
 	// ActivityServiceListTopicsProcedure is the fully-qualified name of the ActivityService's
 	// ListTopics RPC.
 	ActivityServiceListTopicsProcedure = "/vrooli.research_desk.v1.activity.ActivityService/ListTopics"
@@ -65,6 +77,18 @@ type ActivityServiceClient interface {
 	// GetCommissionRunTree binds a commission to its retained Agent Manager root
 	// and reads the current bounded run hierarchy when the binding is exact.
 	GetCommissionRunTree(context.Context, *connect.Request[activity.GetCommissionRunTreeRequest]) (*connect.Response[activity.GetCommissionRunTreeResponse], error)
+	// GetCommissionSupervisionHierarchy joins the exact complete run tree to
+	// supervision episodes retained in each exact managed actor home.
+	GetCommissionSupervisionHierarchy(context.Context, *connect.Request[activity.GetCommissionSupervisionHierarchyRequest]) (*connect.Response[activity.GetCommissionSupervisionHierarchyResponse], error)
+	// GetManagedChildResult reads one uniquely identified child from the exact
+	// complete commission tree and validates its binding and report envelope.
+	GetManagedChildResult(context.Context, *connect.Request[activity.GetManagedChildResultRequest]) (*connect.Response[activity.GetManagedChildResultResponse], error)
+	// GetCommissionRunTreeEffortWindow reads retained run effort for an explicit
+	// half-open UTC interval after resolving the commission's exact root.
+	GetCommissionRunTreeEffortWindow(context.Context, *connect.Request[activity.GetCommissionRunTreeEffortWindowRequest]) (*connect.Response[activity.GetCommissionRunTreeEffortWindowResponse], error)
+	// GetSupervisionEpisodeManagerEffortWindow reads the retained actor's exact
+	// run effort after proving its lineage under the commission root.
+	GetSupervisionEpisodeManagerEffortWindow(context.Context, *connect.Request[activity.GetSupervisionEpisodeManagerEffortWindowRequest]) (*connect.Response[activity.GetSupervisionEpisodeManagerEffortWindowResponse], error)
 	// ListTopics lists every topic with its last activity and commissions.
 	ListTopics(context.Context, *connect.Request[activity.ListTopicsRequest]) (*connect.Response[activity.ListTopicsResponse], error)
 	// GetChanges reports what changed in a commission or topic since the
@@ -108,6 +132,30 @@ func NewActivityServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(activityServiceMethods.ByName("GetCommissionRunTree")),
 			connect.WithClientOptions(opts...),
 		),
+		getCommissionSupervisionHierarchy: connect.NewClient[activity.GetCommissionSupervisionHierarchyRequest, activity.GetCommissionSupervisionHierarchyResponse](
+			httpClient,
+			baseURL+ActivityServiceGetCommissionSupervisionHierarchyProcedure,
+			connect.WithSchema(activityServiceMethods.ByName("GetCommissionSupervisionHierarchy")),
+			connect.WithClientOptions(opts...),
+		),
+		getManagedChildResult: connect.NewClient[activity.GetManagedChildResultRequest, activity.GetManagedChildResultResponse](
+			httpClient,
+			baseURL+ActivityServiceGetManagedChildResultProcedure,
+			connect.WithSchema(activityServiceMethods.ByName("GetManagedChildResult")),
+			connect.WithClientOptions(opts...),
+		),
+		getCommissionRunTreeEffortWindow: connect.NewClient[activity.GetCommissionRunTreeEffortWindowRequest, activity.GetCommissionRunTreeEffortWindowResponse](
+			httpClient,
+			baseURL+ActivityServiceGetCommissionRunTreeEffortWindowProcedure,
+			connect.WithSchema(activityServiceMethods.ByName("GetCommissionRunTreeEffortWindow")),
+			connect.WithClientOptions(opts...),
+		),
+		getSupervisionEpisodeManagerEffortWindow: connect.NewClient[activity.GetSupervisionEpisodeManagerEffortWindowRequest, activity.GetSupervisionEpisodeManagerEffortWindowResponse](
+			httpClient,
+			baseURL+ActivityServiceGetSupervisionEpisodeManagerEffortWindowProcedure,
+			connect.WithSchema(activityServiceMethods.ByName("GetSupervisionEpisodeManagerEffortWindow")),
+			connect.WithClientOptions(opts...),
+		),
 		listTopics: connect.NewClient[activity.ListTopicsRequest, activity.ListTopicsResponse](
 			httpClient,
 			baseURL+ActivityServiceListTopicsProcedure,
@@ -125,12 +173,16 @@ func NewActivityServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 
 // activityServiceClient implements ActivityServiceClient.
 type activityServiceClient struct {
-	getOverview          *connect.Client[activity.GetOverviewRequest, activity.GetOverviewResponse]
-	listCommissions      *connect.Client[activity.ListCommissionsRequest, activity.ListCommissionsResponse]
-	getCommission        *connect.Client[activity.GetCommissionRequest, activity.GetCommissionResponse]
-	getCommissionRunTree *connect.Client[activity.GetCommissionRunTreeRequest, activity.GetCommissionRunTreeResponse]
-	listTopics           *connect.Client[activity.ListTopicsRequest, activity.ListTopicsResponse]
-	getChanges           *connect.Client[activity.GetChangesRequest, activity.GetChangesResponse]
+	getOverview                              *connect.Client[activity.GetOverviewRequest, activity.GetOverviewResponse]
+	listCommissions                          *connect.Client[activity.ListCommissionsRequest, activity.ListCommissionsResponse]
+	getCommission                            *connect.Client[activity.GetCommissionRequest, activity.GetCommissionResponse]
+	getCommissionRunTree                     *connect.Client[activity.GetCommissionRunTreeRequest, activity.GetCommissionRunTreeResponse]
+	getCommissionSupervisionHierarchy        *connect.Client[activity.GetCommissionSupervisionHierarchyRequest, activity.GetCommissionSupervisionHierarchyResponse]
+	getManagedChildResult                    *connect.Client[activity.GetManagedChildResultRequest, activity.GetManagedChildResultResponse]
+	getCommissionRunTreeEffortWindow         *connect.Client[activity.GetCommissionRunTreeEffortWindowRequest, activity.GetCommissionRunTreeEffortWindowResponse]
+	getSupervisionEpisodeManagerEffortWindow *connect.Client[activity.GetSupervisionEpisodeManagerEffortWindowRequest, activity.GetSupervisionEpisodeManagerEffortWindowResponse]
+	listTopics                               *connect.Client[activity.ListTopicsRequest, activity.ListTopicsResponse]
+	getChanges                               *connect.Client[activity.GetChangesRequest, activity.GetChangesResponse]
 }
 
 // GetOverview calls vrooli.research_desk.v1.activity.ActivityService.GetOverview.
@@ -151,6 +203,30 @@ func (c *activityServiceClient) GetCommission(ctx context.Context, req *connect.
 // GetCommissionRunTree calls vrooli.research_desk.v1.activity.ActivityService.GetCommissionRunTree.
 func (c *activityServiceClient) GetCommissionRunTree(ctx context.Context, req *connect.Request[activity.GetCommissionRunTreeRequest]) (*connect.Response[activity.GetCommissionRunTreeResponse], error) {
 	return c.getCommissionRunTree.CallUnary(ctx, req)
+}
+
+// GetCommissionSupervisionHierarchy calls
+// vrooli.research_desk.v1.activity.ActivityService.GetCommissionSupervisionHierarchy.
+func (c *activityServiceClient) GetCommissionSupervisionHierarchy(ctx context.Context, req *connect.Request[activity.GetCommissionSupervisionHierarchyRequest]) (*connect.Response[activity.GetCommissionSupervisionHierarchyResponse], error) {
+	return c.getCommissionSupervisionHierarchy.CallUnary(ctx, req)
+}
+
+// GetManagedChildResult calls
+// vrooli.research_desk.v1.activity.ActivityService.GetManagedChildResult.
+func (c *activityServiceClient) GetManagedChildResult(ctx context.Context, req *connect.Request[activity.GetManagedChildResultRequest]) (*connect.Response[activity.GetManagedChildResultResponse], error) {
+	return c.getManagedChildResult.CallUnary(ctx, req)
+}
+
+// GetCommissionRunTreeEffortWindow calls
+// vrooli.research_desk.v1.activity.ActivityService.GetCommissionRunTreeEffortWindow.
+func (c *activityServiceClient) GetCommissionRunTreeEffortWindow(ctx context.Context, req *connect.Request[activity.GetCommissionRunTreeEffortWindowRequest]) (*connect.Response[activity.GetCommissionRunTreeEffortWindowResponse], error) {
+	return c.getCommissionRunTreeEffortWindow.CallUnary(ctx, req)
+}
+
+// GetSupervisionEpisodeManagerEffortWindow calls
+// vrooli.research_desk.v1.activity.ActivityService.GetSupervisionEpisodeManagerEffortWindow.
+func (c *activityServiceClient) GetSupervisionEpisodeManagerEffortWindow(ctx context.Context, req *connect.Request[activity.GetSupervisionEpisodeManagerEffortWindowRequest]) (*connect.Response[activity.GetSupervisionEpisodeManagerEffortWindowResponse], error) {
+	return c.getSupervisionEpisodeManagerEffortWindow.CallUnary(ctx, req)
 }
 
 // ListTopics calls vrooli.research_desk.v1.activity.ActivityService.ListTopics.
@@ -175,6 +251,18 @@ type ActivityServiceHandler interface {
 	// GetCommissionRunTree binds a commission to its retained Agent Manager root
 	// and reads the current bounded run hierarchy when the binding is exact.
 	GetCommissionRunTree(context.Context, *connect.Request[activity.GetCommissionRunTreeRequest]) (*connect.Response[activity.GetCommissionRunTreeResponse], error)
+	// GetCommissionSupervisionHierarchy joins the exact complete run tree to
+	// supervision episodes retained in each exact managed actor home.
+	GetCommissionSupervisionHierarchy(context.Context, *connect.Request[activity.GetCommissionSupervisionHierarchyRequest]) (*connect.Response[activity.GetCommissionSupervisionHierarchyResponse], error)
+	// GetManagedChildResult reads one uniquely identified child from the exact
+	// complete commission tree and validates its binding and report envelope.
+	GetManagedChildResult(context.Context, *connect.Request[activity.GetManagedChildResultRequest]) (*connect.Response[activity.GetManagedChildResultResponse], error)
+	// GetCommissionRunTreeEffortWindow reads retained run effort for an explicit
+	// half-open UTC interval after resolving the commission's exact root.
+	GetCommissionRunTreeEffortWindow(context.Context, *connect.Request[activity.GetCommissionRunTreeEffortWindowRequest]) (*connect.Response[activity.GetCommissionRunTreeEffortWindowResponse], error)
+	// GetSupervisionEpisodeManagerEffortWindow reads the retained actor's exact
+	// run effort after proving its lineage under the commission root.
+	GetSupervisionEpisodeManagerEffortWindow(context.Context, *connect.Request[activity.GetSupervisionEpisodeManagerEffortWindowRequest]) (*connect.Response[activity.GetSupervisionEpisodeManagerEffortWindowResponse], error)
 	// ListTopics lists every topic with its last activity and commissions.
 	ListTopics(context.Context, *connect.Request[activity.ListTopicsRequest]) (*connect.Response[activity.ListTopicsResponse], error)
 	// GetChanges reports what changed in a commission or topic since the
@@ -213,6 +301,30 @@ func NewActivityServiceHandler(svc ActivityServiceHandler, opts ...connect.Handl
 		connect.WithSchema(activityServiceMethods.ByName("GetCommissionRunTree")),
 		connect.WithHandlerOptions(opts...),
 	)
+	activityServiceGetCommissionSupervisionHierarchyHandler := connect.NewUnaryHandler(
+		ActivityServiceGetCommissionSupervisionHierarchyProcedure,
+		svc.GetCommissionSupervisionHierarchy,
+		connect.WithSchema(activityServiceMethods.ByName("GetCommissionSupervisionHierarchy")),
+		connect.WithHandlerOptions(opts...),
+	)
+	activityServiceGetManagedChildResultHandler := connect.NewUnaryHandler(
+		ActivityServiceGetManagedChildResultProcedure,
+		svc.GetManagedChildResult,
+		connect.WithSchema(activityServiceMethods.ByName("GetManagedChildResult")),
+		connect.WithHandlerOptions(opts...),
+	)
+	activityServiceGetCommissionRunTreeEffortWindowHandler := connect.NewUnaryHandler(
+		ActivityServiceGetCommissionRunTreeEffortWindowProcedure,
+		svc.GetCommissionRunTreeEffortWindow,
+		connect.WithSchema(activityServiceMethods.ByName("GetCommissionRunTreeEffortWindow")),
+		connect.WithHandlerOptions(opts...),
+	)
+	activityServiceGetSupervisionEpisodeManagerEffortWindowHandler := connect.NewUnaryHandler(
+		ActivityServiceGetSupervisionEpisodeManagerEffortWindowProcedure,
+		svc.GetSupervisionEpisodeManagerEffortWindow,
+		connect.WithSchema(activityServiceMethods.ByName("GetSupervisionEpisodeManagerEffortWindow")),
+		connect.WithHandlerOptions(opts...),
+	)
 	activityServiceListTopicsHandler := connect.NewUnaryHandler(
 		ActivityServiceListTopicsProcedure,
 		svc.ListTopics,
@@ -235,6 +347,14 @@ func NewActivityServiceHandler(svc ActivityServiceHandler, opts ...connect.Handl
 			activityServiceGetCommissionHandler.ServeHTTP(w, r)
 		case ActivityServiceGetCommissionRunTreeProcedure:
 			activityServiceGetCommissionRunTreeHandler.ServeHTTP(w, r)
+		case ActivityServiceGetCommissionSupervisionHierarchyProcedure:
+			activityServiceGetCommissionSupervisionHierarchyHandler.ServeHTTP(w, r)
+		case ActivityServiceGetManagedChildResultProcedure:
+			activityServiceGetManagedChildResultHandler.ServeHTTP(w, r)
+		case ActivityServiceGetCommissionRunTreeEffortWindowProcedure:
+			activityServiceGetCommissionRunTreeEffortWindowHandler.ServeHTTP(w, r)
+		case ActivityServiceGetSupervisionEpisodeManagerEffortWindowProcedure:
+			activityServiceGetSupervisionEpisodeManagerEffortWindowHandler.ServeHTTP(w, r)
 		case ActivityServiceListTopicsProcedure:
 			activityServiceListTopicsHandler.ServeHTTP(w, r)
 		case ActivityServiceGetChangesProcedure:
@@ -262,6 +382,22 @@ func (UnimplementedActivityServiceHandler) GetCommission(context.Context, *conne
 
 func (UnimplementedActivityServiceHandler) GetCommissionRunTree(context.Context, *connect.Request[activity.GetCommissionRunTreeRequest]) (*connect.Response[activity.GetCommissionRunTreeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.research_desk.v1.activity.ActivityService.GetCommissionRunTree is not implemented"))
+}
+
+func (UnimplementedActivityServiceHandler) GetCommissionSupervisionHierarchy(context.Context, *connect.Request[activity.GetCommissionSupervisionHierarchyRequest]) (*connect.Response[activity.GetCommissionSupervisionHierarchyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.research_desk.v1.activity.ActivityService.GetCommissionSupervisionHierarchy is not implemented"))
+}
+
+func (UnimplementedActivityServiceHandler) GetManagedChildResult(context.Context, *connect.Request[activity.GetManagedChildResultRequest]) (*connect.Response[activity.GetManagedChildResultResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.research_desk.v1.activity.ActivityService.GetManagedChildResult is not implemented"))
+}
+
+func (UnimplementedActivityServiceHandler) GetCommissionRunTreeEffortWindow(context.Context, *connect.Request[activity.GetCommissionRunTreeEffortWindowRequest]) (*connect.Response[activity.GetCommissionRunTreeEffortWindowResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.research_desk.v1.activity.ActivityService.GetCommissionRunTreeEffortWindow is not implemented"))
+}
+
+func (UnimplementedActivityServiceHandler) GetSupervisionEpisodeManagerEffortWindow(context.Context, *connect.Request[activity.GetSupervisionEpisodeManagerEffortWindowRequest]) (*connect.Response[activity.GetSupervisionEpisodeManagerEffortWindowResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.research_desk.v1.activity.ActivityService.GetSupervisionEpisodeManagerEffortWindow is not implemented"))
 }
 
 func (UnimplementedActivityServiceHandler) ListTopics(context.Context, *connect.Request[activity.ListTopicsRequest]) (*connect.Response[activity.ListTopicsResponse], error) {

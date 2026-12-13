@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 	"syscall"
 
 	"github.com/vrooli/vrooli/internal/hostreqkit"
@@ -126,10 +125,4 @@ func restoreCreatedStorageOwnership(created []string) error {
 		}
 	}
 	return nil
-}
-
-func withinStorageHome(path, home string) bool {
-	path = filepath.Clean(path)
-	home = filepath.Clean(home)
-	return path == home || strings.HasPrefix(path, home+string(filepath.Separator))
 }

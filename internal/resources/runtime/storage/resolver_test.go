@@ -39,6 +39,9 @@ func TestResolveUsesResourceScopedPaths(t *testing.T) {
 	if paths.ConfigDir != filepath.Join("/home/tester/.config", "vrooli", "resources", "postgres") {
 		t.Fatalf("ConfigDir = %q", paths.ConfigDir)
 	}
+	if paths.CredentialDir != filepath.Join("/home/tester/.local/share", "vrooli", "credentials", "resources", "postgres") {
+		t.Fatalf("CredentialDir = %q", paths.CredentialDir)
+	}
 }
 
 func TestResourcesRootUsesTheSameStateAuthorityAsResolve(t *testing.T) {
@@ -88,11 +91,12 @@ func TestResolveHonorsRootOverride(t *testing.T) {
 
 func TestResolveUsesPerClassRootOverrides(t *testing.T) {
 	values := map[string]string{
-		envConfigRoot: "/custom/config",
-		envDataRoot:   "/custom/data",
-		envCacheRoot:  "/custom/cache",
-		envLogsRoot:   "/custom/logs",
-		envStateRoot:  "/custom/state",
+		envConfigRoot:     "/custom/config",
+		envDataRoot:       "/custom/data",
+		envCredentialRoot: "/custom/credential",
+		envCacheRoot:      "/custom/cache",
+		envLogsRoot:       "/custom/logs",
+		envStateRoot:      "/custom/state",
 	}
 	r := newLinuxTestResolver(t, values)
 	paths, err := r.Resolve(Options{ResourceID: "redis"})
@@ -100,13 +104,17 @@ func TestResolveUsesPerClassRootOverrides(t *testing.T) {
 		t.Fatalf("Resolve: %v", err)
 	}
 	for class, got := range map[Class]string{
-		ClassConfig: paths.ConfigDir,
-		ClassData:   paths.DataDir,
-		ClassCache:  paths.CacheDir,
-		ClassLogs:   paths.LogsDir,
-		ClassState:  paths.StateDir,
+		ClassConfig:     paths.ConfigDir,
+		ClassData:       paths.DataDir,
+		ClassCredential: paths.CredentialDir,
+		ClassCache:      paths.CacheDir,
+		ClassLogs:       paths.LogsDir,
+		ClassState:      paths.StateDir,
 	} {
 		want := filepath.Join("/custom", string(class), "vrooli", "resources", "redis")
+		if class == ClassCredential {
+			want = filepath.Join("/custom", string(class), "resources", "redis")
+		}
 		if got != want {
 			t.Errorf("%s path = %q, want %q", class, got, want)
 		}

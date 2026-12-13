@@ -10,29 +10,32 @@ import (
 )
 
 const (
-	envStorageRoot = "VROOLI_RESOURCE_STORAGE_ROOT"
-	envConfigRoot  = "VROOLI_RESOURCE_CONFIG_ROOT"
-	envDataRoot    = "VROOLI_RESOURCE_DATA_ROOT"
-	envCacheRoot   = "VROOLI_RESOURCE_CACHE_ROOT"
-	envLogsRoot    = "VROOLI_RESOURCE_LOGS_ROOT"
-	envStateRoot   = "VROOLI_RESOURCE_STATE_ROOT"
+	envStorageRoot    = "VROOLI_RESOURCE_STORAGE_ROOT"
+	envConfigRoot     = "VROOLI_RESOURCE_CONFIG_ROOT"
+	envDataRoot       = "VROOLI_RESOURCE_DATA_ROOT"
+	envCredentialRoot = "VROOLI_RESOURCE_CREDENTIAL_ROOT"
+	envCacheRoot      = "VROOLI_RESOURCE_CACHE_ROOT"
+	envLogsRoot       = "VROOLI_RESOURCE_LOGS_ROOT"
+	envStateRoot      = "VROOLI_RESOURCE_STATE_ROOT"
 )
 
 type classRoots struct {
-	config string
-	data   string
-	cache  string
-	logs   string
-	state  string
+	config      string
+	data        string
+	credentials string
+	cache       string
+	logs        string
+	state       string
 }
 
 func rootsUnder(base string) classRoots {
 	return classRoots{
-		config: filepath.Join(base, string(ClassConfig)),
-		data:   filepath.Join(base, string(ClassData)),
-		cache:  filepath.Join(base, string(ClassCache)),
-		logs:   filepath.Join(base, string(ClassLogs)),
-		state:  filepath.Join(base, string(ClassState)),
+		config:      filepath.Join(base, string(ClassConfig)),
+		data:        filepath.Join(base, string(ClassData)),
+		credentials: filepath.Join(base, string(ClassCredential)),
+		cache:       filepath.Join(base, string(ClassCache)),
+		logs:        filepath.Join(base, string(ClassLogs)),
+		state:       filepath.Join(base, string(ClassState)),
 	}
 }
 
@@ -95,6 +98,7 @@ func resolveClassRoots(profile Profile, e env, rootOverride string) (classRoots,
 	}{
 		{envConfigRoot, &roots.config},
 		{envDataRoot, &roots.data},
+		{envCredentialRoot, &roots.credentials},
 		{envCacheRoot, &roots.cache},
 		{envLogsRoot, &roots.logs},
 		{envStateRoot, &roots.state},
@@ -109,6 +113,9 @@ func resolveClassRoots(profile Profile, e env, rootOverride string) (classRoots,
 		*override.root = value
 	}
 
+	if strings.TrimSpace(e.get(envCredentialRoot)) == "" {
+		roots.credentials = filepath.Join(roots.data, "vrooli", "credentials")
+	}
 	return roots, nil
 }
 
@@ -118,11 +125,12 @@ func defaultClassRoots(profile Profile, e env) (classRoots, error) {
 		return defaultUserClassRoots(e)
 	case ProfileVPS:
 		return classRoots{
-			config: "/etc",
-			data:   "/var/lib",
-			cache:  "/var/cache",
-			logs:   "/var/log",
-			state:  "/var/lib/vrooli-resource-state",
+			config:      "/etc",
+			data:        "/var/lib",
+			credentials: "/var/lib/vrooli-credentials",
+			cache:       "/var/cache",
+			logs:        "/var/log",
+			state:       "/var/lib/vrooli-resource-state",
 		}, nil
 	default:
 		return classRoots{}, &Error{Kind: ErrInvalidInput, Message: "unknown storage profile", Details: string(profile)}

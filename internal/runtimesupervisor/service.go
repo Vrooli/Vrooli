@@ -139,6 +139,10 @@ type Config struct {
 	// LightingReconcile converges explicitly enabled host lighting independently
 	// of fleet renewal and managed-update work. Nil leaves the worker disabled.
 	LightingReconcile func(context.Context) error
+	// DeferredWork runs the host's deferred-work queue until its context ends.
+	// It has its own goroutine and context, never a per-call timeout, because
+	// one deferred job can run for hours. Nil leaves the worker disabled.
+	DeferredWork func(context.Context) error
 }
 
 type Service struct {
@@ -157,7 +161,11 @@ type Service struct {
 	lastLogBound time.Time
 	// lastAgentReap is when the orphaned agent session reap last ran.
 	lastAgentReap time.Time
-	logMu         sync.Mutex
+	// lastCapacityFailures is the capacity failures last logged, so a failure
+	// that repeats every tick is written once with its reason, not thousands of
+	// times as a count.
+	lastCapacityFailures string
+	logMu                sync.Mutex
 }
 
 // logBoundInterval spaces log bound sweeps. A runaway writer is caught within
@@ -263,8 +271,10 @@ func Run(ctx context.Context, cfg Config) error {
 	workersCtx, cancelWorkers := context.WithCancel(ctx)
 	stopUpdates := svc.startReconcileWorker(workersCtx, "managed update recovery", cfg.ManagedUpdateReconcile)
 	stopLighting := svc.startReconcileWorker(workersCtx, "headless lighting", cfg.LightingReconcile)
+	stopDeferred := svc.startLongWorker(workersCtx, "deferred work", cfg.DeferredWork)
 	defer func() {
 		cancelWorkers()
+		stopDeferred()
 		stopLighting()
 		stopUpdates()
 	}()

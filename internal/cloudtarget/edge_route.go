@@ -4,11 +4,13 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/vrooli/vrooli/internal/privilegebroker"
@@ -29,6 +31,7 @@ const (
 	edgeActiveFile         = "active.caddy"
 	edgePreviousFile       = "previous.caddy"
 	edgeSpecFile           = "active-spec.json"
+	edgePreviousSpecFile   = "previous-spec.json"
 	confMode               = 0o644
 )
 
@@ -178,6 +181,12 @@ func (s *Store) EdgeRouteApply(ctx context.Context, req EdgeRouteApplyRequest) (
 	if err := req.Spec.Validate(); err != nil {
 		return EdgeRouteReport{}, EffectResult{}, err
 	}
+	if req.Spec.PublicRelease != nil {
+		fixedRoute := publicReleaseRoute(req.Spec)
+		if strings.Count(req.Spec.Snippet, "handle /.well-known/vrooli/release {") != 1 || !strings.Contains(req.Spec.Snippet, fixedRoute) || !publicReleaseRouteOnDomain(req.Spec.Snippet, req.Spec.Domain) {
+			return EdgeRouteReport{}, EffectResult{}, refuse(CodeEdgeSpecInvalid, "public release identity must use the fixed well-known route renderer")
+		}
+	}
 	if req.Spec.DeploymentID != req.Effect.DeploymentID {
 		return EdgeRouteReport{}, EffectResult{}, refuse(CodeEdgeSpecInvalid, "spec deployment %q does not match --deployment %q", req.Spec.DeploymentID, req.Effect.DeploymentID)
 	}
@@ -199,6 +208,49 @@ func (s *Store) EdgeRouteApply(ctx context.Context, req EdgeRouteApplyRequest) (
 		return details, outcome, err
 	})
 	return report, result, err
+}
+
+// publicReleaseRoute is the only accepted configuration for the public
+// release identity surface. All interpolated values are validated identifiers
+// or hex digests before they reach this fixed Caddy route.
+func publicReleaseRoute(spec EdgeRouteSpec) string {
+	body, _ := json.Marshal(map[string]string{"deployment_id": spec.DeploymentID, "release_digest": spec.PublicRelease.ReleaseDigest, "bundle_sha256": spec.PublicRelease.BundleSHA256, "operation_id": spec.ReleaseOperationID})
+	return "  handle /.well-known/vrooli/release {\n" +
+		"    header Cache-Control \"no-store, no-cache, must-revalidate, max-age=0\"\n" +
+		"    respond " + strconv.Quote(string(body)) + " 200\n" +
+		"  }\n"
+}
+
+func publicReleaseRouteOnDomain(snippet, domain string) bool {
+	depth, domainSite := 0, false
+	for _, line := range strings.Split(snippet, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if depth == 0 {
+			if match := siteHeaderPattern.FindStringSubmatch(line); match != nil {
+				domainSite = false
+				for _, host := range strings.Split(match[1], ",") {
+					if strings.EqualFold(strings.TrimSpace(host), domain) {
+						domainSite = true
+					}
+				}
+				depth = 1
+			}
+			continue
+		}
+		if domainSite && trimmed == "handle /.well-known/vrooli/release {" {
+			return true
+		}
+		if strings.HasSuffix(trimmed, "{") {
+			depth++
+		}
+		if trimmed == "}" {
+			depth--
+			if depth == 0 {
+				domainSite = false
+			}
+		}
+	}
+	return false
 }
 
 func (s *Store) applySnippet(ctx context.Context, req EdgeRouteApplyRequest, digest string) (EdgeRouteReport, Outcome, error) {
@@ -287,6 +339,13 @@ func (s *Store) recordEdgeState(spec EdgeRouteSpec, previous string, hadPrevious
 	if err := os.MkdirAll(edgeDir, dirMode); err != nil {
 		return fail(CodeStoreIO, "create edge state dir: %v", err)
 	}
+	var previousSpec string
+	if displaced && hadPrevious {
+		previousSpec, _, err = readOptional(filepath.Join(edgeDir, edgeSpecFile))
+		if err != nil {
+			return fail(CodeStoreIO, "read active edge spec before displacement: %v", err)
+		}
+	}
 	if err := writeFileAtomic(filepath.Join(edgeDir, edgeActiveFile), spec.Snippet); err != nil {
 		return fail(CodeStoreIO, "record active snippet: %v", err)
 	}
@@ -296,6 +355,11 @@ func (s *Store) recordEdgeState(spec EdgeRouteSpec, previous string, hadPrevious
 	if displaced && hadPrevious {
 		if err := writeFileAtomic(filepath.Join(edgeDir, edgePreviousFile), previous); err != nil {
 			return fail(CodeStoreIO, "record previous snippet: %v", err)
+		}
+		if previousSpec != "" {
+			if err := writeFileAtomic(filepath.Join(edgeDir, edgePreviousSpecFile), previousSpec); err != nil {
+				return fail(CodeStoreIO, "record previous spec: %v", err)
+			}
 		}
 	}
 	return nil
@@ -324,6 +388,10 @@ func (s *Store) EdgeRouteRollback(ctx context.Context, req EdgeRouteRollbackRequ
 	}
 	if !hasPrevious {
 		return EdgeRouteReport{}, EffectResult{}, refuse(CodeEdgeRollbackNotEligible, "deployment %s retains no previous edge snippet", req.Effect.DeploymentID)
+	}
+	previousSpecRaw, _, err := readOptional(filepath.Join(dir, edgeDirName, edgePreviousSpecFile))
+	if err != nil {
+		return EdgeRouteReport{}, EffectResult{}, fail(CodeStoreIO, "read previous edge spec: %v", err)
 	}
 	paths := req.Paths.withDefaults()
 	snippetPath := paths.SnippetPath(req.Effect.DeploymentID)
@@ -357,8 +425,24 @@ func (s *Store) EdgeRouteRollback(ctx context.Context, req EdgeRouteRollbackRequ
 			return details, OutcomeFailed, err
 		}
 		edgeDir := filepath.Join(dir, edgeDirName)
-		_ = writeFileAtomic(filepath.Join(edgeDir, edgeActiveFile), previous)
-		_ = writeFileAtomic(filepath.Join(edgeDir, edgePreviousFile), current)
+		if err := writeFileAtomic(filepath.Join(edgeDir, edgeActiveFile), previous); err != nil {
+			return details, OutcomeFailed, err
+		}
+		if err := writeFileAtomic(filepath.Join(edgeDir, edgePreviousFile), current); err != nil {
+			return details, OutcomeFailed, err
+		}
+		if len(previousSpecRaw) > 0 {
+			currentSpec, _, specErr := readOptional(filepath.Join(edgeDir, edgeSpecFile))
+			if specErr != nil {
+				return details, OutcomeFailed, specErr
+			}
+			if err := writeFileAtomic(filepath.Join(edgeDir, edgePreviousSpecFile), currentSpec); err != nil {
+				return details, OutcomeFailed, err
+			}
+			if err := writeFileAtomic(filepath.Join(edgeDir, edgeSpecFile), previousSpecRaw); err != nil {
+				return details, OutcomeFailed, err
+			}
+		}
 		report.RolledBack = true
 		details["rolled_back"] = true
 		return details, OutcomeSucceeded, nil

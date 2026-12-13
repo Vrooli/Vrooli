@@ -1,0 +1,139 @@
+syntax = "proto3";
+
+package vrooli.web_console.v1.staging;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/staging;staging_v1";
+
+// Public staging views are derived from the embedded policy and owned durable
+// Deployment Manager receipts. Browser callers cannot supply cloud targets.
+service StagingService {
+  rpc GetProfile(GetProfileRequest) returns (GetProfileResponse);
+  rpc ListOperations(ListOperationsRequest) returns (ListOperationsResponse);
+  rpc GetOperation(GetOperationRequest) returns (GetOperationResponse);
+  rpc CheckStart(CheckStartRequest) returns (CheckStartResponse);
+  rpc ResumeOperation(ResumeOperationRequest) returns (ResumeOperationResponse);
+  rpc GetRecovery(GetRecoveryRequest) returns (StagingRecovery);
+  rpc PreviewRecovery(PreviewRecoveryRequest) returns (StagingRecovery);
+  rpc ConfirmRecovery(ConfirmRecoveryRequest) returns (StagingRecovery);
+}
+
+message GetProfileRequest {}
+message GetProfileResponse {
+  StagingProfile profile = 1;
+  StagingReadiness readiness = 2;
+  string deployment_manager_profile_id = 3;
+}
+message StagingProfile {
+  string id = 1;
+  string scenario = 2;
+  string environment = 3;
+  string domain = 4;
+  string provider = 5;
+  string offer = 6;
+  repeated string regions = 7;
+  string cap_currency = 8;
+  int64 cap_minor_units = 9;
+  string approval = 10;
+  string health_path = 11;
+}
+message StagingReadiness {
+  string state = 1;
+  repeated string reasons = 2;
+}
+message ListOperationsRequest {}
+message ListOperationsResponse {
+  repeated StagingOperation operations = 1;
+}
+message GetOperationRequest {
+  string operation_id = 1;
+}
+message GetOperationResponse {
+  StagingOperation operation = 1;
+}
+message StagingOperation {
+  string operation_id = 1;
+  string release_id = 2;
+  string profile_id = 3;
+  string status = 4;
+  string active_stage = 5;
+  string error = 6;
+  string updated_at = 7;
+  string cloud_spend_quote_idempotency_key = 8;
+  string cloud_compute_manager_instance_id = 9;
+  StagingCloudStep cloud_step = 10;
+  bool resume_available = 11;
+  string resume_reason = 12;
+  StagingTLS tls = 13;
+  StagingCertificate certificate = 14;
+}
+message StagingTLS {
+  string state = 1;
+  string reason = 2;
+  string sampled_at = 3;
+}
+message StagingCertificate {
+  string state = 1;
+  string not_after = 2;
+  string sampled_at = 3;
+  string renewal = 4;
+  string renewal_reason = 5;
+  string reason = 6;
+}
+message StagingCloudStep {
+  string state = 1;
+  string reason = 2;
+  string deployment_id = 3;
+  string owner_operation_id = 4;
+  string request_key = 5;
+  string request_digest = 6;
+  string receipt_json = 7;
+  string verification_receipt_json = 8;
+  string updated_at = 9;
+}
+
+message CheckStartRequest {}
+message CheckStartResponse {
+  string state = 1;
+  repeated string reasons = 2;
+  string profile_id = 3;
+  bool deployment_manager_called = 4;
+}
+message ResumeOperationRequest {
+  string operation_id = 1;
+}
+message ResumeOperationResponse {
+  StagingOperation operation = 1;
+  string blocked_reason = 2;
+}
+
+message GetRecoveryRequest {
+  string operation_id = 1;
+}
+message PreviewRecoveryRequest {
+  string operation_id = 1;
+  bool compatibility_confirmed = 2;
+}
+message ConfirmRecoveryRequest {
+  string operation_id = 1;
+  string confirmed_preview_ref = 2;
+  bool confirmed = 3;
+}
+message StagingRecovery {
+  string state = 1;
+  string reason = 2;
+  string operation_id = 3;
+  string deployment_id = 4;
+  string current_release_digest = 5;
+  string current_bundle_sha256 = 6;
+  string last_good_release_digest = 7;
+  string last_good_bundle_sha256 = 8;
+  string review_ref = 9;
+  string data_compatibility = 10;
+  string preview_ref = 11;
+  string route_kind = 12;
+  string impact_summary = 13;
+  string recovery_operation_id = 14;
+  string recovery_status = 15;
+  string recovery_error = 16;
+  string recovery_receipt_json = 17;
+}

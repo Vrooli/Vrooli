@@ -7,7 +7,7 @@
 package preparation_v1
 
 import (
-	ai "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -1378,7 +1378,7 @@ type AssessRepairRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	MaskRef string                 `protobuf:"bytes,1,opt,name=mask_ref,json=maskRef,proto3" json:"mask_ref,omitempty"`
 	// Optional proposed crop controls; no inference is dispatched.
-	Inpaint       *ai.InpaintParams `protobuf:"bytes,2,opt,name=inpaint,proto3" json:"inpaint,omitempty"`
+	Inpaint       *shared.InpaintParams `protobuf:"bytes,2,opt,name=inpaint,proto3" json:"inpaint,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1420,7 +1420,7 @@ func (x *AssessRepairRequest) GetMaskRef() string {
 	return ""
 }
 
-func (x *AssessRepairRequest) GetInpaint() *ai.InpaintParams {
+func (x *AssessRepairRequest) GetInpaint() *shared.InpaintParams {
 	if x != nil {
 		return x.Inpaint
 	}
@@ -1475,7 +1475,7 @@ var File_image_tools_v1_preparation_preparation_proto protoreflect.FileDescripto
 
 const file_image_tools_v1_preparation_preparation_proto_rawDesc = "" +
 	"\n" +
-	",image-tools/v1/preparation/preparation.proto\x12!vrooli.image_tools.v1.preparation\x1a\x1aimage-tools/v1/ai/ai.proto\"\xb2\x04\n" +
+	",image-tools/v1/preparation/preparation.proto\x12!vrooli.image_tools.v1.preparation\x1a#image-tools/v1/shared/inpaint.proto\"\xb2\x04\n" +
 	"\x12PreparedPhotograph\x12)\n" +
 	"\x10contract_version\x18\x01 \x01(\tR\x0fcontractVersion\x12H\n" +
 	"\x05route\x18\x02 \x01(\x0e22.vrooli.image_tools.v1.preparation.PhotographRouteR\x05route\x12G\n" +
@@ -1585,10 +1585,10 @@ const file_image_tools_v1_preparation_preparation_proto_rawDesc = "" +
 	"\frisk_signals\x18\x03 \x03(\tR\vriskSignals\x12%\n" +
 	"\x0econtext_pixels\x18\x04 \x01(\rR\rcontextPixels\x122\n" +
 	"\x15context_clipped_sides\x18\x05 \x03(\tR\x13contextClippedSides\x12'\n" +
-	"\x0finference_scale\x18\x06 \x01(\x01R\x0einferenceScale\"s\n" +
+	"\x0finference_scale\x18\x06 \x01(\x01R\x0einferenceScale\"w\n" +
 	"\x13AssessRepairRequest\x12\x19\n" +
-	"\bmask_ref\x18\x01 \x01(\tR\amaskRef\x12A\n" +
-	"\ainpaint\x18\x02 \x01(\v2'.vrooli.image_tools.v1.ai.InpaintParamsR\ainpaint\"k\n" +
+	"\bmask_ref\x18\x01 \x01(\tR\amaskRef\x12E\n" +
+	"\ainpaint\x18\x02 \x01(\v2+.vrooli.image_tools.v1.shared.InpaintParamsR\ainpaint\"k\n" +
 	"\x14AssessRepairResponse\x12S\n" +
 	"\n" +
 	"assessment\x18\x01 \x01(\v23.vrooli.image_tools.v1.preparation.RepairAssessmentR\n" +
@@ -1640,7 +1640,7 @@ var file_image_tools_v1_preparation_preparation_proto_goTypes = []any{
 	(*RepairAssessment)(nil),        // 18: vrooli.image_tools.v1.preparation.RepairAssessment
 	(*AssessRepairRequest)(nil),     // 19: vrooli.image_tools.v1.preparation.AssessRepairRequest
 	(*AssessRepairResponse)(nil),    // 20: vrooli.image_tools.v1.preparation.AssessRepairResponse
-	(*ai.InpaintParams)(nil),        // 21: vrooli.image_tools.v1.ai.InpaintParams
+	(*shared.InpaintParams)(nil),    // 21: vrooli.image_tools.v1.shared.InpaintParams
 }
 var file_image_tools_v1_preparation_preparation_proto_depIdxs = []int32{
 	0,  // 0: vrooli.image_tools.v1.preparation.PreparedPhotograph.route:type_name -> vrooli.image_tools.v1.preparation.PhotographRoute
@@ -1666,7 +1666,7 @@ var file_image_tools_v1_preparation_preparation_proto_depIdxs = []int32{
 	12, // 20: vrooli.image_tools.v1.preparation.PhotographResponse.photograph:type_name -> vrooli.image_tools.v1.preparation.StoredPhotograph
 	12, // 21: vrooli.image_tools.v1.preparation.ListPhotographsResponse.photographs:type_name -> vrooli.image_tools.v1.preparation.StoredPhotograph
 	9,  // 22: vrooli.image_tools.v1.preparation.ReviewPhotographRequest.review:type_name -> vrooli.image_tools.v1.preparation.VisualReview
-	21, // 23: vrooli.image_tools.v1.preparation.AssessRepairRequest.inpaint:type_name -> vrooli.image_tools.v1.ai.InpaintParams
+	21, // 23: vrooli.image_tools.v1.preparation.AssessRepairRequest.inpaint:type_name -> vrooli.image_tools.v1.shared.InpaintParams
 	18, // 24: vrooli.image_tools.v1.preparation.AssessRepairResponse.assessment:type_name -> vrooli.image_tools.v1.preparation.RepairAssessment
 	19, // 25: vrooli.image_tools.v1.preparation.PreparationService.AssessRepair:input_type -> vrooli.image_tools.v1.preparation.AssessRepairRequest
 	11, // 26: vrooli.image_tools.v1.preparation.PreparationService.CreatePhotograph:input_type -> vrooli.image_tools.v1.preparation.CreatePhotographRequest

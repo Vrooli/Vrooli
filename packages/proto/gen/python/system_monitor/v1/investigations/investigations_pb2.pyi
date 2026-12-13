@@ -3,105 +3,14 @@ import datetime
 from google.api import annotations_pb2 as _annotations_pb2
 from google.protobuf import struct_pb2 as _struct_pb2
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
+from system_monitor.v1.investigations import investigation_enums_pb2 as _investigation_enums_pb2
 from google.protobuf.internal import containers as _containers
-from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
 from collections.abc import Iterable as _Iterable, Mapping as _Mapping
 from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
-
-class InvestigationStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    INVESTIGATION_STATUS_UNSPECIFIED: _ClassVar[InvestigationStatus]
-    INVESTIGATION_STATUS_QUEUED: _ClassVar[InvestigationStatus]
-    INVESTIGATION_STATUS_IN_PROGRESS: _ClassVar[InvestigationStatus]
-    INVESTIGATION_STATUS_COMPLETED: _ClassVar[InvestigationStatus]
-    INVESTIGATION_STATUS_FAILED: _ClassVar[InvestigationStatus]
-    INVESTIGATION_STATUS_STOPPED: _ClassVar[InvestigationStatus]
-    INVESTIGATION_STATUS_CANCELLED: _ClassVar[InvestigationStatus]
-
-class InvestigationStepStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    INVESTIGATION_STEP_STATUS_UNSPECIFIED: _ClassVar[InvestigationStepStatus]
-    INVESTIGATION_STEP_STATUS_PENDING: _ClassVar[InvestigationStepStatus]
-    INVESTIGATION_STEP_STATUS_IN_PROGRESS: _ClassVar[InvestigationStepStatus]
-    INVESTIGATION_STEP_STATUS_COMPLETED: _ClassVar[InvestigationStepStatus]
-    INVESTIGATION_STEP_STATUS_FAILED: _ClassVar[InvestigationStepStatus]
-    INVESTIGATION_STEP_STATUS_SKIPPED: _ClassVar[InvestigationStepStatus]
-
-class FindingType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    FINDING_TYPE_UNSPECIFIED: _ClassVar[FindingType]
-    FINDING_TYPE_METRIC: _ClassVar[FindingType]
-    FINDING_TYPE_LOG: _ClassVar[FindingType]
-    FINDING_TYPE_PROCESS: _ClassVar[FindingType]
-    FINDING_TYPE_NETWORK: _ClassVar[FindingType]
-
-class Severity(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    SEVERITY_UNSPECIFIED: _ClassVar[Severity]
-    SEVERITY_LOW: _ClassVar[Severity]
-    SEVERITY_MEDIUM: _ClassVar[Severity]
-    SEVERITY_HIGH: _ClassVar[Severity]
-    SEVERITY_CRITICAL: _ClassVar[Severity]
-
-class Relevance(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    RELEVANCE_UNSPECIFIED: _ClassVar[Relevance]
-    RELEVANCE_LOW: _ClassVar[Relevance]
-    RELEVANCE_MEDIUM: _ClassVar[Relevance]
-    RELEVANCE_HIGH: _ClassVar[Relevance]
-
-class TriggerCondition(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    TRIGGER_CONDITION_UNSPECIFIED: _ClassVar[TriggerCondition]
-    TRIGGER_CONDITION_ABOVE: _ClassVar[TriggerCondition]
-    TRIGGER_CONDITION_BELOW: _ClassVar[TriggerCondition]
-
-class RiskLevel(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    RISK_LEVEL_UNSPECIFIED: _ClassVar[RiskLevel]
-    RISK_LEVEL_LOW: _ClassVar[RiskLevel]
-    RISK_LEVEL_MEDIUM: _ClassVar[RiskLevel]
-    RISK_LEVEL_HIGH: _ClassVar[RiskLevel]
-    RISK_LEVEL_CRITICAL: _ClassVar[RiskLevel]
-INVESTIGATION_STATUS_UNSPECIFIED: InvestigationStatus
-INVESTIGATION_STATUS_QUEUED: InvestigationStatus
-INVESTIGATION_STATUS_IN_PROGRESS: InvestigationStatus
-INVESTIGATION_STATUS_COMPLETED: InvestigationStatus
-INVESTIGATION_STATUS_FAILED: InvestigationStatus
-INVESTIGATION_STATUS_STOPPED: InvestigationStatus
-INVESTIGATION_STATUS_CANCELLED: InvestigationStatus
-INVESTIGATION_STEP_STATUS_UNSPECIFIED: InvestigationStepStatus
-INVESTIGATION_STEP_STATUS_PENDING: InvestigationStepStatus
-INVESTIGATION_STEP_STATUS_IN_PROGRESS: InvestigationStepStatus
-INVESTIGATION_STEP_STATUS_COMPLETED: InvestigationStepStatus
-INVESTIGATION_STEP_STATUS_FAILED: InvestigationStepStatus
-INVESTIGATION_STEP_STATUS_SKIPPED: InvestigationStepStatus
-FINDING_TYPE_UNSPECIFIED: FindingType
-FINDING_TYPE_METRIC: FindingType
-FINDING_TYPE_LOG: FindingType
-FINDING_TYPE_PROCESS: FindingType
-FINDING_TYPE_NETWORK: FindingType
-SEVERITY_UNSPECIFIED: Severity
-SEVERITY_LOW: Severity
-SEVERITY_MEDIUM: Severity
-SEVERITY_HIGH: Severity
-SEVERITY_CRITICAL: Severity
-RELEVANCE_UNSPECIFIED: Relevance
-RELEVANCE_LOW: Relevance
-RELEVANCE_MEDIUM: Relevance
-RELEVANCE_HIGH: Relevance
-TRIGGER_CONDITION_UNSPECIFIED: TriggerCondition
-TRIGGER_CONDITION_ABOVE: TriggerCondition
-TRIGGER_CONDITION_BELOW: TriggerCondition
-RISK_LEVEL_UNSPECIFIED: RiskLevel
-RISK_LEVEL_LOW: RiskLevel
-RISK_LEVEL_MEDIUM: RiskLevel
-RISK_LEVEL_HIGH: RiskLevel
-RISK_LEVEL_CRITICAL: RiskLevel
 
 class Investigation(_message.Message):
     __slots__ = ("id", "status", "anomaly_id", "start_time", "end_time", "findings", "progress", "details", "steps", "trigger_reason", "confidence_score", "agent_id")
@@ -118,7 +27,7 @@ class Investigation(_message.Message):
     CONFIDENCE_SCORE_FIELD_NUMBER: _ClassVar[int]
     AGENT_ID_FIELD_NUMBER: _ClassVar[int]
     id: str
-    status: InvestigationStatus
+    status: _investigation_enums_pb2.InvestigationStatus
     anomaly_id: str
     start_time: _timestamp_pb2.Timestamp
     end_time: _timestamp_pb2.Timestamp
@@ -129,7 +38,7 @@ class Investigation(_message.Message):
     trigger_reason: str
     confidence_score: float
     agent_id: str
-    def __init__(self, id: _Optional[str] = ..., status: _Optional[_Union[InvestigationStatus, str]] = ..., anomaly_id: _Optional[str] = ..., start_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., end_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., findings: _Optional[str] = ..., progress: _Optional[int] = ..., details: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., steps: _Optional[_Iterable[_Union[InvestigationStep, _Mapping]]] = ..., trigger_reason: _Optional[str] = ..., confidence_score: _Optional[float] = ..., agent_id: _Optional[str] = ...) -> None: ...
+    def __init__(self, id: _Optional[str] = ..., status: _Optional[_Union[_investigation_enums_pb2.InvestigationStatus, str]] = ..., anomaly_id: _Optional[str] = ..., start_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., end_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., findings: _Optional[str] = ..., progress: _Optional[int] = ..., details: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., steps: _Optional[_Iterable[_Union[InvestigationStep, _Mapping]]] = ..., trigger_reason: _Optional[str] = ..., confidence_score: _Optional[float] = ..., agent_id: _Optional[str] = ...) -> None: ...
 
 class InvestigationStep(_message.Message):
     __slots__ = ("name", "status", "start_time", "end_time", "findings")
@@ -139,11 +48,11 @@ class InvestigationStep(_message.Message):
     END_TIME_FIELD_NUMBER: _ClassVar[int]
     FINDINGS_FIELD_NUMBER: _ClassVar[int]
     name: str
-    status: InvestigationStepStatus
+    status: _investigation_enums_pb2.InvestigationStepStatus
     start_time: _timestamp_pb2.Timestamp
     end_time: _timestamp_pb2.Timestamp
     findings: str
-    def __init__(self, name: _Optional[str] = ..., status: _Optional[_Union[InvestigationStepStatus, str]] = ..., start_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., end_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., findings: _Optional[str] = ...) -> None: ...
+    def __init__(self, name: _Optional[str] = ..., status: _Optional[_Union[_investigation_enums_pb2.InvestigationStepStatus, str]] = ..., start_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., end_time: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., findings: _Optional[str] = ...) -> None: ...
 
 class InvestigationFinding(_message.Message):
     __slots__ = ("type", "description", "confidence", "evidence", "timestamp", "impact")
@@ -153,13 +62,13 @@ class InvestigationFinding(_message.Message):
     EVIDENCE_FIELD_NUMBER: _ClassVar[int]
     TIMESTAMP_FIELD_NUMBER: _ClassVar[int]
     IMPACT_FIELD_NUMBER: _ClassVar[int]
-    type: FindingType
+    type: _investigation_enums_pb2.FindingType
     description: str
     confidence: float
     evidence: _containers.RepeatedScalarFieldContainer[str]
     timestamp: _timestamp_pb2.Timestamp
-    impact: Severity
-    def __init__(self, type: _Optional[_Union[FindingType, str]] = ..., description: _Optional[str] = ..., confidence: _Optional[float] = ..., evidence: _Optional[_Iterable[str]] = ..., timestamp: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., impact: _Optional[_Union[Severity, str]] = ...) -> None: ...
+    impact: _investigation_enums_pb2.Severity
+    def __init__(self, type: _Optional[_Union[_investigation_enums_pb2.FindingType, str]] = ..., description: _Optional[str] = ..., confidence: _Optional[float] = ..., evidence: _Optional[_Iterable[str]] = ..., timestamp: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., impact: _Optional[_Union[_investigation_enums_pb2.Severity, str]] = ...) -> None: ...
 
 class RootCause(_message.Message):
     __slots__ = ("category", "description", "confidence", "evidence", "timeline")
@@ -184,8 +93,8 @@ class TimelineEvent(_message.Message):
     timestamp: _timestamp_pb2.Timestamp
     event: str
     source: str
-    relevance: Relevance
-    def __init__(self, timestamp: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., event: _Optional[str] = ..., source: _Optional[str] = ..., relevance: _Optional[_Union[Relevance, str]] = ...) -> None: ...
+    relevance: _investigation_enums_pb2.Relevance
+    def __init__(self, timestamp: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., event: _Optional[str] = ..., source: _Optional[str] = ..., relevance: _Optional[_Union[_investigation_enums_pb2.Relevance, str]] = ...) -> None: ...
 
 class ImpactAssessment(_message.Message):
     __slots__ = ("severity", "affected_users", "performance_loss", "estimated_cost", "business_impact")
@@ -194,12 +103,12 @@ class ImpactAssessment(_message.Message):
     PERFORMANCE_LOSS_FIELD_NUMBER: _ClassVar[int]
     ESTIMATED_COST_FIELD_NUMBER: _ClassVar[int]
     BUSINESS_IMPACT_FIELD_NUMBER: _ClassVar[int]
-    severity: Severity
+    severity: _investigation_enums_pb2.Severity
     affected_users: int
     performance_loss: float
     estimated_cost: float
     business_impact: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, severity: _Optional[_Union[Severity, str]] = ..., affected_users: _Optional[int] = ..., performance_loss: _Optional[float] = ..., estimated_cost: _Optional[float] = ..., business_impact: _Optional[_Iterable[str]] = ...) -> None: ...
+    def __init__(self, severity: _Optional[_Union[_investigation_enums_pb2.Severity, str]] = ..., affected_users: _Optional[int] = ..., performance_loss: _Optional[float] = ..., estimated_cost: _Optional[float] = ..., business_impact: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class ResolutionPlan(_message.Message):
     __slots__ = ("steps", "estimated_time", "required_skills", "risk_level", "auto_executable")
@@ -211,9 +120,9 @@ class ResolutionPlan(_message.Message):
     steps: _containers.RepeatedCompositeFieldContainer[ResolutionStep]
     estimated_time: str
     required_skills: _containers.RepeatedScalarFieldContainer[str]
-    risk_level: RiskLevel
+    risk_level: _investigation_enums_pb2.RiskLevel
     auto_executable: bool
-    def __init__(self, steps: _Optional[_Iterable[_Union[ResolutionStep, _Mapping]]] = ..., estimated_time: _Optional[str] = ..., required_skills: _Optional[_Iterable[str]] = ..., risk_level: _Optional[_Union[RiskLevel, str]] = ..., auto_executable: _Optional[bool] = ...) -> None: ...
+    def __init__(self, steps: _Optional[_Iterable[_Union[ResolutionStep, _Mapping]]] = ..., estimated_time: _Optional[str] = ..., required_skills: _Optional[_Iterable[str]] = ..., risk_level: _Optional[_Union[_investigation_enums_pb2.RiskLevel, str]] = ..., auto_executable: _Optional[bool] = ...) -> None: ...
 
 class ResolutionStep(_message.Message):
     __slots__ = ("order", "description", "command", "expected", "risk")
@@ -248,8 +157,8 @@ class TriggerConfig(_message.Message):
     auto_fix: bool
     threshold: float
     unit: str
-    condition: TriggerCondition
-    def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., description: _Optional[str] = ..., icon: _Optional[str] = ..., enabled: _Optional[bool] = ..., auto_fix: _Optional[bool] = ..., threshold: _Optional[float] = ..., unit: _Optional[str] = ..., condition: _Optional[_Union[TriggerCondition, str]] = ...) -> None: ...
+    condition: _investigation_enums_pb2.TriggerCondition
+    def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., description: _Optional[str] = ..., icon: _Optional[str] = ..., enabled: _Optional[bool] = ..., auto_fix: _Optional[bool] = ..., threshold: _Optional[float] = ..., unit: _Optional[str] = ..., condition: _Optional[_Union[_investigation_enums_pb2.TriggerCondition, str]] = ...) -> None: ...
 
 class CooldownStatus(_message.Message):
     __slots__ = ("cooldown_period_seconds", "remaining_seconds", "last_trigger_time", "is_ready")
@@ -275,13 +184,13 @@ class Anomaly(_message.Message):
     STATUS_FIELD_NUMBER: _ClassVar[int]
     id: str
     type: str
-    severity: Severity
+    severity: _investigation_enums_pb2.Severity
     description: str
     metric_data: _struct_pb2.Struct
     detected_at: _timestamp_pb2.Timestamp
     resolved_at: _timestamp_pb2.Timestamp
-    status: InvestigationStatus
-    def __init__(self, id: _Optional[str] = ..., type: _Optional[str] = ..., severity: _Optional[_Union[Severity, str]] = ..., description: _Optional[str] = ..., metric_data: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., detected_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., resolved_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., status: _Optional[_Union[InvestigationStatus, str]] = ...) -> None: ...
+    status: _investigation_enums_pb2.InvestigationStatus
+    def __init__(self, id: _Optional[str] = ..., type: _Optional[str] = ..., severity: _Optional[_Union[_investigation_enums_pb2.Severity, str]] = ..., description: _Optional[str] = ..., metric_data: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., detected_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., resolved_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., status: _Optional[_Union[_investigation_enums_pb2.InvestigationStatus, str]] = ...) -> None: ...
 
 class TriggerInvestigationRequest(_message.Message):
     __slots__ = ("auto_fix", "note")
@@ -346,8 +255,8 @@ class UpdateInvestigationStatusRequest(_message.Message):
     ID_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
     id: str
-    status: InvestigationStatus
-    def __init__(self, id: _Optional[str] = ..., status: _Optional[_Union[InvestigationStatus, str]] = ...) -> None: ...
+    status: _investigation_enums_pb2.InvestigationStatus
+    def __init__(self, id: _Optional[str] = ..., status: _Optional[_Union[_investigation_enums_pb2.InvestigationStatus, str]] = ...) -> None: ...
 
 class UpdateInvestigationStatusResponse(_message.Message):
     __slots__ = ("status",)

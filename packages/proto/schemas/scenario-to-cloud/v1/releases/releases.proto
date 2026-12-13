@@ -39,6 +39,10 @@ service ReleasesService {
   rpc BuildRelease(BuildReleaseRequest) returns (BuildReleaseResponse);
   // GetRelease reads one stored release by digest.
   rpc GetRelease(GetReleaseRequest) returns (GetReleaseResponse);
+  // ListReleases returns a bounded page of immutable release candidates.
+  // page_size defaults to 25 and is capped at 100; page_token is an opaque
+  // numeric offset returned by the previous response.
+  rpc ListReleases(ListReleasesRequest) returns (ListReleasesResponse);
   // VerifyRelease runs every cloud-side trust check without writing.
   rpc VerifyRelease(VerifyReleaseRequest) returns (VerifyReleaseResponse);
 }
@@ -212,6 +216,10 @@ message BuildReleaseRequest {
   string trust_mode = 5;
   // Build the native binary twice and record whether the bytes match.
   bool verify_reproducible = 6;
+  // When set, build from this exact clean source commit in an isolated clone.
+  string source_commit = 7;
+  // Required with source_commit; resolves scenarios/<id>/cloud-manifest.json.
+  string scenario_id = 8;
 }
 
 message BuildReleaseResponse {
@@ -227,6 +235,40 @@ message GetReleaseRequest {
 message GetReleaseResponse {
   string schema_version = 1;
   Release release = 2;
+}
+
+message ListReleasesRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+  // Optional exact source revision filter. Release provenance is authoritative
+  // at Scenario-to-Cloud, so callers should not scan and re-filter the full
+  // release catalog themselves.
+  string source_commit = 3;
+  // When true, include only releases built from a clean source snapshot.
+  bool require_clean_source = 4;
+}
+
+// ReleaseCandidate contains only immutable identity and review metadata.
+// Credential values are never part of the release model or this projection.
+message ReleaseCandidate {
+  string release_digest = 1;
+  bool complete = 2;
+  string built_at = 3;
+  string bundle_sha256 = 4;
+  string closure_digest = 5;
+  string configuration_digest = 6;
+  string goos = 7;
+  string goarch = 8;
+  string policy = 9;
+  // Source identity lets callers match a candidate without fetching each item.
+  string source_commit = 10;
+  bool source_dirty = 11;
+}
+
+message ListReleasesResponse {
+  string schema_version = 1;
+  repeated ReleaseCandidate releases = 2;
+  string next_page_token = 3;
 }
 
 message VerifyReleaseRequest {

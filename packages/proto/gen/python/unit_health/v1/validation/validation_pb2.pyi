@@ -1,4 +1,5 @@
 from common.v1 import maturity_pb2 as _maturity_pb2
+from scenario_validation.v1 import validation_pb2 as _validation_pb2
 from unit_health.v1.validation import test_quality_pb2 as _test_quality_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf import descriptor as _descriptor
@@ -9,7 +10,7 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class ValidateScenarioRequest(_message.Message):
-    __slots__ = ("scenario", "path", "workspaces", "include_execution", "use_cache", "fast_test_only", "reviewed_cohort_id", "reviewed_source_identity", "reviewed_observation_count")
+    __slots__ = ("scenario", "path", "workspaces", "include_execution", "use_cache", "fast_test_only", "reviewed_cohort_id", "reviewed_source_identity", "reviewed_observation_count", "repository_root", "external_inputs")
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     PATH_FIELD_NUMBER: _ClassVar[int]
     WORKSPACES_FIELD_NUMBER: _ClassVar[int]
@@ -19,6 +20,8 @@ class ValidateScenarioRequest(_message.Message):
     REVIEWED_COHORT_ID_FIELD_NUMBER: _ClassVar[int]
     REVIEWED_SOURCE_IDENTITY_FIELD_NUMBER: _ClassVar[int]
     REVIEWED_OBSERVATION_COUNT_FIELD_NUMBER: _ClassVar[int]
+    REPOSITORY_ROOT_FIELD_NUMBER: _ClassVar[int]
+    EXTERNAL_INPUTS_FIELD_NUMBER: _ClassVar[int]
     scenario: str
     path: str
     workspaces: _containers.RepeatedScalarFieldContainer[str]
@@ -28,7 +31,9 @@ class ValidateScenarioRequest(_message.Message):
     reviewed_cohort_id: str
     reviewed_source_identity: str
     reviewed_observation_count: int
-    def __init__(self, scenario: _Optional[str] = ..., path: _Optional[str] = ..., workspaces: _Optional[_Iterable[str]] = ..., include_execution: _Optional[bool] = ..., use_cache: _Optional[bool] = ..., fast_test_only: _Optional[bool] = ..., reviewed_cohort_id: _Optional[str] = ..., reviewed_source_identity: _Optional[str] = ..., reviewed_observation_count: _Optional[int] = ...) -> None: ...
+    repository_root: str
+    external_inputs: _containers.RepeatedCompositeFieldContainer[_validation_pb2.ExternalInputRoot]
+    def __init__(self, scenario: _Optional[str] = ..., path: _Optional[str] = ..., workspaces: _Optional[_Iterable[str]] = ..., include_execution: _Optional[bool] = ..., use_cache: _Optional[bool] = ..., fast_test_only: _Optional[bool] = ..., reviewed_cohort_id: _Optional[str] = ..., reviewed_source_identity: _Optional[str] = ..., reviewed_observation_count: _Optional[int] = ..., repository_root: _Optional[str] = ..., external_inputs: _Optional[_Iterable[_Union[_validation_pb2.ExternalInputRoot, _Mapping]]] = ...) -> None: ...
 
 class ValidateScenarioResponse(_message.Message):
     __slots__ = ("run_id", "status", "summary", "scenario", "target_kind", "target_path", "degraded_reason", "surfaces", "workspaces", "plan", "command_results", "coverage", "findings", "diagnostics", "maturity", "counts", "next_steps", "assessment", "artifacts", "projection_checks", "suppressed_findings", "cache_hit", "cache_miss_reason", "cache_invalidated_dimensions", "cache_saved_wall_time_ms", "cache_saved_cpu_time_ms", "cache_retained_bytes", "test_quality", "traceability", "evidence_stages")

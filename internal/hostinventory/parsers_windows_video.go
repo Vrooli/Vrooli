@@ -2,6 +2,7 @@ package hostinventory
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -69,13 +70,35 @@ func parseNvidiaDetailedGPURecord(record []string) (*GPU, []string) {
 	if err != nil {
 		return nil, []string{fmt.Sprintf("invalid nvidia gpu index: %v", err)}
 	}
-	totalMB, err := parseNvidiaUintMB(trim(parsersParameterK))
-	if err != nil {
-		warnings = append(warnings, fmt.Sprintf("invalid nvidia gpu memory total: %v", err))
+	totalMB, totalStatus, totalErr := parseNvidiaUintMBState(trim(parsersParameterK))
+	usedMB, usedStatus, usedErr := parseNvidiaUintMBState(trim(parsersParameterL))
+	if totalErr != nil {
+		warnings = append(warnings, fmt.Sprintf("invalid nvidia gpu memory total: %v", totalErr))
 	}
-	usedMB, err := parseNvidiaUintMB(trim(parsersParameterL))
-	if err != nil {
-		warnings = append(warnings, fmt.Sprintf("invalid nvidia gpu memory used: %v", err))
+	if usedErr != nil {
+		warnings = append(warnings, fmt.Sprintf("invalid nvidia gpu memory used: %v", usedErr))
+	}
+	util, utilStatus, utilErr := parseNvidiaPercentState(trim(parsersParameterI))
+	memUtil, memUtilStatus, memUtilErr := parseNvidiaPercentState(trim(parsersParameterJ))
+	if utilErr != nil {
+		warnings = append(warnings, fmt.Sprintf("invalid nvidia gpu utilization: %v", utilErr))
+	}
+	if memUtilErr != nil {
+		warnings = append(warnings, fmt.Sprintf("invalid nvidia gpu memory utilization: %v", memUtilErr))
+	}
+	temperature, temperatureStatus, temperatureErr := parseNvidiaOptionalFloatState(trim(parsersParameterM), -273.15, 250)
+	fan, fanStatus, fanErr := parseNvidiaOptionalFloatState(trim(parsersParameterN), 0, 100)
+	power, powerStatus, powerErr := parseNvidiaOptionalFloatState(trim(parsersParameterA), 0, 100000)
+	powerLimit, powerLimitStatus, powerLimitErr := parseNvidiaOptionalFloatState(trim(parsersParameterC), 0, 100000)
+	smClock, smClockStatus, smClockErr := parseNvidiaOptionalFloatState(trim(parsersParameterD), 0, 100000)
+	memoryClock, memoryClockStatus, memoryClockErr := parseNvidiaOptionalFloatState(trim(parsersParameterE), 0, 100000)
+	for _, field := range []struct {
+		name string
+		err  error
+	}{{"temperature", temperatureErr}, {"fan speed", fanErr}, {"power draw", powerErr}, {"power limit", powerLimitErr}, {"SM clock", smClockErr}, {"memory clock", memoryClockErr}} {
+		if field.err != nil {
+			warnings = append(warnings, fmt.Sprintf("invalid nvidia gpu %s: %v", field.name, field.err))
+		}
 	}
 
 	return &GPU{
@@ -83,17 +106,18 @@ func parseNvidiaDetailedGPURecord(record []string) (*GPU, []string) {
 		Name:                     trim(1),
 		UUID:                     trim(parsersParameterG),
 		DriverVersion:            trim(parsersParameterH),
-		UtilizationPercent:       parseNvidiaFloat(trim(parsersParameterI)),
-		MemoryUtilizationPercent: parseNvidiaFloat(trim(parsersParameterJ)),
-		VRAMBytes:                totalMB * 1024 * parsersParameterB,
-		VRAMUsedBytes:            usedMB * 1024 * parsersParameterB,
-		TemperatureC:             parseNvidiaOptionalFloat(trim(parsersParameterM)),
-		FanSpeedPercent:          parseNvidiaOptionalFloat(trim(parsersParameterN)),
-		PowerDrawW:               parseNvidiaOptionalFloat(trim(parsersParameterA)),
-		PowerLimitW:              parseNvidiaOptionalFloat(trim(parsersParameterC)),
-		SMClockMHz:               parseNvidiaOptionalFloat(trim(parsersParameterD)),
-		MemoryClockMHz:           parseNvidiaOptionalFloat(trim(parsersParameterE)),
-		Source:                   "nvidia-smi",
+		UtilizationPercent:       util,
+		MemoryUtilizationPercent: memUtil,
+		UtilizationStatus:        utilStatus, MemoryUtilizationStatus: memUtilStatus,
+		VRAMTotalStatus: totalStatus, VRAMUsedStatus: usedStatus,
+		TemperatureStatus: temperatureStatus, FanSpeedStatus: fanStatus,
+		PowerDrawStatus: powerStatus, PowerLimitStatus: powerLimitStatus,
+		SMClockStatus: smClockStatus, MemoryClockStatus: memoryClockStatus,
+		VRAMBytes:     totalMB * 1024 * parsersParameterB,
+		VRAMUsedBytes: usedMB * 1024 * parsersParameterB,
+		TemperatureC:  temperature, FanSpeedPercent: fan, PowerDrawW: power,
+		PowerLimitW: powerLimit, SMClockMHz: smClock, MemoryClockMHz: memoryClock,
+		Source: "nvidia-smi",
 	}, warnings
 }
 
@@ -104,24 +128,35 @@ func parseNvidiaUintMB(input string) (uint64, error) {
 	return strconv.ParseUint(input, 10, 64)
 }
 
-func parseNvidiaFloat(input string) float64 {
+func parseNvidiaUintMBState(input string) (uint64, string, error) {
 	if input == "" || strings.EqualFold(input, "N/A") {
-		return 0
+		return 0, "unsupported", nil
 	}
-	value, err := strconv.ParseFloat(input, 64)
+	value, err := strconv.ParseUint(input, 10, 64)
 	if err != nil {
-		return 0
+		return 0, "failed", err
 	}
-	return value
+	return value, "measured", nil
 }
 
-func parseNvidiaOptionalFloat(input string) *float64 {
+func parseNvidiaPercentState(input string) (float64, string, error) {
+	value, status, err := parseNvidiaOptionalFloatState(input, 0, 100)
+	if status != "measured" {
+		return 0, status, err
+	}
+	return *value, status, nil
+}
+
+func parseNvidiaOptionalFloatState(input string, min, max float64) (*float64, string, error) {
 	if input == "" || strings.EqualFold(input, "N/A") {
-		return nil
+		return nil, "unsupported", nil
 	}
 	value, err := strconv.ParseFloat(input, 64)
 	if err != nil {
-		return nil
+		return nil, "failed", err
 	}
-	return &value
+	if math.IsNaN(value) || math.IsInf(value, 0) || value < min || value > max {
+		return nil, "failed", fmt.Errorf("value %q outside valid range [%g,%g]", input, min, max)
+	}
+	return &value, "measured", nil
 }

@@ -1428,10 +1428,22 @@ func (x *Token) GetValue() string {
 }
 
 type GetTokensResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Tokens        []*Token               `protobuf:"bytes,1,rep,name=tokens,proto3" json:"tokens,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Tokens []*Token               `protobuf:"bytes,1,rep,name=tokens,proto3" json:"tokens,omitempty"`
+	// Font ids and mark URIs are the non-color part of the consumer read
+	// surface. Asset URIs use brand-manager://assets/{id} and are stable
+	// identities; consumers download bytes through AssetsService.
+	HeadingFontId    string   `protobuf:"bytes,2,opt,name=heading_font_id,json=headingFontId,proto3" json:"heading_font_id,omitempty"`
+	BodyFontId       string   `protobuf:"bytes,3,opt,name=body_font_id,json=bodyFontId,proto3" json:"body_font_id,omitempty"`
+	MonoFontId       string   `protobuf:"bytes,4,opt,name=mono_font_id,json=monoFontId,proto3" json:"mono_font_id,omitempty"`
+	MarkUri          string   `protobuf:"bytes,5,opt,name=mark_uri,json=markUri,proto3" json:"mark_uri,omitempty"`
+	SmallMarkUri     string   `protobuf:"bytes,6,opt,name=small_mark_uri,json=smallMarkUri,proto3" json:"small_mark_uri,omitempty"`
+	ContainerStyleId string   `protobuf:"bytes,7,opt,name=container_style_id,json=containerStyleId,proto3" json:"container_style_id,omitempty"`
+	Complete         bool     `protobuf:"varint,8,opt,name=complete,proto3" json:"complete,omitempty"`
+	CompletenessNote string   `protobuf:"bytes,9,opt,name=completeness_note,json=completenessNote,proto3" json:"completeness_note,omitempty"`
+	MissingFields    []string `protobuf:"bytes,10,rep,name=missing_fields,json=missingFields,proto3" json:"missing_fields,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *GetTokensResponse) Reset() {
@@ -1467,6 +1479,69 @@ func (*GetTokensResponse) Descriptor() ([]byte, []int) {
 func (x *GetTokensResponse) GetTokens() []*Token {
 	if x != nil {
 		return x.Tokens
+	}
+	return nil
+}
+
+func (x *GetTokensResponse) GetHeadingFontId() string {
+	if x != nil {
+		return x.HeadingFontId
+	}
+	return ""
+}
+
+func (x *GetTokensResponse) GetBodyFontId() string {
+	if x != nil {
+		return x.BodyFontId
+	}
+	return ""
+}
+
+func (x *GetTokensResponse) GetMonoFontId() string {
+	if x != nil {
+		return x.MonoFontId
+	}
+	return ""
+}
+
+func (x *GetTokensResponse) GetMarkUri() string {
+	if x != nil {
+		return x.MarkUri
+	}
+	return ""
+}
+
+func (x *GetTokensResponse) GetSmallMarkUri() string {
+	if x != nil {
+		return x.SmallMarkUri
+	}
+	return ""
+}
+
+func (x *GetTokensResponse) GetContainerStyleId() string {
+	if x != nil {
+		return x.ContainerStyleId
+	}
+	return ""
+}
+
+func (x *GetTokensResponse) GetComplete() bool {
+	if x != nil {
+		return x.Complete
+	}
+	return false
+}
+
+func (x *GetTokensResponse) GetCompletenessNote() string {
+	if x != nil {
+		return x.CompletenessNote
+	}
+	return ""
+}
+
+func (x *GetTokensResponse) GetMissingFields() []string {
+	if x != nil {
+		return x.MissingFields
 	}
 	return nil
 }
@@ -1590,9 +1665,21 @@ const file_brand_manager_v1_brands_brands_proto_rawDesc = "" +
 	"\bbrand_id\x18\x01 \x01(\tR\abrandId\"1\n" +
 	"\x05Token\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value\"R\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value\"\x9d\x03\n" +
 	"\x11GetTokensResponse\x12=\n" +
-	"\x06tokens\x18\x01 \x03(\v2%.vrooli.brand_manager.v1.brands.TokenR\x06tokens2\xd8\x06\n" +
+	"\x06tokens\x18\x01 \x03(\v2%.vrooli.brand_manager.v1.brands.TokenR\x06tokens\x12&\n" +
+	"\x0fheading_font_id\x18\x02 \x01(\tR\rheadingFontId\x12 \n" +
+	"\fbody_font_id\x18\x03 \x01(\tR\n" +
+	"bodyFontId\x12 \n" +
+	"\fmono_font_id\x18\x04 \x01(\tR\n" +
+	"monoFontId\x12\x19\n" +
+	"\bmark_uri\x18\x05 \x01(\tR\amarkUri\x12$\n" +
+	"\x0esmall_mark_uri\x18\x06 \x01(\tR\fsmallMarkUri\x12,\n" +
+	"\x12container_style_id\x18\a \x01(\tR\x10containerStyleId\x12\x1a\n" +
+	"\bcomplete\x18\b \x01(\bR\bcomplete\x12+\n" +
+	"\x11completeness_note\x18\t \x01(\tR\x10completenessNote\x12%\n" +
+	"\x0emissing_fields\x18\n" +
+	" \x03(\tR\rmissingFields2\xd8\x06\n" +
 	"\rBrandsService\x12s\n" +
 	"\n" +
 	"ListBrands\x121.vrooli.brand_manager.v1.brands.ListBrandsRequest\x1a2.vrooli.brand_manager.v1.brands.ListBrandsResponse\x12v\n" +

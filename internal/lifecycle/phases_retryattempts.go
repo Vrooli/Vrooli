@@ -13,10 +13,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vrooli/vrooli/internal/buildrepair"
 	"github.com/vrooli/vrooli/internal/hostinventory"
 	"github.com/vrooli/vrooli/internal/logx"
 	"github.com/vrooli/vrooli/internal/scenario"
-	publiccapacity "github.com/vrooli/vrooli/packages/capacity"
 )
 
 // retryAttempts is the total number of attempts a retrying step gets,
@@ -200,11 +200,17 @@ func sortComponentNames(names []string, components map[string]scenario.Component
 	})
 }
 
+type componentBuildPlan struct {
+	force    bool
+	verdicts map[string]artifactVerdict
+	capture  EngagementInfo
+}
+
 // buildDeclaredComponents runs independent component builds concurrently. A
 // one-component serial invocation preserves the existing staging, install,
 // lockfile, and atomic-publish behavior while the worker pool provides the
 // proportional lifecycle boundary.
-func (r *Runner) buildDeclaredComponents(ctx context.Context, item scenario.Scenario, env map[string]string, writer io.Writer, forceSetup bool, verdicts map[string]artifactVerdict) (int, error) {
+func (r *Runner) buildDeclaredComponents(ctx context.Context, item scenario.Scenario, env map[string]string, writer io.Writer, plan componentBuildPlan) (int, error) {
 	names := orderedComponentNames(item.Manifest.Components)
 	admissionSession := r.newBuildAdmissionSession()
 	reservations := make([]int64, 0, len(names))
@@ -238,10 +244,14 @@ func (r *Runner) buildDeclaredComponents(ctx context.Context, item scenario.Scen
 			if workerCtx.Err() != nil {
 				continue
 			}
-			one := item
-			one.Manifest.Components = map[string]scenario.Component{name: item.Manifest.Components[name]}
+			one := componentBuildItem(item, name)
 			componentLogMuWriter := lockedWriter{mu: &logMu, writer: writer, prefix: "[" + name + "] "}
-			count, err := r.buildDeclaredComponentsSerial(workerCtx, one, env, componentLogMuWriter, forceSetup, verdicts, admissionSession)
+			count, err := r.buildDeclaredComponentsSerial(workerCtx, one, env, componentLogMuWriter, plan, admissionSession)
+			if _, retryOnly := buildrepair.RetryOnly(err); retryOnly && workerCtx.Err() == nil {
+				countAgain, retryErr := r.buildDeclaredComponentsSerial(workerCtx, one, env, componentLogMuWriter, plan, admissionSession)
+				count += countAgain
+				err = retryErr
+			}
 			resultMu.Lock()
 			executed += count
 			if err != nil && firstErr == nil {
@@ -274,6 +284,20 @@ func (r *Runner) buildDeclaredComponents(ctx context.Context, item scenario.Scen
 	return executed, workerCtx.Err()
 }
 
+// componentBuildItem narrows the component being built while keeping the full
+// authored component catalog available to source identity calculation. Other
+// components' published artifacts are generated outputs too; dropping them
+// here would make each component embed a different scenario identity.
+func componentBuildItem(item scenario.Scenario, name string) scenario.Scenario {
+	one := item
+	if one.ProfileComponents == nil {
+		one.ProfileComponents = item.Manifest.Components
+	}
+	one.Manifest = item.Manifest
+	one.Manifest.Components = map[string]scenario.Component{name: item.Manifest.Components[name]}
+	return one
+}
+
 type lockedWriter struct {
 	mu     *sync.Mutex
 	writer io.Writer
@@ -295,8 +319,25 @@ func (w lockedWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+func pathContains(root, candidate string) bool {
+	relative, err := filepath.Rel(filepath.Clean(root), filepath.Clean(candidate))
+	return err == nil && relative != "." && filepath.IsLocal(relative)
+}
+
+func artifactManifestInsideDirectoryTarget(manifestPath string, targets []componentBuildTarget, directory bool) bool {
+	if !directory {
+		return false
+	}
+	for _, target := range targets {
+		if pathContains(componentPublishTarget(target.Output, true), manifestPath) {
+			return true
+		}
+	}
+	return false
+}
+
 //nolint:gocyclo // component construction handles the manifest declared phase/component combinations.
-func (r *Runner) buildDeclaredComponentsSerial(ctx context.Context, item scenario.Scenario, env map[string]string, writer io.Writer, forceSetup bool, verdicts map[string]artifactVerdict, admissionSession *buildAdmissionSession) (int, error) {
+func (r *Runner) buildDeclaredComponentsSerial(ctx context.Context, item scenario.Scenario, env map[string]string, writer io.Writer, plan componentBuildPlan, admissionSession *buildAdmissionSession) (int, error) {
 	executed := 0
 	deps := r.scenarioHostProbeDeps(item)
 	buildMode := BuildModeForEnv(env, os.Getenv)
@@ -317,14 +358,14 @@ func (r *Runner) buildDeclaredComponentsSerial(ctx context.Context, item scenari
 		if targetErr != nil {
 			return executed, targetErr
 		}
-		if !forceSetup {
+		if !plan.force {
 			fresh := false
-			if verdicts != nil {
-				_, stale := verdicts[name]
+			if plan.verdicts != nil {
+				_, stale := plan.verdicts[name]
 				fresh = !stale
 			} else {
 				var freshnessErr error
-				fresh, freshnessErr = r.componentIsFresh(ctx, item, name, component)
+				fresh, freshnessErr = r.componentIsFresh(ctx, item, name, component, env)
 				if freshnessErr != nil {
 					return executed, fmt.Errorf("component %s freshness: %w", name, freshnessErr)
 				}
@@ -347,23 +388,24 @@ func (r *Runner) buildDeclaredComponentsSerial(ctx context.Context, item scenari
 		if installErr != nil {
 			return executed, fmt.Errorf("component %s install inputs: %w", name, installErr)
 		}
-		if forceSetup && len(spec.Install) > 0 {
+		if plan.force && len(spec.Install) > 0 {
 			install = true
 		}
 		buildDir, dirErr := componentWorkingDir(item.SourcePath(), component.Build.Dir)
 		if dirErr != nil {
 			return executed, fmt.Errorf("component %s build directory: %w", name, dirErr)
 		}
-		if _, err := os.Stat(filepath.Join(buildDir, "package.json")); err == nil {
-			if drift, driftErr := checkNodeLockfileDrift(buildDir); driftErr != nil {
-				return executed, fmt.Errorf("component %s dependency drift check: %w", name, driftErr)
-			} else if len(drift) > 0 {
-				return executed, fmt.Errorf("component %s dependency drift: package.json and pnpm-lock.yaml diverge for %s; run scenario-dependency-analyzer deps resync --scenario %s --surface %s", name, strings.Join(drift, ", "), item.Slug, name)
-			}
+		provider, err := spec.provider()
+		if err != nil {
+			return executed, err
 		}
-		builtCount, admissionErr := r.withBuildAdmissionSessionAtInterval(ctx, admissionSession, item.Slug, name, "", spec.MemoryReservationBytes, publiccapacity.RecommendedLeaseHeartbeatInterval(), func(buildCtx context.Context) (int, error) {
+		request := buildRequest{root: r.Root, dir: buildDir, name: name, item: item, component: component, spec: spec, env: env, deps: deps}
+		if err := provider.check(request); err != nil {
+			return executed, err
+		}
+		builtCount, admissionErr := r.withBuildAdmissionSession(ctx, admissionSession, item.Slug, name, "", spec.MemoryReservationBytes, func(buildCtx context.Context) (int, error) {
 			executed := 0
-			commandIndex := 0
+
 			if install {
 				replacer := strings.NewReplacer("{dir}", component.Build.Dir, "{scenario}", item.Slug, "{component}", name)
 				argv := make([]string, len(spec.Install))
@@ -372,7 +414,7 @@ func (r *Runner) buildDeclaredComponentsSerial(ctx context.Context, item scenari
 				}
 				stepEnv := cloneStringMap(spec.Environment)
 				step := scenario.PhaseStep{
-					Name: fmt.Sprintf("build-%s-%d", name, commandIndex+1),
+					Name: fmt.Sprintf("build-%s-%d", name, executed+1),
 					Exec: argv,
 					CWD:  filepath.ToSlash(component.Build.Dir),
 					Env:  stepEnv,
@@ -384,103 +426,92 @@ func (r *Runner) buildDeclaredComponentsSerial(ctx context.Context, item scenari
 					return executed, fmt.Errorf("component %s install digest: %w", name, err)
 				}
 				executed++
-				commandIndex++
 			}
+			// Publication requires fresh provider evidence, even after a cache hit during planning.
+			request.deps.disableClosureCache = true
+			preBuildStampArtifacts, err := request.artifacts(buildCtx, provider, targets)
+			if err != nil {
+				return executed, fmt.Errorf("component %s pre-build freshness manifest: %w", name, err)
+			}
+			var bundleTargets []artifactStageTarget
 			for _, buildTarget := range targets {
-				buildArgv := spec.BuildArgv(buildMode)
-				if spec.Kind == "go_module" {
-					buildArgv, err = goModuleBuildArgvForItem(r.Root, item)
-					if err != nil {
-						return executed, fmt.Errorf("load Go build flag policy: %w", err)
-					}
-					if component.Build.SourceIdentitySymbol != "" {
-						identity, identityErr := scenarioBuildIdentity(item)
-						if identityErr != nil {
-							return executed, fmt.Errorf("compute source identity for component %s: %w", name, identityErr)
-						}
-						buildArgv = withGoBuildFlags(buildArgv, []string{"-ldflags", "-X " + component.Build.SourceIdentitySymbol + "=" + identity})
-					}
-					if len(buildTarget.Tags) > 0 {
-						buildArgv = withGoBuildFlags(buildArgv, []string{"-tags", strings.Join(buildTarget.Tags, ",")})
+				publishTarget := componentPublishTarget(buildTarget.Output, spec.StageDirectory)
+				if !spec.StagedOutput {
+					argv := strings.Join(spec.BuildArgv(buildMode), "\x00")
+					if !strings.Contains(argv, "{output}") {
+						return executed, fmt.Errorf("component %s builder %s does not expose an output path for transactional publication", name, spec.Kind)
 					}
 				}
-				target := buildTarget.Output
-				publishTarget := componentPublishTarget(target, spec.StageDirectory)
-				var stagedOutput string
-				var cleanupStage func()
-				if spec.StagedOutput {
-					_, stagedOutput, cleanupStage, err = stageArtifact(publishTarget, spec.StageDirectory)
-					if err != nil {
-						return executed, fmt.Errorf("stage component %s output: %w", name, err)
+				bundleTargets = append(bundleTargets, artifactStageTarget{Path: publishTarget, Directory: spec.StageDirectory})
+			}
+			for _, artifact := range preBuildStampArtifacts {
+				if !artifactManifestInsideDirectoryTarget(artifact.ManifestPath, targets, spec.StageDirectory) {
+					bundleTargets = append(bundleTargets, artifactStageTarget{Path: artifact.ManifestPath})
+				}
+			}
+			bundle, err := stageArtifactBundle(bundleTargets)
+			if err != nil {
+				return executed, fmt.Errorf("stage component %s publication bundle: %w", name, err)
+			}
+			defer bundle.Close()
+			var publications []artifactPublication
+			for index, buildTarget := range targets {
+				publishTarget := componentPublishTarget(buildTarget.Output, spec.StageDirectory)
+				stagedOutput, staged := bundle.StagedPath(publishTarget)
+				if !staged {
+					return executed, fmt.Errorf("component %s output %s has no bundle stage", name, publishTarget)
+				}
+				target := stagedBuild{buildRequest: request, target: buildTarget, output: stagedOutput, mode: buildMode, stamp: preBuildStampArtifacts[index], capture: plan.capture}
+				err := provider.build(buildCtx, target, func(step scenario.PhaseStep) error {
+					step.Name = fmt.Sprintf("build-%s-%d", name, executed+1)
+					if err := r.runForegroundStep(buildCtx, item, phasesSetup, step, env, writer); err != nil {
+						return fmt.Errorf("build component %s: %w", name, err)
 					}
+					return nil
+				})
+				if err != nil {
+					return executed, err
 				}
-				stageDir := stagedOutput
-				if !spec.StageDirectory && stagedOutput != "" {
-					stageDir = filepath.Dir(stagedOutput)
-				}
-				buildOutput := target
-				if spec.StagedOutput {
-					buildOutput = stagedOutput
-				}
-				replacer := strings.NewReplacer(
-					"{dir}", component.Build.Dir,
-					"{scenario}", item.Slug,
-					"{component}", name,
-					"{entry}", buildTarget.Entry,
-					"{output}", buildOutput,
-					"{stage_output_dir}", stageDir,
-				)
-				if spec.StagedOutput {
-					buildArgv = append(buildArgv, spec.StageArgs...)
-				}
-				template := buildArgv
-				if len(template) == 0 {
-					if cleanupStage != nil {
-						cleanupStage()
-					}
-					continue
-				}
-				argv := make([]string, len(template))
-				for index, value := range template {
-					argv[index] = replacer.Replace(value)
-				}
-				stepEnv := cloneStringMap(spec.Environment)
-				step := scenario.PhaseStep{
-					Name: fmt.Sprintf("build-%s-%d", name, commandIndex+1),
-					Exec: argv,
-					CWD:  filepath.ToSlash(component.Build.Dir),
-					Env:  stepEnv,
-				}
-				if err := r.runForegroundStep(buildCtx, item, phasesSetup, step, env, writer); err != nil {
-					if cleanupStage != nil {
-						cleanupStage()
-					}
-					if spec.Kind == "go_module" {
-						if drift := diagnoseGoModuleDrift(buildCtx, buildDir); len(drift) > 0 {
-							return executed, fmt.Errorf("build component %s: %w; go.mod/go.sum lag the module's import closure (%s), usually because a shared in-repo package gained a dependency; run scenario-dependency-analyzer deps reconcile --scenario %s --apply", name, err, strings.Join(drift, "; "), item.Slug)
-						}
-					}
-					return executed, fmt.Errorf("build component %s: %w", name, err)
-				}
-				if spec.StagedOutput {
-					if err := swapArtifact(stagedOutput, publishTarget); err != nil {
-						if cleanupStage != nil {
-							cleanupStage()
-						}
-						return executed, fmt.Errorf("publish component %s output: %w", name, err)
-					}
-				}
-				if cleanupStage != nil {
-					cleanupStage()
-				}
+				publications = append(publications, artifactPublication{Staged: stagedOutput, Target: publishTarget})
 				executed++
-				commandIndex++
 			}
 			if err := buildCtx.Err(); err != nil {
 				return executed, fmt.Errorf("component %s build canceled before freshness stamp: %w", name, err)
 			}
-			if err := r.stampComponentFreshness(item, name); err != nil {
-				return executed, err
+			for _, artifact := range preBuildStampArtifacts {
+				stagedManifest, bundledReceipt := bundle.StagedPath(artifact.ManifestPath)
+				if artifactManifestInsideDirectoryTarget(artifact.ManifestPath, targets, spec.StageDirectory) {
+					for _, buildTarget := range targets {
+						publishTarget := componentPublishTarget(buildTarget.Output, spec.StageDirectory)
+						if !pathContains(publishTarget, artifact.ManifestPath) {
+							continue
+						}
+						stagedOutput, exists := bundle.StagedPath(publishTarget)
+						relative, relErr := filepath.Rel(publishTarget, artifact.ManifestPath)
+						if !exists || relErr != nil || !filepath.IsLocal(relative) {
+							return executed, fmt.Errorf("component %s freshness manifest %s is not contained by its staged artifact directory", name, artifact.ManifestPath)
+						}
+						stagedManifest = filepath.Join(stagedOutput, relative)
+						bundledReceipt = false
+						break
+					}
+				}
+				if strings.TrimSpace(stagedManifest) == "" {
+					return executed, fmt.Errorf("component %s freshness manifest %s has no bundle stage", name, artifact.ManifestPath)
+				}
+				data, manifestErr := r.stagedFreshnessManifest(artifact, deps)
+				if manifestErr != nil {
+					return executed, fmt.Errorf("component %s freshness manifest %s: %w", name, artifact.ManifestPath, manifestErr)
+				}
+				if writeErr := writeStagedFreshnessManifest(stagedManifest, data, deps); writeErr != nil {
+					return executed, fmt.Errorf("component %s stage freshness manifest %s: %w", name, artifact.ManifestPath, writeErr)
+				}
+				if bundledReceipt {
+					publications = append(publications, artifactPublication{Staged: stagedManifest, Target: artifact.ManifestPath})
+				}
+			}
+			if err := bundle.Commit(publications); err != nil {
+				return executed, fmt.Errorf("component %s artifact bundle publication: %w", name, err)
 			}
 			return executed, nil
 		})

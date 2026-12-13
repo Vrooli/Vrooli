@@ -2312,7 +2312,10 @@ type GetResponse struct {
 	Capture *MessageCaptureStatus `protobuf:"bytes,8,opt,name=capture,proto3" json:"capture,omitempty"`
 	// MESSAGES projection of the main thread's newest page only: the session's
 	// agent threads, placed in the timeline at first_sequence.
-	Threads       []*ConversationThread `protobuf:"bytes,9,rep,name=threads,proto3" json:"threads,omitempty"`
+	Threads []*ConversationThread `protobuf:"bytes,9,rep,name=threads,proto3" json:"threads,omitempty"`
+	// Whole-session standing for the main Messages projection's current cursor.
+	// Absent on historical pages or other projections.
+	UnreadReplies *ConversationUnreadReplies `protobuf:"bytes,10,opt,name=unread_replies,json=unreadReplies,proto3" json:"unread_replies,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2410,6 +2413,81 @@ func (x *GetResponse) GetThreads() []*ConversationThread {
 	return nil
 }
 
+func (x *GetResponse) GetUnreadReplies() *ConversationUnreadReplies {
+	if x != nil {
+		return x.UnreadReplies
+	}
+	return nil
+}
+
+type ConversationUnreadReplies struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Count           int64                  `protobuf:"varint,1,opt,name=count,proto3" json:"count,omitempty"`
+	FirstSequence   int64                  `protobuf:"varint,2,opt,name=first_sequence,json=firstSequence,proto3" json:"first_sequence,omitempty"`
+	FirstEventId    string                 `protobuf:"bytes,3,opt,name=first_event_id,json=firstEventId,proto3" json:"first_event_id,omitempty"`
+	ThroughSequence int64                  `protobuf:"varint,4,opt,name=through_sequence,json=throughSequence,proto3" json:"through_sequence,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ConversationUnreadReplies) Reset() {
+	*x = ConversationUnreadReplies{}
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConversationUnreadReplies) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConversationUnreadReplies) ProtoMessage() {}
+
+func (x *ConversationUnreadReplies) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConversationUnreadReplies.ProtoReflect.Descriptor instead.
+func (*ConversationUnreadReplies) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ConversationUnreadReplies) GetCount() int64 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+func (x *ConversationUnreadReplies) GetFirstSequence() int64 {
+	if x != nil {
+		return x.FirstSequence
+	}
+	return 0
+}
+
+func (x *ConversationUnreadReplies) GetFirstEventId() string {
+	if x != nil {
+		return x.FirstEventId
+	}
+	return ""
+}
+
+func (x *ConversationUnreadReplies) GetThroughSequence() int64 {
+	if x != nil {
+		return x.ThroughSequence
+	}
+	return 0
+}
+
 // MessageCaptureStatus is the per-session diagnosis behind the event list.
 // It replaces a class of silent failure: before it existed, a session whose
 // transcript was never discovered was indistinguishable from an empty one.
@@ -2436,7 +2514,7 @@ type MessageCaptureStatus struct {
 
 func (x *MessageCaptureStatus) Reset() {
 	*x = MessageCaptureStatus{}
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[24]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2448,7 +2526,7 @@ func (x *MessageCaptureStatus) String() string {
 func (*MessageCaptureStatus) ProtoMessage() {}
 
 func (x *MessageCaptureStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[24]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2461,7 +2539,7 @@ func (x *MessageCaptureStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageCaptureStatus.ProtoReflect.Descriptor instead.
 func (*MessageCaptureStatus) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{24}
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *MessageCaptureStatus) GetState() MessageCaptureState {
@@ -2528,7 +2606,7 @@ type UpdateCursorRequest struct {
 
 func (x *UpdateCursorRequest) Reset() {
 	*x = UpdateCursorRequest{}
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[25]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2540,7 +2618,7 @@ func (x *UpdateCursorRequest) String() string {
 func (*UpdateCursorRequest) ProtoMessage() {}
 
 func (x *UpdateCursorRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[25]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2553,7 +2631,7 @@ func (x *UpdateCursorRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCursorRequest.ProtoReflect.Descriptor instead.
 func (*UpdateCursorRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{25}
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *UpdateCursorRequest) GetSessionId() string {
@@ -2600,7 +2678,7 @@ type UpdateCursorResponse struct {
 
 func (x *UpdateCursorResponse) Reset() {
 	*x = UpdateCursorResponse{}
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[26]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2612,7 +2690,7 @@ func (x *UpdateCursorResponse) String() string {
 func (*UpdateCursorResponse) ProtoMessage() {}
 
 func (x *UpdateCursorResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[26]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2625,7 +2703,7 @@ func (x *UpdateCursorResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCursorResponse.ProtoReflect.Descriptor instead.
 func (*UpdateCursorResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{26}
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *UpdateCursorResponse) GetCursor() *ConversationCursor {
@@ -2647,7 +2725,7 @@ type SummarizeEventRequest struct {
 
 func (x *SummarizeEventRequest) Reset() {
 	*x = SummarizeEventRequest{}
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[27]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2659,7 +2737,7 @@ func (x *SummarizeEventRequest) String() string {
 func (*SummarizeEventRequest) ProtoMessage() {}
 
 func (x *SummarizeEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[27]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2672,7 +2750,7 @@ func (x *SummarizeEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SummarizeEventRequest.ProtoReflect.Descriptor instead.
 func (*SummarizeEventRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{27}
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *SummarizeEventRequest) GetSessionId() string {
@@ -2704,7 +2782,7 @@ type SummarizeEventResponse struct {
 
 func (x *SummarizeEventResponse) Reset() {
 	*x = SummarizeEventResponse{}
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[28]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2716,7 +2794,7 @@ func (x *SummarizeEventResponse) String() string {
 func (*SummarizeEventResponse) ProtoMessage() {}
 
 func (x *SummarizeEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[28]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2729,7 +2807,7 @@ func (x *SummarizeEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SummarizeEventResponse.ProtoReflect.Descriptor instead.
 func (*SummarizeEventResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{28}
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SummarizeEventResponse) GetSummarized() bool {
@@ -2968,7 +3046,7 @@ const file_web_console_v1_conversation_conversation_proto_rawDesc = "" +
 	"\n" +
 	"projection\x18\x05 \x01(\x0e2:.vrooli.web_console.v1.conversation.ConversationProjectionR\n" +
 	"projection\x12\x1b\n" +
-	"\tthread_id\x18\x06 \x01(\tR\bthreadId\"\xff\x03\n" +
+	"\tthread_id\x18\x06 \x01(\tR\bthreadId\"\xe5\x04\n" +
 	"\vGetResponse\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12M\n" +
@@ -2980,7 +3058,14 @@ const file_web_console_v1_conversation_conversation_proto_rawDesc = "" +
 	"\vtotal_count\x18\a \x01(\x03R\n" +
 	"totalCount\x12R\n" +
 	"\acapture\x18\b \x01(\v28.vrooli.web_console.v1.conversation.MessageCaptureStatusR\acapture\x12P\n" +
-	"\athreads\x18\t \x03(\v26.vrooli.web_console.v1.conversation.ConversationThreadR\athreads\"\xad\x02\n" +
+	"\athreads\x18\t \x03(\v26.vrooli.web_console.v1.conversation.ConversationThreadR\athreads\x12d\n" +
+	"\x0eunread_replies\x18\n" +
+	" \x01(\v2=.vrooli.web_console.v1.conversation.ConversationUnreadRepliesR\runreadReplies\"\xa9\x01\n" +
+	"\x19ConversationUnreadReplies\x12\x14\n" +
+	"\x05count\x18\x01 \x01(\x03R\x05count\x12%\n" +
+	"\x0efirst_sequence\x18\x02 \x01(\x03R\rfirstSequence\x12$\n" +
+	"\x0efirst_event_id\x18\x03 \x01(\tR\ffirstEventId\x12)\n" +
+	"\x10through_sequence\x18\x04 \x01(\x03R\x0fthroughSequence\"\xad\x02\n" +
 	"\x14MessageCaptureStatus\x12M\n" +
 	"\x05state\x18\x01 \x01(\x0e27.vrooli.web_console.v1.conversation.MessageCaptureStateR\x05state\x12\x1f\n" +
 	"\vreason_code\x18\x02 \x01(\tR\n" +
@@ -3047,7 +3132,7 @@ func file_web_console_v1_conversation_conversation_proto_rawDescGZIP() []byte {
 }
 
 var file_web_console_v1_conversation_conversation_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_web_console_v1_conversation_conversation_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_web_console_v1_conversation_conversation_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_web_console_v1_conversation_conversation_proto_goTypes = []any{
 	(ConversationSearchMode)(0),       // 0: vrooli.web_console.v1.conversation.ConversationSearchMode
 	(ConversationProjection)(0),       // 1: vrooli.web_console.v1.conversation.ConversationProjection
@@ -3076,11 +3161,12 @@ var file_web_console_v1_conversation_conversation_proto_goTypes = []any{
 	(*ConversationCursor)(nil),        // 24: vrooli.web_console.v1.conversation.ConversationCursor
 	(*GetRequest)(nil),                // 25: vrooli.web_console.v1.conversation.GetRequest
 	(*GetResponse)(nil),               // 26: vrooli.web_console.v1.conversation.GetResponse
-	(*MessageCaptureStatus)(nil),      // 27: vrooli.web_console.v1.conversation.MessageCaptureStatus
-	(*UpdateCursorRequest)(nil),       // 28: vrooli.web_console.v1.conversation.UpdateCursorRequest
-	(*UpdateCursorResponse)(nil),      // 29: vrooli.web_console.v1.conversation.UpdateCursorResponse
-	(*SummarizeEventRequest)(nil),     // 30: vrooli.web_console.v1.conversation.SummarizeEventRequest
-	(*SummarizeEventResponse)(nil),    // 31: vrooli.web_console.v1.conversation.SummarizeEventResponse
+	(*ConversationUnreadReplies)(nil), // 27: vrooli.web_console.v1.conversation.ConversationUnreadReplies
+	(*MessageCaptureStatus)(nil),      // 28: vrooli.web_console.v1.conversation.MessageCaptureStatus
+	(*UpdateCursorRequest)(nil),       // 29: vrooli.web_console.v1.conversation.UpdateCursorRequest
+	(*UpdateCursorResponse)(nil),      // 30: vrooli.web_console.v1.conversation.UpdateCursorResponse
+	(*SummarizeEventRequest)(nil),     // 31: vrooli.web_console.v1.conversation.SummarizeEventRequest
+	(*SummarizeEventResponse)(nil),    // 32: vrooli.web_console.v1.conversation.SummarizeEventResponse
 }
 var file_web_console_v1_conversation_conversation_proto_depIdxs = []int32{
 	0,  // 0: vrooli.web_console.v1.conversation.SearchRequest.mode:type_name -> vrooli.web_console.v1.conversation.ConversationSearchMode
@@ -3101,33 +3187,34 @@ var file_web_console_v1_conversation_conversation_proto_depIdxs = []int32{
 	1,  // 15: vrooli.web_console.v1.conversation.GetRequest.projection:type_name -> vrooli.web_console.v1.conversation.ConversationProjection
 	22, // 16: vrooli.web_console.v1.conversation.GetResponse.events:type_name -> vrooli.web_console.v1.conversation.ConversationEvent
 	24, // 17: vrooli.web_console.v1.conversation.GetResponse.cursor:type_name -> vrooli.web_console.v1.conversation.ConversationCursor
-	27, // 18: vrooli.web_console.v1.conversation.GetResponse.capture:type_name -> vrooli.web_console.v1.conversation.MessageCaptureStatus
+	28, // 18: vrooli.web_console.v1.conversation.GetResponse.capture:type_name -> vrooli.web_console.v1.conversation.MessageCaptureStatus
 	19, // 19: vrooli.web_console.v1.conversation.GetResponse.threads:type_name -> vrooli.web_console.v1.conversation.ConversationThread
-	2,  // 20: vrooli.web_console.v1.conversation.MessageCaptureStatus.state:type_name -> vrooli.web_console.v1.conversation.MessageCaptureState
-	24, // 21: vrooli.web_console.v1.conversation.UpdateCursorResponse.cursor:type_name -> vrooli.web_console.v1.conversation.ConversationCursor
-	25, // 22: vrooli.web_console.v1.conversation.ConversationService.Get:input_type -> vrooli.web_console.v1.conversation.GetRequest
-	4,  // 23: vrooli.web_console.v1.conversation.ConversationService.Search:input_type -> vrooli.web_console.v1.conversation.SearchRequest
-	7,  // 24: vrooli.web_console.v1.conversation.ConversationService.SearchArchived:input_type -> vrooli.web_console.v1.conversation.SearchArchivedRequest
-	10, // 25: vrooli.web_console.v1.conversation.ConversationService.SearchSemantic:input_type -> vrooli.web_console.v1.conversation.SearchSemanticRequest
-	15, // 26: vrooli.web_console.v1.conversation.ConversationService.SearchNodeArchive:input_type -> vrooli.web_console.v1.conversation.SearchNodeArchiveRequest
-	17, // 27: vrooli.web_console.v1.conversation.ConversationService.GetRange:input_type -> vrooli.web_console.v1.conversation.GetRangeRequest
-	20, // 28: vrooli.web_console.v1.conversation.ConversationService.ResolveEvents:input_type -> vrooli.web_console.v1.conversation.ResolveEventsRequest
-	28, // 29: vrooli.web_console.v1.conversation.ConversationService.UpdateCursor:input_type -> vrooli.web_console.v1.conversation.UpdateCursorRequest
-	30, // 30: vrooli.web_console.v1.conversation.ConversationService.SummarizeEvent:input_type -> vrooli.web_console.v1.conversation.SummarizeEventRequest
-	26, // 31: vrooli.web_console.v1.conversation.ConversationService.Get:output_type -> vrooli.web_console.v1.conversation.GetResponse
-	6,  // 32: vrooli.web_console.v1.conversation.ConversationService.Search:output_type -> vrooli.web_console.v1.conversation.SearchResponse
-	9,  // 33: vrooli.web_console.v1.conversation.ConversationService.SearchArchived:output_type -> vrooli.web_console.v1.conversation.SearchArchivedResponse
-	14, // 34: vrooli.web_console.v1.conversation.ConversationService.SearchSemantic:output_type -> vrooli.web_console.v1.conversation.SearchSemanticResponse
-	16, // 35: vrooli.web_console.v1.conversation.ConversationService.SearchNodeArchive:output_type -> vrooli.web_console.v1.conversation.SearchNodeArchiveResponse
-	26, // 36: vrooli.web_console.v1.conversation.ConversationService.GetRange:output_type -> vrooli.web_console.v1.conversation.GetResponse
-	21, // 37: vrooli.web_console.v1.conversation.ConversationService.ResolveEvents:output_type -> vrooli.web_console.v1.conversation.ResolveEventsResponse
-	29, // 38: vrooli.web_console.v1.conversation.ConversationService.UpdateCursor:output_type -> vrooli.web_console.v1.conversation.UpdateCursorResponse
-	31, // 39: vrooli.web_console.v1.conversation.ConversationService.SummarizeEvent:output_type -> vrooli.web_console.v1.conversation.SummarizeEventResponse
-	31, // [31:40] is the sub-list for method output_type
-	22, // [22:31] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	27, // 20: vrooli.web_console.v1.conversation.GetResponse.unread_replies:type_name -> vrooli.web_console.v1.conversation.ConversationUnreadReplies
+	2,  // 21: vrooli.web_console.v1.conversation.MessageCaptureStatus.state:type_name -> vrooli.web_console.v1.conversation.MessageCaptureState
+	24, // 22: vrooli.web_console.v1.conversation.UpdateCursorResponse.cursor:type_name -> vrooli.web_console.v1.conversation.ConversationCursor
+	25, // 23: vrooli.web_console.v1.conversation.ConversationService.Get:input_type -> vrooli.web_console.v1.conversation.GetRequest
+	4,  // 24: vrooli.web_console.v1.conversation.ConversationService.Search:input_type -> vrooli.web_console.v1.conversation.SearchRequest
+	7,  // 25: vrooli.web_console.v1.conversation.ConversationService.SearchArchived:input_type -> vrooli.web_console.v1.conversation.SearchArchivedRequest
+	10, // 26: vrooli.web_console.v1.conversation.ConversationService.SearchSemantic:input_type -> vrooli.web_console.v1.conversation.SearchSemanticRequest
+	15, // 27: vrooli.web_console.v1.conversation.ConversationService.SearchNodeArchive:input_type -> vrooli.web_console.v1.conversation.SearchNodeArchiveRequest
+	17, // 28: vrooli.web_console.v1.conversation.ConversationService.GetRange:input_type -> vrooli.web_console.v1.conversation.GetRangeRequest
+	20, // 29: vrooli.web_console.v1.conversation.ConversationService.ResolveEvents:input_type -> vrooli.web_console.v1.conversation.ResolveEventsRequest
+	29, // 30: vrooli.web_console.v1.conversation.ConversationService.UpdateCursor:input_type -> vrooli.web_console.v1.conversation.UpdateCursorRequest
+	31, // 31: vrooli.web_console.v1.conversation.ConversationService.SummarizeEvent:input_type -> vrooli.web_console.v1.conversation.SummarizeEventRequest
+	26, // 32: vrooli.web_console.v1.conversation.ConversationService.Get:output_type -> vrooli.web_console.v1.conversation.GetResponse
+	6,  // 33: vrooli.web_console.v1.conversation.ConversationService.Search:output_type -> vrooli.web_console.v1.conversation.SearchResponse
+	9,  // 34: vrooli.web_console.v1.conversation.ConversationService.SearchArchived:output_type -> vrooli.web_console.v1.conversation.SearchArchivedResponse
+	14, // 35: vrooli.web_console.v1.conversation.ConversationService.SearchSemantic:output_type -> vrooli.web_console.v1.conversation.SearchSemanticResponse
+	16, // 36: vrooli.web_console.v1.conversation.ConversationService.SearchNodeArchive:output_type -> vrooli.web_console.v1.conversation.SearchNodeArchiveResponse
+	26, // 37: vrooli.web_console.v1.conversation.ConversationService.GetRange:output_type -> vrooli.web_console.v1.conversation.GetResponse
+	21, // 38: vrooli.web_console.v1.conversation.ConversationService.ResolveEvents:output_type -> vrooli.web_console.v1.conversation.ResolveEventsResponse
+	30, // 39: vrooli.web_console.v1.conversation.ConversationService.UpdateCursor:output_type -> vrooli.web_console.v1.conversation.UpdateCursorResponse
+	32, // 40: vrooli.web_console.v1.conversation.ConversationService.SummarizeEvent:output_type -> vrooli.web_console.v1.conversation.SummarizeEventResponse
+	32, // [32:41] is the sub-list for method output_type
+	23, // [23:32] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_web_console_v1_conversation_conversation_proto_init() }
@@ -3141,7 +3228,7 @@ func file_web_console_v1_conversation_conversation_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_web_console_v1_conversation_conversation_proto_rawDesc), len(file_web_console_v1_conversation_conversation_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   29,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

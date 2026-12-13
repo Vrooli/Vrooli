@@ -4,7 +4,6 @@ package capacity
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"os/exec"
 	"testing"
@@ -31,41 +30,42 @@ func exitedProcess(t *testing.T) (pid int, start string) {
 	return pid, start
 }
 
-func TestExpireStaleClaimsReleasesProcessBoundClaimsOfExitedOwnersOnly(t *testing.T) {
+func TestExpireStaleClaimsReleasesClaimsOfProvenGoneHoldersOnly(t *testing.T) {
 	ctx := context.Background()
 	store, err := NewSQLiteStore(ctx, Config{DBPath: t.TempDir() + "/capacity.db"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	deadPID, deadStart := exitedProcess(t)
-	livePID := os.Getpid()
-	liveStart, err := processStartIdentity(livePID)
-	if err != nil {
-		t.Fatal(err)
+	live := CurrentHolder()
+	if live.IsZero() || live.PID != os.Getpid() || live.Namespace == "" {
+		t.Fatalf("CurrentHolder() = %+v, want this process with its PID namespace", live)
 	}
-	claim := func(owner string) CapacityClaim {
-		c, err := store.CreateClaim(ctx, CapacityClaim{OwnerKind: OwnerKindOp, OwnerID: owner, ResourceKind: ResourceKindRAM, AmountBytes: 1 << 20, PreferredBytes: 1 << 20, FloorBytes: 1 << 20, Status: StatusGranted}, 15*time.Minute)
+	deadPID, deadStart := exitedProcess(t)
+	dead := Holder{Namespace: live.Namespace, PID: deadPID, Start: deadStart}
+	claim := func(ownerKind, owner string, holder Holder) CapacityClaim {
+		c, err := store.CreateClaim(ctx, CapacityClaim{OwnerKind: ownerKind, OwnerID: owner, ResourceKind: ResourceKindRAM, AmountBytes: 1 << 20, PreferredBytes: 1 << 20, FloorBytes: 1 << 20, Status: StatusGranted, Holder: holder}, 15*time.Minute)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return c
 	}
 	cases := map[string]struct {
-		owner       string
+		ownerKind   string
+		holder      Holder
 		wantExpired bool
 	}{
-		"exited owner with start identity":     {fmt.Sprintf("cli-install:pid-%d-%s:resource-a-1", deadPID, deadStart), true},
-		"exited owner, pid-only identity":      {fmt.Sprintf("cli-install:pid-%d:resource-b-1", deadPID), true},
-		"live owner":                           {fmt.Sprintf("cli-install:pid-%d-%s:resource-c-1", livePID, liveStart), false},
-		"live pid-only owner":                  {fmt.Sprintf("cli-install:pid-%d:resource-d-1", livePID), false},
-		"reused pid is a different process":    {fmt.Sprintf("cli-install:pid-%d-%s:resource-e-1", livePID, "1"), true},
-		"unrelated op claim naming a dead pid": {fmt.Sprintf("other-scenario:pid-%d:phase", deadPID), false},
-		"unparseable pid":                      {"cli-install:pid-notanumber:resource-f-1", false},
+		"exited holder":                      {OwnerKindOp, dead, true},
+		"exited holder of a resource claim":  {OwnerKindResource, dead, true},
+		"live holder":                        {OwnerKindOp, live, false},
+		"reused pid is a different process":  {OwnerKindOp, Holder{Namespace: live.Namespace, PID: live.PID, Start: "1"}, true},
+		"exited holder in another namespace": {OwnerKindOp, Holder{Namespace: "pid:[1]", PID: deadPID, Start: deadStart}, false},
+		"holder without a start token":       {OwnerKindOp, Holder{Namespace: live.Namespace, PID: deadPID}, false},
+		"no holder":                          {OwnerKindOp, Holder{}, false},
 	}
 	claims := map[string]CapacityClaim{}
 	for name, tc := range cases {
-		claims[name] = claim(tc.owner)
+		claims[name] = claim(tc.ownerKind, "test:"+name, tc.holder)
 	}
 	expired, err := store.ExpireStaleClaims(ctx, time.Now(), nil)
 	if err != nil {
@@ -83,5 +83,38 @@ func TestExpireStaleClaimsReleasesProcessBoundClaimsOfExitedOwnersOnly(t *testin
 		if got[claims[name].ClaimID] != tc.wantExpired || (stored.Status == StatusExpired) != tc.wantExpired {
 			t.Errorf("%s: reported expired=%t, stored status=%s, want expired=%t", name, got[claims[name].ClaimID], stored.Status, tc.wantExpired)
 		}
+		if stored.Holder != tc.holder {
+			t.Errorf("%s: stored holder = %+v, want %+v", name, stored.Holder, tc.holder)
+		}
+	}
+}
+
+func TestHolderForRefusesAProcessItCannotRead(t *testing.T) {
+	deadPID, _ := exitedProcess(t)
+	if _, err := HolderFor(deadPID); err == nil {
+		t.Fatalf("HolderFor(exited pid %d) succeeded, want an error", deadPID)
+	}
+	if _, err := HolderFor(0); err == nil {
+		t.Fatal("HolderFor(0) succeeded, want an error")
+	}
+	holder, err := HolderFor(os.Getpid())
+	if err != nil || holder != CurrentHolder() {
+		t.Fatalf("HolderFor(self) = %+v, %v; want %+v", holder, err, CurrentHolder())
+	}
+}
+
+// The host lineage walks the real parent chain with start tokens.
+func TestHostLineageWalksTheParentChain(t *testing.T) {
+	if namespace, _ := ownNamespace(); namespace != initPIDNamespace {
+		t.Skipf("host lineage reads only the initial PID namespace; this test runs in %q", namespace)
+	}
+	cmd := exec.Command("sleep", "30")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
+	chain := hostLineage{}.Ancestors(context.Background(), cmd.Process.Pid)
+	if len(chain) < 2 || chain[0].PID != cmd.Process.Pid || chain[1] != CurrentHolder() {
+		t.Fatalf("lineage of child %d = %+v, want the child then this process %+v", cmd.Process.Pid, chain, CurrentHolder())
 	}
 }

@@ -68,6 +68,18 @@ message ReviseCommitmentRequest {
 }
 message ReviseCommitmentResponse { Commitment commitment = 1; CommitmentRevision revision = 2; }
 
+// CommitmentWorkLinks is the revisioned association between a promise and
+// existing Work items. Work remains authoritative for each item's details.
+message CommitmentWorkLinks { string commitment_id = 1; repeated string work_item_ids = 2; int64 revision = 3; }
+message GetCommitmentWorkLinksRequest { string commitment_id = 1; }
+message GetCommitmentWorkLinksResponse { CommitmentWorkLinks links = 1; }
+message ReplaceCommitmentWorkLinksRequest {
+  string commitment_id = 1;
+  repeated string work_item_ids = 2;
+  int64 expected_revision = 3;
+}
+message ReplaceCommitmentWorkLinksResponse { CommitmentWorkLinks links = 1; }
+
 service CommitmentsService {
   rpc ListCommitments(ListCommitmentsRequest) returns (ListCommitmentsResponse);
   rpc ListCommitmentRevisions(ListCommitmentRevisionsRequest) returns (ListCommitmentRevisionsResponse) {
@@ -76,4 +88,8 @@ service CommitmentsService {
   rpc CreateCommitment(CreateCommitmentRequest) returns (CreateCommitmentResponse);
   rpc UpdateCommitmentState(UpdateCommitmentStateRequest) returns (UpdateCommitmentStateResponse);
   rpc ReviseCommitment(ReviseCommitmentRequest) returns (ReviseCommitmentResponse);
+  rpc GetCommitmentWorkLinks(GetCommitmentWorkLinksRequest) returns (GetCommitmentWorkLinksResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ReplaceCommitmentWorkLinks(ReplaceCommitmentWorkLinksRequest) returns (ReplaceCommitmentWorkLinksResponse);
 }

@@ -2,8 +2,8 @@
 // @generated from file cli/v1/scenario_status.proto (package vrooli.cli.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { DiscoveryFailure } from "./common_pb";
 import { file_cli_v1_common } from "./common_pb";
 import type { ScenarioPort } from "./scenario_list_pb";
@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file cli/v1/scenario_status.proto.
  */
 export const file_cli_v1_scenario_status: GenFile = /*@__PURE__*/
-  fileDesc("ChxjbGkvdjEvc2NlbmFyaW9fc3RhdHVzLnByb3RvEg12cm9vbGkuY2xpLnYxItcBChpTY2VuYXJpb1N0YXR1c0xpc3RSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEjUKB3N1bW1hcnkYAiABKAsyJC52cm9vbGkuY2xpLnYxLlNjZW5hcmlvU3RhdHVzU3VtbWFyeRI0CglzY2VuYXJpb3MYAyADKAsyIS52cm9vbGkuY2xpLnYxLlNjZW5hcmlvU3RhdHVzSXRlbRI7ChJkaXNjb3ZlcnlfZmFpbHVyZXMYBCADKAsyHy52cm9vbGkuY2xpLnYxLkRpc2NvdmVyeUZhaWx1cmUiUgoVU2NlbmFyaW9TdGF0dXNTdW1tYXJ5EhcKD3RvdGFsX3NjZW5hcmlvcxgBIAEoBRIPCgdydW5uaW5nGAIgASgFEg8KB3N0b3BwZWQYAyABKAUivQQKElNjZW5hcmlvU3RhdHVzSXRlbRIMCgRuYW1lGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRIMCgR0YWdzGAQgAygJEg4KBnN0YXR1cxgFIAEoCRIRCglwcm9jZXNzZXMYBiABKAUSDwoHcnVudGltZRgHIAEoCRISCgpzdGFydGVkX2F0GAggASgJEjsKBXBvcnRzGAkgAygLMiwudnJvb2xpLmNsaS52MS5TY2VuYXJpb1N0YXR1c0l0ZW0uUG9ydHNFbnRyeRIyCg1wb3J0X2JpbmRpbmdzGAogAygLMhsudnJvb2xpLmNsaS52MS5TY2VuYXJpb1BvcnQSLQoNaGVhbHRoX3N0YXR1cxgLIAEoCzIWLmdvb2dsZS5wcm90b2J1Zi5WYWx1ZRIUCgxoZWFsdGhfZXJyb3IYDCABKAkSPgoPc3RhcnRfb3BlcmF0aW9uGA0gASgLMiUudnJvb2xpLmNsaS52MS5TY2VuYXJpb1N0YXJ0T3BlcmF0aW9uEhYKDmJ1aWxkX2lkZW50aXR5GA4gASgJEhoKEnJ1bnRpbWVfcmVsZWFzZV9pZBgPIAEoCRIkChxydW50aW1lX3JlbGVhc2Vfb3BlcmF0aW9uX2lkGBAgASgJEhoKEnN0YXJ0X29wZXJhdGlvbl9pZBgRIAEoCRosCgpQb3J0c0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoBToCOAEi+QMKFlNjZW5hcmlvU3RhcnRPcGVyYXRpb24SFAoMb3BlcmF0aW9uX2lkGAEgASgJEhAKCHNjZW5hcmlvGAIgASgJEg8KB3ZhcmlhbnQYAyABKAkSEQoJb3BlcmF0aW9uGAQgASgJEg4KBnN0YXR1cxgFIAEoCRIPCgd2ZXJkaWN0GAYgASgJEg0KBWVycm9yGAcgASgJEhQKDGN1cnJlbnRfc3RlcBgIIAEoCRIaChJkZXBlbmRlbmN5X2N1cnJlbnQYCSABKAkSGAoQZGVwZW5kZW5jeV9pbmRleBgKIAEoBRIYChBkZXBlbmRlbmN5X3RvdGFsGAsgASgFEhIKCnN0YXJ0ZWRfYXQYDCABKAkSEwoLZmluaXNoZWRfYXQYDSABKAkSFwoPZWxhcHNlZF9zZWNvbmRzGA4gASgFEjgKBXN0ZXBzGA8gAygLMikudnJvb2xpLmNsaS52MS5TY2VuYXJpb1N0YXJ0T3BlcmF0aW9uU3RlcBIRCglldGFfa25vd24YECABKAgSEwoLZXRhX3NlY29uZHMYESABKAUSJgoecmVjb21tZW5kZWRfbmV4dF9jaGVja19zZWNvbmRzGBIgASgFEhUKDWluaXRpYXRvcl9waWQYEyABKAUSGgoSZmVuY2Vfb3BlcmF0aW9uX2lkGBQgASgJItwBChpTY2VuYXJpb1N0YXJ0T3BlcmF0aW9uU3RlcBIMCgRuYW1lGAEgASgJEg4KBnN0YXR1cxgCIAEoCRISCgpzdGFydGVkX2F0GAMgASgJEhAKCGVuZGVkX2F0GAQgASgJEkkKCGV2aWRlbmNlGAUgAygLMjcudnJvb2xpLmNsaS52MS5TY2VuYXJpb1N0YXJ0T3BlcmF0aW9uU3RlcC5FdmlkZW5jZUVudHJ5Gi8KDUV2aWRlbmNlRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASKFAgoUU2NlbmFyaW9TdGF0dXNTaW5nbGUSDwoHc3VjY2VzcxgBIAEoCBIzCghzY2VuYXJpbxgCIAEoCzIhLnZyb29saS5jbGkudjEuU2NlbmFyaW9TdGF0dXNJdGVtEi0KBGluZm8YAyABKAsyHy52cm9vbGkuY2xpLnYxLlNjZW5hcmlvSW5mb0RhdGESMwoHcnVudGltZRgEIAEoCzIiLnZyb29saS5jbGkudjEuU2NlbmFyaW9SdW50aW1lRGF0YRJDCg5hdXRoZW50aWNhdGlvbhgFIAEoCzIrLnZyb29saS5jbGkudjEuU2NlbmFyaW9BdXRoZW50aWNhdGlvblN0YXR1cyLuAQocU2NlbmFyaW9BdXRoZW50aWNhdGlvblN0YXR1cxIPCgdwcm9maWxlGAEgASgJEhcKD3N1cHBvcnRlZF9tb2RlcxgCIAMoCRIXCg9jb25maWd1cmVkX21vZGUYAyABKAkSGQoRY29uZmlndXJlZF9zb3VyY2UYBCABKAkSPwoJcHJvY2Vzc2VzGAUgAygLMiwudnJvb2xpLmNsaS52MS5TY2VuYXJpb1Byb2Nlc3NBdXRoZW50aWNhdGlvbhIQCghtaXNtYXRjaBgGIAEoCBIMCgRyaXNrGAcgASgJEg8KB3JlZnVzZWQYCCABKAkiegodU2NlbmFyaW9Qcm9jZXNzQXV0aGVudGljYXRpb24SDAoEc3RlcBgBIAEoCRILCgNwaWQYAiABKAUSDAoEbW9kZRgDIAEoCRIOCgZzb3VyY2UYBCABKAkSEQoJcHJvdmlkZXJzGAUgASgJEg0KBWVycm9yGAYgASgJIo8BChRTY2VuYXJpb0luZm9SZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEjEKCHNjZW5hcmlvGAIgASgLMh8udnJvb2xpLmNsaS52MS5TY2VuYXJpb0luZm9EYXRhEjMKB3J1bnRpbWUYAyABKAsyIi52cm9vbGkuY2xpLnYxLlNjZW5hcmlvUnVudGltZURhdGEi+QMKEFNjZW5hcmlvSW5mb0RhdGESDAoEbmFtZRgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSDwoHdmVyc2lvbhgEIAEoCRIMCgR0eXBlGAUgASgJEhAKCGNhdGVnb3J5GAYgASgJEgwKBHRhZ3MYByADKAkSDAoEcGF0aBgIIAEoCRIUCgxzZXJ2aWNlX3BhdGgYCSABKAkSGgoSc2FuZGJveF9yZWRpcmVjdGVkGAogASgIEhYKDmNvbmZpZ192ZXJzaW9uGAsgASgJEhkKEWxpZmVjeWNsZV92ZXJzaW9uGAwgASgJEjUKBXBvcnRzGA0gAygLMiYudnJvb2xpLmNsaS52MS5TY2VuYXJpb0luZm9Qb3J0U3VtbWFyeRI3CgZwaGFzZXMYDiADKAsyJy52cm9vbGkuY2xpLnYxLlNjZW5hcmlvSW5mb1BoYXNlU3VtbWFyeRI9CgpnZW5lcmF0aW9uGA8gASgLMikudnJvb2xpLmNsaS52MS5TY2VuYXJpb0dlbmVyYXRpb25NZXRhZGF0YRIYChB0ZW1wbGF0ZV9kcmlmdGVkGBAgASgIEjEKCGJyYW5kaW5nGBEgASgLMh8udnJvb2xpLmNsaS52MS5TY2VuYXJpb0JyYW5kaW5nIjIKEFNjZW5hcmlvQnJhbmRpbmcSDQoFYnJhbmQYASABKAkSDwoHdGFyZ2V0cxgCIAMoCSJwChdTY2VuYXJpb0luZm9Qb3J0U3VtbWFyeRIMCgRuYW1lGAEgASgJEg8KB2Vudl92YXIYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSDQoFcmFuZ2UYBCABKAkSEgoKZml4ZWRfcG9ydBgFIAEoBSJdChhTY2VuYXJpb0luZm9QaGFzZVN1bW1hcnkSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRINCgVzdGVwcxgDIAEoBRIPCgdkZWZpbmVkGAQgASgIItMBChpTY2VuYXJpb0dlbmVyYXRpb25NZXRhZGF0YRI7Cgh0ZW1wbGF0ZRgBIAEoCzIpLnZyb29saS5jbGkudjEuU2NlbmFyaW9HZW5lcmF0aW9uVGVtcGxhdGUSFAoMZ2VuZXJhdGVkX2F0GAIgASgJEjcKBmRlc2lnbhgDIAEoCzInLnZyb29saS5jbGkudjEuU2NlbmFyaW9HZW5lcmF0aW9uRGVzaWduEhQKDG1hbmlmZXN0X3NoYRgEIAEoCRITCgtjb250ZW50X3NoYRgFIAEoCSI5ChpTY2VuYXJpb0dlbmVyYXRpb25UZW1wbGF0ZRIKCgJpZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgJIkgKGFNjZW5hcmlvR2VuZXJhdGlvbkRlc2lnbhIKCgJpZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgJEg8KB2FkYXB0ZXIYAyABKAkixQMKE1NjZW5hcmlvUnVudGltZURhdGESDgoGc3RhdHVzGAEgASgJEhEKCXByb2Nlc3NlcxgCIAEoBRIPCgdydW50aW1lGAMgASgJEhIKCnN0YXJ0ZWRfYXQYBCABKAkSPAoFcG9ydHMYBSADKAsyLS52cm9vbGkuY2xpLnYxLlNjZW5hcmlvUnVudGltZURhdGEuUG9ydHNFbnRyeRI9Cg9wcm9jZXNzX3JlY29yZHMYBiADKAsyJC52cm9vbGkuY2xpLnYxLlNjZW5hcmlvUHJvY2Vzc1JlY29yZBIvCgpsaXN0X3BvcnRzGAcgAygLMhsudnJvb2xpLmNsaS52MS5TY2VuYXJpb1BvcnQSFAoMaGVhbHRoX2Vycm9yGAggASgJEhYKDmJ1aWxkX2lkZW50aXR5GAkgASgJEhoKEnJ1bnRpbWVfcmVsZWFzZV9pZBgKIAEoCRIkChxydW50aW1lX3JlbGVhc2Vfb3BlcmF0aW9uX2lkGAsgASgJEhoKEnN0YXJ0X29wZXJhdGlvbl9pZBgMIAEoCRosCgpQb3J0c0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoBToCOAEi3wEKFVNjZW5hcmlvUHJvY2Vzc1JlY29yZBILCgNwaWQYASABKAUSDAoEcGdpZBgCIAEoBRISCgpwcm9jZXNzX2lkGAMgASgJEg0KBXBoYXNlGAQgASgJEhAKCHNjZW5hcmlvGAUgASgJEgwKBHN0ZXAYBiABKAkSDwoHY29tbWFuZBgHIAEoCRITCgt3b3JraW5nX2RpchgIIAEoCRIQCghsb2dfZmlsZRgJIAEoCRIMCgRwb3J0GAogASgFEhIKCnN0YXJ0ZWRfYXQYCyABKAkSDgoGc3RhdHVzGAwgASgJIokBChJTY2VuYXJpb1BvcnRTaW5nbGUSDwoHc3VjY2VzcxgBIAEoCBIQCghzY2VuYXJpbxgCIAEoCRIRCglwb3J0X25hbWUYAyABKAkSDAoEc3RlcBgEIAEoCRIMCgRwb3J0GAUgASgFEg0KBWVycm9yGAYgASgJEhIKCmVycm9yX2NvZGUYByABKAki9gEKEFNjZW5hcmlvUG9ydExpc3QSDwoHc3VjY2VzcxgBIAEoCBIQCghzY2VuYXJpbxgCIAEoCRIqCgVwb3J0cxgDIAMoCzIbLnZyb29saS5jbGkudjEuU2NlbmFyaW9Qb3J0Ej8KCG1ldGFkYXRhGAQgAygLMi0udnJvb2xpLmNsaS52MS5TY2VuYXJpb1BvcnRMaXN0Lk1ldGFkYXRhRW50cnkSDQoFZXJyb3IYBSABKAkSEgoKZXJyb3JfY29kZRgGIAEoCRovCg1NZXRhZGF0YUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoBToCOAEiigEKFVNjZW5hcmlvU2V0dXBSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEg0KBXBoYXNlGAIgASgJEg4KBnN0YXR1cxgDIAEoCRIPCgdkZWZpbmVkGAQgASgIEjAKBXN0ZXBzGAUgASgLMiEudnJvb2xpLmNsaS52MS5TY2VuYXJpb1NldHVwU3RlcHMiNwoSU2NlbmFyaW9TZXR1cFN0ZXBzEhAKCGV4ZWN1dGVkGAEgASgFEg8KB3NraXBwZWQYAiABKAUiWwoUU2NlbmFyaW9Mb2dzUmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBIQCghzY2VuYXJpbxgCIAEoCRIMCgRsb2dzGAMgASgJEhIKCnRhaWxfbGluZXMYBCABKAUiWAoVU2NlbmFyaW9CYXRjaFJlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSLgoEZGF0YRgCIAEoCzIgLnZyb29saS5jbGkudjEuU2NlbmFyaW9CYXRjaERhdGEikAEKEVNjZW5hcmlvQmF0Y2hEYXRhEjUKB3N0YXJ0ZWQYASADKAsyJC52cm9vbGkuY2xpLnYxLlNjZW5hcmlvTGlmZWN5Y2xlSXRlbRIPCgdzdG9wcGVkGAIgAygJEjMKBmZhaWxlZBgDIAMoCzIjLnZyb29saS5jbGkudjEuU2NlbmFyaW9CYXRjaEZhaWx1cmUiMwoUU2NlbmFyaW9CYXRjaEZhaWx1cmUSDAoEbmFtZRgBIAEoCRINCgVlcnJvchgCIAEoCSJlChlTY2VuYXJpb0xpZmVjeWNsZVJlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSNwoJc2NlbmFyaW9zGAIgAygLMiQudnJvb2xpLmNsaS52MS5TY2VuYXJpb0xpZmVjeWNsZUl0ZW0i6QIKFVNjZW5hcmlvTGlmZWN5Y2xlSXRlbRIMCgRuYW1lGAEgASgJEg4KBnN0YXR1cxgCIAEoCRIOCgZoZWFsdGgYAyABKAkSPgoFcG9ydHMYBCADKAsyLy52cm9vbGkuY2xpLnYxLlNjZW5hcmlvTGlmZWN5Y2xlSXRlbS5Qb3J0c0VudHJ5EjIKCWVuZHBvaW50cxgFIAMoCzIfLnZyb29saS5jbGkudjEuU2NlbmFyaW9FbmRwb2ludBIbChNmYWlsZWRfZGVwZW5kZW5jaWVzGAYgAygJEhgKEGZhaWxlZF9yZXNvdXJjZXMYByADKAkSDwoHdmVyZGljdBgIIAEoCRI4CglvcGVyYXRpb24YCSABKAsyJS52cm9vbGkuY2xpLnYxLlNjZW5hcmlvU3RhcnRPcGVyYXRpb24aLAoKUG9ydHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAU6AjgBIr8BChRTY2VuYXJpb1dhaXRSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEhAKCHNjZW5hcmlvGAIgASgJEg8KB3ZlcmRpY3QYAyABKAkSEQoJZXhpdF9jb2RlGAQgASgFEg4KBnNvdXJjZRgFIAEoCRIWCg53YWl0ZWRfc2Vjb25kcxgGIAEoBRI4CglvcGVyYXRpb24YByABKAsyJS52cm9vbGkuY2xpLnYxLlNjZW5hcmlvU3RhcnRPcGVyYXRpb24iXQoQU2NlbmFyaW9FbmRwb2ludBIMCgRuYW1lGAEgASgJEgsKA2tleRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRIMCgRwb3J0GAQgASgFEgsKA3VybBgFIAEoCSJsCh1TY2VuYXJpb0VudlZhbGlkYXRpb25SZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEjoKBnJlcG9ydBgCIAEoCzIqLnZyb29saS5jbGkudjEuU2NlbmFyaW9FbnZWYWxpZGF0aW9uUmVwb3J0Iq8CChtTY2VuYXJpb0VudlZhbGlkYXRpb25SZXBvcnQSEAoIc2NlbmFyaW8YASABKAkSRgoGdmFsdWVzGAIgAygLMjYudnJvb2xpLmNsaS52MS5TY2VuYXJpb0VudlZhbGlkYXRpb25SZXBvcnQuVmFsdWVzRW50cnkSNgoGaXNzdWVzGAMgAygLMiYudnJvb2xpLmNsaS52MS5TY2VuYXJpb1ZhbGlkYXRpb25Jc3N1ZRI/ChByZXNvdXJjZV9yZXBvcnRzGAQgAygLMiUudnJvb2xpLmNsaS52MS5TY2VuYXJpb1Jlc291cmNlUmVwb3J0Eg4KBnBhc3NlZBgFIAEoCBotCgtWYWx1ZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIjwKF1NjZW5hcmlvVmFsaWRhdGlvbklzc3VlEhAKCHNldmVyaXR5GAEgASgJEg8KB21lc3NhZ2UYAiABKAkiwQEKFlNjZW5hcmlvUmVzb3VyY2VSZXBvcnQSDAoEbmFtZRgBIAEoCRIVCg1tYW5pZmVzdF9wYXRoGAIgASgJEkEKBnZhbHVlcxgDIAMoCzIxLnZyb29saS5jbGkudjEuU2NlbmFyaW9SZXNvdXJjZVJlcG9ydC5WYWx1ZXNFbnRyeRIQCgh3YXJuaW5ncxgEIAMoCRotCgtWYWx1ZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBQj1aO2dpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vY2xpL3YxO2NsaXYxYgZwcm90bzM", [file_cli_v1_common, file_cli_v1_scenario_list, file_google_protobuf_struct]);
+  fileDesc("ChxjbGkvdjEvc2NlbmFyaW9fc3RhdHVzLnByb3RvEg12cm9vbGkuY2xpLnYxItcBChpTY2VuYXJpb1N0YXR1c0xpc3RSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEjUKB3N1bW1hcnkYAiABKAsyJC52cm9vbGkuY2xpLnYxLlNjZW5hcmlvU3RhdHVzU3VtbWFyeRI0CglzY2VuYXJpb3MYAyADKAsyIS52cm9vbGkuY2xpLnYxLlNjZW5hcmlvU3RhdHVzSXRlbRI7ChJkaXNjb3ZlcnlfZmFpbHVyZXMYBCADKAsyHy52cm9vbGkuY2xpLnYxLkRpc2NvdmVyeUZhaWx1cmUiUgoVU2NlbmFyaW9TdGF0dXNTdW1tYXJ5EhcKD3RvdGFsX3NjZW5hcmlvcxgBIAEoBRIPCgdydW5uaW5nGAIgASgFEg8KB3N0b3BwZWQYAyABKAUi9QQKElNjZW5hcmlvU3RhdHVzSXRlbRIMCgRuYW1lGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRIMCgR0YWdzGAQgAygJEg4KBnN0YXR1cxgFIAEoCRIRCglwcm9jZXNzZXMYBiABKAUSDwoHcnVudGltZRgHIAEoCRISCgpzdGFydGVkX2F0GAggASgJEjsKBXBvcnRzGAkgAygLMiwudnJvb2xpLmNsaS52MS5TY2VuYXJpb1N0YXR1c0l0ZW0uUG9ydHNFbnRyeRIyCg1wb3J0X2JpbmRpbmdzGAogAygLMhsudnJvb2xpLmNsaS52MS5TY2VuYXJpb1BvcnQSLQoNaGVhbHRoX3N0YXR1cxgLIAEoCzIWLmdvb2dsZS5wcm90b2J1Zi5WYWx1ZRIUCgxoZWFsdGhfZXJyb3IYDCABKAkSPgoPc3RhcnRfb3BlcmF0aW9uGA0gASgLMiUudnJvb2xpLmNsaS52MS5TY2VuYXJpb1N0YXJ0T3BlcmF0aW9uEhYKDmJ1aWxkX2lkZW50aXR5GA4gASgJEhoKEnJ1bnRpbWVfcmVsZWFzZV9pZBgPIAEoCRIkChxydW50aW1lX3JlbGVhc2Vfb3BlcmF0aW9uX2lkGBAgASgJEhoKEnN0YXJ0X29wZXJhdGlvbl9pZBgRIAEoCRI2CgtuZXh0X2FjdGlvbhgSIAEoCzIhLnZyb29saS5jbGkudjEuU2NlbmFyaW9OZXh0QWN0aW9uGiwKClBvcnRzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgFOgI4ASJ0ChJTY2VuYXJpb05leHRBY3Rpb24SMwoEa2luZBgBIAEoDjIlLnZyb29saS5jbGkudjEuU2NlbmFyaW9OZXh0QWN0aW9uS2luZBITCgtyZWFzb25fY29kZRgCIAEoCRIUCgxvcGVyYXRpb25faWQYAyABKAki+QMKFlNjZW5hcmlvU3RhcnRPcGVyYXRpb24SFAoMb3BlcmF0aW9uX2lkGAEgASgJEhAKCHNjZW5hcmlvGAIgASgJEg8KB3ZhcmlhbnQYAyABKAkSEQoJb3BlcmF0aW9uGAQgASgJEg4KBnN0YXR1cxgFIAEoCRIPCgd2ZXJkaWN0GAYgASgJEg0KBWVycm9yGAcgASgJEhQKDGN1cnJlbnRfc3RlcBgIIAEoCRIaChJkZXBlbmRlbmN5X2N1cnJlbnQYCSABKAkSGAoQZGVwZW5kZW5jeV9pbmRleBgKIAEoBRIYChBkZXBlbmRlbmN5X3RvdGFsGAsgASgFEhIKCnN0YXJ0ZWRfYXQYDCABKAkSEwoLZmluaXNoZWRfYXQYDSABKAkSFwoPZWxhcHNlZF9zZWNvbmRzGA4gASgFEjgKBXN0ZXBzGA8gAygLMikudnJvb2xpLmNsaS52MS5TY2VuYXJpb1N0YXJ0T3BlcmF0aW9uU3RlcBIRCglldGFfa25vd24YECABKAgSEwoLZXRhX3NlY29uZHMYESABKAUSJgoecmVjb21tZW5kZWRfbmV4dF9jaGVja19zZWNvbmRzGBIgASgFEhUKDWluaXRpYXRvcl9waWQYEyABKAUSGgoSZmVuY2Vfb3BlcmF0aW9uX2lkGBQgASgJItwBChpTY2VuYXJpb1N0YXJ0T3BlcmF0aW9uU3RlcBIMCgRuYW1lGAEgASgJEg4KBnN0YXR1cxgCIAEoCRISCgpzdGFydGVkX2F0GAMgASgJEhAKCGVuZGVkX2F0GAQgASgJEkkKCGV2aWRlbmNlGAUgAygLMjcudnJvb2xpLmNsaS52MS5TY2VuYXJpb1N0YXJ0T3BlcmF0aW9uU3RlcC5FdmlkZW5jZUVudHJ5Gi8KDUV2aWRlbmNlRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASKFAgoUU2NlbmFyaW9TdGF0dXNTaW5nbGUSDwoHc3VjY2VzcxgBIAEoCBIzCghzY2VuYXJpbxgCIAEoCzIhLnZyb29saS5jbGkudjEuU2NlbmFyaW9TdGF0dXNJdGVtEi0KBGluZm8YAyABKAsyHy52cm9vbGkuY2xpLnYxLlNjZW5hcmlvSW5mb0RhdGESMwoHcnVudGltZRgEIAEoCzIiLnZyb29saS5jbGkudjEuU2NlbmFyaW9SdW50aW1lRGF0YRJDCg5hdXRoZW50aWNhdGlvbhgFIAEoCzIrLnZyb29saS5jbGkudjEuU2NlbmFyaW9BdXRoZW50aWNhdGlvblN0YXR1cyLuAQocU2NlbmFyaW9BdXRoZW50aWNhdGlvblN0YXR1cxIPCgdwcm9maWxlGAEgASgJEhcKD3N1cHBvcnRlZF9tb2RlcxgCIAMoCRIXCg9jb25maWd1cmVkX21vZGUYAyABKAkSGQoRY29uZmlndXJlZF9zb3VyY2UYBCABKAkSPwoJcHJvY2Vzc2VzGAUgAygLMiwudnJvb2xpLmNsaS52MS5TY2VuYXJpb1Byb2Nlc3NBdXRoZW50aWNhdGlvbhIQCghtaXNtYXRjaBgGIAEoCBIMCgRyaXNrGAcgASgJEg8KB3JlZnVzZWQYCCABKAkiegodU2NlbmFyaW9Qcm9jZXNzQXV0aGVudGljYXRpb24SDAoEc3RlcBgBIAEoCRILCgNwaWQYAiABKAUSDAoEbW9kZRgDIAEoCRIOCgZzb3VyY2UYBCABKAkSEQoJcHJvdmlkZXJzGAUgASgJEg0KBWVycm9yGAYgASgJIo8BChRTY2VuYXJpb0luZm9SZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEjEKCHNjZW5hcmlvGAIgASgLMh8udnJvb2xpLmNsaS52MS5TY2VuYXJpb0luZm9EYXRhEjMKB3J1bnRpbWUYAyABKAsyIi52cm9vbGkuY2xpLnYxLlNjZW5hcmlvUnVudGltZURhdGEi+QMKEFNjZW5hcmlvSW5mb0RhdGESDAoEbmFtZRgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSDwoHdmVyc2lvbhgEIAEoCRIMCgR0eXBlGAUgASgJEhAKCGNhdGVnb3J5GAYgASgJEgwKBHRhZ3MYByADKAkSDAoEcGF0aBgIIAEoCRIUCgxzZXJ2aWNlX3BhdGgYCSABKAkSGgoSc2FuZGJveF9yZWRpcmVjdGVkGAogASgIEhYKDmNvbmZpZ192ZXJzaW9uGAsgASgJEhkKEWxpZmVjeWNsZV92ZXJzaW9uGAwgASgJEjUKBXBvcnRzGA0gAygLMiYudnJvb2xpLmNsaS52MS5TY2VuYXJpb0luZm9Qb3J0U3VtbWFyeRI3CgZwaGFzZXMYDiADKAsyJy52cm9vbGkuY2xpLnYxLlNjZW5hcmlvSW5mb1BoYXNlU3VtbWFyeRI9CgpnZW5lcmF0aW9uGA8gASgLMikudnJvb2xpLmNsaS52MS5TY2VuYXJpb0dlbmVyYXRpb25NZXRhZGF0YRIYChB0ZW1wbGF0ZV9kcmlmdGVkGBAgASgIEjEKCGJyYW5kaW5nGBEgASgLMh8udnJvb2xpLmNsaS52MS5TY2VuYXJpb0JyYW5kaW5nIjIKEFNjZW5hcmlvQnJhbmRpbmcSDQoFYnJhbmQYASABKAkSDwoHdGFyZ2V0cxgCIAMoCSJwChdTY2VuYXJpb0luZm9Qb3J0U3VtbWFyeRIMCgRuYW1lGAEgASgJEg8KB2Vudl92YXIYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSDQoFcmFuZ2UYBCABKAkSEgoKZml4ZWRfcG9ydBgFIAEoBSJdChhTY2VuYXJpb0luZm9QaGFzZVN1bW1hcnkSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRINCgVzdGVwcxgDIAEoBRIPCgdkZWZpbmVkGAQgASgIItMBChpTY2VuYXJpb0dlbmVyYXRpb25NZXRhZGF0YRI7Cgh0ZW1wbGF0ZRgBIAEoCzIpLnZyb29saS5jbGkudjEuU2NlbmFyaW9HZW5lcmF0aW9uVGVtcGxhdGUSFAoMZ2VuZXJhdGVkX2F0GAIgASgJEjcKBmRlc2lnbhgDIAEoCzInLnZyb29saS5jbGkudjEuU2NlbmFyaW9HZW5lcmF0aW9uRGVzaWduEhQKDG1hbmlmZXN0X3NoYRgEIAEoCRITCgtjb250ZW50X3NoYRgFIAEoCSI5ChpTY2VuYXJpb0dlbmVyYXRpb25UZW1wbGF0ZRIKCgJpZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgJIkgKGFNjZW5hcmlvR2VuZXJhdGlvbkRlc2lnbhIKCgJpZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgJEg8KB2FkYXB0ZXIYAyABKAkixQMKE1NjZW5hcmlvUnVudGltZURhdGESDgoGc3RhdHVzGAEgASgJEhEKCXByb2Nlc3NlcxgCIAEoBRIPCgdydW50aW1lGAMgASgJEhIKCnN0YXJ0ZWRfYXQYBCABKAkSPAoFcG9ydHMYBSADKAsyLS52cm9vbGkuY2xpLnYxLlNjZW5hcmlvUnVudGltZURhdGEuUG9ydHNFbnRyeRI9Cg9wcm9jZXNzX3JlY29yZHMYBiADKAsyJC52cm9vbGkuY2xpLnYxLlNjZW5hcmlvUHJvY2Vzc1JlY29yZBIvCgpsaXN0X3BvcnRzGAcgAygLMhsudnJvb2xpLmNsaS52MS5TY2VuYXJpb1BvcnQSFAoMaGVhbHRoX2Vycm9yGAggASgJEhYKDmJ1aWxkX2lkZW50aXR5GAkgASgJEhoKEnJ1bnRpbWVfcmVsZWFzZV9pZBgKIAEoCRIkChxydW50aW1lX3JlbGVhc2Vfb3BlcmF0aW9uX2lkGAsgASgJEhoKEnN0YXJ0X29wZXJhdGlvbl9pZBgMIAEoCRosCgpQb3J0c0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoBToCOAEi3wEKFVNjZW5hcmlvUHJvY2Vzc1JlY29yZBILCgNwaWQYASABKAUSDAoEcGdpZBgCIAEoBRISCgpwcm9jZXNzX2lkGAMgASgJEg0KBXBoYXNlGAQgASgJEhAKCHNjZW5hcmlvGAUgASgJEgwKBHN0ZXAYBiABKAkSDwoHY29tbWFuZBgHIAEoCRITCgt3b3JraW5nX2RpchgIIAEoCRIQCghsb2dfZmlsZRgJIAEoCRIMCgRwb3J0GAogASgFEhIKCnN0YXJ0ZWRfYXQYCyABKAkSDgoGc3RhdHVzGAwgASgJIokBChJTY2VuYXJpb1BvcnRTaW5nbGUSDwoHc3VjY2VzcxgBIAEoCBIQCghzY2VuYXJpbxgCIAEoCRIRCglwb3J0X25hbWUYAyABKAkSDAoEc3RlcBgEIAEoCRIMCgRwb3J0GAUgASgFEg0KBWVycm9yGAYgASgJEhIKCmVycm9yX2NvZGUYByABKAki9gEKEFNjZW5hcmlvUG9ydExpc3QSDwoHc3VjY2VzcxgBIAEoCBIQCghzY2VuYXJpbxgCIAEoCRIqCgVwb3J0cxgDIAMoCzIbLnZyb29saS5jbGkudjEuU2NlbmFyaW9Qb3J0Ej8KCG1ldGFkYXRhGAQgAygLMi0udnJvb2xpLmNsaS52MS5TY2VuYXJpb1BvcnRMaXN0Lk1ldGFkYXRhRW50cnkSDQoFZXJyb3IYBSABKAkSEgoKZXJyb3JfY29kZRgGIAEoCRovCg1NZXRhZGF0YUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoBToCOAEiigEKFVNjZW5hcmlvU2V0dXBSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEg0KBXBoYXNlGAIgASgJEg4KBnN0YXR1cxgDIAEoCRIPCgdkZWZpbmVkGAQgASgIEjAKBXN0ZXBzGAUgASgLMiEudnJvb2xpLmNsaS52MS5TY2VuYXJpb1NldHVwU3RlcHMiNwoSU2NlbmFyaW9TZXR1cFN0ZXBzEhAKCGV4ZWN1dGVkGAEgASgFEg8KB3NraXBwZWQYAiABKAUiWwoUU2NlbmFyaW9Mb2dzUmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBIQCghzY2VuYXJpbxgCIAEoCRIMCgRsb2dzGAMgASgJEhIKCnRhaWxfbGluZXMYBCABKAUiWAoVU2NlbmFyaW9CYXRjaFJlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSLgoEZGF0YRgCIAEoCzIgLnZyb29saS5jbGkudjEuU2NlbmFyaW9CYXRjaERhdGEikAEKEVNjZW5hcmlvQmF0Y2hEYXRhEjUKB3N0YXJ0ZWQYASADKAsyJC52cm9vbGkuY2xpLnYxLlNjZW5hcmlvTGlmZWN5Y2xlSXRlbRIPCgdzdG9wcGVkGAIgAygJEjMKBmZhaWxlZBgDIAMoCzIjLnZyb29saS5jbGkudjEuU2NlbmFyaW9CYXRjaEZhaWx1cmUiMwoUU2NlbmFyaW9CYXRjaEZhaWx1cmUSDAoEbmFtZRgBIAEoCRINCgVlcnJvchgCIAEoCSJlChlTY2VuYXJpb0xpZmVjeWNsZVJlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSNwoJc2NlbmFyaW9zGAIgAygLMiQudnJvb2xpLmNsaS52MS5TY2VuYXJpb0xpZmVjeWNsZUl0ZW0i6QIKFVNjZW5hcmlvTGlmZWN5Y2xlSXRlbRIMCgRuYW1lGAEgASgJEg4KBnN0YXR1cxgCIAEoCRIOCgZoZWFsdGgYAyABKAkSPgoFcG9ydHMYBCADKAsyLy52cm9vbGkuY2xpLnYxLlNjZW5hcmlvTGlmZWN5Y2xlSXRlbS5Qb3J0c0VudHJ5EjIKCWVuZHBvaW50cxgFIAMoCzIfLnZyb29saS5jbGkudjEuU2NlbmFyaW9FbmRwb2ludBIbChNmYWlsZWRfZGVwZW5kZW5jaWVzGAYgAygJEhgKEGZhaWxlZF9yZXNvdXJjZXMYByADKAkSDwoHdmVyZGljdBgIIAEoCRI4CglvcGVyYXRpb24YCSABKAsyJS52cm9vbGkuY2xpLnYxLlNjZW5hcmlvU3RhcnRPcGVyYXRpb24aLAoKUG9ydHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAU6AjgBIr8BChRTY2VuYXJpb1dhaXRSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEhAKCHNjZW5hcmlvGAIgASgJEg8KB3ZlcmRpY3QYAyABKAkSEQoJZXhpdF9jb2RlGAQgASgFEg4KBnNvdXJjZRgFIAEoCRIWCg53YWl0ZWRfc2Vjb25kcxgGIAEoBRI4CglvcGVyYXRpb24YByABKAsyJS52cm9vbGkuY2xpLnYxLlNjZW5hcmlvU3RhcnRPcGVyYXRpb24iXQoQU2NlbmFyaW9FbmRwb2ludBIMCgRuYW1lGAEgASgJEgsKA2tleRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRIMCgRwb3J0GAQgASgFEgsKA3VybBgFIAEoCSJsCh1TY2VuYXJpb0VudlZhbGlkYXRpb25SZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEjoKBnJlcG9ydBgCIAEoCzIqLnZyb29saS5jbGkudjEuU2NlbmFyaW9FbnZWYWxpZGF0aW9uUmVwb3J0Iq8CChtTY2VuYXJpb0VudlZhbGlkYXRpb25SZXBvcnQSEAoIc2NlbmFyaW8YASABKAkSRgoGdmFsdWVzGAIgAygLMjYudnJvb2xpLmNsaS52MS5TY2VuYXJpb0VudlZhbGlkYXRpb25SZXBvcnQuVmFsdWVzRW50cnkSNgoGaXNzdWVzGAMgAygLMiYudnJvb2xpLmNsaS52MS5TY2VuYXJpb1ZhbGlkYXRpb25Jc3N1ZRI/ChByZXNvdXJjZV9yZXBvcnRzGAQgAygLMiUudnJvb2xpLmNsaS52MS5TY2VuYXJpb1Jlc291cmNlUmVwb3J0Eg4KBnBhc3NlZBgFIAEoCBotCgtWYWx1ZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIjwKF1NjZW5hcmlvVmFsaWRhdGlvbklzc3VlEhAKCHNldmVyaXR5GAEgASgJEg8KB21lc3NhZ2UYAiABKAkiwQEKFlNjZW5hcmlvUmVzb3VyY2VSZXBvcnQSDAoEbmFtZRgBIAEoCRIVCg1tYW5pZmVzdF9wYXRoGAIgASgJEkEKBnZhbHVlcxgDIAMoCzIxLnZyb29saS5jbGkudjEuU2NlbmFyaW9SZXNvdXJjZVJlcG9ydC5WYWx1ZXNFbnRyeRIQCgh3YXJuaW5ncxgEIAMoCRotCgtWYWx1ZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBKqkCChZTY2VuYXJpb05leHRBY3Rpb25LaW5kEikKJVNDRU5BUklPX05FWFRfQUNUSU9OX0tJTkRfVU5TUEVDSUZJRUQQABIlCiFTQ0VOQVJJT19ORVhUX0FDVElPTl9LSU5EX09CU0VSVkUQARIiCh5TQ0VOQVJJT19ORVhUX0FDVElPTl9LSU5EX1dBSVQQAhIjCh9TQ0VOQVJJT19ORVhUX0FDVElPTl9LSU5EX1NUQVJUEAMSIwofU0NFTkFSSU9fTkVYVF9BQ1RJT05fS0lORF9SRVRSWRAEEiUKIVNDRU5BUklPX05FWFRfQUNUSU9OX0tJTkRfVU5LTk9XThAFEigKJFNDRU5BUklPX05FWFRfQUNUSU9OX0tJTkRfUkVUUllfU1RPUBAGQj1aO2dpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vY2xpL3YxO2NsaXYxYgZwcm90bzM", [file_cli_v1_common, file_cli_v1_scenario_list, file_google_protobuf_struct]);
 
 /**
  * ScenarioStatusListResponse is the envelope of `vrooli scenario status --json`
@@ -224,6 +224,14 @@ export type ScenarioStatusItem = Message<"vrooli.cli.v1.ScenarioStatusItem"> & {
    * @generated from field: string start_operation_id = 17;
    */
   startOperationId: string;
+
+  /**
+   * Typed, non-mutating recommendation derived from the durable operation and
+   * observed runtime state. Present even when the recommendation is unknown.
+   *
+   * @generated from field: vrooli.cli.v1.ScenarioNextAction next_action = 18;
+   */
+  nextAction?: ScenarioNextAction | undefined;
 };
 
 /**
@@ -232,6 +240,36 @@ export type ScenarioStatusItem = Message<"vrooli.cli.v1.ScenarioStatusItem"> & {
  */
 export const ScenarioStatusItemSchema: GenMessage<ScenarioStatusItem> = /*@__PURE__*/
   messageDesc(file_cli_v1_scenario_status, 2);
+
+/**
+ * ScenarioNextAction is the app-owned status recommendation adapted to wire
+ * format. Reason codes are stable snake_case values from the app contract.
+ *
+ * @generated from message vrooli.cli.v1.ScenarioNextAction
+ */
+export type ScenarioNextAction = Message<"vrooli.cli.v1.ScenarioNextAction"> & {
+  /**
+   * @generated from field: vrooli.cli.v1.ScenarioNextActionKind kind = 1;
+   */
+  kind: ScenarioNextActionKind;
+
+  /**
+   * @generated from field: string reason_code = 2;
+   */
+  reasonCode: string;
+
+  /**
+   * @generated from field: string operation_id = 3;
+   */
+  operationId: string;
+};
+
+/**
+ * Describes the message vrooli.cli.v1.ScenarioNextAction.
+ * Use `create(ScenarioNextActionSchema)` to create a new message.
+ */
+export const ScenarioNextActionSchema: GenMessage<ScenarioNextAction> = /*@__PURE__*/
+  messageDesc(file_cli_v1_scenario_status, 3);
 
 /**
  * ScenarioStartOperation is the reader view of one durable start/restart
@@ -395,7 +433,7 @@ export type ScenarioStartOperation = Message<"vrooli.cli.v1.ScenarioStartOperati
  * Use `create(ScenarioStartOperationSchema)` to create a new message.
  */
 export const ScenarioStartOperationSchema: GenMessage<ScenarioStartOperation> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 3);
+  messageDesc(file_cli_v1_scenario_status, 4);
 
 /**
  * ScenarioStartOperationStep is one recorded step of a start operation.
@@ -445,7 +483,7 @@ export type ScenarioStartOperationStep = Message<"vrooli.cli.v1.ScenarioStartOpe
  * Use `create(ScenarioStartOperationStepSchema)` to create a new message.
  */
 export const ScenarioStartOperationStepSchema: GenMessage<ScenarioStartOperationStep> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 4);
+  messageDesc(file_cli_v1_scenario_status, 5);
 
 /**
  * ScenarioStatusSingle is the bare payload of `vrooli scenario status <name>
@@ -496,7 +534,7 @@ export type ScenarioStatusSingle = Message<"vrooli.cli.v1.ScenarioStatusSingle">
  * Use `create(ScenarioStatusSingleSchema)` to create a new message.
  */
 export const ScenarioStatusSingleSchema: GenMessage<ScenarioStatusSingle> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 5);
+  messageDesc(file_cli_v1_scenario_status, 6);
 
 /**
  * ScenarioAuthenticationStatus reports where a scenario's authentication mode
@@ -568,7 +606,7 @@ export type ScenarioAuthenticationStatus = Message<"vrooli.cli.v1.ScenarioAuthen
  * Use `create(ScenarioAuthenticationStatusSchema)` to create a new message.
  */
 export const ScenarioAuthenticationStatusSchema: GenMessage<ScenarioAuthenticationStatus> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 6);
+  messageDesc(file_cli_v1_scenario_status, 7);
 
 /**
  * ScenarioProcessAuthentication is the authentication setting one running
@@ -626,7 +664,7 @@ export type ScenarioProcessAuthentication = Message<"vrooli.cli.v1.ScenarioProce
  * Use `create(ScenarioProcessAuthenticationSchema)` to create a new message.
  */
 export const ScenarioProcessAuthenticationSchema: GenMessage<ScenarioProcessAuthentication> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 7);
+  messageDesc(file_cli_v1_scenario_status, 8);
 
 /**
  * ScenarioInfoResponse is the bare payload of `vrooli scenario info --json`
@@ -662,7 +700,7 @@ export type ScenarioInfoResponse = Message<"vrooli.cli.v1.ScenarioInfoResponse">
  * Use `create(ScenarioInfoResponseSchema)` to create a new message.
  */
 export const ScenarioInfoResponseSchema: GenMessage<ScenarioInfoResponse> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 8);
+  messageDesc(file_cli_v1_scenario_status, 9);
 
 /**
  * ScenarioInfoData is the manifest-derived descriptor (InfoScenarioData).
@@ -795,7 +833,7 @@ export type ScenarioInfoData = Message<"vrooli.cli.v1.ScenarioInfoData"> & {
  * Use `create(ScenarioInfoDataSchema)` to create a new message.
  */
 export const ScenarioInfoDataSchema: GenMessage<ScenarioInfoData> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 9);
+  messageDesc(file_cli_v1_scenario_status, 10);
 
 /**
  * ScenarioBranding is the scenario's brand declaration, as written in its
@@ -824,7 +862,7 @@ export type ScenarioBranding = Message<"vrooli.cli.v1.ScenarioBranding"> & {
  * Use `create(ScenarioBrandingSchema)` to create a new message.
  */
 export const ScenarioBrandingSchema: GenMessage<ScenarioBranding> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 10);
+  messageDesc(file_cli_v1_scenario_status, 11);
 
 /**
  * ScenarioInfoPortSummary is one configured port from the manifest (PortSummary).
@@ -874,7 +912,7 @@ export type ScenarioInfoPortSummary = Message<"vrooli.cli.v1.ScenarioInfoPortSum
  * Use `create(ScenarioInfoPortSummarySchema)` to create a new message.
  */
 export const ScenarioInfoPortSummarySchema: GenMessage<ScenarioInfoPortSummary> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 11);
+  messageDesc(file_cli_v1_scenario_status, 12);
 
 /**
  * ScenarioInfoPhaseSummary is one lifecycle phase summary (PhaseSummary).
@@ -916,7 +954,7 @@ export type ScenarioInfoPhaseSummary = Message<"vrooli.cli.v1.ScenarioInfoPhaseS
  * Use `create(ScenarioInfoPhaseSummarySchema)` to create a new message.
  */
 export const ScenarioInfoPhaseSummarySchema: GenMessage<ScenarioInfoPhaseSummary> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 12);
+  messageDesc(file_cli_v1_scenario_status, 13);
 
 /**
  * ScenarioGenerationMetadata captures template/design provenance
@@ -967,7 +1005,7 @@ export type ScenarioGenerationMetadata = Message<"vrooli.cli.v1.ScenarioGenerati
  * Use `create(ScenarioGenerationMetadataSchema)` to create a new message.
  */
 export const ScenarioGenerationMetadataSchema: GenMessage<ScenarioGenerationMetadata> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 13);
+  messageDesc(file_cli_v1_scenario_status, 14);
 
 /**
  * ScenarioGenerationTemplate is a template id/version reference
@@ -996,7 +1034,7 @@ export type ScenarioGenerationTemplate = Message<"vrooli.cli.v1.ScenarioGenerati
  * Use `create(ScenarioGenerationTemplateSchema)` to create a new message.
  */
 export const ScenarioGenerationTemplateSchema: GenMessage<ScenarioGenerationTemplate> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 14);
+  messageDesc(file_cli_v1_scenario_status, 15);
 
 /**
  * ScenarioGenerationDesign is a design kit id/version/adapter reference
@@ -1032,7 +1070,7 @@ export type ScenarioGenerationDesign = Message<"vrooli.cli.v1.ScenarioGeneration
  * Use `create(ScenarioGenerationDesignSchema)` to create a new message.
  */
 export const ScenarioGenerationDesignSchema: GenMessage<ScenarioGenerationDesign> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 15);
+  messageDesc(file_cli_v1_scenario_status, 16);
 
 /**
  * ScenarioRuntimeData is live runtime detail (InfoRuntimeData).
@@ -1130,7 +1168,7 @@ export type ScenarioRuntimeData = Message<"vrooli.cli.v1.ScenarioRuntimeData"> &
  * Use `create(ScenarioRuntimeDataSchema)` to create a new message.
  */
 export const ScenarioRuntimeDataSchema: GenMessage<ScenarioRuntimeData> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 16);
+  messageDesc(file_cli_v1_scenario_status, 17);
 
 /**
  * ScenarioProcessRecord mirrors a tracked OS process record (process.Record).
@@ -1228,7 +1266,7 @@ export type ScenarioProcessRecord = Message<"vrooli.cli.v1.ScenarioProcessRecord
  * Use `create(ScenarioProcessRecordSchema)` to create a new message.
  */
 export const ScenarioProcessRecordSchema: GenMessage<ScenarioProcessRecord> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 17);
+  messageDesc(file_cli_v1_scenario_status, 18);
 
 /**
  * ScenarioPortSingle is the bare payload of `vrooli scenario port <name> <port>
@@ -1293,7 +1331,7 @@ export type ScenarioPortSingle = Message<"vrooli.cli.v1.ScenarioPortSingle"> & {
  * Use `create(ScenarioPortSingleSchema)` to create a new message.
  */
 export const ScenarioPortSingleSchema: GenMessage<ScenarioPortSingle> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 18);
+  messageDesc(file_cli_v1_scenario_status, 19);
 
 /**
  * ScenarioPortList is the bare payload of `vrooli scenario ports <name> --json`
@@ -1351,7 +1389,7 @@ export type ScenarioPortList = Message<"vrooli.cli.v1.ScenarioPortList"> & {
  * Use `create(ScenarioPortListSchema)` to create a new message.
  */
 export const ScenarioPortListSchema: GenMessage<ScenarioPortList> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 19);
+  messageDesc(file_cli_v1_scenario_status, 20);
 
 /**
  * ScenarioSetupResponse is the envelope of `vrooli scenario setup --json`
@@ -1401,7 +1439,7 @@ export type ScenarioSetupResponse = Message<"vrooli.cli.v1.ScenarioSetupResponse
  * Use `create(ScenarioSetupResponseSchema)` to create a new message.
  */
 export const ScenarioSetupResponseSchema: GenMessage<ScenarioSetupResponse> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 20);
+  messageDesc(file_cli_v1_scenario_status, 21);
 
 /**
  * ScenarioSetupSteps is the step-count rollup in the `steps` envelope key.
@@ -1429,7 +1467,7 @@ export type ScenarioSetupSteps = Message<"vrooli.cli.v1.ScenarioSetupSteps"> & {
  * Use `create(ScenarioSetupStepsSchema)` to create a new message.
  */
 export const ScenarioSetupStepsSchema: GenMessage<ScenarioSetupSteps> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 21);
+  messageDesc(file_cli_v1_scenario_status, 22);
 
 /**
  * ScenarioLogsResponse is the bounded tail returned by the control plane.
@@ -1464,7 +1502,7 @@ export type ScenarioLogsResponse = Message<"vrooli.cli.v1.ScenarioLogsResponse">
  * Use `create(ScenarioLogsResponseSchema)` to create a new message.
  */
 export const ScenarioLogsResponseSchema: GenMessage<ScenarioLogsResponse> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 22);
+  messageDesc(file_cli_v1_scenario_status, 23);
 
 /**
  * ScenarioBatchResponse is the envelope of the lifecycle batch report
@@ -1493,7 +1531,7 @@ export type ScenarioBatchResponse = Message<"vrooli.cli.v1.ScenarioBatchResponse
  * Use `create(ScenarioBatchResponseSchema)` to create a new message.
  */
 export const ScenarioBatchResponseSchema: GenMessage<ScenarioBatchResponse> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 23);
+  messageDesc(file_cli_v1_scenario_status, 24);
 
 /**
  * ScenarioBatchData is the payload under the "data" envelope key. In the legacy
@@ -1530,7 +1568,7 @@ export type ScenarioBatchData = Message<"vrooli.cli.v1.ScenarioBatchData"> & {
  * Use `create(ScenarioBatchDataSchema)` to create a new message.
  */
 export const ScenarioBatchDataSchema: GenMessage<ScenarioBatchData> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 24);
+  messageDesc(file_cli_v1_scenario_status, 25);
 
 /**
  * ScenarioBatchFailure is one failed scenario in a batch operation.
@@ -1558,7 +1596,7 @@ export type ScenarioBatchFailure = Message<"vrooli.cli.v1.ScenarioBatchFailure">
  * Use `create(ScenarioBatchFailureSchema)` to create a new message.
  */
 export const ScenarioBatchFailureSchema: GenMessage<ScenarioBatchFailure> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 25);
+  messageDesc(file_cli_v1_scenario_status, 26);
 
 /**
  * ScenarioLifecycleResponse is the envelope of the lifecycle items report
@@ -1587,7 +1625,7 @@ export type ScenarioLifecycleResponse = Message<"vrooli.cli.v1.ScenarioLifecycle
  * Use `create(ScenarioLifecycleResponseSchema)` to create a new message.
  */
 export const ScenarioLifecycleResponseSchema: GenMessage<ScenarioLifecycleResponse> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 26);
+  messageDesc(file_cli_v1_scenario_status, 27);
 
 /**
  * ScenarioLifecycleItem is one scenario's lifecycle result (LifecycleItemOutput).
@@ -1668,7 +1706,7 @@ export type ScenarioLifecycleItem = Message<"vrooli.cli.v1.ScenarioLifecycleItem
  * Use `create(ScenarioLifecycleItemSchema)` to create a new message.
  */
 export const ScenarioLifecycleItemSchema: GenMessage<ScenarioLifecycleItem> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 27);
+  messageDesc(file_cli_v1_scenario_status, 28);
 
 /**
  * ScenarioWaitResponse is the single JSON document of `vrooli scenario wait
@@ -1737,7 +1775,7 @@ export type ScenarioWaitResponse = Message<"vrooli.cli.v1.ScenarioWaitResponse">
  * Use `create(ScenarioWaitResponseSchema)` to create a new message.
  */
 export const ScenarioWaitResponseSchema: GenMessage<ScenarioWaitResponse> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 28);
+  messageDesc(file_cli_v1_scenario_status, 29);
 
 /**
  * ScenarioEndpoint is one reachable endpoint for a running scenario
@@ -1787,7 +1825,7 @@ export type ScenarioEndpoint = Message<"vrooli.cli.v1.ScenarioEndpoint"> & {
  * Use `create(ScenarioEndpointSchema)` to create a new message.
  */
 export const ScenarioEndpointSchema: GenMessage<ScenarioEndpoint> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 29);
+  messageDesc(file_cli_v1_scenario_status, 30);
 
 /**
  * ScenarioEnvValidationResponse is the envelope of `vrooli scenario
@@ -1817,7 +1855,7 @@ export type ScenarioEnvValidationResponse = Message<"vrooli.cli.v1.ScenarioEnvVa
  * Use `create(ScenarioEnvValidationResponseSchema)` to create a new message.
  */
 export const ScenarioEnvValidationResponseSchema: GenMessage<ScenarioEnvValidationResponse> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 30);
+  messageDesc(file_cli_v1_scenario_status, 31);
 
 /**
  * ScenarioEnvValidationReport is the env-validation result
@@ -1867,7 +1905,7 @@ export type ScenarioEnvValidationReport = Message<"vrooli.cli.v1.ScenarioEnvVali
  * Use `create(ScenarioEnvValidationReportSchema)` to create a new message.
  */
 export const ScenarioEnvValidationReportSchema: GenMessage<ScenarioEnvValidationReport> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 31);
+  messageDesc(file_cli_v1_scenario_status, 32);
 
 /**
  * ScenarioValidationIssue is one validation finding (resources.ValidationIssue).
@@ -1895,7 +1933,7 @@ export type ScenarioValidationIssue = Message<"vrooli.cli.v1.ScenarioValidationI
  * Use `create(ScenarioValidationIssueSchema)` to create a new message.
  */
 export const ScenarioValidationIssueSchema: GenMessage<ScenarioValidationIssue> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 32);
+  messageDesc(file_cli_v1_scenario_status, 33);
 
 /**
  * ScenarioResourceReport is one resource's env resolution report
@@ -1938,5 +1976,54 @@ export type ScenarioResourceReport = Message<"vrooli.cli.v1.ScenarioResourceRepo
  * Use `create(ScenarioResourceReportSchema)` to create a new message.
  */
 export const ScenarioResourceReportSchema: GenMessage<ScenarioResourceReport> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_status, 33);
+  messageDesc(file_cli_v1_scenario_status, 34);
+
+/**
+ * ScenarioNextActionKind is a closed vocabulary; consumers must not infer a
+ * mutation from this recommendation. `unknown` carries an explicit reason.
+ *
+ * @generated from enum vrooli.cli.v1.ScenarioNextActionKind
+ */
+export enum ScenarioNextActionKind {
+  /**
+   * @generated from enum value: SCENARIO_NEXT_ACTION_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SCENARIO_NEXT_ACTION_KIND_OBSERVE = 1;
+   */
+  OBSERVE = 1,
+
+  /**
+   * @generated from enum value: SCENARIO_NEXT_ACTION_KIND_WAIT = 2;
+   */
+  WAIT = 2,
+
+  /**
+   * @generated from enum value: SCENARIO_NEXT_ACTION_KIND_START = 3;
+   */
+  START = 3,
+
+  /**
+   * @generated from enum value: SCENARIO_NEXT_ACTION_KIND_RETRY = 4;
+   */
+  RETRY = 4,
+
+  /**
+   * @generated from enum value: SCENARIO_NEXT_ACTION_KIND_UNKNOWN = 5;
+   */
+  UNKNOWN = 5,
+
+  /**
+   * @generated from enum value: SCENARIO_NEXT_ACTION_KIND_RETRY_STOP = 6;
+   */
+  RETRY_STOP = 6,
+}
+
+/**
+ * Describes the enum vrooli.cli.v1.ScenarioNextActionKind.
+ */
+export const ScenarioNextActionKindSchema: GenEnum<ScenarioNextActionKind> = /*@__PURE__*/
+  enumDesc(file_cli_v1_scenario_status, 0);
 

@@ -87,7 +87,7 @@ func (r *Runner) executePhaseDetailed(ctx context.Context, item scenario.Scenari
 		// the repository's: regenerating the repository from working-tree
 		// schemas would neither help it nor be safe (a broken candidate
 		// schema would fail the live start).
-		frozen, frozenSources, sourceErr := r.servingBuildSources(ctx, item)
+		frozen, frozenSources, sourceErr := r.servingBuildSources(ctx, item, env)
 		if sourceErr != nil {
 			return result, sourceErr
 		}
@@ -104,11 +104,11 @@ func (r *Runner) executePhaseDetailed(ctx context.Context, item scenario.Scenari
 		if err := r.provisionSharedPackages(ctx, dependencyItem, env, logWriter, childWriter); err != nil {
 			return PhaseResult{}, err
 		}
-		verdicts, err := r.evaluateSetupVerdictsContext(ctx, buildItem, forceSetup)
+		verdicts, err := r.evaluateSetupVerdictsWithBuildEnvContext(ctx, buildItem, forceSetup, env)
 		if err != nil {
 			return result, err
 		}
-		built, err := r.buildDeclaredComponents(ctx, buildItem, env, childWriter, forceSetup, verdicts.ByComponent)
+		built, err := r.buildDeclaredComponents(ctx, buildItem, env, childWriter, componentBuildPlan{force: forceSetup, verdicts: verdicts.ByComponent, capture: frozen})
 		if err != nil {
 			return result, err
 		}

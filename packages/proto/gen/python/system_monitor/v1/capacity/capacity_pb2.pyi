@@ -8,7 +8,7 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class CapacityClaim(_message.Message):
-    __slots__ = ("claim_id", "owner_kind", "owner_id", "instance_id", "resource_kind", "gpu_index", "amount_bytes", "preferred_bytes", "floor_bytes", "priority", "priority_tier", "protected", "status", "activity_state", "generation", "last_active_at", "created_at", "updated_at")
+    __slots__ = ("claim_id", "owner_kind", "owner_id", "instance_id", "resource_kind", "gpu_index", "amount_bytes", "preferred_bytes", "floor_bytes", "priority", "priority_tier", "protected", "status", "activity_state", "generation", "last_active_at", "created_at", "updated_at", "observed_bytes", "observed_peak_bytes", "yield_when_idle", "idle_reclaim_state", "rung", "basis", "declared_bytes", "sized_bytes", "sizing_note", "basis_partial")
     CLAIM_ID_FIELD_NUMBER: _ClassVar[int]
     OWNER_KIND_FIELD_NUMBER: _ClassVar[int]
     OWNER_ID_FIELD_NUMBER: _ClassVar[int]
@@ -27,6 +27,16 @@ class CapacityClaim(_message.Message):
     LAST_ACTIVE_AT_FIELD_NUMBER: _ClassVar[int]
     CREATED_AT_FIELD_NUMBER: _ClassVar[int]
     UPDATED_AT_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_BYTES_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_PEAK_BYTES_FIELD_NUMBER: _ClassVar[int]
+    YIELD_WHEN_IDLE_FIELD_NUMBER: _ClassVar[int]
+    IDLE_RECLAIM_STATE_FIELD_NUMBER: _ClassVar[int]
+    RUNG_FIELD_NUMBER: _ClassVar[int]
+    BASIS_FIELD_NUMBER: _ClassVar[int]
+    DECLARED_BYTES_FIELD_NUMBER: _ClassVar[int]
+    SIZED_BYTES_FIELD_NUMBER: _ClassVar[int]
+    SIZING_NOTE_FIELD_NUMBER: _ClassVar[int]
+    BASIS_PARTIAL_FIELD_NUMBER: _ClassVar[int]
     claim_id: str
     owner_kind: str
     owner_id: str
@@ -45,7 +55,17 @@ class CapacityClaim(_message.Message):
     last_active_at: str
     created_at: str
     updated_at: str
-    def __init__(self, claim_id: _Optional[str] = ..., owner_kind: _Optional[str] = ..., owner_id: _Optional[str] = ..., instance_id: _Optional[str] = ..., resource_kind: _Optional[str] = ..., gpu_index: _Optional[int] = ..., amount_bytes: _Optional[int] = ..., preferred_bytes: _Optional[int] = ..., floor_bytes: _Optional[int] = ..., priority: _Optional[int] = ..., priority_tier: _Optional[str] = ..., protected: _Optional[bool] = ..., status: _Optional[str] = ..., activity_state: _Optional[str] = ..., generation: _Optional[int] = ..., last_active_at: _Optional[str] = ..., created_at: _Optional[str] = ..., updated_at: _Optional[str] = ...) -> None: ...
+    observed_bytes: int
+    observed_peak_bytes: int
+    yield_when_idle: bool
+    idle_reclaim_state: str
+    rung: str
+    basis: str
+    declared_bytes: int
+    sized_bytes: int
+    sizing_note: str
+    basis_partial: bool
+    def __init__(self, claim_id: _Optional[str] = ..., owner_kind: _Optional[str] = ..., owner_id: _Optional[str] = ..., instance_id: _Optional[str] = ..., resource_kind: _Optional[str] = ..., gpu_index: _Optional[int] = ..., amount_bytes: _Optional[int] = ..., preferred_bytes: _Optional[int] = ..., floor_bytes: _Optional[int] = ..., priority: _Optional[int] = ..., priority_tier: _Optional[str] = ..., protected: _Optional[bool] = ..., status: _Optional[str] = ..., activity_state: _Optional[str] = ..., generation: _Optional[int] = ..., last_active_at: _Optional[str] = ..., created_at: _Optional[str] = ..., updated_at: _Optional[str] = ..., observed_bytes: _Optional[int] = ..., observed_peak_bytes: _Optional[int] = ..., yield_when_idle: _Optional[bool] = ..., idle_reclaim_state: _Optional[str] = ..., rung: _Optional[str] = ..., basis: _Optional[str] = ..., declared_bytes: _Optional[int] = ..., sized_bytes: _Optional[int] = ..., sizing_note: _Optional[str] = ..., basis_partial: _Optional[bool] = ...) -> None: ...
 
 class GpuCapacity(_message.Message):
     __slots__ = ("index", "name", "total_bytes", "used_bytes", "free_bytes", "claimed_bytes", "memory_utilization_percent")
@@ -102,6 +122,183 @@ class PolicyLever(_message.Message):
     value: str
     def __init__(self, key: _Optional[str] = ..., value: _Optional[str] = ...) -> None: ...
 
+class PoolNow(_message.Message):
+    __slots__ = ("used", "firm", "held", "free")
+    USED_FIELD_NUMBER: _ClassVar[int]
+    FIRM_FIELD_NUMBER: _ClassVar[int]
+    HELD_FIELD_NUMBER: _ClassVar[int]
+    FREE_FIELD_NUMBER: _ClassVar[int]
+    used: int
+    firm: int
+    held: int
+    free: int
+    def __init__(self, used: _Optional[int] = ..., firm: _Optional[int] = ..., held: _Optional[int] = ..., free: _Optional[int] = ...) -> None: ...
+
+class UsageHour(_message.Message):
+    __slots__ = ("hour", "samples", "used_peak", "used_mean", "firm_peak", "held_peak")
+    HOUR_FIELD_NUMBER: _ClassVar[int]
+    SAMPLES_FIELD_NUMBER: _ClassVar[int]
+    USED_PEAK_FIELD_NUMBER: _ClassVar[int]
+    USED_MEAN_FIELD_NUMBER: _ClassVar[int]
+    FIRM_PEAK_FIELD_NUMBER: _ClassVar[int]
+    HELD_PEAK_FIELD_NUMBER: _ClassVar[int]
+    hour: str
+    samples: int
+    used_peak: int
+    used_mean: int
+    firm_peak: int
+    held_peak: int
+    def __init__(self, hour: _Optional[str] = ..., samples: _Optional[int] = ..., used_peak: _Optional[int] = ..., used_mean: _Optional[int] = ..., firm_peak: _Optional[int] = ..., held_peak: _Optional[int] = ...) -> None: ...
+
+class WeekDay(_message.Message):
+    __slots__ = ("weekday", "firm_pct")
+    WEEKDAY_FIELD_NUMBER: _ClassVar[int]
+    FIRM_PCT_FIELD_NUMBER: _ClassVar[int]
+    weekday: int
+    firm_pct: _containers.RepeatedScalarFieldContainer[int]
+    def __init__(self, weekday: _Optional[int] = ..., firm_pct: _Optional[_Iterable[int]] = ...) -> None: ...
+
+class ForecastHour(_message.Message):
+    __slots__ = ("hour", "known", "firm", "room")
+    HOUR_FIELD_NUMBER: _ClassVar[int]
+    KNOWN_FIELD_NUMBER: _ClassVar[int]
+    FIRM_FIELD_NUMBER: _ClassVar[int]
+    ROOM_FIELD_NUMBER: _ClassVar[int]
+    hour: str
+    known: bool
+    firm: int
+    room: int
+    def __init__(self, hour: _Optional[str] = ..., known: _Optional[bool] = ..., firm: _Optional[int] = ..., room: _Optional[int] = ...) -> None: ...
+
+class PoolUsage(_message.Message):
+    __slots__ = ("pool", "resource_kind", "gpu_index", "total", "now", "hours", "last_hour", "week", "ahead", "peak_used_pct", "mean_used_pct")
+    POOL_FIELD_NUMBER: _ClassVar[int]
+    RESOURCE_KIND_FIELD_NUMBER: _ClassVar[int]
+    GPU_INDEX_FIELD_NUMBER: _ClassVar[int]
+    TOTAL_FIELD_NUMBER: _ClassVar[int]
+    NOW_FIELD_NUMBER: _ClassVar[int]
+    HOURS_FIELD_NUMBER: _ClassVar[int]
+    LAST_HOUR_FIELD_NUMBER: _ClassVar[int]
+    WEEK_FIELD_NUMBER: _ClassVar[int]
+    AHEAD_FIELD_NUMBER: _ClassVar[int]
+    PEAK_USED_PCT_FIELD_NUMBER: _ClassVar[int]
+    MEAN_USED_PCT_FIELD_NUMBER: _ClassVar[int]
+    pool: str
+    resource_kind: str
+    gpu_index: int
+    total: int
+    now: PoolNow
+    hours: int
+    last_hour: UsageHour
+    week: _containers.RepeatedCompositeFieldContainer[WeekDay]
+    ahead: _containers.RepeatedCompositeFieldContainer[ForecastHour]
+    peak_used_pct: int
+    mean_used_pct: int
+    def __init__(self, pool: _Optional[str] = ..., resource_kind: _Optional[str] = ..., gpu_index: _Optional[int] = ..., total: _Optional[int] = ..., now: _Optional[_Union[PoolNow, _Mapping]] = ..., hours: _Optional[int] = ..., last_hour: _Optional[_Union[UsageHour, _Mapping]] = ..., week: _Optional[_Iterable[_Union[WeekDay, _Mapping]]] = ..., ahead: _Optional[_Iterable[_Union[ForecastHour, _Mapping]]] = ..., peak_used_pct: _Optional[int] = ..., mean_used_pct: _Optional[int] = ...) -> None: ...
+
+class AdmissionUsage(_message.Message):
+    __slots__ = ("owner", "pool", "tier", "granted", "queued", "denied", "denied_by", "amount_sum")
+    class DeniedByEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: int
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[int] = ...) -> None: ...
+    OWNER_FIELD_NUMBER: _ClassVar[int]
+    POOL_FIELD_NUMBER: _ClassVar[int]
+    TIER_FIELD_NUMBER: _ClassVar[int]
+    GRANTED_FIELD_NUMBER: _ClassVar[int]
+    QUEUED_FIELD_NUMBER: _ClassVar[int]
+    DENIED_FIELD_NUMBER: _ClassVar[int]
+    DENIED_BY_FIELD_NUMBER: _ClassVar[int]
+    AMOUNT_SUM_FIELD_NUMBER: _ClassVar[int]
+    owner: str
+    pool: str
+    tier: str
+    granted: int
+    queued: int
+    denied: int
+    denied_by: _containers.ScalarMap[str, int]
+    amount_sum: int
+    def __init__(self, owner: _Optional[str] = ..., pool: _Optional[str] = ..., tier: _Optional[str] = ..., granted: _Optional[int] = ..., queued: _Optional[int] = ..., denied: _Optional[int] = ..., denied_by: _Optional[_Mapping[str, int]] = ..., amount_sum: _Optional[int] = ...) -> None: ...
+
+class DeferredDemand(_message.Message):
+    __slots__ = ("ram_bytes", "cpu_milli", "vram_bytes", "gpu_uuid")
+    RAM_BYTES_FIELD_NUMBER: _ClassVar[int]
+    CPU_MILLI_FIELD_NUMBER: _ClassVar[int]
+    VRAM_BYTES_FIELD_NUMBER: _ClassVar[int]
+    GPU_UUID_FIELD_NUMBER: _ClassVar[int]
+    ram_bytes: int
+    cpu_milli: int
+    vram_bytes: int
+    gpu_uuid: str
+    def __init__(self, ram_bytes: _Optional[int] = ..., cpu_milli: _Optional[int] = ..., vram_bytes: _Optional[int] = ..., gpu_uuid: _Optional[str] = ...) -> None: ...
+
+class DeferredJob(_message.Message):
+    __slots__ = ("id", "owner", "series", "kind", "tier", "state", "hold", "reason", "due", "deadline", "attempts", "max_attempts", "demand", "self_admits", "run_seconds", "measured", "command", "started_at")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    OWNER_FIELD_NUMBER: _ClassVar[int]
+    SERIES_FIELD_NUMBER: _ClassVar[int]
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    TIER_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    HOLD_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    DUE_FIELD_NUMBER: _ClassVar[int]
+    DEADLINE_FIELD_NUMBER: _ClassVar[int]
+    ATTEMPTS_FIELD_NUMBER: _ClassVar[int]
+    MAX_ATTEMPTS_FIELD_NUMBER: _ClassVar[int]
+    DEMAND_FIELD_NUMBER: _ClassVar[int]
+    SELF_ADMITS_FIELD_NUMBER: _ClassVar[int]
+    RUN_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    MEASURED_FIELD_NUMBER: _ClassVar[int]
+    COMMAND_FIELD_NUMBER: _ClassVar[int]
+    STARTED_AT_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    owner: str
+    series: str
+    kind: str
+    tier: str
+    state: str
+    hold: str
+    reason: str
+    due: str
+    deadline: str
+    attempts: int
+    max_attempts: int
+    demand: DeferredDemand
+    self_admits: bool
+    run_seconds: float
+    measured: bool
+    command: _containers.RepeatedScalarFieldContainer[str]
+    started_at: str
+    def __init__(self, id: _Optional[str] = ..., owner: _Optional[str] = ..., series: _Optional[str] = ..., kind: _Optional[str] = ..., tier: _Optional[str] = ..., state: _Optional[str] = ..., hold: _Optional[str] = ..., reason: _Optional[str] = ..., due: _Optional[str] = ..., deadline: _Optional[str] = ..., attempts: _Optional[int] = ..., max_attempts: _Optional[int] = ..., demand: _Optional[_Union[DeferredDemand, _Mapping]] = ..., self_admits: _Optional[bool] = ..., run_seconds: _Optional[float] = ..., measured: _Optional[bool] = ..., command: _Optional[_Iterable[str]] = ..., started_at: _Optional[str] = ...) -> None: ...
+
+class FinishedJob(_message.Message):
+    __slots__ = ("id", "owner", "series", "state", "reason", "completed_at", "attempts", "ran", "estimated_seconds", "actual_seconds")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    OWNER_FIELD_NUMBER: _ClassVar[int]
+    SERIES_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    COMPLETED_AT_FIELD_NUMBER: _ClassVar[int]
+    ATTEMPTS_FIELD_NUMBER: _ClassVar[int]
+    RAN_FIELD_NUMBER: _ClassVar[int]
+    ESTIMATED_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    ACTUAL_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    owner: str
+    series: str
+    state: str
+    reason: str
+    completed_at: str
+    attempts: int
+    ran: bool
+    estimated_seconds: float
+    actual_seconds: float
+    def __init__(self, id: _Optional[str] = ..., owner: _Optional[str] = ..., series: _Optional[str] = ..., state: _Optional[str] = ..., reason: _Optional[str] = ..., completed_at: _Optional[str] = ..., attempts: _Optional[int] = ..., ran: _Optional[bool] = ..., estimated_seconds: _Optional[float] = ..., actual_seconds: _Optional[float] = ...) -> None: ...
+
 class GetCapacityOverviewRequest(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
@@ -154,6 +351,56 @@ class ReconcileCapacityResponse(_message.Message):
     error: str
     def __init__(self, success: _Optional[bool] = ..., findings: _Optional[_Iterable[_Union[CapacityFinding, _Mapping]]] = ..., error: _Optional[str] = ...) -> None: ...
 
+class GetCapacityUsageRequest(_message.Message):
+    __slots__ = ("pool", "days")
+    POOL_FIELD_NUMBER: _ClassVar[int]
+    DAYS_FIELD_NUMBER: _ClassVar[int]
+    pool: str
+    days: int
+    def __init__(self, pool: _Optional[str] = ..., days: _Optional[int] = ...) -> None: ...
+
+class GetCapacityUsageResponse(_message.Message):
+    __slots__ = ("success", "observed_at", "since", "quiet_hours", "pools", "admissions", "error", "zone", "utc_offset_seconds")
+    SUCCESS_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    SINCE_FIELD_NUMBER: _ClassVar[int]
+    QUIET_HOURS_FIELD_NUMBER: _ClassVar[int]
+    POOLS_FIELD_NUMBER: _ClassVar[int]
+    ADMISSIONS_FIELD_NUMBER: _ClassVar[int]
+    ERROR_FIELD_NUMBER: _ClassVar[int]
+    ZONE_FIELD_NUMBER: _ClassVar[int]
+    UTC_OFFSET_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    success: bool
+    observed_at: str
+    since: str
+    quiet_hours: str
+    pools: _containers.RepeatedCompositeFieldContainer[PoolUsage]
+    admissions: _containers.RepeatedCompositeFieldContainer[AdmissionUsage]
+    error: str
+    zone: str
+    utc_offset_seconds: int
+    def __init__(self, success: _Optional[bool] = ..., observed_at: _Optional[str] = ..., since: _Optional[str] = ..., quiet_hours: _Optional[str] = ..., pools: _Optional[_Iterable[_Union[PoolUsage, _Mapping]]] = ..., admissions: _Optional[_Iterable[_Union[AdmissionUsage, _Mapping]]] = ..., error: _Optional[str] = ..., zone: _Optional[str] = ..., utc_offset_seconds: _Optional[int] = ...) -> None: ...
+
+class GetCapacityQueueRequest(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class GetCapacityQueueResponse(_message.Message):
+    __slots__ = ("success", "observed_at", "waiting", "running", "finished", "error")
+    SUCCESS_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    WAITING_FIELD_NUMBER: _ClassVar[int]
+    RUNNING_FIELD_NUMBER: _ClassVar[int]
+    FINISHED_FIELD_NUMBER: _ClassVar[int]
+    ERROR_FIELD_NUMBER: _ClassVar[int]
+    success: bool
+    observed_at: str
+    waiting: _containers.RepeatedCompositeFieldContainer[DeferredJob]
+    running: _containers.RepeatedCompositeFieldContainer[DeferredJob]
+    finished: _containers.RepeatedCompositeFieldContainer[FinishedJob]
+    error: str
+    def __init__(self, success: _Optional[bool] = ..., observed_at: _Optional[str] = ..., waiting: _Optional[_Iterable[_Union[DeferredJob, _Mapping]]] = ..., running: _Optional[_Iterable[_Union[DeferredJob, _Mapping]]] = ..., finished: _Optional[_Iterable[_Union[FinishedJob, _Mapping]]] = ..., error: _Optional[str] = ...) -> None: ...
+
 class GetCapacityPolicyRequest(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
@@ -185,3 +432,116 @@ class SetCapacityPolicyResponse(_message.Message):
     levers: _containers.RepeatedCompositeFieldContainer[PolicyLever]
     error: str
     def __init__(self, success: _Optional[bool] = ..., levers: _Optional[_Iterable[_Union[PolicyLever, _Mapping]]] = ..., error: _Optional[str] = ...) -> None: ...
+
+class CapacityFootprint(_message.Message):
+    __slots__ = ("resource", "rung", "tunables_key", "gpu_index", "peak_bytes", "samples", "first_seen_at", "last_seen_at", "source", "seed_equal", "partial")
+    RESOURCE_FIELD_NUMBER: _ClassVar[int]
+    RUNG_FIELD_NUMBER: _ClassVar[int]
+    TUNABLES_KEY_FIELD_NUMBER: _ClassVar[int]
+    GPU_INDEX_FIELD_NUMBER: _ClassVar[int]
+    PEAK_BYTES_FIELD_NUMBER: _ClassVar[int]
+    SAMPLES_FIELD_NUMBER: _ClassVar[int]
+    FIRST_SEEN_AT_FIELD_NUMBER: _ClassVar[int]
+    LAST_SEEN_AT_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    SEED_EQUAL_FIELD_NUMBER: _ClassVar[int]
+    PARTIAL_FIELD_NUMBER: _ClassVar[int]
+    resource: str
+    rung: str
+    tunables_key: str
+    gpu_index: int
+    peak_bytes: int
+    samples: int
+    first_seen_at: str
+    last_seen_at: str
+    source: str
+    seed_equal: bool
+    partial: bool
+    def __init__(self, resource: _Optional[str] = ..., rung: _Optional[str] = ..., tunables_key: _Optional[str] = ..., gpu_index: _Optional[int] = ..., peak_bytes: _Optional[int] = ..., samples: _Optional[int] = ..., first_seen_at: _Optional[str] = ..., last_seen_at: _Optional[str] = ..., source: _Optional[str] = ..., seed_equal: _Optional[bool] = ..., partial: _Optional[bool] = ...) -> None: ...
+
+class GetCapacityFootprintsRequest(_message.Message):
+    __slots__ = ("resource",)
+    RESOURCE_FIELD_NUMBER: _ClassVar[int]
+    resource: str
+    def __init__(self, resource: _Optional[str] = ...) -> None: ...
+
+class GetCapacityFootprintsResponse(_message.Message):
+    __slots__ = ("success", "footprints", "error")
+    SUCCESS_FIELD_NUMBER: _ClassVar[int]
+    FOOTPRINTS_FIELD_NUMBER: _ClassVar[int]
+    ERROR_FIELD_NUMBER: _ClassVar[int]
+    success: bool
+    footprints: _containers.RepeatedCompositeFieldContainer[CapacityFootprint]
+    error: str
+    def __init__(self, success: _Optional[bool] = ..., footprints: _Optional[_Iterable[_Union[CapacityFootprint, _Mapping]]] = ..., error: _Optional[str] = ...) -> None: ...
+
+class CapacityConsumer(_message.Message):
+    __slots__ = ("scope", "kind", "name", "instance", "tasks", "memory_bytes", "cache_bytes", "swap_bytes", "cpu_millis", "claims", "claimed")
+    class ClaimedEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: int
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[int] = ...) -> None: ...
+    SCOPE_FIELD_NUMBER: _ClassVar[int]
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    INSTANCE_FIELD_NUMBER: _ClassVar[int]
+    TASKS_FIELD_NUMBER: _ClassVar[int]
+    MEMORY_BYTES_FIELD_NUMBER: _ClassVar[int]
+    CACHE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    SWAP_BYTES_FIELD_NUMBER: _ClassVar[int]
+    CPU_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    CLAIMS_FIELD_NUMBER: _ClassVar[int]
+    CLAIMED_FIELD_NUMBER: _ClassVar[int]
+    scope: str
+    kind: str
+    name: str
+    instance: str
+    tasks: int
+    memory_bytes: int
+    cache_bytes: int
+    swap_bytes: int
+    cpu_millis: int
+    claims: int
+    claimed: _containers.ScalarMap[str, int]
+    def __init__(self, scope: _Optional[str] = ..., kind: _Optional[str] = ..., name: _Optional[str] = ..., instance: _Optional[str] = ..., tasks: _Optional[int] = ..., memory_bytes: _Optional[int] = ..., cache_bytes: _Optional[int] = ..., swap_bytes: _Optional[int] = ..., cpu_millis: _Optional[int] = ..., claims: _Optional[int] = ..., claimed: _Optional[_Mapping[str, int]] = ...) -> None: ...
+
+class GetCapacityConsumersRequest(_message.Message):
+    __slots__ = ("sort", "limit")
+    SORT_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
+    sort: str
+    limit: int
+    def __init__(self, sort: _Optional[str] = ..., limit: _Optional[int] = ...) -> None: ...
+
+class GetCapacityConsumersResponse(_message.Message):
+    __slots__ = ("success", "observed_at", "window_seconds", "sort", "units", "claiming", "most_cpu", "most_tasks", "total_memory_bytes", "total_cpu_millis", "total_tasks", "consumers", "error")
+    SUCCESS_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    WINDOW_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    SORT_FIELD_NUMBER: _ClassVar[int]
+    UNITS_FIELD_NUMBER: _ClassVar[int]
+    CLAIMING_FIELD_NUMBER: _ClassVar[int]
+    MOST_CPU_FIELD_NUMBER: _ClassVar[int]
+    MOST_TASKS_FIELD_NUMBER: _ClassVar[int]
+    TOTAL_MEMORY_BYTES_FIELD_NUMBER: _ClassVar[int]
+    TOTAL_CPU_MILLIS_FIELD_NUMBER: _ClassVar[int]
+    TOTAL_TASKS_FIELD_NUMBER: _ClassVar[int]
+    CONSUMERS_FIELD_NUMBER: _ClassVar[int]
+    ERROR_FIELD_NUMBER: _ClassVar[int]
+    success: bool
+    observed_at: str
+    window_seconds: float
+    sort: str
+    units: int
+    claiming: int
+    most_cpu: CapacityConsumer
+    most_tasks: CapacityConsumer
+    total_memory_bytes: int
+    total_cpu_millis: int
+    total_tasks: int
+    consumers: _containers.RepeatedCompositeFieldContainer[CapacityConsumer]
+    error: str
+    def __init__(self, success: _Optional[bool] = ..., observed_at: _Optional[str] = ..., window_seconds: _Optional[float] = ..., sort: _Optional[str] = ..., units: _Optional[int] = ..., claiming: _Optional[int] = ..., most_cpu: _Optional[_Union[CapacityConsumer, _Mapping]] = ..., most_tasks: _Optional[_Union[CapacityConsumer, _Mapping]] = ..., total_memory_bytes: _Optional[int] = ..., total_cpu_millis: _Optional[int] = ..., total_tasks: _Optional[int] = ..., consumers: _Optional[_Iterable[_Union[CapacityConsumer, _Mapping]]] = ..., error: _Optional[str] = ...) -> None: ...

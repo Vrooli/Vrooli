@@ -88,6 +88,7 @@ func Await(clock AwaitClock, policy AwaitPolicy, cond func() (bool, error)) erro
 		if policy.MaxAttempts > 0 && attempt >= policy.MaxAttempts {
 			return ErrAwaitExpired
 		}
+		delay := interval
 		if policy.Timeout > 0 {
 			now := clock.Now()
 			if policy.ExpireStrictlyAfter {
@@ -96,9 +97,11 @@ func Await(clock AwaitClock, policy AwaitPolicy, cond func() (bool, error)) erro
 				}
 			} else if !now.Before(deadline) {
 				return ErrAwaitExpired
+			} else {
+				delay = min(delay, deadline.Sub(now))
 			}
 		}
-		clock.Sleep(interval)
+		clock.Sleep(delay)
 		if policy.MaxInterval > policy.Interval {
 			interval *= 2
 			if interval > policy.MaxInterval {

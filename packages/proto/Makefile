@@ -1,36 +1,40 @@
-.PHONY: generate gen-code descriptor gen-manifests lint format breaking verify-committed-gen clean cleanup refresh-vendor
+.PHONY: generate gen-code descriptor gen-manifests lint format breaking verify-committed-gen clean clean-staging cleanup refresh-vendor
 
 SCENARIO_ARGS := $(foreach scenario,$(SCENARIO),--scenario $(scenario))
+PROTO_GOFLAGS ?= -mod=mod -buildvcs=false
 
 generate:
-	GOFLAGS=-mod=mod go run ./cmd/protogen generate $(SCENARIO_ARGS)
+	GOFLAGS="$(PROTO_GOFLAGS)" go run ./cmd/protogen generate $(SCENARIO_ARGS)
 
 gen-code:
-	GOFLAGS=-mod=mod go run ./cmd/protogen gen-code $(SCENARIO_ARGS)
+	GOFLAGS="$(PROTO_GOFLAGS)" go run ./cmd/protogen gen-code $(SCENARIO_ARGS)
 
 descriptor:
-	GOFLAGS=-mod=mod go run ./cmd/protogen descriptor
+	GOFLAGS="$(PROTO_GOFLAGS)" go run ./cmd/protogen descriptor
 
 gen-manifests:
-	GOFLAGS=-mod=mod go run ./cmd/protogen gen-manifests $(SCENARIO_ARGS)
+	GOFLAGS="$(PROTO_GOFLAGS)" go run ./cmd/protogen gen-manifests $(SCENARIO_ARGS)
 
 lint:
-	GOFLAGS=-mod=mod go run ./cmd/protogen lint
+	GOFLAGS="$(PROTO_GOFLAGS)" go run ./cmd/protogen lint
 
 format:
-	GOFLAGS=-mod=mod go run ./cmd/protogen format
+	GOFLAGS="$(PROTO_GOFLAGS)" go run ./cmd/protogen format
 
 breaking:
-	GOFLAGS=-mod=mod go run ./cmd/protogen breaking --scenario $(SCENARIO)
+	GOFLAGS="$(PROTO_GOFLAGS)" go run ./cmd/protogen breaking --scenario $(SCENARIO)
 
 verify-committed-gen:
-	GOFLAGS=-mod=mod go run ./cmd/protogen verify
+	GOFLAGS="$(PROTO_GOFLAGS)" go run ./cmd/protogen verify
 
 clean:
-	GOFLAGS=-mod=mod go run ./cmd/protogen clean
+	GOFLAGS="$(PROTO_GOFLAGS)" go run ./cmd/protogen clean
+
+clean-staging:
+	GOFLAGS="$(PROTO_GOFLAGS)" go run ./cmd/protogen clean-staging
 
 cleanup:
-	GOFLAGS=-mod=mod go run ./cmd/protogen cleanup --dry-run
+	GOFLAGS="$(PROTO_GOFLAGS)" go run ./cmd/protogen cleanup --dry-run
 
 refresh-vendor:
-	GOFLAGS=-mod=mod go run ./cmd/protogen refresh-vendor
+	GOFLAGS="$(PROTO_GOFLAGS)" go run ./cmd/protogen refresh-vendor

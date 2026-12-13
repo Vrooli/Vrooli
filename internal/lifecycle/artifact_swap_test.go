@@ -1,6 +1,7 @@
 package lifecycle
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -32,6 +33,150 @@ func TestStageArtifactDirectorySwapsWithoutMutatingCurrentTree(t *testing.T) {
 	}
 	if string(got) != "new" {
 		t.Fatalf("target = %q, want new", got)
+	}
+}
+
+func TestArtifactBundleRestoresEveryPriorMemberWhenSwapFails(t *testing.T) {
+	root := t.TempDir()
+	artifact := filepath.Join(root, "app")
+	receipt := artifact + ".freshness.json"
+	for path, contents := range map[string]string{artifact: "old artifact", receipt: "old receipt"} {
+		if err := os.WriteFile(path, []byte(contents), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bundle, err := stageArtifactBundle([]artifactStageTarget{{Path: artifact}, {Path: receipt}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bundle.Close()
+	stagedArtifact, _ := bundle.StagedPath(artifact)
+	stagedReceipt, _ := bundle.StagedPath(receipt)
+	if err := os.WriteFile(stagedArtifact, []byte("new artifact"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(stagedReceipt, []byte("new receipt"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	previousReplace := artifactAtomicReplace
+	artifactAtomicReplace = func(source, target string) error {
+		if target == receipt {
+			return errors.New("injected receipt publication failure")
+		}
+		return previousReplace(source, target)
+	}
+	t.Cleanup(func() { artifactAtomicReplace = previousReplace })
+	if err := bundle.Commit([]artifactPublication{{Staged: stagedArtifact, Target: artifact}, {Staged: stagedReceipt, Target: receipt}}); err == nil {
+		t.Fatal("Commit succeeded with injected second-member failure")
+	}
+	assertFileContents(t, artifact, "old artifact")
+	assertFileContents(t, receipt, "old receipt")
+}
+
+func TestArtifactBundleReaperRollsBackInterruptedPublication(t *testing.T) {
+	root := t.TempDir()
+	artifact := filepath.Join(root, "app")
+	receipt := artifact + ".freshness.json"
+	if err := os.WriteFile(artifact, []byte("old artifact"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(receipt, []byte("old receipt"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := stageArtifactBundle([]artifactStageTarget{{Path: artifact}, {Path: receipt}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stageArtifactPath, _ := bundle.StagedPath(artifact)
+	stageReceiptPath, _ := bundle.StagedPath(receipt)
+	if err := os.WriteFile(stageArtifactPath, []byte("new artifact"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(stageReceiptPath, []byte("new receipt"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	parent := filepath.Dir(artifact)
+	stageRoot := bundle.roots[parent]
+	backup := filepath.Join(stageRoot, "rollback", "member-0000")
+	if err := os.MkdirAll(filepath.Dir(backup), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(artifact, backup); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(stageArtifactPath, artifact); err != nil {
+		t.Fatal(err)
+	}
+	journal := artifactBundleJournal{
+		Version: 1,
+		Phase:   "publishing",
+		Roots:   []string{stageRoot},
+		Members: []artifactBundleMember{
+			{Target: artifact, Staged: stageArtifactPath, Backup: backup, HadPrior: true, State: "published"},
+			{Target: receipt, Staged: stageReceiptPath, Backup: filepath.Join(stageRoot, "rollback", "member-0001"), HadPrior: true, State: "planned"},
+		},
+	}
+	if err := writeArtifactBundleJournal(bundle.journal, journal); err != nil {
+		t.Fatal(err)
+	}
+	for _, stage := range bundle.roots {
+		preservedArtifactStageRoots.Store(filepath.Clean(stage), struct{}{})
+	}
+	bundle.Close() // Simulates process loss after the first canonical member swap.
+	if err := reapArtifactStages(parent); err != nil {
+		t.Fatal(err)
+	}
+	assertFileContents(t, artifact, "old artifact")
+	assertFileContents(t, receipt, "old receipt")
+	if _, err := os.Stat(stageRoot); !os.IsNotExist(err) {
+		t.Fatalf("recovered stage remains: %v", err)
+	}
+}
+
+func TestArtifactBundleRejectsCraftedJournalTargetBeforeMutation(t *testing.T) {
+	root := t.TempDir()
+	approved := filepath.Join(root, "app")
+	victim := filepath.Join(root, "victim.txt")
+	if err := os.WriteFile(victim, []byte("keep me"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := stageArtifactBundle([]artifactStageTarget{{Path: approved}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stageRoot := bundle.roots[root]
+	staged, _ := bundle.StagedPath(approved)
+	journal := artifactBundleJournal{
+		Version: 1,
+		Phase:   "publishing",
+		Roots:   []string{stageRoot},
+		Members: []artifactBundleMember{{
+			Target: victim, Staged: staged, Backup: filepath.Join(stageRoot, "rollback", "member-0000"),
+			HadPrior: false, State: "published",
+		}},
+	}
+	if err := writeArtifactBundleJournal(bundle.journal, journal); err != nil {
+		t.Fatal(err)
+	}
+	preservedArtifactStageRoots.Store(filepath.Clean(stageRoot), struct{}{})
+	bundle.Close()
+	if err := reapArtifactStages(root); err == nil {
+		t.Fatal("reaper accepted crafted target outside the approved publication manifest")
+	}
+	assertFileContents(t, victim, "keep me")
+	if _, err := os.Stat(stageRoot); err != nil {
+		t.Fatalf("invalid journal evidence was not preserved: %v", err)
+	}
+}
+
+func assertFileContents(t *testing.T, path, want string) {
+	t.Helper()
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != want {
+		t.Fatalf("%s = %q, want %q", path, got, want)
 	}
 }
 

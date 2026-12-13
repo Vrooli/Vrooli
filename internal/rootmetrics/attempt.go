@@ -25,6 +25,7 @@ import (
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/coreactivation"
 	"github.com/vrooli/vrooli/internal/stateformat"
+	"github.com/vrooli/vrooli/internal/tuning"
 )
 
 const (
@@ -139,7 +140,7 @@ func Begin(home, kind string) *Attempt {
 		return nil
 	}
 	dir := filepath.Join(state, "root-rebaseline", "attempts")
-	if _, err = config.EnsureOwnedDirMode(dir, 0o700); err != nil {
+	if _, err = config.EnsureOwnedDirMode(dir, tuning.PermPrivateDir); err != nil {
 		fmt.Fprintln(os.Stderr, "Warning: root operation observation unavailable; activation continues without a complete receipt.")
 		return nil
 	}
@@ -271,7 +272,7 @@ func writeObservation(path string, data []byte) error {
 	}
 	tmp := f.Name()
 	defer os.Remove(tmp)
-	if err = f.Chmod(0o600); err == nil {
+	if err = f.Chmod(tuning.PermSecret); err == nil {
 		err = config.ChownToInvokingUser(tmp)
 	}
 	if err == nil {
@@ -309,7 +310,7 @@ func pruneRootAttempts(dir string, now time.Time) {
 	for _, entry := range entries {
 		if observationTempName.MatchString(entry.Name()) {
 			info, err := entry.Info()
-			if err == nil && info.Mode().IsRegular() && info.Mode().Perm() == 0o600 && now.Sub(info.ModTime()) > rootAttemptRetention {
+			if err == nil && info.Mode().IsRegular() && info.Mode().Perm() == tuning.PermSecret && now.Sub(info.ModTime()) > rootAttemptRetention {
 				_ = os.Remove(filepath.Join(dir, entry.Name()))
 			}
 			continue

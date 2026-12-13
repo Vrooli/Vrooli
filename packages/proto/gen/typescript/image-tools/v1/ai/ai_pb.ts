@@ -7,14 +7,13 @@ import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2
 import { file_google_protobuf_struct } from "@bufbuild/protobuf/wkt";
 import type { Verdict } from "../models/models_pb";
 import { file_image_tools_v1_models_models } from "../models/models_pb";
-import { file_image_tools_v1_selection_selection } from "../selection/selection_pb";
 import type { JsonObject, Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file image-tools/v1/ai/ai.proto.
  */
 export const file_image_tools_v1_ai_ai: GenFile = /*@__PURE__*/
-  fileDesc("ChppbWFnZS10b29scy92MS9haS9haS5wcm90bxIYdnJvb2xpLmltYWdlX3Rvb2xzLnYxLmFpIpsCCg9BSU9wZXJhdGlvbkluZm8SDAoEbmFtZRgBIAEoCRIQCghjYXRlZ29yeRgCIAEoCRIPCgdzdW1tYXJ5GAMgASgJEhYKDnJlcXVpcmVzX2ltYWdlGAQgASgIEhUKDXJlcXVpcmVzX21hc2sYBSABKAgSFQoNcHJvbXB0X2RyaXZlbhgGIAEoCBIYChBkZWZhdWx0X21vZGVsX2lkGAcgASgJEj4KD2RlZmF1bHRfdmVyZGljdBgIIAEoCzIlLnZyb29saS5pbWFnZV90b29scy52MS5tb2RlbHMuVmVyZGljdBIbChNkZWZhdWx0X3VuYXZhaWxhYmxlGAkgASgJEhoKEnJlcXVpcmVzX3JlZmVyZW5jZRgKIAEoCCIZChdMaXN0QUlPcGVyYXRpb25zUmVxdWVzdCJZChhMaXN0QUlPcGVyYXRpb25zUmVzcG9uc2USPQoKb3BlcmF0aW9ucxgBIAMoCzIpLnZyb29saS5pbWFnZV90b29scy52MS5haS5BSU9wZXJhdGlvbkluZm8ijwcKCEFJUGFyYW1zEg4KBnByb21wdBgBIAEoCRIXCg9uZWdhdGl2ZV9wcm9tcHQYAiABKAkSDAoEc2VlZBgDIAEoAxINCgV3aWR0aBgEIAEoBRIOCgZoZWlnaHQYBSABKAUSDQoFc3RlcHMYBiABKAUSEQoJY2ZnX3NjYWxlGAcgASgBEhIKCnZhcmlhdGlvbnMYCCABKAUSEAoIc3RyZW5ndGgYCSABKAESDQoFc2NhbGUYCiABKAUSFgoObW9kZWxfb3ZlcnJpZGUYCyABKAkSEgoKYWxsb3dfYnlvaxgMIAEoCBIWCg5hdXRvX3NjYW5fbnNmdxgNIAEoCBIPCgdyZWFsaXNtGA4gASgBEhIKCmZhY2VfYXdhcmUYDyABKAgSGAoQY29uc2VudF9hZmZpcm1lZBgQIAEoCBI2CghhZGFwdGVycxgRIAMoCzIkLnZyb29saS5pbWFnZV90b29scy52MS5haS5BZGFwdGVyUmVmEhYKDnF1YWxpdHlfcG9saWN5GBIgASgJEhcKD2ZhbGxiYWNrX3BvbGljeRgTIAEoCRIQCghwcmlvcml0eRgUIAEoCRIaCg1hbGxvd19yZWNsYWltGBUgASgISACIAQESFwoPb3BlbnJvdXRlcl9yb2xlGBYgASgJEhMKC3JlcXVpcmVfZ3B1GBwgASgIEhEKCWZvcmNlX2NwdRgdIAEoCBIqCglvcF9wYXJhbXMYHiABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0EhkKDGF1dG9fYWNxdWlyZRgfIAEoCEgBiAEBEh0KEG1heF93YWl0X3NlY29uZHMYICABKAVIAogBARIZCgxtYXhfY29zdF91c2QYISABKAFIA4gBARIeChFwcmVzZXJ2ZV9pZGVudGl0eRgiIAEoCEgEiAEBEhIKCmVkaXRfc3R5bGUYIyABKAlCEAoOX2FsbG93X3JlY2xhaW1CDwoNX2F1dG9fYWNxdWlyZUITChFfbWF4X3dhaXRfc2Vjb25kc0IPCg1fbWF4X2Nvc3RfdXNkQhQKEl9wcmVzZXJ2ZV9pZGVudGl0eUoECBcQGEoECBgQGUoECBkQGkoECBoQG0oECBsQHFIMc2VnbWVudGF0aW9uUg5zY2VuZV9nZW9tZXRyeVIPaW1hZ2VfdG9fb2JqZWN0UhFiYWNrZ3JvdW5kX3JlcGFpclIHaW5wYWludCJ0Cg1JbnBhaW50UGFyYW1zEhQKDGNyb3BfdG9fbWFzaxgBIAEoCBIWCg5jb250ZXh0X3BpeGVscxgCIAEoDRITCgttYXhfZWRnZV9weBgDIAEoDRIgChhuZXV0cmFsaXplX21hc2tlZF9waXhlbHMYBCABKAgijgEKCkFkYXB0ZXJSZWYSEgoKYWRhcHRlcl9pZBgBIAEoCRINCgVzY2FsZRgCIAEoARIeChZjb25kaXRpb25pbmdfaW1hZ2Vfa2V5GAMgASgJEh0KFXByZXByb2Nlc3Nvcl9vdmVycmlkZRgEIAEoCRIeChZsaWNlbnNlX3Rlcm1zX2FjY2VwdGVkGAUgASgIIm8KEFN1Ym1pdEFJUmVzcG9uc2USDgoGam9iX2lkGAEgASgJEhkKEWVzdGltYXRlZF9zZWNvbmRzGAIgASgFEhAKCG1vZGVsX2lkGAMgASgJEgwKBHRpZXIYBCABKAkSEAoId2FybmluZ3MYBSADKAkisAEKFVN1Ym1pdFN0b3JlZEFJUmVxdWVzdBIRCglvcGVyYXRpb24YASABKAkSMgoGcGFyYW1zGAIgASgLMiIudnJvb2xpLmltYWdlX3Rvb2xzLnYxLmFpLkFJUGFyYW1zEhEKCWlucHV0X3JlZhgDIAEoCRIQCghtYXNrX3JlZhgEIAEoCRIUCgxvcGVyYXRpb25faWQYBSABKAkSFQoNcmVmZXJlbmNlX3JlZhgGIAEoCTL1AQoJQUlTZXJ2aWNlEnkKEExpc3RBSU9wZXJhdGlvbnMSMS52cm9vbGkuaW1hZ2VfdG9vbHMudjEuYWkuTGlzdEFJT3BlcmF0aW9uc1JlcXVlc3QaMi52cm9vbGkuaW1hZ2VfdG9vbHMudjEuYWkuTGlzdEFJT3BlcmF0aW9uc1Jlc3BvbnNlEm0KDlN1Ym1pdFN0b3JlZEFJEi8udnJvb2xpLmltYWdlX3Rvb2xzLnYxLmFpLlN1Ym1pdFN0b3JlZEFJUmVxdWVzdBoqLnZyb29saS5pbWFnZV90b29scy52MS5haS5TdWJtaXRBSVJlc3BvbnNlQkhaRmdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vaW1hZ2UtdG9vbHMvdjEvYWk7YWlfdjFiBnByb3RvMw", [file_google_protobuf_struct, file_image_tools_v1_models_models, file_image_tools_v1_selection_selection]);
+  fileDesc("ChppbWFnZS10b29scy92MS9haS9haS5wcm90bxIYdnJvb2xpLmltYWdlX3Rvb2xzLnYxLmFpIpsCCg9BSU9wZXJhdGlvbkluZm8SDAoEbmFtZRgBIAEoCRIQCghjYXRlZ29yeRgCIAEoCRIPCgdzdW1tYXJ5GAMgASgJEhYKDnJlcXVpcmVzX2ltYWdlGAQgASgIEhUKDXJlcXVpcmVzX21hc2sYBSABKAgSFQoNcHJvbXB0X2RyaXZlbhgGIAEoCBIYChBkZWZhdWx0X21vZGVsX2lkGAcgASgJEj4KD2RlZmF1bHRfdmVyZGljdBgIIAEoCzIlLnZyb29saS5pbWFnZV90b29scy52MS5tb2RlbHMuVmVyZGljdBIbChNkZWZhdWx0X3VuYXZhaWxhYmxlGAkgASgJEhoKEnJlcXVpcmVzX3JlZmVyZW5jZRgKIAEoCCIZChdMaXN0QUlPcGVyYXRpb25zUmVxdWVzdCJZChhMaXN0QUlPcGVyYXRpb25zUmVzcG9uc2USPQoKb3BlcmF0aW9ucxgBIAMoCzIpLnZyb29saS5pbWFnZV90b29scy52MS5haS5BSU9wZXJhdGlvbkluZm8ijwcKCEFJUGFyYW1zEg4KBnByb21wdBgBIAEoCRIXCg9uZWdhdGl2ZV9wcm9tcHQYAiABKAkSDAoEc2VlZBgDIAEoAxINCgV3aWR0aBgEIAEoBRIOCgZoZWlnaHQYBSABKAUSDQoFc3RlcHMYBiABKAUSEQoJY2ZnX3NjYWxlGAcgASgBEhIKCnZhcmlhdGlvbnMYCCABKAUSEAoIc3RyZW5ndGgYCSABKAESDQoFc2NhbGUYCiABKAUSFgoObW9kZWxfb3ZlcnJpZGUYCyABKAkSEgoKYWxsb3dfYnlvaxgMIAEoCBIWCg5hdXRvX3NjYW5fbnNmdxgNIAEoCBIPCgdyZWFsaXNtGA4gASgBEhIKCmZhY2VfYXdhcmUYDyABKAgSGAoQY29uc2VudF9hZmZpcm1lZBgQIAEoCBI2CghhZGFwdGVycxgRIAMoCzIkLnZyb29saS5pbWFnZV90b29scy52MS5haS5BZGFwdGVyUmVmEhYKDnF1YWxpdHlfcG9saWN5GBIgASgJEhcKD2ZhbGxiYWNrX3BvbGljeRgTIAEoCRIQCghwcmlvcml0eRgUIAEoCRIaCg1hbGxvd19yZWNsYWltGBUgASgISACIAQESFwoPb3BlbnJvdXRlcl9yb2xlGBYgASgJEhMKC3JlcXVpcmVfZ3B1GBwgASgIEhEKCWZvcmNlX2NwdRgdIAEoCBIqCglvcF9wYXJhbXMYHiABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0EhkKDGF1dG9fYWNxdWlyZRgfIAEoCEgBiAEBEh0KEG1heF93YWl0X3NlY29uZHMYICABKAVIAogBARIZCgxtYXhfY29zdF91c2QYISABKAFIA4gBARIeChFwcmVzZXJ2ZV9pZGVudGl0eRgiIAEoCEgEiAEBEhIKCmVkaXRfc3R5bGUYIyABKAlCEAoOX2FsbG93X3JlY2xhaW1CDwoNX2F1dG9fYWNxdWlyZUITChFfbWF4X3dhaXRfc2Vjb25kc0IPCg1fbWF4X2Nvc3RfdXNkQhQKEl9wcmVzZXJ2ZV9pZGVudGl0eUoECBcQGEoECBgQGUoECBkQGkoECBoQG0oECBsQHFIMc2VnbWVudGF0aW9uUg5zY2VuZV9nZW9tZXRyeVIPaW1hZ2VfdG9fb2JqZWN0UhFiYWNrZ3JvdW5kX3JlcGFpclIHaW5wYWludCKOAQoKQWRhcHRlclJlZhISCgphZGFwdGVyX2lkGAEgASgJEg0KBXNjYWxlGAIgASgBEh4KFmNvbmRpdGlvbmluZ19pbWFnZV9rZXkYAyABKAkSHQoVcHJlcHJvY2Vzc29yX292ZXJyaWRlGAQgASgJEh4KFmxpY2Vuc2VfdGVybXNfYWNjZXB0ZWQYBSABKAgibwoQU3VibWl0QUlSZXNwb25zZRIOCgZqb2JfaWQYASABKAkSGQoRZXN0aW1hdGVkX3NlY29uZHMYAiABKAUSEAoIbW9kZWxfaWQYAyABKAkSDAoEdGllchgEIAEoCRIQCgh3YXJuaW5ncxgFIAMoCSKwAQoVU3VibWl0U3RvcmVkQUlSZXF1ZXN0EhEKCW9wZXJhdGlvbhgBIAEoCRIyCgZwYXJhbXMYAiABKAsyIi52cm9vbGkuaW1hZ2VfdG9vbHMudjEuYWkuQUlQYXJhbXMSEQoJaW5wdXRfcmVmGAMgASgJEhAKCG1hc2tfcmVmGAQgASgJEhQKDG9wZXJhdGlvbl9pZBgFIAEoCRIVCg1yZWZlcmVuY2VfcmVmGAYgASgJMvUBCglBSVNlcnZpY2USeQoQTGlzdEFJT3BlcmF0aW9ucxIxLnZyb29saS5pbWFnZV90b29scy52MS5haS5MaXN0QUlPcGVyYXRpb25zUmVxdWVzdBoyLnZyb29saS5pbWFnZV90b29scy52MS5haS5MaXN0QUlPcGVyYXRpb25zUmVzcG9uc2USbQoOU3VibWl0U3RvcmVkQUkSLy52cm9vbGkuaW1hZ2VfdG9vbHMudjEuYWkuU3VibWl0U3RvcmVkQUlSZXF1ZXN0GioudnJvb2xpLmltYWdlX3Rvb2xzLnYxLmFpLlN1Ym1pdEFJUmVzcG9uc2VCSFpGZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9pbWFnZS10b29scy92MS9haTthaV92MWIGcHJvdG8z", [file_google_protobuf_struct, file_image_tools_v1_models_models]);
 
 /**
  * AIOperationInfo describes one model-backed operation for discovery.
@@ -431,53 +430,6 @@ export const AIParamsSchema: GenMessage<AIParams> = /*@__PURE__*/
   messageDesc(file_image_tools_v1_ai_ai, 3);
 
 /**
- * InpaintParams is the mask-aware crop contract shared with the preparation
- * domain (preparation.AssessRepairRequest.inpaint). AI submissions carry these
- * knobs through AIParams.op_params and validate them against the inpaint
- * capability params_schema; the message remains for preparation's typed use.
- *
- * @generated from message vrooli.image_tools.v1.ai.InpaintParams
- */
-export type InpaintParams = Message<"vrooli.image_tools.v1.ai.InpaintParams"> & {
-  /**
-   * Unset/false preserves the existing full-source inpaint path.
-   *
-   * @generated from field: bool crop_to_mask = 1;
-   */
-  cropToMask: boolean;
-
-  /**
-   * Context around the source mask bounding box, in oriented source pixels.
-   * Zero uses the backend's documented default; API maximum is 512.
-   *
-   * @generated from field: uint32 context_pixels = 2;
-   */
-  contextPixels: number;
-
-  /**
-   * Native working-crop maximum edge: 512 or 1024. Zero uses model default.
-   *
-   * @generated from field: uint32 max_edge_px = 3;
-   */
-  maxEdgePx: number;
-
-  /**
-   * Explicitly neutralize masked conditioning pixels before generation; false
-   * preserves source conditioning. Retain the choice in repair provenance.
-   *
-   * @generated from field: bool neutralize_masked_pixels = 4;
-   */
-  neutralizeMaskedPixels: boolean;
-};
-
-/**
- * Describes the message vrooli.image_tools.v1.ai.InpaintParams.
- * Use `create(InpaintParamsSchema)` to create a new message.
- */
-export const InpaintParamsSchema: GenMessage<InpaintParams> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_ai_ai, 4);
-
-/**
  * AdapterRef is one requested conditioning modifier on a generation.
  *
  * @generated from message vrooli.image_tools.v1.ai.AdapterRef
@@ -530,7 +482,7 @@ export type AdapterRef = Message<"vrooli.image_tools.v1.ai.AdapterRef"> & {
  * Use `create(AdapterRefSchema)` to create a new message.
  */
 export const AdapterRefSchema: GenMessage<AdapterRef> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_ai_ai, 5);
+  messageDesc(file_image_tools_v1_ai_ai, 4);
 
 /**
  * SubmitAIResponse is the protojson body returned by the REST submit edge. The
@@ -583,7 +535,7 @@ export type SubmitAIResponse = Message<"vrooli.image_tools.v1.ai.SubmitAIRespons
  * Use `create(SubmitAIResponseSchema)` to create a new message.
  */
 export const SubmitAIResponseSchema: GenMessage<SubmitAIResponse> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_ai_ai, 6);
+  messageDesc(file_image_tools_v1_ai_ai, 5);
 
 /**
  * References are opaque Image Tools blob identities, never paths or URLs.
@@ -631,7 +583,7 @@ export type SubmitStoredAIRequest = Message<"vrooli.image_tools.v1.ai.SubmitStor
  * Use `create(SubmitStoredAIRequestSchema)` to create a new message.
  */
 export const SubmitStoredAIRequestSchema: GenMessage<SubmitStoredAIRequest> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_ai_ai, 7);
+  messageDesc(file_image_tools_v1_ai_ai, 6);
 
 /**
  * @generated from service vrooli.image_tools.v1.ai.AIService

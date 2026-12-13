@@ -3,6 +3,7 @@ package capacity
 import (
 	"context"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -83,6 +84,18 @@ type DockerNameSource interface {
 // container, but their systemd cgroup still carries an exact resource owner.
 type NativeResourceSource interface {
 	ResourceOwnerID(pid int) (string, bool)
+}
+
+var vrooliResourceScopePattern = regexp.MustCompile(`^vrooli-service-resource-([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)-service-[0-9a-f]{16}\.scope$`)
+
+// resourceScopeOwner reads the resource a service-manager scope belongs to
+// from the scope's unit name. It accepts only the exact naming convention of
+// native Vrooli resource workers; any other unit has no resource owner.
+func resourceScopeOwner(unit string) (string, bool) {
+	if match := vrooliResourceScopePattern.FindStringSubmatch(unit); len(match) == 2 {
+		return match[1], true
+	}
+	return "", false
 }
 
 // DockerAttributor attributes PIDs through Docker cgroups and, for native

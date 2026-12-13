@@ -352,10 +352,12 @@ class ObservedSafeguard(_message.Message):
     def __init__(self, name: _Optional[str] = ..., capability: _Optional[str] = ..., capability_role: _Optional[str] = ..., platforms: _Optional[_Iterable[str]] = ..., support_class: _Optional[str] = ..., execution_state: _Optional[str] = ..., notes: _Optional[_Iterable[str]] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class GetGridRequest(_message.Message):
-    __slots__ = ("capabilities",)
+    __slots__ = ("capabilities", "manifest_only")
     CAPABILITIES_FIELD_NUMBER: _ClassVar[int]
+    MANIFEST_ONLY_FIELD_NUMBER: _ClassVar[int]
     capabilities: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, capabilities: _Optional[_Iterable[str]] = ...) -> None: ...
+    manifest_only: bool
+    def __init__(self, capabilities: _Optional[_Iterable[str]] = ..., manifest_only: _Optional[bool] = ...) -> None: ...
 
 class GetGridResponse(_message.Message):
     __slots__ = ("grid",)

@@ -31,6 +31,18 @@ describe("large HTML loading", () => {
     expect(read).not.toHaveBeenCalled();
   });
 
+  it("opens a large HTML page on request and scopes permission to its size", async () => {
+    const size = 59 * 1024 * 1024;
+    read.mockResolvedValueOnce(bytes("<h1>Portfolio</h1>"));
+    const { result, rerender } = renderHook((sizeBytes: number) => useHtmlPreview(model({ sizeBytes }), null), { initialProps: size });
+    act(() => result.current.openLarge?.());
+    await waitFor(() => expect(result.current.content).toContain("Portfolio"));
+    expect(read).toHaveBeenCalledWith("/blob/large-html", size, expect.any(AbortSignal));
+    rerender(size + 1);
+    expect(result.current.openLarge).toBeTypeOf("function");
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
   it("does not fetch files above the bounded HTML budget", () => {
     const { result } = renderHook(() => useHtmlPreview(model({ sizeBytes: MAX_HTML_PREVIEW_BYTES + 1 }), null));
     expect(result.current.error).toBe("limit");

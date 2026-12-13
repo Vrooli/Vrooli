@@ -9,7 +9,7 @@ import (
 )
 
 func runOpenRGBNativeCapsule(args []string, stderr io.Writer) (bool, int) {
-	if len(args) == 0 || args[0] != "__vrooli-openrgb-native-capsule" {
+	if !isOpenRGBNativeCapsuleInvocation(args) {
 		return false, 0
 	}
 	if len(args) != 2 {
@@ -21,4 +21,8 @@ func runOpenRGBNativeCapsule(args []string, stderr io.Writer) (bool, int) {
 		return true, 1
 	}
 	return true, 0
+}
+
+func isOpenRGBNativeCapsuleInvocation(args []string) bool {
+	return len(args) > 0 && args[0] == "__vrooli-openrgb-native-capsule"
 }

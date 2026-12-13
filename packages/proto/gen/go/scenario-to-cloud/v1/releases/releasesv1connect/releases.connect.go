@@ -39,6 +39,9 @@ const (
 	// ReleasesServiceGetReleaseProcedure is the fully-qualified name of the ReleasesService's
 	// GetRelease RPC.
 	ReleasesServiceGetReleaseProcedure = "/vrooli.scenario_to_cloud.v1.releases.ReleasesService/GetRelease"
+	// ReleasesServiceListReleasesProcedure is the fully-qualified name of the ReleasesService's
+	// ListReleases RPC.
+	ReleasesServiceListReleasesProcedure = "/vrooli.scenario_to_cloud.v1.releases.ReleasesService/ListReleases"
 	// ReleasesServiceVerifyReleaseProcedure is the fully-qualified name of the ReleasesService's
 	// VerifyRelease RPC.
 	ReleasesServiceVerifyReleaseProcedure = "/vrooli.scenario_to_cloud.v1.releases.ReleasesService/VerifyRelease"
@@ -52,6 +55,10 @@ type ReleasesServiceClient interface {
 	BuildRelease(context.Context, *connect.Request[releases.BuildReleaseRequest]) (*connect.Response[releases.BuildReleaseResponse], error)
 	// GetRelease reads one stored release by digest.
 	GetRelease(context.Context, *connect.Request[releases.GetReleaseRequest]) (*connect.Response[releases.GetReleaseResponse], error)
+	// ListReleases returns a bounded page of immutable release candidates.
+	// page_size defaults to 25 and is capped at 100; page_token is an opaque
+	// numeric offset returned by the previous response.
+	ListReleases(context.Context, *connect.Request[releases.ListReleasesRequest]) (*connect.Response[releases.ListReleasesResponse], error)
 	// VerifyRelease runs every cloud-side trust check without writing.
 	VerifyRelease(context.Context, *connect.Request[releases.VerifyReleaseRequest]) (*connect.Response[releases.VerifyReleaseResponse], error)
 }
@@ -80,6 +87,12 @@ func NewReleasesServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(releasesServiceMethods.ByName("GetRelease")),
 			connect.WithClientOptions(opts...),
 		),
+		listReleases: connect.NewClient[releases.ListReleasesRequest, releases.ListReleasesResponse](
+			httpClient,
+			baseURL+ReleasesServiceListReleasesProcedure,
+			connect.WithSchema(releasesServiceMethods.ByName("ListReleases")),
+			connect.WithClientOptions(opts...),
+		),
 		verifyRelease: connect.NewClient[releases.VerifyReleaseRequest, releases.VerifyReleaseResponse](
 			httpClient,
 			baseURL+ReleasesServiceVerifyReleaseProcedure,
@@ -93,6 +106,7 @@ func NewReleasesServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 type releasesServiceClient struct {
 	buildRelease  *connect.Client[releases.BuildReleaseRequest, releases.BuildReleaseResponse]
 	getRelease    *connect.Client[releases.GetReleaseRequest, releases.GetReleaseResponse]
+	listReleases  *connect.Client[releases.ListReleasesRequest, releases.ListReleasesResponse]
 	verifyRelease *connect.Client[releases.VerifyReleaseRequest, releases.VerifyReleaseResponse]
 }
 
@@ -104,6 +118,11 @@ func (c *releasesServiceClient) BuildRelease(ctx context.Context, req *connect.R
 // GetRelease calls vrooli.scenario_to_cloud.v1.releases.ReleasesService.GetRelease.
 func (c *releasesServiceClient) GetRelease(ctx context.Context, req *connect.Request[releases.GetReleaseRequest]) (*connect.Response[releases.GetReleaseResponse], error) {
 	return c.getRelease.CallUnary(ctx, req)
+}
+
+// ListReleases calls vrooli.scenario_to_cloud.v1.releases.ReleasesService.ListReleases.
+func (c *releasesServiceClient) ListReleases(ctx context.Context, req *connect.Request[releases.ListReleasesRequest]) (*connect.Response[releases.ListReleasesResponse], error) {
+	return c.listReleases.CallUnary(ctx, req)
 }
 
 // VerifyRelease calls vrooli.scenario_to_cloud.v1.releases.ReleasesService.VerifyRelease.
@@ -119,6 +138,10 @@ type ReleasesServiceHandler interface {
 	BuildRelease(context.Context, *connect.Request[releases.BuildReleaseRequest]) (*connect.Response[releases.BuildReleaseResponse], error)
 	// GetRelease reads one stored release by digest.
 	GetRelease(context.Context, *connect.Request[releases.GetReleaseRequest]) (*connect.Response[releases.GetReleaseResponse], error)
+	// ListReleases returns a bounded page of immutable release candidates.
+	// page_size defaults to 25 and is capped at 100; page_token is an opaque
+	// numeric offset returned by the previous response.
+	ListReleases(context.Context, *connect.Request[releases.ListReleasesRequest]) (*connect.Response[releases.ListReleasesResponse], error)
 	// VerifyRelease runs every cloud-side trust check without writing.
 	VerifyRelease(context.Context, *connect.Request[releases.VerifyReleaseRequest]) (*connect.Response[releases.VerifyReleaseResponse], error)
 }
@@ -142,6 +165,12 @@ func NewReleasesServiceHandler(svc ReleasesServiceHandler, opts ...connect.Handl
 		connect.WithSchema(releasesServiceMethods.ByName("GetRelease")),
 		connect.WithHandlerOptions(opts...),
 	)
+	releasesServiceListReleasesHandler := connect.NewUnaryHandler(
+		ReleasesServiceListReleasesProcedure,
+		svc.ListReleases,
+		connect.WithSchema(releasesServiceMethods.ByName("ListReleases")),
+		connect.WithHandlerOptions(opts...),
+	)
 	releasesServiceVerifyReleaseHandler := connect.NewUnaryHandler(
 		ReleasesServiceVerifyReleaseProcedure,
 		svc.VerifyRelease,
@@ -154,6 +183,8 @@ func NewReleasesServiceHandler(svc ReleasesServiceHandler, opts ...connect.Handl
 			releasesServiceBuildReleaseHandler.ServeHTTP(w, r)
 		case ReleasesServiceGetReleaseProcedure:
 			releasesServiceGetReleaseHandler.ServeHTTP(w, r)
+		case ReleasesServiceListReleasesProcedure:
+			releasesServiceListReleasesHandler.ServeHTTP(w, r)
 		case ReleasesServiceVerifyReleaseProcedure:
 			releasesServiceVerifyReleaseHandler.ServeHTTP(w, r)
 		default:
@@ -171,6 +202,10 @@ func (UnimplementedReleasesServiceHandler) BuildRelease(context.Context, *connec
 
 func (UnimplementedReleasesServiceHandler) GetRelease(context.Context, *connect.Request[releases.GetReleaseRequest]) (*connect.Response[releases.GetReleaseResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.scenario_to_cloud.v1.releases.ReleasesService.GetRelease is not implemented"))
+}
+
+func (UnimplementedReleasesServiceHandler) ListReleases(context.Context, *connect.Request[releases.ListReleasesRequest]) (*connect.Response[releases.ListReleasesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.scenario_to_cloud.v1.releases.ReleasesService.ListReleases is not implemented"))
 }
 
 func (UnimplementedReleasesServiceHandler) VerifyRelease(context.Context, *connect.Request[releases.VerifyReleaseRequest]) (*connect.Response[releases.VerifyReleaseResponse], error) {

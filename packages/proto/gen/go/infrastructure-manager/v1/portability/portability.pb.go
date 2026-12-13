@@ -1639,7 +1639,9 @@ func (x *ObservedSafeguard) GetObservedAt() *timestamppb.Timestamp {
 type GetGridRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// capabilities optionally narrows the grid. Empty means the whole grid.
-	Capabilities  []string `protobuf:"bytes,1,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
+	Capabilities []string `protobuf:"bytes,1,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
+	// Skip live safeguard probes when rendering the repository's declared ledger.
+	ManifestOnly  bool `protobuf:"varint,2,opt,name=manifest_only,json=manifestOnly,proto3" json:"manifest_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1679,6 +1681,13 @@ func (x *GetGridRequest) GetCapabilities() []string {
 		return x.Capabilities
 	}
 	return nil
+}
+
+func (x *GetGridRequest) GetManifestOnly() bool {
+	if x != nil {
+		return x.ManifestOnly
+	}
+	return false
 }
 
 type GetGridResponse struct {
@@ -2708,9 +2717,10 @@ const file_infrastructure_manager_v1_portability_portability_proto_rawDesc = "" 
 	"\x0fexecution_state\x18\x06 \x01(\tR\x0eexecutionState\x12\x14\n" +
 	"\x05notes\x18\a \x03(\tR\x05notes\x12;\n" +
 	"\vobserved_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"observedAt\"4\n" +
+	"observedAt\"Y\n" +
 	"\x0eGetGridRequest\x12\"\n" +
-	"\fcapabilities\x18\x01 \x03(\tR\fcapabilities\"Y\n" +
+	"\fcapabilities\x18\x01 \x03(\tR\fcapabilities\x12#\n" +
+	"\rmanifest_only\x18\x02 \x01(\bR\fmanifestOnly\"Y\n" +
 	"\x0fGetGridResponse\x12F\n" +
 	"\x04grid\x18\x01 \x01(\v22.vrooli.infrastructure_manager.v1.portability.GridR\x04grid\"6\n" +
 	"\x14GetCapabilityRequest\x12\x1e\n" +

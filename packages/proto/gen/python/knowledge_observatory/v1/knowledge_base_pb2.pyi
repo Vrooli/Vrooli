@@ -36,14 +36,34 @@ class DocumentHit(_message.Message):
     def __init__(self, path: _Optional[str] = ..., title: _Optional[str] = ..., snippet: _Optional[str] = ..., score: _Optional[float] = ..., metadata: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ...) -> None: ...
 
 class SearchDocumentsResponse(_message.Message):
-    __slots__ = ("results", "method", "reranker")
+    __slots__ = ("results", "method", "reranker", "generation_id", "generation_collection", "generation_state", "semantic_state", "degradation_code", "source_digest", "source_count", "source_exclusion_digest", "excluded_source_count", "source_coverage_state")
     RESULTS_FIELD_NUMBER: _ClassVar[int]
     METHOD_FIELD_NUMBER: _ClassVar[int]
     RERANKER_FIELD_NUMBER: _ClassVar[int]
+    GENERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    GENERATION_COLLECTION_FIELD_NUMBER: _ClassVar[int]
+    GENERATION_STATE_FIELD_NUMBER: _ClassVar[int]
+    SEMANTIC_STATE_FIELD_NUMBER: _ClassVar[int]
+    DEGRADATION_CODE_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_COUNT_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_EXCLUSION_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    EXCLUDED_SOURCE_COUNT_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_COVERAGE_STATE_FIELD_NUMBER: _ClassVar[int]
     results: _containers.RepeatedCompositeFieldContainer[DocumentHit]
     method: str
     reranker: str
-    def __init__(self, results: _Optional[_Iterable[_Union[DocumentHit, _Mapping]]] = ..., method: _Optional[str] = ..., reranker: _Optional[str] = ...) -> None: ...
+    generation_id: str
+    generation_collection: str
+    generation_state: str
+    semantic_state: str
+    degradation_code: str
+    source_digest: str
+    source_count: int
+    source_exclusion_digest: str
+    excluded_source_count: int
+    source_coverage_state: str
+    def __init__(self, results: _Optional[_Iterable[_Union[DocumentHit, _Mapping]]] = ..., method: _Optional[str] = ..., reranker: _Optional[str] = ..., generation_id: _Optional[str] = ..., generation_collection: _Optional[str] = ..., generation_state: _Optional[str] = ..., semantic_state: _Optional[str] = ..., degradation_code: _Optional[str] = ..., source_digest: _Optional[str] = ..., source_count: _Optional[int] = ..., source_exclusion_digest: _Optional[str] = ..., excluded_source_count: _Optional[int] = ..., source_coverage_state: _Optional[str] = ...) -> None: ...
 
 class InspectDocumentRequest(_message.Message):
     __slots__ = ("path", "offset", "limit", "expected_sha256", "allow_missing")

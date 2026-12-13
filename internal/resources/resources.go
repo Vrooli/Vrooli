@@ -220,10 +220,19 @@ func (c *Controller) runResourceCommand(ctx context.Context, name, operation str
 // args[0] is treated as the operation name for error attribution; pass the
 // full argv including subcommand flags.
 func (c *Controller) RunResourceCLI(name string, args []string, stdout, stderr io.Writer) error {
+	return c.RunResourceCLIContext(context.Background(), name, args, stdout, stderr)
+}
+
+// RunResourceCLIContext invokes a resource-local verb with caller-owned
+// cancellation. args[0] is the operation name for error attribution.
+func (c *Controller) RunResourceCLIContext(ctx context.Context, name string, args []string, stdout, stderr io.Writer) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if len(args) == 0 {
 		return fmt.Errorf("run resource CLI %s: args must include the operation name", name)
 	}
-	return c.runResourceCommand(context.Background(), name, args[0], args[1:], stdout, stderr)
+	return c.runResourceCommand(ctx, name, args[0], args[1:], stdout, stderr)
 }
 
 func (c *Controller) SetEnabled(name string, enabled bool) error {
@@ -436,18 +445,6 @@ func (c *Controller) EnabledResourceNames() ([]string, error) {
 	}
 	slices.Sort(names)
 	return names, nil
-}
-
-// ResourceRequired reports whether the project configuration marks a resource
-// as semantically required. This is distinct from the operator's enabled
-// choice: an enabled resource may still be an optional capability whose
-// absence has a documented fallback.
-func (c *Controller) ResourceRequired(name string) (bool, error) {
-	entries, err := c.readConfigEntries()
-	if err != nil {
-		return false, err
-	}
-	return entries[name].Required, nil
 }
 
 // seedOperatorState adopts legacy repository enabled values once. The

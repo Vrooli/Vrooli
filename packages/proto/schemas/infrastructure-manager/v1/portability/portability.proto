@@ -246,6 +246,8 @@ message ObservedSafeguard {
 message GetGridRequest {
   // capabilities optionally narrows the grid. Empty means the whole grid.
   repeated string capabilities = 1;
+  // Skip live safeguard probes when rendering the repository's declared ledger.
+  bool manifest_only = 2;
 }
 
 message GetGridResponse {

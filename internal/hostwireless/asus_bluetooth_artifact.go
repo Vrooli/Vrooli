@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/vrooli/vrooli/internal/artifactlock"
@@ -30,7 +31,7 @@ func publishBluetoothFirmware(ctx context.Context, r BluetoothFirmwareQualificat
 		return r, err
 	}
 	defer broker.Close()
-	lease, err := broker.ReserveDisk(ctx, "host-wireless:asus-mt6639", artifactRoot, bluetoothPublicationPeak, 0)
+	lease, err := broker.ReserveDiskJob(ctx, capacity.DiskJobRequest{OwnerID: "host-wireless:asus-mt6639", JobID: strconv.FormatInt(time.Now().UTC().UnixNano(), 10), Paths: []capacity.DiskJobPath{{Path: artifactRoot, Role: "bluetooth firmware publication", PeakBytes: bluetoothPublicationPeak}}})
 	if err != nil {
 		return r, err
 	}

@@ -276,9 +276,8 @@ func TestActuateDebounceAndIdempotency(t *testing.T) {
 	}
 }
 
-// Degrade is always preferred over preempt: a holder WITH a degrade rung is
-// degraded (not preempted) even when preempt is enabled.
-func TestActuatePrefersDegradeOverPreempt(t *testing.T) {
+// A holder with a lower rung gives capacity back by stepping down to it.
+func TestActuateStepsAHolderDownItsLadder(t *testing.T) {
 	ctx := context.Background()
 	clk := testenv.NewClock(time.Date(2026, 6, 22, 12, 0, 0, 0, time.UTC))
 	store := testenv.NewSQLiteStore(t, "capacity.db", func(path string) (*SQLiteStore, error) {
@@ -288,32 +287,24 @@ func TestActuatePrefersDegradeOverPreempt(t *testing.T) {
 	clk.Advance(2 * DefaultIdleGrace)
 
 	policy := DefaultPolicy()
-	policy.PreemptEnabled = true // even so, degrade is chosen because a rung exists
-
 	plan := PlanEscalation(PriorityInteractive, 4<<30, []CapacityClaim{mustGet(t, store, holder.ClaimID)}, policy, clk.Now())
-	for _, a := range plan.Actions {
-		if a.Action == ActionPreempt {
-			t.Fatalf("plan chose preempt while a degrade rung exists: %+v", plan.Actions)
-		}
-	}
 	exec := newFakeExecutor()
 	if _, err := Actuate(ctx, plan, store, exec, policy, clk.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if got := mustGet(t, store, holder.ClaimID); got.Status != StatusDegraded {
-		t.Errorf("holder status = %q, want degraded (not preempted)", got.Status)
+		t.Errorf("holder status = %q, want degraded", got.Status)
 	}
 }
 
-// Preempt only runs when policy.PreemptEnabled; a profile-less idle holder is
-// preempted (recorded) when enabled, and merely warned when disabled.
-func TestActuatePreemptGatedByPolicy(t *testing.T) {
+// A holder with no lower rung gives nothing back: the plan only reports it,
+// and actuation leaves the claim as it was.
+func TestActuateNeverStopsAHolderWithoutARung(t *testing.T) {
 	ctx := context.Background()
 	clk := testenv.NewClock(time.Date(2026, 6, 22, 12, 0, 0, 0, time.UTC))
 	store := testenv.NewSQLiteStore(t, "capacity.db", func(path string) (*SQLiteStore, error) {
 		return NewSQLiteStore(context.Background(), Config{DBPath: path, Clock: clk})
 	})
-	// A profile-less holder: no degrade rung, so reclaim must preempt.
 	c := CapacityClaim{
 		OwnerKind: OwnerKindResource, OwnerID: "bulk", ResourceKind: ResourceKindVRAM,
 		GPUIndex: gpu(0), AmountBytes: 4 << 30, PreferredBytes: 4 << 30, FloorBytes: 4 << 30,
@@ -325,29 +316,16 @@ func TestActuatePreemptGatedByPolicy(t *testing.T) {
 	}
 	clk.Advance(2 * DefaultIdleGrace)
 
-	// Disabled: plan warns, actuator does not preempt.
-	disabled := DefaultPolicy()
-	planOff := PlanEscalation(PriorityInteractive, 4<<30, []CapacityClaim{mustGet(t, store, holder.ClaimID)}, disabled, clk.Now())
-	if _, err := Actuate(ctx, planOff, store, newFakeExecutor(), disabled, clk.Now()); err != nil {
-		t.Fatal(err)
-	}
-	if got := mustGet(t, store, holder.ClaimID); got.Status == StatusPreempted {
-		t.Error("claim preempted while preempt disabled")
-	}
-
-	// Enabled: plan preempts, actuator records it.
-	enabled := DefaultPolicy()
-	enabled.PreemptEnabled = true
-	planOn := PlanEscalation(PriorityInteractive, 4<<30, []CapacityClaim{mustGet(t, store, holder.ClaimID)}, enabled, clk.Now())
-	res, err := Actuate(ctx, planOn, store, newFakeExecutor(), enabled, clk.Now())
+	policy := DefaultPolicy()
+	plan := PlanEscalation(PriorityInteractive, 4<<30, []CapacityClaim{mustGet(t, store, holder.ClaimID)}, policy, clk.Now())
+	exec := newFakeExecutor()
+	res, err := Actuate(ctx, plan, store, exec, policy, clk.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.FreedBytes != 0 {
-		t.Errorf("freed = %d, want zero from ledger-only intent", res.FreedBytes)
-	}
-	if got := mustGet(t, store, holder.ClaimID); got.Status != StatusPreempted {
-		t.Errorf("holder status = %q, want preempted", got.Status)
+	got := mustGet(t, store, holder.ClaimID)
+	if res.FreedBytes != 0 || len(exec.calls) != 0 || got.Status != StatusGranted || got.Generation != holder.Generation {
+		t.Fatalf("a holder without a rung was acted on: result=%+v claim=%+v", res, got)
 	}
 }
 
@@ -419,31 +397,6 @@ func TestActuateHeartbeatDoesNotInvalidatePlan(t *testing.T) {
 	}
 }
 
-func TestPreemptIntentDoesNotClaimPhysicalMemoryFreed(t *testing.T) {
-	ctx := context.Background()
-	clk := testenv.NewClock(time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC))
-	store := testenv.NewSQLiteStore(t, "capacity.db", func(path string) (*SQLiteStore, error) { return NewSQLiteStore(ctx, Config{DBPath: path, Clock: clk}) })
-	c := residentClaim("holder")
-	c.DegradeProfile = nil
-	c.Priority = PriorityBatch
-	created, err := store.CreateClaim(ctx, c, time.Hour)
-	if err != nil {
-		t.Fatal(err)
-	}
-	clk.Advance(2 * DefaultIdleGrace)
-	policy := DefaultPolicy()
-	policy.PreemptEnabled = true
-	plan := PlanEscalation(PriorityInteractive, gib, []CapacityClaim{created}, policy, clk.Now())
-	exec := newFakeExecutor()
-	result, err := Actuate(ctx, plan, store, exec, policy, clk.Now())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result.FreedBytes != 0 || len(result.Outcomes) != 1 || result.Outcomes[0].FreedBytes != 0 || result.Outcomes[0].Applied || len(exec.calls) != 0 {
-		t.Fatalf("ledger-only preempt falsely claimed physical reclaim: %+v calls=%v", result, exec.calls)
-	}
-}
-
 type callbackExecutor func(context.Context, string, string, []string) error
 
 func (f callbackExecutor) Apply(ctx context.Context, owner, verb string, args []string) error {
@@ -489,97 +442,42 @@ func TestActuateDoesNotRewriteWorkActivatedDuringCallback(t *testing.T) {
 	}
 }
 
-func TestUpshiftAndPreemptRefuseWorkActivatedAfterPlanning(t *testing.T) {
-	for _, kind := range []string{"upshift", "preempt"} {
-		t.Run(kind, func(t *testing.T) {
-			ctx := context.Background()
-			clk := testenv.NewClock(time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC))
-			store := testenv.NewSQLiteStore(t, "capacity.db", func(path string) (*SQLiteStore, error) { return NewSQLiteStore(ctx, Config{DBPath: path, Clock: clk}) })
-			c := residentClaim("holder")
-			c.DegradeProfile = ladderProfile()
-			c.AmountBytes = 8 * gib
-			c.PreferredBytes = 8 * gib
-			c.FloorBytes = 2 * gib
-			c.Priority = PriorityBatch
-			if kind == "preempt" {
-				c.DegradeProfile = nil
-			}
-			created, err := store.CreateClaim(ctx, c, time.Hour)
-			if err != nil {
-				t.Fatal(err)
-			}
-			policy := DefaultPolicy()
-			policy.PreemptEnabled = true
-			if kind == "upshift" {
-				created, err = store.DegradeClaim(ctx, created.ClaimID, created.Generation, "small", 2*gib)
-				if err != nil {
-					t.Fatal(err)
-				}
-			}
-			clk.Advance(2 * DefaultDegradeDebounce)
-			var plan EscalationPlan
-			if kind == "upshift" {
-				plan = PlanUpshiftAll([]CapacityClaim{created}, snapshotWith(16, 2), policy, clk.Now())
-			} else {
-				plan = PlanEscalation(PriorityInteractive, gib, []CapacityClaim{created}, policy, clk.Now())
-			}
-			if len(plan.Actions) != 1 {
-				t.Fatal(plan)
-			}
-			active, err := store.ReportActivity(ctx, created.ClaimID, created.Generation, ActivityActive)
-			if err != nil {
-				t.Fatal(err)
-			}
-			exec := newFakeExecutor()
-			res, err := Actuate(ctx, plan, store, exec, policy, clk.Now())
-			if err != nil {
-				t.Fatal(err)
-			}
-			after := mustGet(t, store, created.ClaimID)
-			if len(exec.calls) != 0 || after.Status != active.Status || after.Generation != active.Generation || res.FreedBytes != 0 || !res.Outcomes[0].Skipped {
-				t.Fatalf("stale %s acted: %+v / %+v", kind, res, after)
-			}
-		})
-	}
-}
-
-type activityOnReadStore struct {
-	ClaimRepository
-	beforeReturn func()
-}
-
-func (s activityOnReadStore) GetClaim(ctx context.Context, id string) (CapacityClaim, error) {
-	c, err := s.ClaimRepository.GetClaim(ctx, id)
-	if err == nil {
-		s.beforeReturn()
-	}
-	return c, err
-}
-
-func TestPreemptChecksActivityAtomicallyAtLedgerMutation(t *testing.T) {
+func TestUpshiftRefusesWorkActivatedAfterPlanning(t *testing.T) {
 	ctx := context.Background()
 	clk := testenv.NewClock(time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC))
 	store := testenv.NewSQLiteStore(t, "capacity.db", func(path string) (*SQLiteStore, error) { return NewSQLiteStore(ctx, Config{DBPath: path, Clock: clk}) })
-	c, err := store.CreateClaim(ctx, residentClaim("holder"), time.Hour)
+	c := residentClaim("holder")
+	c.DegradeProfile = ladderProfile()
+	c.AmountBytes = 8 * gib
+	c.PreferredBytes = 8 * gib
+	c.FloorBytes = 2 * gib
+	c.Priority = PriorityBatch
+	created, err := store.CreateClaim(ctx, c, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
-	clk.Advance(2 * DefaultIdleGrace)
 	policy := DefaultPolicy()
-	policy.PreemptEnabled = true
-	plan := PlanEscalation(PriorityInteractive, gib, []CapacityClaim{c}, policy, clk.Now())
-	wrapped := activityOnReadStore{ClaimRepository: store, beforeReturn: func() {
-		if _, err := store.ReportActivity(ctx, c.ClaimID, c.Generation, ActivityActive); err != nil {
-			t.Fatal(err)
-		}
-	}}
-	result, err := Actuate(ctx, plan, wrapped, newFakeExecutor(), policy, clk.Now())
+	created, err = store.DegradeClaim(ctx, created.ClaimID, created.Generation, "small", 2*gib)
 	if err != nil {
 		t.Fatal(err)
 	}
-	after := mustGet(t, store, c.ClaimID)
-	if after.Status != StatusGranted || after.ActivityState != ActivityActive || result.FreedBytes != 0 || len(result.Outcomes) != 1 || result.Outcomes[0].Err == "" {
-		t.Fatalf("preempt raced activation: %+v / %+v", result, after)
+	clk.Advance(2 * DefaultDegradeDebounce)
+	plan := PlanUpshiftAll([]CapacityClaim{created}, snapshotWith(16, 2), policy, clk.Now())
+	if len(plan.Actions) != 1 {
+		t.Fatal(plan)
+	}
+	active, err := store.ReportActivity(ctx, created.ClaimID, created.Generation, ActivityActive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec := newFakeExecutor()
+	res, err := Actuate(ctx, plan, store, exec, policy, clk.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := mustGet(t, store, created.ClaimID)
+	if len(exec.calls) != 0 || after.Status != active.Status || after.Generation != active.Generation || res.FreedBytes != 0 || !res.Outcomes[0].Skipped {
+		t.Fatalf("stale upshift acted: %+v / %+v", res, after)
 	}
 }
 
@@ -600,7 +498,7 @@ func TestDecideEnforceReclaimNeverSubstitutesOtherGPU(t *testing.T) {
 		t.Fatal(err)
 	}
 	clk.Advance(2 * DefaultIdleGrace)
-	ledger := []CapacityClaim{other, wanted}
+	ledger := []CapacityClaim{other, seenLoaded(wanted, clk.Now())}
 	req := CapacityRequest{OwnerID: "new", ResourceKind: ResourceKindVRAM, GPUIndex: gpu(0), PreferredBytes: 12 * gib, FloorBytes: 12 * gib, Priority: PriorityInteractive}
 	verdict := Decide(req, snapshotWith(16, 8), ledger, DefaultPolicy(), clk.Now())
 	if !verdict.Granted() || verdict.ReclaimBytes != 4*gib || len(verdict.ReclaimTargets) != 1 || verdict.ReclaimTargets[0] != wanted.ClaimID {

@@ -45,10 +45,21 @@ func (c *Contract) WalkSource(repoRoot string, fn fs.WalkDirFunc) error {
 		if strings.TrimSpace(sourceRoot) == "" {
 			continue
 		}
-		err := filepath.WalkDir(filepath.Join(root, filepath.FromSlash(sourceRoot)), func(current string, entry fs.DirEntry, walkErr error) error {
+		absoluteSourceRoot := filepath.Join(root, filepath.FromSlash(sourceRoot))
+		err := filepath.WalkDir(absoluteSourceRoot, func(current string, entry fs.DirEntry, walkErr error) error {
 			if walkErr == nil && entry.IsDir() {
 				if sourceWalkSkippedDirs[entry.Name()] {
 					return fs.SkipDir
+				}
+				if sourceRoot == c.doc.Layout.ScenarioDir {
+					if relative, relErr := filepath.Rel(absoluteSourceRoot, current); relErr == nil {
+						parts := strings.Split(filepath.ToSlash(relative), "/")
+						if len(parts) == 2 && strings.HasPrefix(parts[1], "vrooli-build-") {
+							// The root .gitignore classifies these captured scenario roots
+							// as generated build state, not live source surfaces.
+							return fs.SkipDir
+						}
+					}
 				}
 				if entry.Name() == path.Base(docsDir) && isOwnerDocsDir(index, root, current) {
 					return fs.SkipDir

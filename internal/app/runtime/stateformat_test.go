@@ -25,7 +25,7 @@ func TestNativeStateFormatManifestCoversEveryOwner(t *testing.T) {
 		if _, declared := versionedStateStores[store.Name]; !declared {
 			t.Fatalf("store %q has no registry entry", store.Name)
 		}
-		if len(store.Schemas) != 1 || store.Schemas[store.Write] == "" {
+		if store.Schemas[store.Write] == "" {
 			t.Fatalf("store %q has no write-version digest: %+v", store.Name, store)
 		}
 		// A forced transition can only recover a store that declares the files

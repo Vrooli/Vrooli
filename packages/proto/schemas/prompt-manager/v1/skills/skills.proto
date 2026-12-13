@@ -12,6 +12,8 @@ service SkillsService {
   rpc CreateSkill(CreateSkillRequest) returns (CreateSkillResponse);
   rpc UpdateSkill(UpdateSkillRequest) returns (UpdateSkillResponse);
   rpc DeleteSkill(DeleteSkillRequest) returns (DeleteSkillResponse);
+  rpc RetireSkill(RetireSkillRequest) returns (RetireSkillResponse);
+  rpc RestoreRetiredSkill(RestoreRetiredSkillRequest) returns (RestoreRetiredSkillResponse);
   rpc SyncSkills(SyncSkillsRequest) returns (SyncSkillsResponse);
   rpc RateSkill(RateSkillRequest) returns (RateSkillResponse);
   rpc RecordSkillUsage(RecordSkillUsageRequest) returns (RecordSkillUsageResponse);
@@ -205,6 +207,27 @@ message UpdateSkillResponse { Skill skill = 1; }
 
 message DeleteSkillRequest { string id = 1; }
 message DeleteSkillResponse { string id = 1; bool deleted = 2; }
+
+// RetireSkill requires a complete zero-caller/use review. Evidence references
+// must identify the graph, repository, usage, and external-caller inventories;
+// the owner also checks persisted usage before changing active discovery.
+message RetireSkillRequest {
+  string id = 1;
+  string actor = 2;
+  string reason = 3;
+  int32 graph_inbound_edges = 4;
+  int32 repository_mentions = 5;
+  int32 usage_reads_90d = 6;
+  bool external_callers_reviewed = 7;
+  int32 external_caller_count = 8;
+  repeated string evidence_refs = 9;
+}
+message RetireSkillResponse { string id = 1; string status = 2; }
+
+// RestoreRetiredSkill returns an authored retired skill to its original pack.
+// The restore action is appended to lifecycle history; prior evidence remains.
+message RestoreRetiredSkillRequest { string id = 1; string actor = 2; string reason = 3; }
+message RestoreRetiredSkillResponse { string id = 1; string status = 2; }
 
 message SyncSkillsRequest {
   string tag = 1;

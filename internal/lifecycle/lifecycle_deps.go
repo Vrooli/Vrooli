@@ -34,7 +34,10 @@ func (r *Runner) hostProbeDeps() hostProbeDeps {
 	if r.probeCache == nil {
 		r.probeCache = &hostProbeCache{}
 	}
-	return hostProbeDepsForCache(r.probeCache)
+	deps := hostProbeDepsForCache(r.probeCache)
+	deps.computeFreshnessManifest = r.deps.computeFreshnessManifest
+	deps.writeFreshnessManifest = r.deps.writeFreshnessManifest
+	return deps
 }
 
 //nolint:gocyclo // runtime dependency assembly retains optional-resource and compatibility fallbacks.
@@ -66,13 +69,13 @@ func (r *Runner) runtimeDeps() lifecycleDeps {
 		deps.isPIDRunning = defaults.isPIDRunning
 	}
 	if deps.resourceStatus == nil {
-		deps.resourceStatus = func(name string, fast bool) (resourcecontrol.Status, error) {
-			return resources.NewController(r.Root, r.Home).Status(name, fast)
+		deps.resourceStatus = func(ctx context.Context, name string, fast bool) (resourcecontrol.Status, error) {
+			return resources.NewController(r.Root, r.Home).StatusContext(ctx, name, fast)
 		}
 	}
 	if deps.runResource == nil {
-		deps.runResource = func(name string, args []string, stdout, stderr io.Writer) error {
-			return resources.NewController(r.Root, r.Home).Run(name, args, stdout, stderr)
+		deps.runResource = func(ctx context.Context, name string, args []string, stdout, stderr io.Writer) error {
+			return resources.NewController(r.Root, r.Home).RunContext(ctx, name, args, stdout, stderr)
 		}
 	}
 	if deps.resourceManifest == nil {
@@ -81,15 +84,15 @@ func (r *Runner) runtimeDeps() lifecycleDeps {
 		}
 	}
 	if deps.runResourceCLI == nil {
-		deps.runResourceCLI = func(name string, args []string, stdout, stderr io.Writer) error {
+		deps.runResourceCLI = func(ctx context.Context, name string, args []string, stdout, stderr io.Writer) error {
 			manager, err := cliinstall.NewManager(r.Root, r.Home)
 			if err != nil {
 				return fmt.Errorf("ensure resource CLI %s: %w", name, err)
 			}
-			if err := manager.EnsureResourceCLI(name); err != nil {
+			if err := manager.EnsureResourceCLIContext(ctx, name); err != nil {
 				return fmt.Errorf("ensure resource CLI %s: %w", name, err)
 			}
-			return resources.NewController(r.Root, r.Home).RunResourceCLI(name, args, stdout, stderr)
+			return resources.NewController(r.Root, r.Home).RunResourceCLIContext(ctx, name, args, stdout, stderr)
 		}
 	}
 	if deps.cleanStaleLocks == nil {
@@ -105,7 +108,7 @@ func (r *Runner) runtimeDeps() lifecycleDeps {
 		deps.readProcessEnv = process.ReadEnvironment
 	}
 	if deps.enforceHostRequirements == nil {
-		deps.enforceHostRequirements = vrooliruntime.Enforce
+		deps.enforceHostRequirements = vrooliruntime.EnforceContext
 	}
 	if deps.runtimeRegistry == nil {
 		deps.runtimeRegistry = func(ctx context.Context, home string) (scenarioRuntimeStore, error) {
@@ -144,18 +147,37 @@ func (r *Runner) Start(name string, opts StartOptions) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	return r.startOrAttach(key, opts)
+}
+
+func (r *Runner) startOrAttach(key scenarioruntime.InstanceKey, opts StartOptions) (Result, error) {
+	ctx := ctxOrBackground(opts.Context)
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
+	}
 	opts.Variant = key.Variant
+	if err := r.normalizeStartVariantDependencies(key.Scenario, &opts); err != nil {
+		return Result{}, err
+	}
+	ticket, err := r.startTicket(key, opts)
+	if err != nil {
+		return Result{}, err
+	}
 	// Attach-then-take-over loop: a busy lock held by a live in-flight start
 	// is awaited (same verdict, no ErrScenarioBusy); a busy lock whose owner
 	// dies mid-flight is retried so this caller resumes the start. Bounded so
 	// a pathological churn of dying owners cannot spin forever.
 	const maxTakeoverAttempts = 3
 	for attempt := 0; ; attempt++ {
-		release, err := r.acquireScenarioLock(key.Slug())
+		if err := ctx.Err(); err != nil {
+			return Result{}, err
+		}
+		contendedAt := r.runtimeDeps().now()
+		release, err := r.acquireScenarioLockWithMode(key.Slug(), false, ticket)
 		if err == nil {
-			result, startErr := r.startLocked(key.Scenario, opts, newStartSession(opts.Context))
-			release()
-			return result, startErr
+			defer release()
+			opts.lifecycleOperationID = ticket.id
+			return r.startLocked(key.Scenario, opts, newStartSession(ctx))
 		}
 		if !errors.Is(err, ErrScenarioBusy) {
 			r.logError("Scenario start blocked by concurrent invocation", err, logx.AttrScenario, key.Slug())
@@ -165,7 +187,7 @@ func (r *Runner) Start(name string, opts StartOptions) (Result, error) {
 		if loadErr != nil {
 			return Result{}, loadErr
 		}
-		attach := r.attachToInFlightStart(item, err)
+		attach := r.attachToInFlightStart(ctx, item, ticket, contendedAt, err)
 		if attach.takeOver {
 			if attempt+1 >= maxTakeoverAttempts {
 				// Name the holder: "abandoned" alone sent operators hunting for a
@@ -180,7 +202,7 @@ func (r *Runner) Start(name string, opts StartOptions) (Result, error) {
 		}
 		if attach.err != nil {
 			r.logError("Scenario start blocked by concurrent invocation", attach.err, logx.AttrScenario, key.Slug())
-			return Result{}, attach.err
+			return attach.result, attach.err
 		}
 		return attach.result, nil
 	}

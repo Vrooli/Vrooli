@@ -151,15 +151,6 @@ func buildCommandTable[C any](deps rootcli.HandlerDeps[C]) []commandtree.Spec[ro
 			},
 			capacitycli.RenderGC,
 		),
-		capacitycli.CommandRecommend: rootcli.BindService(deps.Stdout, deps.OutputFormat, serviceFactory,
-			func(ctx C, args []string) (capacityapp.RecommendRequest, error) {
-				return capacitycli.ParseRecommendRequest(args)
-			},
-			func(service capacityapp.Service, req capacityapp.RecommendRequest) (capacityapp.RecommendOutput, error) {
-				return service.Recommend(context.Background(), req)
-			},
-			capacitycli.RenderRecommend,
-		),
 		capacitycli.CommandFootprint: rootcli.BindService(deps.Stdout, deps.OutputFormat, serviceFactory,
 			func(ctx C, args []string) (capacityapp.FootprintRequest, error) {
 				return capacitycli.ParseFootprintRequest(args)
@@ -188,17 +179,35 @@ func buildCommandTable[C any](deps rootcli.HandlerDeps[C]) []commandtree.Spec[ro
 			},
 			capacitycli.RenderPolicy,
 		),
-		capacitycli.CommandDiskReserve:      diskReserveHandler(deps),
-		capacitycli.CommandDiskHeartbeat:    diskHeartbeatHandler(deps),
-		capacitycli.CommandDiskExtend:       diskExtendHandler(deps),
-		capacitycli.CommandDiskComplete:     diskCompleteHandler(deps),
-		capacitycli.CommandDiskList:         diskListHandler(deps),
-		capacitycli.CommandDiskReservations: diskReservationsHandler(deps),
-		capacitycli.CommandDiskReconcile:    diskReconcileHandler(deps),
-		capacitycli.CommandDiskObserve:      diskObserveHandler(deps),
-		capacitycli.CommandDiskSample:       diskSampleHandler(deps),
+		capacitycli.CommandDiskReserve:   diskReserveHandler(deps),
+		capacitycli.CommandDiskHeartbeat: diskHeartbeatHandler(deps),
+		capacitycli.CommandDiskExtend:    diskExtendHandler(deps),
+		capacitycli.CommandDiskComplete:  diskCompleteHandler(deps),
+		capacitycli.CommandDiskList:      diskListHandler(deps),
+		capacitycli.CommandDiskReconcile: diskReconcileHandler(deps),
+		capacitycli.CommandDiskObserve:   diskObserveHandler(deps),
+		capacitycli.CommandDiskSample:    diskSampleHandler(deps),
 	}
 	handlerMap[capacitycli.CommandResidency] = residencyHandler(deps)
+	handlerMap[capacitycli.CommandDefer] = deferHandler(deps)
+	handlerMap[capacitycli.CommandQueue] = queueHandler(deps)
+	handlerMap[capacitycli.CommandRun] = runHandler(deps)
+	handlerMap[capacitycli.CommandUsage] = rootcli.BindService(deps.Stdout, deps.OutputFormat, serviceFactory,
+		func(_ C, args []string) (capacityapp.UsageRequest, error) { return capacitycli.ParseUsageRequest(args) },
+		func(service capacityapp.Service, req capacityapp.UsageRequest) (capacityapp.UsageOutput, error) {
+			return service.Usage(context.Background(), req)
+		},
+		capacitycli.RenderUsage,
+	)
+	handlerMap[capacitycli.CommandConsumers] = rootcli.BindService(deps.Stdout, deps.OutputFormat, serviceFactory,
+		func(_ C, args []string) (capacityapp.ConsumersRequest, error) {
+			return capacitycli.ParseConsumersRequest(args)
+		},
+		func(service capacityapp.Service, req capacityapp.ConsumersRequest) (capacityapp.ConsumersOutput, error) {
+			return service.Consumers(context.Background(), req)
+		},
+		capacitycli.RenderConsumers,
+	)
 	return commandtree.BindSpecs(capacitycli.CommandSpecs(), handlerMap)
 }
 
@@ -372,28 +381,6 @@ func diskListHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Handler[C] {
 	}
 }
 
-func diskReservationsHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Handler[C] {
-	return func(ctx C, args []string) error {
-		format, err := deps.OutputFormat(ctx)
-		if err != nil {
-			return err
-		}
-		svc, err := newService(deps, ctx, format)
-		if err != nil {
-			return err
-		}
-		parsed, err := capacitycli.ParseDiskReservationsRequest(args)
-		if err != nil {
-			return err
-		}
-		rows, err := svc.DiskReservationList(context.Background(), engine.DiskReservationFilter{ActiveOnly: parsed.Active, OwnerID: parsed.Owner, FilesystemID: parsed.Filesystem})
-		if err != nil {
-			return err
-		}
-		return renderDiskOutput(deps.Stdout(ctx), format, rows)
-	}
-}
-
 func diskReconcileHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Handler[C] {
 	return func(ctx C, args []string) error {
 		format, err := deps.OutputFormat(ctx)
@@ -407,13 +394,6 @@ func diskReconcileHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Handler[C]
 		parsed, err := capacitycli.ParseDiskReconcileRequest(args)
 		if err != nil {
 			return err
-		}
-		if parsed.Legacy {
-			record, err := svc.DiskReservationReconcile(context.Background(), parsed.LeaseID, parsed.ProcessStopped, parsed.CleanupVerified)
-			if err != nil {
-				return err
-			}
-			return renderDiskOutput(deps.Stdout(ctx), format, record)
 		}
 		receipt, err := svc.DiskJobReconcile(context.Background(), parsed.LeaseID, parsed.ProcessStopped, parsed.CleanupVerified)
 		if err != nil {

@@ -20,67 +20,6 @@ import (
 	"github.com/vrooli/vrooli/internal/shell"
 )
 
-// killClaimedPortOrphansContext clears a listener that is still holding a port
-// this instance claimed when stop began. A claimed port is stronger evidence
-// than a process record: the registry observed the listener there while the
-// instance was live, and the claim is released only after teardown. Killing is
-// limited to (a) listeners still carrying this exact scenario+variant
-// identity, and (b) the specific PID the claim observed on that port. A
-// managed listener owned by another scenario is never touched, even when it
-// occupies the same numeric port after a crash.
-func (r *Runner) killClaimedPortOrphansContext(ctx context.Context, portsToCheck map[int]struct{}, claimListenerPIDs map[int][]int, key scenarioruntime.InstanceKey) error {
-	if len(portsToCheck) == 0 {
-		return nil
-	}
-	key = key.Normalize()
-	deps := r.runtimeDeps()
-	targets := make(map[int]struct{})
-	for port := range portsToCheck {
-		inspection := deps.inspectPort(port)
-		if !inspection.Inspection.Available {
-			continue
-		}
-		known := make(map[int]struct{}, len(claimListenerPIDs[port]))
-		for _, pid := range claimListenerPIDs[port] {
-			if pid > 0 {
-				known[pid] = struct{}{}
-			}
-		}
-		for _, listener := range inspection.Listeners {
-			_, observedOnClaim := known[listener.PID]
-			env, envErr := deps.readProcessEnv(listener.PID)
-			if envErr == nil {
-				if strings.EqualFold(strings.TrimSpace(env["VROOLI_LIFECYCLE_MANAGED"]), "true") {
-					listenerKey := scenarioruntime.InstanceKey{
-						Scenario: strings.TrimSpace(env["VROOLI_SCENARIO"]),
-						Variant:  strings.TrimSpace(env[scenarioruntime.EnvVariant]),
-					}.Normalize()
-					if listenerKey != key {
-						// Never reach across a scenario or variant boundary.
-						continue
-					}
-					targets[listener.PID] = struct{}{}
-					continue
-				}
-			}
-			if observedOnClaim {
-				// The process no longer carries a managed environment, but it
-				// is the exact PID the claim observed listening on the port it
-				// was assigned. That is this instance's orphan.
-				targets[listener.PID] = struct{}{}
-			}
-		}
-	}
-	if len(targets) == 0 {
-		return nil
-	}
-	pids := make([]int, 0, len(targets))
-	for pid := range targets {
-		pids = append(pids, pid)
-	}
-	return r.terminatePIDs(ctx, pids)
-}
-
 func (r *Runner) cleanupFixedPortOrphans(item scenario.Scenario) error {
 	key := scenarioruntime.InstanceKey{Scenario: item.Slug, Variant: item.Variant}.Normalize()
 	portsToCheck := liveFixedPorts(item.Manifest, key)
@@ -368,20 +307,10 @@ func liveFixedPorts(manifest scenario.ServiceManifest, key scenarioruntime.Insta
 	return ports
 }
 
-// envPortOrphanStrict disables the aggressive start-time fallback. When set
-// to "true" the start path only kills listeners whose env vars positively
-// identify them as this scenario's children; any other listener causes the
-// usual "port already in use" error to surface so the operator can diagnose
-// it. Leave unset in production — orphan children that lost env inheritance
-// (node grandchildren under vite, for example) are the common real cause.
-const envPortOrphanStrict = "VROOLI_PORT_ORPHAN_STRICT"
-
 func (r *Runner) killManagedScenarioListenersContext(ctx context.Context, portsToCheck map[int]struct{}, key scenarioruntime.InstanceKey) error {
 	key = key.Normalize()
-	scenarioName := key.Slug()
 	deps := r.runtimeDeps()
 	targets := make(map[int]struct{})
-	fallbackPorts := make(map[int][]int) // port -> pids seen without env match
 	for port := range portsToCheck {
 		inspection := deps.inspectPort(port)
 		if !inspection.Inspection.Available {
@@ -390,11 +319,9 @@ func (r *Runner) killManagedScenarioListenersContext(ctx context.Context, portsT
 		for _, listener := range inspection.Listeners {
 			env, err := deps.readProcessEnv(listener.PID)
 			if err != nil {
-				fallbackPorts[port] = append(fallbackPorts[port], listener.PID)
 				continue
 			}
 			if !strings.EqualFold(strings.TrimSpace(env["VROOLI_LIFECYCLE_MANAGED"]), "true") {
-				fallbackPorts[port] = append(fallbackPorts[port], listener.PID)
 				continue
 			}
 			// Match on BOTH scenario and variant so orphan cleanup never reaches
@@ -408,24 +335,6 @@ func (r *Runner) killManagedScenarioListenersContext(ctx context.Context, portsT
 				continue
 			}
 			targets[listener.PID] = struct{}{}
-		}
-	}
-
-	// Aggressive-fallback path: any listeners that could not be env-matched
-	// are killed unless strict mode is enabled. Fixed ports are all in the
-	// canonical band below 32768, so by policy no unrelated long-lived
-	// process should hold them.
-	if strings.EqualFold(strings.TrimSpace(os.Getenv(envPortOrphanStrict)), "true") {
-		fallbackPorts = nil
-	}
-	for port, pids := range fallbackPorts {
-		r.logWarn("Aggressive orphan kill fallback on fixed port",
-			"port", port,
-			"scenario", scenarioName,
-			"pids", pids,
-			"reason", "listener present but no VROOLI_SCENARIO env match")
-		for _, pid := range pids {
-			targets[pid] = struct{}{}
 		}
 	}
 

@@ -114,6 +114,8 @@ func (app *App) runAgentCommand(ctx *AppContext, args []string) error {
 	fs.Var(&extra, "arg", "additional argv token passed to the runner (repeatable)")
 	var claims agentArgs
 	fs.Var(&claims, "claim", "path this session will edit; a live holder of an overlapping claim is named and the launch continues (repeatable)")
+	var mcpServers agentArgs
+	fs.Var(&mcpServers, "mcp", "MCP server ID from the shared catalog to enable for this run (repeatable; supported only by verified harness adapters)")
 	if err := fs.Parse(args[1:]); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
@@ -140,6 +142,8 @@ func (app *App) runAgentCommand(ctx *AppContext, args []string) error {
 	childArgs := agentInvocationArgs(binary, extra, *prompt)
 	launch, err := cliutil.LaunchCodingAgentResult(launchCtx, cliutil.AgentLaunchRequest{
 		Agent:                 *runner,
+		MCPServers:            append([]string(nil), mcpServers...),
+		MCPSelectionSet:       true,
 		RequireNativeIdentity: *requireIdentity,
 		Args:                  childArgs,
 		WorkingDir:            strings.TrimSpace(*cwd),

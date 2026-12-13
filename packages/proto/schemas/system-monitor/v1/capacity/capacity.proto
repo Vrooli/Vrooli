@@ -83,6 +83,47 @@ message CapacityClaim {
   // Last mutation timestamp (RFC3339); terminal claims use their terminal
   // transition time.
   string updated_at = 18;
+
+  // Bytes the claim's holder was last observed using; zero when never observed.
+  int64 observed_bytes = 19;
+
+  // Highest bytes the claim's holder has been observed using; zero when never observed.
+  int64 observed_peak_bytes = 20;
+
+  // Whether the claim gives way to other work while its owner reports idle.
+  bool yield_when_idle = 21;
+
+  // Idle reclaim position: "active" | "warm_idle" (inside its grace period) |
+  // "cold_idle" (reclaimable) | "terminal". Empty when the engine reported none.
+  string idle_reclaim_state = 22;
+
+  // Ladder rung the claim sits at ("dynamic" when the owner set the amount
+  // itself, "operation" for operation RAM claims). Empty for claims the broker
+  // does not size.
+  string rung = 23;
+
+  // Basis of amount_bytes: "measured" (a settled footprint measurement set
+  // it) | "sourced" (the declared amount stands) | "assumed" | "unknown".
+  // Empty for claims the broker does not size.
+  string basis = 24;
+
+  // The rung's declared amount in bytes. Unset for claims the broker does not
+  // size; set (possibly zero) when it does.
+  optional int64 declared_bytes = 25;
+
+  // The amount current evidence sizes the rung at, in bytes. Larger than
+  // declared_bytes when the owner under-declared. Unset for claims the broker
+  // does not size.
+  optional int64 sized_bytes = 26;
+
+  // Why a sized claim's amount is not measured (no manifest, footprints
+  // unavailable, recorded before the current evidence). Empty when measured.
+  string sizing_note = 27;
+
+  // Whether the measured evidence may not cover the whole lease (an
+  // operation's memory measured from its own child processes). Partial
+  // evidence only ever raises the declared amount, never lowers it.
+  bool basis_partial = 28;
 }
 
 // GpuCapacity is the per-GPU contention picture: live total/used capacity from
@@ -161,6 +202,246 @@ message PolicyLever {
   string value = 2;
 }
 
+// PoolNow is one pool at this moment, in admission's terms. Units are bytes
+// for vram/ram pools and millicores for cpu pools.
+message PoolNow {
+  // Occupied capacity: what sensing shows plus what live claims hold that it
+  // does not show.
+  int64 used = 1;
+
+  // Occupied capacity that does not give way to deferred work. used - firm is
+  // the part that yields (idle models, deferred work itself).
+  int64 firm = 2;
+
+  // Sum of live grants.
+  int64 held = 3;
+
+  // Capacity admission would grant from (total - used, never negative).
+  int64 free = 4;
+}
+
+// UsageHour is one recorded clock hour of a pool. Units follow the pool.
+message UsageHour {
+  // Hour start (RFC3339).
+  string hour = 1;
+
+  // Readings folded into the hour.
+  int64 samples = 2;
+
+  // Highest occupied capacity seen in the hour.
+  int64 used_peak = 3;
+
+  // Mean occupied capacity over the hour.
+  int64 used_mean = 4;
+
+  // Highest firm use seen in the hour.
+  int64 firm_peak = 5;
+
+  // Highest sum of live grants seen in the hour.
+  int64 held_peak = 6;
+}
+
+// WeekDay is one local weekday's row of the week-by-hour profile.
+message WeekDay {
+  // Weekday, 0 = Sunday through 6 = Saturday.
+  int32 weekday = 1;
+
+  // Highest firm use seen in each local hour 00..23, as a percent (0-100) of
+  // the pool. -1 marks an hour with no history. Always 24 entries.
+  repeated int32 firm_pct = 2;
+}
+
+// ForecastHour is the expected firm use of one upcoming hour.
+message ForecastHour {
+  // Hour start (RFC3339).
+  string hour = 1;
+
+  // Whether the usage record has history for this hour of the week. When
+  // false, firm and room are zero and mean "no forecast", not "empty".
+  bool known = 2;
+
+  // Expected firm use in the pool's unit.
+  int64 firm = 3;
+
+  // Pool total less the forecast: what deferred work can count on that hour.
+  int64 room = 4;
+}
+
+// PoolUsage is one pool's usage record (mirrors the engine's PoolUsage).
+message PoolUsage {
+  // Pool name, e.g. "vram:0", "ram", "cpu".
+  string pool = 1;
+
+  // Resource kind: "vram" | "ram" | "cpu".
+  string resource_kind = 2;
+
+  // GPU index for vram pools; unset otherwise.
+  optional int32 gpu_index = 3;
+
+  // Pool size: bytes for vram/ram, millicores for cpu.
+  int64 total = 4;
+
+  // The pool at this moment. Unset when the host could not be sensed.
+  PoolNow now = 5;
+
+  // Clock hours the record holds for this pool; zero means no history yet.
+  int32 hours = 6;
+
+  // The most recent recorded hour; unset when there is no history.
+  UsageHour last_hour = 7;
+
+  // Firm use by local hour of the week, Sunday first. Always 7 rows.
+  repeated WeekDay week = 8;
+
+  // Forecast for each of the next 24 hours, current hour first.
+  repeated ForecastHour ahead = 9;
+
+  // Highest occupied capacity over the history, percent of the pool (0-100).
+  int32 peak_used_pct = 10;
+
+  // Mean occupied capacity over the history, percent of the pool (0-100).
+  int32 mean_used_pct = 11;
+}
+
+// AdmissionUsage is how one owner family's requests to one pool at one tier
+// were answered.
+message AdmissionUsage {
+  // Owner family, e.g. "image-tools", "model-forge".
+  string owner = 1;
+
+  // Pool asked of.
+  string pool = 2;
+
+  // Priority tier: "interactive" | "service" | "batch".
+  string tier = 3;
+
+  // Requests granted (including degraded grants).
+  int64 granted = 4;
+
+  // Requests queued to wait for room.
+  int64 queued = 5;
+
+  // Requests refused.
+  int64 denied = 6;
+
+  // Denials by reason.
+  // Key: "pressured" (the host was already stalling on memory) |
+  // "insufficient" (it did not fit) | "unsensed" (the host could not be read) |
+  // "unsized" (the request named no size).
+  // Value: number of denials for that reason.
+  map<string, int64> denied_by = 7;
+
+  // Everything the family asked of the pool, in the pool's unit.
+  int64 amount_sum = 8;
+}
+
+// DeferredDemand is what a deferred job needs while it runs. Zero means the
+// job does not ask that pool.
+message DeferredDemand {
+  // RAM in bytes.
+  int64 ram_bytes = 1;
+
+  // CPU in millicores.
+  int64 cpu_milli = 2;
+
+  // VRAM in bytes.
+  int64 vram_bytes = 3;
+
+  // GPU the VRAM is asked of; empty on a single-GPU host.
+  string gpu_uuid = 4;
+}
+
+// DeferredJob is one waiting or running job in the host queue.
+message DeferredJob {
+  // Job identifier.
+  string id = 1;
+
+  // Owner of the work, e.g. "model-forge".
+  string owner = 2;
+
+  // Series naming repeated runs of the same work; empty when unnamed.
+  string series = 3;
+
+  // Job kind, e.g. "command".
+  string kind = 4;
+
+  // Priority tier: "interactive" | "service" | "batch".
+  string tier = 5;
+
+  // Queue state: "queued" | "deferred" | "running".
+  string state = 6;
+
+  // What holds the job back: "notDue" | "downtime" | "busyAhead" | "noRoom" |
+  // "error". Empty when the start rule has not been asked yet.
+  string hold = 7;
+
+  // The start rule's last answer in words; empty when not asked yet.
+  string reason = 8;
+
+  // Earliest start (RFC3339).
+  string due = 9;
+
+  // Deadline (RFC3339); empty when the job has none.
+  string deadline = 10;
+
+  // Attempts made so far.
+  int32 attempts = 11;
+
+  // Attempts allowed.
+  int32 max_attempts = 12;
+
+  // What the job needs while it runs.
+  DeferredDemand demand = 13;
+
+  // Whether the command takes its own claims (the queue only asks whether it may start).
+  bool self_admits = 14;
+
+  // Expected run time in seconds.
+  double run_seconds = 15;
+
+  // Whether run_seconds is measured from completed runs of the series rather than submitted.
+  bool measured = 16;
+
+  // Command argv, program first; empty for non-command jobs.
+  repeated string command = 17;
+
+  // Start time of the current run (RFC3339); empty when not running.
+  string started_at = 18;
+}
+
+// FinishedJob is a job that will not run again.
+message FinishedJob {
+  // Job identifier.
+  string id = 1;
+
+  // Owner of the work.
+  string owner = 2;
+
+  // Series naming repeated runs of the same work; empty when unnamed.
+  string series = 3;
+
+  // Final state: "completed" | "failed" | "canceled".
+  string state = 4;
+
+  // Last reason recorded for the job (why it failed or was canceled).
+  string reason = 5;
+
+  // Finish time (RFC3339); empty when unknown.
+  string completed_at = 6;
+
+  // Attempts made.
+  int32 attempts = 7;
+
+  // Whether the job ran at all; estimated/actual are meaningful only when true.
+  bool ran = 8;
+
+  // Estimated run time of its last run, in seconds.
+  double estimated_seconds = 9;
+
+  // Actual run time of its last run, in seconds.
+  double actual_seconds = 10;
+}
+
 // =============================================================================
 // CAPACITY API MESSAGES
 // =============================================================================
@@ -217,6 +498,74 @@ message ReconcileCapacityResponse {
   string error = 3;
 }
 
+// GetCapacityUsageRequest selects the usage record to read.
+message GetCapacityUsageRequest {
+  // Pool kind prefix: "" (all) | "vram" | "ram" | "cpu". Anything else is
+  // rejected as invalid.
+  string pool = 1;
+
+  // Days of history to read, 0-366; zero reads everything retained.
+  int32 days = 2;
+}
+
+// GetCapacityUsageResponse is the host's account of how full it has been,
+// what that means for the hours ahead, and how requests were answered.
+message GetCapacityUsageResponse {
+  // Whether the operation succeeded.
+  bool success = 1;
+
+  // When the reading was taken (RFC3339).
+  string observed_at = 2;
+
+  // Start of the history read (RFC3339).
+  string since = 3;
+
+  // Configured quiet hours deferred work waits for where there is no
+  // history, e.g. "01:00-06:00".
+  string quiet_hours = 4;
+
+  // Pools ordered by name.
+  repeated PoolUsage pools = 5;
+
+  // Admission answers by owner family, most requests first.
+  repeated AdmissionUsage admissions = 6;
+
+  // Error message (if failed).
+  string error = 7;
+
+  // The host's time zone abbreviation at observed_at, e.g. "EST". The week
+  // grid, the forecast hours and the quiet hours are host local time.
+  string zone = 8;
+
+  // The host's offset from UTC at observed_at, in seconds (east positive).
+  // A reader in another zone uses it to mark the host's current hour.
+  int32 utc_offset_seconds = 9;
+}
+
+// GetCapacityQueueRequest is empty - no parameters needed.
+message GetCapacityQueueRequest {}
+
+// GetCapacityQueueResponse is the host queue for deferred work.
+message GetCapacityQueueResponse {
+  // Whether the operation succeeded.
+  bool success = 1;
+
+  // When the queue was read (RFC3339).
+  string observed_at = 2;
+
+  // Jobs waiting to start, in queue order.
+  repeated DeferredJob waiting = 3;
+
+  // Jobs running now.
+  repeated DeferredJob running = 4;
+
+  // Recently finished jobs, newest first (bounded by the engine).
+  repeated FinishedJob finished = 5;
+
+  // Error message (if failed).
+  string error = 6;
+}
+
 // GetCapacityPolicyRequest is empty - no parameters needed.
 message GetCapacityPolicyRequest {}
 
@@ -243,6 +592,150 @@ message SetCapacityPolicyResponse {
   string error = 3;
 }
 
+// CapacityFootprint is one measured configuration of a resource: the highest
+// memory use seen for one rung, the evidence sizing reads.
+message CapacityFootprint {
+  // Resource or operation family the evidence belongs to.
+  string resource = 1;
+
+  // Declared rung the evidence sizes; "operation" for an operation family's
+  // RAM, "dynamic" for an owner-set amount that matches no declared rung.
+  string rung = 2;
+
+  // Values of the resource's footprint-scaling tunables; empty when none.
+  string tunables_key = 3;
+
+  // GPU the evidence was measured on.
+  int32 gpu_index = 4;
+
+  // Highest use measured, in bytes.
+  int64 peak_bytes = 5;
+
+  // Number of measurements folded into the peak.
+  int64 samples = 6;
+
+  // First and most recent measurement (RFC3339).
+  string first_seen_at = 7;
+  string last_seen_at = 8;
+
+  // What recorded the evidence.
+  string source = 9;
+
+  // Whether the peak is exactly the rung's declared amount: a seed an earlier
+  // version wrote, which sizing does not count as a measurement.
+  bool seed_equal = 10;
+
+  // Whether the measurement may not cover the whole lease (an operation's
+  // process tree): it never settles and can only raise the declared amount.
+  bool partial = 11;
+}
+
+// GetCapacityFootprintsRequest optionally narrows the evidence to one resource.
+message GetCapacityFootprintsRequest {
+  // Resource to list; empty lists every resource.
+  string resource = 1;
+}
+
+// GetCapacityFootprintsResponse is the recorded sizing evidence.
+message GetCapacityFootprintsResponse {
+  // Whether the operation succeeded.
+  bool success = 1;
+
+  // Evidence rows in the store's order.
+  repeated CapacityFootprint footprints = 2;
+
+  // Error message (if failed).
+  string error = 3;
+}
+
+// CapacityConsumer is one unit of the host's process tree: a service, a
+// resource component, an agent session, or a unit that is not Vrooli's. Every
+// figure that could not be read is -1, never 0.
+message CapacityConsumer {
+  // The unit's path in the host's process tree.
+  string scope = 1;
+
+  // What kind of unit it is (service, resource, agent session, other).
+  string kind = 2;
+
+  // The unit's stable name across restarts.
+  string name = 3;
+
+  // What the unit's name carries beyond its stable name (a session or start
+  // identifier); empty when it carries nothing.
+  string instance = 4;
+
+  // Threads the unit runs; -1 when not read.
+  int64 tasks = 5;
+
+  // Memory the host cannot drop without swapping, in bytes; -1 when not read.
+  int64 memory_bytes = 6;
+
+  // File cache, which gives way under pressure, in bytes; -1 when not read.
+  int64 cache_bytes = 7;
+
+  // Memory already swapped out, in bytes; -1 when not read.
+  int64 swap_bytes = 8;
+
+  // CPU use over the measured window, in thousandths of a core; -1 when not
+  // read.
+  int64 cpu_millis = 9;
+
+  // Active claims the unit holds.
+  int32 claims = 10;
+
+  // What those claims reserve by resource kind: bytes, or thousandths of a
+  // core for CPU.
+  map<string, int64> claimed = 11;
+}
+
+// GetCapacityConsumersRequest asks who is using the machine.
+message GetCapacityConsumersRequest {
+  // Ordering of the units: "memory", "cpu" or "tasks"; empty means memory.
+  string sort = 1;
+
+  // Keep the first this many units; 0 keeps all. Totals always cover all.
+  int32 limit = 2;
+}
+
+// GetCapacityConsumersResponse is every unit of the host with what it uses and
+// what its claims reserve, as the engine reads it.
+message GetCapacityConsumersResponse {
+  // Whether the operation succeeded.
+  bool success = 1;
+
+  // When the units were read (RFC3339).
+  string observed_at = 2;
+
+  // Seconds CPU use was measured over.
+  double window_seconds = 3;
+
+  // Ordering applied.
+  string sort = 4;
+
+  // Units on the host, shown or not.
+  int32 units = 5;
+
+  // Units holding at least one active claim.
+  int32 claiming = 6;
+
+  // The unit using the most CPU, and the unit running the most threads;
+  // absent when none uses any.
+  CapacityConsumer most_cpu = 7;
+  CapacityConsumer most_tasks = 8;
+
+  // Totals over every unit, shown or not; unread figures count as zero.
+  int64 total_memory_bytes = 9;
+  int64 total_cpu_millis = 10;
+  int64 total_tasks = 11;
+
+  // The units in the requested order, limited by the request.
+  repeated CapacityConsumer consumers = 12;
+
+  // Error message (if failed).
+  string error = 13;
+}
+
 // CapacityService provides the capacity governance RPC surface.
 service CapacityService {
   // GetCapacityOverview returns live per-GPU contention plus active claims.
@@ -258,6 +751,29 @@ service CapacityService {
   // ReconcileCapacity classifies observed GPU consumers against the ledger.
   rpc ReconcileCapacity(ReconcileCapacityRequest) returns (ReconcileCapacityResponse) {
     option (google.api.http) = {get: "/api/v1/capacity/reconcile"};
+  }
+
+  // GetCapacityUsage returns the usage record: each pool now, by hour of the
+  // week, the next 24 hours, and how admission requests were answered.
+  rpc GetCapacityUsage(GetCapacityUsageRequest) returns (GetCapacityUsageResponse) {
+    option (google.api.http) = {get: "/api/v1/capacity/usage"};
+  }
+
+  // GetCapacityQueue returns the deferred-work queue: waiting, running and
+  // recently finished jobs.
+  rpc GetCapacityQueue(GetCapacityQueueRequest) returns (GetCapacityQueueResponse) {
+    option (google.api.http) = {get: "/api/v1/capacity/queue"};
+  }
+
+  // GetCapacityFootprints returns the measured footprints sizing reads.
+  rpc GetCapacityFootprints(GetCapacityFootprintsRequest) returns (GetCapacityFootprintsResponse) {
+    option (google.api.http) = {get: "/api/v1/capacity/footprints"};
+  }
+
+  // GetCapacityConsumers returns who is using the machine right now: each
+  // unit's memory, CPU and threads beside what its claims reserve.
+  rpc GetCapacityConsumers(GetCapacityConsumersRequest) returns (GetCapacityConsumersResponse) {
+    option (google.api.http) = {get: "/api/v1/capacity/consumers"};
   }
 
   // GetCapacityPolicy returns all tunable policy levers.

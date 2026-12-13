@@ -76,17 +76,43 @@ func (r *Runner) setupNeededCached(item scenario.Scenario, force bool, session *
 	if session != nil {
 		ctx = session.context()
 	}
-	if session == nil {
-		return r.evaluateSetupChecksContext(ctx, item, force)
+	buildEnv, err := r.compilerBuildEnvironment(ctx, item)
+	if err != nil {
+		return false, nil, err
 	}
-	return session.setupNeeded(item.Slug+"@"+item.Variant, force, func() (bool, []string, error) {
-		return r.evaluateSetupChecksContext(ctx, item, force)
+	return r.setupNeededCachedWithBuildEnv(item, force, session, buildEnv)
+}
+
+func (r *Runner) setupNeededCachedWithBuildEnv(item scenario.Scenario, force bool, session *startSession, buildEnv map[string]string) (bool, []string, error) {
+	if item.RetainedReleaseID != "" {
+		if force {
+			return false, nil, fmt.Errorf("retained runtime cannot be rebuilt; select source explicitly first")
+		}
+		return false, nil, nil
+	}
+	if os.Getenv(buildinfo.ArtifactModeEnvVar) == "1" && !force {
+		return false, nil, nil
+	}
+	ctx := context.Background()
+	if session != nil {
+		ctx = session.context()
+	}
+	if session == nil {
+		return r.evaluateSetupChecksWithBuildEnvContext(ctx, item, force, buildEnv)
+	}
+	cacheKey := item.Slug + "@" + item.Variant + "|build-env=" + compilerBuildEnvironmentCacheKey(buildEnv)
+	return session.setupNeeded(cacheKey, force, func() (bool, []string, error) {
+		return r.evaluateSetupChecksWithBuildEnvContext(ctx, item, force, buildEnv)
 	})
 }
 
 // SetupNeeded reports whether a declared component build is stale.
 func (r *Runner) SetupNeeded(item scenario.Scenario, force bool) (bool, []string, error) {
-	return r.evaluateSetupChecks(item, force)
+	buildEnv, err := r.compilerBuildEnvironment(context.Background(), item)
+	if err != nil {
+		return false, nil, err
+	}
+	return r.evaluateSetupChecksWithBuildEnvContext(context.Background(), item, force, buildEnv)
 }
 
 func (r *Runner) evaluateSetupChecks(item scenario.Scenario, force bool) (bool, []string, error) {
@@ -94,7 +120,15 @@ func (r *Runner) evaluateSetupChecks(item scenario.Scenario, force bool) (bool, 
 }
 
 func (r *Runner) evaluateSetupChecksContext(ctx context.Context, item scenario.Scenario, force bool) (bool, []string, error) {
-	verdicts, err := r.evaluateSetupVerdictsContext(ctx, item, force)
+	buildEnv, err := r.compilerBuildEnvironment(ctx, item)
+	if err != nil {
+		return false, nil, err
+	}
+	return r.evaluateSetupChecksWithBuildEnvContext(ctx, item, force, buildEnv)
+}
+
+func (r *Runner) evaluateSetupChecksWithBuildEnvContext(ctx context.Context, item scenario.Scenario, force bool, buildEnv map[string]string) (bool, []string, error) {
+	verdicts, err := r.evaluateSetupVerdictsWithBuildEnvContext(ctx, item, force, buildEnv)
 	if err != nil {
 		return false, nil, err
 	}
@@ -112,6 +146,14 @@ func (r *Runner) evaluateSetupChecksContext(ctx context.Context, item scenario.S
 }
 
 func (r *Runner) evaluateSetupVerdictsContext(ctx context.Context, item scenario.Scenario, force bool) (setupVerdicts, error) {
+	buildEnv, err := r.compilerBuildEnvironment(ctx, item)
+	if err != nil {
+		return setupVerdicts{}, err
+	}
+	return r.evaluateSetupVerdictsWithBuildEnvContext(ctx, item, force, buildEnv)
+}
+
+func (r *Runner) evaluateSetupVerdictsWithBuildEnvContext(ctx context.Context, item scenario.Scenario, force bool, buildEnv map[string]string) (setupVerdicts, error) {
 	verdicts := setupVerdicts{Stale: force, ByComponent: map[string]artifactVerdict{}}
 	componentNames := make([]string, 0, len(item.Manifest.Components))
 	for name := range item.Manifest.Components {
@@ -124,7 +166,7 @@ func (r *Runner) evaluateSetupVerdictsContext(ctx context.Context, item scenario
 			return setupVerdicts{}, err
 		}
 		component := item.Manifest.Components[name]
-		artifacts, err := componentFreshnessArtifactsForItem(ctx, r.Root, item, name, component, deps)
+		artifacts, err := componentFreshnessArtifactsForItemWithBuildEnv(ctx, r.Root, item, name, component, deps, buildEnv)
 		if err != nil {
 			return setupVerdicts{}, fmt.Errorf("component %s freshness: %w", name, err)
 		}

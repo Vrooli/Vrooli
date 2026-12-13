@@ -10,6 +10,12 @@ class ListQualityProfilesRequest(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
 
+class GetEvaluationReportRequest(_message.Message):
+    __slots__ = ("job_id",)
+    JOB_ID_FIELD_NUMBER: _ClassVar[int]
+    job_id: str
+    def __init__(self, job_id: _Optional[str] = ...) -> None: ...
+
 class SubmitEvaluationResponse(_message.Message):
     __slots__ = ("job_id",)
     JOB_ID_FIELD_NUMBER: _ClassVar[int]

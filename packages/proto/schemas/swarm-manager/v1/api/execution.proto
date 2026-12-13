@@ -8,6 +8,30 @@ import "swarm-manager/v1/domain/execution.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/swarm-manager/v1/api;api";
 
+service ExecutionService {
+  // ListExecutions returns a bounded page of persisted Swarm execution records.
+  // It does not refresh Agent Manager state or advance queued work.
+  rpc ListExecutions(ListExecutionsRequest) returns (ListExecutionsResponse);
+}
+
+message ListExecutionsRequest {
+  // Maximum number of records to return. Required range is 1..100.
+  uint32 limit = 1 [(buf.validate.field).uint32 = {gte: 1, lte: 100}];
+  // Zero-based offset into the owner-defined deterministic order.
+  uint64 offset = 2;
+}
+
+message ListExecutionsResponse {
+  repeated domain.ExecutionRecord items = 1;
+  // Number of records in the snapshot before pagination.
+  uint64 total_count = 2;
+  uint32 limit = 3;
+  uint64 offset = 4;
+  bool has_more = 5;
+  // UTC time at which this response snapshot was observed.
+  string observed_at = 6 [(buf.validate.field).string.min_len = 1];
+}
+
 message ListExecutionResponse {
   repeated domain.ExecutionRecord items = 1;
 }

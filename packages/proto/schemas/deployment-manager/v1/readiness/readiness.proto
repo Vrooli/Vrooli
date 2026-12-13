@@ -37,6 +37,27 @@ message PrepareReviewRequest {
   string candidate_id = 11;
   string destination_revision_id = 12;
   uint64 authorization_epoch = 13;
+  // Owner inputs used to compile a read-only preview for an existing S2C
+  // deployment. Preview evidence is always produced by the DM owner adapter;
+  // callers cannot submit a preview or pass result directly.
+  ExistingCloudUpdatePreviewInput existing_cloud_update_preview = 14;
+}
+
+message ExistingCloudUpdatePreviewInput {
+  string deployment_id = 1 [(buf.validate.field).string.min_len = 1];
+  string target_id = 2 [(buf.validate.field).string.min_len = 1];
+  // Legacy caller-supplied bundle fields remain optional for compatibility.
+  string manifest_json = 3;
+  string candidate_bundle_sha256 = 4;
+  int64 candidate_bundle_size_bytes = 5;
+  // Optional local immutable bundle path; S2C verifies its bytes when present.
+  string candidate_bundle_path = 6;
+  // Caller declaration only. S2C does not independently prove data
+  // compatibility from this value.
+  string data_compatibility = 7 [(buf.validate.field).string.min_len = 1];
+  // Exact immutable release digest from the S2C release store. Source revision
+  // is resolved from the persisted DM candidate identity.
+  string candidate_release_digest = 8 [(buf.validate.field).string.min_len = 1];
 }
 
 message ReviewResponse {

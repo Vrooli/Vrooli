@@ -389,7 +389,7 @@ func TestRetainedRuntimeBinding(t *testing.T) {
 	})
 	t.Run("Given no durable lifecycle operation When requesting selection Then refuse", func(t *testing.T) {
 		r, item, release := retainedIntegrationFixture(t, nil)
-		e := r.selectRequestedRuntime(item.Slug, StartOptions{Variant: item.Variant, RetainedReleaseID: release.ID, ExpectedRetainedReleaseID: "source"})
+		_, e := r.selectRequestedRuntime(item.Slug, StartOptions{Variant: item.Variant, RetainedReleaseID: release.ID, ExpectedRetainedReleaseID: "source"})
 		if e == nil || !strings.Contains(e.Error(), "durable start-operation") {
 			t.Fatalf("missing operation accepted: %v", e)
 		}
@@ -430,5 +430,38 @@ func TestRetainedDescriptorReturnsToSource(t *testing.T) {
 	}
 	if source.SourcePath() != item.Path || source.RetainedReleaseID != "" || source.Manifest.Components["worker"].Run.Argv[0] != "node" {
 		t.Fatalf("stale retained descriptor after return to source: %#v", source)
+	}
+}
+
+func TestRetainedRollbackRechecksCurrentOwnerPolicy(t *testing.T) {
+	r, item, old := retainedIntegrationFixture(t, nil)
+	store := r.runtimeReleaseStore()
+	ctx := t.Context()
+	if _, err := store.Select(ctx, item.Slug, item.Variant, old.ID, "", "serving"); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(item.ServicePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := store.Capture(ctx, retainedruntime.CaptureSpec{Scenario: item.Slug, Variant: item.Variant, SourceDir: item.Path, BuildIdentity: "replacement", SourceRuntimeIdentity: "replacement-instance", ServiceManifest: raw, ForbiddenPaths: []string{"data", "logs"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	change, err := r.selectRequestedRuntime(item.Slug, StartOptions{Context: ctx, Variant: item.Variant, RetainedReleaseID: next.ID, ExpectedRetainedReleaseID: old.ID, lifecycleOperationID: "cutover"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	contract := filepath.Join(item.Path, ".vrooli/runtime-release.json")
+	original, err := os.ReadFile(contract)
+	if err != nil {
+		t.Fatal(err)
+	}
+	retainedIntegrationWrite(t, contract, bytes.ReplaceAll(original, []byte("fixture-state-v1"), []byte("fixture-state-v2")), 0o600)
+	if _, err = r.restoreRuntimeSelection(ctx, change, ""); err == nil || !strings.Contains(err.Error(), "state compatibility") {
+		t.Fatalf("expected owner state compatibility refusal, got %v", err)
+	}
+	if selected, err := store.ReadSelection(item.Slug, item.Variant); err != nil || selected.ReleaseID != next.ID || selected.OperationID != "cutover" {
+		t.Fatalf("unsafe rollback changed selection: %+v %v", selected, err)
 	}
 }

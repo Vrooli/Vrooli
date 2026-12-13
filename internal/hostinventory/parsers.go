@@ -42,15 +42,25 @@ func ParseLinuxMeminfo(input string) (Memory, Swap, error) {
 		if len(fields) >= 3 && strings.EqualFold(fields[2], "kB") {
 			multiplier = 1024
 		}
+		if value > ^uint64(0)/multiplier {
+			return Memory{}, Swap{}, fmt.Errorf("parse /proc/meminfo %s: byte count overflows uint64", key)
+		}
 		values[key] = value * multiplier
 	}
 	total := values["MemTotal"]
 	if total == 0 {
 		return Memory{}, Swap{}, fmt.Errorf("parse /proc/meminfo: MemTotal not found")
 	}
+	available, hasAvailable := values["MemAvailable"]
+	if !hasAvailable {
+		return Memory{}, Swap{}, fmt.Errorf("parse /proc/meminfo: MemAvailable not found")
+	}
+	if total > uint64(^uint64(0)>>1) || available > total {
+		return Memory{}, Swap{}, fmt.Errorf("parse /proc/meminfo: memory capacity is inconsistent or exceeds supported bounds")
+	}
 	return Memory{
 			TotalBytes:             total,
-			AvailableBytes:         values["MemAvailable"],
+			AvailableBytes:         available,
 			BuffersBytes:           values["Buffers"],
 			CachedBytes:            values["Cached"],
 			SlabBytes:              optionalMeminfoBytes(values, "Slab"),
@@ -140,10 +150,9 @@ func ParseNvidiaGPUCSV(input string) []GPU {
 			continue
 		}
 		gpus = append(gpus, GPU{
-			Index:     index,
-			Name:      name,
-			VRAMBytes: mb * 1024 * parsersParameterB,
-			Source:    "nvidia-smi",
+			Index: index, Name: name, VRAMBytes: mb * 1024 * parsersParameterB,
+			VRAMTotalStatus: "measured", VRAMUsedStatus: "unsupported",
+			Source: "nvidia-smi",
 		})
 	}
 	return gpus

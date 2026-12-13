@@ -68,6 +68,9 @@ const (
 	// ComponentAuthoringServiceDeleteComponentContentProcedure is the fully-qualified name of the
 	// ComponentAuthoringService's DeleteComponentContent RPC.
 	ComponentAuthoringServiceDeleteComponentContentProcedure = "/vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService/DeleteComponentContent"
+	// ComponentAuthoringServiceGenerateComponentStoriesProcedure is the fully-qualified name of the
+	// ComponentAuthoringService's GenerateComponentStories RPC.
+	ComponentAuthoringServiceGenerateComponentStoriesProcedure = "/vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService/GenerateComponentStories"
 )
 
 // ComponentAuthoringServiceClient is a client for the
@@ -84,6 +87,7 @@ type ComponentAuthoringServiceClient interface {
 	GetComponentContent(context.Context, *connect.Request[components.GetComponentContentRequest]) (*connect.Response[components.GetComponentContentResponse], error)
 	UpdateComponentContent(context.Context, *connect.Request[components.UpdateComponentContentRequest]) (*connect.Response[components.UpdateComponentContentResponse], error)
 	DeleteComponentContent(context.Context, *connect.Request[components.DeleteComponentContentRequest]) (*connect.Response[components.DeleteComponentContentResponse], error)
+	GenerateComponentStories(context.Context, *connect.Request[components.GenerateComponentStoriesRequest]) (*connect.Response[components.GenerateComponentStoriesResponse], error)
 }
 
 // NewComponentAuthoringServiceClient constructs a client for the
@@ -164,22 +168,29 @@ func NewComponentAuthoringServiceClient(httpClient connect.HTTPClient, baseURL s
 			connect.WithSchema(componentAuthoringServiceMethods.ByName("DeleteComponentContent")),
 			connect.WithClientOptions(opts...),
 		),
+		generateComponentStories: connect.NewClient[components.GenerateComponentStoriesRequest, components.GenerateComponentStoriesResponse](
+			httpClient,
+			baseURL+ComponentAuthoringServiceGenerateComponentStoriesProcedure,
+			connect.WithSchema(componentAuthoringServiceMethods.ByName("GenerateComponentStories")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // componentAuthoringServiceClient implements ComponentAuthoringServiceClient.
 type componentAuthoringServiceClient struct {
-	initializeComponent     *connect.Client[components.InitializeComponentRequest, components.InitializeComponentResponse]
-	ingestComponent         *connect.Client[components.IngestComponentRequest, components.IngestComponentResponse]
-	beginComponentVersion   *connect.Client[components.BeginComponentVersionRequest, components.BeginComponentVersionResponse]
-	checkComponentVersion   *connect.Client[components.CheckComponentVersionRequest, components.CheckComponentVersionResponse]
-	publishComponentVersion *connect.Client[components.PublishComponentVersionRequest, components.PublishComponentVersionResponse]
-	createComponentVersion  *connect.Client[components.CreateComponentVersionRequest, components.CreateComponentVersionResponse]
-	updateComponentManifest *connect.Client[components.UpdateComponentManifestRequest, components.UpdateComponentManifestResponse]
-	retireComponent         *connect.Client[components.RetireComponentRequest, components.RetireComponentResponse]
-	getComponentContent     *connect.Client[components.GetComponentContentRequest, components.GetComponentContentResponse]
-	updateComponentContent  *connect.Client[components.UpdateComponentContentRequest, components.UpdateComponentContentResponse]
-	deleteComponentContent  *connect.Client[components.DeleteComponentContentRequest, components.DeleteComponentContentResponse]
+	initializeComponent      *connect.Client[components.InitializeComponentRequest, components.InitializeComponentResponse]
+	ingestComponent          *connect.Client[components.IngestComponentRequest, components.IngestComponentResponse]
+	beginComponentVersion    *connect.Client[components.BeginComponentVersionRequest, components.BeginComponentVersionResponse]
+	checkComponentVersion    *connect.Client[components.CheckComponentVersionRequest, components.CheckComponentVersionResponse]
+	publishComponentVersion  *connect.Client[components.PublishComponentVersionRequest, components.PublishComponentVersionResponse]
+	createComponentVersion   *connect.Client[components.CreateComponentVersionRequest, components.CreateComponentVersionResponse]
+	updateComponentManifest  *connect.Client[components.UpdateComponentManifestRequest, components.UpdateComponentManifestResponse]
+	retireComponent          *connect.Client[components.RetireComponentRequest, components.RetireComponentResponse]
+	getComponentContent      *connect.Client[components.GetComponentContentRequest, components.GetComponentContentResponse]
+	updateComponentContent   *connect.Client[components.UpdateComponentContentRequest, components.UpdateComponentContentResponse]
+	deleteComponentContent   *connect.Client[components.DeleteComponentContentRequest, components.DeleteComponentContentResponse]
+	generateComponentStories *connect.Client[components.GenerateComponentStoriesRequest, components.GenerateComponentStoriesResponse]
 }
 
 // InitializeComponent calls
@@ -248,6 +259,12 @@ func (c *componentAuthoringServiceClient) DeleteComponentContent(ctx context.Con
 	return c.deleteComponentContent.CallUnary(ctx, req)
 }
 
+// GenerateComponentStories calls
+// vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.GenerateComponentStories.
+func (c *componentAuthoringServiceClient) GenerateComponentStories(ctx context.Context, req *connect.Request[components.GenerateComponentStoriesRequest]) (*connect.Response[components.GenerateComponentStoriesResponse], error) {
+	return c.generateComponentStories.CallUnary(ctx, req)
+}
+
 // ComponentAuthoringServiceHandler is an implementation of the
 // vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService service.
 type ComponentAuthoringServiceHandler interface {
@@ -262,6 +279,7 @@ type ComponentAuthoringServiceHandler interface {
 	GetComponentContent(context.Context, *connect.Request[components.GetComponentContentRequest]) (*connect.Response[components.GetComponentContentResponse], error)
 	UpdateComponentContent(context.Context, *connect.Request[components.UpdateComponentContentRequest]) (*connect.Response[components.UpdateComponentContentResponse], error)
 	DeleteComponentContent(context.Context, *connect.Request[components.DeleteComponentContentRequest]) (*connect.Response[components.DeleteComponentContentResponse], error)
+	GenerateComponentStories(context.Context, *connect.Request[components.GenerateComponentStoriesRequest]) (*connect.Response[components.GenerateComponentStoriesResponse], error)
 }
 
 // NewComponentAuthoringServiceHandler builds an HTTP handler from the service implementation. It
@@ -337,6 +355,12 @@ func NewComponentAuthoringServiceHandler(svc ComponentAuthoringServiceHandler, o
 		connect.WithSchema(componentAuthoringServiceMethods.ByName("DeleteComponentContent")),
 		connect.WithHandlerOptions(opts...),
 	)
+	componentAuthoringServiceGenerateComponentStoriesHandler := connect.NewUnaryHandler(
+		ComponentAuthoringServiceGenerateComponentStoriesProcedure,
+		svc.GenerateComponentStories,
+		connect.WithSchema(componentAuthoringServiceMethods.ByName("GenerateComponentStories")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ComponentAuthoringServiceInitializeComponentProcedure:
@@ -361,6 +385,8 @@ func NewComponentAuthoringServiceHandler(svc ComponentAuthoringServiceHandler, o
 			componentAuthoringServiceUpdateComponentContentHandler.ServeHTTP(w, r)
 		case ComponentAuthoringServiceDeleteComponentContentProcedure:
 			componentAuthoringServiceDeleteComponentContentHandler.ServeHTTP(w, r)
+		case ComponentAuthoringServiceGenerateComponentStoriesProcedure:
+			componentAuthoringServiceGenerateComponentStoriesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -412,4 +438,8 @@ func (UnimplementedComponentAuthoringServiceHandler) UpdateComponentContent(cont
 
 func (UnimplementedComponentAuthoringServiceHandler) DeleteComponentContent(context.Context, *connect.Request[components.DeleteComponentContentRequest]) (*connect.Response[components.DeleteComponentContentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.DeleteComponentContent is not implemented"))
+}
+
+func (UnimplementedComponentAuthoringServiceHandler) GenerateComponentStories(context.Context, *connect.Request[components.GenerateComponentStoriesRequest]) (*connect.Response[components.GenerateComponentStoriesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.GenerateComponentStories is not implemented"))
 }

@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n/landing-page-business-suite/v1/deployment.proto\x12\x1elanding_page_business_suite.v1\"{\n\x1f\x43heckDeploymentReadinessRequest\x12\x17\n\x07\x61pp_key\x18\x01 \x01(\tR\x06\x61ppKey\x12%\n\x0eremote_profile\x18\x02 \x01(\tR\rremoteProfile\x12\x18\n\x07\x63hannel\x18\x03 \x01(\tR\x07\x63hannel\"]\n\x17\x44\x65ploymentReadinessGate\x12\x12\n\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n\x05ready\x18\x02 \x01(\x08R\x05ready\x12\x18\n\x07message\x18\x03 \x01(\tR\x07message\"\x9d\x01\n CheckDeploymentReadinessResponse\x12\x14\n\x05ready\x18\x01 \x01(\x08R\x05ready\x12M\n\x05gates\x18\x02 \x03(\x0b\x32\x37.landing_page_business_suite.v1.DeploymentReadinessGateR\x05gates\x12\x14\n\x05\x65rror\x18\x03 \x01(\tR\x05\x65rror2\xa9\x01\n\x11\x44\x65ploymentService\x12\x93\x01\n\x0e\x43heckReadiness\x12?.landing_page_business_suite.v1.CheckDeploymentReadinessRequest\x1a@.landing_page_business_suite.v1.CheckDeploymentReadinessResponseBnZlgithub.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1;landing_page_business_suite_v1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n/landing-page-business-suite/v1/deployment.proto\x12\x1elanding_page_business_suite.v1\"{\n\x1f\x43heckDeploymentReadinessRequest\x12\x17\n\x07\x61pp_key\x18\x01 \x01(\tR\x06\x61ppKey\x12%\n\x0eremote_profile\x18\x02 \x01(\tR\rremoteProfile\x12\x18\n\x07\x63hannel\x18\x03 \x01(\tR\x07\x63hannel\"]\n\x17\x44\x65ploymentReadinessGate\x12\x12\n\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n\x05ready\x18\x02 \x01(\x08R\x05ready\x12\x18\n\x07message\x18\x03 \x01(\tR\x07message\"\xd9\x01\n CheckDeploymentReadinessResponse\x12\x14\n\x05ready\x18\x01 \x01(\x08R\x05ready\x12M\n\x05gates\x18\x02 \x03(\x0b\x32\x37.landing_page_business_suite.v1.DeploymentReadinessGateR\x05gates\x12\x14\n\x05\x65rror\x18\x03 \x01(\tR\x05\x65rror\x12:\n\x19schema_declaration_digest\x18\x04 \x01(\tR\x17schemaDeclarationDigest2\xa9\x01\n\x11\x44\x65ploymentService\x12\x93\x01\n\x0e\x43heckReadiness\x12?.landing_page_business_suite.v1.CheckDeploymentReadinessRequest\x1a@.landing_page_business_suite.v1.CheckDeploymentReadinessResponseBnZlgithub.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1;landing_page_business_suite_v1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -37,7 +37,7 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_DEPLOYMENTREADINESSGATE']._serialized_start=208
   _globals['_DEPLOYMENTREADINESSGATE']._serialized_end=301
   _globals['_CHECKDEPLOYMENTREADINESSRESPONSE']._serialized_start=304
-  _globals['_CHECKDEPLOYMENTREADINESSRESPONSE']._serialized_end=461
-  _globals['_DEPLOYMENTSERVICE']._serialized_start=464
-  _globals['_DEPLOYMENTSERVICE']._serialized_end=633
+  _globals['_CHECKDEPLOYMENTREADINESSRESPONSE']._serialized_end=521
+  _globals['_DEPLOYMENTSERVICE']._serialized_start=524
+  _globals['_DEPLOYMENTSERVICE']._serialized_end=693
 # @@protoc_insertion_point(module_scope)

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/vrooli/binaryfetch"
+	"github.com/vrooli/vrooli/internal/tuning"
 )
 
 const pythonCacheRepairSchemaVersion = 1
@@ -86,7 +87,7 @@ func RepairPythonCache(ctx context.Context, optDir, quarantineRoot string, artif
 		receipt.Detail = "filtered tree matches the pinned archive; listed Python caches are eligible for quarantine"
 		return receipt, nil
 	}
-	if err := os.MkdirAll(quarantineRoot, 0o700); err != nil {
+	if err := os.MkdirAll(quarantineRoot, tuning.PermPrivateDir); err != nil {
 		return receipt, fmt.Errorf("create Blender cache quarantine root: %w", err)
 	}
 	if err := validateRepairPath(quarantineRoot, true); err != nil {
@@ -114,7 +115,7 @@ func RepairPythonCache(ctx context.Context, optDir, quarantineRoot string, artif
 				rollbackErr = errors.Join(rollbackErr, statErr)
 				continue
 			}
-			if err := os.MkdirAll(filepath.Dir(item.source), 0o755); err != nil {
+			if err := os.MkdirAll(filepath.Dir(item.source), tuning.PermDir); err != nil {
 				rollbackErr = errors.Join(rollbackErr, err)
 				continue
 			}
@@ -136,7 +137,7 @@ func RepairPythonCache(ctx context.Context, optDir, quarantineRoot string, artif
 			return receipt, errors.Join(checkErr, rollback())
 		}
 		target := filepath.Join(quarantine, filepath.FromSlash(relative))
-		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+		if err := os.MkdirAll(filepath.Dir(target), tuning.PermPrivateDir); err != nil {
 			return receipt, errors.Join(err, rollback())
 		}
 		if err := os.Rename(source, target); err != nil {
@@ -201,7 +202,7 @@ func filteredTreeDigest(ctx context.Context, root string) (string, []string, err
 					return filepath.SkipDir
 				}
 			}
-			return os.MkdirAll(destination, 0o755)
+			return os.MkdirAll(destination, tuning.PermDir)
 		}
 		info, err := os.Lstat(path)
 		if err != nil {
@@ -215,7 +216,7 @@ func filteredTreeDigest(ctx context.Context, root string) (string, []string, err
 			if err != nil {
 				return err
 			}
-			if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
+			if err := os.MkdirAll(filepath.Dir(destination), tuning.PermDir); err != nil {
 				return err
 			}
 			return os.Symlink(link, destination)
@@ -223,7 +224,7 @@ func filteredTreeDigest(ctx context.Context, root string) (string, []string, err
 		if !info.Mode().IsRegular() {
 			return fmt.Errorf("managed Blender tree contains unsupported entry %s", filepath.ToSlash(relative))
 		}
-		if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(destination), tuning.PermDir); err != nil {
 			return err
 		}
 		if err := os.Link(path, destination); err != nil {
@@ -280,7 +281,7 @@ func writeReceiptAtomic(path string, data []byte) error {
 }
 
 func writeReceiptAtomicWith(path string, data []byte, syncDir func(string) error) error {
-	temp, err := os.OpenFile(path+".tmp", os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	temp, err := os.OpenFile(path+".tmp", os.O_WRONLY|os.O_CREATE|os.O_EXCL, tuning.PermSecret)
 	if err != nil {
 		return err
 	}

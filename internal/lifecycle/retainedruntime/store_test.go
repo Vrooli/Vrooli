@@ -374,3 +374,54 @@ func TestServiceManifestIsOnlyPersistedAsNormalizedDigest(t *testing.T) {
 		t.Fatal("wrong canonical digest")
 	}
 }
+
+func TestRollbackRequiresExactSelectionAndCompatibleState(t *testing.T) {
+	for _, fault := range []string{"none", "reselected", "state transition", "missing binding", "tampered prior", "cancelled"} {
+		t.Run(fault, func(t *testing.T) {
+			s, spec := fixture(t)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			old := capture(t, s, spec)
+			prior, err := s.Select(ctx, spec.Scenario, spec.Variant, old.ID, "", "serving")
+			if err != nil {
+				t.Fatal(err)
+			}
+			put(t, filepath.Join(spec.SourceDir, "bin/api"), "native-v2", 0o755)
+			if fault == "state transition" {
+				put(t, filepath.Join(spec.SourceDir, ".vrooli/runtime-release.json"), `{"version":1,"state_contract":"fixture-v2","paths":["bin","ui"],"interpreters":[]}`, 0o600)
+			}
+			next := capture(t, s, spec)
+			bind := func(Release) error { return nil }
+			change, err := s.SelectBound(ctx, spec.Scenario, spec.Variant, next.ID, old.ID, "replacement", bind)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := change.after
+			switch fault {
+			case "none":
+				want = prior
+			case "reselected":
+				want, err = s.Select(ctx, spec.Scenario, spec.Variant, next.ID, next.ID, "newer")
+				if err != nil {
+					t.Fatal(err)
+				}
+			case "missing binding":
+				bind = nil
+			case "tampered prior":
+				put(t, filepath.Join(old.RuntimeDir, "bin/api"), "modified", 0o755)
+			case "cancelled":
+				bind = func(Release) error { cancel(); return nil }
+			}
+			got, err := s.RollbackPrevious(ctx, change, bind)
+			if (err == nil) != (fault == "none") || err == nil && got != prior {
+				t.Fatalf("rollback = %+v, %v", got, err)
+			}
+			if fault == "reselected" && !errors.Is(err, ErrSelectionConflict) {
+				t.Fatalf("expected selection conflict, got %v", err)
+			}
+			if current, err := NewStore(s.base).ReadSelection(spec.Scenario, spec.Variant); err != nil || current != want {
+				t.Fatalf("selection = %+v, %v; want %+v", current, err, want)
+			}
+		})
+	}
+}

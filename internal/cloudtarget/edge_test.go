@@ -72,6 +72,59 @@ func edgeFixture(t *testing.T) (*Store, CaddyPaths) {
 	return NewStore(filepath.Join(root, "runtime", "cloud", "deployments")), paths
 }
 
+func TestPublicReleaseIdentityValidatedAndRestoredWithRoute(t *testing.T) {
+	store, paths := edgeFixture(t)
+	const oldDigest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	const oldBundle = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	const newDigest = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+	const newBundle = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+	old := edgeSpec("dep-pub", "app.example.test", 3000)
+	old.PublicRelease = &PublicReleaseIdentity{ReleaseDigest: oldDigest, BundleSHA256: oldBundle}
+	old.ReleaseOperationID = "release-old"
+	old.Snippet = "app.example.test {\n" + publicReleaseRoute(old) + "  reverse_proxy 127.0.0.1:3000\n}\n"
+	if err := old.Validate(); err != nil {
+		t.Fatalf("old spec invalid: %v", err)
+	}
+	if _, _, err := store.EdgeRouteApply(context.Background(), EdgeRouteApplyRequest{Effect: EffectRequest{DeploymentID: "dep-pub", OperationID: "apply-old", Step: "edge", Fence: 1}, Spec: old, Paths: paths, Controller: &recordingCaddy{}}); err != nil {
+		t.Fatal(err)
+	}
+	newSpec := edgeSpec("dep-pub", "app.example.test", 3100)
+	newSpec.PublicRelease = &PublicReleaseIdentity{ReleaseDigest: newDigest, BundleSHA256: newBundle}
+	newSpec.ReleaseOperationID = "release-new"
+	newSpec.Snippet = "app.example.test {\n" + publicReleaseRoute(newSpec) + "  reverse_proxy 127.0.0.1:3100\n}\n"
+	if _, _, err := store.EdgeRouteApply(context.Background(), EdgeRouteApplyRequest{Effect: EffectRequest{DeploymentID: "dep-pub", OperationID: "apply-new", Step: "edge", Fence: 2}, Spec: newSpec, Paths: paths, Controller: &recordingCaddy{}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, paths.SnippetPath("dep-pub")); !strings.Contains(got, newDigest) || !strings.Contains(got, "no-store, no-cache") {
+		t.Fatalf("new public identity missing/cacheable: %s", got)
+	}
+	if _, _, err := store.EdgeRouteRollback(context.Background(), EdgeRouteRollbackRequest{Effect: EffectRequest{DeploymentID: "dep-pub", OperationID: "rollback", Step: "edge", Fence: 3}, Paths: paths, Controller: &recordingCaddy{}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, paths.SnippetPath("dep-pub")); !strings.Contains(got, oldDigest) || strings.Contains(got, newDigest) {
+		t.Fatalf("rollback did not restore matching public identity: %s", got)
+	}
+	active, err := os.ReadFile(filepath.Join(store.Root, "dep-pub", edgeDirName, edgeSpecFile))
+	if err != nil || !strings.Contains(string(active), oldDigest) || !strings.Contains(string(active), "release-old") {
+		t.Fatalf("active spec identity not restored: %s err=%v", active, err)
+	}
+	bad := old
+	bad.PublicRelease = &PublicReleaseIdentity{ReleaseDigest: "bad", BundleSHA256: oldBundle}
+	if err := bad.Validate(); err == nil {
+		t.Fatal("accepted malformed public release digest")
+	}
+	bad = old
+	bad.ReleaseOperationID = ""
+	if err := bad.Validate(); err == nil {
+		t.Fatal("accepted missing release operation id")
+	}
+	bad = old
+	bad.Snippet = strings.Replace(old.Snippet, oldDigest, newDigest, 1)
+	if _, _, err := store.EdgeRouteApply(context.Background(), EdgeRouteApplyRequest{Effect: EffectRequest{DeploymentID: "dep-pub", OperationID: "bad", Step: "edge", Fence: 4}, Spec: bad, Paths: paths, Controller: &recordingCaddy{}}); AsError(err).Code != CodeEdgeSpecInvalid {
+		t.Fatalf("mismatched rendered identity accepted: %v", err)
+	}
+}
+
 func readFile(t *testing.T, path string) string {
 	t.Helper()
 	raw, err := os.ReadFile(path)

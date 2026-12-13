@@ -33,6 +33,18 @@ service ActivityService {
   // GetCommissionRunTree binds a commission to its retained Agent Manager root
   // and reads the current bounded run hierarchy when the binding is exact.
   rpc GetCommissionRunTree(GetCommissionRunTreeRequest) returns (GetCommissionRunTreeResponse);
+  // GetCommissionSupervisionHierarchy joins the exact complete run tree to
+  // supervision episodes retained in each exact managed actor home.
+  rpc GetCommissionSupervisionHierarchy(GetCommissionSupervisionHierarchyRequest) returns (GetCommissionSupervisionHierarchyResponse);
+  // GetManagedChildResult reads one uniquely identified child from the exact
+  // complete commission tree and validates its binding and report envelope.
+  rpc GetManagedChildResult(GetManagedChildResultRequest) returns (GetManagedChildResultResponse);
+  // GetCommissionRunTreeEffortWindow reads retained run effort for an explicit
+  // half-open UTC interval after resolving the commission's exact root.
+  rpc GetCommissionRunTreeEffortWindow(GetCommissionRunTreeEffortWindowRequest) returns (GetCommissionRunTreeEffortWindowResponse);
+  // GetSupervisionEpisodeManagerEffortWindow reads the retained actor's exact
+  // run effort after proving its lineage under the commission root.
+  rpc GetSupervisionEpisodeManagerEffortWindow(GetSupervisionEpisodeManagerEffortWindowRequest) returns (GetSupervisionEpisodeManagerEffortWindowResponse);
   // ListTopics lists every topic with its last activity and commissions.
   rpc ListTopics(ListTopicsRequest) returns (ListTopicsResponse);
   // GetChanges reports what changed in a commission or topic since the
@@ -326,6 +338,9 @@ message TopicSummary {
   // the model's pace (MissionCheck.behind, Workstream.needed_by) replaces them.
   reserved 15, 16;
   reserved "landed_10d", "last_landed_at";
+  // Topic files the desk could not read; listed separately so partial topic
+  // activity is not mistaken for an empty run history.
+  repeated vrooli.research_desk.v1.shared.Evidence unreadable = 18;
 }
 
 message TopicOptionalFile {
@@ -486,6 +501,38 @@ enum CommissionRunTreeReadState {
   COMMISSION_RUN_TREE_READ_STATE_UNAVAILABLE = 3;
 }
 
+enum SupervisionActorBindingState {
+  SUPERVISION_ACTOR_BINDING_STATE_UNSPECIFIED = 0;
+  // Actor is the exact launch root retained by this commission.
+  SUPERVISION_ACTOR_BINDING_STATE_EXACT_COMMISSION_ROOT = 1;
+  // Exact retained actor run ID was found on a complete commission tree.
+  SUPERVISION_ACTOR_BINDING_STATE_EXACT_MANAGED_RUN = 2;
+  // Legacy episode or missing exact actor identity.
+  SUPERVISION_ACTOR_BINDING_STATE_UNKNOWN = 3;
+  // A complete exact tree proves the actor is outside the commission root.
+  SUPERVISION_ACTOR_BINDING_STATE_NOT_IN_COMMISSION_TREE = 4;
+  // A truncated tree cannot prove actor membership.
+  SUPERVISION_ACTOR_BINDING_STATE_TREE_TRUNCATED = 5;
+  // Duplicate IDs or broken parent links prevent unique lineage proof.
+  SUPERVISION_ACTOR_BINDING_STATE_AMBIGUOUS = 6;
+}
+
+enum SupervisionSubjectBindingState {
+  SUPERVISION_SUBJECT_BINDING_STATE_UNSPECIFIED = 0;
+  // No exact subject run ID was retained, including legacy episodes.
+  SUPERVISION_SUBJECT_BINDING_STATE_UNKNOWN = 1;
+  // An exact subject run ID is retained; the manager hierarchy was not read.
+  SUPERVISION_SUBJECT_BINDING_STATE_NOT_READ = 2;
+  // The exact run ID is one of the acting supervisor's direct children.
+  SUPERVISION_SUBJECT_BINDING_STATE_EXACT_DIRECT_CHILD = 3;
+  // A complete tree does not contain the ID as a direct child.
+  SUPERVISION_SUBJECT_BINDING_STATE_NOT_DIRECT_CHILD = 4;
+  // A truncated tree cannot establish that the child is absent.
+  SUPERVISION_SUBJECT_BINDING_STATE_TREE_TRUNCATED = 5;
+  // Duplicate IDs prevent a unique direct-child join.
+  SUPERVISION_SUBJECT_BINDING_STATE_AMBIGUOUS = 6;
+}
+
 // GetCommissionRunTreeResponse distinguishes root binding from tree
 // availability. A source may identify a root exactly while Agent Manager is
 // temporarily unavailable to return its current tree.
@@ -499,6 +546,230 @@ message GetCommissionRunTreeResponse {
   string reason = 6;
   agent_manager.v1.RunTree tree = 7;
   google.protobuf.Timestamp observed_at = 8;
+}
+
+message GetCommissionSupervisionHierarchyRequest {
+  string id = 1;
+}
+
+message SupervisionHierarchyActor {
+  // Exact actor and parent IDs from the Agent Manager tree.
+  string actor_run_id = 1;
+  string parent_run_id = 2;
+  string actor_home_read_state = 3;
+  string reason = 4;
+  // Each exact owner-retained episode keeps its role, mode, dwell and effort
+  // distinct in the nested result.
+  repeated GetSupervisionEpisodeManagerEffortWindowResponse episodes = 5;
+}
+
+message GetCommissionSupervisionHierarchyResponse {
+  string commission_id = 1;
+  CommissionRunBindingState binding_state = 2;
+  int32 candidate_count = 3;
+  string root_run_id = 4;
+  CommissionRunTreeReadState tree_read_state = 5;
+  string reason = 6;
+  // Agent Manager's complete all-time hierarchy. Actor-home reads are not
+  // attempted unless this exact commission tree is complete and rooted.
+  agent_manager.v1.RunTree tree = 7;
+  repeated SupervisionHierarchyActor actors = 8;
+  google.protobuf.Timestamp observed_at = 9;
+}
+
+enum ChildEvidenceState {
+  CHILD_EVIDENCE_STATE_UNSPECIFIED = 0;
+  CHILD_EVIDENCE_STATE_UNKNOWN = 1;
+  // For managed child gate receipts, verified means canonical bytes and the
+  // latest Research Model reading match the frozen gate. For report v2 artifact
+  // refs, verified means current payload bytes match a ref scoped to this exact
+  // run. A dimension owner result is verified separately from its pass/fail
+  // outcome; FAILED means a valid landing owner found the required result did
+  // not conform, while INVALID means evidence contradicted its binding.
+  CHILD_EVIDENCE_STATE_VERIFIED = 2;
+  CHILD_EVIDENCE_STATE_INVALID = 3;
+  CHILD_EVIDENCE_STATE_AMBIGUOUS = 4;
+  // A canonical Agent Manager result was available; report_valid carries the
+  // separate Desk envelope verdict.
+  CHILD_EVIDENCE_STATE_AVAILABLE = 5;
+  CHILD_EVIDENCE_STATE_FAILED = 6;
+}
+
+message GetManagedChildResultRequest {
+  string commission_id = 1;
+  string child_run_id = 2;
+  string contract_id = 3;
+}
+
+message ChildResultGateTarget {
+  string check_id = 1;
+  string target = 2;
+}
+
+message ChildResultArtifactRef {
+  string ref = 1;
+  string sha256 = 2;
+}
+
+message ChildResultDimensionArtifactRef {
+  string dimension_id = 1;
+  string ref = 2;
+  string sha256 = 3;
+}
+
+message ChildResultGateReceiptRef {
+  string check_id = 1;
+  string target = 2;
+  string ref = 3;
+  string sha256 = 4;
+}
+
+// Exact owner result for one child-submitted receipt. VERIFIED means its
+// canonical evidence and latest owner reading match the frozen gate; result,
+// value and measured_at report pass/fail and observation time separately.
+message ChildResultGateReceiptVerification {
+  string check_id = 1;
+  string target = 2;
+  string ref = 3;
+  string sha256 = 4;
+  ChildEvidenceState state = 5;
+  string reason = 6;
+  string result = 7;
+  optional int32 value = 8;
+  string measured_at = 9;
+  string contract_revision_sha256 = 10;
+}
+
+message ChildResultArtifactVerification {
+  string ref = 1;
+  string sha256 = 2;
+  ChildEvidenceState state = 3;
+  string reason = 4;
+  string actual_sha256 = 5;
+  int64 content_size = 6;
+}
+
+// Per-dimension landing owner result. VERIFIED means the exact child-run
+// artifact digest matched the frozen landing role and the pinned owner ran;
+// landing_result separately reports whether the landing contract passed.
+message ChildResultDimensionEvidenceVerification {
+  string dimension_id = 1;
+  string ref = 2;
+  string sha256 = 3;
+  ChildEvidenceState state = 4;
+  string reason = 5;
+  string landing_result = 6;
+}
+
+// GetManagedChildResultResponse is an evidence receipt, not a quality score.
+// report_valid means only that the Desk-owned envelope and assignment identity
+// match. New report v2 artifact refs are checked by Agent Manager against the
+// exact child's stored artifact payload. This proves run binding and byte
+// integrity only; target-specific meaning remains an independent obligation.
+message GetManagedChildResultResponse {
+  string commission_id = 1;
+  string root_run_id = 2;
+  string child_run_id = 3;
+  string parent_run_id = 4;
+  string contract_id = 5;
+  string contract_revision_sha256 = 6;
+  CommissionRunTreeReadState tree_read_state = 7;
+  ChildEvidenceState lineage_state = 8;
+  ChildEvidenceState binding_state = 9;
+  ChildEvidenceState result_state = 10;
+  optional bool report_valid = 11;
+  // Aggregate validity across the report's declared gate/target partition;
+  // per-reference verification results explain partial or unknown coverage.
+  ChildEvidenceState gate_evidence_state = 12;
+  ChildEvidenceState conformance_state = 13;
+  repeated ChildResultGateTarget submitted_pairs = 14;
+  repeated ChildResultArtifactRef submitted_artifacts = 15;
+  repeated ChildResultGateReceiptRef submitted_gate_receipts = 16;
+  repeated string reasons = 17;
+  google.protobuf.Timestamp observed_at = 18;
+  repeated ChildResultDimensionArtifactRef submitted_dimension_artifacts = 19;
+  repeated ChildResultGateReceiptVerification gate_receipt_verifications = 20;
+  ChildEvidenceState artifact_evidence_state = 21;
+  repeated ChildResultArtifactVerification artifact_verifications = 22;
+  repeated ChildResultDimensionEvidenceVerification dimension_evidence_verifications = 23;
+}
+
+message GetCommissionRunTreeEffortWindowRequest {
+  string id = 1;
+  // Required UTC interval start, inclusive.
+  google.protobuf.Timestamp from = 2;
+  // Required UTC interval end, exclusive. The window may not exceed 90 days.
+  google.protobuf.Timestamp to = 3;
+}
+
+// GetCommissionRunTreeEffortWindowResponse preserves the exact root binding
+// status and Agent Manager's measurement coverage/freshness on each run.
+message GetCommissionRunTreeEffortWindowResponse {
+  string commission_id = 1;
+  CommissionRunBindingState binding_state = 2;
+  int32 candidate_count = 3;
+  string root_run_id = 4;
+  CommissionRunTreeReadState tree_read_state = 5;
+  string reason = 6;
+  agent_manager.v1.RunTree tree = 7;
+  google.protobuf.Timestamp observed_at = 8;
+  google.protobuf.Timestamp from = 9;
+  google.protobuf.Timestamp to = 10;
+}
+
+message GetSupervisionEpisodeManagerEffortWindowRequest {
+  string id = 1;
+  string episode = 2;
+  // Exact actor run whose retained supervision home is read. Empty preserves
+  // the legacy commission-root ledger selector.
+  string actor_run_id = 3;
+}
+
+// The episode window is taken from the retained supervision ledger. A nested
+// actor is read only after its exact ID is found on a complete commission tree.
+// The returned tree is rooted at the actor; descendants remain contextual.
+message GetSupervisionEpisodeManagerEffortWindowResponse {
+  string commission_id = 1;
+  string episode = 2;
+  string subject = 3;
+  string role = 4;
+  string mode = 5;
+  string status = 6;
+  CommissionRunBindingState binding_state = 7;
+  string manager_run_id = 8;
+  CommissionRunTreeReadState tree_read_state = 9;
+  string reason = 10;
+  agent_manager.v1.RunTree tree = 11;
+  google.protobuf.Timestamp observed_at = 12;
+  google.protobuf.Timestamp from = 13;
+  google.protobuf.Timestamp to = 14;
+  int32 candidate_count = 15;
+  string subject_run_id = 16;
+  SupervisionSubjectBindingState subject_binding_state = 17;
+  agent_manager.v1.RunTreeNode subject_node = 18;
+  // Exact acting supervisor root (the commission root for the typed root case).
+  string actor_run_id = 19;
+  SupervisionActorBindingState actor_binding_state = 20;
+  // Cumulative actor-scoped wall dwell for this retained goal and mode. This
+  // is separate from the episode interval and Agent Manager effort tree.
+  SupervisionModeDwell mode_dwell = 21;
+}
+
+message SupervisionModeDwell {
+  // "available" only when the script returns one exact actor/goal/mode row;
+  // otherwise "unknown" with a reason.
+  string state = 1;
+  string goal = 2;
+  string mode = 3;
+  int64 elapsed_seconds = 4;
+  optional int64 allocation_seconds = 5;
+  optional int64 remaining_seconds = 6;
+  int32 episode_count = 7;
+  optional bool fallback_used = 8;
+  bool overdue = 9;
+  optional int64 overrun_seconds = 10;
+  string allocation_state = 11;
+  string reason = 12;
 }
 
 message RetainedSupervisionReview {

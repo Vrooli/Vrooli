@@ -118,7 +118,7 @@ class Advisory(_message.Message):
     def __init__(self, id: _Optional[str] = ..., severity: _Optional[str] = ..., capability: _Optional[str] = ..., summary: _Optional[str] = ..., detail: _Optional[str] = ..., hint: _Optional[str] = ...) -> None: ...
 
 class ExecutablePlan(_message.Message):
-    __slots__ = ("schema_version", "deployment_id", "scenario_id", "environment", "target", "scope", "outcome", "desired_revision", "release_digest", "configuration_digest", "closure_digest", "policy_version", "preconditions", "actions", "handoff", "presentation", "advisories")
+    __slots__ = ("schema_version", "deployment_id", "scenario_id", "environment", "target", "scope", "outcome", "desired_revision", "release_digest", "configuration_digest", "closure_digest", "policy_version", "preconditions", "actions", "handoff", "presentation", "advisories", "candidate_update_binding_digest")
     SCHEMA_VERSION_FIELD_NUMBER: _ClassVar[int]
     DEPLOYMENT_ID_FIELD_NUMBER: _ClassVar[int]
     SCENARIO_ID_FIELD_NUMBER: _ClassVar[int]
@@ -136,6 +136,7 @@ class ExecutablePlan(_message.Message):
     HANDOFF_FIELD_NUMBER: _ClassVar[int]
     PRESENTATION_FIELD_NUMBER: _ClassVar[int]
     ADVISORIES_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_UPDATE_BINDING_DIGEST_FIELD_NUMBER: _ClassVar[int]
     schema_version: str
     deployment_id: str
     scenario_id: str
@@ -153,7 +154,8 @@ class ExecutablePlan(_message.Message):
     handoff: Handoff
     presentation: Presentation
     advisories: _containers.RepeatedCompositeFieldContainer[Advisory]
-    def __init__(self, schema_version: _Optional[str] = ..., deployment_id: _Optional[str] = ..., scenario_id: _Optional[str] = ..., environment: _Optional[str] = ..., target: _Optional[_Union[Target, _Mapping]] = ..., scope: _Optional[str] = ..., outcome: _Optional[str] = ..., desired_revision: _Optional[int] = ..., release_digest: _Optional[str] = ..., configuration_digest: _Optional[str] = ..., closure_digest: _Optional[str] = ..., policy_version: _Optional[str] = ..., preconditions: _Optional[_Iterable[_Union[Precondition, _Mapping]]] = ..., actions: _Optional[_Iterable[_Union[Action, _Mapping]]] = ..., handoff: _Optional[_Union[Handoff, _Mapping]] = ..., presentation: _Optional[_Union[Presentation, _Mapping]] = ..., advisories: _Optional[_Iterable[_Union[Advisory, _Mapping]]] = ...) -> None: ...
+    candidate_update_binding_digest: str
+    def __init__(self, schema_version: _Optional[str] = ..., deployment_id: _Optional[str] = ..., scenario_id: _Optional[str] = ..., environment: _Optional[str] = ..., target: _Optional[_Union[Target, _Mapping]] = ..., scope: _Optional[str] = ..., outcome: _Optional[str] = ..., desired_revision: _Optional[int] = ..., release_digest: _Optional[str] = ..., configuration_digest: _Optional[str] = ..., closure_digest: _Optional[str] = ..., policy_version: _Optional[str] = ..., preconditions: _Optional[_Iterable[_Union[Precondition, _Mapping]]] = ..., actions: _Optional[_Iterable[_Union[Action, _Mapping]]] = ..., handoff: _Optional[_Union[Handoff, _Mapping]] = ..., presentation: _Optional[_Union[Presentation, _Mapping]] = ..., advisories: _Optional[_Iterable[_Union[Advisory, _Mapping]]] = ..., candidate_update_binding_digest: _Optional[str] = ...) -> None: ...
 
 class Change(_message.Message):
     __slots__ = ("action_id", "operation", "effect", "capability", "summary", "verification", "recovery", "retry", "cancel_point")

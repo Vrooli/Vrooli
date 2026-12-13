@@ -18,6 +18,11 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
+// The installed execution-owner interlock has one authorized identity.
+// Keep the binding here, outside the portable transition policy. An arbitrary
+// manifest must never opt itself out of provider fencing.
+func isExecutionOwner(name string) bool { return name == "agent-manager" }
+
 // ErrOwnerMaintenanceRequired means no lifecycle effect may follow this read.
 // It is deliberately not an instruction to acquire elevated owner authority.
 var (
@@ -55,7 +60,7 @@ type ownerMaintenanceStanding struct {
 // advertises that installed contract in LifecycleInterlock. A GET alone cannot
 // prevent admission from reopening between the observation and Stop.
 func (r *Runner) requireOwnerMaintenance(ctx context.Context, item scenario.Scenario, revision int64) (int64, error) {
-	if item.Slug != "agent-manager" {
+	if !isExecutionOwner(item.Slug) {
 		return 0, nil
 	}
 	refuse := func(reason string) (int64, error) {

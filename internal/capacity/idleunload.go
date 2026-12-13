@@ -17,7 +17,7 @@ func idleUnloadTTLFor(c CapacityClaim, policy Policy) time.Duration {
 }
 
 // IdleUnloadEligible reports whether a claim should be AUTONOMOUSLY unloaded
-// (§Phase 3 keystone) — i.e. it has sat idle long enough that the broker should
+// — i.e. it has sat idle long enough that the broker should
 // proactively free its VRAM, accepting a cold start on next use. This is a
 // distinct axis from demand-driven reclaim (no requester is asking). A claim is
 // eligible iff:
@@ -48,25 +48,30 @@ func IdleUnloadEligible(c CapacityClaim, policy Policy, now time.Time) bool {
 	return ok
 }
 
-// idleUnloadAction prefers an explicit verified-unload rung. Older profiles
-// without one retain their prior lowest-rung request-degrade behavior.
+// idleUnloadAction asks for a verified model unload when the profile names the
+// exact model it holds and declares an unloaded rung. Any other profile steps
+// down to its lowest rung through the owner's ordinary degrade verb, whatever
+// that rung is called: an owner that implements "unloaded" as a plain stop
+// declares no model and is still unloaded when idle.
 func idleUnloadAction(c CapacityClaim) (EscalationAction, bool) {
 	if c.DegradeProfile == nil || len(c.DegradeProfile.Steps) == 0 {
 		return EscalationAction{}, false
 	}
-	for _, step := range c.DegradeProfile.Steps {
-		if step.Label != ResidencyBackendUnloaded {
-			continue
+	if c.DegradeProfile.Model.Complete() {
+		for _, step := range c.DegradeProfile.Steps {
+			if step.Label != ResidencyBackendUnloaded {
+				continue
+			}
+			if c.AmountBytes < step.AmountBytes {
+				return EscalationAction{}, false
+			}
+			return EscalationAction{
+				ClaimID: c.ClaimID, Generation: c.Generation, OwnerID: c.OwnerID,
+				Action: ActionRequestResidencyUnload, ToStep: step.Label,
+				FreesBytes: c.AmountBytes - step.AmountBytes,
+				Reason:     fmt.Sprintf("idle beyond idle_unload_ttl; requesting verified model unload for %q", c.OwnerID),
+			}, true
 		}
-		if !c.DegradeProfile.Model.Complete() || c.AmountBytes < step.AmountBytes {
-			return EscalationAction{}, false
-		}
-		return EscalationAction{
-			ClaimID: c.ClaimID, Generation: c.Generation, OwnerID: c.OwnerID,
-			Action: ActionRequestResidencyUnload, ToStep: step.Label,
-			FreesBytes: c.AmountBytes - step.AmountBytes,
-			Reason:     fmt.Sprintf("idle beyond idle_unload_ttl; requesting verified model unload for %q", c.OwnerID),
-		}, true
 	}
 	floor := c.DegradeProfile.Steps[0]
 	for _, st := range c.DegradeProfile.Steps {

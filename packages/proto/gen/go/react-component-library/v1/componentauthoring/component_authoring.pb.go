@@ -25,7 +25,7 @@ var File_react_component_library_v1_componentauthoring_component_authoring_proto
 
 const file_react_component_library_v1_componentauthoring_component_authoring_proto_rawDesc = "" +
 	"\n" +
-	"Greact-component-library/v1/componentauthoring/component_authoring.proto\x124vrooli.react_component_library.v1.componentauthoring\x1a6react-component-library/v1/components/components.proto2\xb1\x0f\n" +
+	"Greact-component-library/v1/componentauthoring/component_authoring.proto\x124vrooli.react_component_library.v1.componentauthoring\x1a6react-component-library/v1/components/components.proto2\xed\x10\n" +
 	"\x19ComponentAuthoringService\x12\xaa\x01\n" +
 	"\x13InitializeComponent\x12H.vrooli.react_component_library.v1.components.InitializeComponentRequest\x1aI.vrooli.react_component_library.v1.components.InitializeComponentResponse\x12\x9e\x01\n" +
 	"\x0fIngestComponent\x12D.vrooli.react_component_library.v1.components.IngestComponentRequest\x1aE.vrooli.react_component_library.v1.components.IngestComponentResponse\x12\xb0\x01\n" +
@@ -37,31 +37,34 @@ const file_react_component_library_v1_componentauthoring_component_authoring_pro
 	"\x0fRetireComponent\x12D.vrooli.react_component_library.v1.components.RetireComponentRequest\x1aE.vrooli.react_component_library.v1.components.RetireComponentResponse\x12\xaa\x01\n" +
 	"\x13GetComponentContent\x12H.vrooli.react_component_library.v1.components.GetComponentContentRequest\x1aI.vrooli.react_component_library.v1.components.GetComponentContentResponse\x12\xb3\x01\n" +
 	"\x16UpdateComponentContent\x12K.vrooli.react_component_library.v1.components.UpdateComponentContentRequest\x1aL.vrooli.react_component_library.v1.components.UpdateComponentContentResponse\x12\xb3\x01\n" +
-	"\x16DeleteComponentContent\x12K.vrooli.react_component_library.v1.components.DeleteComponentContentRequest\x1aL.vrooli.react_component_library.v1.components.DeleteComponentContentResponseBtZrgithub.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/componentauthoring;componentauthoring_v1b\x06proto3"
+	"\x16DeleteComponentContent\x12K.vrooli.react_component_library.v1.components.DeleteComponentContentRequest\x1aL.vrooli.react_component_library.v1.components.DeleteComponentContentResponse\x12\xb9\x01\n" +
+	"\x18GenerateComponentStories\x12M.vrooli.react_component_library.v1.components.GenerateComponentStoriesRequest\x1aN.vrooli.react_component_library.v1.components.GenerateComponentStoriesResponseBtZrgithub.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/componentauthoring;componentauthoring_v1b\x06proto3"
 
 var file_react_component_library_v1_componentauthoring_component_authoring_proto_goTypes = []any{
-	(*components.InitializeComponentRequest)(nil),      // 0: vrooli.react_component_library.v1.components.InitializeComponentRequest
-	(*components.IngestComponentRequest)(nil),          // 1: vrooli.react_component_library.v1.components.IngestComponentRequest
-	(*components.BeginComponentVersionRequest)(nil),    // 2: vrooli.react_component_library.v1.components.BeginComponentVersionRequest
-	(*components.CheckComponentVersionRequest)(nil),    // 3: vrooli.react_component_library.v1.components.CheckComponentVersionRequest
-	(*components.PublishComponentVersionRequest)(nil),  // 4: vrooli.react_component_library.v1.components.PublishComponentVersionRequest
-	(*components.CreateComponentVersionRequest)(nil),   // 5: vrooli.react_component_library.v1.components.CreateComponentVersionRequest
-	(*components.UpdateComponentManifestRequest)(nil),  // 6: vrooli.react_component_library.v1.components.UpdateComponentManifestRequest
-	(*components.RetireComponentRequest)(nil),          // 7: vrooli.react_component_library.v1.components.RetireComponentRequest
-	(*components.GetComponentContentRequest)(nil),      // 8: vrooli.react_component_library.v1.components.GetComponentContentRequest
-	(*components.UpdateComponentContentRequest)(nil),   // 9: vrooli.react_component_library.v1.components.UpdateComponentContentRequest
-	(*components.DeleteComponentContentRequest)(nil),   // 10: vrooli.react_component_library.v1.components.DeleteComponentContentRequest
-	(*components.InitializeComponentResponse)(nil),     // 11: vrooli.react_component_library.v1.components.InitializeComponentResponse
-	(*components.IngestComponentResponse)(nil),         // 12: vrooli.react_component_library.v1.components.IngestComponentResponse
-	(*components.BeginComponentVersionResponse)(nil),   // 13: vrooli.react_component_library.v1.components.BeginComponentVersionResponse
-	(*components.CheckComponentVersionResponse)(nil),   // 14: vrooli.react_component_library.v1.components.CheckComponentVersionResponse
-	(*components.PublishComponentVersionResponse)(nil), // 15: vrooli.react_component_library.v1.components.PublishComponentVersionResponse
-	(*components.CreateComponentVersionResponse)(nil),  // 16: vrooli.react_component_library.v1.components.CreateComponentVersionResponse
-	(*components.UpdateComponentManifestResponse)(nil), // 17: vrooli.react_component_library.v1.components.UpdateComponentManifestResponse
-	(*components.RetireComponentResponse)(nil),         // 18: vrooli.react_component_library.v1.components.RetireComponentResponse
-	(*components.GetComponentContentResponse)(nil),     // 19: vrooli.react_component_library.v1.components.GetComponentContentResponse
-	(*components.UpdateComponentContentResponse)(nil),  // 20: vrooli.react_component_library.v1.components.UpdateComponentContentResponse
-	(*components.DeleteComponentContentResponse)(nil),  // 21: vrooli.react_component_library.v1.components.DeleteComponentContentResponse
+	(*components.InitializeComponentRequest)(nil),       // 0: vrooli.react_component_library.v1.components.InitializeComponentRequest
+	(*components.IngestComponentRequest)(nil),           // 1: vrooli.react_component_library.v1.components.IngestComponentRequest
+	(*components.BeginComponentVersionRequest)(nil),     // 2: vrooli.react_component_library.v1.components.BeginComponentVersionRequest
+	(*components.CheckComponentVersionRequest)(nil),     // 3: vrooli.react_component_library.v1.components.CheckComponentVersionRequest
+	(*components.PublishComponentVersionRequest)(nil),   // 4: vrooli.react_component_library.v1.components.PublishComponentVersionRequest
+	(*components.CreateComponentVersionRequest)(nil),    // 5: vrooli.react_component_library.v1.components.CreateComponentVersionRequest
+	(*components.UpdateComponentManifestRequest)(nil),   // 6: vrooli.react_component_library.v1.components.UpdateComponentManifestRequest
+	(*components.RetireComponentRequest)(nil),           // 7: vrooli.react_component_library.v1.components.RetireComponentRequest
+	(*components.GetComponentContentRequest)(nil),       // 8: vrooli.react_component_library.v1.components.GetComponentContentRequest
+	(*components.UpdateComponentContentRequest)(nil),    // 9: vrooli.react_component_library.v1.components.UpdateComponentContentRequest
+	(*components.DeleteComponentContentRequest)(nil),    // 10: vrooli.react_component_library.v1.components.DeleteComponentContentRequest
+	(*components.GenerateComponentStoriesRequest)(nil),  // 11: vrooli.react_component_library.v1.components.GenerateComponentStoriesRequest
+	(*components.InitializeComponentResponse)(nil),      // 12: vrooli.react_component_library.v1.components.InitializeComponentResponse
+	(*components.IngestComponentResponse)(nil),          // 13: vrooli.react_component_library.v1.components.IngestComponentResponse
+	(*components.BeginComponentVersionResponse)(nil),    // 14: vrooli.react_component_library.v1.components.BeginComponentVersionResponse
+	(*components.CheckComponentVersionResponse)(nil),    // 15: vrooli.react_component_library.v1.components.CheckComponentVersionResponse
+	(*components.PublishComponentVersionResponse)(nil),  // 16: vrooli.react_component_library.v1.components.PublishComponentVersionResponse
+	(*components.CreateComponentVersionResponse)(nil),   // 17: vrooli.react_component_library.v1.components.CreateComponentVersionResponse
+	(*components.UpdateComponentManifestResponse)(nil),  // 18: vrooli.react_component_library.v1.components.UpdateComponentManifestResponse
+	(*components.RetireComponentResponse)(nil),          // 19: vrooli.react_component_library.v1.components.RetireComponentResponse
+	(*components.GetComponentContentResponse)(nil),      // 20: vrooli.react_component_library.v1.components.GetComponentContentResponse
+	(*components.UpdateComponentContentResponse)(nil),   // 21: vrooli.react_component_library.v1.components.UpdateComponentContentResponse
+	(*components.DeleteComponentContentResponse)(nil),   // 22: vrooli.react_component_library.v1.components.DeleteComponentContentResponse
+	(*components.GenerateComponentStoriesResponse)(nil), // 23: vrooli.react_component_library.v1.components.GenerateComponentStoriesResponse
 }
 var file_react_component_library_v1_componentauthoring_component_authoring_proto_depIdxs = []int32{
 	0,  // 0: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.InitializeComponent:input_type -> vrooli.react_component_library.v1.components.InitializeComponentRequest
@@ -75,19 +78,21 @@ var file_react_component_library_v1_componentauthoring_component_authoring_proto
 	8,  // 8: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.GetComponentContent:input_type -> vrooli.react_component_library.v1.components.GetComponentContentRequest
 	9,  // 9: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.UpdateComponentContent:input_type -> vrooli.react_component_library.v1.components.UpdateComponentContentRequest
 	10, // 10: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.DeleteComponentContent:input_type -> vrooli.react_component_library.v1.components.DeleteComponentContentRequest
-	11, // 11: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.InitializeComponent:output_type -> vrooli.react_component_library.v1.components.InitializeComponentResponse
-	12, // 12: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.IngestComponent:output_type -> vrooli.react_component_library.v1.components.IngestComponentResponse
-	13, // 13: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.BeginComponentVersion:output_type -> vrooli.react_component_library.v1.components.BeginComponentVersionResponse
-	14, // 14: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.CheckComponentVersion:output_type -> vrooli.react_component_library.v1.components.CheckComponentVersionResponse
-	15, // 15: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.PublishComponentVersion:output_type -> vrooli.react_component_library.v1.components.PublishComponentVersionResponse
-	16, // 16: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.CreateComponentVersion:output_type -> vrooli.react_component_library.v1.components.CreateComponentVersionResponse
-	17, // 17: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.UpdateComponentManifest:output_type -> vrooli.react_component_library.v1.components.UpdateComponentManifestResponse
-	18, // 18: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.RetireComponent:output_type -> vrooli.react_component_library.v1.components.RetireComponentResponse
-	19, // 19: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.GetComponentContent:output_type -> vrooli.react_component_library.v1.components.GetComponentContentResponse
-	20, // 20: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.UpdateComponentContent:output_type -> vrooli.react_component_library.v1.components.UpdateComponentContentResponse
-	21, // 21: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.DeleteComponentContent:output_type -> vrooli.react_component_library.v1.components.DeleteComponentContentResponse
-	11, // [11:22] is the sub-list for method output_type
-	0,  // [0:11] is the sub-list for method input_type
+	11, // 11: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.GenerateComponentStories:input_type -> vrooli.react_component_library.v1.components.GenerateComponentStoriesRequest
+	12, // 12: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.InitializeComponent:output_type -> vrooli.react_component_library.v1.components.InitializeComponentResponse
+	13, // 13: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.IngestComponent:output_type -> vrooli.react_component_library.v1.components.IngestComponentResponse
+	14, // 14: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.BeginComponentVersion:output_type -> vrooli.react_component_library.v1.components.BeginComponentVersionResponse
+	15, // 15: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.CheckComponentVersion:output_type -> vrooli.react_component_library.v1.components.CheckComponentVersionResponse
+	16, // 16: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.PublishComponentVersion:output_type -> vrooli.react_component_library.v1.components.PublishComponentVersionResponse
+	17, // 17: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.CreateComponentVersion:output_type -> vrooli.react_component_library.v1.components.CreateComponentVersionResponse
+	18, // 18: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.UpdateComponentManifest:output_type -> vrooli.react_component_library.v1.components.UpdateComponentManifestResponse
+	19, // 19: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.RetireComponent:output_type -> vrooli.react_component_library.v1.components.RetireComponentResponse
+	20, // 20: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.GetComponentContent:output_type -> vrooli.react_component_library.v1.components.GetComponentContentResponse
+	21, // 21: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.UpdateComponentContent:output_type -> vrooli.react_component_library.v1.components.UpdateComponentContentResponse
+	22, // 22: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.DeleteComponentContent:output_type -> vrooli.react_component_library.v1.components.DeleteComponentContentResponse
+	23, // 23: vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService.GenerateComponentStories:output_type -> vrooli.react_component_library.v1.components.GenerateComponentStoriesResponse
+	12, // [12:24] is the sub-list for method output_type
+	0,  // [0:12] is the sub-list for method input_type
 	0,  // [0:0] is the sub-list for extension type_name
 	0,  // [0:0] is the sub-list for extension extendee
 	0,  // [0:0] is the sub-list for field type_name

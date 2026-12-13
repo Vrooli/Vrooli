@@ -20,6 +20,26 @@ import (
 	"google.golang.org/protobuf/types/descriptorpb"
 )
 
+func TestNewRejectsArtifactRootInsideCheckout(t *testing.T) {
+	repoRoot := t.TempDir()
+	protoRoot := filepath.Join(repoRoot, "packages", "proto")
+	artifactRoot := filepath.Join(repoRoot, ".proto-artifacts-local")
+	_, err := New(Config{RepoRoot: repoRoot, ProtoRoot: protoRoot, ArtifactRoot: artifactRoot, PublishArtifacts: true})
+	if err == nil || !strings.Contains(err.Error(), "inside the repository checkout") {
+		t.Fatalf("New error = %v, want checkout-local artifact-root rejection", err)
+	}
+}
+
+func TestNewAllowsPrivateSandboxArtifactRootOutsideRepository(t *testing.T) {
+	sandboxRoot := t.TempDir()
+	repoRoot := filepath.Join(sandboxRoot, "repo")
+	protoRoot := filepath.Join(repoRoot, "packages", "proto")
+	artifactRoot := filepath.Join(sandboxRoot, "artifacts", "proto")
+	if _, err := New(Config{RepoRoot: repoRoot, ProtoRoot: protoRoot, ArtifactRoot: artifactRoot, PublishArtifacts: true}); err != nil {
+		t.Fatalf("New rejected private sandbox artifact root: %v", err)
+	}
+}
+
 func TestCanonicalTypeScriptPackageExportsConsumerArtifacts(t *testing.T) {
 	var manifest struct {
 		Name         string                       `json:"name"`
@@ -415,7 +435,7 @@ func TestCommonFanOutMatchesExpectedFleetClosure(t *testing.T) {
 func TestScopedBufOutputMatchesCommittedSlices(t *testing.T) {
 	root := filepath.Clean(filepath.Join("..", "..", ".."))
 	protoRoot := filepath.Join(root, "packages", "proto")
-	for _, scenario := range []string{"backdrop-studio", "measures", "browser-automation-studio"} {
+	for _, scenario := range []string{"graphics-studio", "measures", "browser-automation-studio"} {
 		t.Run(scenario, func(t *testing.T) {
 			stage := t.TempDir()
 			cmd := exec.Command("buf", "generate", "--output", stage, "--path", filepath.ToSlash(filepath.Join("schemas", scenario)))
@@ -774,7 +794,7 @@ func TestScopedArtifactPublishPreservesUnrelatedWorktreeOutputs(t *testing.T) {
 			config := Config{
 				RepoRoot: root, ProtoRoot: protoRoot,
 				LockPath: filepath.Join(root, "generator.lock"), StageParent: filepath.Join(root, "packages"),
-				ArtifactRoot: filepath.Join(root, "artifacts"), PublishArtifacts: tc.artifacts, RunTool: fakeTool,
+				ArtifactRoot: filepath.Join(t.TempDir(), "artifacts"), PublishArtifacts: tc.artifacts, RunTool: fakeTool,
 			}
 			generator, err := New(config)
 			if err != nil {

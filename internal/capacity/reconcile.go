@@ -3,6 +3,7 @@ package capacity
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -11,41 +12,72 @@ import (
 
 // Reconcile diffs observed per-process GPU usage (attributed to a
 // container/scenario/resource) against the active claim ledger and returns a
-// finding per observed consumer above policy.TrackingThreshold (plan §7 Phase
-// 2). It only observes and classifies — no enforcement. UNCLAIMED and
-// OVER_CLAIM are warn-level; CLAIMED is info.
-func Reconcile(ctx context.Context, snapshot hostinventory.Snapshot, ledger []CapacityClaim, attr Attributor, policy Policy) []Finding {
+// finding per observed consumer above policy.TrackingThreshold. It only
+// observes and classifies — no enforcement. UNCLAIMED and
+// OVER_CLAIM are warn-level; CLAIMED is info. sizing, when given, says in an
+// OVER_CLAIM message how the reservation was sized and what evidence sizes it
+// now.
+func Reconcile(ctx context.Context, snapshot hostinventory.Snapshot, ledger []CapacityClaim, attr Attributor, policy Policy, sizing ClaimSizer) []Finding {
 	observations := observeClaimUsage(ctx, ledger, snapshot, attr)
 	var findings []Finding
 	// A reservation covers the aggregate, not each worker independently.
+	sharedPIDs := map[string][]int{}
+	for _, group := range observations.groups {
+		for _, c := range group.claims {
+			for _, proc := range group.procs {
+				sharedPIDs[c.ClaimID] = append(sharedPIDs[c.ClaimID], proc.PID)
+			}
+		}
+	}
 	for _, c := range ledger {
 		workers := observations.assigned[c.ClaimID]
-		if len(workers) == 0 {
+		share, shared := observations.shares[c.ClaimID]
+		if len(workers) == 0 && !shared {
 			continue
 		}
-		var observed int64
+		observed := share
 		var pids []int
 		for _, proc := range workers {
 			observed += int64(proc.UsedBytes)
 			pids = append(pids, proc.PID)
 		}
+		pids = append(pids, sharedPIDs[c.ClaimID]...)
 		if observed < policy.TrackingThreshold {
 			continue
 		}
-		idx := gpuIndexOf(c)
+		idx := gpuIndexValue(c.GPUIndex)
 		f := Finding{Class: FindingClaimed, OwnerID: c.OwnerID, OwnerKind: c.OwnerKind, ResourceKind: ResourceKindVRAM, GPUIndex: &idx, ClaimID: c.ClaimID, ClaimedBytes: c.AmountBytes, ObservedBytes: observed, ObservedPeakBytes: c.ObservedPeakBytes, Severity: "info", PIDs: pids}
-		if len(workers) == 1 {
+		if len(workers) == 1 && !shared {
 			f.PID = workers[0].PID
 			f.ProcessName = workers[0].ProcessName
 		}
 		if observed > c.AmountBytes+policy.ReconcileWarnThreshold {
 			f.Class = FindingOverClaim
 			f.Severity = ActionWarn
-			f.Message = fmt.Sprintf("owner %q workers %v use %s on gpu %d but reserve %s (aggregate drift > %s)", c.OwnerID, pids, humanBytes(observed), idx, humanBytes(c.AmountBytes), humanBytes(policy.ReconcileWarnThreshold))
+			f.Message = fmt.Sprintf("owner %q workers %v use %s on gpu %d but reserve %s (aggregate drift > %s)%s", c.OwnerID, pids, humanBytes(observed), idx, humanBytes(c.AmountBytes), humanBytes(policy.ReconcileWarnThreshold), describeSizing(sizing, c))
 		} else {
 			f.Message = fmt.Sprintf("owner %q claim %s covers workers %v using %s on gpu %d", c.OwnerID, c.ClaimID, pids, humanBytes(observed), idx)
 		}
 		findings = append(findings, f)
+	}
+	// Apportioned shares stop at each claim's amount, so a holder whose
+	// processes use more than all its claims together is reported here.
+	for _, group := range observations.groups {
+		var reserved int64
+		var pids []int
+		for _, c := range group.claims {
+			reserved += c.AmountBytes
+		}
+		for _, proc := range group.procs {
+			pids = append(pids, proc.PID)
+		}
+		if group.total <= reserved+policy.ReconcileWarnThreshold {
+			continue
+		}
+		last := group.claims[len(group.claims)-1]
+		idx := group.gpu
+		findings = append(findings, Finding{Class: FindingOverClaim, OwnerID: last.OwnerID, OwnerKind: last.OwnerKind, ResourceKind: ResourceKindVRAM, GPUIndex: &idx, ClaimID: last.ClaimID, ClaimedBytes: reserved, ObservedBytes: group.total, Severity: ActionWarn, PIDs: pids,
+			Message: fmt.Sprintf("holder pid %d workers %v use %s on gpu %d but its %d claims reserve %s (aggregate drift > %s)", group.holder.PID, pids, humanBytes(group.total), idx, len(group.claims), humanBytes(reserved), humanBytes(policy.ReconcileWarnThreshold))})
 	}
 	for _, unbound := range observations.unbound {
 		proc := unbound.proc
@@ -58,79 +90,268 @@ func Reconcile(ctx context.Context, snapshot hostinventory.Snapshot, ledger []Ca
 	return findings
 }
 
+// describeSizing states the basis of a claim's reservation and, when the
+// evidence now sizes it differently, the sized amount.
+func describeSizing(sizing ClaimSizer, c CapacityClaim) string {
+	if sizing == nil {
+		return ""
+	}
+	sized, ok := sizing.Claim(c)
+	if !ok {
+		return ""
+	}
+	out := fmt.Sprintf("; rung %q is %s, declared %s", sized.Rung, sized.Basis, humanBytes(sized.DeclaredBytes))
+	if sized.SizedBytes != c.AmountBytes {
+		out += fmt.Sprintf(", evidence sizes it %s", humanBytes(sized.SizedBytes))
+	}
+	if sized.Note != "" {
+		out += " (" + sized.Note + ")"
+	}
+	return out
+}
+
 type (
 	unboundProcess struct {
 		proc   hostinventory.GPUProcess
 		attr   Attribution
 		reason string
 	}
+	// holderGroup is one holder's processes on one GPU where that holder has
+	// several VRAM claims. Their total is apportioned across the claims.
+	holderGroup struct {
+		holder Holder
+		gpu    int
+		claims []CapacityClaim // creation order
+		procs  []hostinventory.GPUProcess
+		total  int64
+	}
 	claimUsage struct {
-		assigned  map[string][]hostinventory.GPUProcess
+		assigned map[string][]hostinventory.GPUProcess
+		// shares are the apportioned bytes of claims in a holderGroup. Only the
+		// sum over a group matters to accounting; a share is not a per-claim
+		// measurement, so it never writes a durable footprint and a zero share
+		// is not absence.
+		shares    map[string]int64
+		groups    []holderGroup
 		uncertain ExpiryExclusions
 		unbound   []unboundProcess
 	}
 )
 
+// present reports whether some GPU process is attributed to the claim.
+func (u claimUsage) present(claimID string) bool {
+	if len(u.assigned[claimID]) > 0 {
+		return true
+	}
+	_, shared := u.shares[claimID]
+	return shared
+}
+
+// holderClaimKey names one holder on one GPU.
+type holderClaimKey struct {
+	gpu    int
+	holder Holder
+}
+
+// holderClaims indexes the active VRAM claims whose holder this process may
+// probe, by GPU and holder, each list in creation order.
+type holderClaims struct {
+	byKey map[holderClaimKey][]CapacityClaim
+	gpus  map[int]bool
+}
+
+func indexHolderClaims(claims []CapacityClaim) holderClaims {
+	index := holderClaims{byKey: map[holderClaimKey][]CapacityClaim{}, gpus: map[int]bool{}}
+	for _, c := range claims {
+		if !IsActiveClaimStatus(c.Status) || c.ResourceKind != ResourceKindVRAM || !c.Holder.local() {
+			continue
+		}
+		key := holderClaimKey{gpu: gpuIndexValue(c.GPUIndex), holder: c.Holder}
+		index.byKey[key] = append(index.byKey[key], c)
+		index.gpus[key.gpu] = true
+	}
+	for _, list := range index.byKey {
+		sort.SliceStable(list, func(i, j int) bool {
+			if !list[i].CreatedAt.Equal(list[j].CreatedAt) {
+				return list[i].CreatedAt.Before(list[j].CreatedAt)
+			}
+			return list[i].ClaimID < list[j].ClaimID
+		})
+	}
+	return index
+}
+
+// nearest finds the nearest ancestor-or-self of proc that holds at least one
+// active VRAM claim on proc's GPU. The ancestry is read only when such a
+// holder exists, so hosts and processes without holders behave as before.
+func (h holderClaims) nearest(ctx context.Context, lineage Lineage, proc hostinventory.GPUProcess) (holderClaimKey, bool) {
+	if !h.gpus[proc.GPUIndex] {
+		return holderClaimKey{}, false
+	}
+	for _, ancestor := range lineage.Ancestors(ctx, proc.PID) {
+		key := holderClaimKey{gpu: proc.GPUIndex, holder: ancestor}
+		if len(h.byKey[key]) > 0 {
+			return key, true
+		}
+	}
+	return holderClaimKey{}, false
+}
+
 // observeClaimUsage assigns each physical process once against the full active
 // cohort. Exact normalized identities are evidence; family/prefix names are not
 // an operation identity. Ambiguity is unknown presence, never proven absence.
+//
+// A process that is a claim holder, or descends from one, belongs to that
+// holder's VRAM claims on its GPU. For a claim that receives such processes
+// this replaces the family rule: a family process outside the holder's tree
+// no longer makes the claim uncertain. It is never presence or absence
+// evidence for any other claim: whatever the identity rules conclude about
+// other claims from that process still stands, and a claim the process would
+// have matched exactly becomes uncertain rather than absent. A process with no
+// holder in its ancestry is treated exactly as before.
 func observeClaimUsage(ctx context.Context, claims []CapacityClaim, snapshot hostinventory.Snapshot, attr Attributor) claimUsage {
 	if attr == nil {
 		attr = unknownAttributor{}
 	}
-	result := claimUsage{assigned: map[string][]hostinventory.GPUProcess{}, uncertain: ExpiryExclusions{}}
+	result := claimUsage{assigned: map[string][]hostinventory.GPUProcess{}, shares: map[string]int64{}, uncertain: ExpiryExclusions{}}
+	holders := indexHolderClaims(claims)
+	lineage := lineageFor(attr)
+	held := map[holderClaimKey][]hostinventory.GPUProcess{}
+	var heldOrder []holderClaimKey
+	// beyondFamily records claims made uncertain for a reason other than the
+	// family rule; holder attribution never lifts those.
+	beyondFamily := map[string]bool{}
+	apply := func(mark uncertainMark) {
+		result.uncertain[mark.claimID] = mark.reason
+		if !mark.family {
+			beyondFamily[mark.claimID] = true
+		}
+	}
 	for _, proc := range snapshot.GPUProcesses {
 		a := attr.Attribute(ctx, proc.PID)
 		ids := ownerCandidates(a, proc)
-		matches := []CapacityClaim{}
-		for _, c := range claims {
-			if !IsActiveClaimStatus(c.Status) || c.ResourceKind != ResourceKindVRAM || !sameGPU(c.GPUIndex, &proc.GPUIndex) {
-				continue
+		binding := bindByIdentity(proc, ids, claims)
+		if key, ok := holders.nearest(ctx, lineage, proc); ok {
+			owned := map[string]bool{}
+			for _, c := range holders.byKey[key] {
+				owned[c.ClaimID] = true
 			}
-			if ids[strings.TrimSpace(c.OwnerID)] {
-				matches = append(matches, c)
-			}
-		}
-		for _, c := range claims {
-			if c.OwnerKind == OwnerKindOp && IsActiveClaimStatus(c.Status) && sameGPU(c.GPUIndex, &proc.GPUIndex) {
-				if colon := strings.IndexByte(c.OwnerID, ':'); colon > 0 && ids[c.OwnerID[:colon]] && !ids[c.OwnerID] {
-					result.uncertain[c.ClaimID] = "resource family does not identify an operation"
+			for _, mark := range binding.marks {
+				if !owned[mark.claimID] {
+					apply(mark)
 				}
 			}
-		}
-		if len(ids) > 1 {
-			reason := "conflicting canonical owner identities"
-			for _, c := range matches {
-				result.uncertain[c.ClaimID] = reason
+			if binding.target != "" && !owned[binding.target] {
+				apply(uncertainMark{claimID: binding.target, reason: "process belongs to another claim's holder"})
 			}
-			result.unbound = append(result.unbound, unboundProcess{proc: proc, attr: a, reason: reason})
+			if _, seen := held[key]; !seen {
+				heldOrder = append(heldOrder, key)
+			}
+			held[key] = append(held[key], proc)
 			continue
 		}
-		if len(matches) == 1 {
-			c := matches[0]
-			result.assigned[c.ClaimID] = append(result.assigned[c.ClaimID], proc)
+		for _, mark := range binding.marks {
+			apply(mark)
+		}
+		if binding.target != "" {
+			result.assigned[binding.target] = append(result.assigned[binding.target], proc)
 			continue
 		}
-		reason := "no exact owner binding"
-		if len(matches) > 1 {
-			reason = "ambiguous owner binding"
-			for _, c := range matches {
-				result.uncertain[c.ClaimID] = reason
+		result.unbound = append(result.unbound, unboundProcess{proc: proc, attr: a, reason: binding.reason})
+	}
+	for _, key := range heldOrder {
+		owned, procs := holders.byKey[key], held[key]
+		for _, c := range owned {
+			if !beyondFamily[c.ClaimID] {
+				delete(result.uncertain, c.ClaimID)
 			}
 		}
-		if len(ids) == 0 {
-			reason = "process ownership is unknown"
-			if processIdentityCouldHideOwner(proc) {
-				for _, c := range claims {
-					if claimRefreshable(c) && sameGPU(c.GPUIndex, &proc.GPUIndex) {
-						result.uncertain[c.ClaimID] = reason
-					}
-				}
-			}
+		if len(owned) == 1 {
+			// One claim: the holder's processes are an exact match for it.
+			result.assigned[owned[0].ClaimID] = append(result.assigned[owned[0].ClaimID], procs...)
+			continue
 		}
-		result.unbound = append(result.unbound, unboundProcess{proc: proc, attr: a, reason: reason})
+		group := holderGroup{holder: key.holder, gpu: key.gpu, claims: owned, procs: procs}
+		for _, proc := range procs {
+			group.total += int64(proc.UsedBytes)
+		}
+		// Apportion in creation order, each claim up to its granted amount.
+		remaining := group.total
+		for _, c := range owned {
+			share := min(remaining, max(c.AmountBytes, 0))
+			result.shares[c.ClaimID] += share
+			remaining -= share
+		}
+		result.groups = append(result.groups, group)
 	}
 	return result
+}
+
+type (
+	uncertainMark struct {
+		claimID string
+		reason  string
+		family  bool // set by the family rule
+	}
+	identityBinding struct {
+		target string // the one claim the process exactly matches, if any
+		marks  []uncertainMark
+		reason string // why the process is unbound when target is empty
+	}
+)
+
+// bindByIdentity applies the exact-identity and ambiguity rules to one
+// process.
+func bindByIdentity(proc hostinventory.GPUProcess, ids map[string]bool, claims []CapacityClaim) identityBinding {
+	var binding identityBinding
+	mark := func(claimID, reason string) {
+		binding.marks = append(binding.marks, uncertainMark{claimID: claimID, reason: reason})
+	}
+	matches := []CapacityClaim{}
+	for _, c := range claims {
+		if !IsActiveClaimStatus(c.Status) || c.ResourceKind != ResourceKindVRAM || !sameGPU(c.GPUIndex, &proc.GPUIndex) {
+			continue
+		}
+		if ids[strings.TrimSpace(c.OwnerID)] {
+			matches = append(matches, c)
+		}
+	}
+	for _, c := range claims {
+		if c.OwnerKind == OwnerKindOp && IsActiveClaimStatus(c.Status) && sameGPU(c.GPUIndex, &proc.GPUIndex) {
+			if colon := strings.IndexByte(c.OwnerID, ':'); colon > 0 && ids[c.OwnerID[:colon]] && !ids[c.OwnerID] {
+				binding.marks = append(binding.marks, uncertainMark{claimID: c.ClaimID, reason: "resource family does not identify an operation", family: true})
+			}
+		}
+	}
+	if len(ids) > 1 {
+		binding.reason = "conflicting canonical owner identities"
+		for _, c := range matches {
+			mark(c.ClaimID, binding.reason)
+		}
+		return binding
+	}
+	if len(matches) == 1 {
+		binding.target = matches[0].ClaimID
+		return binding
+	}
+	binding.reason = "no exact owner binding"
+	if len(matches) > 1 {
+		binding.reason = "ambiguous owner binding"
+		for _, c := range matches {
+			mark(c.ClaimID, binding.reason)
+		}
+	}
+	if len(ids) == 0 {
+		binding.reason = "process ownership is unknown"
+		if processIdentityCouldHideOwner(proc) {
+			for _, c := range claims {
+				if claimRefreshable(c) && sameGPU(c.GPUIndex, &proc.GPUIndex) {
+					mark(c.ClaimID, binding.reason)
+				}
+			}
+		}
+	}
+	return binding
 }
 
 // processIdentityCouldHideOwner identifies unattributed executables whose
@@ -193,6 +414,9 @@ func MeasureClaimResidency(ctx context.Context, cohort []CapacityClaim, target C
 	usage := observeClaimUsage(ctx, claims, snapshot, attr)
 	if reason := usage.uncertain[target.ClaimID]; reason != "" {
 		return ClaimResidencySample{}, fmt.Errorf("GPU process ownership for claim %q is uncertain: %s", target.ClaimID, reason)
+	}
+	if _, shared := usage.shares[target.ClaimID]; shared {
+		return ClaimResidencySample{}, fmt.Errorf("claim %q shares its holder's GPU processes with other claims; an apportioned share is not a residency measurement", target.ClaimID)
 	}
 	var observed int64
 	for _, proc := range usage.assigned[target.ClaimID] {

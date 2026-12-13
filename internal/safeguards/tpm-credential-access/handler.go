@@ -25,6 +25,10 @@ type handler struct {
 	manifest hostreqkit.SafeguardManifest
 }
 
+type setupPrivilegeTPMGrant interface {
+	GrantTPMCredentialAccess() error
+}
+
 // These seams keep the safeguard matrix testable without manufacturing device
 // nodes or changing the process supplementary groups. In production the device
 // probe is the secure store's own (the same device order and group-readable
@@ -136,14 +140,20 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 		return status, nil
 	}
 
-	if err := hostreqkit.RunPrivilegedCommand(opts.SudoMode, "usermod", []string{"-aG", group, account}, opts); err != nil {
+	var grantErr error
+	if session, ok := opts.SetupPrivilegeSession.(setupPrivilegeTPMGrant); ok {
+		grantErr = session.GrantTPMCredentialAccess()
+	} else {
+		grantErr = hostreqkit.RunPrivilegedCommand(opts.SudoMode, "usermod", []string{"-aG", group, account}, opts)
+	}
+	if grantErr != nil {
 		// A refused privilege and a failed usermod are different conditions
 		// with different operator actions, and collapsing them into one
 		// "failed" sends an operator who chose --sudo-mode=skip looking for a
 		// broken host. This safeguard is required, so either way setup reports
 		// that it did not reach the unattended state — but it names the reason
 		// the operator can act on.
-		if hostreqkit.IsSudoSkipped(err) {
+		if hostreqkit.IsSudoSkipped(grantErr) {
 			status.ExecutionState = hostreqkit.ExecutionManualActionRequired
 			status.BlockingReason = hostreqkit.BlockingNeedsSudo
 			status.Notes = append(status.Notes, fmt.Sprintf(
@@ -151,7 +161,7 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 			return status, nil
 		}
 		status.ExecutionState = hostreqkit.ExecutionFailed
-		status.Notes = append(status.Notes, fmt.Sprintf("failed to add %s to group %s: %s", account, group, err.Error()))
+		status.Notes = append(status.Notes, fmt.Sprintf("failed to add %s to group %s: %s", account, group, grantErr.Error()))
 		return status, nil
 	}
 

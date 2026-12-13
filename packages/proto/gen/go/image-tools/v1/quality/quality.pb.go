@@ -57,6 +57,51 @@ func (*ListQualityProfilesRequest) Descriptor() ([]byte, []int) {
 	return file_image_tools_v1_quality_quality_proto_rawDescGZIP(), []int{0}
 }
 
+type GetEvaluationReportRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Stable ID returned by the durable quality evaluation job.
+	JobId         string `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetEvaluationReportRequest) Reset() {
+	*x = GetEvaluationReportRequest{}
+	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetEvaluationReportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetEvaluationReportRequest) ProtoMessage() {}
+
+func (x *GetEvaluationReportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetEvaluationReportRequest.ProtoReflect.Descriptor instead.
+func (*GetEvaluationReportRequest) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_quality_quality_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *GetEvaluationReportRequest) GetJobId() string {
+	if x != nil {
+		return x.JobId
+	}
+	return ""
+}
+
 type SubmitEvaluationResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	JobId         string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
@@ -66,7 +111,7 @@ type SubmitEvaluationResponse struct {
 
 func (x *SubmitEvaluationResponse) Reset() {
 	*x = SubmitEvaluationResponse{}
-	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[1]
+	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -78,7 +123,7 @@ func (x *SubmitEvaluationResponse) String() string {
 func (*SubmitEvaluationResponse) ProtoMessage() {}
 
 func (x *SubmitEvaluationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[1]
+	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -91,7 +136,7 @@ func (x *SubmitEvaluationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitEvaluationResponse.ProtoReflect.Descriptor instead.
 func (*SubmitEvaluationResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_quality_quality_proto_rawDescGZIP(), []int{1}
+	return file_image_tools_v1_quality_quality_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *SubmitEvaluationResponse) GetJobId() string {
@@ -112,7 +157,7 @@ type ListQualityProfilesResponse struct {
 
 func (x *ListQualityProfilesResponse) Reset() {
 	*x = ListQualityProfilesResponse{}
-	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[2]
+	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -124,7 +169,7 @@ func (x *ListQualityProfilesResponse) String() string {
 func (*ListQualityProfilesResponse) ProtoMessage() {}
 
 func (x *ListQualityProfilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[2]
+	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -137,7 +182,7 @@ func (x *ListQualityProfilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListQualityProfilesResponse.ProtoReflect.Descriptor instead.
 func (*ListQualityProfilesResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_quality_quality_proto_rawDescGZIP(), []int{2}
+	return file_image_tools_v1_quality_quality_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ListQualityProfilesResponse) GetEvaluatorVersion() string {
@@ -173,7 +218,7 @@ type QualityProfile struct {
 
 func (x *QualityProfile) Reset() {
 	*x = QualityProfile{}
-	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[3]
+	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -185,7 +230,7 @@ func (x *QualityProfile) String() string {
 func (*QualityProfile) ProtoMessage() {}
 
 func (x *QualityProfile) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[3]
+	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -198,7 +243,7 @@ func (x *QualityProfile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QualityProfile.ProtoReflect.Descriptor instead.
 func (*QualityProfile) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_quality_quality_proto_rawDescGZIP(), []int{3}
+	return file_image_tools_v1_quality_quality_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *QualityProfile) GetId() string {
@@ -254,7 +299,7 @@ type EvaluationCase struct {
 
 func (x *EvaluationCase) Reset() {
 	*x = EvaluationCase{}
-	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[4]
+	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -266,7 +311,7 @@ func (x *EvaluationCase) String() string {
 func (*EvaluationCase) ProtoMessage() {}
 
 func (x *EvaluationCase) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[4]
+	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -279,7 +324,7 @@ func (x *EvaluationCase) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EvaluationCase.ProtoReflect.Descriptor instead.
 func (*EvaluationCase) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_quality_quality_proto_rawDescGZIP(), []int{4}
+	return file_image_tools_v1_quality_quality_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *EvaluationCase) GetId() string {
@@ -385,7 +430,7 @@ type MetricBudget struct {
 
 func (x *MetricBudget) Reset() {
 	*x = MetricBudget{}
-	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[5]
+	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -397,7 +442,7 @@ func (x *MetricBudget) String() string {
 func (*MetricBudget) ProtoMessage() {}
 
 func (x *MetricBudget) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[5]
+	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -410,7 +455,7 @@ func (x *MetricBudget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetricBudget.ProtoReflect.Descriptor instead.
 func (*MetricBudget) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_quality_quality_proto_rawDescGZIP(), []int{5}
+	return file_image_tools_v1_quality_quality_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *MetricBudget) GetMetric() string {
@@ -478,7 +523,7 @@ type EvaluationManifest struct {
 
 func (x *EvaluationManifest) Reset() {
 	*x = EvaluationManifest{}
-	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[6]
+	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -490,7 +535,7 @@ func (x *EvaluationManifest) String() string {
 func (*EvaluationManifest) ProtoMessage() {}
 
 func (x *EvaluationManifest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[6]
+	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -503,7 +548,7 @@ func (x *EvaluationManifest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EvaluationManifest.ProtoReflect.Descriptor instead.
 func (*EvaluationManifest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_quality_quality_proto_rawDescGZIP(), []int{6}
+	return file_image_tools_v1_quality_quality_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *EvaluationManifest) GetSchemaVersion() uint32 {
@@ -610,7 +655,7 @@ type JudgeResult struct {
 
 func (x *JudgeResult) Reset() {
 	*x = JudgeResult{}
-	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[7]
+	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -622,7 +667,7 @@ func (x *JudgeResult) String() string {
 func (*JudgeResult) ProtoMessage() {}
 
 func (x *JudgeResult) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[7]
+	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -635,7 +680,7 @@ func (x *JudgeResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JudgeResult.ProtoReflect.Descriptor instead.
 func (*JudgeResult) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_quality_quality_proto_rawDescGZIP(), []int{7}
+	return file_image_tools_v1_quality_quality_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *JudgeResult) GetProvider() string {
@@ -741,7 +786,7 @@ type CaseScore struct {
 
 func (x *CaseScore) Reset() {
 	*x = CaseScore{}
-	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[8]
+	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -753,7 +798,7 @@ func (x *CaseScore) String() string {
 func (*CaseScore) ProtoMessage() {}
 
 func (x *CaseScore) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[8]
+	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -766,7 +811,7 @@ func (x *CaseScore) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaseScore.ProtoReflect.Descriptor instead.
 func (*CaseScore) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_quality_quality_proto_rawDescGZIP(), []int{8}
+	return file_image_tools_v1_quality_quality_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CaseScore) GetId() string {
@@ -859,7 +904,7 @@ type GateViolation struct {
 
 func (x *GateViolation) Reset() {
 	*x = GateViolation{}
-	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[9]
+	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -871,7 +916,7 @@ func (x *GateViolation) String() string {
 func (*GateViolation) ProtoMessage() {}
 
 func (x *GateViolation) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[9]
+	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -884,7 +929,7 @@ func (x *GateViolation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GateViolation.ProtoReflect.Descriptor instead.
 func (*GateViolation) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_quality_quality_proto_rawDescGZIP(), []int{9}
+	return file_image_tools_v1_quality_quality_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GateViolation) GetCaseId() string {
@@ -957,7 +1002,7 @@ type EvaluationReport struct {
 
 func (x *EvaluationReport) Reset() {
 	*x = EvaluationReport{}
-	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[10]
+	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -969,7 +1014,7 @@ func (x *EvaluationReport) String() string {
 func (*EvaluationReport) ProtoMessage() {}
 
 func (x *EvaluationReport) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[10]
+	mi := &file_image_tools_v1_quality_quality_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -982,7 +1027,7 @@ func (x *EvaluationReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EvaluationReport.ProtoReflect.Descriptor instead.
 func (*EvaluationReport) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_quality_quality_proto_rawDescGZIP(), []int{10}
+	return file_image_tools_v1_quality_quality_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *EvaluationReport) GetSchemaVersion() uint32 {
@@ -1165,7 +1210,9 @@ var File_image_tools_v1_quality_quality_proto protoreflect.FileDescriptor
 const file_image_tools_v1_quality_quality_proto_rawDesc = "" +
 	"\n" +
 	"$image-tools/v1/quality/quality.proto\x12\x1dvrooli.image_tools.v1.quality\"\x1c\n" +
-	"\x1aListQualityProfilesRequest\"1\n" +
+	"\x1aListQualityProfilesRequest\"3\n" +
+	"\x1aGetEvaluationReportRequest\x12\x15\n" +
+	"\x06job_id\x18\x01 \x01(\tR\x05jobId\"1\n" +
 	"\x18SubmitEvaluationResponse\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\"\xb5\x01\n" +
 	"\x1bListQualityProfilesResponse\x12+\n" +
@@ -1304,9 +1351,10 @@ const file_image_tools_v1_quality_quality_proto_rawDesc = "" +
 	"\n" +
 	"MeansEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x012\x9f\x01\n" +
+	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x012\xa3\x02\n" +
 	"\x0eQualityService\x12\x8c\x01\n" +
-	"\x13ListQualityProfiles\x129.vrooli.image_tools.v1.quality.ListQualityProfilesRequest\x1a:.vrooli.image_tools.v1.quality.ListQualityProfilesResponseBRZPgithub.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/quality;quality_v1b\x06proto3"
+	"\x13ListQualityProfiles\x129.vrooli.image_tools.v1.quality.ListQualityProfilesRequest\x1a:.vrooli.image_tools.v1.quality.ListQualityProfilesResponse\x12\x81\x01\n" +
+	"\x13GetEvaluationReport\x129.vrooli.image_tools.v1.quality.GetEvaluationReportRequest\x1a/.vrooli.image_tools.v1.quality.EvaluationReportBRZPgithub.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/quality;quality_v1b\x06proto3"
 
 var (
 	file_image_tools_v1_quality_quality_proto_rawDescOnce sync.Once
@@ -1320,38 +1368,41 @@ func file_image_tools_v1_quality_quality_proto_rawDescGZIP() []byte {
 	return file_image_tools_v1_quality_quality_proto_rawDescData
 }
 
-var file_image_tools_v1_quality_quality_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_image_tools_v1_quality_quality_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_image_tools_v1_quality_quality_proto_goTypes = []any{
 	(*ListQualityProfilesRequest)(nil),  // 0: vrooli.image_tools.v1.quality.ListQualityProfilesRequest
-	(*SubmitEvaluationResponse)(nil),    // 1: vrooli.image_tools.v1.quality.SubmitEvaluationResponse
-	(*ListQualityProfilesResponse)(nil), // 2: vrooli.image_tools.v1.quality.ListQualityProfilesResponse
-	(*QualityProfile)(nil),              // 3: vrooli.image_tools.v1.quality.QualityProfile
-	(*EvaluationCase)(nil),              // 4: vrooli.image_tools.v1.quality.EvaluationCase
-	(*MetricBudget)(nil),                // 5: vrooli.image_tools.v1.quality.MetricBudget
-	(*EvaluationManifest)(nil),          // 6: vrooli.image_tools.v1.quality.EvaluationManifest
-	(*JudgeResult)(nil),                 // 7: vrooli.image_tools.v1.quality.JudgeResult
-	(*CaseScore)(nil),                   // 8: vrooli.image_tools.v1.quality.CaseScore
-	(*GateViolation)(nil),               // 9: vrooli.image_tools.v1.quality.GateViolation
-	(*EvaluationReport)(nil),            // 10: vrooli.image_tools.v1.quality.EvaluationReport
-	nil,                                 // 11: vrooli.image_tools.v1.quality.EvaluationCase.LabelsEntry
-	nil,                                 // 12: vrooli.image_tools.v1.quality.CaseScore.MetricsEntry
-	nil,                                 // 13: vrooli.image_tools.v1.quality.EvaluationReport.MeansEntry
+	(*GetEvaluationReportRequest)(nil),  // 1: vrooli.image_tools.v1.quality.GetEvaluationReportRequest
+	(*SubmitEvaluationResponse)(nil),    // 2: vrooli.image_tools.v1.quality.SubmitEvaluationResponse
+	(*ListQualityProfilesResponse)(nil), // 3: vrooli.image_tools.v1.quality.ListQualityProfilesResponse
+	(*QualityProfile)(nil),              // 4: vrooli.image_tools.v1.quality.QualityProfile
+	(*EvaluationCase)(nil),              // 5: vrooli.image_tools.v1.quality.EvaluationCase
+	(*MetricBudget)(nil),                // 6: vrooli.image_tools.v1.quality.MetricBudget
+	(*EvaluationManifest)(nil),          // 7: vrooli.image_tools.v1.quality.EvaluationManifest
+	(*JudgeResult)(nil),                 // 8: vrooli.image_tools.v1.quality.JudgeResult
+	(*CaseScore)(nil),                   // 9: vrooli.image_tools.v1.quality.CaseScore
+	(*GateViolation)(nil),               // 10: vrooli.image_tools.v1.quality.GateViolation
+	(*EvaluationReport)(nil),            // 11: vrooli.image_tools.v1.quality.EvaluationReport
+	nil,                                 // 12: vrooli.image_tools.v1.quality.EvaluationCase.LabelsEntry
+	nil,                                 // 13: vrooli.image_tools.v1.quality.CaseScore.MetricsEntry
+	nil,                                 // 14: vrooli.image_tools.v1.quality.EvaluationReport.MeansEntry
 }
 var file_image_tools_v1_quality_quality_proto_depIdxs = []int32{
-	3,  // 0: vrooli.image_tools.v1.quality.ListQualityProfilesResponse.profiles:type_name -> vrooli.image_tools.v1.quality.QualityProfile
-	11, // 1: vrooli.image_tools.v1.quality.EvaluationCase.labels:type_name -> vrooli.image_tools.v1.quality.EvaluationCase.LabelsEntry
-	4,  // 2: vrooli.image_tools.v1.quality.EvaluationManifest.cases:type_name -> vrooli.image_tools.v1.quality.EvaluationCase
-	5,  // 3: vrooli.image_tools.v1.quality.EvaluationManifest.budgets:type_name -> vrooli.image_tools.v1.quality.MetricBudget
-	12, // 4: vrooli.image_tools.v1.quality.CaseScore.metrics:type_name -> vrooli.image_tools.v1.quality.CaseScore.MetricsEntry
-	7,  // 5: vrooli.image_tools.v1.quality.CaseScore.judge:type_name -> vrooli.image_tools.v1.quality.JudgeResult
-	8,  // 6: vrooli.image_tools.v1.quality.EvaluationReport.cases:type_name -> vrooli.image_tools.v1.quality.CaseScore
-	13, // 7: vrooli.image_tools.v1.quality.EvaluationReport.means:type_name -> vrooli.image_tools.v1.quality.EvaluationReport.MeansEntry
-	9,  // 8: vrooli.image_tools.v1.quality.EvaluationReport.violations:type_name -> vrooli.image_tools.v1.quality.GateViolation
-	5,  // 9: vrooli.image_tools.v1.quality.EvaluationReport.budgets:type_name -> vrooli.image_tools.v1.quality.MetricBudget
+	4,  // 0: vrooli.image_tools.v1.quality.ListQualityProfilesResponse.profiles:type_name -> vrooli.image_tools.v1.quality.QualityProfile
+	12, // 1: vrooli.image_tools.v1.quality.EvaluationCase.labels:type_name -> vrooli.image_tools.v1.quality.EvaluationCase.LabelsEntry
+	5,  // 2: vrooli.image_tools.v1.quality.EvaluationManifest.cases:type_name -> vrooli.image_tools.v1.quality.EvaluationCase
+	6,  // 3: vrooli.image_tools.v1.quality.EvaluationManifest.budgets:type_name -> vrooli.image_tools.v1.quality.MetricBudget
+	13, // 4: vrooli.image_tools.v1.quality.CaseScore.metrics:type_name -> vrooli.image_tools.v1.quality.CaseScore.MetricsEntry
+	8,  // 5: vrooli.image_tools.v1.quality.CaseScore.judge:type_name -> vrooli.image_tools.v1.quality.JudgeResult
+	9,  // 6: vrooli.image_tools.v1.quality.EvaluationReport.cases:type_name -> vrooli.image_tools.v1.quality.CaseScore
+	14, // 7: vrooli.image_tools.v1.quality.EvaluationReport.means:type_name -> vrooli.image_tools.v1.quality.EvaluationReport.MeansEntry
+	10, // 8: vrooli.image_tools.v1.quality.EvaluationReport.violations:type_name -> vrooli.image_tools.v1.quality.GateViolation
+	6,  // 9: vrooli.image_tools.v1.quality.EvaluationReport.budgets:type_name -> vrooli.image_tools.v1.quality.MetricBudget
 	0,  // 10: vrooli.image_tools.v1.quality.QualityService.ListQualityProfiles:input_type -> vrooli.image_tools.v1.quality.ListQualityProfilesRequest
-	2,  // 11: vrooli.image_tools.v1.quality.QualityService.ListQualityProfiles:output_type -> vrooli.image_tools.v1.quality.ListQualityProfilesResponse
-	11, // [11:12] is the sub-list for method output_type
-	10, // [10:11] is the sub-list for method input_type
+	1,  // 11: vrooli.image_tools.v1.quality.QualityService.GetEvaluationReport:input_type -> vrooli.image_tools.v1.quality.GetEvaluationReportRequest
+	3,  // 12: vrooli.image_tools.v1.quality.QualityService.ListQualityProfiles:output_type -> vrooli.image_tools.v1.quality.ListQualityProfilesResponse
+	11, // 13: vrooli.image_tools.v1.quality.QualityService.GetEvaluationReport:output_type -> vrooli.image_tools.v1.quality.EvaluationReport
+	12, // [12:14] is the sub-list for method output_type
+	10, // [10:12] is the sub-list for method input_type
 	10, // [10:10] is the sub-list for extension type_name
 	10, // [10:10] is the sub-list for extension extendee
 	0,  // [0:10] is the sub-list for field type_name
@@ -1362,15 +1413,15 @@ func file_image_tools_v1_quality_quality_proto_init() {
 	if File_image_tools_v1_quality_quality_proto != nil {
 		return
 	}
-	file_image_tools_v1_quality_quality_proto_msgTypes[5].OneofWrappers = []any{}
-	file_image_tools_v1_quality_quality_proto_msgTypes[9].OneofWrappers = []any{}
+	file_image_tools_v1_quality_quality_proto_msgTypes[6].OneofWrappers = []any{}
+	file_image_tools_v1_quality_quality_proto_msgTypes[10].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_image_tools_v1_quality_quality_proto_rawDesc), len(file_image_tools_v1_quality_quality_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

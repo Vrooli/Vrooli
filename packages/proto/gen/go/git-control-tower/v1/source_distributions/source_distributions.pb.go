@@ -224,6 +224,9 @@ type Distribution struct {
 	Freshness                 string                 `protobuf:"bytes,19,opt,name=freshness,proto3" json:"freshness,omitempty"`
 	UpdatedAt                 string                 `protobuf:"bytes,20,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	WorkflowUrl               string                 `protobuf:"bytes,21,opt,name=workflow_url,json=workflowUrl,proto3" json:"workflow_url,omitempty"`
+	TargetKind                string                 `protobuf:"bytes,22,opt,name=target_kind,json=targetKind,proto3" json:"target_kind,omitempty"`
+	TargetId                  string                 `protobuf:"bytes,23,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	LayoutProfile             string                 `protobuf:"bytes,24,opt,name=layout_profile,json=layoutProfile,proto3" json:"layout_profile,omitempty"`
 	unknownFields             protoimpl.UnknownFields
 	sizeCache                 protoimpl.SizeCache
 }
@@ -401,6 +404,27 @@ func (x *Distribution) GetUpdatedAt() string {
 func (x *Distribution) GetWorkflowUrl() string {
 	if x != nil {
 		return x.WorkflowUrl
+	}
+	return ""
+}
+
+func (x *Distribution) GetTargetKind() string {
+	if x != nil {
+		return x.TargetKind
+	}
+	return ""
+}
+
+func (x *Distribution) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+func (x *Distribution) GetLayoutProfile() string {
+	if x != nil {
+		return x.LayoutProfile
 	}
 	return ""
 }
@@ -897,7 +921,7 @@ const file_git_control_tower_v1_source_distributions_source_distributions_proto_
 	"\x12unavailable_reason\x18\x04 \x01(\tR\x11unavailableReason\x12d\n" +
 	"\rdistributions\x18\x05 \x03(\v2>.vrooli.git_control_tower.v1.source_distributions.DistributionR\rdistributions\"H\n" +
 	"\x1dGetDistributionDetailsRequest\x12'\n" +
-	"\x0fdistribution_id\x18\x01 \x01(\tR\x0edistributionId\"\xda\x06\n" +
+	"\x0fdistribution_id\x18\x01 \x01(\tR\x0edistributionId\"\xbf\a\n" +
 	"\fDistribution\x12'\n" +
 	"\x0fdistribution_id\x18\x01 \x01(\tR\x0edistributionId\x12\x1a\n" +
 	"\bscenario\x18\x02 \x01(\tR\bscenario\x12#\n" +
@@ -923,7 +947,11 @@ const file_git_control_tower_v1_source_distributions_source_distributions_proto_
 	"\tfreshness\x18\x13 \x01(\tR\tfreshness\x12\x1d\n" +
 	"\n" +
 	"updated_at\x18\x14 \x01(\tR\tupdatedAt\x12!\n" +
-	"\fworkflow_url\x18\x15 \x01(\tR\vworkflowUrl\"\xb7\x05\n" +
+	"\fworkflow_url\x18\x15 \x01(\tR\vworkflowUrl\x12\x1f\n" +
+	"\vtarget_kind\x18\x16 \x01(\tR\n" +
+	"targetKind\x12\x1b\n" +
+	"\ttarget_id\x18\x17 \x01(\tR\btargetId\x12%\n" +
+	"\x0elayout_profile\x18\x18 \x01(\tR\rlayoutProfile\"\xb7\x05\n" +
 	"\x13DistributionDetails\x12b\n" +
 	"\fdistribution\x18\x01 \x01(\v2>.vrooli.git_control_tower.v1.source_distributions.DistributionR\fdistribution\x12a\n" +
 	"\bcontents\x18\x02 \x03(\v2E.vrooli.git_control_tower.v1.source_distributions.DistributionContentR\bcontents\x12g\n" +

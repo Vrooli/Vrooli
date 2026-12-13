@@ -137,6 +137,8 @@ message ExecutablePlan {
   Handoff handoff = 15;
   Presentation presentation = 16;
   repeated Advisory advisories = 17;
+  // Present only for reviewed candidate update plans; included in the semantic digest.
+  string candidate_update_binding_digest = 18;
 }
 
 // Change is one reviewable entry of a preview.

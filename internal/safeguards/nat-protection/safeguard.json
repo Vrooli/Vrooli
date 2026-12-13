@@ -5,7 +5,7 @@
     "entries": {},
     "rationale": "This safeguard does not persist a host file or directory; the explicit empty declaration records that its effect is runtime-only or externally owned."
   },
-  "description": "Detect and remove dead NAT iptables REDIRECT rules that hijack web traffic",
+  "description": "Detect and remove dead simple TCP iptables REDIRECT rules in OUTPUT that hijack web traffic",
   "handler": "nat_protection",
   "risk": "medium",
   "privilege": "elevated",

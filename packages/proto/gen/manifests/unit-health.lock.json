@@ -1,10 +1,13 @@
 {
   "schema_version": 1,
   "scenario": "unit-health",
-  "input_digest": "sha256:060d03a80b3e003645297689f810e08b4e561f72240b9b54d9e371414b82e3e4",
+  "input_digest": "sha256:229bab0d06a98cbc02c9e8353ac26bbcfa9df86ba535325110f940b35d654df4",
   "input_files": [
+    "schemas/common/v1/evidence.proto",
     "schemas/common/v1/maturity.proto",
+    "schemas/common/v1/metrics.proto",
     "schemas/common/v1/validation_target.proto",
+    "schemas/scenario-validation/v1/validation.proto",
     "schemas/unit-health/v1/errors/errors.proto",
     "schemas/unit-health/v1/health/health.proto",
     "schemas/unit-health/v1/validation/test_quality.proto",
@@ -13,7 +16,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:afb27ace72138a23b6637bfb46bc6aaee9958659539564a694557c22324607de",
+    "generator_digest": "sha256:219ac60ba6bd351984d966a611027b1358c836ac09f959ac9c37137ba960f50f",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -25,7 +28,7 @@
     "gen/go/unit-health/v1/errors/errors.pb.go": "sha256:a716b73969e349f4da078eeca93eb3463db8f00472d360cbdc82c9f6f5c2ec9f",
     "gen/go/unit-health/v1/health/health.pb.go": "sha256:8e22bd0f0b3758e39a212cd6c7b7e4a2ca68f88d96513091d5e1c1444b1dfcbe",
     "gen/go/unit-health/v1/validation/test_quality.pb.go": "sha256:08660e5466ea849f2049fbc0508c6023b9ea56fdd0c744b830758697f8d4aae9",
-    "gen/go/unit-health/v1/validation/validation.pb.go": "sha256:680264b31cb04e7d29b26cd1ed1e138aaf94929eafcec5932d3460cf0bca22a9",
+    "gen/go/unit-health/v1/validation/validation.pb.go": "sha256:bb606d8e6495f0858dd759600def1ea0ef6382edc95a73933c9ed4a5fef7f53b",
     "gen/go/unit-health/v1/validation/validation_v1connect/validation.connect.go": "sha256:354f366a869609b3fc6a5726dae7149a8fd21e02137b66a6739094f0592e6e4b",
     "gen/python/unit_health/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/unit_health/v1/errors/errors_pb2.py": "sha256:c04aa579da179352574b6af1964469b0e8311e74e8b140c98645916470708c2c",
@@ -38,12 +41,12 @@
     "gen/python/unit_health/v1/validation/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/unit_health/v1/validation/test_quality_pb2.py": "sha256:fe3a80b0e690a0be9d65e27fc33899c780ddcc624aa211aa970c6c7c3fe800f0",
     "gen/python/unit_health/v1/validation/test_quality_pb2.pyi": "sha256:cc4fd0b06bb3175eac7046ef432340513003bd99b544bd758a53b6bee46cd400",
-    "gen/python/unit_health/v1/validation/validation_pb2.py": "sha256:4a434449957e96d6140df01971175988d8eefe85acb4fe2db74554f90ee9951f",
-    "gen/python/unit_health/v1/validation/validation_pb2.pyi": "sha256:a28d258fda05b2d3eb25e97064baee538a1c8e3ebb8319d5e3c71ea77f60afc8",
+    "gen/python/unit_health/v1/validation/validation_pb2.py": "sha256:345cb19d29bf8ed8bd3729ae863cf3f43de39599ce4078949548ed36f68327a5",
+    "gen/python/unit_health/v1/validation/validation_pb2.pyi": "sha256:8e98b2f07e3dcc110b81b4cc22f38b81d6519c11817cb62ae0009cd4e956b254",
     "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331",
     "gen/typescript/unit-health/v1/errors/errors_pb.ts": "sha256:9fe39efdf21d0ecedc80e72f2a12a496dae81899a073bbb33478465a4803c60b",
     "gen/typescript/unit-health/v1/health/health_pb.ts": "sha256:3018fb2531b02a92c737efbaef4f6540349f95ce45be758e0c53288b3cb09f2a",
     "gen/typescript/unit-health/v1/validation/test_quality_pb.ts": "sha256:82c42fc3570a2d294ce4ecfd8e9fc05154004316de48fb605d4f38d0ad211d4a",
-    "gen/typescript/unit-health/v1/validation/validation_pb.ts": "sha256:e2c79383ebd947c022f9c71f9b149c7f3ba46453678293aba731dfaba2e9dc4c"
+    "gen/typescript/unit-health/v1/validation/validation_pb.ts": "sha256:a0ee0650fafcff947dcf77dda89e922fa89fe7f97ef005bf98de40c4d6c05816"
   }
 }

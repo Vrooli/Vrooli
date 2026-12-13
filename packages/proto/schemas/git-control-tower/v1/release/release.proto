@@ -160,6 +160,7 @@ message ReleaseStage {
   string job_id = 5;
   string error = 6;
   bool retryable = 7;
+  string error_code = 8;
 }
 
 message AreaRunProgress {

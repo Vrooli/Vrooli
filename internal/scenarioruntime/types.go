@@ -402,6 +402,9 @@ type InstanceFilter struct {
 	Variant      string
 	Statuses     []string
 	SupervisorID string
+	// LatestOnly selects the highest matching generation for one exact
+	// (scenario, variant) pair. Fleet and ownership scans need every row.
+	LatestOnly bool
 }
 
 type SupervisorSessionFilter struct {

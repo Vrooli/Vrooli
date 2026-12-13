@@ -44,6 +44,33 @@ type testContext struct {
 	stdin  io.Reader
 }
 
+type mcpTestContext struct {
+	testContext
+	args []string
+}
+
+func (ctx *mcpTestContext) HandleResourceMCP(args []string) error {
+	ctx.args = append([]string(nil), args...)
+	return nil
+}
+
+func TestResourceMCPDelegatesToSharedHandlerBeforeControllerSetup(t *testing.T) {
+	ctx := &mcpTestContext{testContext: testContext{stdout: &bytes.Buffer{}, stderr: &bytes.Buffer{}}}
+	handler := RootHandler(rootcli.HandlerDeps[*mcpTestContext]{
+		Stdout: func(ctx *mcpTestContext) io.Writer { return ctx.stdout },
+		ResourceController: func(*mcpTestContext) (*resources.Controller, error) {
+			t.Fatal("resource controller must not be created for shared MCP commands")
+			return nil, nil
+		},
+	})
+	if err := handler(ctx, []string{"mcp", "status", "--check-updates"}); err != nil {
+		t.Fatalf("resource mcp status: %v", err)
+	}
+	if got := strings.Join(ctx.args, " "); got != "status --check-updates" {
+		t.Fatalf("shared handler received args %q", got)
+	}
+}
+
 func TestN8NWorkflowImportReadsOnlyBoundedStdinBeforeOwnerLookup(t *testing.T) {
 	for name, input := range map[string]io.Reader{
 		"empty":     bytes.NewReader(nil),
@@ -700,3 +727,4 @@ func TestResourceStartHelpHasNoLifecycleSideEffects(t *testing.T) {
 		}
 	}
 }
+

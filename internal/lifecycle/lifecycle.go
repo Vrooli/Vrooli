@@ -2,6 +2,7 @@ package lifecycle
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -12,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vrooli/cli-core/cliutil"
+	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/shell"
 	"github.com/vrooli/vrooli/internal/tuning"
 
@@ -21,6 +24,8 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 	"github.com/vrooli/vrooli/internal/hostsession"
 
+	"github.com/vrooli/vrooli/internal/lifecycle/retainedruntime"
+	"github.com/vrooli/vrooli/internal/lifecycle/transition"
 	"github.com/vrooli/vrooli/internal/logx"
 	"github.com/vrooli/vrooli/internal/network"
 	"github.com/vrooli/vrooli/internal/ports"
@@ -31,6 +36,7 @@ import (
 	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 	"github.com/vrooli/vrooli/internal/scenario"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
+	publiccapacity "github.com/vrooli/vrooli/packages/capacity"
 )
 
 const (
@@ -73,6 +79,9 @@ type Runner struct {
 	// builds. Production opens the shared capacity ledger; tests use isolated
 	// temporary ledgers.
 	buildAdmissionFactory buildAdmissionBrokerFactory
+	// maintainBuildAdmission renews a build's lease; nil uses the shared
+	// cadence. Tests shorten it.
+	maintainBuildAdmission func(context.Context, publiccapacity.RenewableLease) *publiccapacity.Scope
 	// sinks are the progress-event consumers. Nil means "just the built-in
 	// text renderer" (the Runner itself implements ProgressSink); populated
 	// via WithProgressSink.
@@ -161,28 +170,31 @@ func (r *Runner) childStdoutConsole() io.Writer {
 }
 
 type lifecycleDeps struct {
-	adoptIntoScope          func(platform.AdoptSpec) (platform.ScopeRef, string, error)
-	sleep                   func(time.Duration)
-	now                     func() time.Time
-	signalProcessGroup      func(int, bool) error
-	signalPID               func(int, bool) error
-	listeningPIDs           func(int) ([]int, error)
-	readScenarioRecords     func(string, string) ([]process.Record, error)
-	isPIDRunning            func(int) bool
-	cleanStaleLocks         func() error
-	resourceStatus          func(string, bool) (resourcecontrol.Status, error)
-	resourceManifest        func(string) (resourcemanifest.ResourceManifest, error)
-	runResource             func(string, []string, io.Writer, io.Writer) error
-	runResourceCLI          func(string, []string, io.Writer, io.Writer) error
-	inspectPort             func(int) network.PortInspection
-	readProcessEnv          func(int) (map[string]string, error)
-	enforceHostRequirements func(vrooliruntime.Options) (hostreqkit.Report, error)
-	runtimeRegistry         func(context.Context, string) (scenarioRuntimeStore, error)
-	hostSession             func(context.Context, string) (hostsession.Snapshot, error)
-	ensureRuntimeSupervisor func(context.Context, string, io.Writer, io.Writer) error
-	captureInitiator        func() process.InitiatorInfo
-	readOwnerMaintenance    func(context.Context, scenario.Scenario) (ownerMaintenanceStanding, error)
-	verifyOwnerAccounting   func(context.Context, scenario.Scenario, []string) error
+	runForegroundStep        func(context.Context, scenario.Scenario, string, scenario.PhaseStep, map[string]string, io.Writer) error
+	computeFreshnessManifest func(artifactFreshness, int64) (cliutil.FreshnessManifest, error)
+	writeFreshnessManifest   func(string, []byte) error
+	adoptIntoScope           func(platform.AdoptSpec) (platform.ScopeRef, string, error)
+	sleep                    func(time.Duration)
+	now                      func() time.Time
+	signalProcessGroup       func(int, bool) error
+	signalPID                func(int, bool) error
+	listeningPIDs            func(int) ([]int, error)
+	readScenarioRecords      func(string, string) ([]process.Record, error)
+	isPIDRunning             func(int) bool
+	cleanStaleLocks          func() error
+	resourceStatus           func(context.Context, string, bool) (resourcecontrol.Status, error)
+	resourceManifest         func(string) (resourcemanifest.ResourceManifest, error)
+	runResource              func(context.Context, string, []string, io.Writer, io.Writer) error
+	runResourceCLI           func(context.Context, string, []string, io.Writer, io.Writer) error
+	inspectPort              func(int) network.PortInspection
+	readProcessEnv           func(int) (map[string]string, error)
+	enforceHostRequirements  func(context.Context, vrooliruntime.Options) (hostreqkit.Report, error)
+	runtimeRegistry          func(context.Context, string) (scenarioRuntimeStore, error)
+	hostSession              func(context.Context, string) (hostsession.Snapshot, error)
+	ensureRuntimeSupervisor  func(context.Context, string, io.Writer, io.Writer) error
+	captureInitiator         func() process.InitiatorInfo
+	readOwnerMaintenance     func(context.Context, scenario.Scenario) (ownerMaintenanceStanding, error)
+	verifyOwnerAccounting    func(context.Context, scenario.Scenario, []string) error
 }
 
 type hostProbeDeps struct {
@@ -193,16 +205,23 @@ type hostProbeDeps struct {
 	getenv      func(string) string
 	userHomeDir func() (string, error)
 	walkDir     func(string, fs.WalkDirFunc) error
-	// goListJSON runs `go list -deps -json .` in dir and returns the raw JSON
-	// stream on stdout. It is the input-precision adapter seam: the freshness
-	// engine uses it to derive the exact import closure of a Go binary (only the
-	// packages it actually compiles), falling back to the static replace-dir walk
-	// when it is nil or returns an error. Tests inject canned JSON.
+	// relativePath allows closure projection tests to model cross-volume paths,
+	// for which filepath.Rel cannot produce a repository-relative cache key.
+	relativePath                func(base, target string) (string, error)
+	resolveCompilerInputClosure func(buildinfo.GoCompilerInputOptions) (buildinfo.GoCompilerInputClosure, error)
+	computeFreshnessManifest    func(artifactFreshness, int64) (cliutil.FreshnessManifest, error)
+	writeFreshnessManifest      func(string, []byte) error
+	disableClosureCache         bool
+	// goListJSON is the legacy fixture seam. Component freshness uses the typed
+	// goListInvocation seam so its package and build context match the artifact.
 	goListJSON func(dir string) ([]byte, error)
 	// goListJSONContext is the cancellation-aware form used by a bounded
 	// lifecycle start. The legacy seam above remains for callers without a
 	// lifecycle context.
 	goListJSONContext func(context.Context, string) ([]byte, error)
+	// goListInvocation runs the resolver for the same typed invocation used by
+	// the builder. The legacy seams above remain for receipt and test compatibility.
+	goListInvocation func(context.Context, goBuildInvocation) ([]byte, error)
 	// goEnv resolves the named `go env` determinants to their effective values
 	// (toolchain defaults + overrides actually in effect), returning only keys
 	// with a non-empty value. It is the build-environment seam: the freshness
@@ -259,6 +278,16 @@ func defaultLifecycleDeps() lifecycleDeps {
 	}
 }
 
+// A readFile override represents the entire input filesystem, including
+// compiler fingerprints. Native fingerprints can stream instead of buffering
+// every watched file in memory.
+func (d hostProbeDeps) read(path string) ([]byte, error) {
+	if d.readFile != nil {
+		return d.readFile(path)
+	}
+	return os.ReadFile(path)
+}
+
 func defaultHostProbeDeps() hostProbeDeps {
 	return hostProbeDepsForCache(&hostProbeCache{})
 }
@@ -267,13 +296,13 @@ func hostProbeDepsForCache(cache *hostProbeCache) hostProbeDeps {
 	return hostProbeDeps{
 		cache:              cache,
 		stat:               os.Stat,
-		readFile:           os.ReadFile,
 		lookPath:           exec.LookPath,
 		getenv:             os.Getenv,
 		userHomeDir:        os.UserHomeDir,
 		walkDir:            filepath.WalkDir,
 		goListJSON:         defaultGoListJSON,
 		goListJSONContext:  defaultGoListJSONContext,
+		goListInvocation:   defaultGoListInvocation,
 		goEnv:              func(keys ...string) map[string]string { return defaultGoEnvCached(cache, keys...) },
 		nodeVersion:        func() string { return defaultNodeVersionCached(cache) },
 		pythonVersion:      defaultPythonVersion,
@@ -292,25 +321,42 @@ func (r *Runner) scenarioHostProbeDeps(item scenario.Scenario) hostProbeDeps {
 	return deps
 }
 
-// defaultGoListJSON runs the Go toolchain's dependency lister for the package in
-// dir, matching how scenarios build (GOWORK=off). A bounded timeout keeps a wedged
-// toolchain from stalling a scenario start; on any failure the caller falls back
-// to the static input walk, so an error here is never fatal.
+// defaultGoListJSON preserves the legacy package form through the canonical Go
+// invocation resolver.
 func defaultGoListJSON(dir string) ([]byte, error) {
 	return defaultGoListJSONContext(context.Background(), dir)
 }
 
 func defaultGoListJSONContext(parent context.Context, dir string) ([]byte, error) {
-	goBin, err := exec.LookPath("go")
+	return defaultGoListInvocation(parent, goBuildInvocation{
+		Dir:       dir,
+		Package:   ".",
+		BuildArgv: goModuleBuildArgv(),
+		Env:       envkit.WithOverlay(envkit.Env(os.Environ()), envkit.SameScenario, envkit.Env{"GOWORK=off"}),
+	})
+}
+
+func defaultGoListInvocation(parent context.Context, invocation goBuildInvocation) ([]byte, error) {
+	goBin, err := goDriverForInvocation(invocation, exec.LookPath)
 	if err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(parent, tuning.LifecycleOperationTimeout())
 	defer cancel()
-	cmd := shell.NewCommandContext(ctx, goBin, "list", "-deps", "-json", ".")
-	cmd.Dir = dir
-	cmd.Env = envkit.WithOverlay(envkit.Env(os.Environ()), envkit.SameScenario, envkit.Env{"GOWORK=off"})
-	return cmd.Output()
+	argv, err := invocation.goListArgv(goBin)
+	if err != nil {
+		return nil, err
+	}
+	cmd := shell.NewCommandContext(ctx, argv[0], argv[1:]...)
+	cmd.Dir = invocation.Dir
+	cmd.Env = invocation.Env
+	out, err := cmd.Output()
+	if err != nil {
+		if exitErr, ok := err.(*exec.ExitError); ok && len(exitErr.Stderr) > 0 {
+			return out, fmt.Errorf("go list failed: %w: %s", err, strings.TrimSpace(string(exitErr.Stderr)))
+		}
+	}
+	return out, err
 }
 
 type StartOptions struct {
@@ -347,6 +393,8 @@ type StartOptions struct {
 	// LifecycleOverrideReason is required when ForceLifecycle is set. It is
 	// retained in the provider request and operation audit trail.
 	LifecycleOverrideReason  string
+	recoveryOf               string
+	recoverySelection        retainedruntime.Selection
 	providerFence            *providerFence
 	lifecycleOperationID     string
 	providerFenceOperationID string
@@ -375,6 +423,8 @@ type StartOptions struct {
 	// the target instance — restart semantics. Set only by Runner.Restart;
 	// unexported so external callers express restart through Restart.
 	stopFirst bool
+	// Granted only to an arbitrated dependency edge.
+	refreshDependency bool
 	// restartAfterStop keeps the explicit-restart dependency pass bounded to
 	// already healthy owners. The old BAS process had already admitted this
 	// dependency graph; rebuilding shared dependencies during its replacement
@@ -418,6 +468,8 @@ type PhaseOptions struct {
 }
 
 type Result struct {
+	// StartOperation is the exact mutation receipt, even when a newer attempt has since started.
+	StartOperation                  *StartOperationView
 	Scenario                        scenario.Scenario
 	AllocatedPorts                  map[string]int
 	Health                          string
@@ -432,6 +484,8 @@ type Result struct {
 	FailedDependencies              []string
 	FailedResources                 []string
 	AlreadyRunning                  bool
+	Freshness                       transition.Freshness
+	FreshnessReasons                []string
 	// CredentialGaps names the declared credentials that did not resolve for
 	// this start. The scenario still ran; these are the resources that cannot
 	// do their job until an operator acts.

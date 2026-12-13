@@ -99,7 +99,7 @@ class ListSessionsResponse(_message.Message):
     def __init__(self, sessions: _Optional[_Iterable[_Union[CookingSession, _Mapping]]] = ...) -> None: ...
 
 class SaveSessionRequest(_message.Message):
-    __slots__ = ("workspace_id", "session_id", "event_id", "expected_version", "current_step_index", "completed_steps", "timers", "finish", "actual_yield", "yield_unit")
+    __slots__ = ("workspace_id", "session_id", "event_id", "expected_version", "current_step_index", "completed_steps", "timers", "finish", "actual_yield", "yield_unit", "status")
     WORKSPACE_ID_FIELD_NUMBER: _ClassVar[int]
     SESSION_ID_FIELD_NUMBER: _ClassVar[int]
     EVENT_ID_FIELD_NUMBER: _ClassVar[int]
@@ -110,6 +110,7 @@ class SaveSessionRequest(_message.Message):
     FINISH_FIELD_NUMBER: _ClassVar[int]
     ACTUAL_YIELD_FIELD_NUMBER: _ClassVar[int]
     YIELD_UNIT_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
     workspace_id: str
     session_id: str
     event_id: str
@@ -120,7 +121,8 @@ class SaveSessionRequest(_message.Message):
     finish: bool
     actual_yield: str
     yield_unit: str
-    def __init__(self, workspace_id: _Optional[str] = ..., session_id: _Optional[str] = ..., event_id: _Optional[str] = ..., expected_version: _Optional[int] = ..., current_step_index: _Optional[int] = ..., completed_steps: _Optional[_Iterable[str]] = ..., timers: _Optional[_Iterable[_Union[Timer, _Mapping]]] = ..., finish: _Optional[bool] = ..., actual_yield: _Optional[str] = ..., yield_unit: _Optional[str] = ...) -> None: ...
+    status: str
+    def __init__(self, workspace_id: _Optional[str] = ..., session_id: _Optional[str] = ..., event_id: _Optional[str] = ..., expected_version: _Optional[int] = ..., current_step_index: _Optional[int] = ..., completed_steps: _Optional[_Iterable[str]] = ..., timers: _Optional[_Iterable[_Union[Timer, _Mapping]]] = ..., finish: _Optional[bool] = ..., actual_yield: _Optional[str] = ..., yield_unit: _Optional[str] = ..., status: _Optional[str] = ...) -> None: ...
 
 class SessionResponse(_message.Message):
     __slots__ = ("session", "server_now")

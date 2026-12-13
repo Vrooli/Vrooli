@@ -3,6 +3,7 @@ package hygiene
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os/exec"
 	"path/filepath"
@@ -67,7 +68,9 @@ type sdaFreshnessAction struct {
 
 func (p sdaFreshnessProvider) ID() string { return dependencyFreshnessProviderID }
 
-func (p sdaFreshnessProvider) Budget() time.Duration { return tuning.SupervisorHealthInterval() }
+func (p sdaFreshnessProvider) Budget() time.Duration {
+	return tuning.DependencyFreshnessProviderBudget()
+}
 
 func (p sdaFreshnessProvider) Run(ctx context.Context, _ Request, report *Report) error {
 	root := filepath.Clean(strings.TrimSpace(p.root))
@@ -75,10 +78,13 @@ func (p sdaFreshnessProvider) Run(ctx context.Context, _ Request, report *Report
 	if runner == nil {
 		runner = commandDependencyFreshnessRunner{}
 	}
-	ctx, cancel := context.WithTimeout(ctx, tuning.ProviderBudget())
+	ctx, cancel := context.WithTimeout(ctx, tuning.DependencyFreshnessProviderBudget())
 	defer cancel()
 	freshness, err := runner.CheckDependencyFreshness(ctx, root)
 	if err != nil {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			err = fmt.Errorf("dependency freshness exceeded its %s budget; no complete report was returned", tuning.DependencyFreshnessProviderBudget())
+		}
 		p.reportUnavailable(report, err.Error())
 		return nil
 	}

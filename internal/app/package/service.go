@@ -23,6 +23,7 @@ const (
 type ScenarioRuntime interface {
 	Lookup(name string) (orchestrator.Detail, bool, error)
 	StartDetailed(name string, opts lifecycle.StartOptions) (orchestrator.StartResult, error)
+	RestartDetailed(name string, opts lifecycle.StartOptions) (orchestrator.StartResult, error)
 }
 
 type ScenarioPhaseRunner interface {
@@ -407,10 +408,6 @@ func (r *refreshRuntime) restartScenario(name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	runner, err := r.scenarioRunner()
-	if err != nil {
-		return "", err
-	}
 	detail, _, err := service.Lookup(name)
 	if err != nil {
 		return "", err
@@ -421,10 +418,7 @@ func (r *refreshRuntime) restartScenario(name string) (string, error) {
 	if r.noRestart || !r.item.Manifest.Package.Refresh.RestartRunningConsumers {
 		return "running_not_restarted", nil
 	}
-	if err := runner.Stop(name, lifecycle.StopOptions{}); err != nil {
-		return "", err
-	}
-	if _, err := service.StartDetailed(name, lifecycle.StartOptions{}); err != nil {
+	if _, err := service.RestartDetailed(name, lifecycle.StartOptions{}); err != nil {
 		return "", err
 	}
 	return packageActionRestarted, nil

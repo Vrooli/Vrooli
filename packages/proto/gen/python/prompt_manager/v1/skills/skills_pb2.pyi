@@ -381,6 +381,54 @@ class DeleteSkillResponse(_message.Message):
     deleted: bool
     def __init__(self, id: _Optional[str] = ..., deleted: _Optional[bool] = ...) -> None: ...
 
+class RetireSkillRequest(_message.Message):
+    __slots__ = ("id", "actor", "reason", "graph_inbound_edges", "repository_mentions", "usage_reads_90d", "external_callers_reviewed", "external_caller_count", "evidence_refs")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    ACTOR_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    GRAPH_INBOUND_EDGES_FIELD_NUMBER: _ClassVar[int]
+    REPOSITORY_MENTIONS_FIELD_NUMBER: _ClassVar[int]
+    USAGE_READS_90D_FIELD_NUMBER: _ClassVar[int]
+    EXTERNAL_CALLERS_REVIEWED_FIELD_NUMBER: _ClassVar[int]
+    EXTERNAL_CALLER_COUNT_FIELD_NUMBER: _ClassVar[int]
+    EVIDENCE_REFS_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    actor: str
+    reason: str
+    graph_inbound_edges: int
+    repository_mentions: int
+    usage_reads_90d: int
+    external_callers_reviewed: bool
+    external_caller_count: int
+    evidence_refs: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, id: _Optional[str] = ..., actor: _Optional[str] = ..., reason: _Optional[str] = ..., graph_inbound_edges: _Optional[int] = ..., repository_mentions: _Optional[int] = ..., usage_reads_90d: _Optional[int] = ..., external_callers_reviewed: _Optional[bool] = ..., external_caller_count: _Optional[int] = ..., evidence_refs: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class RetireSkillResponse(_message.Message):
+    __slots__ = ("id", "status")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    status: str
+    def __init__(self, id: _Optional[str] = ..., status: _Optional[str] = ...) -> None: ...
+
+class RestoreRetiredSkillRequest(_message.Message):
+    __slots__ = ("id", "actor", "reason")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    ACTOR_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    actor: str
+    reason: str
+    def __init__(self, id: _Optional[str] = ..., actor: _Optional[str] = ..., reason: _Optional[str] = ...) -> None: ...
+
+class RestoreRetiredSkillResponse(_message.Message):
+    __slots__ = ("id", "status")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    status: str
+    def __init__(self, id: _Optional[str] = ..., status: _Optional[str] = ...) -> None: ...
+
 class SyncSkillsRequest(_message.Message):
     __slots__ = ("tag",)
     TAG_FIELD_NUMBER: _ClassVar[int]

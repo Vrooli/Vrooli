@@ -1052,7 +1052,7 @@ export const GetReleasedAssetReferenceResponseSchema: GenMessage<GetReleasedAsse
 
 /**
  * ExternalProvenance is what the producing scenario knows about how its bytes
- * came to exist. It carries no identity record on purpose: Backdrop Studio
+ * came to exist. It carries no identity record on purpose: Graphics Studio
  * binds a scaffold and a palette, not a character, and requiring an identity
  * would make this door usable only by the producers that already fit the
  * identity model — which is every producer that did not need the door.
@@ -1400,7 +1400,7 @@ export const StudioService: GenService<{
    * CreateRender, which means Asset Studio produced it. That left a producing
    * scenario with two bad options: duplicate the disclosure and release rules
    * in its own code, or ship a model-backed image with no disclosure at all.
-   * Backdrop Studio chose a third — refusing to release model-backed output
+   * Graphics Studio chose a third — refusing to release model-backed output
    * rather than mislabel it — and that refusal is the behaviour this RPC
    * exists to make unnecessary rather than to remove.
    *

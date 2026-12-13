@@ -81,3 +81,15 @@ func TestLiveScenarioManifestConformance(t *testing.T) {
 	}
 	t.Logf("production UI conformance passed for %d live scenario manifests", report.ManifestCount)
 }
+
+func TestScenarioManifestConformanceAllowsBuildOnlyAssets(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "service.json")
+	manifest := `{"components":{"contract":{"role":"asset","build":{"kind":"protoc_descriptor","dir":"messages"}},"queue":{"role":"worker","build":{"kind":"go_module","dir":"worker"}}}}`
+	if err := os.WriteFile(path, []byte(manifest), 0600); err != nil {
+		t.Fatal(err)
+	}
+	findings, err := CheckScenarioManifest(path)
+	if err != nil || len(findings) != 1 || findings[0].Rule != "production-ui-artifact" || !strings.Contains(findings[0].Message, "queue") {
+		t.Fatalf("expected only missing worker command, got %+v, %v", findings, err)
+	}
+}

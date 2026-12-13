@@ -65,11 +65,11 @@ type CodingAgentRecord struct {
 	ObservationEndedAt   *time.Time `json:"observation_ended_at,omitempty"`
 }
 
-// CodingAgentRunner launches one named coding-agent runner. The implementation
-// in main.go delegates to the existing `vrooli agent launch` command, which
-// already prefers Agent Manager attachment and falls back to the native runner.
-// Returned errors must be safe for a durable/public diagnostic: no raw child
-// output, prompt argv or resolved credential values.
+// CodingAgentRunner launches one named coding-agent runner inside the native
+// recovery operation. Implementations must keep the runner and all tools it
+// starts within that operation's process scope; recovery must not attach to a
+// shared interactive service. Returned errors must be safe for a durable/public
+// diagnostic: no raw child output, prompt argv or resolved credential values.
 type CodingAgentRunner func(context.Context, string, CodingAgentRequest) error
 
 type CodingAgentBroker struct {

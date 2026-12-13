@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -47,6 +48,18 @@ import (
 
 // AI_CHECK: GO_MIGRATION_TEST_QUALITY=9 | LAST: 2026-04-13
 
+// newNativeFixtureRunner keeps production process management, supervision,
+// containment and compiler checks. Only build capacity comes from the fixture.
+func newNativeFixtureRunner(t *testing.T, root, home string, stdout io.Writer, logger ...*slog.Logger) *Runner {
+	t.Helper()
+	runner, err := NewRunner(root, home, stdout, io.Discard, logger...)
+	if err != nil {
+		t.Fatalf("NewRunner: %v", err)
+	}
+	runner.buildAdmissionFactory = fixtureBuildAdmission
+	return runner
+}
+
 func newLifecycleRunnerForTest(t *testing.T, root, home string, mutate func(*lifecycleDeps), logger ...*slog.Logger) *Runner {
 	t.Helper()
 	deps := defaultLifecycleDeps()
@@ -57,7 +70,7 @@ func newLifecycleRunnerForTest(t *testing.T, root, home string, mutate func(*lif
 	}
 	// Stub host-requirement enforcement by default so tests don't need a root
 	// manifest on disk. Tests exercising the enforcement hook override this.
-	deps.enforceHostRequirements = func(_ vrooliruntime.Options) (vrooliruntime.Report, error) {
+	deps.enforceHostRequirements = func(context.Context, vrooliruntime.Options) (vrooliruntime.Report, error) {
 		return vrooliruntime.Report{}, nil
 	}
 	if mutate != nil {
@@ -67,13 +80,14 @@ func newLifecycleRunnerForTest(t *testing.T, root, home string, mutate func(*lif
 	if err != nil {
 		t.Fatalf("newRunnerWithDeps: %v", err)
 	}
+	runner.buildAdmissionFactory = fixtureBuildAdmission
 	return runner
 }
 
 func newRunnerForEnsureResourceFailure(t *testing.T, root, home, failure string) *Runner {
 	t.Helper()
 	return newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.resourceStatus = func(name string, _ bool) (resourcecontrol.Status, error) {
+		deps.resourceStatus = func(_ context.Context, name string, _ bool) (resourcecontrol.Status, error) {
 			healthy := true
 			return resourcecontrol.Status{Resource: resources.Resource{Name: name}, Running: true, Healthy: &healthy}, nil
 		}
@@ -82,7 +96,7 @@ func newRunnerForEnsureResourceFailure(t *testing.T, root, home, failure string)
 				Capabilities: resourcemanifest.ResourceManifestCapabilities{SupportsEnsure: true},
 			}, nil
 		}
-		deps.runResourceCLI = func(_ string, _ []string, _, _ io.Writer) error {
+		deps.runResourceCLI = func(_ context.Context, _ string, _ []string, _, _ io.Writer) error {
 			return errors.New(failure)
 		}
 	})
@@ -91,10 +105,10 @@ func newRunnerForEnsureResourceFailure(t *testing.T, root, home, failure string)
 func newRunnerForUnavailableResource(t *testing.T, root, home string, now *time.Time) *Runner {
 	t.Helper()
 	return newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.resourceStatus = func(name string, fast bool) (resourcecontrol.Status, error) {
+		deps.resourceStatus = func(_ context.Context, name string, fast bool) (resourcecontrol.Status, error) {
 			return resourcecontrol.Status{Resource: resources.Resource{Name: name}, Running: false, StatusCode: resourcecontrol.StatusCodeUnavailable}, nil
 		}
-		deps.runResource = func(name string, args []string, stdout, stderr io.Writer) error {
+		deps.runResource = func(_ context.Context, name string, args []string, stdout, stderr io.Writer) error {
 			return nil
 		}
 		deps.now = func() time.Time { return *now }
@@ -794,6 +808,388 @@ func TestEnsureDependenciesIgnoreSkipsMissingOptionalDependency(t *testing.T) {
 	}
 }
 
+func TestEnsureDependenciesCancellationIsDistinctForRequiredAndOptional(t *testing.T) {
+	for _, required := range []bool{true, false} {
+		name, policy := "optional", scenario.DependencyStartupPolicyTryStart
+		if required {
+			name, policy = "required", scenario.DependencyStartupPolicyMustStart
+		}
+		t.Run(name, func(t *testing.T) {
+			root, home := t.TempDir(), t.TempDir()
+			writeLifecycleFixtureManifest(t, root, testscenario.ScenarioServiceManifest("beta"))
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
+				deps.runtimeRegistry = func(context.Context, string) (scenarioRuntimeStore, error) {
+					cancel()
+					return nil, errors.New("registry lookup interrupted")
+				}
+			})
+			item := scenario.Scenario{Slug: "alpha", Manifest: scenario.ServiceManifest{Dependencies: scenario.Dependencies{
+				Scenarios: map[string]scenario.Dependency{"beta": {Enabled: true, Required: required, StartupPolicy: policy}},
+			}}}
+			capture := &captureSink{}
+			runner.WithProgressSink(capture)
+			_, err := runner.ensureDependencies(item, StartOptions{}, newStartSession(ctx))
+			if !errors.Is(err, context.Canceled) {
+				t.Fatalf("ensureDependencies error = %v, want context.Canceled", err)
+			}
+			if len(capture.events) != 1 {
+				t.Fatalf("dependency events = %#v, want one cancellation outcome", capture.events)
+			}
+			event := capture.events[0]
+			if event.Kind != EventDependencyCancelled || event.Dependency != "beta" || event.DependencyKind != DependencyKindScenario || event.DependencyPolicy != policy {
+				t.Fatalf("cancellation event = %+v, want named %s scenario dependency", event, name)
+			}
+		})
+	}
+}
+
+func TestEnsureDependenciesOptionalDeadlineDegradesWithoutCancellationOutcome(t *testing.T) {
+	root, home := t.TempDir(), t.TempDir()
+	writeLifecycleFixtureManifest(t, root, testscenario.ScenarioServiceManifest("beta"))
+	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
+		deps.runtimeRegistry = func(context.Context, string) (scenarioRuntimeStore, error) {
+			return nil, fmt.Errorf("optional dependency budget expired: %w", context.DeadlineExceeded)
+		}
+	})
+	item := scenario.Scenario{Slug: "alpha", Manifest: scenario.ServiceManifest{Dependencies: scenario.Dependencies{
+		Scenarios: map[string]scenario.Dependency{"beta": {Enabled: true, StartupPolicy: scenario.DependencyStartupPolicyTryStart}},
+	}}}
+	capture := &captureSink{}
+	runner.WithProgressSink(capture)
+
+	failed, err := runner.ensureDependencies(item, StartOptions{}, newStartSession(context.Background()))
+	if err != nil {
+		t.Fatalf("optional dependency timeout error = %v, want degraded success", err)
+	}
+	if len(failed) != 1 || failed[0] != "beta" {
+		t.Fatalf("failed dependencies = %#v, want degraded [beta]", failed)
+	}
+	for _, event := range capture.events {
+		if event.Kind == EventDependencyCancelled {
+			t.Fatalf("optional dependency budget expiry emitted cancellation outcome: %+v", event)
+		}
+	}
+}
+
+func TestDependencyCancellationOwnedByRequiresCallerContextTermination(t *testing.T) {
+	wrappedDeadline := fmt.Errorf("dependency-local timeout: %w", context.DeadlineExceeded)
+	active := context.Background()
+	if dependencyCancellationOwnedBy(active, wrappedDeadline) {
+		t.Fatal("a dependency-local deadline was classified as caller cancellation")
+	}
+	deadline, cancelDeadline := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancelDeadline()
+	if !dependencyCancellationOwnedBy(deadline, wrappedDeadline) {
+		t.Fatal("caller-owned deadline was not classified as cancellation")
+	}
+	caller, cancelCaller := context.WithCancel(context.Background())
+	cancelCaller()
+	if !dependencyCancellationOwnedBy(caller, fmt.Errorf("dependency cancelled: %w", context.Canceled)) {
+		t.Fatal("caller cancellation was not classified as cancellation")
+	}
+	localBudget, cancelLocalBudget := withDependencyBestEffortTimeout(context.Background(), -time.Second)
+	defer cancelLocalBudget()
+	if !errors.Is(localBudget.Err(), context.DeadlineExceeded) {
+		t.Fatalf("local budget error = %v, want deadline exceeded", localBudget.Err())
+	}
+	if dependencyCancellationOwnedBy(localBudget, localBudget.Err()) {
+		t.Fatal("dependency-local budget was classified as caller cancellation")
+	}
+}
+
+func TestEnsureDependenciesLocalBestEffortDeadlineDoesNotEmitCancellationOutcome(t *testing.T) {
+	root, home := t.TempDir(), t.TempDir()
+	writeLifecycleFixtureManifest(t, root, testscenario.ScenarioServiceManifest("beta"))
+	runner := newLifecycleRunnerForTest(t, root, home, nil)
+	localBudget, cancel := withDependencyBestEffortTimeout(context.Background(), -time.Second)
+	defer cancel()
+	item := scenario.Scenario{Slug: "alpha", Manifest: scenario.ServiceManifest{Dependencies: scenario.Dependencies{
+		Scenarios: map[string]scenario.Dependency{"beta": {Enabled: true}},
+	}}}
+	capture := &captureSink{}
+	runner.WithProgressSink(capture)
+
+	_, err := runner.ensureDependencies(item, StartOptions{}, newStartSession(localBudget))
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("ensureDependencies error = %v, want local budget deadline", err)
+	}
+	for _, event := range capture.events {
+		if event.Kind == EventDependencyCancelled {
+			t.Fatalf("local best-effort deadline emitted cancellation outcome: %+v", event)
+		}
+	}
+}
+
+func TestEnsureResourceDependencyCancellationIsDistinctForRequiredAndOptional(t *testing.T) {
+	for _, required := range []bool{true, false} {
+		name, policy := "optional", scenario.DependencyStartupPolicyTryStart
+		if required {
+			name, policy = "required", scenario.DependencyStartupPolicyMustStart
+		}
+		t.Run(name, func(t *testing.T) {
+			root, home := t.TempDir(), t.TempDir()
+			writeLifecycleFixtureManifest(t, root, testscenario.ScenarioServiceManifest("alpha", testscenario.WithDependencies(scenario.Dependencies{
+				Resources: map[string]scenario.Dependency{"ollama": {Enabled: true, Required: required, StartupPolicy: policy}},
+			})))
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			now := time.Unix(0, 0)
+			runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
+				deps.resourceStatus = func(_ context.Context, name string, _ bool) (resourcecontrol.Status, error) {
+					return resourcecontrol.Status{Resource: resources.Resource{Name: name, Enabled: true}, StatusCode: resourcecontrol.StatusCodeUnavailable}, nil
+				}
+				deps.runResource = func(context.Context, string, []string, io.Writer, io.Writer) error { return nil }
+				deps.now = func() time.Time { return now }
+				deps.sleep = func(d time.Duration) { now = now.Add(d); cancel() }
+			})
+			capture := &captureSink{}
+			runner.WithProgressSink(capture)
+			item, err := scenario.Load(root, "alpha", scenario.SandboxEnv{})
+			if err != nil {
+				t.Fatalf("Load(alpha): %v", err)
+			}
+			_, err = runner.ensureResourceDependencies(item, StartOptions{Context: ctx})
+			if !errors.Is(err, context.Canceled) {
+				t.Fatalf("ensureResourceDependencies error = %v, want context.Canceled", err)
+			}
+			found := false
+			for _, event := range capture.events {
+				if event.Kind == EventDependencyCancelled && event.Dependency == "ollama" {
+					found = event.DependencyKind == DependencyKindResource && event.DependencyPolicy == policy
+				}
+			}
+			if !found {
+				t.Fatalf("events = %+v, want cancellation outcome for %s resource dependency", capture.events, name)
+			}
+		})
+	}
+}
+
+func TestStartAndRestartCancelBlockedHostRequirementEnforcement(t *testing.T) {
+	for _, operation := range []string{"start", "restart"} {
+		t.Run(operation, func(t *testing.T) {
+			root, home := t.TempDir(), t.TempDir()
+			manifest := testscenario.ScenarioServiceManifest("alpha")
+			manifest.HostTools = []hostreqspec.Declaration{{Name: "fixture-tool", Required: true, Reason: "cancellation fixture", When: []string{"develop"}}}
+			writeLifecycleFixtureManifest(t, root, manifest)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			entered := make(chan struct{})
+			runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
+				deps.enforceHostRequirements = func(ctx context.Context, _ vrooliruntime.Options) (vrooliruntime.Report, error) {
+					close(entered)
+					<-ctx.Done()
+					return vrooliruntime.Report{}, ctx.Err()
+				}
+			})
+			capture := &captureSink{}
+			runner.WithProgressSink(capture)
+			done := make(chan error, 1)
+			go func() {
+				var err error
+				if operation == "restart" {
+					_, err = runner.Restart("alpha", StartOptions{Context: ctx})
+				} else {
+					_, err = runner.Start("alpha", StartOptions{Context: ctx})
+				}
+				done <- err
+			}()
+			select {
+			case <-entered:
+			case <-time.After(2 * time.Second):
+				t.Fatal("host requirement enforcement did not start")
+			}
+			cancel()
+			select {
+			case err := <-done:
+				if !errors.Is(err, context.Canceled) {
+					t.Fatalf("%s error = %v, want context.Canceled", operation, err)
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatalf("%s did not return after host requirement cancellation", operation)
+			}
+			for _, event := range capture.events {
+				if event.Kind == EventStopStarted {
+					t.Fatalf("%s crossed the stop boundary before preflight cancellation: %+v", operation, event)
+				}
+			}
+		})
+	}
+}
+
+func TestResourceDependencyCancelsBlockedStatusAndHostRequirementCalls(t *testing.T) {
+	for _, blockedCall := range []string{"status", "host_requirements"} {
+		t.Run(blockedCall, func(t *testing.T) {
+			root, home := t.TempDir(), t.TempDir()
+			writeLifecycleFixtureManifest(t, root, testscenario.ScenarioServiceManifest("alpha", testscenario.WithDependencies(scenario.Dependencies{
+				Resources: map[string]scenario.Dependency{"ollama": {Enabled: true, Required: true, StartupPolicy: scenario.DependencyStartupPolicyMustStart}},
+			})))
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			entered := make(chan struct{})
+			runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
+				deps.resourceStatus = func(ctx context.Context, name string, _ bool) (resourcecontrol.Status, error) {
+					if blockedCall == "status" {
+						close(entered)
+						<-ctx.Done()
+						return resourcecontrol.Status{}, ctx.Err()
+					}
+					return resourcecontrol.Status{Resource: resources.Resource{Name: name, Enabled: true}, StatusCode: resourcecontrol.StatusCodeUnavailable}, nil
+				}
+				deps.enforceHostRequirements = func(ctx context.Context, _ vrooliruntime.Options) (vrooliruntime.Report, error) {
+					if blockedCall == "host_requirements" {
+						close(entered)
+						<-ctx.Done()
+						return vrooliruntime.Report{}, ctx.Err()
+					}
+					return vrooliruntime.Report{}, nil
+				}
+				deps.runResource = func(context.Context, string, []string, io.Writer, io.Writer) error {
+					return errors.New("resource start ran before blocked preflight cancellation")
+				}
+			})
+			capture := &captureSink{}
+			runner.WithProgressSink(capture)
+			item, err := scenario.Load(root, "alpha", scenario.SandboxEnv{})
+			if err != nil {
+				t.Fatalf("Load(alpha): %v", err)
+			}
+			done := make(chan error, 1)
+			go func() {
+				_, err := runner.ensureResourceDependencies(item, StartOptions{Context: ctx})
+				done <- err
+			}()
+			select {
+			case <-entered:
+			case <-time.After(2 * time.Second):
+				t.Fatalf("%s did not start", blockedCall)
+			}
+			cancel()
+			select {
+			case err := <-done:
+				if !errors.Is(err, context.Canceled) {
+					t.Fatalf("ensureResourceDependencies error = %v, want context.Canceled", err)
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatalf("%s did not return after cancellation", blockedCall)
+			}
+			foundCancellation := false
+			for _, event := range capture.events {
+				if event.Kind == EventDependencyCancelled && event.Dependency == "ollama" {
+					foundCancellation = event.DependencyKind == DependencyKindResource
+				}
+			}
+			if !foundCancellation {
+				t.Fatalf("events = %+v, want resource cancellation outcome", capture.events)
+			}
+		})
+	}
+}
+
+func TestResourceDependencyCommandsHonorCallerCancellationAndComplete(t *testing.T) {
+	for _, command := range []string{"start", "ensure"} {
+		for _, cancelCommand := range []bool{true, false} {
+			name := "completes"
+			if cancelCommand {
+				name = "cancels"
+			}
+			t.Run(command+"/"+name, func(t *testing.T) {
+				root, home := t.TempDir(), t.TempDir()
+				dependency := scenario.Dependency{Enabled: true, Required: true, StartupPolicy: scenario.DependencyStartupPolicyMustStart}
+				if command == "ensure" {
+					dependency.Config = []byte(`{"models":["qwen3:4b"]}`)
+				}
+				writeLifecycleFixtureManifest(t, root, testscenario.ScenarioServiceManifest("alpha", testscenario.WithDependencies(scenario.Dependencies{
+					Resources: map[string]scenario.Dependency{"ollama": dependency},
+				})))
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				entered := make(chan struct{})
+				var enteredOnce sync.Once
+				statusCalls := 0
+				runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
+					deps.resourceStatus = func(_ context.Context, name string, _ bool) (resourcecontrol.Status, error) {
+						statusCalls++
+						if command == "ensure" || statusCalls > 1 {
+							serving := true
+							return resourcecontrol.Status{Resource: resources.Resource{Name: name, Enabled: true}, Running: true, Serving: &serving}, nil
+						}
+						return resourcecontrol.Status{Resource: resources.Resource{Name: name, Enabled: true}, StatusCode: resourcecontrol.StatusCodeUnavailable}, nil
+					}
+					deps.runResource = func(callCtx context.Context, _ string, _ []string, _, _ io.Writer) error {
+						enteredOnce.Do(func() { close(entered) })
+						if cancelCommand {
+							<-callCtx.Done()
+							return callCtx.Err()
+						}
+						return nil
+					}
+					deps.resourceManifest = func(string) (resourcemanifest.ResourceManifest, error) {
+						return resourcemanifest.ResourceManifest{Capabilities: resourcemanifest.ResourceManifestCapabilities{SupportsEnsure: true}}, nil
+					}
+					deps.runResourceCLI = func(callCtx context.Context, _ string, _ []string, _, _ io.Writer) error {
+						enteredOnce.Do(func() { close(entered) })
+						if cancelCommand {
+							<-callCtx.Done()
+							return callCtx.Err()
+						}
+						return nil
+					}
+				})
+				capture := &captureSink{}
+				runner.WithProgressSink(capture)
+				item, err := scenario.Load(root, "alpha", scenario.SandboxEnv{})
+				if err != nil {
+					t.Fatalf("Load(alpha): %v", err)
+				}
+				done := make(chan error, 1)
+				go func() {
+					_, err := runner.ensureResourceDependencies(item, StartOptions{Context: ctx})
+					done <- err
+				}()
+				if cancelCommand {
+					select {
+					case <-entered:
+					case <-time.After(2 * time.Second):
+						t.Fatal("resource command did not start")
+					}
+					cancel()
+				}
+				select {
+				case err := <-done:
+					if cancelCommand && !errors.Is(err, context.Canceled) {
+						t.Fatalf("ensureResourceDependencies error = %v, want context.Canceled", err)
+					}
+					if !cancelCommand && err != nil {
+						t.Fatalf("ensureResourceDependencies error = %v, want nil", err)
+					}
+				case <-time.After(2 * time.Second):
+					t.Fatal("resource dependency command did not return")
+				}
+				if cancelCommand {
+					found := false
+					for _, event := range capture.events {
+						if event.Kind == EventDependencyCancelled && event.Dependency == "ollama" {
+							found = event.DependencyKind == DependencyKindResource
+						}
+					}
+					if !found {
+						t.Fatalf("events = %+v, want resource cancellation outcome", capture.events)
+					}
+				} else {
+					for _, event := range capture.events {
+						if event.Kind == EventDependencyCancelled {
+							t.Fatalf("normal command completion emitted cancellation: %+v", event)
+						}
+					}
+				}
+			})
+		}
+	}
+}
+
 func TestResolveDependencyDecisionUsesNormalizedContract(t *testing.T) {
 	required := resolveDependencyDecision(scenario.Dependency{Enabled: true, Required: true}, false)
 	if required.policy != scenario.DependencyStartupPolicyMustStart || required.continueOnFailure {
@@ -935,7 +1331,7 @@ func TestEnsureResourceDependenciesPolicyOutcomes(t *testing.T) {
 			statusCalls, starts := 0, 0
 			now := time.Unix(0, 0)
 			runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-				deps.resourceStatus = func(name string, _ bool) (resourcecontrol.Status, error) {
+				deps.resourceStatus = func(_ context.Context, name string, _ bool) (resourcecontrol.Status, error) {
 					statusCalls++
 					if tc.state == "" {
 						t.Fatalf("ignored resource %s was checked", name)
@@ -947,7 +1343,7 @@ func TestEnsureResourceDependenciesPolicyOutcomes(t *testing.T) {
 					}
 					return resourcecontrol.Status{Resource: resource, StatusCode: resourcecontrol.StatusCodeUnavailable}, nil
 				}
-				deps.runResource = func(string, []string, io.Writer, io.Writer) error {
+				deps.runResource = func(context.Context, string, []string, io.Writer, io.Writer) error {
 					starts++
 					return nil
 				}
@@ -1042,7 +1438,7 @@ func TestEnsureResourceDependenciesConfigContract(t *testing.T) {
 			var ensureArgs []string
 			runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
 				serving := true
-				deps.resourceStatus = func(name string, _ bool) (resourcecontrol.Status, error) {
+				deps.resourceStatus = func(_ context.Context, name string, _ bool) (resourcecontrol.Status, error) {
 					return resourcecontrol.Status{Resource: resources.Resource{Name: name, Enabled: true, Exists: true}, Running: true, Serving: &serving}, nil
 				}
 				deps.resourceManifest = func(string) (resourcemanifest.ResourceManifest, error) {
@@ -1054,7 +1450,7 @@ func TestEnsureResourceDependenciesConfigContract(t *testing.T) {
 						Capabilities: resourcemanifest.ResourceManifestCapabilities{SupportsEnsure: tc.supportsEnsure},
 					}, nil
 				}
-				deps.runResourceCLI = func(_ string, args []string, _, _ io.Writer) error {
+				deps.runResourceCLI = func(_ context.Context, _ string, args []string, _, _ io.Writer) error {
 					ensureCalls++
 					ensureArgs = append([]string(nil), args...)
 					if tc.ensureError != "" {
@@ -1138,10 +1534,10 @@ func TestRunnerStartBestEffortAllowsRecoveryWhenRequiredResourceLaunchFails(t *t
 				}),
 			))
 			runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-				deps.resourceStatus = func(name string, _ bool) (resourcecontrol.Status, error) {
+				deps.resourceStatus = func(_ context.Context, name string, _ bool) (resourcecontrol.Status, error) {
 					return resourcecontrol.Status{Resource: resources.Resource{Name: name}, StatusCode: resourcecontrol.StatusCodeUnavailable}, nil
 				}
-				deps.runResource = func(string, []string, io.Writer, io.Writer) error {
+				deps.runResource = func(context.Context, string, []string, io.Writer, io.Writer) error {
 					return errors.New("connector rotation is pending")
 				}
 			})
@@ -1544,7 +1940,7 @@ func TestRunPhaseDetailedBootstrapsResourceDependencies(t *testing.T) {
 	statusCalls := 0
 	runCalls := 0
 	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.resourceStatus = func(name string, fast bool) (resourcecontrol.Status, error) {
+		deps.resourceStatus = func(_ context.Context, name string, fast bool) (resourcecontrol.Status, error) {
 			statusCalls++
 			if statusCalls == 1 {
 				return resourcecontrol.Status{Resource: resources.Resource{Name: name}, Running: false, StatusCode: resourcecontrol.StatusCodeUnavailable}, nil
@@ -1552,7 +1948,7 @@ func TestRunPhaseDetailedBootstrapsResourceDependencies(t *testing.T) {
 			healthy := true
 			return resourcecontrol.Status{Resource: resources.Resource{Name: name}, Running: true, Healthy: &healthy, StatusCode: resourcecontrol.StatusCodeOK}, nil
 		}
-		deps.runResource = func(name string, args []string, stdout, stderr io.Writer) error {
+		deps.runResource = func(_ context.Context, name string, args []string, stdout, stderr io.Writer) error {
 			runCalls++
 			return nil
 		}
@@ -1588,7 +1984,7 @@ func TestEnsureResourceDependenciesWaitsForStartedResourceReadiness(t *testing.T
 	statusCalls := 0
 	now := time.Unix(0, 0)
 	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.resourceStatus = func(name string, fast bool) (resourcecontrol.Status, error) {
+		deps.resourceStatus = func(_ context.Context, name string, fast bool) (resourcecontrol.Status, error) {
 			statusCalls++
 			if statusCalls < 3 {
 				healthy := false
@@ -1609,7 +2005,7 @@ func TestEnsureResourceDependenciesWaitsForStartedResourceReadiness(t *testing.T
 				Health:     "healthy",
 			}, nil
 		}
-		deps.runResource = func(name string, args []string, stdout, stderr io.Writer) error {
+		deps.runResource = func(_ context.Context, name string, args []string, stdout, stderr io.Writer) error {
 			return nil
 		}
 		deps.now = func() time.Time { return now }
@@ -1647,7 +2043,7 @@ func TestEnsureResourceDependenciesTryStartWaitsThenDegradesOnTimeout(t *testing
 	statusCalls := 0
 	now := time.Unix(0, 0)
 	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.resourceStatus = func(name string, fast bool) (resourcecontrol.Status, error) {
+		deps.resourceStatus = func(_ context.Context, name string, fast bool) (resourcecontrol.Status, error) {
 			statusCalls++
 			healthy := false
 			return resourcecontrol.Status{
@@ -1658,7 +2054,7 @@ func TestEnsureResourceDependenciesTryStartWaitsThenDegradesOnTimeout(t *testing
 				Health:     "starting",
 			}, nil
 		}
-		deps.runResource = func(name string, args []string, stdout, stderr io.Writer) error {
+		deps.runResource = func(_ context.Context, name string, args []string, stdout, stderr io.Writer) error {
 			return nil
 		}
 		deps.now = func() time.Time { return now }
@@ -1770,7 +2166,7 @@ func TestRunnerStartBootstrapsTransitiveResourceDependencies(t *testing.T) {
 
 	var startedResources []string
 	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.resourceStatus = func(name string, fast bool) (resourcecontrol.Status, error) {
+		deps.resourceStatus = func(_ context.Context, name string, fast bool) (resourcecontrol.Status, error) {
 			for _, started := range startedResources {
 				if started == name {
 					healthy := true
@@ -1789,7 +2185,7 @@ func TestRunnerStartBootstrapsTransitiveResourceDependencies(t *testing.T) {
 				StatusCode: resourcecontrol.StatusCodeUnavailable,
 			}, nil
 		}
-		deps.runResource = func(name string, args []string, stdout, stderr io.Writer) error {
+		deps.runResource = func(_ context.Context, name string, args []string, stdout, stderr io.Writer) error {
 			startedResources = append(startedResources, name)
 			return nil
 		}
@@ -2295,46 +2691,6 @@ func TestWaitForHealthUsesInjectedClockAndSleep(t *testing.T) {
 	}
 }
 
-func TestKillOrphansOnPortsUsesInjectedListenerAndSignalSeams(t *testing.T) {
-	listenCalls := 0
-	var signaled []string
-	runner := &Runner{
-		deps: lifecycleDeps{
-			listeningPIDs: func(port int) ([]int, error) {
-				listenCalls++
-				switch listenCalls {
-				case 1:
-					return []int{101, 202}, nil
-				case 2:
-					return []int{303}, nil
-				default:
-					return nil, nil
-				}
-			},
-			signalPID: func(pid int, force bool) error {
-				signaled = append(signaled, fmt.Sprintf("%d:%t", pid, force))
-				return nil
-			},
-			isPIDRunning: func(int) bool { return false },
-			sleep:        func(time.Duration) {},
-		},
-	}
-
-	if err := runner.killOrphansOnPorts(map[int]struct{}{18080: {}}); err != nil {
-		t.Fatalf("killOrphansOnPorts: %v", err)
-	}
-
-	want := []string{"101:false", "202:false"}
-	if len(signaled) != len(want) {
-		t.Fatalf("signaled = %v, want %v", signaled, want)
-	}
-	for i := range want {
-		if signaled[i] != want[i] {
-			t.Fatalf("signaled[%d] = %q, want %q", i, signaled[i], want[i])
-		}
-	}
-}
-
 // orphanScenarioItem builds a fixture with two fixed ports and the three
 // shared listener PIDs used by the start-time cleanup tests below.
 func orphanScenarioItem() scenario.Scenario {
@@ -2397,43 +2753,7 @@ func orphanLifecycleDeps(signaled *[]string) lifecycleDeps {
 	}
 }
 
-// TestCleanupFixedPortOrphans_Aggressive covers the default behavior: kill
-// same-scenario env-matched listeners AND env-less orphans on canonical
-// ports, but never listeners owned by a different scenario.
-func TestCleanupFixedPortOrphans_Aggressive(t *testing.T) {
-	item := orphanScenarioItem()
-	var signaled []string
-	runner := &Runner{deps: orphanLifecycleDeps(&signaled)}
-
-	if err := runner.cleanupFixedPortOrphans(item); err != nil {
-		t.Fatalf("cleanupFixedPortOrphans: %v", err)
-	}
-
-	// PID 101 (alpha-owned) AND PID 303 (env-less orphan) both receive
-	// termination. Teardown now polls tracked listeners rather than rescanning
-	// the port and guessing which newly observed PID should be force-killed.
-	// PID 202 (beta-owned) is left alone to preserve cross-scenario safety.
-	signaledSet := map[string]bool{}
-	for _, s := range signaled {
-		signaledSet[s] = true
-	}
-	if !signaledSet["101:false"] || signaledSet["101:true"] {
-		t.Errorf("env-matched PID 101 should exit during the graceful poll: %v", signaled)
-	}
-	if !signaledSet["303:false"] || signaledSet["303:true"] {
-		t.Errorf("env-less orphan PID 303 should exit during the graceful poll: %v", signaled)
-	}
-	if signaledSet["202:false"] || signaledSet["202:true"] {
-		t.Errorf("beta-scenario PID 202 must not be killed: %v", signaled)
-	}
-}
-
-// TestCleanupFixedPortOrphans_StrictPreservesOldBehavior proves that
-// VROOLI_PORT_ORPHAN_STRICT=true reverts to the conservative "kill only
-// env-matched listeners" behavior for debugging or manual inspection.
-func TestCleanupFixedPortOrphans_StrictPreservesOldBehavior(t *testing.T) {
-	t.Setenv("VROOLI_PORT_ORPHAN_STRICT", "true")
-
+func TestCleanupFixedPortOrphansRequiresManagedIdentity(t *testing.T) {
 	item := orphanScenarioItem()
 	var signaled []string
 	runner := &Runner{deps: orphanLifecycleDeps(&signaled)}
@@ -2553,13 +2873,13 @@ func TestRegistryRuntimeHealthCheckUsesBoundPorts(t *testing.T) {
 		Authoritative: true,
 		Ports:         map[string]int{"API_PORT": port},
 	}
-	if !runner.isRegistryRuntimeHealthy(item, authorityView) {
+	if !runner.isRegistryRuntimeServingHealthy(item, authorityView) {
 		t.Fatalf("expected authoritative registry runtime with bound API_PORT to pass strict health")
 	}
-	if runner.isRegistryRuntimeHealthy(item, registryRuntimeView{}) {
+	if runner.isRegistryRuntimeServingHealthy(item, registryRuntimeView{}) {
 		t.Fatalf("expected non-authoritative view to fail strict health")
 	}
-	if runner.isRegistryRuntimeHealthy(item, registryRuntimeView{Authoritative: true, Ports: map[string]int{"API_PORT": port + 1}}) {
+	if runner.isRegistryRuntimeServingHealthy(item, registryRuntimeView{Authoritative: true, Ports: map[string]int{"API_PORT": port + 1}}) {
 		t.Fatalf("expected authoritative view with wrong port to fail health check")
 	}
 
@@ -2570,13 +2890,13 @@ func TestRegistryRuntimeHealthCheckUsesBoundPorts(t *testing.T) {
 	deadOwnerView := authorityView
 	deadOwnerView.Instance.OwnerPID = &deadPID
 	deadOwnerView.Instance.OwnerKind = scenarioruntime.OwnerKindLifecycle
-	if runner.isRegistryRuntimeHealthy(item, deadOwnerView) {
+	if runner.isRegistryRuntimeServingHealthy(item, deadOwnerView) {
 		t.Fatalf("expected dead owner pid to fail health (orphan squat)")
 	}
 	supervisedOwnerView := authorityView
 	supervisedOwnerView.Instance.OwnerPID = &deadPID
 	supervisedOwnerView.Instance.OwnerKind = scenarioruntime.OwnerKindSupervisor
-	if !runner.isRegistryRuntimeHealthy(item, supervisedOwnerView) {
+	if !runner.isRegistryRuntimeServingHealthy(item, supervisedOwnerView) {
 		t.Fatalf("expected supervised runtime with stale launcher pid + healthy probe to pass")
 	}
 	// A live owner PID still passes once the probe succeeds.
@@ -2584,7 +2904,7 @@ func TestRegistryRuntimeHealthCheckUsesBoundPorts(t *testing.T) {
 	liveOwnerView := authorityView
 	liveOwnerView.Instance.OwnerPID = &livePID
 	liveOwnerView.Instance.OwnerKind = scenarioruntime.OwnerKindLifecycle
-	if !runner.isRegistryRuntimeHealthy(item, liveOwnerView) {
+	if !runner.isRegistryRuntimeServingHealthy(item, liveOwnerView) {
 		t.Fatalf("expected live owner pid + healthy probe to pass")
 	}
 }
@@ -2657,7 +2977,7 @@ func TestRunnerStartEnforcesScenarioHostRequirements(t *testing.T) {
 	var captured vrooliruntime.Options
 	calls := 0
 	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.enforceHostRequirements = func(opts vrooliruntime.Options) (vrooliruntime.Report, error) {
+		deps.enforceHostRequirements = func(_ context.Context, opts vrooliruntime.Options) (vrooliruntime.Report, error) {
 			captured = opts
 			calls++
 			return vrooliruntime.Report{}, nil
@@ -2670,10 +2990,10 @@ func TestRunnerStartEnforcesScenarioHostRequirements(t *testing.T) {
 		// api binary build that runs bash. To avoid actually booting, we stub
 		// resource status/runResource (no resource deps exist for alpha, so
 		// these are effectively unused).
-		deps.resourceStatus = func(name string, fast bool) (resourcecontrol.Status, error) {
+		deps.resourceStatus = func(_ context.Context, name string, fast bool) (resourcecontrol.Status, error) {
 			return resourcecontrol.Status{Resource: resources.Resource{Name: name}, Running: true, StatusCode: resourcecontrol.StatusCodeOK}, nil
 		}
-		deps.runResource = func(name string, args []string, stdout, stderr io.Writer) error {
+		deps.runResource = func(_ context.Context, name string, args []string, stdout, stderr io.Writer) error {
 			return nil
 		}
 	})
@@ -2686,7 +3006,7 @@ func TestRunnerStartEnforcesScenarioHostRequirements(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load(alpha): %v", err)
 	}
-	if err := runner.enforceScenarioHostRequirements(item); err != nil {
+	if err := runner.enforceScenarioHostRequirements(context.Background(), item); err != nil {
 		t.Fatalf("enforceScenarioHostRequirements: %v", err)
 	}
 	if calls != 1 {
@@ -2737,7 +3057,7 @@ func TestRunnerStartPropagatesHostRequirementErrors(t *testing.T) {
 	writeLifecycleFixture(t, root, "alpha")
 
 	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.enforceHostRequirements = func(_ vrooliruntime.Options) (vrooliruntime.Report, error) {
+		deps.enforceHostRequirements = func(context.Context, vrooliruntime.Options) (vrooliruntime.Report, error) {
 			return vrooliruntime.Report{}, errors.New("docker missing")
 		}
 	})
@@ -2745,7 +3065,7 @@ func TestRunnerStartPropagatesHostRequirementErrors(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load(alpha): %v", err)
 	}
-	if err := runner.enforceScenarioHostRequirements(item); err == nil || !strings.Contains(err.Error(), "docker missing") {
+	if err := runner.enforceScenarioHostRequirements(context.Background(), item); err == nil || !strings.Contains(err.Error(), "docker missing") {
 		t.Fatalf("expected docker missing error, got %v", err)
 	}
 }
@@ -2767,14 +3087,14 @@ func TestRunnerEnforcesResourceHostRequirementsBeforeStart(t *testing.T) {
 	statusCalls := 0
 	now := time.Unix(0, 0)
 	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.enforceHostRequirements = func(opts vrooliruntime.Options) (vrooliruntime.Report, error) {
+		deps.enforceHostRequirements = func(_ context.Context, opts vrooliruntime.Options) (vrooliruntime.Report, error) {
 			callOrder = append(callOrder, "enforce:"+opts.Label)
 			if opts.Resources == "postgres" {
 				capturedResource = opts
 			}
 			return vrooliruntime.Report{}, nil
 		}
-		deps.resourceStatus = func(name string, fast bool) (resourcecontrol.Status, error) {
+		deps.resourceStatus = func(_ context.Context, name string, fast bool) (resourcecontrol.Status, error) {
 			statusCalls++
 			// First call (before start) reports unavailable so start runs; the
 			// wait-for-ready loop then sees a ready resource on subsequent polls.
@@ -2783,7 +3103,7 @@ func TestRunnerEnforcesResourceHostRequirementsBeforeStart(t *testing.T) {
 			}
 			return resourcecontrol.Status{Resource: resources.Resource{Name: name}, Running: true, StatusCode: resourcecontrol.StatusCodeOK}, nil
 		}
-		deps.runResource = func(name string, args []string, stdout, stderr io.Writer) error {
+		deps.runResource = func(_ context.Context, name string, args []string, stdout, stderr io.Writer) error {
 			callOrder = append(callOrder, "run:"+name+":"+strings.Join(args, ","))
 			return nil
 		}
@@ -2839,7 +3159,7 @@ func TestRunnerHostRequirementEnforcementUsesRunnerEnvironment(t *testing.T) {
 
 	var captured vrooliruntime.Options
 	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.enforceHostRequirements = func(opts vrooliruntime.Options) (vrooliruntime.Report, error) {
+		deps.enforceHostRequirements = func(_ context.Context, opts vrooliruntime.Options) (vrooliruntime.Report, error) {
 			captured = opts
 			return vrooliruntime.Report{}, nil
 		}
@@ -2850,7 +3170,7 @@ func TestRunnerHostRequirementEnforcementUsesRunnerEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load(alpha): %v", err)
 	}
-	if err := runner.enforceScenarioHostRequirements(item); err != nil {
+	if err := runner.enforceScenarioHostRequirements(context.Background(), item); err != nil {
 		t.Fatalf("enforceScenarioHostRequirements: %v", err)
 	}
 	if captured.Environment != "production" {

@@ -227,4 +227,16 @@ message Token {
 }
 message GetTokensResponse {
   repeated Token tokens = 1;
+  // Font ids and mark URIs are the non-color part of the consumer read
+  // surface. Asset URIs use brand-manager://assets/{id} and are stable
+  // identities; consumers download bytes through AssetsService.
+  string heading_font_id = 2;
+  string body_font_id = 3;
+  string mono_font_id = 4;
+  string mark_uri = 5;
+  string small_mark_uri = 6;
+  string container_style_id = 7;
+  bool complete = 8;
+  string completeness_note = 9;
+  repeated string missing_fields = 10;
 }

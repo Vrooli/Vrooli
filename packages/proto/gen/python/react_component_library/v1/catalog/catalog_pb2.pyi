@@ -566,20 +566,26 @@ class CheckAssetRequest(_message.Message):
     def __init__(self, asset_id: _Optional[str] = ..., version: _Optional[str] = ..., run_tests: _Optional[bool] = ..., profile: _Optional[str] = ...) -> None: ...
 
 class CheckAssetResponse(_message.Message):
-    __slots__ = ("asset_id", "verdict", "stages", "findings", "reused_report_id", "source_revision")
+    __slots__ = ("asset_id", "verdict", "stages", "findings", "reused_report_id", "source_revision", "resolved_version", "gate_version", "profile")
     ASSET_ID_FIELD_NUMBER: _ClassVar[int]
     VERDICT_FIELD_NUMBER: _ClassVar[int]
     STAGES_FIELD_NUMBER: _ClassVar[int]
     FINDINGS_FIELD_NUMBER: _ClassVar[int]
     REUSED_REPORT_ID_FIELD_NUMBER: _ClassVar[int]
     SOURCE_REVISION_FIELD_NUMBER: _ClassVar[int]
+    RESOLVED_VERSION_FIELD_NUMBER: _ClassVar[int]
+    GATE_VERSION_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_FIELD_NUMBER: _ClassVar[int]
     asset_id: str
     verdict: str
     stages: _containers.RepeatedCompositeFieldContainer[AssetCheckStage]
     findings: _containers.RepeatedCompositeFieldContainer[GateFinding]
     reused_report_id: str
     source_revision: str
-    def __init__(self, asset_id: _Optional[str] = ..., verdict: _Optional[str] = ..., stages: _Optional[_Iterable[_Union[AssetCheckStage, _Mapping]]] = ..., findings: _Optional[_Iterable[_Union[GateFinding, _Mapping]]] = ..., reused_report_id: _Optional[str] = ..., source_revision: _Optional[str] = ...) -> None: ...
+    resolved_version: str
+    gate_version: str
+    profile: str
+    def __init__(self, asset_id: _Optional[str] = ..., verdict: _Optional[str] = ..., stages: _Optional[_Iterable[_Union[AssetCheckStage, _Mapping]]] = ..., findings: _Optional[_Iterable[_Union[GateFinding, _Mapping]]] = ..., reused_report_id: _Optional[str] = ..., source_revision: _Optional[str] = ..., resolved_version: _Optional[str] = ..., gate_version: _Optional[str] = ..., profile: _Optional[str] = ...) -> None: ...
 
 class CompositionEscape(_message.Message):
     __slots__ = ("asset_id", "reason")
@@ -761,6 +767,18 @@ class ReadinessTriageRow(_message.Message):
     weight: float
     def __init__(self, gate: _Optional[str] = ..., asset_id: _Optional[str] = ..., message: _Optional[str] = ..., nearest_blocking_gate: _Optional[str] = ..., blocks_downstream: _Optional[int] = ..., weight: _Optional[float] = ...) -> None: ...
 
+class MaturityGap(_message.Message):
+    __slots__ = ("asset_id", "target", "achieved", "rung_gap")
+    ASSET_ID_FIELD_NUMBER: _ClassVar[int]
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    ACHIEVED_FIELD_NUMBER: _ClassVar[int]
+    RUNG_GAP_FIELD_NUMBER: _ClassVar[int]
+    asset_id: str
+    target: str
+    achieved: str
+    rung_gap: int
+    def __init__(self, asset_id: _Optional[str] = ..., target: _Optional[str] = ..., achieved: _Optional[str] = ..., rung_gap: _Optional[int] = ...) -> None: ...
+
 class GetReadinessRequest(_message.Message):
     __slots__ = ("floor",)
     FLOOR_FIELD_NUMBER: _ClassVar[int]
@@ -768,7 +786,7 @@ class GetReadinessRequest(_message.Message):
     def __init__(self, floor: _Optional[str] = ...) -> None: ...
 
 class GetReadinessResponse(_message.Message):
-    __slots__ = ("coverage", "run", "config", "triage", "next_steps", "verdict", "triage_omitted_count")
+    __slots__ = ("coverage", "run", "config", "triage", "next_steps", "verdict", "triage_omitted_count", "maturity_gaps")
     COVERAGE_FIELD_NUMBER: _ClassVar[int]
     RUN_FIELD_NUMBER: _ClassVar[int]
     CONFIG_FIELD_NUMBER: _ClassVar[int]
@@ -776,6 +794,7 @@ class GetReadinessResponse(_message.Message):
     NEXT_STEPS_FIELD_NUMBER: _ClassVar[int]
     VERDICT_FIELD_NUMBER: _ClassVar[int]
     TRIAGE_OMITTED_COUNT_FIELD_NUMBER: _ClassVar[int]
+    MATURITY_GAPS_FIELD_NUMBER: _ClassVar[int]
     coverage: CoverageReport
     run: ReadinessRun
     config: ReadinessConfig
@@ -783,7 +802,8 @@ class GetReadinessResponse(_message.Message):
     next_steps: _containers.RepeatedScalarFieldContainer[str]
     verdict: str
     triage_omitted_count: int
-    def __init__(self, coverage: _Optional[_Union[CoverageReport, _Mapping]] = ..., run: _Optional[_Union[ReadinessRun, _Mapping]] = ..., config: _Optional[_Union[ReadinessConfig, _Mapping]] = ..., triage: _Optional[_Iterable[_Union[ReadinessTriageRow, _Mapping]]] = ..., next_steps: _Optional[_Iterable[str]] = ..., verdict: _Optional[str] = ..., triage_omitted_count: _Optional[int] = ...) -> None: ...
+    maturity_gaps: _containers.RepeatedCompositeFieldContainer[MaturityGap]
+    def __init__(self, coverage: _Optional[_Union[CoverageReport, _Mapping]] = ..., run: _Optional[_Union[ReadinessRun, _Mapping]] = ..., config: _Optional[_Union[ReadinessConfig, _Mapping]] = ..., triage: _Optional[_Iterable[_Union[ReadinessTriageRow, _Mapping]]] = ..., next_steps: _Optional[_Iterable[str]] = ..., verdict: _Optional[str] = ..., triage_omitted_count: _Optional[int] = ..., maturity_gaps: _Optional[_Iterable[_Union[MaturityGap, _Mapping]]] = ...) -> None: ...
 
 class KindMismatch(_message.Message):
     __slots__ = ("asset_id", "declared_kind", "derived_kind", "message")

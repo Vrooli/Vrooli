@@ -146,7 +146,7 @@ func TestScenarioBuildIdentityKeepsIgnoredCoverageSourceAndSkipsDeclaredCoverage
 	}
 }
 
-func TestRegistryRuntimeHealthRejectsStaleBuildIdentity(t *testing.T) {
+func TestRegistryServingHealthIndependentOfSourceDrift(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -154,11 +154,11 @@ func TestRegistryRuntimeHealthRejectsStaleBuildIdentity(t *testing.T) {
 	item := scenario.Scenario{Slug: "alpha", Path: root}
 	runner := &Runner{}
 
-	if runner.isRegistryRuntimeHealthy(item, registryRuntimeView{
+	if !runner.isRegistryRuntimeServingHealthy(item, registryRuntimeView{
 		Authoritative: true,
 		Instance:      scenarioruntime.Instance{BuildIdentity: "sha256:older"},
 	}) {
-		t.Fatal("stale build identity must prevent healthy runtime reuse")
+		t.Fatal("source drift alone must preserve serving readiness")
 	}
 }
 
@@ -324,6 +324,51 @@ func TestProfileBuildIdentityExcludesInactiveProfileArtifacts(t *testing.T) {
 	}
 	if _, ok := outputs["api/audio-tools-lab-api-live"]; !ok {
 		t.Fatalf("inactive profile output missing from generated-output exclusions: %v", outputs)
+	}
+}
+
+func TestPerComponentBuildIdentityRetainsAllGeneratedOutputs(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "api"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "ui", "dist-live"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "ui", "dist-live", "index.html"), []byte("generated UI"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	item := scenario.Scenario{
+		Slug: "demo",
+		Path: root,
+		Manifest: scenario.ServiceManifest{Components: map[string]scenario.Component{
+			"api": {Build: scenario.ComponentBuild{Kind: "go_module", Dir: "api", Output: "api/demo-api-{variant}"}},
+			"ui":  {Build: scenario.ComponentBuild{Kind: "pnpm_vite", Dir: "ui", Output: "ui/dist-{variant}/index.html"}},
+		}},
+	}
+	fullIdentity, err := scenarioBuildIdentity(item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := item
+	legacy.Manifest.Components = map[string]scenario.Component{"api": item.Manifest.Components["api"]}
+	legacyIdentity, err := scenarioBuildIdentity(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if legacyIdentity == fullIdentity {
+		t.Fatal("fixture did not expose the generated UI output as a false authored input")
+	}
+	apiBuildItem := componentBuildItem(item, "api")
+	if len(apiBuildItem.Manifest.Components) != 1 || len(apiBuildItem.ProfileComponents) != 2 {
+		t.Fatalf("build descriptor lost its full component catalog: active=%d full=%d", len(apiBuildItem.Manifest.Components), len(apiBuildItem.ProfileComponents))
+	}
+	apiIdentity, err := scenarioBuildIdentity(apiBuildItem)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if apiIdentity != fullIdentity {
+		t.Fatalf("per-component identity = %s, full scenario identity = %s", apiIdentity, fullIdentity)
 	}
 }
 

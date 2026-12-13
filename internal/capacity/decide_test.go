@@ -15,11 +15,12 @@ const gib = int64(1) << 30
 func snapshotWith(totalGiB, usedGiB int64) hostinventory.Snapshot {
 	return hostinventory.Snapshot{
 		GPUs: []hostinventory.GPU{{
-			Index:         0,
-			Name:          "Test GPU",
-			Source:        "nvidia-smi",
-			VRAMBytes:     uint64(totalGiB * gib),
-			VRAMUsedBytes: uint64(usedGiB * gib),
+			Index:           0,
+			Name:            "Test GPU",
+			Source:          "nvidia-smi",
+			VRAMBytes:       uint64(totalGiB * gib),
+			VRAMUsedBytes:   uint64(usedGiB * gib),
+			VRAMTotalStatus: "measured", VRAMUsedStatus: "measured",
 		}},
 	}
 }
@@ -127,12 +128,12 @@ func TestDecideReclaimsIdleLowerPriority(t *testing.T) {
 	now := time.Date(2026, 6, 22, 12, 0, 0, 0, time.UTC)
 	lastActive := now.Add(-10 * time.Minute)
 	created := now.Add(-20 * time.Minute)
-	// A lower-priority idle batch claim holds 8 GiB; the host is full of it.
-	ledger := []CapacityClaim{{
+	// A lower-priority idle batch claim holds 8 GiB, loaded and able to unload.
+	ledger := []CapacityClaim{unloadable(seenLoaded(CapacityClaim{
 		ClaimID: "clm-batch", OwnerID: "image-tools", ResourceKind: ResourceKindVRAM,
 		GPUIndex: gpu(0), AmountBytes: 8 * gib, Status: StatusGranted, Priority: PriorityBatch,
 		ActivityState: ActivityIdle, LastActiveAt: &lastActive, CreatedAt: created,
-	}}
+	}, now))}
 	// Interactive request needs 6 GiB; only 2 free observed, but reclaiming the
 	// idle batch claim frees 8 more.
 	req := vramReq(6, 1, PriorityInteractive)
@@ -183,11 +184,11 @@ func TestDecideIdleGraceMustElapse(t *testing.T) {
 	now := time.Date(2026, 6, 22, 12, 0, 0, 0, time.UTC)
 	// Idle, but only just (5s < 60s default grace).
 	lastActive := now.Add(-5 * time.Second)
-	ledger := []CapacityClaim{{
+	ledger := []CapacityClaim{unloadable(seenLoaded(CapacityClaim{
 		ClaimID: "clm-just-idle", OwnerID: "image-tools", ResourceKind: ResourceKindVRAM,
 		GPUIndex: gpu(0), AmountBytes: 8 * gib, Status: StatusGranted, Priority: PriorityBatch,
 		ActivityState: ActivityIdle, LastActiveAt: &lastActive,
-	}}
+	}, now))}
 	req := vramReq(6, 6, PriorityInteractive)
 	v := Decide(req, snapshotWith(16, 14), ledger, DefaultPolicy(), now)
 	if len(v.ReclaimTargets) != 0 {
@@ -201,12 +202,12 @@ func TestDecideIdleGraceMustElapse(t *testing.T) {
 func TestDecideClaimSpecificIdleGraceOverridesGlobalGrace(t *testing.T) {
 	now := time.Date(2026, 6, 22, 12, 0, 0, 0, time.UTC)
 	lastActive := now.Add(-2 * time.Minute)
-	ledger := []CapacityClaim{{
+	ledger := []CapacityClaim{unloadable(seenLoaded(CapacityClaim{
 		ClaimID: "clm-warm-stt", OwnerID: "kyutai-stt", ResourceKind: ResourceKindVRAM,
 		GPUIndex: gpu(0), AmountBytes: 3 * gib, Status: StatusGranted, Priority: PriorityService,
 		ActivityState: ActivityIdle, LastActiveAt: &lastActive, CreatedAt: now.Add(-30 * time.Minute),
 		YieldWhenIdle: true, IdleGrace: 15 * time.Minute,
-	}}
+	}, now))}
 	req := vramReq(6, 6, PriorityService)
 	v := Decide(req, snapshotWith(16, 13), ledger, DefaultPolicy(), now)
 	if len(v.ReclaimTargets) != 0 {
@@ -333,7 +334,7 @@ func TestLegacyUnifiedMemoryCannotFundVRAMAdmissionOrUpshift(t *testing.T) {
 	if verdict.Kind == VerdictGrant || verdict.GrantedBytes > 0 {
 		t.Fatalf("fabricated unified-memory estimate funded a VRAM grant: %+v", verdict)
 	}
-	if headroom := gpuFreeHeadroom(snapshot, nil, 0); headroom != 0 {
+	if headroom, _ := FreeCapacity(ResourceKindVRAM, gpu(0), snapshot, nil, DefaultPolicy(), time.Now()); headroom != 0 {
 		t.Fatalf("fabricated unified-memory estimate funded upshift headroom: %d", headroom)
 	}
 }
@@ -347,18 +348,18 @@ func TestMeasuredDedicatedVRAMStillFundsAdmissionAndUpshift(t *testing.T) {
 			if verdict.Kind != VerdictGrant || verdict.GrantedBytes != 4*gib {
 				t.Fatalf("measured memory grant = %+v", verdict)
 			}
-			if headroom := gpuFreeHeadroom(snapshot, nil, 0); headroom != 15*gib {
+			if headroom, ok := FreeCapacity(ResourceKindVRAM, gpu(0), snapshot, nil, DefaultPolicy(), time.Now()); !ok || headroom != 15*gib {
 				t.Fatalf("measured headroom = %d", headroom)
 			}
 		})
 	}
 }
 
-// Operation claims have no per-claim attribution in host-wide RAM or CPU
-// sensing, so measured usage cannot show how much of a granted budget has
-// materialized. Each grant must be charged above the observed baseline;
-// max(observed, committed) let every request in a burst spend the same
-// observed headroom. Resident claims keep the max() overlap.
+// Host-wide RAM and CPU sensing attributes nothing to a claim, so measured
+// usage cannot show how much of a granted budget has materialized. Each grant
+// is charged above the observed baseline, whoever holds it: reading the ledger
+// as already inside the observation let every request in a burst spend the
+// same headroom.
 func TestDecideChargesOperationBudgetsAboveObservedUsage(t *testing.T) {
 	now := time.Date(2026, 11, 12, 22, 22, 18, 0, time.UTC)
 	host := hostinventory.Snapshot{
@@ -384,8 +385,9 @@ func TestDecideChargesOperationBudgetsAboveObservedUsage(t *testing.T) {
 		// 35 GiB observed + 24 GiB granted = 59; 8 more exceeds 61.
 		{"ram", request(ResourceKindRAM, 8*gib), []CapacityClaim{op(ResourceKindRAM, 8*gib), op(ResourceKindRAM, 8*gib), op(ResourceKindRAM, 8*gib)}, VerdictDeny},
 		{"ram fits", request(ResourceKindRAM, 8*gib), []CapacityClaim{op(ResourceKindRAM, 8*gib), op(ResourceKindRAM, 8*gib)}, VerdictGrant},
-		// A resident service claim is reflected in measured usage once loaded.
-		{"resident overlap", request(ResourceKindRAM, 8*gib), []CapacityClaim{{ClaimID: "clm-resident", OwnerKind: OwnerKindResource, OwnerID: "ollama", ResourceKind: ResourceKindRAM, AmountBytes: 20 * gib, Status: StatusGranted, Priority: PriorityService, ActivityState: ActivityActive}}, VerdictGrant},
+		// A resident's RAM is no more attributable than an operation's: 35 GiB observed + 20 GiB granted = 55; 8 more exceeds 61.
+		{"resident", request(ResourceKindRAM, 8*gib), []CapacityClaim{{ClaimID: "clm-resident", OwnerKind: OwnerKindResource, OwnerID: "ollama", ResourceKind: ResourceKindRAM, AmountBytes: 20 * gib, Status: StatusGranted, Priority: PriorityService, ActivityState: ActivityActive}}, VerdictDeny},
+		{"resident fits", request(ResourceKindRAM, 6*gib), []CapacityClaim{{ClaimID: "clm-resident", OwnerKind: OwnerKindResource, OwnerID: "ollama", ResourceKind: ResourceKindRAM, AmountBytes: 20 * gib, Status: StatusGranted, Priority: PriorityService, ActivityState: ActivityActive}}, VerdictGrant},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

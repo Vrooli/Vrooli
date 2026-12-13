@@ -75,7 +75,7 @@ message ScenarioFreshnessDependency {
   // Dependency scenario name.
   string name = 1;
 
-  // Normalized freshness_policy: "restart_when_stale" (default),
-  // "reuse_running", or "rebuild_only".
+  // Normalized freshness_policy: "reuse_running" (default),
+  // "restart_when_stale", or "rebuild_only".
   string policy = 2;
 }

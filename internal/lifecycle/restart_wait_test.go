@@ -36,7 +36,7 @@ func TestRestartWaitObservesPreparationInsteadOfPreviousSuccess(t *testing.T) {
 	runner = newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
 		deps.now, deps.sleep = clock.Now, clock.Sleep
 		deps.isPIDRunning = func(int) bool { return true }
-		deps.enforceHostRequirements = func(vrooliruntime.Options) (vrooliruntime.Report, error) {
+		deps.enforceHostRequirements = func(context.Context, vrooliruntime.Options) (vrooliruntime.Report, error) {
 			current := latestStartOperation(t, home, "alpha")
 			if current.OperationID == previous.OperationID || current.Status != scenarioruntime.StartOperationStatusRunning || current.Operation != lifecycleOperationRestart {
 				t.Fatalf("preflight observed stale operation: %+v", current)

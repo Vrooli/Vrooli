@@ -5,7 +5,9 @@ import (
 	"errors"
 	"io"
 	"runtime"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -35,6 +37,46 @@ func stepStatuses(op scenarioruntime.StartOperation) map[string]string {
 		out[step.Name] = step.Status
 	}
 	return out
+}
+
+func TestStartOperationRecorderSerializesConcurrentProgressEvents(t *testing.T) {
+	ctx := context.Background()
+	store, err := scenarioruntime.NewSQLiteStore(ctx, scenarioruntime.Config{HomeDir: t.TempDir()})
+	if err != nil {
+		t.Fatalf("open runtime registry: %v", err)
+	}
+	op, err := store.BeginStartOperation(ctx, scenarioruntime.StartOperation{Scenario: "alpha", Operation: lifecycleOperationStart})
+	if err != nil {
+		_ = store.Close()
+		t.Fatalf("begin start operation: %v", err)
+	}
+	rec := &startOperationRecorder{store: store, op: op, scenario: "alpha", instanceSlug: "alpha"}
+	const writers = 48
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := 0; i < writers; i++ {
+		wg.Add(1)
+		go func(index int) {
+			defer wg.Done()
+			<-start
+			rec.Publish(ProgressEvent{
+				Kind: EventDependencyCancelled, Scenario: "alpha", Dependency: "dependency-" + strconv.Itoa(index),
+				DependencyKind: DependencyKindScenario, DependencyPolicy: "best-effort", Reason: "cancelled-" + strconv.Itoa(index),
+				Index: index + 1, Total: writers,
+			})
+		}(i)
+	}
+	close(start)
+	wg.Wait()
+	if got := rec.op.Status; got != scenarioruntime.StartOperationStatusRunning {
+		t.Fatalf("operation status after progress events = %q, want running", got)
+	}
+	if len(rec.steps) != 1 || rec.steps[0].Evidence["dependency_outcome"] != "cancelled" {
+		t.Fatalf("dependency progress evidence = %+v", rec.steps)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatalf("close runtime registry: %v", err)
+	}
 }
 
 type stopOutcomeWriteFailureState struct{ failed bool }
@@ -178,10 +220,7 @@ func TestStartWritesOperationRecord(t *testing.T) {
 	root := t.TempDir()
 	home := t.TempDir()
 	writeLifecycleFixture(t, root, "alpha")
-	runner, err := NewRunner(root, home, io.Discard, io.Discard)
-	if err != nil {
-		t.Fatalf("NewRunner: %v", err)
-	}
+	runner := newNativeFixtureRunner(t, root, home, io.Discard)
 	cleanupRunner(t, runner, "alpha", StopOptions{})
 
 	if _, err := runner.Start("alpha", StartOptions{}); err != nil {
@@ -415,6 +454,105 @@ func TestResourceDependencyProgressIsPersistedForStatusAndWait(t *testing.T) {
 	}
 }
 
+func TestDependencyCancellationPersistsStableOutcomeEvidence(t *testing.T) {
+	ctx := context.Background()
+	home := t.TempDir()
+	store, err := scenarioruntime.NewSQLiteStore(ctx, scenarioruntime.Config{HomeDir: home})
+	if err != nil {
+		t.Fatalf("open runtime registry: %v", err)
+	}
+	defer store.Close()
+	op, err := store.BeginStartOperation(ctx, scenarioruntime.StartOperation{Scenario: "alpha"})
+	if err != nil {
+		t.Fatalf("BeginStartOperation: %v", err)
+	}
+	rec := &startOperationRecorder{store: store, op: op, scenario: "alpha", instanceSlug: "alpha"}
+	at := time.Date(2026, 12, 7, 12, 5, 0, 0, time.UTC)
+	rec.Publish(ProgressEvent{Kind: EventOperationStarted, Scenario: "alpha", At: at})
+	rec.Publish(ProgressEvent{
+		Kind: EventDependencyCancelled, Scenario: "alpha", Dependency: "ollama", DependencyKind: DependencyKindResource,
+		DependencyPolicy: "try_start", Reason: context.Canceled.Error(), Index: 1, Total: 2, At: at.Add(time.Second),
+	})
+	rec.Publish(ProgressEvent{Kind: EventOperationFailed, Scenario: "alpha", Err: context.Canceled, At: at.Add(2 * time.Second)})
+
+	persisted, err := store.GetLatestStartOperation(ctx, "alpha", "")
+	if err != nil {
+		t.Fatalf("GetLatestStartOperation: %v", err)
+	}
+	if persisted.DependencyCurrent != "ollama" || persisted.DependencyIndex != 1 || persisted.DependencyTotal != 2 {
+		t.Fatalf("persisted dependency identity = %q %d/%d, want ollama 1/2", persisted.DependencyCurrent, persisted.DependencyIndex, persisted.DependencyTotal)
+	}
+	var dependencyStep *scenarioruntime.StartOperationStep
+	for _, step := range persisted.Steps() {
+		if step.Name == startStepDependencies {
+			stepCopy := step
+			dependencyStep = &stepCopy
+		}
+	}
+	if dependencyStep == nil {
+		t.Fatal("dependency step was not persisted")
+	}
+	if dependencyStep.Status != scenarioruntime.StartStepFailed || dependencyStep.Evidence["stage"] != string(lifecycleFailureStageDependencies) || dependencyStep.Evidence["category"] != string(lifecycleFailureCancelled) {
+		t.Fatalf("dependency cancellation failure evidence = %+v, want failed/dependencies/cancelled", dependencyStep)
+	}
+	for key, want := range map[string]string{
+		"dependency_outcome": "cancelled",
+		"dependency_kind":    "resource",
+		"dependency_policy":  "try_start",
+		"dependency_cause":   context.Canceled.Error(),
+	} {
+		if got := dependencyStep.Evidence[key]; got != want {
+			t.Errorf("dependency evidence[%q] = %q, want %q", key, got, want)
+		}
+	}
+	view := EvaluateStartOperation(persisted, func(int) bool { return true }, at.Add(3*time.Second), nil)
+	if len(view.Steps) != 1 || view.Steps[0].Evidence["dependency_outcome"] != "cancelled" {
+		t.Fatalf("query view lost cancellation evidence: %+v", view.Steps)
+	}
+}
+
+func TestOperationFailureAfterCallerCancellationPersistsAbandonedWithoutWatcher(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	home := t.TempDir()
+	runner, err := NewRunner(home, home, io.Discard, io.Discard)
+	if err != nil {
+		t.Fatalf("NewRunner: %v", err)
+	}
+	store, err := scenarioruntime.NewSQLiteStore(context.Background(), scenarioruntime.Config{HomeDir: home})
+	if err != nil {
+		t.Fatalf("open runtime registry: %v", err)
+	}
+	defer store.Close()
+	op, err := store.BeginStartOperation(context.Background(), scenarioruntime.StartOperation{
+		Scenario: "alpha", Operation: lifecycleOperationRestart,
+	})
+	if err != nil {
+		t.Fatalf("BeginStartOperation: %v", err)
+	}
+	rec := &startOperationRecorder{
+		runner: runner, ctx: ctx, store: store, op: op, scenario: "alpha", instanceSlug: "alpha",
+	}
+	at := time.Now().UTC()
+	rec.Publish(ProgressEvent{Kind: EventPhaseStarted, Scenario: "alpha", Phase: startStepProviderFence, At: at})
+	cancel()
+	rec.Publish(ProgressEvent{
+		Kind: EventOperationFailed, Scenario: "alpha", Err: context.Canceled,
+		FailureStage: lifecycleFailureStageProviderFence, FailureCategory: lifecycleFailureCancelled,
+		At: at.Add(time.Second),
+	})
+	rec.close()
+
+	persisted := latestStartOperation(t, home, "alpha")
+	if persisted.Status != scenarioruntime.StartOperationStatusAbandoned || persisted.Error != "restart cancelled" {
+		t.Fatalf("operation = %+v, want abandoned/restart cancelled", persisted)
+	}
+	steps := persisted.Steps()
+	if len(steps) != 1 || steps[0].Name != startStepProviderFence || steps[0].Evidence["category"] != string(lifecycleFailureAbandoned) {
+		t.Fatalf("steps = %+v, want provider-fence cancellation classified as abandoned", steps)
+	}
+}
+
 func TestStartOperationContextCancellationMarksAbandoned(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -429,6 +567,12 @@ func TestStartOperationContextCancellationMarksAbandoned(t *testing.T) {
 	if rec == nil {
 		t.Fatal("beginStartOperationRecord returned nil")
 	}
+	at := time.Now().UTC()
+	rec.Publish(ProgressEvent{
+		Kind: EventRuntimeIdentitySelected, Scenario: "alpha", At: at,
+		RuntimeInstanceID: "alpha-live-1", RuntimeReleaseID: "release-1",
+	})
+	rec.Publish(ProgressEvent{Kind: EventPhaseStarted, Scenario: "alpha", Phase: startStepSetup, At: at.Add(time.Second)})
 	cancel()
 	select {
 	case <-rec.cancelled:
@@ -438,6 +582,29 @@ func TestStartOperationContextCancellationMarksAbandoned(t *testing.T) {
 	op := latestStartOperation(t, runner.Home, "alpha")
 	if op.Status != scenarioruntime.StartOperationStatusAbandoned || op.Error != "start cancelled" {
 		t.Fatalf("operation = %+v, want abandoned/start cancelled", op)
+	}
+	var setupStep *scenarioruntime.StartOperationStep
+	for _, step := range op.Steps() {
+		if step.Name == startStepSetup {
+			stepCopy := step
+			setupStep = &stepCopy
+		}
+	}
+	if setupStep == nil || setupStep.Status != scenarioruntime.StartStepFailed {
+		t.Fatalf("abandoned setup step = %+v, want failed step", setupStep)
+	}
+	if setupStep.Evidence["stage"] != string(lifecycleFailureStageSetup) || setupStep.Evidence["category"] != string(lifecycleFailureAbandoned) {
+		t.Fatalf("abandoned setup evidence = %+v, want stable stage/category", setupStep.Evidence)
+	}
+	var identityStep *scenarioruntime.StartOperationStep
+	for _, step := range op.Steps() {
+		if step.Name == scenarioruntime.StartStepRuntimeIdentity {
+			stepCopy := step
+			identityStep = &stepCopy
+		}
+	}
+	if identityStep == nil || identityStep.Evidence["runtime_instance_id"] != "alpha-live-1" {
+		t.Fatalf("abandoned runtime identity evidence = %+v, want original selected instance evidence retained", identityStep)
 	}
 	rec.close()
 }
@@ -456,10 +623,7 @@ func TestFailedStartWritesFailedOperationRecord(t *testing.T) {
 	component.Run.Argv = []string{"false"}
 	manifest.Components["api"] = component
 	writeLifecycleFixtureManifest(t, root, manifest)
-	runner, err := NewRunner(root, home, io.Discard, io.Discard)
-	if err != nil {
-		t.Fatalf("NewRunner: %v", err)
-	}
+	runner := newNativeFixtureRunner(t, root, home, io.Discard)
 	cleanupRunner(t, runner, "alpha", StopOptions{})
 
 	if _, err := runner.Start("alpha", StartOptions{}); err == nil {
@@ -587,7 +751,7 @@ func TestInFlightSummaryReportsRunningOperationOnly(t *testing.T) {
 
 	// Terminal operations are not in flight and must render nothing: a
 	// succeeded corpse reported as activity is the same lie in reverse.
-	for _, status := range []string{
+	for _, status := range []scenarioruntime.StartOperationStatus{
 		scenarioruntime.StartOperationStatusSucceeded,
 		scenarioruntime.StartOperationStatusFailed,
 		scenarioruntime.StartOperationStatusAbandoned,

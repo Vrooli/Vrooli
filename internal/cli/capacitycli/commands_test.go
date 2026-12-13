@@ -35,16 +35,6 @@ func TestParseAdmitRequestIsAReadOnlyYesNoQuestion(t *testing.T) {
 	}
 }
 
-func TestParseDiskReservationsRequest(t *testing.T) {
-	got, err := ParseDiskReservationsRequest([]string{"--active", "--owner", " foreign:job ", "--filesystem", "dev:66306", "--json"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !got.Active || got.Owner != "foreign:job" || got.Filesystem != "dev:66306" {
-		t.Fatalf("parsed = %+v", got)
-	}
-}
-
 func TestParsePlacementRequestAndRenderTable(t *testing.T) {
 	if err := ParsePlacementRequest([]string{"--json"}); err != nil {
 		t.Fatal(err)
@@ -149,7 +139,7 @@ func TestParsePolicyRequest(t *testing.T) {
 		{name: "get all", args: []string{"get"}, wantAction: "get"},
 		{name: "get one key", args: []string{"get", "idle_yield_floor"}, wantAction: "get", wantKey: "idle_yield_floor"},
 		{name: "set key value", args: []string{"set", "enforce", "advisory"}, wantAction: "set", wantKey: "enforce", value: "advisory"},
-		{name: "set multi-token value", args: []string{"set", "auto_stop_allowlist", "a,", "b"}, wantAction: "set", wantKey: "auto_stop_allowlist", value: "a, b"},
+		{name: "set multi-token value", args: []string{"set", "quiet_hours", "23:00-", "07:00"}, wantAction: "set", wantKey: "quiet_hours", value: "23:00- 07:00"},
 		{name: "set missing value", args: []string{"set", "enforce"}, wantErr: true},
 		{name: "bad action", args: []string{"frobnicate"}, wantErr: true},
 	}
@@ -276,6 +266,87 @@ func TestRenderReconcileShowsInventoryCompletenessAndResidual(t *testing.T) {
 	for _, want := range []string{"status=ok complete=false owners=true device_accounting=false", "residual=64.00 MiB", "owner=resource/desktop", "pid=12"} {
 		if !strings.Contains(output.String(), want) {
 			t.Fatalf("rendered output missing %q: %s", want, output.String())
+		}
+	}
+}
+
+func TestParseClaimRequestHolderPID(t *testing.T) {
+	r, err := ParseClaimRequest([]string{"--owner-id", "image-tools:job-1", "--preferred", "2GiB", "--holder-pid", "4242"})
+	if err != nil || r.HolderPID != 4242 {
+		t.Fatalf("parse --holder-pid = %+v, %v; want 4242", r, err)
+	}
+	none, err := ParseClaimRequest([]string{"--owner-id", "image-tools:job-1", "--preferred", "2GiB"})
+	if err != nil || none.HolderPID != 0 {
+		t.Fatalf("parse without --holder-pid = %+v, %v; want no holder", none, err)
+	}
+	for _, bad := range []string{"0", "-3", "self"} {
+		if _, err := ParseClaimRequest([]string{"--owner-id", "image-tools:job-1", "--preferred", "2GiB", "--holder-pid", bad}); err == nil {
+			t.Fatalf("--holder-pid %q parsed, want a usage error", bad)
+		}
+	}
+}
+
+func TestParseFootprintResetNamesOneRung(t *testing.T) {
+	req, err := ParseFootprintRequest([]string{"reset", "--resource", "ollama", "--rung", "gemma4:12b", "--tunables-key", "num_parallel=2"})
+	if err != nil || req.Resource != "ollama" || req.Rung != "gemma4:12b" || req.TunablesKey == nil || *req.TunablesKey != "num_parallel=2" {
+		t.Fatalf("ParseFootprintRequest() = %+v, %v; want ollama gemma4:12b num_parallel=2", req, err)
+	}
+	req, err = ParseFootprintRequest([]string{"reset", "--resource", "ollama", "--rung", "gemma4:12b"})
+	if err != nil || req.TunablesKey != nil {
+		t.Fatalf("ParseFootprintRequest() = %+v, %v; want every tunables key", req, err)
+	}
+	if _, err := ParseFootprintRequest([]string{"list", "--rung", "gemma4:12b"}); err == nil {
+		t.Fatal("list --rung parsed; want an error (the rung narrows reset only)")
+	}
+}
+
+func TestRenderMarksPartialEvidence(t *testing.T) {
+	var out bytes.Buffer
+	resp := capacityapp.FootprintOutput{Action: "list", Footprints: []capacityapp.FootprintView{
+		{Footprint: engine.Footprint{Resource: "forge", Rung: engine.FootprintRungOperation, PeakBytes: 2 << 30, Samples: 400, Source: engine.FootprintSourceMeasured}, Partial: true},
+		{Footprint: engine.Footprint{Resource: "reranker", Rung: "gpu", PeakBytes: 1 << 30, Samples: 10, Source: engine.FootprintSourceMeasured}},
+	}}
+	if err := RenderFootprint(&out, "", resp); err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 2 || !strings.Contains(lines[0], "measured (partial): raises only") || strings.Contains(lines[1], "partial") {
+		t.Fatalf("rendered footprints:\n%s\nwant only the forge row marked partial", out.String())
+	}
+	declared, sized := int64(1<<30), int64(2<<30)
+	columns := strings.Join(sizingColumns(capacityapp.ClaimView{ResourceKind: engine.ResourceKindRAM, AmountBytes: sized, Rung: engine.FootprintRungOperation, Basis: "sourced", BasisPartial: true, DeclaredBytes: &declared, SizedBytes: &sized}), " ")
+	if !strings.Contains(columns, "basis=sourced; measured (partial): raises only") || !strings.Contains(columns, "declared=") {
+		t.Fatalf("claim sizing columns = %q; want the partial basis and the declared amount", columns)
+	}
+}
+
+func TestRenderFootprintMarksSeedEqualRows(t *testing.T) {
+	var out bytes.Buffer
+	resp := capacityapp.FootprintOutput{Action: "list", Footprints: []capacityapp.FootprintView{
+		{Footprint: engine.Footprint{Resource: "kokoro", Rung: "gpu", PeakBytes: 4 << 30, Samples: 10, Source: engine.FootprintSourceMeasured}, SeedEqual: true},
+		{Footprint: engine.Footprint{Resource: "reranker", Rung: "gpu", PeakBytes: 1 << 30, Samples: 10, Source: engine.FootprintSourceMeasured}},
+	}}
+	if err := RenderFootprint(&out, "", resp); err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 2 || !strings.Contains(lines[0], "seed-equal") || strings.Contains(lines[1], "seed-equal") {
+		t.Fatalf("rendered footprints:\n%s\nwant only the kokoro row marked seed-equal", out.String())
+	}
+}
+
+func TestParseConsumersRequest(t *testing.T) {
+	req, err := ParseConsumersRequest(nil)
+	if err != nil || req.Limit != defaultConsumersLimit || req.Sort != "" || req.Window != 0 {
+		t.Fatalf("defaults = %+v, err %v", req, err)
+	}
+	req, err = ParseConsumersRequest([]string{"--sort", "tasks", "--limit", "0", "--window", "5s"})
+	if err != nil || req.Sort != capacityapp.ConsumersByTasks || req.Limit != 0 || req.Window != 5*time.Second {
+		t.Fatalf("parsed = %+v, err %v", req, err)
+	}
+	for _, bad := range [][]string{{"--sort", "age"}, {"--limit", "-1"}, {"--window", "0s"}, {"--window", "2m"}, {"--window", "soon"}} {
+		if _, err := ParseConsumersRequest(bad); err == nil {
+			t.Errorf("%v was accepted", bad)
 		}
 	}
 }

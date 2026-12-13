@@ -175,6 +175,25 @@ type FindingMapping struct {
 	// FixReason justifies a manual classification — required when FixClass is
 	// manual so excluding a finding from the fixable universe is reviewable.
 	FixReason string `json:"reason,omitempty"`
+	// TriageBinding is an optional owner-authored declaration. It carries
+	// references only; downstream consumers must validate those references
+	// before treating the finding as bound.
+	TriageBinding *FindingTriageBinding `json:"triage_binding,omitempty"`
+}
+
+// FindingTriageBinding declares that the source contract was inspected. An
+// empty Owner is an explicit unbound declaration; absence of this object is
+// legacy/unknown evidence.
+type FindingTriageBinding struct {
+	SchemaVersion string              `json:"schema_version"`
+	Owner         *FindingTriageOwner `json:"owner,omitempty"`
+}
+
+type FindingTriageOwner struct {
+	SkillID    string `json:"skill_id,omitempty"`
+	MemberRef  string `json:"member_ref,omitempty"`
+	ProfileKey string `json:"profile_key,omitempty"`
+	RoleRef    string `json:"role_ref,omitempty"`
 }
 
 // EffectiveFixClass returns the declared fix class, defaulting an absent
@@ -185,6 +204,20 @@ func (m FindingMapping) EffectiveFixClass() FixClass {
 		return FixClassManual
 	}
 	return m.FixClass
+}
+
+func triageBindingToProto(binding *FindingTriageBinding) *commonv1.FindingTriageBinding {
+	if binding == nil {
+		return nil
+	}
+	out := &commonv1.FindingTriageBinding{SchemaVersion: strings.TrimSpace(binding.SchemaVersion)}
+	if binding.Owner != nil {
+		out.Owner = &commonv1.FindingTriageOwner{
+			SkillId: strings.TrimSpace(binding.Owner.SkillID), MemberRef: strings.TrimSpace(binding.Owner.MemberRef),
+			ProfileKey: strings.TrimSpace(binding.Owner.ProfileKey), RoleRef: strings.TrimSpace(binding.Owner.RoleRef),
+		}
+	}
+	return out
 }
 
 // EffectiveFixerStatus returns the fixer status for auto/external findings,
@@ -362,6 +395,7 @@ func BuildProtoAssessment(input BuildInput) (*commonv1.MaturityAssessment, error
 				RecommendedSkillIds: append([]string(nil), assessed.Mapping.RecommendedSkillIDs...),
 				CleanRequirement:    CleanRequirementToProto(cleanRequirement),
 				CapabilityId:        assessed.Mapping.CapabilityID,
+				TriageBinding:       triageBindingToProto(assessed.Mapping.TriageBinding),
 			},
 		})
 	}

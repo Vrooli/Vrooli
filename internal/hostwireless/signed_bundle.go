@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/vrooli/vrooli/internal/artifactlock"
@@ -71,7 +72,7 @@ func reserveSignedBundle(ctx context.Context, root string, size int64) (func() e
 	if err != nil {
 		return nil, err
 	}
-	lease, err := broker.ReserveDisk(ctx, "host-wireless-signed", root, size, 0)
+	lease, err := broker.ReserveDiskJob(ctx, capacity.DiskJobRequest{OwnerID: "host-wireless-signed", JobID: strconv.FormatInt(time.Now().UTC().UnixNano(), 10), Paths: []capacity.DiskJobPath{{Path: root, Role: "signed bundle", PeakBytes: size}}})
 	if err != nil {
 		broker.Close()
 		return nil, err

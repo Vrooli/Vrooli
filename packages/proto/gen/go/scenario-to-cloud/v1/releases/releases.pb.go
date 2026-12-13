@@ -1411,8 +1411,12 @@ type BuildReleaseRequest struct {
 	TrustMode string `protobuf:"bytes,5,opt,name=trust_mode,json=trustMode,proto3" json:"trust_mode,omitempty"`
 	// Build the native binary twice and record whether the bytes match.
 	VerifyReproducible bool `protobuf:"varint,6,opt,name=verify_reproducible,json=verifyReproducible,proto3" json:"verify_reproducible,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// When set, build from this exact clean source commit in an isolated clone.
+	SourceCommit string `protobuf:"bytes,7,opt,name=source_commit,json=sourceCommit,proto3" json:"source_commit,omitempty"`
+	// Required with source_commit; resolves scenarios/<id>/cloud-manifest.json.
+	ScenarioId    string `protobuf:"bytes,8,opt,name=scenario_id,json=scenarioId,proto3" json:"scenario_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BuildReleaseRequest) Reset() {
@@ -1485,6 +1489,20 @@ func (x *BuildReleaseRequest) GetVerifyReproducible() bool {
 		return x.VerifyReproducible
 	}
 	return false
+}
+
+func (x *BuildReleaseRequest) GetSourceCommit() string {
+	if x != nil {
+		return x.SourceCommit
+	}
+	return ""
+}
+
+func (x *BuildReleaseRequest) GetScenarioId() string {
+	if x != nil {
+		return x.ScenarioId
+	}
+	return ""
 }
 
 type BuildReleaseResponse struct {
@@ -1636,6 +1654,265 @@ func (x *GetReleaseResponse) GetRelease() *Release {
 	return nil
 }
 
+type ListReleasesRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	PageSize  int32                  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken string                 `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// Optional exact source revision filter. Release provenance is authoritative
+	// at Scenario-to-Cloud, so callers should not scan and re-filter the full
+	// release catalog themselves.
+	SourceCommit string `protobuf:"bytes,3,opt,name=source_commit,json=sourceCommit,proto3" json:"source_commit,omitempty"`
+	// When true, include only releases built from a clean source snapshot.
+	RequireCleanSource bool `protobuf:"varint,4,opt,name=require_clean_source,json=requireCleanSource,proto3" json:"require_clean_source,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *ListReleasesRequest) Reset() {
+	*x = ListReleasesRequest{}
+	mi := &file_scenario_to_cloud_v1_releases_releases_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListReleasesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListReleasesRequest) ProtoMessage() {}
+
+func (x *ListReleasesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_cloud_v1_releases_releases_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListReleasesRequest.ProtoReflect.Descriptor instead.
+func (*ListReleasesRequest) Descriptor() ([]byte, []int) {
+	return file_scenario_to_cloud_v1_releases_releases_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ListReleasesRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListReleasesRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+func (x *ListReleasesRequest) GetSourceCommit() string {
+	if x != nil {
+		return x.SourceCommit
+	}
+	return ""
+}
+
+func (x *ListReleasesRequest) GetRequireCleanSource() bool {
+	if x != nil {
+		return x.RequireCleanSource
+	}
+	return false
+}
+
+// ReleaseCandidate contains only immutable identity and review metadata.
+// Credential values are never part of the release model or this projection.
+type ReleaseCandidate struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ReleaseDigest       string                 `protobuf:"bytes,1,opt,name=release_digest,json=releaseDigest,proto3" json:"release_digest,omitempty"`
+	Complete            bool                   `protobuf:"varint,2,opt,name=complete,proto3" json:"complete,omitempty"`
+	BuiltAt             string                 `protobuf:"bytes,3,opt,name=built_at,json=builtAt,proto3" json:"built_at,omitempty"`
+	BundleSha256        string                 `protobuf:"bytes,4,opt,name=bundle_sha256,json=bundleSha256,proto3" json:"bundle_sha256,omitempty"`
+	ClosureDigest       string                 `protobuf:"bytes,5,opt,name=closure_digest,json=closureDigest,proto3" json:"closure_digest,omitempty"`
+	ConfigurationDigest string                 `protobuf:"bytes,6,opt,name=configuration_digest,json=configurationDigest,proto3" json:"configuration_digest,omitempty"`
+	Goos                string                 `protobuf:"bytes,7,opt,name=goos,proto3" json:"goos,omitempty"`
+	Goarch              string                 `protobuf:"bytes,8,opt,name=goarch,proto3" json:"goarch,omitempty"`
+	Policy              string                 `protobuf:"bytes,9,opt,name=policy,proto3" json:"policy,omitempty"`
+	// Source identity lets callers match a candidate without fetching each item.
+	SourceCommit  string `protobuf:"bytes,10,opt,name=source_commit,json=sourceCommit,proto3" json:"source_commit,omitempty"`
+	SourceDirty   bool   `protobuf:"varint,11,opt,name=source_dirty,json=sourceDirty,proto3" json:"source_dirty,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReleaseCandidate) Reset() {
+	*x = ReleaseCandidate{}
+	mi := &file_scenario_to_cloud_v1_releases_releases_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseCandidate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseCandidate) ProtoMessage() {}
+
+func (x *ReleaseCandidate) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_cloud_v1_releases_releases_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseCandidate.ProtoReflect.Descriptor instead.
+func (*ReleaseCandidate) Descriptor() ([]byte, []int) {
+	return file_scenario_to_cloud_v1_releases_releases_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ReleaseCandidate) GetReleaseDigest() string {
+	if x != nil {
+		return x.ReleaseDigest
+	}
+	return ""
+}
+
+func (x *ReleaseCandidate) GetComplete() bool {
+	if x != nil {
+		return x.Complete
+	}
+	return false
+}
+
+func (x *ReleaseCandidate) GetBuiltAt() string {
+	if x != nil {
+		return x.BuiltAt
+	}
+	return ""
+}
+
+func (x *ReleaseCandidate) GetBundleSha256() string {
+	if x != nil {
+		return x.BundleSha256
+	}
+	return ""
+}
+
+func (x *ReleaseCandidate) GetClosureDigest() string {
+	if x != nil {
+		return x.ClosureDigest
+	}
+	return ""
+}
+
+func (x *ReleaseCandidate) GetConfigurationDigest() string {
+	if x != nil {
+		return x.ConfigurationDigest
+	}
+	return ""
+}
+
+func (x *ReleaseCandidate) GetGoos() string {
+	if x != nil {
+		return x.Goos
+	}
+	return ""
+}
+
+func (x *ReleaseCandidate) GetGoarch() string {
+	if x != nil {
+		return x.Goarch
+	}
+	return ""
+}
+
+func (x *ReleaseCandidate) GetPolicy() string {
+	if x != nil {
+		return x.Policy
+	}
+	return ""
+}
+
+func (x *ReleaseCandidate) GetSourceCommit() string {
+	if x != nil {
+		return x.SourceCommit
+	}
+	return ""
+}
+
+func (x *ReleaseCandidate) GetSourceDirty() bool {
+	if x != nil {
+		return x.SourceDirty
+	}
+	return false
+}
+
+type ListReleasesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SchemaVersion string                 `protobuf:"bytes,1,opt,name=schema_version,json=schemaVersion,proto3" json:"schema_version,omitempty"`
+	Releases      []*ReleaseCandidate    `protobuf:"bytes,2,rep,name=releases,proto3" json:"releases,omitempty"`
+	NextPageToken string                 `protobuf:"bytes,3,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListReleasesResponse) Reset() {
+	*x = ListReleasesResponse{}
+	mi := &file_scenario_to_cloud_v1_releases_releases_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListReleasesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListReleasesResponse) ProtoMessage() {}
+
+func (x *ListReleasesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_cloud_v1_releases_releases_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListReleasesResponse.ProtoReflect.Descriptor instead.
+func (*ListReleasesResponse) Descriptor() ([]byte, []int) {
+	return file_scenario_to_cloud_v1_releases_releases_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ListReleasesResponse) GetSchemaVersion() string {
+	if x != nil {
+		return x.SchemaVersion
+	}
+	return ""
+}
+
+func (x *ListReleasesResponse) GetReleases() []*ReleaseCandidate {
+	if x != nil {
+		return x.Releases
+	}
+	return nil
+}
+
+func (x *ListReleasesResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
 type VerifyReleaseRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ReleaseDigest string                 `protobuf:"bytes,1,opt,name=release_digest,json=releaseDigest,proto3" json:"release_digest,omitempty"`
@@ -1650,7 +1927,7 @@ type VerifyReleaseRequest struct {
 
 func (x *VerifyReleaseRequest) Reset() {
 	*x = VerifyReleaseRequest{}
-	mi := &file_scenario_to_cloud_v1_releases_releases_proto_msgTypes[21]
+	mi := &file_scenario_to_cloud_v1_releases_releases_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1662,7 +1939,7 @@ func (x *VerifyReleaseRequest) String() string {
 func (*VerifyReleaseRequest) ProtoMessage() {}
 
 func (x *VerifyReleaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_cloud_v1_releases_releases_proto_msgTypes[21]
+	mi := &file_scenario_to_cloud_v1_releases_releases_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1675,7 +1952,7 @@ func (x *VerifyReleaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyReleaseRequest.ProtoReflect.Descriptor instead.
 func (*VerifyReleaseRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_cloud_v1_releases_releases_proto_rawDescGZIP(), []int{21}
+	return file_scenario_to_cloud_v1_releases_releases_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *VerifyReleaseRequest) GetReleaseDigest() string {
@@ -1719,7 +1996,7 @@ type VerifyCheck struct {
 
 func (x *VerifyCheck) Reset() {
 	*x = VerifyCheck{}
-	mi := &file_scenario_to_cloud_v1_releases_releases_proto_msgTypes[22]
+	mi := &file_scenario_to_cloud_v1_releases_releases_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1731,7 +2008,7 @@ func (x *VerifyCheck) String() string {
 func (*VerifyCheck) ProtoMessage() {}
 
 func (x *VerifyCheck) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_cloud_v1_releases_releases_proto_msgTypes[22]
+	mi := &file_scenario_to_cloud_v1_releases_releases_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1744,7 +2021,7 @@ func (x *VerifyCheck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyCheck.ProtoReflect.Descriptor instead.
 func (*VerifyCheck) Descriptor() ([]byte, []int) {
-	return file_scenario_to_cloud_v1_releases_releases_proto_rawDescGZIP(), []int{22}
+	return file_scenario_to_cloud_v1_releases_releases_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *VerifyCheck) GetId() string {
@@ -1783,7 +2060,7 @@ type VerifyReleaseResponse struct {
 
 func (x *VerifyReleaseResponse) Reset() {
 	*x = VerifyReleaseResponse{}
-	mi := &file_scenario_to_cloud_v1_releases_releases_proto_msgTypes[23]
+	mi := &file_scenario_to_cloud_v1_releases_releases_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1795,7 +2072,7 @@ func (x *VerifyReleaseResponse) String() string {
 func (*VerifyReleaseResponse) ProtoMessage() {}
 
 func (x *VerifyReleaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_cloud_v1_releases_releases_proto_msgTypes[23]
+	mi := &file_scenario_to_cloud_v1_releases_releases_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1808,7 +2085,7 @@ func (x *VerifyReleaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyReleaseResponse.ProtoReflect.Descriptor instead.
 func (*VerifyReleaseResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_cloud_v1_releases_releases_proto_rawDescGZIP(), []int{23}
+	return file_scenario_to_cloud_v1_releases_releases_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *VerifyReleaseResponse) GetSchemaVersion() string {
@@ -1998,7 +2275,7 @@ const file_scenario_to_cloud_v1_releases_releases_proto_rawDesc = "" +
 	"\x03dir\x18\x02 \x01(\tR\x03dir\x12\x1a\n" +
 	"\bcomplete\x18\x03 \x01(\bR\bcomplete\x12Q\n" +
 	"\bmanifest\x18\x04 \x01(\v25.vrooli.scenario_to_cloud.v1.releases.ReleaseManifestR\bmanifest\x12K\n" +
-	"\x06inputs\x18\x05 \x01(\v23.vrooli.scenario_to_cloud.v1.releases.ReleaseInputsR\x06inputs\"\xed\x01\n" +
+	"\x06inputs\x18\x05 \x01(\v23.vrooli.scenario_to_cloud.v1.releases.ReleaseInputsR\x06inputs\"\xb3\x02\n" +
 	"\x13BuildReleaseRequest\x123\n" +
 	"\bmanifest\x18\x01 \x01(\v2\x17.google.protobuf.StructR\bmanifest\x12%\n" +
 	"\x0eclosure_digest\x18\x02 \x01(\tR\rclosureDigest\x12\x12\n" +
@@ -2006,7 +2283,10 @@ const file_scenario_to_cloud_v1_releases_releases_proto_rawDesc = "" +
 	"\x06goarch\x18\x04 \x01(\tR\x06goarch\x12\x1d\n" +
 	"\n" +
 	"trust_mode\x18\x05 \x01(\tR\ttrustMode\x12/\n" +
-	"\x13verify_reproducible\x18\x06 \x01(\bR\x12verifyReproducible\"\x86\x01\n" +
+	"\x13verify_reproducible\x18\x06 \x01(\bR\x12verifyReproducible\x12#\n" +
+	"\rsource_commit\x18\a \x01(\tR\fsourceCommit\x12\x1f\n" +
+	"\vscenario_id\x18\b \x01(\tR\n" +
+	"scenarioId\"\x86\x01\n" +
 	"\x14BuildReleaseResponse\x12%\n" +
 	"\x0eschema_version\x18\x01 \x01(\tR\rschemaVersion\x12G\n" +
 	"\arelease\x18\x02 \x01(\v2-.vrooli.scenario_to_cloud.v1.releases.ReleaseR\arelease\":\n" +
@@ -2014,7 +2294,30 @@ const file_scenario_to_cloud_v1_releases_releases_proto_rawDesc = "" +
 	"\x0erelease_digest\x18\x01 \x01(\tR\rreleaseDigest\"\x84\x01\n" +
 	"\x12GetReleaseResponse\x12%\n" +
 	"\x0eschema_version\x18\x01 \x01(\tR\rschemaVersion\x12G\n" +
-	"\arelease\x18\x02 \x01(\v2-.vrooli.scenario_to_cloud.v1.releases.ReleaseR\arelease\"\x88\x01\n" +
+	"\arelease\x18\x02 \x01(\v2-.vrooli.scenario_to_cloud.v1.releases.ReleaseR\arelease\"\xa8\x01\n" +
+	"\x13ListReleasesRequest\x12\x1b\n" +
+	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x02 \x01(\tR\tpageToken\x12#\n" +
+	"\rsource_commit\x18\x03 \x01(\tR\fsourceCommit\x120\n" +
+	"\x14require_clean_source\x18\x04 \x01(\bR\x12requireCleanSource\"\xfb\x02\n" +
+	"\x10ReleaseCandidate\x12%\n" +
+	"\x0erelease_digest\x18\x01 \x01(\tR\rreleaseDigest\x12\x1a\n" +
+	"\bcomplete\x18\x02 \x01(\bR\bcomplete\x12\x19\n" +
+	"\bbuilt_at\x18\x03 \x01(\tR\abuiltAt\x12#\n" +
+	"\rbundle_sha256\x18\x04 \x01(\tR\fbundleSha256\x12%\n" +
+	"\x0eclosure_digest\x18\x05 \x01(\tR\rclosureDigest\x121\n" +
+	"\x14configuration_digest\x18\x06 \x01(\tR\x13configurationDigest\x12\x12\n" +
+	"\x04goos\x18\a \x01(\tR\x04goos\x12\x16\n" +
+	"\x06goarch\x18\b \x01(\tR\x06goarch\x12\x16\n" +
+	"\x06policy\x18\t \x01(\tR\x06policy\x12#\n" +
+	"\rsource_commit\x18\n" +
+	" \x01(\tR\fsourceCommit\x12!\n" +
+	"\fsource_dirty\x18\v \x01(\bR\vsourceDirty\"\xb9\x01\n" +
+	"\x14ListReleasesResponse\x12%\n" +
+	"\x0eschema_version\x18\x01 \x01(\tR\rschemaVersion\x12R\n" +
+	"\breleases\x18\x02 \x03(\v26.vrooli.scenario_to_cloud.v1.releases.ReleaseCandidateR\breleases\x12&\n" +
+	"\x0fnext_page_token\x18\x03 \x01(\tR\rnextPageToken\"\x88\x01\n" +
 	"\x14VerifyReleaseRequest\x12%\n" +
 	"\x0erelease_digest\x18\x01 \x01(\tR\rreleaseDigest\x12\x1d\n" +
 	"\n" +
@@ -2033,11 +2336,12 @@ const file_scenario_to_cloud_v1_releases_releases_proto_rawDesc = "" +
 	"\x06policy\x18\x05 \x01(\tR\x06policy\x12\x1d\n" +
 	"\n" +
 	"trust_mode\x18\x06 \x01(\tR\ttrustMode\x12\"\n" +
-	"\rsigner_key_id\x18\a \x01(\tR\vsignerKeyId2\xa5\x03\n" +
+	"\rsigner_key_id\x18\a \x01(\tR\vsignerKeyId2\xad\x04\n" +
 	"\x0fReleasesService\x12\x85\x01\n" +
 	"\fBuildRelease\x129.vrooli.scenario_to_cloud.v1.releases.BuildReleaseRequest\x1a:.vrooli.scenario_to_cloud.v1.releases.BuildReleaseResponse\x12\x7f\n" +
 	"\n" +
-	"GetRelease\x127.vrooli.scenario_to_cloud.v1.releases.GetReleaseRequest\x1a8.vrooli.scenario_to_cloud.v1.releases.GetReleaseResponse\x12\x88\x01\n" +
+	"GetRelease\x127.vrooli.scenario_to_cloud.v1.releases.GetReleaseRequest\x1a8.vrooli.scenario_to_cloud.v1.releases.GetReleaseResponse\x12\x85\x01\n" +
+	"\fListReleases\x129.vrooli.scenario_to_cloud.v1.releases.ListReleasesRequest\x1a:.vrooli.scenario_to_cloud.v1.releases.ListReleasesResponse\x12\x88\x01\n" +
 	"\rVerifyRelease\x12:.vrooli.scenario_to_cloud.v1.releases.VerifyReleaseRequest\x1a;.vrooli.scenario_to_cloud.v1.releases.VerifyReleaseResponseBYZWgithub.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/releases;releasesv1b\x06proto3"
 
 var (
@@ -2052,7 +2356,7 @@ func file_scenario_to_cloud_v1_releases_releases_proto_rawDescGZIP() []byte {
 	return file_scenario_to_cloud_v1_releases_releases_proto_rawDescData
 }
 
-var file_scenario_to_cloud_v1_releases_releases_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_scenario_to_cloud_v1_releases_releases_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_scenario_to_cloud_v1_releases_releases_proto_goTypes = []any{
 	(*NativeCLI)(nil),               // 0: vrooli.scenario_to_cloud.v1.releases.NativeCLI
 	(*Provenance)(nil),              // 1: vrooli.scenario_to_cloud.v1.releases.Provenance
@@ -2075,10 +2379,13 @@ var file_scenario_to_cloud_v1_releases_releases_proto_goTypes = []any{
 	(*BuildReleaseResponse)(nil),    // 18: vrooli.scenario_to_cloud.v1.releases.BuildReleaseResponse
 	(*GetReleaseRequest)(nil),       // 19: vrooli.scenario_to_cloud.v1.releases.GetReleaseRequest
 	(*GetReleaseResponse)(nil),      // 20: vrooli.scenario_to_cloud.v1.releases.GetReleaseResponse
-	(*VerifyReleaseRequest)(nil),    // 21: vrooli.scenario_to_cloud.v1.releases.VerifyReleaseRequest
-	(*VerifyCheck)(nil),             // 22: vrooli.scenario_to_cloud.v1.releases.VerifyCheck
-	(*VerifyReleaseResponse)(nil),   // 23: vrooli.scenario_to_cloud.v1.releases.VerifyReleaseResponse
-	(*structpb.Struct)(nil),         // 24: google.protobuf.Struct
+	(*ListReleasesRequest)(nil),     // 21: vrooli.scenario_to_cloud.v1.releases.ListReleasesRequest
+	(*ReleaseCandidate)(nil),        // 22: vrooli.scenario_to_cloud.v1.releases.ReleaseCandidate
+	(*ListReleasesResponse)(nil),    // 23: vrooli.scenario_to_cloud.v1.releases.ListReleasesResponse
+	(*VerifyReleaseRequest)(nil),    // 24: vrooli.scenario_to_cloud.v1.releases.VerifyReleaseRequest
+	(*VerifyCheck)(nil),             // 25: vrooli.scenario_to_cloud.v1.releases.VerifyCheck
+	(*VerifyReleaseResponse)(nil),   // 26: vrooli.scenario_to_cloud.v1.releases.VerifyReleaseResponse
+	(*structpb.Struct)(nil),         // 27: google.protobuf.Struct
 }
 var file_scenario_to_cloud_v1_releases_releases_proto_depIdxs = []int32{
 	0,  // 0: vrooli.scenario_to_cloud.v1.releases.ReleaseManifest.native_cli:type_name -> vrooli.scenario_to_cloud.v1.releases.NativeCLI
@@ -2097,21 +2404,24 @@ var file_scenario_to_cloud_v1_releases_releases_proto_depIdxs = []int32{
 	15, // 13: vrooli.scenario_to_cloud.v1.releases.ReleaseInputs.reproducibility:type_name -> vrooli.scenario_to_cloud.v1.releases.ReleaseReproducibility
 	3,  // 14: vrooli.scenario_to_cloud.v1.releases.Release.manifest:type_name -> vrooli.scenario_to_cloud.v1.releases.ReleaseManifest
 	4,  // 15: vrooli.scenario_to_cloud.v1.releases.Release.inputs:type_name -> vrooli.scenario_to_cloud.v1.releases.ReleaseInputs
-	24, // 16: vrooli.scenario_to_cloud.v1.releases.BuildReleaseRequest.manifest:type_name -> google.protobuf.Struct
+	27, // 16: vrooli.scenario_to_cloud.v1.releases.BuildReleaseRequest.manifest:type_name -> google.protobuf.Struct
 	16, // 17: vrooli.scenario_to_cloud.v1.releases.BuildReleaseResponse.release:type_name -> vrooli.scenario_to_cloud.v1.releases.Release
 	16, // 18: vrooli.scenario_to_cloud.v1.releases.GetReleaseResponse.release:type_name -> vrooli.scenario_to_cloud.v1.releases.Release
-	22, // 19: vrooli.scenario_to_cloud.v1.releases.VerifyReleaseResponse.checks:type_name -> vrooli.scenario_to_cloud.v1.releases.VerifyCheck
-	17, // 20: vrooli.scenario_to_cloud.v1.releases.ReleasesService.BuildRelease:input_type -> vrooli.scenario_to_cloud.v1.releases.BuildReleaseRequest
-	19, // 21: vrooli.scenario_to_cloud.v1.releases.ReleasesService.GetRelease:input_type -> vrooli.scenario_to_cloud.v1.releases.GetReleaseRequest
-	21, // 22: vrooli.scenario_to_cloud.v1.releases.ReleasesService.VerifyRelease:input_type -> vrooli.scenario_to_cloud.v1.releases.VerifyReleaseRequest
-	18, // 23: vrooli.scenario_to_cloud.v1.releases.ReleasesService.BuildRelease:output_type -> vrooli.scenario_to_cloud.v1.releases.BuildReleaseResponse
-	20, // 24: vrooli.scenario_to_cloud.v1.releases.ReleasesService.GetRelease:output_type -> vrooli.scenario_to_cloud.v1.releases.GetReleaseResponse
-	23, // 25: vrooli.scenario_to_cloud.v1.releases.ReleasesService.VerifyRelease:output_type -> vrooli.scenario_to_cloud.v1.releases.VerifyReleaseResponse
-	23, // [23:26] is the sub-list for method output_type
-	20, // [20:23] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	22, // 19: vrooli.scenario_to_cloud.v1.releases.ListReleasesResponse.releases:type_name -> vrooli.scenario_to_cloud.v1.releases.ReleaseCandidate
+	25, // 20: vrooli.scenario_to_cloud.v1.releases.VerifyReleaseResponse.checks:type_name -> vrooli.scenario_to_cloud.v1.releases.VerifyCheck
+	17, // 21: vrooli.scenario_to_cloud.v1.releases.ReleasesService.BuildRelease:input_type -> vrooli.scenario_to_cloud.v1.releases.BuildReleaseRequest
+	19, // 22: vrooli.scenario_to_cloud.v1.releases.ReleasesService.GetRelease:input_type -> vrooli.scenario_to_cloud.v1.releases.GetReleaseRequest
+	21, // 23: vrooli.scenario_to_cloud.v1.releases.ReleasesService.ListReleases:input_type -> vrooli.scenario_to_cloud.v1.releases.ListReleasesRequest
+	24, // 24: vrooli.scenario_to_cloud.v1.releases.ReleasesService.VerifyRelease:input_type -> vrooli.scenario_to_cloud.v1.releases.VerifyReleaseRequest
+	18, // 25: vrooli.scenario_to_cloud.v1.releases.ReleasesService.BuildRelease:output_type -> vrooli.scenario_to_cloud.v1.releases.BuildReleaseResponse
+	20, // 26: vrooli.scenario_to_cloud.v1.releases.ReleasesService.GetRelease:output_type -> vrooli.scenario_to_cloud.v1.releases.GetReleaseResponse
+	23, // 27: vrooli.scenario_to_cloud.v1.releases.ReleasesService.ListReleases:output_type -> vrooli.scenario_to_cloud.v1.releases.ListReleasesResponse
+	26, // 28: vrooli.scenario_to_cloud.v1.releases.ReleasesService.VerifyRelease:output_type -> vrooli.scenario_to_cloud.v1.releases.VerifyReleaseResponse
+	25, // [25:29] is the sub-list for method output_type
+	21, // [21:25] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_scenario_to_cloud_v1_releases_releases_proto_init() }
@@ -2125,7 +2435,7 @@ func file_scenario_to_cloud_v1_releases_releases_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_scenario_to_cloud_v1_releases_releases_proto_rawDesc), len(file_scenario_to_cloud_v1_releases_releases_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   24,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

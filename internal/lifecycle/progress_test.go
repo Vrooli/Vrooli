@@ -62,6 +62,8 @@ func TestRenderProgressLineTable(t *testing.T) {
 	}{
 		{"operation started", ProgressEvent{Kind: EventOperationStarted, Scenario: "a"}, "starting a...\n"},
 		{"already running", ProgressEvent{Kind: EventOperationCompleted, Scenario: "a", AlreadyRunning: true}, "a is already running\n"},
+		{"serving with drift", ProgressEvent{Kind: EventOperationCompleted, Scenario: "a", AlreadyRunning: true, Freshness: "stale", Reason: "input changed"}, "a is already running with drift (input changed). Restart to deploy changes.\n"},
+		{"unknown freshness", ProgressEvent{Kind: EventOperationCompleted, Scenario: "a", AlreadyRunning: true, Freshness: "unknown", Reason: "missing identity"}, "a is already running. Freshness unknown (missing identity).\n"},
 		{"completed fresh start is silent", ProgressEvent{Kind: EventOperationCompleted, Scenario: "a", Verdict: "healthy"}, ""},
 		{"failed is silent", ProgressEvent{Kind: EventOperationFailed, Scenario: "a", Reason: "boom"}, ""},
 		{"stop", ProgressEvent{Kind: EventStopStarted, Scenario: "a"}, "stopping a...\n"},

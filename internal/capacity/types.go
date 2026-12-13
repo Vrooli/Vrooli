@@ -27,8 +27,7 @@ const (
 	OwnerKindOp       = "op"       // a short-lived operation (image-tools:job-<id>)
 )
 
-// Resource kinds. V1 enforces vram; the schema and decision logic are generic
-// across ram/cpu for the V2 vision.
+// Resource kinds: the pools a claim draws on. Admission decides all three.
 const (
 	ResourceKindVRAM = "vram"
 	ResourceKindRAM  = "ram"
@@ -36,13 +35,15 @@ const (
 )
 
 // Claim statuses. Mirrors the reserved->granted->released/expired lifecycle of
-// scenarioruntime port claims, with degraded/preempted added for the broker.
+// scenarioruntime port claims, with degraded added for the broker.
 const (
-	StatusReserved  = "reserved"
-	StatusGranted   = "granted"
-	StatusDegraded  = "degraded"
-	StatusReleased  = "released"
-	StatusExpired   = "expired"
+	StatusReserved = "reserved"
+	StatusGranted  = "granted"
+	StatusDegraded = "degraded"
+	StatusReleased = "released"
+	StatusExpired  = "expired"
+	// StatusPreempted is no longer written. A ledger may still hold it from
+	// when the broker recorded preemption intent; it reads as terminal.
 	StatusPreempted = "preempted"
 )
 
@@ -86,31 +87,26 @@ var DefaultHeartbeatTTL = tuning.CapacityHeartbeatTTL()
 var DefaultIdleGrace = tuning.ReachabilityTimeout()
 
 // DefaultSweepInterval is the target cadence for the opportunistic resident-claim
-// sweep (§8.6). The always-on maintenance pass drives Sweep on lifecycle
-// activity; the opportunistic sweeps on admission/list/reconcile are debounced to
+// sweep. The always-on maintenance pass sweeps on every supervisor tick; the
+// opportunistic sweeps on admission/list/reconcile are debounced to
 // this interval so rapid reads do not re-collect the GPU snapshot on every call.
 var DefaultSweepInterval = tuning.CredentialServiceTimeout()
 
 // DefaultDegradeDebounce is the minimum dwell between two degrade actuations of
 // the same target, preventing a flapping requester from thrashing a resident
-// server's VRAM (§8.8 anti-thrash).
+// server's VRAM.
 var DefaultDegradeDebounce = tuning.CapacityHeartbeatTTL()
 
 // DefaultUpshiftHeadroom is the free VRAM (bytes) that must be available before
 // the actuator may upshift a degraded, idle claim back toward its preferred step
-// (§8.8 hysteresis).
+// (hysteresis).
 const DefaultUpshiftHeadroom = 2 * 1024 * 1024 * 1024 // 2 GiB
 
 // DefaultObservedPeakHalflife is the decay half-life of the per-claim observed
-// high-water mark (§Phase 2 sampling): a recorded peak loses half its value each
+// high-water mark: a recorded peak loses half its value each
 // half-life so a stale spike does not pin a reservation forever, yet a single
 // idle reading never erases a real working-set peak.
 var DefaultObservedPeakHalflife = tuning.CapacityObservedPeakHalflife()
-
-// DefaultRecommendHeadroomPct is the safety margin (percent) added above a
-// claim's observed peak when right-sizing recommends a smaller reservation
-// (§Phase 4). A recommendation is never below observed_peak * (1 + pct/100).
-const DefaultRecommendHeadroomPct = 20
 
 // DefaultSwapPressureThreshold is the conservative swap-occupancy fallback
 // percent used only when fresh memory PSI is unavailable. Occupancy alone is
@@ -368,7 +364,7 @@ type DegradeApply struct {
 	Argv []string `json:"argv"`
 }
 
-// DegradeProfile is the adopter-declared degradation ladder (plan §8.2). Steps
+// DegradeProfile is the adopter-declared degradation ladder. Steps
 // are ordered top (preferred) to bottom (floor); the last step's amount equals
 // the claim's floor_bytes. For image-tools the last step is "cpu" (amount 0).
 type DegradeProfile struct {
@@ -385,7 +381,7 @@ type DegradeProfile struct {
 	Upshift bool          `json:"upshift"`
 }
 
-// CapacityClaim is the ledger row (plan §8.1).
+// CapacityClaim is the ledger row (table capacity_claims).
 type CapacityClaim struct {
 	ClaimID        string
 	OwnerKind      string
@@ -398,11 +394,10 @@ type CapacityClaim struct {
 	FloorBytes     int64 // min-viable
 	Priority       int
 	Protected      bool
-	// YieldWhenIdle opts this claim into the idle-yield rule (§8.3): when it has
-	// dwelt idle beyond idle_grace its effective priority drops to the
-	// idle_yield_floor for reclaim eligibility, so active work at or above the
-	// floor may reclaim its capacity. Active claims are NEVER demoted. Claims
-	// without the flag keep the strict-priority rule byte-for-byte.
+	// YieldWhenIdle opts this claim into the idle-yield rule: once it has
+	// dwelt idle beyond its grace, work at or above the idle_yield_floor may
+	// reclaim it, not only strictly higher tiers. Active claims never yield.
+	// Claims without the flag keep the strict-priority rule.
 	YieldWhenIdle       bool
 	Status              string
 	ActivityState       string
@@ -413,16 +408,17 @@ type CapacityClaim struct {
 	HeartbeatDeadlineAt *time.Time
 	LastActiveAt        *time.Time // Last known active instant, including active-to-idle transition.
 	DegradeProfile      *DegradeProfile
-	// ObservedBytes is the latest sampled GPU usage attributed to this claim's
-	// owner (telemetry; never fed into Decide — contract C1).
+	// ObservedBytes is the latest sampled usage attributed to this claim.
+	// Admission counts it as the claim's seen use (seenBytes) so the same
+	// memory is not counted twice.
 	ObservedBytes int64
 	// ObservedPeakBytes is the decaying high-water mark of observed usage
-	// (contract C2): VRAM is non-compressible so we track the peak, not an average.
+	// (telemetry): VRAM is non-compressible so we track the peak, not an average.
 	ObservedPeakBytes int64
 	// ObservedAt is when ObservedBytes/ObservedPeakBytes were last sampled; nil
 	// until the first sample. Used to age the decaying peak.
 	ObservedAt *time.Time
-	// IdleUnloadTTL is the autonomous idle-unload dwell (§Phase 3): once the claim
+	// IdleUnloadTTL is the autonomous idle-unload dwell: once the claim
 	// has been idle this long the broker proactively degrades it to floor/unloaded
 	// (advisory logs, enforce actuates). 0 disables autonomous unload for this
 	// claim. Distinct from idle_grace (which gates demand-driven reclaim).
@@ -431,6 +427,17 @@ type CapacityClaim struct {
 	// zero, policy.IdleGrace remains the fallback so existing claims preserve the
 	// historical global behavior.
 	IdleGrace time.Duration
+	// Holder is the process holding this claim's lease, or zero. The claim is
+	// released once its holder is proven gone, and GPU processes in the
+	// holder's process tree are attributed to its VRAM claims.
+	Holder Holder
+	// AmountChangedAt is when AmountBytes last changed: creation, or a degrade,
+	// resize, upshift or shrink that moved it. Heartbeats and activity reports
+	// leave it alone. Nil on a row written by a binary that predates it.
+	AmountChangedAt *time.Time
+	// Deferred marks a claim held by deferred work. Its use is left out of the
+	// forecast deferred work reads, which is of the demand it must stay clear of.
+	Deferred bool
 }
 
 // ClaimFilter narrows ListClaims.
@@ -462,4 +469,8 @@ type CapacityRequest struct {
 	IdleGrace     time.Duration
 	Profile       *DegradeProfile
 	TTL           time.Duration
+	// Holder is the process that will hold the resulting claim, or zero.
+	Holder Holder
+	// Deferred marks the resulting claim as held by deferred work.
+	Deferred bool
 }

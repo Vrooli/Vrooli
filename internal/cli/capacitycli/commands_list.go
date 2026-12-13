@@ -41,15 +41,6 @@ func ParseGCRequest(args []string) error {
 	return err
 }
 
-// ParseRecommendRequest parses `vrooli capacity recommend [--owner X]`.
-func ParseRecommendRequest(args []string) (capacityapp.RecommendRequest, error) {
-	parsed, err := parse(CommandRecommend, "vrooli capacity recommend", args)
-	if err != nil {
-		return capacityapp.RecommendRequest{}, err
-	}
-	return capacityapp.RecommendRequest{OwnerID: parsed.FlagValue("--owner")}, nil
-}
-
 // PolicyArgs is the parsed policy action.
 type PolicyArgs struct {
 	Action string

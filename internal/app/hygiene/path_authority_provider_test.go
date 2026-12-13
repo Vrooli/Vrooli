@@ -156,3 +156,15 @@ func TestPathAuthorityProviderCurrentRepositoryIsClean(t *testing.T) {
 		}
 	}
 }
+
+func TestRuntimeHomeBypassLinesDistinguishRedactionFromPathConstruction(t *testing.T) {
+	source := strings.Join([]string{
+		`out := strings.ReplaceAll(value, home+"/.vrooli/", "<vrooli-home>/")`,
+		`path := strings.ReplaceAll(value, "<vrooli-home>/", home+"/.vrooli/")`,
+		`out := strings.ReplaceAll(value, home+"/.vrooli/", filepath.Join(home, ".vrooli", "state"))`,
+	}, "\n")
+	got := runtimeHomeBypassLines(source)
+	if len(got) != 2 || got[0] != 2 || got[1] != 3 {
+		t.Fatalf("bypass lines = %v, want [2 3]", got)
+	}
+}

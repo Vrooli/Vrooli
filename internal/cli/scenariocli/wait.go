@@ -114,6 +114,15 @@ func ClearScenarioWaitAttempt(slug string) {
 	writeScenarioWaitAttempts(path, attempts)
 }
 
+// ScenarioWaitCommand preserves the addressed variant and attempt on detach.
+func ScenarioWaitCommand(name, id string) string {
+	command := "vrooli scenario wait " + name
+	if id != "" {
+		command += " --operation-id " + id
+	}
+	return command + " --json"
+}
+
 func waitHelpText() string {
 	spec := commandSpec(CommandWait)
 	spec.Help.Description = "Block ONCE until the scenario's in-flight start/restart reaches a terminal state, then exit with the verdict:\n" +

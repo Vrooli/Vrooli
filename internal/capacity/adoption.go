@@ -15,7 +15,7 @@ import (
 type SpecLoader func(resourceName string) (ResourceClaimSpec, bool, error)
 
 // AdoptObservedResidents creates claims for observed-but-unclaimed GPU consumers
-// whose resource.json declares a capacity block (claim-on-observe, contract C6).
+// whose resource.json declares a capacity block (claim-on-observe).
 // This adopts residents that predate the admission hook (e.g. kyutai-stt,
 // speaker-verification — up for weeks, never re-admitted) WITHOUT a restart, and
 // self-heals any future pre-existing resident into the ledger.

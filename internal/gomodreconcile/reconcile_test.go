@@ -45,7 +45,7 @@ func TestLoadTopologyReadsModulePaths(t *testing.T) {
 	// node_modules must be skipped.
 	writeModule(t, filepath.Join(root, "node_modules", "junk"), "module junk\n\ngo 1.25.0\n", nil)
 	// Evidence copied from a production module must never replace its owner.
-	for _, retained := range []string{"docs/internal/goal/evidence/snapshot", "api/testdata/copied-source", ".vrooli/evidence/snapshot"} {
+	for _, retained := range []string{"docs/internal/goal/evidence/snapshot", "api/testdata/copied-source", ".vrooli/evidence/snapshot", "vrooli-build-1234"} {
 		writeModule(t, filepath.Join(root, "scenarios", "demo", retained), "module example.com/control-plane\n\ngo 1.25.0\n", nil)
 		writeModule(t, filepath.Join(root, "scenarios", "demo", retained, "packages", "leaf"), "module example.com/leaf\n\ngo 1.25.0\n", nil)
 	}

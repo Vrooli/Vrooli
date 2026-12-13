@@ -19,19 +19,18 @@ const (
 	bytesPerKiB = 1024
 )
 
-// Enforce modes (plan §8.5, §7 Phase 3). The lifecycle admission hook keys off
-// these. Default is advisory.
+// Enforce modes: what a host does with a verdict. DefaultPolicy is advisory;
+// the stored enforce lever (or VROOLI_CAPACITY_ENFORCE) says what a host runs.
 const (
-	// EnforceOff makes the admission hook a complete no-op: no claim is
-	// recorded and the start path is byte-identical to legacy behavior. This is
-	// the parity baseline (Phase 3 DoD).
+	// EnforceOff makes resource admission a no-op: no claim is recorded. An
+	// explicit no-reclaim start is refused instead.
 	EnforceOff = "off"
-	// EnforceAdvisory records a claim, runs Decide, logs/warns on the verdict,
-	// and ALWAYS lets the caller proceed (caller chooses its own fallback). This
-	// is the V1 default.
+	// EnforceAdvisory records claims and reports the reclaim, idle-unload and
+	// upshift it would do without running any of them.
 	EnforceAdvisory = "advisory"
-	// EnforceOn enables reclaim actuation. Admission callers own whether a
-	// non-grant verdict blocks execution. Gated; opt-in.
+	// EnforceOn runs reclaim, idle-unload and upshift through the owners'
+	// degrade verbs. Admission callers own whether a non-grant verdict blocks
+	// execution.
 	EnforceOn = "on"
 )
 
@@ -39,7 +38,7 @@ const (
 // recognized value it takes precedence over the stored policy.
 const EnvEnforce = "VROOLI_CAPACITY_ENFORCE"
 
-// Policy holds the tunable levers (plan §2 architecture-lenses).
+// Policy holds the tunable levers.
 // Every field is data-declared and editable via `vrooli capacity policy set`.
 // No silent caps: each threshold is surfaced and tunable.
 type Policy struct {
@@ -49,52 +48,47 @@ type Policy struct {
 	// IdleGrace is the dwell time a claim must remain idle (after the work-owner
 	// reports idle) before it becomes reclaim-eligible.
 	IdleGrace time.Duration `json:"idle_grace"`
-	// DefaultHeartbeatTTL bounds claim liveness without a heartbeat.
-	DefaultHeartbeatTTL time.Duration `json:"default_heartbeat_ttl"`
 	// ReconcileWarnThreshold is how many bytes over its granted amount an
 	// observed consumer may drift before reconciliation flags OVER_CLAIM.
 	ReconcileWarnThreshold int64 `json:"reconcile_warn_threshold"`
 	// Enforce is the admission-hook mode (off|advisory|on).
 	Enforce string `json:"enforce"`
-	// PreemptEnabled gates the last escalation rung (stop). Degradation is
-	// always tried first; preempt only when this is true.
-	PreemptEnabled bool `json:"preempt_enabled"`
-	// AutoStopAllowlist names owners (csv) that reconciliation may auto-stop.
-	// Empty (the default) means auto-stop is OFF for everyone — reconcile warns
-	// only.
-	AutoStopAllowlist []string `json:"auto_stop_allowlist"`
 	// SweepInterval is the cadence the opportunistic resident-claim sweep is
-	// debounced to (§8.6). The maintenance pass drives Sweep on lifecycle
-	// activity; reads (admission/list/reconcile) re-sweep at most this often.
+	// debounced to. The maintenance pass sweeps on every supervisor tick;
+	// reads (admission/list/reconcile) re-sweep at most this often.
 	SweepInterval time.Duration `json:"sweep_interval"`
 	// DegradeDebounce is the minimum dwell between two degrade actuations of the
-	// same target (§8.8 anti-thrash).
+	// same target, so a flapping requester cannot thrash a resident.
 	DegradeDebounce time.Duration `json:"degrade_debounce"`
 	// UpshiftHeadroom is the free VRAM (bytes) required before the actuator may
-	// upshift a degraded idle claim back toward preferred (§8.8 hysteresis).
+	// upshift a degraded idle claim back toward preferred (hysteresis).
 	UpshiftHeadroom int64 `json:"upshift_headroom"`
 	// IdleYieldFloor is the LOWEST requester priority tier (rank) that may reclaim
-	// an idle, yield_when_idle-opted claim (§8.3 idle-yield). When such a claim has
+	// an idle, yield_when_idle-opted claim. When such a claim has
 	// dwelt idle beyond idle_grace, a requester whose priority is at or above this
 	// floor may reclaim it even at equal priority — relaxing the strict
 	// lower-priority rule, but only for claims that explicitly opted in. Default
 	// batch (the lowest tier), so an idle yield-opted claim yields to any GPU work.
 	IdleYieldFloor int `json:"idle_yield_floor"`
-	// TerminalRetention is how long a terminal (released/expired/preempted) claim
+	// TerminalRetention is how long a terminal (released/expired) claim
 	// survives before terminal-claim GC prunes it (ledger hygiene). Active claims
 	// are never pruned.
 	TerminalRetention time.Duration `json:"terminal_retention"`
 	// ObservedPeakHalflife is the decay half-life of the per-claim observed
-	// high-water mark (§Phase 2). A larger value remembers peaks longer.
+	// high-water mark. A larger value remembers peaks longer.
 	ObservedPeakHalflife time.Duration `json:"observed_peak_halflife"`
-	// DefaultIdleUnloadTTL is the fallback autonomous idle-unload dwell (§Phase 3)
+	// DefaultIdleUnloadTTL is the fallback autonomous idle-unload dwell
 	// applied to claims that do not declare their own idle_unload_ttl. 0 = off (the
 	// safe default — autonomous unload is opt-in per resource).
 	DefaultIdleUnloadTTL time.Duration `json:"default_idle_unload_ttl"`
-	// RecommendHeadroomPct is the safety margin (percent) added above a claim's
-	// observed peak when right-sizing recommends a smaller reservation (§Phase 4).
-	// A recommendation is NEVER below observed_peak * (1 + pct/100).
-	RecommendHeadroomPct int `json:"recommend_headroom"`
+	// SizingHeadroomPct is the margin (percent) sizing adds above a measured
+	// footprint peak when it sets a resource rung's reservation. A measured
+	// reservation is never below peak * (1 + pct/100).
+	SizingHeadroomPct int `json:"sizing_headroom"`
+	// SizingSettleSamples is how many measured samples a footprint needs before
+	// it may lower a rung below its declared amount. Fewer samples can only
+	// raise it.
+	SizingSettleSamples int `json:"sizing_settle_samples"`
 	// SwapPressureThresholdPct is the conservative occupancy fallback used for
 	// RAM admission when fresh memory PSI is unavailable. Measured PSI uses the
 	// canonical setpoint instead. 0 disables only this fallback.
@@ -109,7 +103,24 @@ type Policy struct {
 	//             default would surprise an operator mid-request.
 	//   restart — restart each drifted resource that is not actively working.
 	AccelReprobe string `json:"accel_reprobe"`
+	// UsageRetention is how long the hourly usage record is kept. The forecast
+	// deferred work reads is built from every retained week.
+	UsageRetention time.Duration `json:"usage_retention"`
+	// QuietHours is the daily local-time window ("HH:MM-HH:MM") in which
+	// deferred work may start when the usage record has no history for the
+	// hours ahead. Once history exists the forecast decides instead.
+	QuietHours string `json:"quiet_hours"`
+	// DiskFloorBytes is the free space every ordinary disk job must leave after
+	// its peak and every other active reservation. Owners name no floor; the
+	// ledger applies this one. It stays above the metadata-class floor.
+	DiskFloorBytes int64 `json:"disk_floor"`
 }
+
+// DefaultUsageRetention keeps five weeks of the hourly usage record.
+const DefaultUsageRetention = 5 * 7 * 24 * time.Hour
+
+// DefaultQuietHours is 23:00 to 07:00 local time.
+var DefaultQuietHours = QuietHours{Start: 23 * time.Hour, End: 7 * time.Hour}
 
 // Accelerator re-probe modes.
 const (
@@ -118,27 +129,27 @@ const (
 	AccelReprobeRestart = "restart"
 )
 
-// DefaultPolicy returns the conservative V1 defaults: advisory enforcement,
-// preempt disabled, auto-stop off.
+// DefaultPolicy returns the default levers. Its enforcement mode is advisory.
 func DefaultPolicy() Policy {
 	return Policy{
 		TrackingThreshold:      256 * 1024 * bytesPerKiB, // 256 MiB
 		IdleGrace:              DefaultIdleGrace,
-		DefaultHeartbeatTTL:    DefaultHeartbeatTTL,
 		ReconcileWarnThreshold: 512 * 1024 * bytesPerKiB, // 512 MiB drift
 		Enforce:                EnforceAdvisory,
-		PreemptEnabled:         false,
-		AutoStopAllowlist:      nil,
 		SweepInterval:          DefaultSweepInterval,
 		DegradeDebounce:        DefaultDegradeDebounce,
 		UpshiftHeadroom:        DefaultUpshiftHeadroom,
 		IdleYieldFloor:         PriorityBatch,
 		TerminalRetention:      DefaultTerminalRetention,
 		ObservedPeakHalflife:   DefaultObservedPeakHalflife,
-		RecommendHeadroomPct:   DefaultRecommendHeadroomPct,
+		SizingHeadroomPct:      DefaultSizingHeadroomPct,
+		SizingSettleSamples:    DefaultSizingSettleSamples,
 
 		SwapPressureThresholdPct: DefaultSwapPressureThreshold,
 		AccelReprobe:             AccelReprobeReport,
+		UsageRetention:           DefaultUsageRetention,
+		QuietHours:               DefaultQuietHours.String(),
+		DiskFloorBytes:           DiskJobFloorBytes,
 	}
 }
 
@@ -154,14 +165,4 @@ func (p Policy) EffectiveEnforce(envValue string) string {
 		}
 		return p.Enforce
 	}
-}
-
-// IsAutoStopAllowed reports whether reconciliation may auto-stop the named owner.
-func (p Policy) IsAutoStopAllowed(ownerID string) bool {
-	for _, o := range p.AutoStopAllowlist {
-		if o == ownerID {
-			return true
-		}
-	}
-	return false
 }

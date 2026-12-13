@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/vrooli/vrooli/internal/hostreqkit"
+	"github.com/vrooli/vrooli/internal/tuning"
 )
 
 const (
@@ -288,7 +289,7 @@ func openA2StageDirectory(stageRoot, token string, ownerUID uint32) (*os.File, e
 		_ = stage.Close()
 		return nil, err
 	}
-	if !info.IsDir() || info.Mode().Perm()&0o077 != 0 || !ownedBy(info, ownerUID) {
+	if !info.IsDir() || info.Mode().Perm()&tuning.PermGroupAndOtherMask != 0 || !ownedBy(info, ownerUID) {
 		_ = stage.Close()
 		return nil, errors.New("A2 staging directory must be a private directory owned by the invoking user")
 	}
@@ -301,7 +302,7 @@ func validateA2TmpRoot(path string) error {
 		return fmt.Errorf("inspect fixed A2 temporary root: %w", err)
 	}
 	stat, ok := info.Sys().(*syscall.Stat_t)
-	if !ok || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || stat.Uid != 0 || info.Mode().Perm() != 0o777 || info.Mode()&os.ModeSticky == 0 {
+	if !ok || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || stat.Uid != 0 || info.Mode().Perm() != os.ModePerm || info.Mode()&os.ModeSticky == 0 {
 		return errors.New("fixed A2 temporary root must be a root-owned sticky directory")
 	}
 	return nil
@@ -342,7 +343,7 @@ func installA2Image(ctx context.Context, input *os.File, outputDirectory string,
 		_ = temporary.Close()
 		return err
 	}
-	if err := temporary.Chmod(0o444); err != nil {
+	if err := temporary.Chmod(tuning.PermReadOnlyFile); err != nil {
 		_ = temporary.Close()
 		return err
 	}
@@ -395,7 +396,7 @@ func ensureA2OutputDirectory(path string) error {
 	for _, component := range []string{"/var", "/var/lib", path} {
 		info, err := os.Lstat(component)
 		if errors.Is(err, os.ErrNotExist) && component == path {
-			if err := os.Mkdir(component, 0o755); err != nil && !errors.Is(err, os.ErrExist) {
+			if err := os.Mkdir(component, tuning.PermDir); err != nil && !errors.Is(err, os.ErrExist) {
 				return err
 			}
 			info, err = os.Lstat(component)
@@ -403,7 +404,7 @@ func ensureA2OutputDirectory(path string) error {
 		if err != nil {
 			return fmt.Errorf("inspect fixed A2 output directory %s: %w", component, err)
 		}
-		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || !ownedBy(info, 0) || info.Mode().Perm()&0o022 != 0 {
+		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || !ownedBy(info, 0) || info.Mode().Perm()&tuning.PermGroupAndOtherWriteMask != 0 {
 			return fmt.Errorf("fixed A2 output directory component %s is not a real directory", component)
 		}
 	}
@@ -477,7 +478,7 @@ func writeA2ReceiptAtomic(path string, receipt a2Receipt) error {
 		_ = temporary.Close()
 		return err
 	}
-	if err := temporary.Chmod(0o444); err != nil {
+	if err := temporary.Chmod(tuning.PermReadOnlyFile); err != nil {
 		_ = temporary.Close()
 		return err
 	}

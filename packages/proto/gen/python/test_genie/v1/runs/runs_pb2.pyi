@@ -1027,20 +1027,48 @@ class GetRunFindingsRequest(_message.Message):
     def __init__(self, target: _Optional[str] = ..., run_id: _Optional[str] = ...) -> None: ...
 
 class RunFindingsPhase(_message.Message):
-    __slots__ = ("name", "status", "finding_source", "maturity_standing", "findings_summary", "phase_presentation")
+    __slots__ = ("name", "status", "finding_source", "maturity_standing", "findings_summary", "phase_presentation", "runtime_captures", "runtime_captures_truncated", "cache_source_run_id")
     NAME_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
     FINDING_SOURCE_FIELD_NUMBER: _ClassVar[int]
     MATURITY_STANDING_FIELD_NUMBER: _ClassVar[int]
     FINDINGS_SUMMARY_FIELD_NUMBER: _ClassVar[int]
     PHASE_PRESENTATION_FIELD_NUMBER: _ClassVar[int]
+    RUNTIME_CAPTURES_FIELD_NUMBER: _ClassVar[int]
+    RUNTIME_CAPTURES_TRUNCATED_FIELD_NUMBER: _ClassVar[int]
+    CACHE_SOURCE_RUN_ID_FIELD_NUMBER: _ClassVar[int]
     name: str
     status: str
     finding_source: str
     maturity_standing: PhaseMaturityStanding
     findings_summary: PhaseFindingsSummary
     phase_presentation: _maturity_pb2.PhasePresentation
-    def __init__(self, name: _Optional[str] = ..., status: _Optional[str] = ..., finding_source: _Optional[str] = ..., maturity_standing: _Optional[_Union[PhaseMaturityStanding, _Mapping]] = ..., findings_summary: _Optional[_Union[PhaseFindingsSummary, _Mapping]] = ..., phase_presentation: _Optional[_Union[_maturity_pb2.PhasePresentation, _Mapping]] = ...) -> None: ...
+    runtime_captures: _containers.RepeatedCompositeFieldContainer[RuntimeCaptureObservation]
+    runtime_captures_truncated: bool
+    cache_source_run_id: str
+    def __init__(self, name: _Optional[str] = ..., status: _Optional[str] = ..., finding_source: _Optional[str] = ..., maturity_standing: _Optional[_Union[PhaseMaturityStanding, _Mapping]] = ..., findings_summary: _Optional[_Union[PhaseFindingsSummary, _Mapping]] = ..., phase_presentation: _Optional[_Union[_maturity_pb2.PhasePresentation, _Mapping]] = ..., runtime_captures: _Optional[_Iterable[_Union[RuntimeCaptureObservation, _Mapping]]] = ..., runtime_captures_truncated: _Optional[bool] = ..., cache_source_run_id: _Optional[str] = ...) -> None: ...
+
+class RuntimeCaptureObservation(_message.Message):
+    __slots__ = ("execution_id", "viewport_profile", "requested_width", "requested_height", "observed_width", "observed_height", "screenshot_sha256", "finding_codes", "finding_codes_truncated")
+    EXECUTION_ID_FIELD_NUMBER: _ClassVar[int]
+    VIEWPORT_PROFILE_FIELD_NUMBER: _ClassVar[int]
+    REQUESTED_WIDTH_FIELD_NUMBER: _ClassVar[int]
+    REQUESTED_HEIGHT_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_WIDTH_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_HEIGHT_FIELD_NUMBER: _ClassVar[int]
+    SCREENSHOT_SHA256_FIELD_NUMBER: _ClassVar[int]
+    FINDING_CODES_FIELD_NUMBER: _ClassVar[int]
+    FINDING_CODES_TRUNCATED_FIELD_NUMBER: _ClassVar[int]
+    execution_id: str
+    viewport_profile: str
+    requested_width: int
+    requested_height: int
+    observed_width: int
+    observed_height: int
+    screenshot_sha256: str
+    finding_codes: _containers.RepeatedScalarFieldContainer[str]
+    finding_codes_truncated: bool
+    def __init__(self, execution_id: _Optional[str] = ..., viewport_profile: _Optional[str] = ..., requested_width: _Optional[int] = ..., requested_height: _Optional[int] = ..., observed_width: _Optional[int] = ..., observed_height: _Optional[int] = ..., screenshot_sha256: _Optional[str] = ..., finding_codes: _Optional[_Iterable[str]] = ..., finding_codes_truncated: _Optional[bool] = ...) -> None: ...
 
 class GetRunFindingsResponse(_message.Message):
     __slots__ = ("target", "run_id", "verdict", "completed_at", "phases")

@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/vrooli/vrooli/internal/artifactlock"
+	"github.com/vrooli/vrooli/internal/tuning"
 )
 
 var dependencyNames = []string{"package-lock.json", "package.json"}
@@ -73,7 +74,7 @@ func refreshSource(ctx context.Context, source, version string, resolve func(con
 	}
 	defer os.RemoveAll(candidate)
 	for _, name := range dependencyNames {
-		if err := os.WriteFile(filepath.Join(candidate, name), before[name], 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(candidate, name), before[name], tuning.PermSecret); err != nil {
 			return "", err
 		}
 	}

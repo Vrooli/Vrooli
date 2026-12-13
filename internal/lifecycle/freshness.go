@@ -93,6 +93,9 @@ func incompleteSharedPackageInstall(repoRoot, uiDir string) (string, bool) {
 		if _, err := os.Stat(installed); err != nil {
 			continue
 		}
+		if missing := missingRuntimeDependency(dependency.Root, installed); missing != "" {
+			return fmt.Sprintf("installed %s cannot resolve %s", dependency.Name, missing), true
+		}
 		for _, command := range append(append([]packagegov.CommandSpec{}, dependency.Generation...), dependency.Build...) {
 			files, err := declaredOutputFiles(dependency.Root, command.Outputs)
 			if err != nil {
@@ -122,6 +125,39 @@ func incompleteSharedPackageInstall(repoRoot, uiDir string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// A file: package can have current hardlinked outputs but an old pnpm
+// dependency tree. Node starts lookup at the real package location.
+func missingRuntimeDependency(root, installed string) string {
+	var manifest struct {
+		Dependencies         map[string]string
+		OptionalDependencies map[string]string
+	}
+	data, err := os.ReadFile(filepath.Join(root, "package.json"))
+	if err != nil || json.Unmarshal(data, &manifest) != nil {
+		return ""
+	}
+	real, err := filepath.EvalSymlinks(installed)
+	if err != nil {
+		return ""
+	}
+	for name := range manifest.Dependencies {
+		if _, optional := manifest.OptionalDependencies[name]; optional || !filepath.IsLocal(name) {
+			continue
+		}
+		for dir := real; ; dir = filepath.Dir(dir) {
+			if filepath.Base(dir) != freshnessNodeModules {
+				if _, err := os.Stat(filepath.Join(dir, freshnessNodeModules, name, "package.json")); err == nil {
+					break
+				}
+			}
+			if dir == filepath.Dir(dir) {
+				return name
+			}
+		}
+	}
+	return ""
 }
 
 // installedCopyDiffers reports whether an installed copy no longer matches the
@@ -315,27 +351,34 @@ func (r *Runner) FreshnessInputsByNameContext(ctx context.Context, name, customP
 	if err != nil {
 		return FreshnessReport{}, err
 	}
-	return r.freshnessInputsContext(ctx, item, r.scenarioHostProbeDeps(item))
+	buildEnv, err := r.compilerBuildEnvironment(ctx, item)
+	if err != nil {
+		return FreshnessReport{}, err
+	}
+	return r.freshnessInputsContext(ctx, item, r.scenarioHostProbeDeps(item), buildEnv)
 }
 
 func (r *Runner) freshnessInputs(item scenario.Scenario, deps hostProbeDeps) (FreshnessReport, error) {
-	return r.freshnessInputsContext(context.Background(), item, deps)
+	ctx := context.Background()
+	buildEnv, err := r.compilerBuildEnvironment(ctx, item)
+	if err != nil {
+		return FreshnessReport{}, err
+	}
+	return r.freshnessInputsContext(ctx, item, deps, buildEnv)
 }
 
-func (r *Runner) freshnessInputsContext(ctx context.Context, item scenario.Scenario, deps hostProbeDeps) (FreshnessReport, error) {
+func (r *Runner) freshnessInputsContext(ctx context.Context, item scenario.Scenario, deps hostProbeDeps, buildEnv map[string]string) (FreshnessReport, error) {
 	inputs := &FreshnessInputs{BuildKeys: map[string]string{}}
 	seen := map[string]bool{}
 	for name, component := range item.Manifest.Components {
 		if err := ctx.Err(); err != nil {
 			return FreshnessReport{}, err
 		}
-		// Validation evidence must use the very closure it proves complete;
-		// ordinary build freshness may still use its conservative fallback.
-		artifacts, err := componentFreshnessArtifactsWithRequiredClosure(ctx, item.SourcePath(), r.Root, item.Slug, name, component, deps, true, item.Variant)
+		artifacts, err := componentFreshnessArtifactsForItemWithBuildEnv(ctx, r.Root, item, name, component, deps, buildEnv)
 		if err != nil {
 			return FreshnessReport{}, fmt.Errorf("component %s inputs: %w", name, err)
 		}
-		for _, artifact := range artifacts {
+		for index, artifact := range artifacts {
 			if err := ctx.Err(); err != nil {
 				return FreshnessReport{}, err
 			}
@@ -359,8 +402,14 @@ func (r *Runner) freshnessInputsContext(ctx context.Context, item scenario.Scena
 					seen[path] = true
 				}
 			}
+			// Keep primary keys compatible and qualify each extra output. A
+			// second target cannot replace the evidence for the first.
+			prefix := name + "/"
+			if index > 0 {
+				prefix += "outputs/" + artifact.Target + "/"
+			}
 			for key, value := range artifact.KeyInputs {
-				inputs.BuildKeys[name+"/"+key] = value
+				inputs.BuildKeys[prefix+key] = value
 			}
 		}
 	}
@@ -403,6 +452,10 @@ func (r *Runner) FreshnessReportContext(ctx context.Context, item scenario.Scena
 	if err := ctx.Err(); err != nil {
 		return FreshnessReport{}, err
 	}
+	buildEnv, err := r.compilerBuildEnvironment(ctx, item)
+	if err != nil {
+		return FreshnessReport{}, err
+	}
 	report := FreshnessReport{Scenario: item.Slug}
 	deps := r.scenarioHostProbeDeps(item)
 
@@ -416,7 +469,7 @@ func (r *Runner) FreshnessReportContext(ctx context.Context, item scenario.Scena
 			return FreshnessReport{}, err
 		}
 		component := item.Manifest.Components[name]
-		artifacts, err := componentFreshnessArtifactsForItem(ctx, r.Root, item, name, component, deps)
+		artifacts, err := componentFreshnessArtifactsForItemWithBuildEnv(ctx, r.Root, item, name, component, deps, buildEnv)
 		if err != nil {
 			return FreshnessReport{}, fmt.Errorf("component %s freshness: %w", name, err)
 		}
@@ -425,11 +478,11 @@ func (r *Runner) FreshnessReportContext(ctx context.Context, item scenario.Scena
 			if err != nil {
 				return FreshnessReport{}, err
 			}
-			if !verdict.Stale {
+			if verdict.needsWatchUpgrade {
 				if err := ctx.Err(); err != nil {
 					return FreshnessReport{}, err
 				}
-				// Upgrade manifests written before freshness watches existed.
+				// Recheck only legacy receipts in case another writer upgraded one.
 				// This is a metadata-only migration: the artifact has already
 				// proved fresh, so do not rebuild it, but pay the one-time full
 				// hash cost so subsequent gates can confirm it from the watch.

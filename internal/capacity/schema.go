@@ -1,9 +1,6 @@
 package capacity
 
 import (
-	"context"
-	"database/sql"
-	"fmt"
 	"regexp"
 	"sort"
 )
@@ -34,6 +31,12 @@ const (
 	placementGenerationIndexSQL = `CREATE INDEX IF NOT EXISTS idx_capacity_placement_claim_generation_rung ON capacity_placement_qualifications(claim_id, claim_generation, rung, sampled_at DESC)`
 	addReservedPeakSQL          = `ALTER TABLE capacity_disk_job_path_samples ADD COLUMN reserved_peak_bytes INTEGER NOT NULL DEFAULT 1 CHECK (reserved_peak_bytes > 0)`
 	addExceededPeakSQL          = `ALTER TABLE capacity_disk_job_path_samples ADD COLUMN exceeded_reserved_peak INTEGER NOT NULL DEFAULT 1 CHECK (exceeded_reserved_peak IN (0,1))`
+	addHolderPIDSQL             = `ALTER TABLE capacity_claims ADD COLUMN holder_pid INTEGER NOT NULL DEFAULT 0`
+	addHolderStartSQL           = `ALTER TABLE capacity_claims ADD COLUMN holder_start TEXT NOT NULL DEFAULT ''`
+	addHolderNamespaceSQL       = `ALTER TABLE capacity_claims ADD COLUMN holder_namespace TEXT NOT NULL DEFAULT ''`
+	addDeferredSQL              = `ALTER TABLE capacity_claims ADD COLUMN deferred INTEGER NOT NULL DEFAULT 0`
+	addAmountChangedAtSQL       = `ALTER TABLE capacity_claims ADD COLUMN amount_changed_at TEXT`
+	addUsageFirmSumSQL          = `ALTER TABLE capacity_usage ADD COLUMN firm_sum INTEGER NOT NULL DEFAULT 0`
 )
 
 const schemaSQL = `
@@ -63,7 +66,12 @@ CREATE TABLE IF NOT EXISTS capacity_claims (
   observed_peak_bytes INTEGER NOT NULL DEFAULT 0,
   observed_at TEXT,
   idle_unload_ttl_seconds INTEGER NOT NULL DEFAULT 0,
-  idle_grace_seconds INTEGER NOT NULL DEFAULT 0
+  idle_grace_seconds INTEGER NOT NULL DEFAULT 0,
+  holder_pid INTEGER NOT NULL DEFAULT 0,
+  holder_start TEXT NOT NULL DEFAULT '',
+  holder_namespace TEXT NOT NULL DEFAULT '',
+  deferred INTEGER NOT NULL DEFAULT 0,
+  amount_changed_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_capacity_claims_owner ON capacity_claims(owner_kind, owner_id);
 CREATE INDEX IF NOT EXISTS idx_capacity_claims_status ON capacity_claims(status);
@@ -221,184 +229,32 @@ CREATE TABLE IF NOT EXISTS capacity_placement_qualifications (
 );
 CREATE INDEX IF NOT EXISTS idx_capacity_placement_role_sampled
   ON capacity_placement_qualifications(role, sampled_at DESC);
+
+-- The usage record: how full each pool was, hour by hour, as admission counts
+-- it. used is occupied capacity, firm is used without what gives way to
+-- deferred work, held is the sum of live grants. One row per pool per UTC hour.
+CREATE TABLE IF NOT EXISTS capacity_usage (
+  pool TEXT NOT NULL,
+  hour_start TEXT NOT NULL,
+  samples INTEGER NOT NULL,
+  total INTEGER NOT NULL,
+  used_peak INTEGER NOT NULL,
+  used_sum INTEGER NOT NULL,
+  firm_peak INTEGER NOT NULL,
+  firm_sum INTEGER NOT NULL DEFAULT 0,
+  held_peak INTEGER NOT NULL,
+  PRIMARY KEY (pool, hour_start)
+);
+
+-- Admission answers counted per hour, pool, owner family, tier and verdict.
+CREATE TABLE IF NOT EXISTS capacity_admissions (
+  hour_start TEXT NOT NULL,
+  pool TEXT NOT NULL,
+  owner TEXT NOT NULL,
+  tier TEXT NOT NULL,
+  verdict TEXT NOT NULL,
+  count INTEGER NOT NULL,
+  amount_sum INTEGER NOT NULL,
+  PRIMARY KEY (hour_start, pool, owner, tier, verdict)
+);
 `
-
-func (s *SQLiteStore) ensureSchema(ctx context.Context) error {
-	current, err := readSchemaVersion(ctx, s.db)
-	if err != nil {
-		return fmt.Errorf("read capacity ledger schema version: %w", err)
-	}
-	if current > SchemaVersion {
-		return fmt.Errorf("capacity ledger schema_version %d > expected %d: binary is older than database", current, SchemaVersion)
-	}
-	if current == SchemaVersion {
-		// Opening the ledger is a read path. Reapplying the declarative schema on
-		// every open made every `capacity list`, every companion poll and every
-		// pre-flight question take a write transaction; under normal companion
-		// traffic that contention surfaced as SQLITE_BUSY ("ledger unavailable")
-		// and left the broker unable to upshift a degraded claim. Verify the
-		// declared objects read-only and only write when one is actually missing,
-		// so additive tables and indexes still reach an existing greenfield
-		// ledger exactly once.
-		complete, err := schemaObjectsPresent(ctx, s.db)
-		if err != nil {
-			return err
-		}
-		if complete {
-			return nil
-		}
-		if _, err := s.db.ExecContext(ctx, schemaSQL); err != nil {
-			return fmt.Errorf("ensure capacity ledger schema: %w", err)
-		}
-		if err := ensureDiskJobPathSampleColumns(ctx, s.db); err != nil {
-			return err
-		}
-		return ensurePlacementQualificationColumns(ctx, s.db)
-	}
-	if current != 0 {
-		return fmt.Errorf("capacity ledger schema_version %d -> %d requires greenfield rebuild or an operator-run temporary conversion script", current, SchemaVersion)
-	}
-	existing, err := capacitySchemaExists(ctx, s.db)
-	if err != nil {
-		return fmt.Errorf("inspect capacity ledger schema: %w", err)
-	}
-	if existing {
-		return fmt.Errorf("capacity ledger schema is unstamped or incompatible with schema_version %d: requires greenfield rebuild or an operator-run temporary conversion script", SchemaVersion)
-	}
-	if _, err := s.db.ExecContext(ctx, schemaSQL); err != nil {
-		return fmt.Errorf("apply capacity ledger schema: %w", err)
-	}
-	if err := ensureDiskJobPathSampleColumns(ctx, s.db); err != nil {
-		return err
-	}
-	if err := ensurePlacementQualificationColumns(ctx, s.db); err != nil {
-		return err
-	}
-	if _, err := s.db.ExecContext(ctx, fmt.Sprintf(`PRAGMA user_version = %d`, SchemaVersion)); err != nil {
-		return fmt.Errorf("stamp capacity ledger schema version: %w", err)
-	}
-	return nil
-}
-
-func ensurePlacementQualificationColumns(ctx context.Context, db *sql.DB) error {
-	rows, err := db.QueryContext(ctx, `PRAGMA table_info(capacity_placement_qualifications)`)
-	if err != nil {
-		return fmt.Errorf("inspect placement qualification schema: %w", err)
-	}
-	defer rows.Close()
-	hasGeneration := false
-	for rows.Next() {
-		var cid, notNull, primaryKey int
-		var name, columnType string
-		var defaultValue any
-		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
-			return err
-		}
-		if name == "claim_generation" {
-			hasGeneration = true
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	if !hasGeneration {
-		// Any receipts from the pre-generation development schema receive zero,
-		// which fails planner identity matching and cannot be mistaken as current.
-		if _, err := db.ExecContext(ctx, addPlacementGenerationSQL); err != nil {
-			return fmt.Errorf("add placement receipt generation identity: %w", err)
-		}
-	}
-	if _, err := db.ExecContext(ctx, placementGenerationIndexSQL); err != nil {
-		return fmt.Errorf("ensure placement claim-generation index: %w", err)
-	}
-	return nil
-}
-
-// ensureDiskJobPathSampleColumns advances the table created by an earlier
-// development build without rewriting or dropping sample history. Legacy rows
-// receive a conservative one-byte marked-unknown reservation marker.
-func ensureDiskJobPathSampleColumns(ctx context.Context, db *sql.DB) error {
-	rows, err := db.QueryContext(ctx, `PRAGMA table_info(capacity_disk_job_path_samples)`)
-	if err != nil {
-		return fmt.Errorf("inspect disk path sample schema: %w", err)
-	}
-	columns := map[string]bool{}
-	for rows.Next() {
-		var cid, notnull, pk int
-		var name, kind string
-		var defaultValue any
-		if err := rows.Scan(&cid, &name, &kind, &notnull, &defaultValue, &pk); err != nil {
-			rows.Close()
-			return err
-		}
-		columns[name] = true
-	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return err
-	}
-	rows.Close()
-	if !columns["reserved_peak_bytes"] {
-		if _, err := db.ExecContext(ctx, addReservedPeakSQL); err != nil {
-			return fmt.Errorf("add disk path sample reserved peak: %w", err)
-		}
-	}
-	if !columns["exceeded_reserved_peak"] {
-		if _, err := db.ExecContext(ctx, addExceededPeakSQL); err != nil {
-			return fmt.Errorf("add disk path sample overrun marker: %w", err)
-		}
-	}
-	return nil
-}
-
-// schemaObjectsPresent reports whether every declared table and index exists.
-// It runs only reads, so a store open on a current ledger never contends for
-// the writer lock.
-func schemaObjectsPresent(ctx context.Context, db *sql.DB) (bool, error) {
-	rows, err := db.QueryContext(ctx, `
-SELECT name
-FROM sqlite_master
-WHERE type IN ('table', 'index')`)
-	if err != nil {
-		return false, fmt.Errorf("inspect capacity ledger schema objects: %w", err)
-	}
-	defer rows.Close()
-	present := make(map[string]struct{}, len(schemaObjects))
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return false, err
-		}
-		present[name] = struct{}{}
-	}
-	if err := rows.Err(); err != nil {
-		return false, err
-	}
-	for _, name := range schemaObjects {
-		if _, ok := present[name]; !ok {
-			return false, nil
-		}
-	}
-	return true, nil
-}
-
-func readSchemaVersion(ctx context.Context, db *sql.DB) (int, error) {
-	var v int
-	if err := db.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&v); err != nil {
-		return 0, err
-	}
-	return v, nil
-}
-
-func capacitySchemaExists(ctx context.Context, db *sql.DB) (bool, error) {
-	rows, err := db.QueryContext(ctx, `
-SELECT name
-FROM sqlite_master
-WHERE type = 'table'
-  AND name IN ('capacity_claims', 'capacity_policy')`)
-	if err != nil {
-		return false, err
-	}
-	defer rows.Close()
-	return rows.Next(), rows.Err()
-}

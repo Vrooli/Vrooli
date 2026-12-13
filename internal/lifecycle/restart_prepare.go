@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/vrooli/vrooli/internal/lifecycle/transition"
 	"github.com/vrooli/vrooli/internal/logx"
 	"github.com/vrooli/vrooli/internal/scenario"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
@@ -22,7 +23,7 @@ func (r *Runner) preflightStartTree(item scenario.Scenario, opts *StartOptions) 
 	}
 	restart := opts.stopFirst || opts.restartAfterStop
 	if !restart || scenarioTreeHasRequiredHostRequirements(item, treePaths) {
-		if err := r.enforceScenarioHostRequirementsTree(item, treePaths); err != nil {
+		if err := r.enforceScenarioHostRequirementsTree(opts.Context, item, treePaths); err != nil {
 			return err
 		}
 	}
@@ -49,6 +50,9 @@ func (r *Runner) prepareRestartBeforeStop(name string, opts *StartOptions) error
 	if item, err = r.withSourceLayout(item); err != nil {
 		return err
 	}
+	if _, err := item.Manifest.ArtifactHealthChecks(); err != nil {
+		return fmt.Errorf("validate scenario %q artifact health before replacement: %w", name, err)
+	}
 	if err := r.preflightStartTree(item, opts); err != nil {
 		return fmt.Errorf("preflight host requirements for scenario %q: %w; the running instance was not stopped", name, err)
 	}
@@ -56,13 +60,21 @@ func (r *Runner) prepareRestartBeforeStop(name string, opts *StartOptions) error
 	if err != nil {
 		return err
 	}
-	if !view.Authoritative || string(view.Instance.Status) == scenarioruntime.StatusFailed {
+	action := transition.Decide(transition.Facts{Intent: transition.Restart, Presence: view.presence(), Freshness: transition.Unknown})
+	if action == transition.Block {
+		return view.blockedTransition(name)
+	}
+	if action != transition.Replace || string(view.Instance.Status) == scenarioruntime.StatusFailed {
 		// Nothing healthy is serving: there is nothing to keep up while
 		// building, so the ordinary post-stop start builds.
 		return nil
 	}
 	force := forceSetupFor(*opts, item.Slug)
-	needed, reasons, err := r.setupNeededCached(item, force, nil)
+	buildEnv, err := r.compilerBuildEnvironmentForRuntime(ctx, item, view)
+	if err != nil {
+		return err
+	}
+	needed, reasons, err := r.setupNeededCachedWithBuildEnv(item, force, nil, buildEnv)
 	if err != nil {
 		return err
 	}
@@ -74,7 +86,7 @@ func (r *Runner) prepareRestartBeforeStop(name string, opts *StartOptions) error
 	}
 	r.logInfo("Building replacement artifacts before stopping the running instance",
 		logx.AttrScenario, recordSlug(item), "reasons", reasons)
-	if err := r.prepareReplacementArtifacts(ctx, item, view, force, lifecycleOperationRestart, opts.lifecycleLogRunID); err != nil {
+	if err := r.prepareReplacementArtifacts(ctx, item, view, force, lifecycleOperationRestart, opts.lifecycleLogRunID, buildEnv); err != nil {
 		return fmt.Errorf("%w; the running instance was not stopped", err)
 	}
 	if force {
@@ -85,14 +97,20 @@ func (r *Runner) prepareRestartBeforeStop(name string, opts *StartOptions) error
 	return nil
 }
 
-func (r *Runner) prepareReplacementArtifacts(ctx context.Context, item scenario.Scenario, view registryRuntimeView, force bool, operation string, runID string) error {
+func (r *Runner) prepareReplacementArtifacts(ctx context.Context, item scenario.Scenario, view registryRuntimeView, force bool, operation string, runID string, buildEnv map[string]string) error {
 	if item.RetainedReleaseID != "" {
 		if force {
 			return fmt.Errorf("retained runtime cannot be rebuilt; select source explicitly first")
 		}
 		return nil
 	}
-	env := envFromRuntimeView(item.Manifest, view)
+	env := cloneStringMap(buildEnv)
+	if env == nil {
+		env = make(map[string]string)
+	}
+	for key, value := range envFromRuntimeView(item.Manifest, view) {
+		env[key] = value
+	}
 	if operation == "" {
 		operation = "stage"
 	}

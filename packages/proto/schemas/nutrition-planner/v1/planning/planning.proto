@@ -165,7 +165,7 @@ message ExportGroceriesPDFResponse {
   bytes content = 2;
   int64 revision = 3;
 }
-message ShoppingLine { string key=1; string label=2; string need=3; string stock=4; string missing=5; string package_count=6; string price=7; repeated string source_recipe_ids=8; bool checked=9; string portion_cost=10; string checkout_total=11; string actual_spend=12; bool have_this=13; string actual_quantity=14; string actual_unit=15; string actual_price=16; bool purchase_omitted=17; bool manual=18; string aisle=19; string manual_fulfilled=20; bool manual_removed=21; ShoppingPickup pickup=22; string remaining_to_pick_up=23; string pickup_unit=24; string pickup_amount=25; string available_stock=26; }
+message ShoppingLine { string key=1; string label=2; string need=3; string stock=4; string missing=5; string package_count=6; string price=7; repeated string source_recipe_ids=8; bool checked=9; string portion_cost=10; string checkout_total=11; string actual_spend=12; bool have_this=13; string actual_quantity=14; string actual_unit=15; string actual_price=16; bool purchase_omitted=17; bool manual=18; string aisle=19; string manual_fulfilled=20; bool manual_removed=21; ShoppingPickup pickup=22; string remaining_to_pick_up=23; string pickup_unit=24; string pickup_amount=25; string available_stock=26; bool pickup_mismatch=27; }
 message GetShoppingPreviewResponse {
   int64 revision = 1;
   repeated ShoppingLine lines = 2;
@@ -177,6 +177,17 @@ message GetShoppingPreviewResponse {
   // Uncooked source meals in the requested date range and their linked servings.
   repeated ShoppingPreparation preparations = 8;
   ShoppingActualSpend actual_spend = 9;
+  repeated ShoppingDemandChange demand_changes = 10;
+}
+message ShoppingDemandChange {
+  string line_key = 1;
+  string label = 2;
+  // added, increased, decreased, or removed
+  string kind = 3;
+  string before_need = 4;
+  string after_need = 5;
+  string change_amount = 6;
+  string unit = 7;
 }
 // Confirmed receipt spend by recorded trip date, independent of current demand.
 message ShoppingActualSpend {
@@ -241,6 +252,8 @@ message ShoppingPickup {
   string amount = 2;
   string unit = 3;
   bool stock_compatible = 4;
+  string planned_need = 5;
+  string planned_unit = 6;
 }
 message SetShoppingPickupRequest {
   string workspace_id = 1;
@@ -326,11 +339,24 @@ message MealPreference {
 message GetMealPreferencesResponse {
   int32 cooldown_days = 1;
   repeated MealPreference meals = 2;
+  int32 quick_active_minutes = 3;
+  // 1=rarely, 2=sometimes (default), 3=often; this only changes ranking.
+  int32 cross_slot_frequency = 4;
+  repeated MealSlotPairPreference slot_pairs = 5;
+}
+message MealSlotPairPreference {
+  string suggested_slot = 1;
+  string target_slot = 2;
+  // 1=rarely, 2=sometimes (default), 3=often; this only changes ranking.
+  int32 frequency = 3;
 }
 message UpdateMealPreferencesRequest {
   string workspace_id = 1;
   int32 cooldown_days = 2;
   bool reset_learned = 3;
+  int32 quick_active_minutes = 4;
+  int32 cross_slot_frequency = 5;
+  repeated MealSlotPairPreference slot_pairs = 6;
 }
 
 

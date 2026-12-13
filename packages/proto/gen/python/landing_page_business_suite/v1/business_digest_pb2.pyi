@@ -27,10 +27,12 @@ EXPERIMENT_VERDICT_LEADING: ExperimentVerdict
 EXPERIMENT_VERDICT_TRAILING: ExperimentVerdict
 
 class GetBusinessDigestRequest(_message.Message):
-    __slots__ = ("window_days",)
+    __slots__ = ("window_days", "aquila_release_at")
     WINDOW_DAYS_FIELD_NUMBER: _ClassVar[int]
+    AQUILA_RELEASE_AT_FIELD_NUMBER: _ClassVar[int]
     window_days: int
-    def __init__(self, window_days: _Optional[int] = ...) -> None: ...
+    aquila_release_at: _timestamp_pb2.Timestamp
+    def __init__(self, window_days: _Optional[int] = ..., aquila_release_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class DigestWindow(_message.Message):
     __slots__ = ("start", "end", "days")
@@ -220,8 +222,16 @@ class CommerceFunnel(_message.Message):
     refunded_orders: int
     def __init__(self, key: _Optional[str] = ..., mode: _Optional[str] = ..., steps: _Optional[_Iterable[_Union[FunnelStep, _Mapping]]] = ..., referrer_counts: _Optional[_Mapping[str, int]] = ..., refunded_orders: _Optional[int] = ...) -> None: ...
 
+class AquilaAcquisition(_message.Message):
+    __slots__ = ("window", "placements")
+    WINDOW_FIELD_NUMBER: _ClassVar[int]
+    PLACEMENTS_FIELD_NUMBER: _ClassVar[int]
+    window: DigestWindow
+    placements: _containers.RepeatedCompositeFieldContainer[CommerceFunnel]
+    def __init__(self, window: _Optional[_Union[DigestWindow, _Mapping]] = ..., placements: _Optional[_Iterable[_Union[CommerceFunnel, _Mapping]]] = ...) -> None: ...
+
 class BusinessDigest(_message.Message):
-    __slots__ = ("contract_version", "observed_at", "window", "funnel", "retention", "experiment", "apps", "credits", "growth", "exclusions", "cta_clicks", "commerce_funnels")
+    __slots__ = ("contract_version", "observed_at", "window", "funnel", "retention", "experiment", "apps", "credits", "growth", "exclusions", "cta_clicks", "commerce_funnels", "aquila_acquisition")
     CONTRACT_VERSION_FIELD_NUMBER: _ClassVar[int]
     OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
     WINDOW_FIELD_NUMBER: _ClassVar[int]
@@ -234,6 +244,7 @@ class BusinessDigest(_message.Message):
     EXCLUSIONS_FIELD_NUMBER: _ClassVar[int]
     CTA_CLICKS_FIELD_NUMBER: _ClassVar[int]
     COMMERCE_FUNNELS_FIELD_NUMBER: _ClassVar[int]
+    AQUILA_ACQUISITION_FIELD_NUMBER: _ClassVar[int]
     contract_version: str
     observed_at: _timestamp_pb2.Timestamp
     window: DigestWindow
@@ -246,4 +257,5 @@ class BusinessDigest(_message.Message):
     exclusions: _shared_pb2.TrafficExclusions
     cta_clicks: int
     commerce_funnels: _containers.RepeatedCompositeFieldContainer[CommerceFunnel]
-    def __init__(self, contract_version: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., window: _Optional[_Union[DigestWindow, _Mapping]] = ..., funnel: _Optional[_Union[Funnel, _Mapping]] = ..., retention: _Optional[_Union[Retention, _Mapping]] = ..., experiment: _Optional[_Union[Experiment, _Mapping]] = ..., apps: _Optional[_Iterable[_Union[AppActivity, _Mapping]]] = ..., credits: _Optional[_Union[CreditEconomy, _Mapping]] = ..., growth: _Optional[_Union[Growth, _Mapping]] = ..., exclusions: _Optional[_Union[_shared_pb2.TrafficExclusions, _Mapping]] = ..., cta_clicks: _Optional[int] = ..., commerce_funnels: _Optional[_Iterable[_Union[CommerceFunnel, _Mapping]]] = ...) -> None: ...
+    aquila_acquisition: AquilaAcquisition
+    def __init__(self, contract_version: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., window: _Optional[_Union[DigestWindow, _Mapping]] = ..., funnel: _Optional[_Union[Funnel, _Mapping]] = ..., retention: _Optional[_Union[Retention, _Mapping]] = ..., experiment: _Optional[_Union[Experiment, _Mapping]] = ..., apps: _Optional[_Iterable[_Union[AppActivity, _Mapping]]] = ..., credits: _Optional[_Union[CreditEconomy, _Mapping]] = ..., growth: _Optional[_Union[Growth, _Mapping]] = ..., exclusions: _Optional[_Union[_shared_pb2.TrafficExclusions, _Mapping]] = ..., cta_clicks: _Optional[int] = ..., commerce_funnels: _Optional[_Iterable[_Union[CommerceFunnel, _Mapping]]] = ..., aquila_acquisition: _Optional[_Union[AquilaAcquisition, _Mapping]] = ...) -> None: ...

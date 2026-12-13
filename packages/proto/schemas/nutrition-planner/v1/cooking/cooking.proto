@@ -22,5 +22,6 @@ message SaveSessionRequest {
   string workspace_id=1; string session_id=2; string event_id=3; int64 expected_version=4;
   int32 current_step_index=5; repeated string completed_steps=6; repeated Timer timers=7;
   bool finish=8; string actual_yield=9; string yield_unit=10;
+  string status=11;
 }
 message SessionResponse { CookingSession session=1; string server_now=2; }

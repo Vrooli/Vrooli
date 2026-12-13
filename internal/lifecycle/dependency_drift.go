@@ -6,13 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 
-	"github.com/vrooli/envkit-go"
 	"github.com/vrooli/vrooli/internal/shell"
 	"github.com/vrooli/vrooli/internal/tuning"
 )
@@ -88,22 +86,68 @@ func checkNodeLockfileDrift(root string) ([]string, error) {
 // every consumer module that lacks the matching requirement or checksum — and
 // returns the toolchain's diagnostics for that class. Any other failure, or an
 // unavailable toolchain, yields nil so the original build error stands alone.
-func diagnoseGoModuleDrift(parent context.Context, dir string) []string {
-	goBin, err := exec.LookPath("go")
+func diagnoseGoModuleDrift(parent context.Context, invocation goBuildInvocation) []string {
+	if goModuleMode(invocation) == "vendor" {
+		// Vendor mode is an explicit build authority. Forcing -mod=readonly
+		// changes its package graph and can turn an ordinary compiler error
+		// into a false missing-sum diagnostic.
+		return nil
+	}
+	goBin, err := goDriverForInvocation(invocation, nil)
 	if err != nil {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(parent, tuning.LifecycleOperationTimeout())
 	defer cancel()
-	cmd := shell.NewCommandContext(ctx, goBin, "list", "-mod=readonly", "-deps", "./...")
-	cmd.Dir = dir
-	cmd.Env = envkit.WithOverlay(envkit.Env(os.Environ()), envkit.SameScenario, envkit.Env{"GOWORK=off"})
+	argv, err := invocation.goListArgv(goBin)
+	if err != nil {
+		return nil
+	}
+	// Diagnostic probing uses the exact target, tags, workspace and selected
+	// Go environment from the failed build. Pin mod read-only after build flags
+	// so the probe cannot repair the evidence it is trying to classify.
+	if len(argv) > 0 {
+		packageArg := argv[len(argv)-1]
+		argv = append(argv[:len(argv)-1], "-mod=readonly", packageArg)
+	}
+	cmd := shell.NewCommandContext(ctx, argv[0], argv[1:]...)
+	cmd.Dir = invocation.Dir
+	cmd.Env = invocation.Env
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err == nil {
 		return nil
 	}
 	return goModuleDriftDiagnostics(stderr.String())
+}
+
+func goModuleMode(invocation goBuildInvocation) string {
+	mode := ""
+	apply := func(flags []string) {
+		for index := 0; index < len(flags); index++ {
+			flag := flags[index]
+			if flag == "-mod" && index+1 < len(flags) {
+				index++
+				mode = flags[index]
+				continue
+			}
+			if strings.HasPrefix(flag, "-mod=") {
+				mode = strings.TrimPrefix(flag, "-mod=")
+			}
+		}
+	}
+	for _, entry := range invocation.Env {
+		key, value, ok := strings.Cut(entry, "=")
+		if ok && strings.EqualFold(key, "GOFLAGS") {
+			apply(tokenizeCommand(value))
+			break
+		}
+	}
+	if flags, err := invocation.goCompilerBuildFlags(); err == nil {
+		// Explicit command-line flags override GOFLAGS.
+		apply(flags)
+	}
+	return mode
 }
 
 // goModuleDriftSignatures are the toolchain diagnostics for module metadata
