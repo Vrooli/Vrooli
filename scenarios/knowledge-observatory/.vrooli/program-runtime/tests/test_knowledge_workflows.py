@@ -1,35 +1,72 @@
 """[REQ:KO-KB-002] Incomplete evidence must never become verified success."""
-import contextlib
-import io
+import json
 from pathlib import Path
+import sys
 from types import SimpleNamespace as NS
 import unittest
 
 ROOT=Path(__file__).parents[1]
+KERNEL_HOST=ROOT.parents[2]/'program-runtime'/'kernel'/'host'
+if str(KERNEL_HOST) not in sys.path:
+    sys.path.insert(0,str(KERNEL_HOST))
+from standalone import execute
+
 class Handle:
     def __init__(self,rows=(),meta=None): self.rows=list(rows);self.fields=meta or {}
     def head(self,n):return self.rows[:n]
     def count(self):return len(self.rows)
     def meta(self):return self.fields
+    def map(self,fn):return Handle([fn(row) for row in self.rows])
+    def agg(self,field,operation):
+        if operation!='sum':raise ValueError(operation)
+        return sum(row.get(field,0) for row in self.rows)
 
 class KnowledgeWorkflows(unittest.TestCase):
     def run_program(self,name,inputs,api=None,memory=None,runtime=None,hub=None):
-        scope={'inputs':inputs,'knowledge_observatory':NS(knowledge_base=api),'vrooli_memory':memory,'program_runtime':runtime,'search_hub':hub}
+        scope={'knowledge_observatory':NS(knowledge_base=api),'vrooli_memory':memory,'program_runtime':runtime,'search_hub':hub}
         def compare(**selectors):
-            shared={'inputs':selectors,'vrooli_memory':memory}
             path=ROOT.parents[2]/'vrooli-memory/.vrooli/program-runtime/compare-outcomes.py'
-            with contextlib.redirect_stdout(io.StringIO()):
-                exec(compile(path.read_text(),str(path),'exec'),shared)
-            return Handle([shared['envelope']])
+            _,envelope=execute(str(path),selectors,vrooli_memory=memory)
+            contract=json.loads(path.with_suffix('.json').read_text())
+            return Handle([envelope],{'output_contract':contract.get('outputs',{})})
         scope['lib']=NS(vrooli_memory=NS(compare_outcomes=compare))
-        with contextlib.redirect_stdout(io.StringIO()) as output:
-            exec(compile((ROOT/(name+'.py')).read_text(),name,'exec'),scope)
-        self.assertEqual(1,len(output.getvalue().splitlines()))
-        self.assertLess(len(output.getvalue().encode()),65536)
-        return scope['envelope']
+        output,envelope=execute(str(ROOT/(name+'.py')),inputs,**scope)
+        self.assertEqual(1,len(output.strip().splitlines()))
+        self.assertLess(len(output.encode()),65536)
+        return envelope
     def test_invalid_inputs_call_no_bindings(self):
-        for name in ['collect-context','prepare-change','verify-change','learning-read','setpoint-read']:
+        for name in ['candidate-inventory','candidate-proposals','collect-context','prepare-change','verify-change','learning-read','setpoint-read']:
             self.assertEqual('invalid_input',self.run_program(name,{'unexpected':True})['errors'][0]['class'])
+    def test_candidate_inventory_keeps_review_provenance_and_bounds(self):
+        seen=[]
+        digest='a'*64
+        def review(**kw):
+            seen.append(kw)
+            return Handle([{'path':'docs/guide.md','sha256':digest,'metadata':{'knowledge_status':'historical'}}],{'truncated':True})
+        result=self.run_program('candidate-inventory',{'paths':['docs/guide.md'],'base_path':'docs','max_files':1},NS(review=review))
+        candidate=result['signals']['candidates'][0]
+        self.assertEqual([{'paths':['docs/guide.md'],'base_path':'docs','max_files':1,'rows':'documents'}],seen)
+        self.assertEqual('docs/guide.md',candidate['path'])
+        self.assertEqual(digest,candidate['sha256'])
+        self.assertEqual('historical',candidate['knowledge_status'])
+        self.assertEqual('unknown',candidate['evidence_standing'])
+        self.assertEqual('inspect:docs/guide.md',candidate['inspect_handle'])
+        self.assertEqual('propose:docs/guide.md',candidate['proposal_handle'])
+        self.assertTrue(result['signals']['truncated'])
+        self.assertEqual('partial',result['status'])
+    def test_candidate_proposals_retain_provenance_and_require_owner_review(self):
+        digest='b'*64
+        candidate={'path':'docs/guide.md','sha256':digest,'owner_hint':'knowledge-observatory','evidence_standing':'unknown','citations':['path:docs/guide.md#L1'],'preservation':['keep reviewed setup details'],'uncertainty':['source status is unknown'],'prompt_injection_signal':True}
+        result=self.run_program('candidate-proposals',{'candidates':[candidate]})
+        proposal=result['signals']['proposals'][0]
+        self.assertEqual('ok',result['status'])
+        self.assertEqual(digest,proposal['source_sha256'])
+        self.assertEqual(candidate['citations'],proposal['citations'])
+        self.assertEqual(candidate['preservation'],proposal['preservation'])
+        self.assertEqual(candidate['uncertainty'],proposal['uncertainty'])
+        self.assertTrue(proposal['prompt_injection_signal'])
+        self.assertEqual('proposed',proposal['status'])
+        self.assertTrue(proposal['requires_owner_authorization'])
     def test_no_match_is_not_success(self):
         result=self.run_program('collect-context',{'query':'missing'},NS(search=lambda **kw:Handle()))
         self.assertEqual('no_match',result['errors'][0]['class']);self.assertFalse(result['signals']['task_success_verified'])
@@ -51,6 +88,29 @@ class KnowledgeWorkflows(unittest.TestCase):
             return Handle(meta={'path':'docs/a.md','sha256':'a'*64})
         result=self.run_program('collect-context',{'query':'rule'},NS(search=lambda **kw:Handle([{'path':'docs/a.md'},{'path':'docs/b.md'}]),inspect=inspect))
         self.assertEqual('partial',result['status']);self.assertEqual(1,len(result['signals']['documents']))
+    def test_optional_binding_declarations_match_partial_paths(self):
+        expected={
+            'collect-context': 'knowledge-observatory/knowledge-base/inspect',
+            'prepare-change': 'knowledge-observatory/knowledge-base/health',
+            'setpoint-read': 'search-hub/evals/show-run',
+        }
+        for program,binding_id in expected.items():
+            contract=json.loads((ROOT/(program+'.json')).read_text())
+            binding=next(binding for binding in contract['bindings'] if binding['id']==binding_id)
+            self.assertTrue(binding['optional'],program)
+            self.assertTrue(binding.get('note'),program)
+        api=NS(review=lambda **kw:Handle([{'path':'docs/a.md','sha256':'a'*64}],{'filesChecked':1}),search=lambda **kw:Handle(),health=lambda **kw:(_ for _ in ()).throw(RuntimeError('scenario_not_running')))
+        prepared=self.run_program('prepare-change',{'paths':['docs/a.md'],'base_path':'docs','intent':'review'},api)
+        self.assertEqual('partial',prepared['status'])
+        self.assertEqual('scenario_unreachable',prepared['errors'][0]['class'])
+
+        status=Handle([{'available':True}],{'available':True})
+        health=Handle([],{'contentFindings':[]})
+        runtime=NS(bindings=NS(condition=lambda **kw:Handle()))
+        hub=NS(evals=NS(show_run=lambda **kw:(_ for _ in ()).throw(RuntimeError('scenario_not_running'))))
+        board=self.run_program('setpoint-read',{'eval_run_id':'eval-123'},NS(status=lambda:status,health=lambda **kw:health),runtime=runtime,hub=hub)
+        self.assertEqual('partial',board['status'])
+        self.assertEqual('scenario_unreachable',board['errors'][0]['class'])
     def verification(self,hit='docs/a.md',revision_error=False,content_findings=None):
         def inspect(**kw):
             if revision_error:raise RuntimeError('failed_precondition: source revision changed')
@@ -93,7 +153,10 @@ class KnowledgeWorkflows(unittest.TestCase):
         def unavailable(**kw):raise RuntimeError('scenario_not_running')
         result=self.run_program('learning-read',{},memory=NS(learning=NS(measure=unavailable)))
         self.assertEqual('unavailable',result['status'])
-        for row in result['signals']['rows']:self.assertIsNone(row['reading'])
+        for row in result['signals']['rows']:
+            reading=row['reading']
+            self.assertTrue(row['unavailable'])
+            self.assertIsNone(reading.get('reading') if isinstance(reading,dict) and 'reading' in reading else reading)
 
 class MaintenanceWorkflows(unittest.TestCase):
     run_program = KnowledgeWorkflows.run_program

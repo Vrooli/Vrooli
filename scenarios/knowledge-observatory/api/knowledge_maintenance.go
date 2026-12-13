@@ -147,9 +147,13 @@ func (s *Server) handleCollectionDiagnostics(w http.ResponseWriter, r *http.Requ
 	}
 
 	start := time.Now()
-	points, err := s.scrollCollectionPoints(r.Context(), collection, limit, true, nil)
+	points, truncated, err := s.scrollCollectionPoints(r.Context(), collection, limit, true, nil)
 	if err != nil {
 		s.respondError(w, http.StatusInternalServerError, "failed to inspect collection points")
+		return
+	}
+	if mode == "full" && truncated {
+		s.respondError(w, http.StatusServiceUnavailable, "collection diagnostics exceed the complete-read limit")
 		return
 	}
 
@@ -189,9 +193,13 @@ func (s *Server) handlePruneStaleChunks(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	points, err := s.scrollCollectionPoints(r.Context(), collection, 100000, false, nil)
+	points, truncated, err := s.scrollCollectionPoints(r.Context(), collection, maxCollectionRecordPoints, false, nil)
 	if err != nil {
 		s.respondError(w, http.StatusInternalServerError, "failed to inspect collection points")
+		return
+	}
+	if truncated {
+		s.respondError(w, http.StatusServiceUnavailable, "collection maintenance exceeds the complete-read limit")
 		return
 	}
 	candidateIDs := staleChunkDeleteCandidates(points)
@@ -235,9 +243,13 @@ func (s *Server) handleDedupeContent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	points, err := s.scrollCollectionPoints(r.Context(), collection, 100000, false, nil)
+	points, truncated, err := s.scrollCollectionPoints(r.Context(), collection, maxCollectionRecordPoints, false, nil)
 	if err != nil {
 		s.respondError(w, http.StatusInternalServerError, "failed to inspect collection points")
+		return
+	}
+	if truncated {
+		s.respondError(w, http.StatusServiceUnavailable, "collection maintenance exceeds the complete-read limit")
 		return
 	}
 	candidateIDs := duplicateContentDeleteCandidates(points)
@@ -482,7 +494,7 @@ func duplicateContentDeleteCandidates(points []qdrantPoint) []string {
 	return candidates
 }
 
-func (s *Server) scrollCollectionPoints(ctx context.Context, collection string, maxPoints int, withVectors bool, filter interface{}) ([]qdrantPoint, error) {
+func (s *Server) scrollCollectionPoints(ctx context.Context, collection string, maxPoints int, withVectors bool, filter interface{}) ([]qdrantPoint, bool, error) {
 	if maxPoints <= 0 {
 		maxPoints = 500
 	}
@@ -492,7 +504,7 @@ func (s *Server) scrollCollectionPoints(ctx context.Context, collection string, 
 
 	baseURL, err := url.Parse(strings.TrimRight(s.qdrantURL(), "/"))
 	if err != nil {
-		return nil, fmt.Errorf("invalid qdrant url: %w", err)
+		return nil, false, fmt.Errorf("invalid qdrant url: %w", err)
 	}
 	baseURL.Path = fmt.Sprintf("%s/collections/%s/points/scroll", strings.TrimRight(baseURL.Path, "/"), collection)
 
@@ -513,27 +525,27 @@ func (s *Server) scrollCollectionPoints(ctx context.Context, collection string, 
 		}
 		body, err := json.Marshal(reqBody)
 		if err != nil {
-			return nil, fmt.Errorf("failed to marshal scroll request: %w", err)
+			return nil, false, fmt.Errorf("failed to marshal scroll request: %w", err)
 		}
 
 		req, err := http.NewRequestWithContext(ctx, "POST", baseURL.String(), bytes.NewReader(body))
 		if err != nil {
-			return nil, fmt.Errorf("failed to create scroll request: %w", err)
+			return nil, false, fmt.Errorf("failed to create scroll request: %w", err)
 		}
 		req.Header.Set("Content-Type", "application/json")
 
 		resp, err := s.qdrantDo(req)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("qdrant scroll returned status %d", resp.StatusCode)
+			return nil, false, fmt.Errorf("qdrant scroll returned status %d", resp.StatusCode)
 		}
 
 		var decoded qdrantScrollResponse
 		if err := json.NewDecoder(resp.Body).Decode(&decoded); err != nil {
-			return nil, fmt.Errorf("failed to decode scroll response: %w", err)
+			return nil, false, fmt.Errorf("failed to decode scroll response: %w", err)
 		}
 
 		if len(decoded.Result.Points) == 0 {
@@ -550,13 +562,16 @@ func (s *Server) scrollCollectionPoints(ctx context.Context, collection string, 
 			}
 		}
 
-		if decoded.Result.NextPageOffset == nil || len(points) >= maxPoints {
-			break
+		if len(points) >= maxPoints {
+			return points, decoded.Result.NextPageOffset != nil, nil
+		}
+		if decoded.Result.NextPageOffset == nil {
+			return points, false, nil
 		}
 		offset = decoded.Result.NextPageOffset
 	}
 
-	return points, nil
+	return points, false, nil
 }
 
 func (s *Server) deletePointsByIDBatch(ctx context.Context, collection string, ids []string) error {

@@ -50,7 +50,7 @@ func ProcessData() {}
 `)
 	writeFile(t, filepath.Join(scenario, "api", "documented.go"), `package main
 
-// DOC: docs/reference/api.md
+// DOC: docs/reference/api-endpoints.md
 func DocumentedFunc() {}
 `)
 

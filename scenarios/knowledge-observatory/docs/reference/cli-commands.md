@@ -263,6 +263,11 @@ knowledge-observatory docs health knowledge-observatory --json
 | `--path` | Docs path to scan for `path` or `path-exact` scope |
 | `--checks` | Comma-separated check names listed in the generated inventory below |
 
+For a path inside a scenario, `path` promotes the request to that scenario and
+runs its applicable contract checks. Use `path-exact` to keep generic checks
+inside only the requested file or directory; scenario-wide structure checks do
+not run for this exact path scope.
+
 Available checks are generated from Knowledge Observatory's owner registry:
 
 <!-- BEGIN GENERATED DOCHEALTH CHECKS -->
@@ -298,7 +303,7 @@ knowledge-observatory docs audit knowledge-observatory
 knowledge-observatory docs audit knowledge-observatory --json
 ```
 
-The `refs` check validates explicit marked references such as `cli:...`.
+The `refs` check validates explicit marked CLI references against the CLI Health contract.
 See the [documentation maintenance guide](../guides/document-maintenance.md#coverage-and-limits)
 for assertion and generated-table check semantics.
 The `commands` check conservatively validates Vrooli-owned commands found in

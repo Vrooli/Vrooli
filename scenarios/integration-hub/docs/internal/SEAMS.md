@@ -44,5 +44,8 @@ credential declaration.
 cd scenarios/integration-hub/api && GOWORK=off go test ./...
 cd scenarios/integration-hub/cli && GOWORK=off go test ./...
 vrooli scenario restart integration-hub
+vrooli scenario wait integration-hub
 vrooli scenario status integration-hub --json
 ```
+
+The wait runs once after restart; status is a single diagnostic snapshot.

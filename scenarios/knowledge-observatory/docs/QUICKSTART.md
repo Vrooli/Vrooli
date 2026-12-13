@@ -28,24 +28,26 @@ http://localhost:${UI_PORT}
 
 The dashboard surfaces health status and quick links. [REQ: OT-P0-006]
 
-## Run a search (CLI)
+## Run a governed documentation search (CLI)
 
 ```bash
-knowledge-observatory search "How do scenarios work?"
+knowledge-observatory knowledge-base search --query "How do scenarios work?" --scope scenario --target knowledge-observatory --limit 5 --json
 ```
 
-This uses the API search endpoint. [REQ: OT-P0-001]
-[CODE: cli/app.go]
+This uses the governed source-grounded search interface. [REQ: OT-P0-001]
+[CODE: cli/domains/knowledgebase/register.go]
 [CODE: api/search.go]
 
-## Ingest a record (CLI)
+## Inspect repository documentation (CLI)
 
 ```bash
-knowledge-observatory ingest --namespace ecosystem-manager --content "Scenarios are reusable capabilities composed from resources."
+knowledge-observatory knowledge-base search --query "scenario architecture" --scope scenario --target knowledge-observatory --limit 5 --json
+knowledge-observatory knowledge-base inspect --path scenarios/knowledge-observatory/README.md --limit 3000 --json
 ```
 
-This writes through the canonical record upsert path. [REQ: OT-P0-004]
-[CODE: api/ingest.go]
+These commands read the repository documentation already discovered by the indexer. Knowledge Observatory has no generic record-ingest CLI; see the [CLI reference](reference/cli-commands.md#knowledge-base) for the supported commands.
+[CODE: cli/domains/knowledgebase/register.go]
+[CODE: cli/manifest.json]
 
 ## Next steps
 - Explore the graph view in the UI or via CLI. [REQ: OT-P0-003]

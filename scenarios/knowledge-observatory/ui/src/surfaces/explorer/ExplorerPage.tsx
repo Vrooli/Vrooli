@@ -249,7 +249,7 @@ export function ExplorerPage({ onNavigate }: ExplorerPageProps) {
           <ResizeHandle direction="vertical" onResize={handleScenarioResize} />
 
           {/* Right column: Tree or Viewer */}
-          <div className="ko-explorer-column" style={{ flex: 1 }}>
+          <div className="ko-explorer-column flex-1">
             <Panel className="flex flex-col h-full">
               {viewerPath ? (
                 // Show viewer when a document is selected

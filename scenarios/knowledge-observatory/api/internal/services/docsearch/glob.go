@@ -36,9 +36,15 @@ func (s *Service) SearchFiles(ctx context.Context, req FileSearchRequest) ([]Fil
 		if !matcher.MatchString(rel) {
 			continue
 		}
+		if len(results) >= req.Limit {
+			if req.RequireComplete {
+				return nil, searchCoverageError("file search results exceed limit", fmt.Errorf("limit %d reached", req.Limit))
+			}
+			break
+		}
 		info, err := os.Stat(file.Path)
 		if err != nil {
-			continue
+			return nil, searchCoverageError("stat "+s.repoRelative(file.Path), err)
 		}
 		result := FileSearchResult{
 			Path:         s.repoRelative(file.Path),
@@ -51,12 +57,13 @@ func (s *Service) SearchFiles(ctx context.Context, req FileSearchRequest) ([]Fil
 			result.DocType = docType
 		}
 		if req.IncludeContent {
-			result.ContentPreview = readPreview(file.Path)
+			preview, err := readPreview(file.Path)
+			if err != nil {
+				return nil, searchCoverageError("read preview "+s.repoRelative(file.Path), err)
+			}
+			result.ContentPreview = preview
 		}
 		results = append(results, result)
-		if len(results) >= req.Limit {
-			break
-		}
 	}
 	sort.SliceStable(results, func(i, j int) bool {
 		return results[i].RelativePath < results[j].RelativePath
@@ -83,15 +90,15 @@ func (s *Service) contractDocType(scenario, rel string) string {
 	return doc.DocType
 }
 
-func readPreview(path string) string {
+func readPreview(path string) (string, error) {
 	content, err := os.ReadFile(path)
 	if err != nil {
-		return ""
+		return "", err
 	}
 	if len(content) > maxPreviewBytes {
 		content = content[:maxPreviewBytes]
 	}
-	return strings.TrimSpace(string(content))
+	return strings.TrimSpace(string(content)), nil
 }
 
 func compileGlob(pattern string) (*regexp.Regexp, error) {

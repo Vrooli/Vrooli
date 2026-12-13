@@ -86,23 +86,17 @@
     {
       "id": "live-candidate-inventory",
       "inputs": {
-        "paths": [],
-        "base_path": "fixture",
+        "paths": ["scenarios/knowledge-observatory/README.md"],
+        "base_path": "scenarios/knowledge-observatory",
         "max_files": 100
       },
       "expect": {
-        "status": [
-          "ok",
-          "partial",
-          "unavailable",
-          "refused",
-          "failed"
-        ]
+        "status": ["ok", "partial"]
       },
       "requires": [
         "knowledge-observatory"
       ],
-      "note": "Bounded owner fixture added during portfolio exercise; status is recorded honestly by the producer."
+      "note": "Reads a real maintained source through the Knowledge Base review binding; execution requires the live Knowledge Observatory scenario and is not replaced by a local fake."
     }
   ]
 }

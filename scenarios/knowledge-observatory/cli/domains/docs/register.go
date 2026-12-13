@@ -446,8 +446,8 @@ func health(deps support.Dependencies, args []string) error {
 	args, jsonFromPositional := support.StripBoolFlag(args, "--json")
 	fs := flag.NewFlagSet("docs health", flag.ContinueOnError)
 	scenario := fs.String("scenario", "", "Scenario name")
-	scope := fs.String("scope", "", "Scope: scenario (default) or path")
-	path := fs.String("path", "", "Docs path to scan (for scope=path; absolute or repo-relative)")
+	scope := fs.String("scope", "", "Scope: scenario (default), path (containing scenario), or path-exact (requested path only)")
+	path := fs.String("path", "", "Docs path to scan for path or path-exact scope (absolute or repo-relative)")
 	checks := fs.String("checks", "", "Comma-separated checks to run (structure,content,links,refs,commands,manifest,numbers,assertions); default all applicable")
 	jsonOut := fs.Bool("json", false, "Output raw JSON")
 	strictExternal := fs.Bool("strict-external-links", false, "Treat external link failures as failures (overrides server default)")
@@ -459,18 +459,18 @@ func health(deps support.Dependencies, args []string) error {
 	scenarioValue := strings.TrimSpace(*scenario)
 	scopeValue := strings.ToLower(strings.TrimSpace(*scope))
 	pathValue := strings.TrimSpace(*path)
-	if scenarioValue == "" && scopeValue != "path" && pathValue == "" {
+	if scenarioValue == "" && scopeValue != "path" && scopeValue != "path-exact" && pathValue == "" {
 		scenarioValue = strings.TrimSpace(strings.Join(fs.Args(), " "))
 	}
-	if scopeValue == "path" || pathValue != "" {
+	if scopeValue == "path" || scopeValue == "path-exact" || pathValue != "" {
 		if pathValue == "" {
-			return fmt.Errorf("usage: docs health --scope=path --path <dir|file> [--checks=...] [--json]")
+			return fmt.Errorf("usage: docs health --scope=path|path-exact --path <dir|file> [--checks=...] [--json]")
 		}
 		if scopeValue == "" {
 			scopeValue = "path"
 		}
 	} else if scenarioValue == "" {
-		return fmt.Errorf("usage: docs health <scenario> [--scenario=name] [--scope=path --path=DIR] [--checks=structure,content,links,refs,commands,manifest,numbers,assertions] [--strict-external-links] [--require-all-docs-registered] [--skip-external-links] [--json]")
+		return fmt.Errorf("usage: docs health <scenario> [--scenario=name] [--scope=path|path-exact --path=DIR] [--checks=structure,content,links,refs,commands,manifest,numbers,assertions] [--strict-external-links] [--require-all-docs-registered] [--skip-external-links] [--json]")
 	}
 
 	httpClient, baseURL := cliapp.NewConnectHTTPClient(deps.ScenarioApp())

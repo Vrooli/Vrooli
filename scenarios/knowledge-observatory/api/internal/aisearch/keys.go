@@ -23,6 +23,11 @@ const DocKind = "doc"
 // corpus or be confined to one scenario / path prefix with an in-leaf filter.
 const DefaultCollection = "vrooli-docs"
 
+// GenerationAlias is the owner-namespaced stable Qdrant alias used by the
+// immutable documentation index. The legacy physical DefaultCollection is
+// retained as the pre-generation fallback and rollback artifact.
+const GenerationAlias = "knowledge-observatory_docs"
+
 // IDPrefix namespaces KO documentation point IDs inside the shared engine so a
 // doc's natural key (its repo-relative path) never collides with another
 // consumer's in a shared collection.

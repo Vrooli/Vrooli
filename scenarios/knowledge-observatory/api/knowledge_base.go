@@ -101,13 +101,23 @@ func (h *knowledgeBaseHandler) SearchDocuments(ctx context.Context, req *connect
 	} else if h.server.docSearchService != nil && (in.Mode == "" || in.Mode == "auto" || in.Mode == "text") {
 		resp.Results, err = aisearch.NewDocsearchFallback(h.server.docSearchService)(ctx, q)
 		resp.Method = "text"
+		resp.GenerationState = "not_applicable"
+		resp.SemanticState = "not_requested"
+		resp.SourceCoverageState = "unknown"
 	} else {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("documentation search unavailable"))
 	}
 	if err != nil {
 		return nil, sourceError(err)
 	}
-	out := &kov1.SearchDocumentsResponse{Method: resp.Method, Reranker: resp.Reranker}
+	out := &kov1.SearchDocumentsResponse{
+		Method: resp.Method, Reranker: resp.Reranker,
+		GenerationId: resp.GenerationID, GenerationCollection: resp.GenerationCollection,
+		GenerationState: resp.GenerationState, SemanticState: resp.SemanticState,
+		DegradationCode: resp.DegradationCode, SourceDigest: resp.SourceDigest,
+		SourceCount: int32(resp.SourceCount), SourceExclusionDigest: resp.SourceExclusionDigest,
+		ExcludedSourceCount: int32(resp.ExcludedSourceCount), SourceCoverageState: resp.SourceCoverageState,
+	}
 	for _, hit := range h.server.currentDocHits(resp.Results) {
 		out.Results = append(out.Results, &kov1.DocumentHit{Path: hit.RelativePath, Title: hit.Title, Snippet: hit.Snippet, Score: hit.Score, Metadata: knowledgebase.Metadata(hit.Metadata)})
 	}

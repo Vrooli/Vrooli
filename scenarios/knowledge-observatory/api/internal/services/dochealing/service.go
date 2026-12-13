@@ -17,6 +17,8 @@ import (
 
 const docHealingSkillID = "documentation-health"
 
+const jobStateWriteTimeout = 5 * time.Second
+
 // JobStore persists healing job state.
 type JobStore interface {
 	CreateJob(ctx context.Context, req HealRequest, healthBefore *float64) (string, error)
@@ -133,7 +135,11 @@ func (s *Service) StartHealing(ctx context.Context, req HealRequest) (*HealJob, 
 	}
 
 	timeout := time.Duration(req.TimeoutSeconds) * time.Second
-	go s.trackRun(jobID, runID, req, &healthBefore, timeout)
+	// Healing jobs and Agent Manager runs are persisted beyond this HTTP
+	// request. Preserve request values but detach its cancellation; the
+	// normalized timeout bounds this monitor. GetJob reconciles persisted runs
+	// if this process exits before the monitor finishes.
+	go s.trackRun(ctx, jobID, runID, req, &healthBefore, timeout)
 
 	return &HealJob{
 		JobID:        jobID,
@@ -241,8 +247,8 @@ func (s *Service) RejectJob(ctx context.Context, jobID, actor, reason string) (*
 	return s.GetJob(ctx, jobID)
 }
 
-func (s *Service) trackRun(jobID, runID string, req HealRequest, healthBefore *float64, timeout time.Duration) {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+func (s *Service) trackRun(parent context.Context, jobID, runID string, req HealRequest, healthBefore *float64, timeout time.Duration) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), timeout)
 	defer cancel()
 
 	ticker := time.NewTicker(s.pollInterval)
@@ -254,16 +260,18 @@ func (s *Service) trackRun(jobID, runID string, req HealRequest, healthBefore *f
 	for {
 		select {
 		case <-ctx.Done():
-			_ = s.store.FailJob(context.Background(), jobID, "healing job timed out", s.now())
+			cleanupCtx, cleanupCancel := context.WithTimeout(context.WithoutCancel(ctx), jobStateWriteTimeout)
+			_ = s.store.FailJob(cleanupCtx, jobID, "healing job timed out", s.now())
+			cleanupCancel()
 			return
 		case <-ticker.C:
 			run, err := s.agent.GetRun(ctx, runID)
 			if err != nil {
-				lastProgress = s.updateProgress(jobID, lastProgress, "Awaiting agent status...")
+				lastProgress = s.updateProgress(ctx, jobID, lastProgress, "Awaiting agent status...")
 				continue
 			}
 			if run == nil {
-				_ = s.store.FailJob(context.Background(), jobID, "agent run not found", s.now())
+				_ = s.store.FailJob(ctx, jobID, "agent run not found", s.now())
 				return
 			}
 
@@ -272,13 +280,13 @@ func (s *Service) trackRun(jobID, runID string, req HealRequest, healthBefore *f
 				lastSeq = seq
 			}
 			if progress != "" && progress != lastProgress {
-				lastProgress = s.updateProgress(jobID, lastProgress, progress)
+				lastProgress = s.updateProgress(ctx, jobID, lastProgress, progress)
 			}
 
 			switch run.Status {
 			case RunStatusComplete:
 				if err := s.finalizeRun(ctx, jobID, runID, req, healthBefore, run.Summary); err != nil {
-					_ = s.store.FailJob(context.Background(), jobID, err.Error(), s.now())
+					_ = s.store.FailJob(ctx, jobID, err.Error(), s.now())
 				}
 				return
 			case RunStatusFailed, RunStatusCancelled:
@@ -286,7 +294,7 @@ func (s *Service) trackRun(jobID, runID string, req HealRequest, healthBefore *f
 				if message == "" {
 					message = fmt.Sprintf("agent run %s", run.Status)
 				}
-				_ = s.store.FailJob(context.Background(), jobID, message, s.now())
+				_ = s.store.FailJob(ctx, jobID, message, s.now())
 				return
 			}
 		}
@@ -380,11 +388,11 @@ func (s *Service) readProgress(ctx context.Context, runID string, afterSequence 
 	return progress, lastSeq
 }
 
-func (s *Service) updateProgress(jobID, prev, progress string) string {
+func (s *Service) updateProgress(ctx context.Context, jobID, prev, progress string) string {
 	if strings.TrimSpace(progress) == "" || progress == prev {
 		return prev
 	}
-	_ = s.store.UpdateProgress(context.Background(), jobID, progress)
+	_ = s.store.UpdateProgress(ctx, jobID, progress)
 	return progress
 }
 

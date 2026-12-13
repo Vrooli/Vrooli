@@ -2,9 +2,17 @@ package docsearch
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 )
+
+func searchCoverageError(operation string, err error) error {
+	if errors.Is(err, ErrSearchCoverageUnavailable) {
+		return err
+	}
+	return fmt.Errorf("%w: %s: %w", ErrSearchCoverageUnavailable, operation, err)
+}
 
 const (
 	ScopeGlobal   = "global"
@@ -23,23 +31,25 @@ const (
 )
 
 var (
-	ErrPatternRequired   = errors.New("pattern is required")
-	ErrQueryRequired     = errors.New("query is required")
-	ErrScopeInvalid      = errors.New("scope must be global, scenario, or path")
-	ErrScenarioRequired  = errors.New("scenario is required for scenario scope")
-	ErrBasePathRequired  = errors.New("base_path is required for path scope")
-	ErrBasePathInvalid   = errors.New("base_path must be within repo root")
-	ErrScenarioRootEmpty = errors.New("scenarios root is not configured")
+	ErrPatternRequired           = errors.New("pattern is required")
+	ErrQueryRequired             = errors.New("query is required")
+	ErrScopeInvalid              = errors.New("scope must be global, scenario, or path")
+	ErrScenarioRequired          = errors.New("scenario is required for scenario scope")
+	ErrBasePathRequired          = errors.New("base_path is required for path scope")
+	ErrBasePathInvalid           = errors.New("base_path must be within repo root")
+	ErrScenarioRootEmpty         = errors.New("scenarios root is not configured")
+	ErrSearchCoverageUnavailable = errors.New("documentation search coverage unavailable")
 )
 
 // FileSearchRequest defines glob-based file search input.
 type FileSearchRequest struct {
-	Pattern        string
-	Scope          string
-	Scenario       string
-	BasePath       string
-	Limit          int
-	IncludeContent bool
+	Pattern         string
+	Scope           string
+	Scenario        string
+	BasePath        string
+	Limit           int
+	IncludeContent  bool
+	RequireComplete bool
 }
 
 // FileSearchResult describes a matched documentation file.
@@ -55,14 +65,15 @@ type FileSearchResult struct {
 
 // TextSearchRequest defines full-text search input.
 type TextSearchRequest struct {
-	Query         string
-	Scope         string
-	Scenario      string
-	BasePath      string
-	FileTypes     []string
-	CaseSensitive bool
-	Limit         int
-	ContextLines  int
+	Query           string
+	Scope           string
+	Scenario        string
+	BasePath        string
+	FileTypes       []string
+	CaseSensitive   bool
+	Limit           int
+	ContextLines    int
+	RequireComplete bool
 }
 
 // TextSearchMatch describes a text search match with optional context.

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	searchcontract "github.com/vrooli/ai-go/search"
 	"knowledge-observatory/internal/ports"
 )
 
@@ -543,8 +544,10 @@ func (q *Qdrant) ListCollections(ctx context.Context) ([]string, error) {
 }
 
 type countRequest struct {
-	Exact bool `json:"exact"`
+	Exact  bool           `json:"exact"`
+	Filter map[string]any `json:"filter,omitempty"`
 }
+
 type countResponse struct {
 	Result struct {
 		Count int `json:"count"`
@@ -562,7 +565,15 @@ func (q *Qdrant) CountPoints(ctx context.Context, collection string) (int, error
 	}
 	u.Path = fmt.Sprintf("%s/collections/%s/points/count", strings.TrimRight(u.Path, "/"), collection)
 
-	body, err := json.Marshal(countRequest{Exact: true})
+	body, err := json.Marshal(countRequest{
+		Exact: true,
+		Filter: map[string]any{
+			"must_not": []map[string]any{{
+				"key":   searchcontract.MetaSentinelPayloadKey,
+				"match": map[string]any{"value": true},
+			}},
+		},
+	})
 	if err != nil {
 		return 0, fmt.Errorf("failed to marshal count request: %w", err)
 	}

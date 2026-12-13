@@ -6,8 +6,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
-	"log"
 	"os"
 	"path"
 	"path/filepath"
@@ -47,14 +47,32 @@ var prunedDirs = map[string]struct{}{
 	"instances": {}, "gen": {}, "testdata": {}, "__pycache__": {}, ".venv": {},
 }
 
-// DocSource is KO's manifest-driven documentation Source. It walks every
-// docs/manifest.json across the repo (root + scenarios + template scenarios),
-// emits one SourceDoc per documentation file with manifest metadata, and
-// supplements scenario/project README.md and PRD.md files not registered in a
-// manifest. It implements github.com/vrooli/ai-go/search.Source.
+// DocSource is KO's manifest-aware documentation Source. It reads registered
+// documents first with their owner-declared metadata, sweeps each scenario and
+// project docs/ tree for unregistered prose, and supplements scenario/project
+// README.md and PRD.md files outside those trees. It implements
+// github.com/vrooli/ai-go/search.Source.
 type DocSource struct {
 	repoRoot      string
 	scenariosRoot string
+	walkDir       func(string, fs.WalkDirFunc) error
+}
+
+// SourceExclusion records a manifest-declared document that is intentionally
+// absent from the searchable corpus. It is metadata only; no document body is
+// read or synthesized for the excluded path.
+type SourceExclusion struct {
+	Scenario string `json:"scenario"`
+	Path     string `json:"path"`
+	Maturity string `json:"maturity"`
+	Reason   string `json:"reason"`
+}
+
+// SnapshotSource exposes explicit manifest exclusions alongside searchable
+// documents so generation plans can account for accepted absence separately
+// from an incomplete source read.
+type SnapshotSource interface {
+	LoadSnapshot(context.Context) ([]pkg.SourceDoc, []SourceExclusion, error)
 }
 
 var _ pkg.Source = (*DocSource)(nil)
@@ -77,49 +95,67 @@ func NewDocSource(scenariosRoot string) (*DocSource, error) {
 	return &DocSource{repoRoot: repoRoot, scenariosRoot: scenariosRoot}, nil
 }
 
-// LoadAll enumerates every documentation file as a SourceDoc. A failure to read
-// one manifest or file is logged and skipped — indexing never crashes. Output
-// is sorted by ID (repo-relative path) for deterministic planning.
+// LoadAll enumerates every documentation file as a SourceDoc. Discovery fails
+// as a whole when an expected manifest, walk, or document read fails so callers
+// cannot publish a partial corpus as complete. Output is sorted by ID.
 func (s *DocSource) LoadAll(ctx context.Context) ([]pkg.SourceDoc, error) {
+	docs, _, err := s.LoadSnapshot(ctx)
+	return docs, err
+}
+
+// LoadSnapshot returns searchable documents plus explicit absences declared by
+// the owning document manifests. Missing active, stub, or draft documents
+// remain errors; only missing, retired, deferred, and not-applicable entries
+// may be absent from disk.
+func (s *DocSource) LoadSnapshot(ctx context.Context) ([]pkg.SourceDoc, []SourceExclusion, error) {
 	seen := make(map[string]struct{}, 512)
 	out := make([]pkg.SourceDoc, 0, 512)
+	exclusions := make([]SourceExclusion, 0)
 
-	for _, manifestAbs := range s.findManifests(ctx) {
-		if err := ctx.Err(); err != nil {
-			return nil, err
+	manifests, err := s.findManifests(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, manifestAbs := range manifests {
+		if err := s.loadManifest(manifestAbs, seen, &out, &exclusions); err != nil {
+			return nil, nil, err
 		}
-		s.loadManifest(manifestAbs, seen, &out)
 	}
 
 	// Manifest-registered docs are added first (richest metadata wins via seen);
 	// the sweep then backfills any documentation file a manifest omitted so
 	// search coverage is complete, not manifest-gated.
-	s.supplementDocsTrees(seen, &out)
-	s.supplementReadmesAndPRDs(seen, &out)
+	if err := s.supplementDocsTrees(ctx, seen, &out); err != nil {
+		return nil, nil, err
+	}
+	if err := s.supplementReadmesAndPRDs(ctx, seen, &out); err != nil {
+		return nil, nil, err
+	}
 
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return out, nil
+	sort.Slice(exclusions, func(i, j int) bool {
+		if exclusions[i].Scenario != exclusions[j].Scenario {
+			return exclusions[i].Scenario < exclusions[j].Scenario
+		}
+		return exclusions[i].Path < exclusions[j].Path
+	})
+	return out, exclusions, nil
 }
 
 // findManifests collects every docs/manifest.json under the repo root, pruning
 // heavy/irrelevant directories.
-func (s *DocSource) findManifests(ctx context.Context) []string {
+func (s *DocSource) findManifests(ctx context.Context) ([]string, error) {
 	var manifests []string
-	_ = filepath.WalkDir(s.repoRoot, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			// Unreadable entry (e.g. permission-denied runtime dir): skip it
-			// and, if a directory, don't try to descend.
-			if d != nil && d.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
+	err := s.walk(s.repoRoot, func(p string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
 		}
-		if ctx.Err() != nil {
-			return filepath.SkipDir
+		if err := ctx.Err(); err != nil {
+			return err
 		}
 		if d.IsDir() {
 			if p != s.repoRoot {
-				if _, pruned := prunedDirs[d.Name()]; pruned {
+				if _, pruned := prunedDirs[d.Name()]; pruned || isCandidateWorkspaceDir(d.Name()) || s.isHiddenScenarioCheckout(p) {
 					return filepath.SkipDir
 				}
 			}
@@ -130,31 +166,65 @@ func (s *DocSource) findManifests(ctx context.Context) []string {
 		}
 		return nil
 	})
+	if err != nil {
+		return nil, fmt.Errorf("discover documentation manifests under %s: %w", s.repoRoot, err)
+	}
 	sort.Strings(manifests)
-	return manifests
+	return manifests, nil
+}
+
+// Candidate worktrees and hidden checkouts under scenarios/ are temporary
+// working copies, not source scenarios. Their manifests can lag file cleanup,
+// so excluding their roots is an explicit source-coverage rule.
+func isCandidateWorkspaceDir(name string) bool {
+	return strings.HasPrefix(name, ".candidate-")
+}
+
+func (s *DocSource) isHiddenScenarioCheckout(path string) bool {
+	rel, err := filepath.Rel(s.scenariosRoot, path)
+	if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+		return false
+	}
+	first := strings.Split(filepath.Clean(rel), string(filepath.Separator))[0]
+	return strings.HasPrefix(first, ".")
 }
 
 // loadManifest parses one manifest and appends a SourceDoc for each of its
 // documents (deduped against seen).
-func (s *DocSource) loadManifest(manifestAbs string, seen map[string]struct{}, out *[]pkg.SourceDoc) {
+func (s *DocSource) loadManifest(manifestAbs string, seen map[string]struct{}, out *[]pkg.SourceDoc, exclusions *[]SourceExclusion) error {
 	manifest, err := doccontract.LoadManifest(manifestAbs)
 	if err != nil {
-		log.Printf("[ko/aisearch] load manifest %s: %v", manifestAbs, err)
-		return
+		return fmt.Errorf("load documentation manifest %s: %w", manifestAbs, err)
 	}
 	// The base directory is the parent of docs/ (the scenario/project root),
 	// matching doccontract's NormalizeManifestPath convention (docs/<x>, or a
 	// bare path for ../ references that escape docs/).
 	baseDirAbs := filepath.Dir(filepath.Dir(manifestAbs))
 	scope, scenario := s.deriveScopeScenario(baseDirAbs)
+	generatedContract, err := s.templateGeneratedContract(baseDirAbs)
+	if err != nil {
+		return fmt.Errorf("load documentation manifest %s template contract: %w", manifestAbs, err)
+	}
 
 	for _, section := range manifest.Sections {
 		for _, doc := range section.Documents {
 			normalized := doccontract.NormalizeManifestPath(doc.Path)
 			if normalized == "" {
-				continue
+				return fmt.Errorf("load documentation manifest %s: invalid document path %q", manifestAbs, doc.Path)
 			}
 			fileAbs := filepath.Join(baseDirAbs, filepath.FromSlash(normalized))
+			if _, statErr := os.Stat(fileAbs); errors.Is(statErr, os.ErrNotExist) {
+				reason := ""
+				if allowsMissingManifestSource(doc.Maturity) {
+					reason = "declared_maturity"
+				} else if generatedContract != "" && normalized == generatedContract {
+					reason = "template_generated_output"
+				}
+				if reason != "" {
+					*exclusions = append(*exclusions, SourceExclusion{Scenario: scenario, Path: s.repoRelative(fileAbs), Maturity: strings.TrimSpace(doc.Maturity), Reason: reason})
+					continue
+				}
+			}
 			meta := docMeta{
 				docType:      strings.TrimSpace(doc.DocType),
 				title:        strings.TrimSpace(doc.Title),
@@ -167,8 +237,48 @@ func (s *DocSource) loadManifest(manifestAbs string, seen map[string]struct{}, o
 				origin:       SourceManifest,
 				knowledge:    doccontract.KnowledgeMetadata(doc, s.repoRelative(fileAbs)),
 			}
-			s.addDoc(fileAbs, meta, seen, out)
+			if err := s.addDoc(fileAbs, meta, seen, out); err != nil {
+				return fmt.Errorf("load documentation manifest %s document %q: %w", manifestAbs, doc.Path, err)
+			}
 		}
+	}
+	return nil
+}
+
+func (s *DocSource) templateGeneratedContract(baseDirAbs string) (string, error) {
+	templatesRoot := filepath.Join(s.repoRoot, "templates", "scenarios")
+	rel, err := filepath.Rel(templatesRoot, baseDirAbs)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", nil
+	}
+	data, err := os.ReadFile(filepath.Join(baseDirAbs, "template.json"))
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", nil
+		}
+		return "", err
+	}
+	var template struct {
+		Docs struct {
+			GeneratedDesignContract string `json:"generatedDesignContract"`
+		} `json:"docs"`
+	}
+	if err := json.Unmarshal(data, &template); err != nil {
+		return "", err
+	}
+	generated := strings.TrimSpace(template.Docs.GeneratedDesignContract)
+	if generated == "" {
+		return "", nil
+	}
+	return doccontract.NormalizeManifestPath(filepath.ToSlash(filepath.Join("..", generated))), nil
+}
+
+func allowsMissingManifestSource(maturity string) bool {
+	switch strings.TrimSpace(maturity) {
+	case "missing", "retired", "deferred", "not-applicable":
+		return true
+	default:
+		return false
 	}
 }
 
@@ -179,20 +289,26 @@ func (s *DocSource) loadManifest(manifestAbs string, seen map[string]struct{}, o
 // still become searchable with inferred metadata (title from first heading,
 // docType inferred). This makes search coverage a property of the filesystem,
 // not of manifest hygiene (plan §3.2 "all-docs discovery").
-func (s *DocSource) supplementDocsTrees(seen map[string]struct{}, out *[]pkg.SourceDoc) {
+func (s *DocSource) supplementDocsTrees(ctx context.Context, seen map[string]struct{}, out *[]pkg.SourceDoc) error {
 	type tree struct {
 		dirAbs   string
 		scope    string
 		scenario string
 	}
 	trees := []tree{{dirAbs: filepath.Join(s.repoRoot, "docs"), scope: ScopeProject}}
-	addScenarioTrees := func(parent string) {
+	addScenarioTrees := func(parent string, optional bool) error {
 		entries, err := os.ReadDir(parent)
 		if err != nil {
-			return
+			if optional && errors.Is(err, os.ErrNotExist) {
+				return nil
+			}
+			return fmt.Errorf("list documentation source directories %s: %w", parent, err)
 		}
 		for _, e := range entries {
 			if !e.IsDir() {
+				continue
+			}
+			if strings.HasPrefix(e.Name(), ".") {
 				continue
 			}
 			trees = append(trees, tree{
@@ -201,13 +317,21 @@ func (s *DocSource) supplementDocsTrees(seen map[string]struct{}, out *[]pkg.Sou
 				scenario: e.Name(),
 			})
 		}
+		return nil
 	}
-	addScenarioTrees(s.scenariosRoot)
-	addScenarioTrees(filepath.Join(s.repoRoot, "templates", "scenarios"))
+	if err := addScenarioTrees(s.scenariosRoot, false); err != nil {
+		return err
+	}
+	if err := addScenarioTrees(filepath.Join(s.repoRoot, "templates", "scenarios"), true); err != nil {
+		return err
+	}
 
 	for _, tr := range trees {
-		s.sweepDocsTree(tr.dirAbs, tr.scope, tr.scenario, seen, out)
+		if err := s.sweepDocsTree(ctx, tr.dirAbs, tr.scope, tr.scenario, seen, out); err != nil {
+			return err
+		}
 	}
+	return nil
 }
 
 // trackerFiles are filenames never indexed for search regardless of discovery
@@ -225,17 +349,23 @@ var trackerFiles = map[string]struct{}{
 // sweepDocsTree walks one docs/ directory, adding every text doc not already
 // seen. Pruned subdirectories (build output, runtime data, fixtures) are
 // skipped; tracker files are filtered centrally in addDoc.
-func (s *DocSource) sweepDocsTree(dirAbs, scope, scenario string, seen map[string]struct{}, out *[]pkg.SourceDoc) {
+func (s *DocSource) sweepDocsTree(ctx context.Context, dirAbs, scope, scenario string, seen map[string]struct{}, out *[]pkg.SourceDoc) error {
 	info, err := os.Stat(dirAbs)
-	if err != nil || !info.IsDir() {
-		return
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil // A source tree is optional when the repository has none.
+		}
+		return fmt.Errorf("inspect documentation tree %s: %w", dirAbs, err)
 	}
-	_ = filepath.WalkDir(dirAbs, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			if d != nil && d.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
+	if !info.IsDir() {
+		return fmt.Errorf("documentation tree %s is not a directory", dirAbs)
+	}
+	err = s.walk(dirAbs, func(p string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if err := ctx.Err(); err != nil {
+			return err
 		}
 		if d.IsDir() {
 			if _, pruned := prunedDirs[d.Name()]; pruned {
@@ -246,34 +376,55 @@ func (s *DocSource) sweepDocsTree(dirAbs, scope, scenario string, seen map[strin
 		if _, ok := docExtensions[strings.ToLower(filepath.Ext(p))]; !ok {
 			return nil
 		}
-		s.addDoc(p, docMeta{scope: scope, scenario: scenario, origin: SourceSweep}, seen, out)
+		if err := s.addDoc(p, docMeta{scope: scope, scenario: scenario, origin: SourceSweep}, seen, out); err != nil {
+			return err
+		}
 		return nil
 	})
+	if err != nil {
+		return fmt.Errorf("discover documentation under %s: %w", dirAbs, err)
+	}
+	return nil
+}
+
+func (s *DocSource) walk(root string, fn fs.WalkDirFunc) error {
+	if s.walkDir != nil {
+		return s.walkDir(root, fn)
+	}
+	return filepath.WalkDir(root, fn)
 }
 
 // supplementReadmesAndPRDs adds the project root and each scenario's README.md
 // and PRD.md when they were not already registered by a manifest, so a scenario
 // without a docs manifest is still discoverable.
-func (s *DocSource) supplementReadmesAndPRDs(seen map[string]struct{}, out *[]pkg.SourceDoc) {
+func (s *DocSource) supplementReadmesAndPRDs(ctx context.Context, seen map[string]struct{}, out *[]pkg.SourceDoc) error {
 	type loc struct {
 		dirAbs   string
 		scope    string
 		scenario string
 	}
 	locs := []loc{{dirAbs: s.repoRoot, scope: ScopeProject}}
-	if entries, err := os.ReadDir(s.scenariosRoot); err == nil {
-		for _, e := range entries {
-			if !e.IsDir() {
-				continue
-			}
-			locs = append(locs, loc{
-				dirAbs:   filepath.Join(s.scenariosRoot, e.Name()),
-				scope:    ScopeScenario,
-				scenario: e.Name(),
-			})
+	entries, err := os.ReadDir(s.scenariosRoot)
+	if err != nil {
+		return fmt.Errorf("list scenarios for README/PRD discovery %s: %w", s.scenariosRoot, err)
+	}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
 		}
+		if strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		locs = append(locs, loc{
+			dirAbs:   filepath.Join(s.scenariosRoot, e.Name()),
+			scope:    ScopeScenario,
+			scenario: e.Name(),
+		})
 	}
 	for _, l := range locs {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		for _, f := range []struct {
 			name    string
 			docType string
@@ -282,14 +433,17 @@ func (s *DocSource) supplementReadmesAndPRDs(seen map[string]struct{}, out *[]pk
 			{"README.md", "readme", SourceReadme},
 			{"PRD.md", "prd", SourcePRD},
 		} {
-			s.addDoc(filepath.Join(l.dirAbs, f.name), docMeta{
+			if err := s.addDoc(filepath.Join(l.dirAbs, f.name), docMeta{
 				docType:  f.docType,
 				scope:    l.scope,
 				scenario: l.scenario,
 				origin:   f.origin,
-			}, seen, out)
+			}, seen, out); err != nil {
+				return err
+			}
 		}
 	}
+	return nil
 }
 
 // docMeta is the metadata carried from discovery into a SourceDoc's payload.
@@ -308,32 +462,36 @@ type docMeta struct {
 
 // addDoc reads one file and appends a SourceDoc, deduping by repo-relative
 // path and skipping missing/oversized/non-text/out-of-repo files.
-func (s *DocSource) addDoc(fileAbs string, meta docMeta, seen map[string]struct{}, out *[]pkg.SourceDoc) {
+func (s *DocSource) addDoc(fileAbs string, meta docMeta, seen map[string]struct{}, out *[]pkg.SourceDoc) error {
 	relPath := s.repoRelative(fileAbs)
 	if relPath == "" || strings.HasPrefix(relPath, "../") {
-		return // escapes the repo root
+		return fmt.Errorf("source path escapes repository root: %s", fileAbs)
 	}
 	if _, ok := seen[relPath]; ok {
-		return
+		return nil
 	}
 	if _, ok := docExtensions[strings.ToLower(filepath.Ext(fileAbs))]; !ok {
-		return
+		return nil // Non-prose manifest artifacts are intentionally excluded.
 	}
 	if _, isTracker := trackerFiles[strings.ToLower(filepath.Base(fileAbs))]; isTracker {
-		return // internal status tracker: a valid doc, but never search-indexed
+		return nil // Internal status trackers are intentionally excluded.
 	}
 	info, err := os.Stat(fileAbs)
-	if err != nil || info.IsDir() {
-		return // referenced doc not yet written; the manifest validator flags it
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) && (meta.origin == SourceReadme || meta.origin == SourcePRD) {
+			return nil // Root README/PRD supplements are optional.
+		}
+		return fmt.Errorf("stat source document %s: %w", relPath, err)
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("source document %s is not a regular file", relPath)
 	}
 	if info.Size() > maxDocBytes {
-		log.Printf("[ko/aisearch] skip oversized doc %s (%d bytes)", relPath, info.Size())
-		return
+		return nil // Oversized documents are an intentional bounded-index exclusion.
 	}
 	body, err := os.ReadFile(fileAbs)
 	if err != nil {
-		log.Printf("[ko/aisearch] read doc %s: %v", relPath, err)
-		return
+		return fmt.Errorf("read source document %s: %w", relPath, err)
 	}
 	seen[relPath] = struct{}{}
 
@@ -379,6 +537,7 @@ func (s *DocSource) addDoc(fileAbs string, meta docMeta, seen map[string]struct{
 		Body:        string(body),
 		Meta:        payload,
 	})
+	return nil
 }
 
 // pathPrefixes returns the ancestor directory prefixes of a repo-relative path,

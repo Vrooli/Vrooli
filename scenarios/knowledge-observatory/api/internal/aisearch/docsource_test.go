@@ -2,8 +2,11 @@ package aisearch
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	pkg "github.com/vrooli/ai-go/search"
@@ -20,8 +23,8 @@ func writeFile(t *testing.T, path, content string) {
 }
 
 // buildFixtureRepo lays out a small repo with a 1.2.0 root manifest and a v2
-// scenario manifest, plus an un-manifested scenario, a missing referenced doc,
-// a non-markdown referenced artifact, and a pruned node_modules manifest.
+// scenario manifest, plus an un-manifested scenario, a non-markdown referenced
+// artifact, and a pruned node_modules manifest.
 func buildFixtureRepo(t *testing.T) (repoRoot, scenariosRoot string) {
 	t.Helper()
 	repoRoot = t.TempDir()
@@ -41,8 +44,8 @@ func buildFixtureRepo(t *testing.T) (repoRoot, scenariosRoot string) {
 	writeFile(t, filepath.Join(repoRoot, "docs", "QUICKSTART.md"), "# Quick Start\n\nGet going fast.")
 	writeFile(t, filepath.Join(repoRoot, "docs", "concepts", "ARCH.md"), "# Architecture\n\nHow it fits together.")
 
-	// Scenario foo: v2 manifest referencing ../README.md, a guide, a missing
-	// doc, and a non-markdown schema.
+	// Scenario foo: v2 manifest referencing ../README.md, a guide, and a
+	// non-markdown schema.
 	writeFile(t, filepath.Join(scenariosRoot, "foo", "docs", "manifest.json"), `{
       "version": "2.0.0",
       "contract": {"kind": "scenario-docs", "schema": "scenario-docs-manifest/v2", "maturityValues": ["active"], "stages": ["generated"]},
@@ -50,7 +53,6 @@ func buildFixtureRepo(t *testing.T) (repoRoot, scenariosRoot string) {
         {"id": "g", "title": "Getting Started", "documents": [
           {"path": "../README.md", "docType": "readme", "title": "README", "description": "Top-level summary", "audience": ["users","agents"], "canonicalFor": ["entrypoint"], "maturity": "active", "requiredBy": ["generated"], "completion": "required"},
           {"path": "guides/SETUP.md", "docType": "guide", "title": "Setup", "maturity": "active", "requiredBy": ["generated"], "completion": "required"},
-          {"path": "MISSING.md", "docType": "guide", "title": "Missing", "maturity": "active", "requiredBy": ["generated"], "completion": "required"},
           {"path": "schema.json", "docType": "reference", "title": "Schema", "maturity": "active", "requiredBy": ["generated"], "completion": "required"}
         ]}
       ]
@@ -117,10 +119,7 @@ func TestDocSourceDiscoversManifestsAndSupplements(t *testing.T) {
 		}
 	}
 
-	// Missing referenced doc and non-markdown artifact are skipped.
-	if _, ok := byID["scenarios/foo/docs/MISSING.md"]; ok {
-		t.Error("MISSING.md should be skipped")
-	}
+	// Non-markdown manifest artifacts are intentionally skipped.
 	if _, ok := byID["scenarios/foo/docs/schema.json"]; ok {
 		t.Error("non-markdown schema.json should be skipped")
 	}
@@ -129,6 +128,193 @@ func TestDocSourceDiscoversManifestsAndSupplements(t *testing.T) {
 		if filepath.Base(filepath.Dir(id)) == "node_modules" {
 			t.Errorf("pruned dir leaked into index: %q", id)
 		}
+	}
+}
+
+func TestDocSourceExcludesCandidateWorktreesAndHiddenScenarioCheckouts(t *testing.T) {
+	repoRoot, scenariosRoot := buildFixtureRepo(t)
+	// Temporary worktree manifests may reference files removed during cleanup.
+	// They are intentionally outside the corpus, as recorded by the Gate 0
+	// scanner's explicit worktree exclusions.
+	writeFile(t, filepath.Join(repoRoot, ".candidate-test", "scenarios", "broken", "docs", "manifest.json"), `{"sections":[{"documents":[{"path":"deleted.md"}]}]}`)
+	writeFile(t, filepath.Join(scenariosRoot, ".scratch-checkout", "docs", "manifest.json"), `{"sections":[{"documents":[{"path":"deleted.md"}]}]}`)
+	src, err := NewDocSource(scenariosRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	docs, err := src.LoadAll(context.Background())
+	if err != nil {
+		t.Fatalf("LoadAll() should apply explicit worktree exclusions: %v", err)
+	}
+	for _, doc := range docs {
+		if strings.Contains(doc.ID, ".candidate-test") || strings.Contains(doc.ID, ".scratch-checkout") {
+			t.Errorf("temporary checkout leaked into documentation corpus: %q", doc.ID)
+		}
+	}
+}
+
+func TestDocSourceFailsClosedOnManifestAndSourceReadErrors(t *testing.T) {
+	t.Run("malformed manifest", func(t *testing.T) {
+		_, scenariosRoot := buildFixtureRepo(t)
+		writeFile(t, filepath.Join(scenariosRoot, "foo", "docs", "manifest.json"), `{not json`)
+		src, _ := NewDocSource(scenariosRoot)
+		if docs, err := src.LoadAll(context.Background()); err == nil || docs != nil {
+			t.Fatalf("LoadAll returned partial corpus after malformed manifest: docs=%d err=%v", len(docs), err)
+		}
+	})
+
+	t.Run("missing manifest document", func(t *testing.T) {
+		repo := t.TempDir()
+		scenariosRoot := filepath.Join(repo, "scenarios")
+		if err := os.MkdirAll(scenariosRoot, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, filepath.Join(repo, "docs", "manifest.json"), `{"sections":[{"documents":[{"path":"missing.md"}]}]}`)
+		src, err := NewDocSource(scenariosRoot)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if docs, err := src.LoadAll(context.Background()); err == nil || docs != nil {
+			t.Fatalf("LoadAll returned partial corpus for missing manifest source: docs=%d err=%v", len(docs), err)
+		}
+	})
+
+	t.Run("manifest declared absences are recorded", func(t *testing.T) {
+		repo := t.TempDir()
+		scenariosRoot := filepath.Join(repo, "scenarios")
+		if err := os.MkdirAll(scenariosRoot, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, filepath.Join(repo, "docs", "manifest.json"), `{
+		  "sections": [{"documents": [
+		    {"path":"old.md", "maturity":"retired"},
+		    {"path":"planned.md", "maturity":"deferred"},
+		    {"path":"absent.md", "maturity":"missing"},
+		    {"path":"n/a.md", "maturity":"not-applicable"}
+		  ]}]
+		}`)
+		src, err := NewDocSource(scenariosRoot)
+		if err != nil {
+			t.Fatal(err)
+		}
+		docs, exclusions, err := src.LoadSnapshot(context.Background())
+		if err != nil {
+			t.Fatalf("LoadSnapshot: %v", err)
+		}
+		if len(docs) != 0 {
+			t.Fatalf("documents = %d, want none", len(docs))
+		}
+		if len(exclusions) != 4 {
+			t.Fatalf("exclusions = %#v, want four declared absences", exclusions)
+		}
+		for i := 1; i < len(exclusions); i++ {
+			if exclusions[i-1].Path > exclusions[i].Path {
+				t.Fatalf("exclusions are not sorted: %#v", exclusions)
+			}
+		}
+		for _, exclusion := range exclusions {
+			if exclusion.Reason != "declared_maturity" {
+				t.Fatalf("unexpected absence reason: %#v", exclusion)
+			}
+		}
+		snapshot, err := NewDocumentSnapshot(context.Background(), src)
+		if err != nil {
+			t.Fatalf("NewDocumentSnapshot: %v", err)
+		}
+		receipt := snapshot.Receipt()
+		if receipt.ExcludedSourceCount != 4 || receipt.ExclusionDigest == "" || len(receipt.Exclusions) != 4 {
+			t.Fatalf("snapshot exclusion receipt = %#v, want four exclusions and a digest", receipt)
+		}
+	})
+
+	t.Run("template generated design contract is an explicit exclusion", func(t *testing.T) {
+		repo := t.TempDir()
+		scenariosRoot := filepath.Join(repo, "scenarios")
+		templateRoot := filepath.Join(repo, "templates", "scenarios", "sample")
+		if err := os.MkdirAll(scenariosRoot, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, filepath.Join(templateRoot, "template.json"), `{"docs":{"generatedDesignContract":"DESIGN.md"}}`)
+		writeFile(t, filepath.Join(templateRoot, "docs", "manifest.json"), `{"sections":[{"documents":[{"path":"../DESIGN.md","docType":"design","title":"Design Contract","maturity":"active"}]}]}`)
+		src, err := NewDocSource(scenariosRoot)
+		if err != nil {
+			t.Fatal(err)
+		}
+		docs, exclusions, err := src.LoadSnapshot(context.Background())
+		if err != nil {
+			t.Fatalf("LoadSnapshot: %v", err)
+		}
+		if len(docs) != 0 || len(exclusions) != 1 {
+			t.Fatalf("snapshot docs/exclusions = %d/%#v, want 0/one", len(docs), exclusions)
+		}
+		if exclusions[0].Path != "templates/scenarios/sample/DESIGN.md" || exclusions[0].Reason != "template_generated_output" {
+			t.Fatalf("template output exclusion = %#v", exclusions[0])
+		}
+	})
+
+	t.Run("manifest document is not a regular file", func(t *testing.T) {
+		repo := t.TempDir()
+		scenariosRoot := filepath.Join(repo, "scenarios")
+		if err := os.MkdirAll(scenariosRoot, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, filepath.Join(repo, "docs", "manifest.json"), `{"sections":[{"documents":[{"path":"folder.md"}]}]}`)
+		if err := os.MkdirAll(filepath.Join(repo, "docs", "folder.md"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		src, _ := NewDocSource(scenariosRoot)
+		if docs, err := src.LoadAll(context.Background()); err == nil || docs != nil {
+			t.Fatalf("LoadAll returned partial corpus for unreadable source: docs=%d err=%v", len(docs), err)
+		}
+	})
+
+	t.Run("unexpected walk failure", func(t *testing.T) {
+		_, scenariosRoot := buildFixtureRepo(t)
+		src, _ := NewDocSource(scenariosRoot)
+		walkErr := errors.New("injected walk failure")
+		src.walkDir = func(root string, fn fs.WalkDirFunc) error {
+			if root == src.repoRoot {
+				return filepath.WalkDir(root, fn)
+			}
+			return walkErr
+		}
+		if docs, err := src.LoadAll(context.Background()); !errors.Is(err, walkErr) || docs != nil {
+			t.Fatalf("LoadAll returned partial corpus after walk error: docs=%d err=%v", len(docs), err)
+		}
+	})
+
+	t.Run("manifest discovery walk failure", func(t *testing.T) {
+		_, scenariosRoot := buildFixtureRepo(t)
+		src, _ := NewDocSource(scenariosRoot)
+		walkErr := errors.New("injected manifest discovery failure")
+		src.walkDir = func(string, fs.WalkDirFunc) error { return walkErr }
+		if docs, err := src.LoadAll(context.Background()); !errors.Is(err, walkErr) || docs != nil {
+			t.Fatalf("LoadAll returned partial corpus after manifest walk error: docs=%d err=%v", len(docs), err)
+		}
+	})
+}
+
+func TestDocSourceKeepsExplicitExclusions(t *testing.T) {
+	_, scenariosRoot := buildFixtureRepo(t)
+	large := filepath.Join(scenariosRoot, "foo", "docs", "large.md")
+	writeFile(t, large, strings.Repeat("x", maxDocBytes+1))
+	src, _ := NewDocSource(scenariosRoot)
+	docs, err := src.LoadAll(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := loadByID(docs)
+	for _, id := range []string{
+		"scenarios/foo/docs/internal/PROGRESS.md", // tracker file
+		"scenarios/foo/docs/schema.json",          // excluded extension
+		"scenarios/foo/docs/large.md",             // size limit
+	} {
+		if _, ok := byID[id]; ok {
+			t.Errorf("intentionally excluded source was indexed: %s", id)
+		}
+	}
+	if _, ok := byID["scenarios/foo/node_modules/pkg/docs/manifest.json"]; ok {
+		t.Fatal("manifest under pruned node_modules was discovered")
 	}
 }
 

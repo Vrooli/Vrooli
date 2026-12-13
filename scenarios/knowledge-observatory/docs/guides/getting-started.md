@@ -75,7 +75,7 @@ authoritative Program Runtime contracts. After changing those contracts, run
 `python3 scenarios/knowledge-observatory/tools/generate_program_table.py --write`;
 use `--check` in validation to detect drift.
 
-<!-- BEGIN GENERATED PROGRAM TABLE source=.vrooli/program-runtime/*.json source_sha256=fc454bb013c975e6edd7d105eac04ecae245fce28abb69d33ae0a5d4950511cd block_sha256=10e188070fccb88906c4e294dadd2d0758d450ecc530357d0a30fa235aaf6f92 -->
+<!-- BEGIN GENERATED PROGRAM TABLE source=.vrooli/program-runtime/*.json source_sha256=c6f113e49b333a45f2cbd57a3a5a38fe0c8bb80150d0b0ce1760587fe42b2f16 block_sha256=10e188070fccb88906c4e294dadd2d0758d450ecc530357d0a30fa235aaf6f92 -->
 | Program | Contract inputs | Purpose | Output signals |
 |---|---|---|---|
 | `knowledge-observatory.candidate-inventory` | `paths` (array, required), `base_path` (string, required), `intent` (string, optional), `max_files` (integer, default 100) | Produce bounded, provenance-aware documentation candidates for owner review without editing source files. | **candidates**: Bounded source candidates and owner hints. |

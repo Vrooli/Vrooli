@@ -3,6 +3,7 @@ package main
 // DOC: docs/reference/api-endpoints.md#documentation-search
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -119,12 +120,13 @@ func (s *Server) handleDocsSearchFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	results, err := s.docSearchService.SearchFiles(r.Context(), docsearch.FileSearchRequest{
-		Pattern:        req.Pattern,
-		Scope:          req.Scope,
-		Scenario:       req.Scenario,
-		BasePath:       req.BasePath,
-		Limit:          req.Limit,
-		IncludeContent: req.IncludeContent,
+		Pattern:         req.Pattern,
+		Scope:           req.Scope,
+		Scenario:        req.Scenario,
+		BasePath:        req.BasePath,
+		Limit:           req.Limit,
+		IncludeContent:  req.IncludeContent,
+		RequireComplete: true,
 	})
 	if err != nil {
 		respondDocSearchError(w, err)
@@ -157,14 +159,15 @@ func (s *Server) handleDocsSearchText(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	results, err := s.docSearchService.SearchText(r.Context(), docsearch.TextSearchRequest{
-		Query:         req.Query,
-		Scope:         req.Scope,
-		Scenario:      req.Scenario,
-		BasePath:      req.BasePath,
-		FileTypes:     req.FileTypes,
-		CaseSensitive: req.CaseSensitive,
-		Limit:         req.Limit,
-		ContextLines:  req.ContextLines,
+		Query:           req.Query,
+		Scope:           req.Scope,
+		Scenario:        req.Scenario,
+		BasePath:        req.BasePath,
+		FileTypes:       req.FileTypes,
+		CaseSensitive:   req.CaseSensitive,
+		Limit:           req.Limit,
+		ContextLines:    req.ContextLines,
+		RequireComplete: true,
 	})
 	if err != nil {
 		respondDocSearchError(w, err)
@@ -277,6 +280,8 @@ func (s *Server) handleListScenarios(w http.ResponseWriter, r *http.Request) {
 
 func respondDocSearchError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, docsearch.ErrSearchCoverageUnavailable):
+		respondWithError(w, http.StatusServiceUnavailable, err)
 	case err == docsearch.ErrPatternRequired,
 		err == docsearch.ErrQueryRequired,
 		err == docsearch.ErrScopeInvalid,

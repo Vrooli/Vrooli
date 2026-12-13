@@ -370,6 +370,48 @@ export interface CollectionRecordsResponse {
   records: CollectionRecordPreview[];
 }
 
+function parseCollectionRecordsResponse(value: unknown, expectedCollection: string): CollectionRecordsResponse {
+  const invalid = () => new Error("Invalid collection records response");
+  if (!isRecord(value)) throw invalid();
+
+  const { collection, total_count, offset, limit, next_offset, records } = value;
+  const isCount = (entry: unknown): entry is number =>
+    typeof entry === "number" && Number.isSafeInteger(entry) && entry >= 0;
+  if (
+    collection !== expectedCollection ||
+    !isCount(total_count) ||
+    !isCount(offset) ||
+    offset > total_count ||
+    !isCount(limit) ||
+    limit === 0 ||
+    !Array.isArray(records)
+  ) {
+    throw invalid();
+  }
+
+  if (
+    records.some(
+      (record) => !isRecord(record) || typeof record.id !== "string" || record.id.trim().length === 0
+    )
+  ) {
+    throw invalid();
+  }
+
+  const pageEnd = offset + records.length;
+  if (pageEnd > total_count) throw invalid();
+  if (
+    next_offset !== undefined &&
+    (!isCount(next_offset) || next_offset !== pageEnd || next_offset <= offset || next_offset >= total_count)
+  ) {
+    throw invalid();
+  }
+  // A page that omits its continuation while claiming more rows remain would
+  // silently strand those records and make a partial read look complete.
+  if (next_offset === undefined && offset + records.length < total_count) throw invalid();
+
+  return value as unknown as CollectionRecordsResponse;
+}
+
 export interface CollectionDeleteResponse {
   collection: string;
   deleted: boolean;
@@ -473,7 +515,7 @@ export async function fetchCollectionRecords(
         : `Collection records fetch failed: ${res.status}`;
     throw new Error(errorMessage);
   }
-  return (await res.json()) as CollectionRecordsResponse;
+  return parseCollectionRecordsResponse(await res.json(), collection);
 }
 
 export async function runCollectionDelete(collection: string): Promise<CollectionDeleteResponse> {

@@ -10,6 +10,7 @@ package modules
 import (
 	apidb "github.com/vrooli/api-core/database"
 
+	"knowledge-observatory/internal/aisearch"
 	"knowledge-observatory/internal/alerts"
 	localdb "knowledge-observatory/internal/database"
 	"knowledge-observatory/internal/deepsearch"
@@ -31,6 +32,7 @@ import (
 func AllSchemas() []apidb.SchemaProvider {
 	return []apidb.SchemaProvider{
 		apidb.SchemaProviderFunc(localdb.SystemSchema),
+		apidb.SchemaProviderFunc(aisearch.GenerationCatalogSchema),
 		apidb.SchemaProviderFunc(alerts.Schema),
 		apidb.SchemaProviderFunc(deepsearch.Schema),
 		apidb.SchemaProviderFunc(docaccess.Schema),

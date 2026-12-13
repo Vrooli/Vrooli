@@ -384,6 +384,11 @@ Quick search, documentation health, scenario coverage, and activity feed are sur
 [CODE: ui/src/surfaces/dashboard/components/ActivityFeed.tsx]
 [CODE: ui/src/shared/lib/activityStore.ts]
 
+### UI Testing
+Vitest uses the shared React/Vite profile from `@vrooli/react-component-library/tooling/scenario-vite-config.mjs` for jsdom, setup registration, and V8 coverage policy. The KO setup registers Testing Library matchers in `ui/src/test-setup.ts`. Component tests render through `ui/src/test-utils/renderWithProviders.tsx`, which delegates provider behavior to the shared `@vrooli/api-base/testing` helper. The UI ESLint config keeps test utilities and feature mocks out of production imports; hook tests use `renderHook` with an explicit wrapper where needed.
+
+Run `pnpm test`, `pnpm run type-check`, or `pnpm run test:coverage` from `ui/` for the respective checks.
+
 ---
 
 ## Integrations

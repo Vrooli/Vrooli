@@ -28,9 +28,10 @@ const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
+  extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children">,
     VariantProps<typeof buttonVariants> {
   asChild?: boolean;
+  children: React.ReactNode;
 }
 
 export function Button({ className, variant, size, asChild = false, ...props }: ButtonProps) {

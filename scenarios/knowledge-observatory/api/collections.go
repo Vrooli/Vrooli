@@ -47,6 +47,8 @@ type collectionRecordsResponse struct {
 	Records    []collectionRecordPreview `json:"records"`
 }
 
+const maxCollectionRecordPoints = 100000
+
 type collectionRecordPreview struct {
 	ID             string                 `json:"id"`
 	Namespace      string                 `json:"namespace,omitempty"`
@@ -151,9 +153,13 @@ func (s *Server) handleCollectionRecords(w http.ResponseWriter, r *http.Request)
 		appliedFilter = filter
 	}
 
-	points, err := s.scrollCollectionPoints(r.Context(), collection, 100000, false, appliedFilter)
+	points, truncated, err := s.scrollCollectionPoints(r.Context(), collection, maxCollectionRecordPoints, false, appliedFilter)
 	if err != nil {
 		s.respondError(w, http.StatusInternalServerError, "failed to inspect collection points")
+		return
+	}
+	if truncated {
+		s.respondError(w, http.StatusServiceUnavailable, "collection records exceed the complete-read limit")
 		return
 	}
 

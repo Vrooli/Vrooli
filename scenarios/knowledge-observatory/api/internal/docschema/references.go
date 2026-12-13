@@ -6,7 +6,7 @@ import (
 	"github.com/vrooli/api-core/relationshiprefs"
 )
 
-// DOC: ../prompt-manager/skills/core/documentation-health.md#bidirectional-reference-format
+// DOC: ../prompt-manager/store/skills/packs/core/documentation-health/SKILL.md#4-bidirectional-reference-format
 
 type ReferenceKind string
 

@@ -7,7 +7,7 @@ envelope = {"program": "knowledge-observatory.candidate-inventory", "version": "
 def safe_path(value):
     return isinstance(value, str) and 0 < len(value) <= 500 and not value.startswith(("/", "\\")) and ".." not in value.split("/") and not any(c in value for c in ("\\", ":", "\x00"))
 
-def validate():
+def validate_inputs():
     if not isinstance(inputs, dict) or set(inputs) - {"paths", "base_path", "intent", "max_files"}:
         return program.fail("failed", "invalid_input", "unsupported input", envelope["phase"])
     paths = inputs.get("paths")
@@ -45,6 +45,6 @@ def report():
 
 state = "validate"
 while state:
-    if state == "validate": state = validate()
+    if state == "validate": state = validate_inputs()
     elif state == "collect": state = collect()
     elif state == "report": report(); state = None

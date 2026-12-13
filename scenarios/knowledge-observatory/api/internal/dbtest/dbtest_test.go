@@ -23,9 +23,10 @@ func TestNewAppliesEverySchema(t *testing.T) {
 	if err != nil {
 		t.Fatalf("count tables: %v", err)
 	}
-	// One per table owned by a domain; see docs/internal/STORAGE_AUDIT.md §2.
-	if tables != 13 {
-		t.Errorf("created %d tables, want the 13 owned across all domains", tables)
+	// Includes the original domain tables plus KO generation catalog, source
+	// inventory, durable exclusion receipts, and shared alias mutation boundary.
+	if tables != 17 {
+		t.Errorf("created %d tables, want the 17 registered by all schemas", tables)
 	}
 
 	var views int

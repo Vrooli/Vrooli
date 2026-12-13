@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import { renderWithProviders } from "../../../test-utils";
 import { DeepSearchPanel, type DeepSearchPanelProps } from "./DeepSearchPanel";
 import { selectors } from "../../../consts/selectors";
 
@@ -32,13 +33,13 @@ const createProps = (overrides: Partial<DeepSearchPanelProps> = {}): DeepSearchP
 
 describe("DeepSearchPanel", () => {
   it("renders empty state fields", () => {
-    render(<DeepSearchPanel {...createProps()} />);
+    renderWithProviders(<DeepSearchPanel {...createProps()} />);
     expect(screen.getByText(/Deep documentation search/i)).toBeDefined();
     expect(screen.getByLabelText(/Scope/i)).toBeDefined();
   });
 
   it("renders results when provided", () => {
-    render(
+    renderWithProviders(
       <DeepSearchPanel
         {...createProps({
           hasResults: true,
@@ -63,7 +64,7 @@ describe("DeepSearchPanel", () => {
   });
 
   it("shows error message when present", () => {
-    render(<DeepSearchPanel {...createProps({ errorMessage: "Failed" })} />);
+    renderWithProviders(<DeepSearchPanel {...createProps({ errorMessage: "Failed" })} />);
     expect(screen.getByText(/Deep Search Error/i)).toBeDefined();
   });
 });

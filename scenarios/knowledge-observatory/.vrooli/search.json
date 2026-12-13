@@ -187,19 +187,17 @@
           },
           {
             "id": "project-design-governance",
-            "query": "design language system governance for scenario user interfaces",
+            "query": "What are the design system governance and versioning rules for scenario UI kits?",
             "scope": "global",
             "tags": [
               "strong",
               "design"
             ],
             "expect_ids": [
-              "docs/design/README.md",
-              "docs/design/governance.md",
-              "docs/design/registry.md"
+              "docs/design/README.md"
             ],
             "expect_within_top_k": 5,
-            "note": "Primary path: docs/design/README.md. Design canon docs."
+            "note": "The prior governance.md and registry.md paths no longer exist; the current design-system overview owns these rules."
           },
           {
             "id": "config-resources",
@@ -259,19 +257,18 @@
             "note": "Primary path: docs/configuration/profiles.md. Setup profiles."
           },
           {
-            "id": "deployment-storage",
-            "query": "where does deployment data get stored",
+            "id": "deployment-flow",
+            "query": "How does a target-specific Vrooli deployment move from dependency planning through packaging, preflight, evidence, and publication?",
             "scope": "global",
             "tags": [
               "weak-real",
               "deployment"
             ],
             "expect_ids": [
-              "docs/deployment/storage.md",
               "docs/deployment/README.md"
             ],
             "expect_within_top_k": 5,
-            "note": "Primary path: docs/deployment/storage.md. Deployment storage."
+            "note": "Replaces the stale broad deployment-storage case. The old expected bundle-storage note is narrow and not the answer to a general runtime-storage question; that no-hit/relevance gap remains documented separately."
           },
           {
             "id": "development-proto",
@@ -289,18 +286,17 @@
           },
           {
             "id": "agent-layers",
-            "query": "the layers of the agent system",
+            "query": "What are the control layers in Vrooli's agent system and how does authority cascade between them?",
             "scope": "global",
             "tags": [
               "strong",
               "agent-system"
             ],
             "expect_ids": [
-              "docs/agent-system/LAYERS.md",
-              "docs/agent-system/PRIMITIVES.md"
+              "docs/agent-system/RULES.md"
             ],
             "expect_within_top_k": 5,
-            "note": "Primary path: docs/agent-system/LAYERS.md. Agent-system architecture."
+            "note": "The old LAYERS.md and PRIMITIVES.md targets are retired; RULES.md owns the current cascading-control frame."
           },
           {
             "id": "agent-skill-authoring",
@@ -318,45 +314,45 @@
           },
           {
             "id": "agent-promotion-ladder",
-            "query": "promotion ladder for graduating agent capabilities",
+            "query": "Where is the skill promotion ladder and how do skills advance into programs and scenario commands?",
             "scope": "global",
             "tags": [
               "strong",
               "agent-system"
             ],
             "expect_ids": [
-              "docs/agent-system/PROMOTION_LADDER.md"
+              "docs/agent-system/SKILL_AUTHORING.md"
             ],
             "expect_within_top_k": 5,
-            "note": "Primary path: docs/agent-system/PROMOTION_LADDER.md. Promotion ladder."
+            "note": "The promotion ladder now lives in SKILL_AUTHORING.md."
           },
           {
             "id": "agent-deprecation-policy",
-            "query": "policy for deprecating and removing capabilities",
+            "query": "What are the retirement rules for an agent-system capability, including evidence and archive path?",
             "scope": "global",
             "tags": [
               "strong",
               "agent-system"
             ],
             "expect_ids": [
-              "docs/agent-system/DEPRECATION_POLICY.md"
+              "docs/agent-system/SCENARIO_DEVELOPMENT.md"
             ],
             "expect_within_top_k": 5,
-            "note": "Primary path: docs/agent-system/DEPRECATION_POLICY.md. Deprecation policy."
+            "note": "The retirement policy is maintained in SCENARIO_DEVELOPMENT.md; the prior DEPRECATION_POLICY.md path is absent."
           },
           {
             "id": "agent-shared-package-testing",
-            "query": "how to test shared go packages",
+            "query": "Where are shared package test-helper conventions documented, and when should a package own a helper package?",
             "scope": "global",
             "tags": [
               "strong",
               "agent-system"
             ],
             "expect_ids": [
-              "docs/agent-system/SHARED_PACKAGE_TESTING.md"
+              "docs/TESTING.md"
             ],
             "expect_within_top_k": 5,
-            "note": "Primary path: docs/agent-system/SHARED_PACKAGE_TESTING.md. Shared package testing."
+            "note": "Shared package helper rules now live in docs/TESTING.md; the prior SHARED_PACKAGE_TESTING.md path is absent."
           },
           {
             "id": "cli-health-architecture-scoped",

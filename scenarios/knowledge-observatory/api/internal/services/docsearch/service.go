@@ -2,6 +2,8 @@ package docsearch
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -51,8 +53,11 @@ func (s *Service) scenarioPath(name string) (string, error) {
 	}
 	path := filepath.Join(s.scenariosRoot, name)
 	info, err := os.Stat(path)
-	if err != nil || !info.IsDir() {
+	if errors.Is(err, fs.ErrNotExist) || err == nil && !info.IsDir() {
 		return "", ErrScenarioRequired
+	}
+	if err != nil {
+		return "", searchCoverageError("stat scenario "+name, err)
 	}
 	return path, nil
 }
@@ -71,8 +76,11 @@ func (s *Service) resolveBasePath(base string) (string, error) {
 		abs = base
 	}
 	info, err := os.Stat(abs)
-	if err != nil {
+	if errors.Is(err, fs.ErrNotExist) {
 		return "", ErrBasePathRequired
+	}
+	if err != nil {
+		return "", searchCoverageError("stat search base", err)
 	}
 	if !info.IsDir() {
 		return "", ErrBasePathRequired
@@ -111,20 +119,33 @@ func isDocFile(path string) bool {
 }
 
 func (s *Service) collectDocFiles(ctx context.Context, scope, scenario, basePath string) ([]docFile, error) {
+	var files []docFile
+	var err error
 	switch scope {
 	case ScopeScenario:
-		return s.collectScenarioDocs(ctx, scenario)
+		files, err = s.collectScenarioDocs(ctx, scenario)
 	case ScopePath:
 		root, err := s.resolveBasePath(basePath)
 		if err != nil {
 			return nil, err
 		}
-		return s.collectPathDocs(ctx, root)
+		files, err = s.collectPathDocs(ctx, root)
 	case ScopeGlobal:
-		return s.collectGlobalDocs(ctx)
+		files, err = s.collectGlobalDocs(ctx)
 	default:
 		return nil, ErrScopeInvalid
 	}
+	if err != nil {
+		if errors.Is(err, ErrSearchCoverageUnavailable) ||
+			errors.Is(err, ErrScenarioRequired) ||
+			errors.Is(err, ErrBasePathRequired) ||
+			errors.Is(err, ErrBasePathInvalid) ||
+			errors.Is(err, ErrScopeInvalid) {
+			return nil, err
+		}
+		return nil, searchCoverageError("collect documentation files", err)
+	}
+	return files, nil
 }
 
 func (s *Service) collectScenarioDocs(ctx context.Context, scenario string) ([]docFile, error) {
@@ -136,7 +157,11 @@ func (s *Service) collectScenarioDocs(ctx context.Context, scenario string) ([]d
 	rootDocs := []string{"README.md", "PRD.md"}
 	for _, name := range rootDocs {
 		candidate := filepath.Join(scenarioPath, name)
-		if exists(candidate) {
+		present, err := exists(candidate)
+		if err != nil {
+			return nil, searchCoverageError("stat "+s.repoRelative(candidate), err)
+		}
+		if present {
 			out = append(out, docFile{Path: candidate, Scenario: scenario, RelBase: scenarioPath})
 		}
 	}
@@ -154,7 +179,11 @@ func (s *Service) collectGlobalDocs(ctx context.Context) ([]docFile, error) {
 		rootDocs := []string{"README.md", "PRD.md"}
 		for _, name := range rootDocs {
 			candidate := filepath.Join(s.repoRoot, name)
-			if exists(candidate) {
+			present, err := exists(candidate)
+			if err != nil {
+				return nil, searchCoverageError("stat "+s.repoRelative(candidate), err)
+			}
+			if present {
 				out = append(out, docFile{Path: candidate, RelBase: s.repoRoot})
 			}
 		}
@@ -173,7 +202,7 @@ func (s *Service) collectGlobalDocs(ctx context.Context) ([]docFile, error) {
 	for _, scenario := range scenarios {
 		files, err := s.collectScenarioDocs(ctx, scenario)
 		if err != nil {
-			continue
+			return nil, searchCoverageError("scan scenario "+scenario, err)
 		}
 		out = append(out, files...)
 	}
@@ -206,8 +235,14 @@ func (s *Service) listScenarioNames() ([]string, error) {
 
 func walkDocsDir(ctx context.Context, root, scenario, relBase string) ([]docFile, error) {
 	info, err := os.Stat(root)
-	if err != nil || !info.IsDir() {
+	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("documentation root is not a directory: %s", root)
 	}
 	var out []docFile
 	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, walkErr error) error {
@@ -249,7 +284,13 @@ func shouldSkipDir(name string) bool {
 	}
 }
 
-func exists(path string) bool {
+func exists(path string) (bool, error) {
 	info, err := os.Stat(path)
-	return err == nil && !info.IsDir()
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return !info.IsDir(), nil
 }

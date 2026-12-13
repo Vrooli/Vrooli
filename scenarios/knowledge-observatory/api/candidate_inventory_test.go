@@ -40,6 +40,79 @@ func TestCandidateInventoryRejectsUnsafeRoot(t *testing.T) {
 	}
 }
 
+func TestInventorySettingsApplyDefaultsAndHardCaps(t *testing.T) {
+	t.Setenv("GIT_COMMIT", " commit-from-env ")
+	settings, err := inventorySettingsFor("repo", InventoryRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(settings.roots) != 2 || settings.roots[0] != "docs" || settings.roots[1] != "scenarios" {
+		t.Fatalf("default roots=%v", settings.roots)
+	}
+	if settings.maxFiles != 100 || settings.maxBytes != 2<<20 || settings.revision != "commit-from-env" {
+		t.Fatalf("default settings=%+v", settings)
+	}
+	settings, err = inventorySettingsFor("repo", InventoryRequest{Roots: []string{"docs"}, MaxFiles: 900, MaxBytes: 16 << 20, Revision: "explicit"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings.maxFiles != 500 || settings.maxBytes != 8<<20 || settings.revision != "explicit" {
+		t.Fatalf("capped settings=%+v", settings)
+	}
+}
+
+func TestInventorySettingsRejectInvalidRepositoryAndTooManyRoots(t *testing.T) {
+	if _, err := inventorySettingsFor("  ", InventoryRequest{}); err == nil {
+		t.Fatal("expected blank repository rejection")
+	}
+	tooMany := make([]string, 17)
+	if _, err := inventorySettingsFor("repo", InventoryRequest{Roots: tooMany}); err == nil {
+		t.Fatal("expected root count rejection")
+	}
+}
+
+func TestCandidateInventoryKeepsBoundsFiltersAndUnknownEvidence(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "docs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "docs", "small.md"), []byte("evidence"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "docs", "large.md"), []byte("too large"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "docs", "ignored.txt"), []byte("outside include"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	req := InventoryRequest{Roots: []string{"docs", "docs"}, Includes: []string{"docs/*.md"}, MaxBytes: 4, Revision: "known-revision"}
+	got, err := buildCandidateInventory(root, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != "ok" || got.Revision != "known-revision" || len(got.Candidates) != 2 {
+		t.Fatalf("filtered inventory=%+v", got)
+	}
+	for _, candidate := range got.Candidates {
+		if candidate.Sha256 != "" || candidate.Bytes <= 4 {
+			t.Fatalf("over-bound candidate=%+v", candidate)
+		}
+		if candidate.EvidenceStanding != "unknown" || candidate.ReferenceStatus != "unresolved" || len(candidate.PortabilitySignals) != 1 || candidate.PortabilitySignals[0] != "over_output_bound" {
+			t.Fatalf("uncertainty or bound signal lost: %+v", candidate)
+		}
+	}
+}
+
+func TestCandidateInventoryReportsMissingRootAsPartial(t *testing.T) {
+	got, err := buildCandidateInventory(t.TempDir(), InventoryRequest{Roots: []string{"missing"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != "partial" || len(got.Warnings) == 0 {
+		t.Fatalf("missing root should remain an explicit warning: %+v", got)
+	}
+}
+
 func TestCandidateInventoryArtifactHeuristicsAreHypotheses(t *testing.T) {
 	if got := inventoryArtifactClass("scenarios/demo/docs/report.html"); got != "generated_html" {
 		t.Fatalf("class=%q", got)

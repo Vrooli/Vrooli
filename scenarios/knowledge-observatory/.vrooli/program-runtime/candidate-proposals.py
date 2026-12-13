@@ -14,7 +14,7 @@ envelope = {
 
 
 
-def validate():
+def validate_inputs():
     if not isinstance(inputs, dict) or set(inputs) - {"candidates", "reader_task"}:
         return program.fail("failed", 'invalid_input', 'candidates and reader_task are the only inputs', envelope["phase"])
     candidates = inputs.get("candidates")
@@ -29,12 +29,27 @@ def validate():
 
 def collect():
     for candidate in inputs["candidates"]:
+        source_sha256 = candidate.get("source_sha256", candidate.get("sha256", ""))
+        citations = candidate.get("citations", [])
+        preservation = candidate.get("preservation", candidate.get("preservation_obligations", []))
+        uncertainty = candidate.get("uncertainty", [])
+        if not isinstance(citations, list):
+            citations = []
+        if not isinstance(preservation, list):
+            preservation = []
+        if not isinstance(uncertainty, list):
+            uncertainty = []
         proposal = {
             "path": str(candidate.get("path", "")),
             "owner_hint": str(candidate.get("owner_hint", "")),
+            "source_sha256": str(source_sha256),
+            "citations": citations,
+            "preservation": preservation,
             "action": "review",
             "status": "proposed",
             "evidence_standing": str(candidate.get("evidence_standing", "unknown")),
+            "uncertainty": uncertainty,
+            "prompt_injection_signal": bool(candidate.get("prompt_injection_signal", False)),
             "requires_owner_authorization": True,
         }
         envelope["signals"]["proposals"].append(proposal)
@@ -53,7 +68,7 @@ def report():
 state = "validate"
 while state:
     if state == "validate":
-        state = validate()
+        state = validate_inputs()
     elif state == "collect":
         state = collect()
     elif state == "report":

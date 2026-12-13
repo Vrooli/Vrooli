@@ -1,6 +1,24 @@
 {
   "$schema": "../../../../.vrooli/schemas/service.schema.json",
   "version": "1.0.0",
+  "authentication": {
+    "version": 1,
+    "profile": "scenario_authenticator",
+    "provider": "scenario-authenticator",
+    "resource": "integration-hub",
+    "protected_routes": [
+      "/common.v1.integrations.ConnectionService/",
+      "/google/",
+      "/internal/"
+    ],
+    "capabilities": [
+      {
+        "id": "integration-hub:read",
+        "effect": "read",
+        "agent_eligible": false
+      }
+    ]
+  },
   "storage": {
     "entries": {
       "connection-state": {

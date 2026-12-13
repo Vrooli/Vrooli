@@ -140,103 +140,160 @@ func proposeInventoryDispositions(req ProposalRequest) ProposalResponse {
 }
 
 func buildCandidateInventory(repoRoot string, req InventoryRequest) (InventoryResponse, error) {
+	settings, err := inventorySettingsFor(repoRoot, req)
+	if err != nil {
+		return InventoryResponse{}, err
+	}
+	state := inventoryWalkState{
+		response: InventoryResponse{Status: "ok", Revision: settings.revision},
+		seen:     make(map[string]struct{}),
+	}
+	for _, rawRoot := range settings.roots {
+		if err := walkInventoryRoot(settings, rawRoot, &state); err != nil {
+			return InventoryResponse{}, err
+		}
+		if state.response.Truncated {
+			break
+		}
+	}
+	response := state.response
+	sort.Slice(response.Candidates, func(i, j int) bool { return response.Candidates[i].Path < response.Candidates[j].Path })
+	if response.Truncated || len(response.Warnings) > 0 {
+		response.Status = "partial"
+	}
+	return response, nil
+}
+
+type inventorySettings struct {
+	root     string
+	roots    []string
+	includes []string
+	excludes []string
+	maxFiles int
+	maxBytes int64
+	revision string
+}
+
+type inventoryWalkState struct {
+	response InventoryResponse
+	seen     map[string]struct{}
+}
+
+func inventorySettingsFor(repoRoot string, req InventoryRequest) (inventorySettings, error) {
 	root, err := filepath.Abs(strings.TrimSpace(repoRoot))
 	if err != nil || strings.TrimSpace(repoRoot) == "" {
-		return InventoryResponse{}, fmt.Errorf("repository root is required")
+		return inventorySettings{}, fmt.Errorf("repository root is required")
 	}
-	if len(req.Roots) == 0 {
-		req.Roots = []string{"docs", "scenarios"}
+	roots := inventoryRoots(req.Roots)
+	if len(roots) > 16 {
+		return inventorySettings{}, fmt.Errorf("at most 16 inventory roots are allowed")
 	}
-	if len(req.Roots) > 16 {
-		return InventoryResponse{}, fmt.Errorf("at most 16 inventory roots are allowed")
+	maxFiles, maxBytes := inventoryBounds(req.MaxFiles, req.MaxBytes)
+	return inventorySettings{
+		root: root, roots: roots, includes: req.Includes, excludes: req.Excludes,
+		maxFiles: maxFiles, maxBytes: maxBytes, revision: inventoryRevision(req.Revision),
+	}, nil
+}
+
+func inventoryRoots(roots []string) []string {
+	if len(roots) == 0 {
+		return []string{"docs", "scenarios"}
 	}
-	maxFiles := req.MaxFiles
+	return roots
+}
+
+func inventoryBounds(maxFiles int, maxBytes int64) (int, int64) {
 	if maxFiles <= 0 {
 		maxFiles = 100
 	}
 	if maxFiles > 500 {
 		maxFiles = 500
 	}
-	maxBytes := req.MaxBytes
 	if maxBytes <= 0 {
 		maxBytes = 2 << 20
 	}
 	if maxBytes > 8<<20 {
 		maxBytes = 8 << 20
 	}
-	response := InventoryResponse{Status: "ok", Revision: req.Revision}
-	if response.Revision == "" {
-		response.Revision = strings.TrimSpace(os.Getenv("GIT_COMMIT"))
-		if response.Revision == "" {
-			response.Revision = "working-tree"
+	return maxFiles, maxBytes
+}
+
+func inventoryRevision(revision string) string {
+	if revision == "" {
+		revision = strings.TrimSpace(os.Getenv("GIT_COMMIT"))
+		if revision == "" {
+			revision = "working-tree"
 		}
 	}
-	seen := map[string]struct{}{}
-	for _, rawRoot := range req.Roots {
-		relRoot, err := safeInventoryPath(rawRoot)
-		if err != nil {
-			return InventoryResponse{}, err
-		}
-		walkRoot := filepath.Join(root, filepath.FromSlash(relRoot))
-		walkErr := filepath.WalkDir(walkRoot, func(path string, entry fs.DirEntry, walkErr error) error {
-			if walkErr != nil {
-				response.Warnings = append(response.Warnings, fmt.Sprintf("%s: %v", relRoot, walkErr))
-				return fs.SkipDir
-			}
-			if entry.IsDir() || entry.Type()&os.ModeSymlink != 0 {
-				return nil
-			}
-			rel, err := filepath.Rel(root, path)
-			if err != nil {
-				return nil
-			}
-			rel = filepath.ToSlash(rel)
-			if !inventoryIncluded(rel, req.Includes, req.Excludes) {
-				return nil
-			}
-			if _, ok := seen[rel]; ok {
-				return nil
-			}
-			seen[rel] = struct{}{}
-			if len(response.Candidates) >= maxFiles {
-				response.Truncated = true
-				return fs.SkipAll
-			}
-			info, err := entry.Info()
-			if err != nil {
-				response.Warnings = append(response.Warnings, rel+": stat unavailable")
-				return nil
-			}
-			candidate := InventoryCandidate{Path: rel, ArtifactClass: inventoryArtifactClass(rel), Bytes: info.Size(), Action: "inspect", ReferenceStatus: "unresolved", EvidenceStanding: "unknown", InspectHandle: "inspect:" + rel, ProposalHandle: "propose:" + rel}
-			if info.Size() > maxBytes {
-				candidate.PortabilitySignals = []string{"over_output_bound"}
-				response.Candidates = append(response.Candidates, candidate)
-				return nil
-			}
-			data, err := os.ReadFile(path)
-			if err != nil {
-				candidate.PortabilitySignals = []string{"content_unavailable"}
-				response.Candidates = append(response.Candidates, candidate)
-				return nil
-			}
-			digest := sha256.Sum256(data)
-			candidate.Sha256 = "sha256:" + hex.EncodeToString(digest[:])
-			candidate.PortabilitySignals = inventoryPortabilitySignals(rel, data)
-			response.Candidates = append(response.Candidates, candidate)
-			return nil
-		})
-		if walkErr != nil && walkErr != fs.SkipAll {
-			response.Warnings = append(response.Warnings, walkErr.Error())
-		}
-		if response.Truncated {
-			break
-		}
+	return revision
+}
+
+func walkInventoryRoot(settings inventorySettings, rawRoot string, state *inventoryWalkState) error {
+	relRoot, err := safeInventoryPath(rawRoot)
+	if err != nil {
+		return err
 	}
-	sort.Slice(response.Candidates, func(i, j int) bool { return response.Candidates[i].Path < response.Candidates[j].Path })
-	if response.Truncated || len(response.Warnings) > 0 {
-		response.Status = "partial"
+	walkRoot := filepath.Join(settings.root, filepath.FromSlash(relRoot))
+	walkErr := filepath.WalkDir(walkRoot, func(path string, entry fs.DirEntry, walkErr error) error {
+		return inventoryWalkEntry(settings, relRoot, path, entry, walkErr, state)
+	})
+	if walkErr != nil && walkErr != fs.SkipAll {
+		state.response.Warnings = append(state.response.Warnings, walkErr.Error())
 	}
-	return response, nil
+	return nil
+}
+
+func inventoryWalkEntry(settings inventorySettings, relRoot, path string, entry fs.DirEntry, walkErr error, state *inventoryWalkState) error {
+	if walkErr != nil {
+		state.response.Warnings = append(state.response.Warnings, fmt.Sprintf("%s: %v", relRoot, walkErr))
+		return fs.SkipDir
+	}
+	if entry.IsDir() || entry.Type()&os.ModeSymlink != 0 {
+		return nil
+	}
+	rel, err := filepath.Rel(settings.root, path)
+	if err != nil {
+		return nil
+	}
+	rel = filepath.ToSlash(rel)
+	if !inventoryIncluded(rel, settings.includes, settings.excludes) {
+		return nil
+	}
+	if _, ok := state.seen[rel]; ok {
+		return nil
+	}
+	state.seen[rel] = struct{}{}
+	if len(state.response.Candidates) >= settings.maxFiles {
+		state.response.Truncated = true
+		return fs.SkipAll
+	}
+	candidate, ok := inventoryCandidateForEntry(rel, path, entry, settings.maxBytes, &state.response)
+	if ok {
+		state.response.Candidates = append(state.response.Candidates, candidate)
+	}
+	return nil
+}
+
+func inventoryCandidateForEntry(rel, path string, entry fs.DirEntry, maxBytes int64, response *InventoryResponse) (InventoryCandidate, bool) {
+	info, err := entry.Info()
+	if err != nil {
+		response.Warnings = append(response.Warnings, rel+": stat unavailable")
+		return InventoryCandidate{}, false
+	}
+	candidate := InventoryCandidate{Path: rel, ArtifactClass: inventoryArtifactClass(rel), Bytes: info.Size(), Action: "inspect", ReferenceStatus: "unresolved", EvidenceStanding: "unknown", InspectHandle: "inspect:" + rel, ProposalHandle: "propose:" + rel}
+	if info.Size() > maxBytes {
+		candidate.PortabilitySignals = []string{"over_output_bound"}
+		return candidate, true
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		candidate.PortabilitySignals = []string{"content_unavailable"}
+		return candidate, true
+	}
+	digest := sha256.Sum256(data)
+	candidate.Sha256 = "sha256:" + hex.EncodeToString(digest[:])
+	candidate.PortabilitySignals = inventoryPortabilitySignals(rel, data)
+	return candidate, true
 }
 
 func safeInventoryPath(raw string) (string, error) {
@@ -268,19 +325,37 @@ func inventoryIncluded(path string, includes, excludes []string) bool {
 func inventoryArtifactClass(path string) string {
 	lower := strings.ToLower(path)
 	switch {
-	case strings.HasSuffix(lower, ".html") || strings.HasSuffix(lower, ".htm"):
+	case inventoryPathHasSuffix(lower, ".html", ".htm"):
 		return "generated_html"
-	case strings.Contains(lower, "/report") || strings.Contains(lower, "report."):
+	case inventoryPathContains(lower, "/report", "report."):
 		return "report"
-	case strings.Contains(lower, "evidence") || strings.Contains(lower, "artifact"):
+	case inventoryPathContains(lower, "evidence", "artifact"):
 		return "evidence_artifact"
-	case strings.Contains(lower, "plan") || strings.Contains(lower, "phase"):
+	case inventoryPathContains(lower, "plan", "phase"):
 		return "plan_phase"
-	case strings.HasSuffix(lower, ".md") || strings.HasSuffix(lower, ".mdx"):
+	case inventoryPathHasSuffix(lower, ".md", ".mdx"):
 		return "ordinary_doc"
 	default:
 		return "other"
 	}
+}
+
+func inventoryPathHasSuffix(path string, suffixes ...string) bool {
+	for _, suffix := range suffixes {
+		if strings.HasSuffix(path, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
+func inventoryPathContains(path string, fragments ...string) bool {
+	for _, fragment := range fragments {
+		if strings.Contains(path, fragment) {
+			return true
+		}
+	}
+	return false
 }
 
 func inventoryPortabilitySignals(path string, data []byte) []string {

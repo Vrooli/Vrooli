@@ -13,6 +13,8 @@ import (
 
 const deepSearchSkillID = "documentation-search"
 
+const jobStateWriteTimeout = 5 * time.Second
+
 // JobStore persists deep search jobs.
 type JobStore interface {
 	CreateJob(ctx context.Context, req DeepSearchRequest) (string, error)
@@ -124,7 +126,11 @@ func (s *Service) StartSearch(ctx context.Context, req DeepSearchRequest) (*Deep
 	}
 
 	timeout := time.Duration(req.TimeoutSeconds) * time.Second
-	go s.trackRun(jobID, runID, timeout, req.MaxResults)
+	// The job and Agent Manager run are durable beyond this HTTP request. Keep
+	// request values for the tracker, detach request cancellation, and let the
+	// normalized job timeout bound the monitor. GetJob reconciles persisted runs
+	// if this process exits before the monitor finishes.
+	go s.trackRun(ctx, jobID, runID, timeout, req.MaxResults)
 
 	return job, nil
 }
@@ -173,8 +179,8 @@ func (s *Service) spawnAgent(ctx context.Context, jobID string, req DeepSearchRe
 	return s.agent.CreateRun(ctx, runReq)
 }
 
-func (s *Service) trackRun(jobID, runID string, timeout time.Duration, maxResults int) {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+func (s *Service) trackRun(parent context.Context, jobID, runID string, timeout time.Duration, maxResults int) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), timeout)
 	defer cancel()
 
 	ticker := time.NewTicker(s.pollInterval)
@@ -186,16 +192,18 @@ func (s *Service) trackRun(jobID, runID string, timeout time.Duration, maxResult
 	for {
 		select {
 		case <-ctx.Done():
-			_ = s.store.FailJob(context.Background(), jobID, "deep search timed out", s.now())
+			cleanupCtx, cleanupCancel := context.WithTimeout(context.WithoutCancel(ctx), jobStateWriteTimeout)
+			_ = s.store.FailJob(cleanupCtx, jobID, "deep search timed out", s.now())
+			cleanupCancel()
 			return
 		case <-ticker.C:
 			run, err := s.agent.GetRun(ctx, runID)
 			if err != nil {
-				lastProgress = s.updateProgress(jobID, lastProgress, "Awaiting agent status...")
+				lastProgress = s.updateProgress(ctx, jobID, lastProgress, "Awaiting agent status...")
 				continue
 			}
 			if run == nil {
-				_ = s.store.FailJob(context.Background(), jobID, "agent run not found", s.now())
+				_ = s.store.FailJob(ctx, jobID, "agent run not found", s.now())
 				return
 			}
 
@@ -204,13 +212,13 @@ func (s *Service) trackRun(jobID, runID string, timeout time.Duration, maxResult
 				lastSeq = seq
 			}
 			if progress != "" && progress != lastProgress {
-				lastProgress = s.updateProgress(jobID, lastProgress, progress)
+				lastProgress = s.updateProgress(ctx, jobID, lastProgress, progress)
 			}
 
 			switch run.Status {
 			case RunStatusComplete:
 				if err := s.finalizeRun(ctx, jobID, runID, maxResults); err != nil {
-					_ = s.store.FailJob(context.Background(), jobID, err.Error(), s.now())
+					_ = s.store.FailJob(ctx, jobID, err.Error(), s.now())
 				}
 				return
 			case RunStatusFailed, RunStatusCancelled:
@@ -218,7 +226,7 @@ func (s *Service) trackRun(jobID, runID string, timeout time.Duration, maxResult
 				if message == "" {
 					message = fmt.Sprintf("agent run %s", run.Status)
 				}
-				_ = s.store.FailJob(context.Background(), jobID, message, s.now())
+				_ = s.store.FailJob(ctx, jobID, message, s.now())
 				return
 			}
 		}
@@ -286,11 +294,11 @@ func (s *Service) readProgress(ctx context.Context, runID string, afterSequence 
 	return progress, lastSeq
 }
 
-func (s *Service) updateProgress(jobID, prev, progress string) string {
+func (s *Service) updateProgress(ctx context.Context, jobID, prev, progress string) string {
 	if strings.TrimSpace(progress) == "" || progress == prev {
 		return prev
 	}
-	_ = s.store.UpdateProgress(context.Background(), jobID, progress)
+	_ = s.store.UpdateProgress(ctx, jobID, progress)
 	return progress
 }
 

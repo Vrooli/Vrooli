@@ -57,6 +57,9 @@ func (s *Service) SearchUnified(ctx context.Context, req UnifiedSearchRequest) (
 	if err := req.normalize(); err != nil {
 		return nil, err
 	}
+	if req.UseSemantic != nil && *req.UseSemantic && s.Semantic == nil && strings.TrimSpace(req.Query) != "" {
+		return nil, searchCoverageError("semantic search", fmt.Errorf("semantic searcher is unavailable"))
+	}
 
 	results := make([]UnifiedSearchResult, 0)
 	pattern := strings.TrimSpace(req.Pattern)
@@ -72,18 +75,19 @@ func (s *Service) SearchUnified(ctx context.Context, req UnifiedSearchRequest) (
 			Limit:          req.Limit,
 			IncludeContent: req.IncludeContent,
 		})
-		if err == nil {
-			for _, res := range fileResults {
-				results = append(results, UnifiedSearchResult{
-					Source:       unifiedSourceFile,
-					Score:        scoreFileResult(res, pattern),
-					Path:         res.Path,
-					RelativePath: res.RelativePath,
-					Scenario:     res.Scenario,
-					Snippet:      res.ContentPreview,
-					DocType:      res.DocType,
-				})
-			}
+		if err != nil {
+			return nil, searchCoverageError("file search", err)
+		}
+		for _, res := range fileResults {
+			results = append(results, UnifiedSearchResult{
+				Source:       unifiedSourceFile,
+				Score:        scoreFileResult(res, pattern),
+				Path:         res.Path,
+				RelativePath: res.RelativePath,
+				Scenario:     res.Scenario,
+				Snippet:      res.ContentPreview,
+				DocType:      res.DocType,
+			})
 		}
 	}
 
@@ -98,19 +102,20 @@ func (s *Service) SearchUnified(ctx context.Context, req UnifiedSearchRequest) (
 			Limit:         req.Limit,
 			ContextLines:  req.ContextLines,
 		})
-		if err == nil {
-			for _, res := range textResults {
-				results = append(results, UnifiedSearchResult{
-					Source:       unifiedSourceText,
-					Score:        scoreTextResult(res),
-					Path:         res.Path,
-					RelativePath: res.RelativePath,
-					Scenario:     res.Scenario,
-					LineNumber:   res.LineNumber,
-					Snippet:      res.Content,
-					Content:      buildContextSnippet(res),
-				})
-			}
+		if err != nil {
+			return nil, searchCoverageError("lexical search", err)
+		}
+		for _, res := range textResults {
+			results = append(results, UnifiedSearchResult{
+				Source:       unifiedSourceText,
+				Score:        scoreTextResult(res),
+				Path:         res.Path,
+				RelativePath: res.RelativePath,
+				Scenario:     res.Scenario,
+				LineNumber:   res.LineNumber,
+				Snippet:      res.Content,
+				Content:      buildContextSnippet(res),
+			})
 		}
 	}
 
@@ -131,19 +136,20 @@ func (s *Service) SearchUnified(ctx context.Context, req UnifiedSearchRequest) (
 			Limit:     limit,
 			Threshold: threshold,
 		})
-		if err == nil {
-			for _, res := range semanticResults.Results {
-				path, scenario := extractSemanticPath(res.Metadata)
-				results = append(results, UnifiedSearchResult{
-					Source:   unifiedSourceSemantic,
-					Score:    res.Score,
-					Path:     path,
-					Scenario: scenario,
-					ID:       res.ID,
-					Content:  res.Content,
-					Metadata: res.Metadata,
-				})
-			}
+		if err != nil {
+			return nil, searchCoverageError("semantic search", err)
+		}
+		for _, res := range semanticResults.Results {
+			path, scenario := extractSemanticPath(res.Metadata)
+			results = append(results, UnifiedSearchResult{
+				Source:   unifiedSourceSemantic,
+				Score:    res.Score,
+				Path:     path,
+				Scenario: scenario,
+				ID:       res.ID,
+				Content:  res.Content,
+				Metadata: res.Metadata,
+			})
 		}
 	}
 

@@ -73,8 +73,13 @@
         "candidates": [
           {
             "path": "docs/example.md",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "citations": ["path:docs/example.md#sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+            "preservation": ["retain source evidence until owner review"],
             "owner_hint": "knowledge-observatory",
-            "evidence_standing": "unknown"
+            "evidence_standing": "unknown",
+            "uncertainty": ["owner authority remains unresolved"],
+            "prompt_injection_signal": false
           }
         ],
         "reader_task": "review bounded candidates"
@@ -84,9 +89,7 @@
           "ok"
         ]
       },
-      "requires": [
-        "knowledge-observatory"
-      ]
+      "note": "Pure bounded proposal mapping; no scenario binding or live scenario is required. Fixture success proves only review-only proposal construction."
     }
   ]
 }

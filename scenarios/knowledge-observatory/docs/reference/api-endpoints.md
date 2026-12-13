@@ -91,7 +91,9 @@ Returns infrastructure health (API + dependency checks).
 `text`), `scope` (`global`, `scenario`, or `path`), `target`, `limit`, and
 optional `facets` (`doc_type`, `audience`, `maturity`, `canonical_for`).
 
-**Response fields**: `results`, `total`, `query`, `method`, and `reranker`.
+**Response fields**: `results`, `total`, `query`, `method`, `reranker`,
+`generation_id`, `generation_collection`, `generation_state`, `semantic_state`,
+and optional `degradation_code`.
 `total` is the number of returned result objects (therefore no greater than
 `limit`); it is not a count of every matching document in the corpus. The
 vector engine searches a bounded candidate shortlist and does not provide an
@@ -101,20 +103,45 @@ highest-ranked chunk per source document before limiting the page. Exact query
 terms receive a bounded score boost so a short literal query can surface a
 source that contains the requested term ahead of merely semantic neighbors.
 
+Semantic queries resolve one active, immutable generation from the durable
+catalog and run all retrieval legs against its physical collection. A legacy
+collection fallback may still return results, but `generation_state=unknown`
+and `semantic_state=unknown` mean those results are not generation-pinned
+evidence. Text-only queries report `generation_state=not_applicable` and
+`semantic_state=not_requested`. Backend failures return an explicit unavailable
+method and degradation code rather than a successful empty-result response.
+
 `GET /api/v1/search/status` reports availability, Ollama/Qdrant readiness,
-reranker, indexed document count, and last reconciliation outcome.
+reranker, indexed document count, last reconciliation outcome, and generation
+identity/state/source digest when an active generation is catalogued. An
+unknown generation state must not be interpreted as a complete current index.
 
 `POST /api/v1/reindex/run` plans or starts reconciliation. The body may include
 `dry_run` and an optional `control_token`; an empty body starts an async run.
-Dry runs return planned upsert/delete/refresh counts. Applied runs return
-`running` (or `busy`) and planned counts. A presented control token must match
-the token registered by search-hub; requests without a token remain available
-for local operation.
+Generation-backed dry runs return a `generation_plan` with source count,
+changed/deleted source counts, digest, and full/no-op flags. They also include
+the count, digest, and manifest paths for explicitly missing, retired, deferred,
+or not-applicable documents, and template-generated root design contracts
+declared by the template's `template.json`. Missing active, stub, or draft
+documents fail the plan instead of reporting partial coverage. Legacy index
+runs continue to return planned chunk upsert/delete/refresh counts.
+Applied generation runs return `running` (or `busy`) with the source plan. A
+presented control token must match the token registered by search-hub; requests
+without a token remain available for local operation.
 
-`GET /api/v1/reindex/status` reports `idle`, `running`, `succeeded`, `failed`,
-`cancelled`, or `unavailable`, with processed/total/deferred counts and timing.
+`GET /api/v1/reindex/status` reports `idle`, `running`, `active`, `noop`,
+`succeeded` (legacy), `failed`, `cancelled`, or `unavailable`, plus progress and
+generation ID, source digest/count, changed/deleted/embedded/reused counts, and
+promotion state when generation indexing is configured. Generation runs also
+report the current `stage` (`snapshot`, `catalog`, `active_coverage`,
+`active_inventory`, `source_delta`, `begin_generation`, `processing_sources`,
+`pre_promotion_check`, or `complete`), accepted exclusion count, digest, and
+paths. `updated_at` advances when the stage changes and after a source page is
+committed; it is a checkpoint timestamp, not a heartbeat. Errors are bounded
+status details; a failed build leaves the previous serving collection intact.
 `POST /api/v1/reindex/cancel` requests cancellation and returns whether a run
-was active.
+was active. Generation builds are serialized, cancellable, and tied to server
+lifetime.
 
 The documentation indexer is separate from knowledge collection ingest. There
 is no `/api/v1/ingest/health` route; per-collection provenance and diagnostics
@@ -345,9 +372,22 @@ against scenario manifests; these read endpoints do not apply templates.
   "query": "README.md",
   "scope": "global",
   "limit": 25,
-  "use_semantic": true
+  "use_semantic": true,
+  "semantic_limit": 10,
+  "semantic_threshold": 0.3
 }
 ```
+
+`semantic_threshold` is an inclusive score floor for semantic results only;
+omitted or non-positive values use the default `0.3`. File and text matches are
+unaffected. Scores rank retrieval candidates and are not probabilities or
+confirmed relationship evidence.
+
+The file, text, and unified search endpoints return HTTP 503 without partial
+results when a requested search leg cannot read or enumerate its source. This
+includes unreadable files or directories, files that disappear after inventory,
+and an explicitly requested semantic leg that is unavailable. Optional missing
+`README.md`, `PRD.md`, or `docs/` paths remain valid empty inputs.
 
 **Response**
 ```json
@@ -655,6 +695,8 @@ Lists collections with ownership/provenance signals for triage.
 
 Returns paginated record previews for investigation.
 
+The handler scans at most 100,000 matching points so it can preserve newest-first ordering and apply the local text filter. If Qdrant reports another page at that bound, the endpoint returns HTTP 503 with an incomplete-read error; it does not report the capped slice as a complete total. A collection that ends exactly at the bound remains readable when Qdrant provides no continuation offset.
+
 **Response**
 ```json
 {
@@ -683,6 +725,8 @@ Returns paginated record previews for investigation.
 `GET /api/v1/knowledge/collections/{collection}/diagnostics?mode=sample|full&limit=500`
 
 Provides chunk/vector quality diagnostics and action recommendations.
+
+`mode=sample` is intentionally bounded. `mode=full` returns HTTP 503 if the full scan hits its 100,000 point bound while Qdrant reports more pages; partial metrics are not returned as a full analysis.
 
 **Response**
 ```json
@@ -724,6 +768,8 @@ Provides chunk/vector quality diagnostics and action recommendations.
 
 Deletes superseded chunks per `(namespace, document_id, chunk_index)`, keeping newest.
 
+Returns HTTP 503 without deleting anything if the complete candidate scan exceeds the 100,000 point read bound.
+
 **Request**
 ```json
 {
@@ -751,5 +797,7 @@ Deletes superseded chunks per `(namespace, document_id, chunk_index)`, keeping n
 `POST /api/v1/knowledge/collections/{collection}/maintenance/dedupe-content`
 
 Deletes duplicate chunks by `(namespace, content_hash)`, keeping newest.
+
+Returns HTTP 503 without deleting anything if the complete candidate scan exceeds the 100,000 point read bound.
 
 [CODE: api/knowledge_maintenance.go]

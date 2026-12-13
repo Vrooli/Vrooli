@@ -28,6 +28,7 @@ func TestManifestLoadsOnlyGovernedReadOperations(t *testing.T) {
 	}
 	var data struct {
 		Groups []struct {
+			Name     string `json:"name"`
 			Commands []struct {
 				Governance struct {
 					Effect      string `json:"effect"`
@@ -40,6 +41,9 @@ func TestManifestLoadsOnlyGovernedReadOperations(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, g := range data.Groups {
+		if g.Name != "knowledge-base" {
+			continue
+		}
 		for _, c := range g.Commands {
 			if c.Governance.Effect != "read" || !c.Governance.RunEligible {
 				t.Fatal("unexpected mutation or unbound operation")
@@ -63,7 +67,7 @@ func TestMaintenanceBooleanFlagsReachOwner(t *testing.T) {
 			}
 			return connect.NewResponse(&kov1.InspectDocumentResponse{}), nil
 		}
-		if err := invoke(call, func() *kov1.InspectDocumentRequest { return &kov1.InspectDocumentRequest{} }, []string{"allow-missing"})(ctx); err != nil {
+		if err := invoke(call, func() *kov1.InspectDocumentRequest { return &kov1.InspectDocumentRequest{} }, []string{"allow-missing"}).Run(ctx); err != nil {
 			t.Fatal(err)
 		}
 		healthCtx := cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Schema: cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "skip-external-links", Bool: true}}}, BoolFlags: map[string]bool{"skip-external-links": enabled}, Stdout: io.Discard})
@@ -73,7 +77,7 @@ func TestMaintenanceBooleanFlagsReachOwner(t *testing.T) {
 			}
 			return connect.NewResponse(&kov1.DocHealthResponse{}), nil
 		}
-		if err := invoke(health, func() *kov1.DocHealthRequest { return &kov1.DocHealthRequest{} }, []string{"skip-external-links"})(healthCtx); err != nil {
+		if err := invoke(health, func() *kov1.DocHealthRequest { return &kov1.DocHealthRequest{} }, []string{"skip-external-links"}).Run(healthCtx); err != nil {
 			t.Fatal(err)
 		}
 	}

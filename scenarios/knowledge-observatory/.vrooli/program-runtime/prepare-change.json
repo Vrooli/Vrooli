@@ -48,7 +48,9 @@
     },
     {
       "id": "knowledge-observatory/knowledge-base/health",
-      "effect": "read"
+      "effect": "read",
+      "optional": true,
+      "note": "When scoped reference health is unavailable after documents were reviewed, the program retains source preconditions and returns partial with the health error."
     }
   ],
   "outputs": {

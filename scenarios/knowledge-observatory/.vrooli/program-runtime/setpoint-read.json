@@ -35,7 +35,9 @@
     },
     {
       "id": "search-hub/evals/show-run",
-      "effect": "read"
+      "effect": "read",
+      "optional": true,
+      "note": "An evaluation is selected only when eval_run_id is supplied; unavailable selected runs remain an unavailable row and make the board partial."
     },
     {
       "id": "program-runtime/bindings/condition",

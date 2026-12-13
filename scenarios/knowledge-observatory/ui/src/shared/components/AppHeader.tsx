@@ -1,6 +1,7 @@
 // DOC: docs/concepts/ARCHITECTURE.md#ui-surface
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Activity, Database, FolderTree, GitGraph, ListChecks, Menu, Search, X } from "lucide-react";
+import { useEscapeKey } from "@vrooli/react-component-library/useEscapeKey/1";
 import { selectors } from "../../consts/selectors";
 import { routeToHash, type Route } from "../controllers/routeController";
 import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
@@ -94,20 +95,10 @@ export function AppHeader({ route, pageTitle, statusPulse, statusLabel }: AppHea
     setIsMobileMenuOpen(false);
   }, [route, isMobile]);
 
-  useEffect(() => {
-    if (!isMobileMenuOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setIsMobileMenuOpen(false);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isMobileMenuOpen]);
-
-  const closeMobileMenu = () => {
+  const closeMobileMenu = useCallback(() => {
     setIsMobileMenuOpen(false);
-  };
+  }, []);
+  useEscapeKey(isMobileMenuOpen, closeMobileMenu);
 
   return (
     <header className="ko-app-header">
@@ -137,7 +128,7 @@ export function AppHeader({ route, pageTitle, statusPulse, statusLabel }: AppHea
 
           <button
             type="button"
-            className="ko-mobile-menu-trigger ko-focus-ring md:hidden"
+            className="ko-mobile-menu-trigger ko-focus-ring h-11 w-11 md:hidden"
             data-testid={selectors.header.mobileMenuButton}
             aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-controls="ko-mobile-nav"
@@ -183,6 +174,7 @@ export function AppHeader({ route, pageTitle, statusPulse, statusLabel }: AppHea
               data-testid={item.testId}
               className={[
                 "ko-mobile-nav-link",
+                "min-h-11 min-w-11",
                 isRouteActive(route, item.route) ? "ko-mobile-nav-link-active" : "ko-mobile-nav-link-inactive",
               ].join(" ")}
               aria-current={isRouteActive(route, item.route) ? "page" : undefined}

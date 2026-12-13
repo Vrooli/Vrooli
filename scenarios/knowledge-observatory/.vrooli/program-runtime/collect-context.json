@@ -58,7 +58,9 @@
     },
     {
       "id": "knowledge-observatory/knowledge-base/inspect",
-      "effect": "read"
+      "effect": "read",
+      "optional": true,
+      "note": "When inspection is unavailable after search succeeds, the program retains retrieved candidates and returns partial with explicit inspection errors."
     }
   ],
   "outputs": {

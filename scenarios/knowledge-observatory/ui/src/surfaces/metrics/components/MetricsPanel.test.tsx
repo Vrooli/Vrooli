@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import { renderWithProviders } from "../../../test-utils";
 import { MetricsPanel, type MetricsPanelProps } from "./MetricsPanel";
 import type { MetricsViewModel } from "../../../shared/controllers/knowledgeController";
 import type { CollectionMaintenanceResponse } from "../../../shared/services/api";
@@ -80,13 +81,13 @@ const createProps = (overrides: Partial<MetricsPanelProps> = {}): MetricsPanelPr
 
 describe("MetricsPanel", () => {
   it("renders a loading state", () => {
-    render(<MetricsPanel {...createProps({ isLoading: true })} />);
+    renderWithProviders(<MetricsPanel {...createProps({ isLoading: true })} />);
 
     expect(screen.getByText(/Loading metrics/i)).toBeDefined();
   });
 
   it("renders metrics and collections when data is available", () => {
-    render(<MetricsPanel {...createProps()} />);
+    renderWithProviders(<MetricsPanel {...createProps()} />);
 
     expect(screen.getByText(/Overall Health/i)).toBeDefined();
     expect(screen.getAllByText(/Coherence/i).length).toBeGreaterThan(0);
@@ -101,7 +102,7 @@ describe("MetricsPanel", () => {
       viewModel: undefined as unknown as MetricsViewModel,
     };
 
-    expect(() => render(<MetricsPanel {...unsafeProps} />)).not.toThrow();
+    expect(() => renderWithProviders(<MetricsPanel {...unsafeProps} />)).not.toThrow();
     expect(screen.getByText(/unknown condition/i)).toBeDefined();
   });
 });

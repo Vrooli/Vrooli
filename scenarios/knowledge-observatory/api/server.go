@@ -75,6 +75,7 @@ type Config struct {
 // Server wires the HTTP router and database connection
 type Server struct {
 	runCallerValidator owneridentity.Validator
+	runContext         context.Context
 	config             *Config
 	db                 *database.RoutedDB
 	stores             *modules.Stores
@@ -108,14 +109,24 @@ type Server struct {
 	// Documentation hybrid search (Phase 6 cutover): the indexer owns the
 	// vrooli-docs collection + reconciler, docSearch is the read path (hybrid
 	// dense+sparse RRF + rerank), and docSyncLoop drives periodic reconcile.
-	docIndexer  *aisearch.Indexer
-	docSearch   docSearchEngine
-	docSyncLoop *pkg.SyncLoop
+	docIndexer                *aisearch.Indexer
+	docGenerationIndexer      documentGenerationIndexer
+	docGenerationSyncInterval time.Duration
+	docSearch                 docSearchEngine
+	docSyncLoop               *pkg.SyncLoop
 
 	// searchToken caches the control token search-hub mints for the
 	// knowledge-observatory.docs provider at self-registration; the reindex
 	// handler validates token-gated requests against it. See searchTokenHolder.
 	searchToken *searchTokenHolder
+}
+
+type documentGenerationIndexer interface {
+	Status() aisearch.GenerationRunStatus
+	Plan(context.Context) (aisearch.GenerationPlan, error)
+	Reindex(context.Context) (*pkg.StreamingResult, error)
+	Cancel() bool
+	SourceReceipt(context.Context, string) (aisearch.GenerationSourceReceipt, error)
 }
 
 // NewServer initializes configuration, database, and routes
@@ -335,22 +346,95 @@ func (s *Server) setupServices() {
 					if docsTuning.RerankEnabled {
 						docReranker = aisearch.NewDefaultReranker()
 					}
-					searchSvc := aisearch.NewSearchService(aisearch.ServiceOptions{
-						Embedder:        docEmbedder,
-						VectorStore:     docStore,
-						RerankEnabled:   docsTuning.RerankEnabled,
-						RerankBlend:     docsTuning.RerankBlend,
-						RerankShortlist: docsTuning.RerankShortlist,
-						Floor:           docsTuning.Floor.Config(),
-						Reranker:        docReranker,
-						TextFallback:    fallback,
-						Reconciler:      indexer.Reconciler(),
-					})
-					s.docSearch = searchSvc
-					if s.docSearchService != nil {
-						s.docSearchService.Semantic = docSemanticAdapter{engine: searchSvc}
+					newSearchBackend := func(collection string) aisearch.SearchBackend {
+						store := pkg.NewVectorStore(s.qdrantURL(), s.qdrantAPIKey(), collection)
+						return aisearch.NewSearchService(aisearch.ServiceOptions{
+							Embedder:        docEmbedder,
+							VectorStore:     store,
+							RerankEnabled:   docsTuning.RerankEnabled,
+							RerankBlend:     docsTuning.RerankBlend,
+							RerankShortlist: docsTuning.RerankShortlist,
+							Floor:           docsTuning.Floor.Config(),
+							Reranker:        docReranker,
+							TextFallback:    fallback,
+							Reconciler:      indexer.Reconciler(),
+						})
 					}
-					s.docSyncLoop = pkg.NewSyncLoop("knowledge-observatory", indexer.Reconciler(), docCfg)
+					searchSvc := newSearchBackend(aisearch.DefaultCollection)
+					s.docSearch = searchSvc
+					var generationCatalog *aisearch.SQLiteGenerationCatalog
+					var generationStore pkg.GenerationStore
+					if s.db != nil {
+						generationCatalog, err = aisearch.NewSQLiteGenerationCatalog(s.db)
+						if err != nil {
+							s.log("documentation generation catalog disabled", map[string]interface{}{"error": err.Error()})
+						}
+						if generationCatalog != nil {
+							boundary, boundaryErr := pkg.NewSQLiteFleetAliasMutationBoundary(s.db)
+							if boundaryErr != nil {
+								s.log("documentation generation alias boundary disabled", map[string]interface{}{"error": boundaryErr.Error()})
+							} else {
+								spec := indexer.CollectionSpec()
+								spec.Name = aisearch.GenerationAlias
+								generationStore, err = pkg.NewQdrantGenerationStore(pkg.QdrantGenerationOptions{
+									BaseURL:       s.qdrantURL(),
+									APIKey:        s.qdrantAPIKey(),
+									Alias:         aisearch.GenerationAlias,
+									Spec:          spec,
+									Owner:         "knowledge-observatory",
+									Namespace:     aisearch.GenerationAlias,
+									Catalog:       generationCatalog,
+									AliasBoundary: boundary,
+								})
+								if err != nil {
+									s.log("documentation generation store disabled", map[string]interface{}{"error": err.Error()})
+									generationStore = nil
+								}
+							}
+						}
+					}
+					if generationCatalog != nil {
+						generationSearch, searchErr := aisearch.NewGenerationSearch(generationCatalog, aisearch.GenerationAlias, aisearch.GenerationAlias, aisearch.DefaultCollection, newSearchBackend)
+						if searchErr != nil {
+							s.log("documentation generation-pinned search disabled", map[string]interface{}{"error": searchErr.Error()})
+						} else {
+							s.docSearch = generationSearch
+						}
+					}
+					if generationStore != nil && generationCatalog != nil {
+						inventory, inventoryErr := aisearch.NewSQLiteGenerationSourceInventory(s.db)
+						if inventoryErr == nil {
+							s.docGenerationIndexer, inventoryErr = aisearch.NewGenerationIndexer(aisearch.GenerationIndexerOptions{
+								Embedder:      docEmbedder,
+								Store:         generationStore,
+								Catalog:       generationCatalog,
+								Inventory:     inventory,
+								ScenariosRoot: s.config.ScenariosRoot,
+								Embedding:     embeddingPolicy,
+								Parallelism:   docCfg.ReconcileParallelism,
+								Metadata: pkg.GenerationMetadata{
+									Owner:     "knowledge-observatory",
+									Namespace: aisearch.GenerationAlias,
+									Alias:     aisearch.GenerationAlias,
+								},
+							})
+						}
+						if inventoryErr != nil {
+							s.log("documentation generation indexer disabled", map[string]interface{}{"error": inventoryErr.Error()})
+							s.docGenerationIndexer = nil
+						}
+					}
+					if s.docSearchService != nil {
+						s.docSearchService.Semantic = docSemanticAdapter{engine: s.docSearch}
+					}
+					if s.docGenerationIndexer == nil {
+						s.docSyncLoop = pkg.NewSyncLoop("knowledge-observatory", indexer.Reconciler(), docCfg)
+					} else {
+						s.docGenerationSyncInterval = docCfg.SyncInterval
+						if s.docGenerationSyncInterval <= 0 {
+							s.docGenerationSyncInterval = pkg.DefaultSyncInterval
+						}
+					}
 					// Self-register the docs provider with search-hub from the same
 					// `.vrooli/search.json` SSOT (descriptor mapped to the registry
 					// contract). search-hub is an OPTIONAL dependency: this runs in the
@@ -467,6 +551,7 @@ func (s *Server) setupRoutes() {
 	s.router.HandleFunc("/api/v1/search/status", s.handleSearchStatus).Methods("GET")
 	s.router.HandleFunc("/api/v1/reindex/run", s.handleReindexRun).Methods("POST")
 	s.router.HandleFunc("/api/v1/reindex/status", s.handleReindexStatus).Methods("GET")
+	s.router.HandleFunc("/api/v1/reindex/generations/{id}/receipt", s.handleGenerationSourceReceipt).Methods("GET")
 	s.router.HandleFunc("/api/v1/reindex/cancel", s.handleReindexCancel).Methods("POST")
 
 	// Knowledge health metrics endpoint [REQ:KO-QM-004]
@@ -648,13 +733,16 @@ func (s *Server) Start() error {
 	})
 
 	runnerCtx, runnerCancel := context.WithCancel(context.Background())
+	s.runContext = runnerCtx
 	if s.materializer != nil && s.db != nil {
 		go s.materializer.Run(runnerCtx)
 	}
 	if s.retention != nil {
 		go s.retention.Run(runnerCtx)
 	}
-	if s.docSyncLoop != nil {
+	if s.docGenerationIndexer != nil {
+		go s.runDocumentGenerationSync(runnerCtx)
+	} else if s.docSyncLoop != nil {
 		go s.docSyncLoop.Start(runnerCtx)
 	}
 
@@ -692,6 +780,91 @@ func (s *Server) Start() error {
 
 	s.log("server stopped", nil)
 	return nil
+}
+
+func (s *Server) runDocumentGenerationSync(ctx context.Context) {
+	if s == nil || s.docGenerationIndexer == nil {
+		return
+	}
+	interval := s.docGenerationSyncInterval
+	if interval <= 0 {
+		interval = pkg.DefaultSyncInterval
+	}
+	runDocumentGenerationSyncLoop(ctx, interval, func(runCtx context.Context) error {
+		_, err := s.docGenerationIndexer.Reindex(runCtx)
+		if err != nil && ctx.Err() == nil {
+			s.log("documentation generation reconcile failed", map[string]interface{}{"error": err.Error()})
+		}
+		return err
+	})
+}
+
+// runDocumentGenerationSyncLoop waits after each completed attempt instead of
+// using a ticker that can retain a pending tick while a long reconcile is
+// blocked. Failed attempts back off so a slow or unavailable dependency does
+// not cause repeated candidate creation as soon as each request times out.
+func runDocumentGenerationSyncLoop(ctx context.Context, interval time.Duration, reconcile func(context.Context) error) {
+	if interval <= 0 {
+		interval = pkg.DefaultSyncInterval
+	}
+	if reconcile == nil {
+		return
+	}
+	failures := 0
+	for {
+		if ctx.Err() != nil {
+			return
+		}
+		err := reconcile(ctx)
+		if ctx.Err() != nil {
+			return
+		}
+		if err == nil {
+			failures = 0
+		} else {
+			failures++
+		}
+		delay := interval
+		if err != nil {
+			delay = documentGenerationRetryDelay(interval, failures)
+		}
+		timer := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			if !timer.Stop() {
+				select {
+				case <-timer.C:
+				default:
+				}
+			}
+			return
+		case <-timer.C:
+		}
+	}
+}
+
+func documentGenerationRetryDelay(interval time.Duration, consecutiveFailures int) time.Duration {
+	if interval <= 0 {
+		interval = pkg.DefaultSyncInterval
+	}
+	const maxDelay = time.Hour
+	if interval > maxDelay {
+		interval = maxDelay
+	}
+	if consecutiveFailures <= 1 {
+		return interval
+	}
+	delay := interval
+	for n := 1; n < consecutiveFailures && delay < maxDelay; n++ {
+		if delay > maxDelay/2 {
+			return maxDelay
+		}
+		delay *= 2
+	}
+	if delay > maxDelay {
+		return maxDelay
+	}
+	return delay
 }
 
 func (s *Server) respondError(w http.ResponseWriter, code int, message string) {

@@ -103,7 +103,7 @@ body {
   }
 
   .ko-mobile-menu-trigger {
-    @apply inline-flex h-8 w-8 items-center justify-center rounded-full;
+    @apply inline-flex items-center justify-center rounded-full;
     border: 1px solid rgb(var(--ko-border) / 0.42);
     color: rgb(var(--ko-text));
     background-color: rgb(var(--ko-surface-strong) / 0.82);
@@ -1321,3 +1321,5 @@ body {
     align-items: center;
   }
 }
+
+/* ADP-30bb static style contract */
