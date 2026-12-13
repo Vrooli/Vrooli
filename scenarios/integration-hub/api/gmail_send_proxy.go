@@ -11,10 +11,12 @@ import (
 	"github.com/vrooli/api-core/identity"
 )
 
-const mailSendSubject = "vrooli-mail-gmail-sender"
-const mailSendScope = "integration-hub:mail.send"
-const gmailSendURL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
-const maxMailSendBytes = 64 << 20
+const (
+	mailSendSubject  = "vrooli-mail-gmail-sender"
+	mailSendScope    = "integration-hub:mail.send"
+	gmailSendURL     = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
+	maxMailSendBytes = 64 << 20
+)
 
 var errMailSend = errors.New("mail send unavailable or outcome unknown")
 
@@ -85,6 +87,7 @@ func (b googleMailSendBroker) Send(ctx context.Context, in gmailSendRequest) (gm
 	}
 	return gmailSendReceipt{MessageID: result.ID, ThreadID: result.ThreadID}, nil
 }
+
 func gmailSendHandler(broker gmailSendOperation) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var input gmailSendRequest

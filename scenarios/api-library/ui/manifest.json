@@ -5,13 +5,13 @@
   "shell": {
     "archetype": "navigated-console",
     "asset": "AppShell",
-    "entry": "ui/src/App.js",
+    "entry": "ui/src/App.jsx",
     "export": "default"
   },
   "contract": {
     "kind": "scenario-ui",
     "schema": "scenario-ui-manifest/v2",
-    "template": "legacy-react"
+    "template": "react-vite"
   },
   "slots": {
     "layout-shell": {

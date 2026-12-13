@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vrooli/vrooli/scenarios/integration-hub/api/internal/testutil"
+
 	"github.com/vrooli/api-core/identity"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
@@ -29,10 +31,6 @@ func (c readCredFixture) Status(_ context.Context, ref, field string) (Credentia
 	}
 	return CredentialStatus{Configured: true, ProviderState: "available", Version: c.version}, nil
 }
-
-type readRoundTrip func(*http.Request) (*http.Response, error)
-
-func (f readRoundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 type mailHandlerBroker struct{ calls int }
 
@@ -71,6 +69,7 @@ func (b *mailHandlerBroker) Modify(context.Context, gmailModifyRequest) (gmailMo
 }
 
 func TestGmailHandlersRequireSeparateScopedServices(t *testing.T) {
+	// [REQ:INTEGRATION-HUB-P0-005]
 	const binding = `"owner_subject":"owner","connection_id":"connection","binding_id":"binding"`
 	broker := &mailHandlerBroker{}
 	for _, tc := range []struct {
@@ -78,15 +77,19 @@ func TestGmailHandlersRequireSeparateScopedServices(t *testing.T) {
 		handler                                            http.Handler
 		invalidFields                                      []string
 	}{
-		{"read", mailReadSubject, mailReadScope, "mail read scope required", `"operation":"messages","max_results":5`, `"messages"`, gmailReadHandler(broker),
-			[]string{`"operation":"message","message_id":"../profile"`, `"operation":"send"`}},
+		{
+			"read", mailReadSubject, mailReadScope, "mail read scope required", `"operation":"messages","max_results":5`, `"messages"`, gmailReadHandler(broker),
+			[]string{`"operation":"message","message_id":"../profile"`, `"operation":"send"`},
+		},
 		{"send", mailSendSubject, mailSendScope, "mail send scope required", `"raw":"c3ludGhldGlj"`, "message", gmailSendHandler(broker), nil},
 		{"modify", mailModifySubject, mailModifyScope, "mail modification scope required", `"message_id":"message","action":"unarchive"`, "message", gmailModifyHandler(broker), nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			broker.calls = 0
-			p := identity.Principal{Kind: identity.ActorService, Subject: tc.subject,
-				Source: identity.SourceScenarioAuthenticator, Verified: true, Scopes: []string{tc.scope}}
+			p := identity.Principal{
+				Kind: identity.ActorService, Subject: tc.subject,
+				Source: identity.SourceScenarioAuthenticator, Verified: true, Scopes: []string{tc.scope},
+			}
 			wrong := p
 			wrong.Subject = "other"
 			if tc.name != "read" {
@@ -180,7 +183,7 @@ func TestGmailReadBrokerRechecksBindingAndKeepsTokensInternal(t *testing.T) {
 	owner := record.Owner
 	calls := 0
 	revoke := false
-	transport := readRoundTrip(func(req *http.Request) (*http.Response, error) {
+	transport := testutil.RoundTripFunc(func(req *http.Request) (*http.Response, error) {
 		calls++
 		if calls%2 == 1 {
 			if req.URL.Host != "oauth2.googleapis.com" {
@@ -274,7 +277,7 @@ func TestGmailResponseBoundary(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			body := &trackedMailBody{Reader: strings.NewReader(tc.payload)}
 			calls := 0
-			transport := readRoundTrip(func(*http.Request) (*http.Response, error) {
+			transport := testutil.RoundTripFunc(func(*http.Request) (*http.Response, error) {
 				calls++
 				return &http.Response{StatusCode: tc.status, Body: body}, tc.transportError
 			})

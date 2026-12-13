@@ -11,9 +11,10 @@ import type { EvaluateProfileResponse, ProfileQuestion } from "@vrooli/proto-typ
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
 import { Input } from "@vrooli/react-component-library/Input/1";
-import { Select } from "@vrooli/react-component-library/Select/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import type { WizardProfileSession, WizardProfileSessionSaveRequest } from "../../api/session";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 type WelcomeProps = {
   target?: string;
@@ -171,10 +172,10 @@ function PurposeProfile({ target = "local", onAccept, onAdjust, profileSession, 
   };
 
   if (resolvingTarget) return <section className="welcome-plan" data-testid="profile-surface"><p role="status">{i18n.t("onboarding.profile.checkingTarget")}</p></section>;
-  if (resolutionError) return <section className="welcome-plan" data-testid="profile-surface"><p role="alert">{i18n.t("onboarding.profile.targetVerifyError")} {resolutionError instanceof Error ? resolutionError.message : "target list unavailable"}</p>{registryScoped && <button type="button" onClick={() => void refreshTarget()}>{i18n.t("onboarding.profile.checkTargetAgain")}</button>}</section>;
-  if (!supportsProfileSession) return <section className="welcome-plan" data-testid="profile-surface"><p role="alert" data-testid="unsupported-profile-target">{targetCapability.reason}</p>{registryScoped && <button type="button" onClick={() => void refreshTarget()}>{i18n.t("onboarding.profile.checkTargetAgain")}</button>}</section>;
+  if (resolutionError) return <section className="welcome-plan" data-testid="profile-surface"><p role="alert">{i18n.t("onboarding.profile.targetVerifyError")} {resolutionError instanceof Error ? resolutionError.message : "target list unavailable"}</p>{registryScoped && <RclButton type="button" onClick={() => void refreshTarget()}>{i18n.t("onboarding.profile.checkTargetAgain")}</RclButton>}</section>;
+  if (!supportsProfileSession) return <section className="welcome-plan" data-testid="profile-surface"><p role="alert" data-testid="unsupported-profile-target">{targetCapability.reason}</p>{registryScoped && <RclButton type="button" onClick={() => void refreshTarget()}>{i18n.t("onboarding.profile.checkTargetAgain")}</RclButton>}</section>;
   if (profileQuery.isLoading) return <section className="welcome-plan" data-testid="profile-surface"><p role="status">{i18n.t("onboarding.profile.loading")}</p></section>;
-  if (profileQuery.isError && profiles.length === 0) return <section className="welcome-plan" data-testid="profile-surface"><p role="alert" data-testid="profile-read-failed">{i18n.t("onboarding.profile.readFailed")}</p><button type="button" onClick={() => void profileQuery.refetch()}>{i18n.t("onboarding.profile.retryRead")}</button><StepPlan target={target} onAccept={onAccept ?? (() => Promise.resolve())} onAdjust={onAdjust} /></section>;
+  if (profileQuery.isError && profiles.length === 0) return <section className="welcome-plan" data-testid="profile-surface"><p role="alert" data-testid="profile-read-failed">{i18n.t("onboarding.profile.readFailed")}</p><RclButton type="button" onClick={() => void profileQuery.refetch()}>{i18n.t("onboarding.profile.retryRead")}</RclButton><StepPlan target={target} onAccept={onAccept ?? (() => Promise.resolve())} onAdjust={onAdjust} /></section>;
 
   const questions = evaluation?.questions ?? [];
   const recommended = evaluation?.scenarios ?? [];
@@ -201,7 +202,7 @@ function PurposeProfile({ target = "local", onAccept, onAdjust, profileSession, 
     || currentSession?.reconciliationState === "unavailable";
 
   return <section className="welcome-plan" data-testid="profile-surface">
-    {profileQuery.isError && <p role="alert" data-testid="profile-read-failed">{i18n.t("onboarding.profile.refreshFailed")} <button type="button" onClick={() => void profileQuery.refetch()}>{i18n.t("onboarding.profile.retryRead")}</button></p>}
+    {profileQuery.isError && <p role="alert" data-testid="profile-read-failed">{i18n.t("onboarding.profile.refreshFailed")} <RclButton type="button" onClick={() => void profileQuery.refetch()}>{i18n.t("onboarding.profile.retryRead")}</RclButton></p>}
     <div className="section-divider"><span>{i18n.t("onboarding.profile.eyebrow")}</span></div>
     <h2>{i18n.t("onboarding.profile.heading")}</h2>
     <p>{i18n.t("onboarding.profile.description")}</p>

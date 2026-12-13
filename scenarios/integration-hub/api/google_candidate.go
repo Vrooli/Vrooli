@@ -35,6 +35,7 @@ func googleCandidateKey(owner, id string) string { return scopedDigest(owner + "
 func googleCandidateCredential(owner, id string) string {
 	return "vrooli/integration-hub/owners/" + scopedDigest(owner) + "/google-pending/" + scopedDigest(id)
 }
+
 func validAttemptID(id string) bool {
 	if len(id) != 43 {
 		return false

@@ -64,6 +64,10 @@ func main() {
 	mux.HandleFunc("/health", healthHandler())
 	path, handler := commonv1connect.NewConnectionServiceHandler(hub)
 	mux.Handle(path, authn.Middleware(authConfig)(handler))
+	providers := providerVerifier{hub: hub, reader: credentials, transport: http.DefaultTransport}
+	mux.Handle("/provider-checks", authn.Middleware(authConfig)(providers))
+	mux.Handle("/mcp-checks", authn.Middleware(authConfig)(newMCPChecks(hub)))
+	mux.Handle("/bound-search", authn.Middleware(authConfig)(http.HandlerFunc(providers.boundSearch)))
 	mux.Handle("/google/client-profile", authn.Middleware(authConfig)(googleProfileHandler(googleProfiles{store: store, credentials: credentials})))
 	mux.Handle("/google/oauth/start", authn.Middleware(authConfig)(googleStartHandler(oauth)))
 	mux.Handle("/google/oauth/candidate", authn.Middleware(authConfig)(googleCandidateHandler(googleCandidateStager{store: store, credentials: credentials})))

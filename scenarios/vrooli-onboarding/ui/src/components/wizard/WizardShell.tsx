@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from "react";
 import { AlertCircle, CheckCircle2, LoaderCircle } from "lucide-react";
 import type { WizardStep } from "../../api/session";
 import { i18n } from "../../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 interface WizardShellProps {
   currentStep: number;
@@ -72,7 +73,7 @@ export function WizardShell({
           {steps.map((step, index) => {
             const reachable = Boolean(onGoToStep);
             return (
-              <button
+              <RclButton
                 key={step.id}
                 type="button"
                 className="wizard-progress__segment"
@@ -80,7 +81,7 @@ export function WizardShell({
                 aria-current={index === currentStep ? "step" : undefined}
                 aria-label={`${index + 1}. ${step.title}`}
                 disabled={!reachable}
-                onClick={() => onGoToStep?.(index)}
+                onClick={() => onGoToStep?.(index)} children=""
               />
             );
           })}

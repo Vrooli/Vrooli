@@ -19,11 +19,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vrooli/vrooli/scenarios/integration-hub/api/internal/testutil"
+
 	"github.com/vrooli/api-core/identity"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 )
 
 func TestMailHubSyntheticJourney(t *testing.T) {
+	// [REQ:INTEGRATION-HUB-P0-005]
 	if os.Getenv("VROOLI_RUN_MAIL_HUB_JOURNEY") != "1" {
 		t.Skip("run make test-hub-journey from Vrooli Mail")
 	}
@@ -39,7 +42,7 @@ func TestMailHubSyntheticJourney(t *testing.T) {
 	jsonResponse := func(body string) (*http.Response, error) {
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
 	}
-	broker := factory(readRoundTrip(func(req *http.Request) (*http.Response, error) {
+	broker := factory(testutil.RoundTripFunc(func(req *http.Request) (*http.Response, error) {
 		if req.URL.Host == "oauth2.googleapis.com" {
 			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"access_token":"synthetic-access","token_type":"Bearer","expires_in":3600}`))}, nil
 		}

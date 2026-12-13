@@ -77,6 +77,7 @@ func TestSQLiteAttemptClaimSurvivesRestartAndIsAtomic(t *testing.T) {
 		t.Fatalf("replay: %v", err)
 	}
 }
+
 func TestExpiredAttemptCleanupRetriesWithoutMakingItClaimable(t *testing.T) {
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {

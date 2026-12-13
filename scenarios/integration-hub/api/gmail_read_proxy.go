@@ -16,8 +16,10 @@ import (
 	"github.com/vrooli/vrooli/scenarios/integration-hub/api/internal/googleauth"
 )
 
-const mailReadSubject = "vrooli-mail-gmail-reader"
-const mailReadScope = "integration-hub:mail.read"
+const (
+	mailReadSubject = "vrooli-mail-gmail-reader"
+	mailReadScope   = "integration-hub:mail.read"
+)
 
 var errMailRead = errors.New("mail read unavailable")
 
@@ -147,6 +149,7 @@ func (b googleMailReadBroker) current(ctx context.Context, in gmailReadRequest) 
 	}
 	return record, nil
 }
+
 func sameMailReadRecord(a, b ConnectionRecord) bool {
 	return a.Owner == b.Owner && a.ID == b.ID && a.MailBindingID == b.MailBindingID && a.CredentialAuthorityRef == b.CredentialAuthorityRef && a.CredentialVersion == b.CredentialVersion && a.GoogleProfileID == b.GoogleProfileID && a.AccountIdentity == b.AccountIdentity && a.AccountLabel == b.AccountLabel
 }
@@ -183,7 +186,6 @@ func (b googleMailReadBroker) authorizedToken(ctx context.Context, in gmailReadR
 		}
 	}
 	token, err := (googleauth.Refresher{Transport: b.oauth.transport, Now: b.oauth.now}).Refresh(ctx, profile, secret, refresh)
-	refresh, secret = "", ""
 	if err != nil {
 		return ConnectionRecord{}, googleauth.Profile{}, "", errMailRead
 	}
@@ -208,6 +210,7 @@ func (b googleMailReadBroker) providerBindingCurrent(ctx context.Context, in gma
 func hasGmailSendScope(record ConnectionRecord) bool {
 	return hasGrantedScope(record, "https://www.googleapis.com/auth/gmail.send")
 }
+
 func (b googleMailReadBroker) Read(ctx context.Context, in gmailReadRequest) (gmailReadResult, error) {
 	target, err := gmailReadURL(in)
 	if err != nil || b.oauth == nil || b.oauth.authority == nil || b.oauth.transport == nil || b.oauth.now == nil {

@@ -4,12 +4,13 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../test-utils";
 import * as api from "../lib/api";
-import { ErrorBoundary } from "../components/ErrorBoundary";
-import { EmptyState } from "../components/EmptyState";
+import { ErrorBoundary } from "../components/AppErrorBoundary";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { EventDetail } from "../components/EventDetail";
 import { Layout } from "../components/Layout";
 import { AppRouter } from "../router";
 import { Activity } from "lucide-react";
+import { Link } from "react-router-dom";
 import { AnalyticsPage } from "./AnalyticsPage";
 import { CircuitBreakerPage } from "./CircuitBreakerPage";
 import { CompliancePage } from "./CompliancePage";
@@ -404,7 +405,7 @@ describe("rendered page behavior", () => {
   it("covers the application shell, empty state, and error-boundary recovery", async () => {
     vi.mocked(api.fetchSubscriptions).mockResolvedValue([]);
     renderPage(<SubscriptionsPage />);
-    expect(await screen.findByTestId("empty-state")).toBeInTheDocument();
+    expect(await screen.findByTestId("feedback.empty-state")).toBeInTheDocument();
     screen.getByText("No subscriptions yet");
 
     const layout = renderPage(<Layout />);
@@ -455,10 +456,11 @@ describe("rendered page behavior", () => {
 
     renderPage(
       <EmptyState
-        icon={Activity}
+        density="compact"
+        icon={<Activity aria-hidden className="h-5 w-5" />}
         title="Empty with action"
         description="Nothing here"
-        action={{ label: "Go somewhere", to: "/stream" }}
+        action={<Link to="/stream">Go somewhere</Link>}
       />,
     );
     expect(screen.getByText("Go somewhere")).toBeInTheDocument();

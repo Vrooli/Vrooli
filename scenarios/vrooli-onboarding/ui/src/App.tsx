@@ -9,7 +9,7 @@ import { operatorStateRevision } from "./api/operatorStateRevision";
 import { cn } from "./lib/utils";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { TargetSwitcher, type TargetSwitcherOption } from "@vrooli/react-component-library/TargetSwitcher/0";
-import { AppShell } from "./components/layout/AppShell";
+import { AppShell } from "@vrooli/react-component-library/AppShell/2";
 import { stepRegistry } from "./components/wizard/stepRegistry";
 import { fetchTargets } from "./api/host";
 import type { OnboardingTarget } from "./api/host";
@@ -229,7 +229,17 @@ export default function App() {
   };
 
   return (
-    <AppShell>
+    <AppShell
+      brand="Vrooli"
+      brandMark={<img src="/public/logo.webp" alt="" />}
+      items={[]}
+      mobileNav="tabs"
+      mainMode="fill"
+      navigationLabel=""
+      skipLabel="Skip to main content"
+      className="onboarding-rcl-shell min-h-full"
+      mainClassName="min-h-full p-0"
+    >
     <div className="min-h-full bg-surface text-foreground" data-plan-accepted={planAccepted ? "true" : "false"}>
       {/* Skip to content link for screen readers */}
       <a
@@ -271,11 +281,11 @@ export default function App() {
               data-testid={item.testId}
               onClick={() => setView(item.id)}
               onKeyDown={handleTabKeyDown}
-              style={{ minBlockSize: "var(--tap-target-min)" }}
               aria-selected={view === item.id}
               aria-controls={`tabpanel-${item.id}`}
               id={`tab-${item.id}`}
               aria-label={item.label}
+              data-style-min-block-size="var(--tap-target-min)"
               title={item.label}
               tabIndex={view === item.id ? 0 : -1}
               className={cn(

@@ -5,10 +5,11 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/vrooli/vrooli/scenarios/integration-hub/cli/internal/testutil"
 
 	"connectrpc.com/connect"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
@@ -17,7 +18,7 @@ import (
 
 func TestGoogleCommandsUseHubOwnerEndpointAndExplicitSendScope(t *testing.T) {
 	var calls int
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := testutil.Server(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
 		if r.Header.Get("Cf-Access-Jwt-Assertion") != "synthetic-owner" {
 			t.Error("missing owner assertion")
@@ -46,7 +47,6 @@ func TestGoogleCommandsUseHubOwnerEndpointAndExplicitSendScope(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	}))
-	defer server.Close()
 	for _, args := range [][]string{{"start", "--id", "profile"}, {"start", "--id", "profile", "--request-send-access"}, {"start", "--id", "profile", "--reauthorize"}, {"candidate-select", "--id", "candidate"}} {
 		if _, err := googleCommand(context.Background(), server.Client(), server.URL, "synthetic-owner", args); err != nil {
 			t.Fatal(err)
@@ -59,10 +59,8 @@ func TestGoogleCommandsUseHubOwnerEndpointAndExplicitSendScope(t *testing.T) {
 
 func TestGoogleCommandDoesNotFollowRedirectWithAssertion(t *testing.T) {
 	var forwarded bool
-	target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { forwarded = true }))
-	defer target.Close()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, target.URL, http.StatusFound) }))
-	defer server.Close()
+	target := testutil.Server(t, http.HandlerFunc(func(http.ResponseWriter, *http.Request) { forwarded = true }))
+	server := testutil.Server(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, target.URL, http.StatusFound) }))
 	if _, err := googleCommand(context.Background(), server.Client(), server.URL, "synthetic-owner", []string{"candidate-get", "--id", "candidate"}); err == nil || forwarded {
 		t.Fatalf("redirect accepted: %v forwarded=%v", err, forwarded)
 	}
@@ -70,7 +68,7 @@ func TestGoogleCommandDoesNotFollowRedirectWithAssertion(t *testing.T) {
 
 func TestGoogleProfileAndCandidateInspection(t *testing.T) {
 	var seen []string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := testutil.Server(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seen = append(seen, r.Method+" "+r.URL.Path)
 		if r.Method == http.MethodPut {
 			var input map[string]any
@@ -85,7 +83,6 @@ func TestGoogleProfileAndCandidateInspection(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(`{"id":"ok"}`))
 	}))
-	defer server.Close()
 	for _, args := range [][]string{{"profile-put", "--id", "profile", "--kind", "web", "--client-id", "client", "--redirect-uri", "https://mail.example.test/callback"}, {"profile-get", "--id", "profile"}, {"candidate-get", "--id", "candidate"}} {
 		if _, err := googleCommand(context.Background(), server.Client(), server.URL, "synthetic-owner", args); err != nil {
 			t.Fatal(err)
@@ -97,13 +94,12 @@ func TestGoogleProfileAndCandidateInspection(t *testing.T) {
 }
 
 func TestGoogleCandidateListUsesCursorWithoutID(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := testutil.Server(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/google/oauth/candidates" || r.URL.Query().Get("after") != "cursor" || r.URL.Query().Has("id") {
 			t.Errorf("request: %s %s", r.Method, r.URL.String())
 		}
 		_, _ = w.Write([]byte(`{"candidates":[]}`))
 	}))
-	defer server.Close()
 	if _, err := googleCommand(context.Background(), server.Client(), server.URL, "synthetic-owner", []string{"candidate-list", "--after", "cursor"}); err != nil {
 		t.Fatal(err)
 	}
@@ -118,17 +114,18 @@ func (f *bindFixture) BindConnection(_ context.Context, req *connect.Request[com
 	f.request = req.Msg
 	return connect.NewResponse(&commonv1.ConnectionMutationResponse{Connection: &commonv1.Connection{Id: req.Msg.ConnectionId}}), nil
 }
+
 func (f *bindFixture) DeleteConnection(_ context.Context, req *connect.Request[commonv1.ConnectionMutationRequest]) (*connect.Response[commonv1.ConnectionMutationResponse], error) {
 	f.request = req.Msg
 	return connect.NewResponse(&commonv1.ConnectionMutationResponse{Connection: &commonv1.Connection{Id: req.Msg.ConnectionId}}), nil
 }
+
 func TestBindCLIForwardsStableRequestID(t *testing.T) {
 	f := &bindFixture{}
 	path, handler := commonv1connect.NewConnectionServiceHandler(f)
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
-	server := httptest.NewServer(mux)
-	defer server.Close()
+	server := testutil.Server(t, mux)
 	t.Setenv("INTEGRATION_HUB_API_BASE", server.URL)
 	old := os.Args
 	defer func() { os.Args = old }()

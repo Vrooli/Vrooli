@@ -1,5 +1,5 @@
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
-import { Select } from "@vrooli/react-component-library/Select/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";
 import { AppNotificationSettings } from "@vrooli/react-component-library/AppNotificationSettings/1";
 import { useEffect, useState } from "react";
@@ -9,6 +9,9 @@ import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { SUPPORTED_LOCALES, getCurrentLocale, getLocaleConfig, setLocale, useTranslation, type Locale } from "../i18n";
 import { useTheme, type ThemeChoice } from "../theme/ThemeProvider";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 const THEME_CHOICES: readonly ThemeChoice[] = ["light", "dark", "system"];
 // Literal references so the strings lint can see every catalog key in use.
@@ -76,13 +79,13 @@ export function SettingsPage() {
         </SettingsList.Group>
         <SettingsList.Group label={t(strings.pages.settings.agentAccess)}>
           <SettingsList.Row label={t(strings.pages.settings.agentRead)} hint={t(strings.pages.settings.agentReadHint)}>
-            <input type="checkbox" aria-label={t(strings.pages.settings.agentRead)} checked={access?.read ?? false} disabled={!access || saving} onChange={(event) => setAccess((old) => old && { ...old, read: event.target.checked })} />
+            <RclCheckbox aria-label={t(strings.pages.settings.agentRead)} checked={access?.read ?? false} disabled={!access || saving} onChange={(event) => setAccess((old) => old && { ...old, read: event.target.checked })} />
           </SettingsList.Row>
           <SettingsList.Row label={t(strings.pages.settings.agentDraft)} hint={t(strings.pages.settings.agentDraftHint)}>
-            <input type="checkbox" aria-label={t(strings.pages.settings.agentDraft)} checked={access?.draft ?? false} disabled={!access || saving} onChange={(event) => setAccess((old) => old && { ...old, draft: event.target.checked })} />
+            <RclCheckbox aria-label={t(strings.pages.settings.agentDraft)} checked={access?.draft ?? false} disabled={!access || saving} onChange={(event) => setAccess((old) => old && { ...old, draft: event.target.checked })} />
           </SettingsList.Row>
           <SettingsList.Row label={t(strings.pages.settings.agentSave)} hint={t(strings.pages.settings.agentScopeHint)}>
-            <button type="button" disabled={!access || saving} onClick={() => void saveAccess()}>{t(strings.pages.settings.agentSave)}</button>
+            <RclButton type="button" disabled={!access || saving} onClick={() => void saveAccess()}>{t(strings.pages.settings.agentSave)}</RclButton>
           </SettingsList.Row>
         </SettingsList.Group>
       </SettingsList>

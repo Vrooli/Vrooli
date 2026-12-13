@@ -30,8 +30,8 @@ function HealthCard({ res }: { res: ResourceHealth }) {
       className={cn(
         "health-resource",
         res.available
-        ? "border-primary/20 hover:border-primary/40 hover:shadow-[0_0_12px_var(--shadow-primary)]"
-          : "border-danger/20 hover:border-danger/40 hover:shadow-[0_0_12px_var(--shadow-danger)]"
+        ? "border-primary/20 hover:border-primary/40 hover:shadow-[0_0_12px_var(--glow-primary)]"
+          : "border-danger/20 hover:border-danger/40 hover:shadow-[0_0_12px_var(--color-danger-subtle)]"
       )}
     >
       <div className="health-resource__identity">

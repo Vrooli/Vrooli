@@ -1,23 +1,9 @@
 import "@testing-library/jest-dom";
 import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
+import { installJsdomTestEnvironment } from "@vrooli/api-base/testing";
 
-if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
-    Object.defineProperty(window, "matchMedia", {
-        configurable: true,
-        writable: true,
-        value: (media: string) => ({
-            media,
-            matches: false,
-            onchange: null,
-            addListener() {},
-            removeListener() {},
-            addEventListener() {},
-            removeEventListener() {},
-            dispatchEvent: () => false,
-        }),
-    });
-}
+installJsdomTestEnvironment();
 
 // Automatic cleanup after each test
 afterEach(() => {

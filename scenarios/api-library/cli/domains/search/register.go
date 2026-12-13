@@ -2,6 +2,7 @@ package search
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -34,7 +35,7 @@ func runSearch(core *cliapp.ScenarioApp, args []string) error {
 	limit := fs.Int("limit", 10, "Maximum number of results")
 	configured := fs.String("configured", "", "Filter by configured status (true/false)")
 	configuredOnly := fs.Bool("configured-only", false, "Shortcut for --configured true")
-	maxPrice := fs.Float64("max-price", 0, "Maximum price per request (0 means no filter)")
+	maxPrice := fs.String("max-price", "", "Maximum price per request, including zero")
 	categoryList := fs.String("category", "", "Filter by category (comma-separated for multiple)")
 	bodyFile := fs.String("body-file", "", "Path to JSON file with a pre-built search request body")
 	jsonOutput := cliutil.JSONFlag(fs)
@@ -69,8 +70,12 @@ func runSearch(core *cliapp.ScenarioApp, args []string) error {
 			}
 			filters["configured"] = parsed
 		}
-		if *maxPrice > 0 {
-			filters["max_price"] = *maxPrice
+		if *maxPrice != "" {
+			price, err := strconv.ParseFloat(*maxPrice, 64)
+			if err != nil || price < 0 || math.IsNaN(price) || math.IsInf(price, 0) {
+				return fmt.Errorf("--max-price must be a finite, non-negative number")
+			}
+			filters["max_price"] = price
 		}
 		if cats := cliutil.ParseCSV(*categoryList); len(cats) > 0 {
 			filters["categories"] = cats
@@ -107,6 +112,45 @@ func runSearch(core *cliapp.ScenarioApp, args []string) error {
 			fmt.Sprintf("%s apis get <id>", support.CLIName),
 			fmt.Sprintf("%s search <query> --max-price 0.001", support.CLIName),
 		},
+	}
+	if directory := resp.Integrations; len(directory.Results) > 0 {
+		if len(resp.Results) == 0 {
+			report.Results = nil
+		}
+		report.Summary[2] = fmt.Sprintf("%d local APIs, %d integration matches", resp.Count, len(directory.Results))
+		if directory.Total > len(directory.Results) {
+			report.Summary[2] = fmt.Sprintf("%d local APIs, showing %d of %d integration matches", resp.Count, len(directory.Results), directory.Total)
+		}
+		community := false
+		hasTools := false
+		for _, item := range directory.Results {
+			label := item.Kind
+			if item.Kind == "openapi" {
+				label = "APIs.guru · unreviewed specification"
+			}
+			if item.Kind == "community" {
+				community = true
+				label = "unreviewed community · reported offer " + item.Offer
+				if len(item.Warnings) > 0 {
+					label += " · " + strings.Join(item.Warnings, ", ")
+				}
+			}
+			if item.Kind == "mcp" && len(item.ToolMatches) > 0 {
+				hasTools = true
+				for _, tool := range item.ToolMatches {
+					report.Results = append(report.Results, fmt.Sprintf("%s [mcp · %s] %s", tool.Name, item.ID, tool.Purpose))
+				}
+				continue
+			}
+			report.Results = append(report.Results, fmt.Sprintf("%s [%s] %s", item.Name, strings.TrimSuffix(label, " · "), item.Description))
+		}
+		report.RetrievalHints = append(report.RetrievalHints, "api-library catalog integrations <query>")
+		if hasTools {
+			report.RetrievalHints = append(report.RetrievalHints, "integration-hub mcp find <tool-name>")
+		}
+		if community {
+			report.RetrievalHints = append(report.RetrievalHints, directory.Attribution, directory.Source, directory.License)
+		}
 	}
 	if *jsonOutput {
 		return cliapp.PrintReportJSON(os.Stdout, report)

@@ -37,6 +37,7 @@ func TestRefreshUsesFixedEndpointAndKeepsCredentialsOutOfErrors(t *testing.T) {
 		t.Fatalf("unsafe error: %v", err)
 	}
 }
+
 func TestRefreshRejectsRedirectAndInvalidTokens(t *testing.T) {
 	profile := Profile{Kind: DesktopClient, ClientID: "client", RedirectURI: "http://127.0.0.1:5555/callback"}
 	for name, result := range map[string]string{"blank": `{"access_token":"","token_type":"Bearer","expires_in":1}`, "wrong type": `{"access_token":"token","token_type":"other","expires_in":1}`, "no expiry": `{"access_token":"token","token_type":"Bearer"}`} {

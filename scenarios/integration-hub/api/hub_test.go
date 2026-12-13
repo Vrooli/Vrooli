@@ -59,6 +59,7 @@ func (f *fakeCredentials) Provision(_ context.Context, req CredentialProvisionRe
 	f.provisions++
 	return nil
 }
+
 func (f *fakeCredentials) Status(_ context.Context, identity, field string) (CredentialStatus, error) {
 	if f.unavailable {
 		return CredentialStatus{ProviderState: "unavailable"}, nil
@@ -66,6 +67,7 @@ func (f *fakeCredentials) Status(_ context.Context, identity, field string) (Cre
 	_, ok := f.values[identity+":"+field]
 	return CredentialStatus{Configured: ok, ProviderState: "available"}, nil
 }
+
 func (f *fakeCredentials) Delete(_ context.Context, identity, field string) error {
 	if f.unavailable {
 		return errors.New("unavailable")
@@ -86,9 +88,11 @@ func testHub(t *testing.T) (*Hub, *fakeCredentials) {
 	hub.now = func() time.Time { return time.Date(2026, 9, 3, 5, 0, 0, 0, time.UTC) }
 	return hub, creds
 }
+
 func authed[T any](msg *T) *connect.Request[T] {
 	return connect.NewRequest(msg)
 }
+
 func humanContext(subject string) context.Context {
 	return requestidentity.WithPrincipal(context.Background(), requestidentity.Principal{
 		Kind: requestidentity.ActorHuman, Subject: subject, Verified: true,
@@ -96,6 +100,7 @@ func humanContext(subject string) context.Context {
 }
 
 func TestConnectionLifecycleIsMetadataOnlyAndIdempotent(t *testing.T) {
+	// [REQ:INTEGRATION-HUB-P0-001]
 	hub, creds := testHub(t)
 	created, err := hub.CreateConnection(humanContext("user@example.test"), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", ConnectorId: openRouterConnector, DisplayName: "Team OpenRouter", CredentialValue: "super-secret", RequestId: "create-1"}))
 	if err != nil {
@@ -230,5 +235,21 @@ func TestArbitraryBearerDoesNotAuthenticate(t *testing.T) {
 	request.Header().Set("Authorization", "Bearer bearer-token-that-must-not-persist")
 	if _, err := hub.CreateConnection(context.Background(), request); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("arbitrary bearer authentication code = %v", connect.CodeOf(err))
+	}
+}
+
+func TestStorageFreshnessBoundary(t *testing.T) {
+	now := time.Date(2026, 12, 13, 6, 0, 0, 0, time.UTC)
+	for _, tc := range []struct{ stamp, want string }{
+		{"", "never"},
+		{"invalid", "stale"},
+		{now.Add(time.Second).Format(time.RFC3339), "stale"},
+		{now.Format(time.RFC3339), "fresh"},
+		{now.Add(-24 * time.Hour).Format(time.RFC3339), "fresh"},
+		{now.Add(-24*time.Hour - time.Second).Format(time.RFC3339), "stale"},
+	} {
+		if got := freshness(tc.stamp, now); got != tc.want {
+			t.Errorf("timestamp %q: %s, want %s", tc.stamp, got, tc.want)
+		}
 	}
 }

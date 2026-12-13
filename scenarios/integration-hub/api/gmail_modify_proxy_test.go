@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vrooli/vrooli/scenarios/integration-hub/api/internal/testutil"
+
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 )
 
@@ -18,7 +20,7 @@ func TestGmailModifyBrokerRequiresScopeAndChecksRevocation(t *testing.T) {
 	refreshes, modifications := 0, 0
 	fail := false
 	revokeOnRefresh := false
-	transport := readRoundTrip(func(req *http.Request) (*http.Response, error) {
+	transport := testutil.RoundTripFunc(func(req *http.Request) (*http.Response, error) {
 		if req.URL.Host == "oauth2.googleapis.com" {
 			refreshes++
 			if revokeOnRefresh {

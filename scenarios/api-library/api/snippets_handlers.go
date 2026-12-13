@@ -4,10 +4,11 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/vrooli/scenarios/api-library/api/internal/httpjson"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -34,92 +35,55 @@ type CreateSnippetRequest struct {
 	Version              string                 `json:"version,omitempty"`
 }
 
-// getSnippetsHandler returns all snippets for a specific API
+const snippetFields = `s.id, s.api_id, s.title, COALESCE(s.description,''), s.language, COALESCE(s.framework,''),
+	s.code, s.dependencies, s.environment_variables, COALESCE(s.prerequisites,''),
+	s.snippet_type, s.tags, COALESCE(s.tested,false), COALESCE(s.official,false), COALESCE(s.community_verified,false),
+	COALESCE(s.usage_count,0), COALESCE(s.helpful_count,0), COALESCE(s.not_helpful_count,0), s.endpoint_id,
+	s.created_at, s.updated_at, COALESCE(s.created_by,''), COALESCE(s.source_url,''), COALESCE(s.version,''),
+	s.last_verified, a.name, a.provider`
+
+func scanSnippet(row interface{ Scan(...any) error }) (IntegrationSnippet, error) {
+	var s IntegrationSnippet
+	var deps []byte
+	err := row.Scan(&s.ID, &s.APIID, &s.Title, &s.Description, &s.Language, &s.Framework,
+		&s.Code, &deps, pq.Array(&s.EnvironmentVariables), &s.Prerequisites,
+		&s.SnippetType, pq.Array(&s.Tags), &s.Tested, &s.Official, &s.CommunityVerified,
+		&s.UsageCount, &s.HelpfulCount, &s.NotHelpfulCount, &s.EndpointID, &s.CreatedAt,
+		&s.UpdatedAt, &s.CreatedBy, &s.SourceURL, &s.Version, &s.LastVerified, &s.APIName, &s.APIProvider)
+	if err == nil && len(deps) > 0 {
+		err = json.Unmarshal(deps, &s.Dependencies)
+	}
+	return s, err
+}
+
 func getSnippetsHandler(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	apiID := vars["id"]
-
-	query := `
-		SELECT 
-			s.id, s.api_id, s.title, s.description, s.language, s.framework,
-			s.code, s.dependencies, s.environment_variables, s.prerequisites,
-			s.snippet_type, s.tags, s.tested, s.official, s.community_verified,
-			s.usage_count, s.helpful_count, s.not_helpful_count, s.endpoint_id,
-			s.created_at, s.updated_at, s.created_by, s.source_url, s.version,
-			s.last_verified, a.name, a.provider
-		FROM integration_snippets s
-		JOIN apis a ON s.api_id = a.id
-		WHERE s.api_id = $1
-		ORDER BY s.usage_count DESC, s.helpful_count DESC`
-
-	rows, err := db.Query(query, apiID)
+	query := "SELECT " + snippetFields + ` FROM integration_snippets s JOIN apis a ON s.api_id=a.id
+		WHERE s.api_id=$1 ORDER BY s.usage_count DESC, s.helpful_count DESC`
+	rows, err := db.QueryContext(r.Context(), query, mux.Vars(r)["id"])
 	if err != nil {
 		http.Error(w, "Error fetching snippets", http.StatusInternalServerError)
 		return
 	}
 	defer rows.Close()
-
-	var snippets []IntegrationSnippet
+	snippets := []IntegrationSnippet{}
 	for rows.Next() {
-		var snippet IntegrationSnippet
-		var deps sql.NullString
-		var envVars pq.StringArray
-		var tags pq.StringArray
-		var endpointID sql.NullString
-		var lastVerified sql.NullTime
-		var framework sql.NullString
-		var prerequisites sql.NullString
-		var sourceURL sql.NullString
-		var version sql.NullString
-
-		err := rows.Scan(
-			&snippet.ID, &snippet.APIID, &snippet.Title, &snippet.Description,
-			&snippet.Language, &framework, &snippet.Code, &deps,
-			&envVars, &prerequisites, &snippet.SnippetType, &tags,
-			&snippet.Tested, &snippet.Official, &snippet.CommunityVerified,
-			&snippet.UsageCount, &snippet.HelpfulCount, &snippet.NotHelpfulCount,
-			&endpointID, &snippet.CreatedAt, &snippet.UpdatedAt,
-			&snippet.CreatedBy, &sourceURL, &version, &lastVerified,
-			&snippet.APIName, &snippet.APIProvider,
-		)
+		s, err := scanSnippet(rows)
 		if err != nil {
-			log.Printf("Error scanning snippet: %v", err)
-			continue
+			http.Error(w, "Error reading snippet", http.StatusInternalServerError)
+			return
 		}
-
-		snippet.EnvironmentVariables = []string(envVars)
-		snippet.Tags = []string(tags)
-
-		if framework.Valid {
-			snippet.Framework = framework.String
-		}
-		if prerequisites.Valid {
-			snippet.Prerequisites = prerequisites.String
-		}
-		if sourceURL.Valid {
-			snippet.SourceURL = sourceURL.String
-		}
-		if version.Valid {
-			snippet.Version = version.String
-		}
-		if endpointID.Valid {
-			snippet.EndpointID = &endpointID.String
-		}
-		if lastVerified.Valid {
-			snippet.LastVerified = &lastVerified.Time
-		}
-		if deps.Valid {
-			json.Unmarshal([]byte(deps.String), &snippet.Dependencies)
-		}
-
-		snippets = append(snippets, snippet)
+		snippets = append(snippets, s)
 	}
+	writeSnippets(w, rows, snippets)
+}
 
+func writeSnippets[T any](w http.ResponseWriter, rows *sql.Rows, snippets []T) {
+	if rows.Err() != nil {
+		http.Error(w, "Error reading snippets", http.StatusInternalServerError)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"snippets": snippets,
-		"count":    len(snippets),
-	})
+	httpjson.Encode(w, map[string]any{"snippets": snippets, "count": len(snippets)})
 }
 
 // createSnippetHandler creates a new integration snippet
@@ -139,6 +103,12 @@ func createSnippetHandler(w http.ResponseWriter, r *http.Request) {
 	// Validate required fields
 	if req.Title == "" || req.Code == "" || req.Language == "" || req.SnippetType == "" {
 		http.Error(w, "Missing required fields: title, code, language, snippet_type", http.StatusBadRequest)
+		return
+	}
+
+	// A submission cannot confer review status on itself.
+	if req.Official || req.Tested {
+		http.Error(w, "Official and tested status require independent review", http.StatusBadRequest)
 		return
 	}
 
@@ -167,16 +137,14 @@ func createSnippetHandler(w http.ResponseWriter, r *http.Request) {
 		RETURNING created_at, updated_at`
 
 	var createdAt, updatedAt time.Time
-	err := db.QueryRow(
+	err := db.QueryRowContext(r.Context(),
 		query,
 		snippetID, req.APIID, req.Title, req.Description, req.Language, req.Framework,
 		req.Code, depsJSON, pq.Array(req.EnvironmentVariables), req.Prerequisites,
 		req.SnippetType, pq.Array(req.Tags), req.Tested, req.Official, endpointID,
-		req.SourceURL, req.Version, "system",
+		req.SourceURL, req.Version, "submitted",
 	).Scan(&createdAt, &updatedAt)
-
 	if err != nil {
-		log.Printf("Error creating snippet: %v", err)
 		http.Error(w, "Error creating snippet", http.StatusInternalServerError)
 		return
 	}
@@ -202,7 +170,7 @@ func createSnippetHandler(w http.ResponseWriter, r *http.Request) {
 		Version:              req.Version,
 		CreatedAt:            createdAt,
 		UpdatedAt:            updatedAt,
-		CreatedBy:            "system",
+		CreatedBy:            "submitted",
 		UsageCount:           0,
 		HelpfulCount:         0,
 		NotHelpfulCount:      0,
@@ -210,7 +178,7 @@ func createSnippetHandler(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(snippet)
+	httpjson.Encode(w, snippet)
 }
 
 // getPopularSnippetsHandler returns the most popular snippets across all APIs
@@ -228,9 +196,9 @@ func getPopularSnippetsHandler(w http.ResponseWriter, r *http.Request) {
 
 	query := `
 		SELECT 
-			s.id, s.title, s.description, s.language, s.snippet_type,
-			a.name, a.provider, s.helpful_count, s.usage_count,
-			s.official, s.tested
+			s.id, s.title, COALESCE(s.description,''), s.language, s.snippet_type,
+			a.name, a.provider, s.helpful_count, COALESCE(s.usage_count,0),
+			COALESCE(s.official,false), COALESCE(s.tested,false)
 		FROM integration_snippets s
 		JOIN apis a ON s.api_id = a.id
 		WHERE s.helpful_count > s.not_helpful_count`
@@ -254,7 +222,7 @@ func getPopularSnippetsHandler(w http.ResponseWriter, r *http.Request) {
 	query += fmt.Sprintf(" ORDER BY s.usage_count DESC, s.helpful_count DESC LIMIT $%d", argCount)
 	args = append(args, limit)
 
-	rows, err := db.Query(query, args...)
+	rows, err := db.QueryContext(r.Context(), query, args...)
 	if err != nil {
 		http.Error(w, "Error fetching popular snippets", http.StatusInternalServerError)
 		return
@@ -275,7 +243,7 @@ func getPopularSnippetsHandler(w http.ResponseWriter, r *http.Request) {
 		Tested       bool   `json:"tested"`
 	}
 
-	var snippets []PopularSnippet
+	snippets := []PopularSnippet{}
 	for rows.Next() {
 		var snippet PopularSnippet
 		err := rows.Scan(
@@ -286,17 +254,13 @@ func getPopularSnippetsHandler(w http.ResponseWriter, r *http.Request) {
 			&snippet.Official, &snippet.Tested,
 		)
 		if err != nil {
-			log.Printf("Error scanning popular snippet: %v", err)
-			continue
+			http.Error(w, "Error reading popular snippet", http.StatusInternalServerError)
+			return
 		}
 		snippets = append(snippets, snippet)
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"snippets": snippets,
-		"count":    len(snippets),
-	})
+	writeSnippets(w, rows, snippets)
 }
 
 // voteSnippetHandler handles voting on snippet helpfulness
@@ -305,7 +269,7 @@ func voteSnippetHandler(w http.ResponseWriter, r *http.Request) {
 	snippetID := vars["snippet_id"]
 
 	var req struct {
-		Helpful bool `json:"helpful"`
+		Helpful *bool `json:"helpful"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -314,13 +278,17 @@ func voteSnippetHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var query string
-	if req.Helpful {
+	if req.Helpful == nil {
+		http.Error(w, "helpful is required", http.StatusBadRequest)
+		return
+	}
+	if *req.Helpful {
 		query = `UPDATE integration_snippets SET helpful_count = helpful_count + 1 WHERE id = $1`
 	} else {
 		query = `UPDATE integration_snippets SET not_helpful_count = not_helpful_count + 1 WHERE id = $1`
 	}
 
-	result, err := db.Exec(query, snippetID)
+	result, err := db.ExecContext(r.Context(), query, snippetID)
 	if err != nil {
 		http.Error(w, "Error updating vote", http.StatusInternalServerError)
 		return
@@ -333,91 +301,27 @@ func voteSnippetHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{
+	httpjson.Encode(w, map[string]string{
 		"status":  "success",
 		"message": "Vote recorded",
 	})
 }
 
-// getSnippetByIDHandler retrieves a single snippet by ID
+// Record usage and return the same version in one bounded database operation.
 func getSnippetByIDHandler(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	snippetID := vars["snippet_id"]
-
-	// Increment usage count
-	go func() {
-		db.Exec("UPDATE integration_snippets SET usage_count = usage_count + 1 WHERE id = $1", snippetID)
-	}()
-
-	query := `
-		SELECT 
-			s.id, s.api_id, s.title, s.description, s.language, s.framework,
-			s.code, s.dependencies, s.environment_variables, s.prerequisites,
-			s.snippet_type, s.tags, s.tested, s.official, s.community_verified,
-			s.usage_count, s.helpful_count, s.not_helpful_count, s.endpoint_id,
-			s.created_at, s.updated_at, s.created_by, s.source_url, s.version,
-			s.last_verified, a.name, a.provider
-		FROM integration_snippets s
-		JOIN apis a ON s.api_id = a.id
-		WHERE s.id = $1`
-
-	var snippet IntegrationSnippet
-	var deps sql.NullString
-	var envVars pq.StringArray
-	var tags pq.StringArray
-	var endpointID sql.NullString
-	var lastVerified sql.NullTime
-	var framework sql.NullString
-	var prerequisites sql.NullString
-	var sourceURL sql.NullString
-	var version sql.NullString
-
-	err := db.QueryRow(query, snippetID).Scan(
-		&snippet.ID, &snippet.APIID, &snippet.Title, &snippet.Description,
-		&snippet.Language, &framework, &snippet.Code, &deps,
-		&envVars, &prerequisites, &snippet.SnippetType, &tags,
-		&snippet.Tested, &snippet.Official, &snippet.CommunityVerified,
-		&snippet.UsageCount, &snippet.HelpfulCount, &snippet.NotHelpfulCount,
-		&endpointID, &snippet.CreatedAt, &snippet.UpdatedAt,
-		&snippet.CreatedBy, &sourceURL, &version, &lastVerified,
-		&snippet.APIName, &snippet.APIProvider,
-	)
-
+	query := `WITH viewed AS (
+		UPDATE integration_snippets SET usage_count = COALESCE(usage_count,0)+1
+		WHERE id = $1 RETURNING *
+	) SELECT ` + snippetFields + ` FROM viewed s JOIN apis a ON s.api_id=a.id`
+	snippet, err := scanSnippet(db.QueryRowContext(r.Context(), query, mux.Vars(r)["snippet_id"]))
 	if err == sql.ErrNoRows {
 		http.Error(w, "Snippet not found", http.StatusNotFound)
 		return
 	}
 	if err != nil {
-		log.Printf("Error fetching snippet: %v", err)
 		http.Error(w, "Error fetching snippet", http.StatusInternalServerError)
 		return
 	}
-
-	snippet.EnvironmentVariables = []string(envVars)
-	snippet.Tags = []string(tags)
-
-	if framework.Valid {
-		snippet.Framework = framework.String
-	}
-	if prerequisites.Valid {
-		snippet.Prerequisites = prerequisites.String
-	}
-	if sourceURL.Valid {
-		snippet.SourceURL = sourceURL.String
-	}
-	if version.Valid {
-		snippet.Version = version.String
-	}
-	if endpointID.Valid {
-		snippet.EndpointID = &endpointID.String
-	}
-	if lastVerified.Valid {
-		snippet.LastVerified = &lastVerified.Time
-	}
-	if deps.Valid {
-		json.Unmarshal([]byte(deps.String), &snippet.Dependencies)
-	}
-
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(snippet)
+	httpjson.Encode(w, snippet)
 }

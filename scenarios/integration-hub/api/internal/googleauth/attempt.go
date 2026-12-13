@@ -61,6 +61,7 @@ var ErrAttemptUnavailable = errors.New("authorization attempt unavailable")
 func (m AttemptManager) StartWithPermissions(ctx context.Context, owner, profileID string, send, modify, reauthorize bool) (StartResult, error) {
 	return m.start(ctx, owner, profileID, consentIntent{send: send, modify: modify, reauthorize: reauthorize})
 }
+
 func (m AttemptManager) start(ctx context.Context, owner, profileID string, intent consentIntent) (StartResult, error) {
 	if owner == "" || profileID == "" || m.Attempts == nil || m.Vault == nil || m.Profiles == nil || m.Now == nil {
 		return StartResult{}, ErrAttemptUnavailable
@@ -154,6 +155,7 @@ func profileDigestForAttempt(profile Profile, allowSend, allowModify bool) [32]b
 	}{"gmail-read-and-send-v1", profile})
 	return sha256.Sum256(data)
 }
+
 func setAttemptIntent(a *Attempt, profile Profile) bool {
 	for _, intent := range [...]struct{ send, modify bool }{
 		{false, false}, {true, false}, {false, true}, {true, true},

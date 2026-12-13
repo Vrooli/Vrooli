@@ -42,6 +42,7 @@ func TestExchangeUsesExactProfileVerifierAndSingleRequest(t *testing.T) {
 		t.Fatalf("unexpected result or request count: calls=%d err=%v", calls, err)
 	}
 }
+
 func TestExchangeRejectsIncompleteAndNeverRetries(t *testing.T) {
 	profile := Profile{Kind: DesktopClient, ClientID: "client", RedirectURI: "http://127.0.0.1:4444/callback"}
 	verifier := strings.Repeat("v", 43)

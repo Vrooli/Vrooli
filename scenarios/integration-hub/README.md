@@ -2,12 +2,41 @@
 
 Integration Hub owns provider-neutral connection metadata, credential-authority
 references, connection lifecycle, and scenario bindings. It deliberately does
-not store or return credential values. The first connector is the smallest
-useful API-key connector: OpenRouter can be created, probed, refreshed, bound,
-revoked, and deleted while its value remains in the canonical credential
-authority.
+not store or return credential values. See the [key lifecycle guide](docs/START-HERE.md)
+for supported connectors, permissions, status and recovery.
 
-The API is the generated `common.v1.integrations.ConnectionService` Connect
+## Quick checks
+
+In **Web Console → Integrations → Public MCP servers**, sign in as the owner
+to view saved Hub checks. Expand a server's expected tools or choose **Check**
+to compare its current tool list. **Check all servers** checks the full list.
+**Recheck issues** skips servers that passed. [How browser checks work](docs/START-HERE.md#check-public-mcp-servers-from-web-console).
+
+```bash
+integration-hub mcp find markdown
+integration-hub status --mcp-only
+integration-hub status --mcp-only --refresh-public
+integration-hub status --connector firecrawl --tool firecrawl_search --check --json
+integration-hub connectors
+integration-hub status
+integration-hub status --attention --json
+```
+
+The first command reads saved local receipts. The second refreshes eligible
+public servers without invoking tools. The third [checks the last direct tool call](docs/START-HERE.md#check-recent-tool-calls) and fails if it has never run. The last two commands include owner-scoped
+connections and require access. The final one filters to actionable rows.
+Add `--check` for a nonzero exit on attention items or no matches. Only a verified human can use
+`integration-hub verify --connector firecrawl --id ID` to contact Firecrawl
+with a saved key. Check the [lifecycle guide](docs/START-HERE.md) for
+other destinations and the meaning of each state.
+
+For direct [public MCP calls](docs/START-HERE.md#use-public-mcp-tools),
+start with `integration-hub mcp list` and `integration-hub mcp tools firecrawl`.
+The first is offline. The second requests the current schemas from Firecrawl.
+
+## Authority and connections
+
+The primary API is the generated `common.v1.integrations.ConnectionService` Connect
 surface. The API is configured to verify the Web Console Cloudflare Access
 assertion and derives the record owner from its verified human subject. It ignores
 `X-Vrooli-Identity` and does not derive ownership from arbitrary bearer tokens.

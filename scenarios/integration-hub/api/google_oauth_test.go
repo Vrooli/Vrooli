@@ -39,6 +39,7 @@ func (f *oauthFixture) StartWithPermissions(_ context.Context, owner, profile st
 	f.send, f.modify, f.reauthorize = send, modify, reauthorize
 	return googleauth.StartResult{AttemptID: "attempt", AuthorizationURL: "https://accounts.google.com/test", ExpiresAt: time.Unix(1900000000, 0)}, f.err
 }
+
 func (f *oauthFixture) Complete(_ context.Context, owner, state, code string) (googleauth.CallbackResult, error) {
 	f.completes++
 	f.owner = owner
@@ -46,13 +47,16 @@ func (f *oauthFixture) Complete(_ context.Context, owner, state, code string) (g
 	f.code = code
 	return f.result, f.err
 }
+
 func (f *oauthFixture) Cancel(_ context.Context, owner, state string) error {
 	f.cancels++
 	f.owner = owner
 	f.state = state
 	return f.err
 }
+
 func TestOAuthRoutesRequireOwnerAndRejectAmbiguousCallbacks(t *testing.T) {
+	// [REQ:INTEGRATION-HUB-P0-005]
 	fixture := &oauthFixture{result: googleauth.CallbackResult{CandidateID: "candidate"}}
 	start := googleStartHandler(fixture)
 	callback := googleCallbackHandler(fixture)
@@ -258,6 +262,7 @@ func (f *modifyOAuthFixture) StartWithPermissions(_ context.Context, owner, prof
 	f.send, f.modify, f.reauthorize = send, modify, reauthorize
 	return googleauth.StartResult{AttemptID: "attempt", AuthorizationURL: "https://accounts.google.com/test", ExpiresAt: time.Now().Add(time.Minute)}, nil
 }
+
 func TestGoogleStartModifyRequiresExplicitOwner(t *testing.T) {
 	f := &modifyOAuthFixture{}
 	handler := googleStartHandler(f)

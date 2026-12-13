@@ -62,6 +62,7 @@ func TestGoogleCandidateSelectionIsOwnerScopedUnboundAndRestartSafe(t *testing.T
 		t.Fatalf("delete without request ID: %v", err)
 	}
 }
+
 func TestCandidateSelectionRequiresCurrentCredentialAndVerifiedOwner(t *testing.T) {
 	store, err := NewStore(filepath.Join(t.TempDir(), "connections.json"))
 	if err != nil {

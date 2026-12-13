@@ -23,45 +23,23 @@
  * easier to follow.
  */
 import "@testing-library/jest-dom/vitest";
+import { installConsoleGuard, installJsdomTestEnvironment } from "@vrooli/api-base/testing";
 import { afterEach, beforeEach, vi } from "vitest";
 import { i18n } from "./i18n";
 
-if (!window.matchMedia) {
-  window.matchMedia = ((query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: () => undefined,
-    removeListener: () => undefined,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-    dispatchEvent: () => false,
-  })) as typeof window.matchMedia;
-}
 
-let consoleError: ReturnType<typeof vi.spyOn>;
-let consoleWarn: ReturnType<typeof vi.spyOn>;
+installJsdomTestEnvironment();
+
+let finishConsoleGuard: () => void;
 
 beforeEach(async () => {
   window.localStorage.clear();
   await i18n.changeLanguage("cimode");
-  consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-  consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  finishConsoleGuard = installConsoleGuard();
 });
 
 afterEach(() => {
-  const errorCalls = consoleError.mock.calls;
-  const warnCalls = consoleWarn.mock.calls;
-  consoleError.mockRestore();
-  consoleWarn.mockRestore();
-
-  if (errorCalls.length > 0 || warnCalls.length > 0) {
-    const formatted = [
-      ...errorCalls.map((args) => `console.error: ${args.map(String).join(" ")}`),
-      ...warnCalls.map((args) => `console.warn: ${args.map(String).join(" ")}`),
-    ].join("\n");
-    throw new Error(`Unexpected console output during test:\n${formatted}`);
-  }
+  finishConsoleGuard();
 });
 
 // Process-wide spy by intent — axe-core probes canvas during every a11y

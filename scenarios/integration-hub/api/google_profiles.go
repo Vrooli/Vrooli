@@ -33,6 +33,7 @@ func googleProfileKey(owner, id string) string { return scopedDigest(owner + "\x
 func googleProfileSecret(owner, id string) string {
 	return "vrooli/integration-hub/owners/" + scopedDigest(owner) + "/google-clients/" + scopedDigest(id)
 }
+
 func validProfileID(id string) bool {
 	if len(id) == 0 || len(id) > 128 {
 		return false
@@ -78,6 +79,7 @@ func (p googleProfiles) Put(owner, id string, kind googleauth.ClientKind, client
 	}
 	return nil
 }
+
 func (p googleProfiles) Get(owner, id string) (googleProfileRecord, error) {
 	if p.store == nil || strings.TrimSpace(owner) == "" || !validProfileID(id) {
 		return googleProfileRecord{}, errGoogleProfile

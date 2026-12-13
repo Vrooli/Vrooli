@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { readInstallPosture, writeUpdateControl, type UpdateControlMode } from "../../api/installPosture";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { i18n } from "../../i18n";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 export function InstallPosture() {
   const queryClient = useQueryClient();
@@ -41,10 +42,7 @@ export function InstallPosture() {
         </div>
         <label className="grid gap-2 text-sm">
           <span className="font-medium">{i18n.t("onboarding.dashboard.updateControl")}</span>
-          <select className="rounded-md border border-border bg-surface px-3 py-2" value={draft} onChange={(event) => setDraft(event.target.value as UpdateControlMode)} aria-label={i18n.t("onboarding.dashboard.updateControl")}>
-            <option value="observe">{i18n.t("onboarding.dashboard.updateControlObserve")}</option>
-            <option value="guard">{i18n.t("onboarding.dashboard.updateControlGuard")}</option>
-          </select>
+          <RclSelect options={[{ value: "observe", label: String(i18n.t("onboarding.dashboard.updateControlObserve")) }, { value: "guard", label: String(i18n.t("onboarding.dashboard.updateControlGuard")) }]} className="rounded-md border border-border bg-surface px-3 py-2" value={draft} onValueChange={(selectedValue) => setDraft(selectedValue as UpdateControlMode)} aria-label={i18n.t("onboarding.dashboard.updateControl")}></RclSelect>
         </label>
         <div className="grid content-start gap-2 text-sm">
           <span className="font-medium">{i18n.t("onboarding.dashboard.sessionMode")}</span>

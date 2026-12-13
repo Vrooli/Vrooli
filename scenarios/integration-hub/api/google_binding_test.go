@@ -21,6 +21,7 @@ func (c *multipleCandidateCredentials) Provision(_ context.Context, r Credential
 	c.values[r.Identity] = r.Value
 	return nil
 }
+
 func (c *multipleCandidateCredentials) Status(_ context.Context, id, field string) (CredentialStatus, error) {
 	if c.values[id] == "" || field != googleRefreshField {
 		return CredentialStatus{}, nil

@@ -1,0 +1,22 @@
+{
+  "lint": {
+    "handlers": {
+      "go_module": {
+        "strict": true
+      }
+    }
+  },
+  "requirements": {
+    "sync": true
+  },
+  "business": {
+    "checks": {
+      "endpoints": {
+        "enabled": true
+      },
+      "cli_commands": {
+        "enabled": true
+      }
+    }
+  }
+}

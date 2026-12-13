@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -24,6 +25,9 @@ func (h *Hub) deleteGoogleConnection(ctx context.Context, owner string, req *com
 	record, exists := h.store.data.Connections[connectionStoreKey(owner, req.GetConnectionId())]
 	if !replay && (!exists || record.ConnectorID != "gmail") {
 		return nil, false, nil
+	}
+	if req.GetConnectorId() != "" && req.GetConnectorId() != "gmail" {
+		return nil, true, connect.NewError(connect.CodeFailedPrecondition, errors.New("connection belongs to a different connector"))
 	}
 	verifiedOwner, err := googleProfileOwner(ctx)
 	if err != nil || verifiedOwner != owner {

@@ -70,6 +70,10 @@ func googleCommand(ctx context.Context, client *http.Client, base, assertion str
 		query.Set("after", *after)
 		endpoint.RawQuery = query.Encode()
 	}
+	return hubJSON(ctx, client, method, endpoint.String(), assertion, body)
+}
+
+func hubJSON(ctx context.Context, client *http.Client, method, endpoint, assertion string, body any) (any, error) {
 	var reader io.Reader
 	if body != nil {
 		raw, e := json.Marshal(body)
@@ -78,7 +82,7 @@ func googleCommand(ctx context.Context, client *http.Client, base, assertion str
 		}
 		reader = bytes.NewReader(raw)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, endpoint.String(), reader)
+	req, err := http.NewRequestWithContext(ctx, method, endpoint, reader)
 	if err != nil {
 		return nil, err
 	}

@@ -27,6 +27,7 @@ func (c *candidateCredentials) Provision(_ context.Context, r CredentialProvisio
 	}
 	return nil
 }
+
 func (c *candidateCredentials) Status(_ context.Context, identity, field string) (CredentialStatus, error) {
 	if identity != c.identity || field != googleRefreshField || c.value == "" {
 		return CredentialStatus{}, nil
@@ -84,6 +85,7 @@ func TestGoogleCandidateStagesMetadataWithoutSecretsAndReconcilesLostResponse(t 
 		t.Fatal("candidate silently became a connection")
 	}
 }
+
 func TestGoogleCandidateRefusesMissingRefreshAndScopes(t *testing.T) {
 	store, err := NewStore(filepath.Join(t.TempDir(), "connections.json"))
 	if err != nil {

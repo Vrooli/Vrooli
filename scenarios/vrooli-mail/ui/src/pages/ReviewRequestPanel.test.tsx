@@ -77,7 +77,11 @@ it("includes selected files as review-only evidence", async () => {
     fireEvent.change(screen.getByLabelText("Decision deadline"), { target: { value: local } });
     const file = new File(["evidence"], "reference.txt", { type: "text/plain" });
     Object.defineProperty(file, "arrayBuffer", { value: async () => new TextEncoder().encode("evidence").buffer });
-    await user.upload(screen.getByLabelText(strings.reviewFiles.label), file);
+    const filesButton = screen.getByRole("button", { name: strings.reviewFiles.label });
+    const fileInput = filesButton.closest("[data-rcl-file-upload]")?.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!fileInput) throw new Error("FileUpload input was not rendered");
+    await user.upload(fileInput, file);
+    expect(screen.getByText("reference.txt")).toBeInTheDocument();
     expect(screen.getByText(strings.reviewFiles.explanation)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Request review" }));
     await waitFor(() => expect(mocks.requestReview).toHaveBeenCalled());

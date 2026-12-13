@@ -10,6 +10,7 @@ import (
 
 type credentialAuthority interface {
 	Recheck()
+	ReadActiveExpected(credentialauthority.Identity, string, string) (string, string, error)
 	PutCandidate(credentialauthority.Identity, string, string) (credentialauthority.CandidateRef, error)
 	ActivateCandidate(credentialauthority.CandidateRef) error
 	Status(credentialauthority.Identity, string) credentialauthority.Status
@@ -112,4 +113,22 @@ func (s authorityCredentialStore) DeleteExpected(ctx context.Context, rawIdentit
 		return err
 	}
 	return authority.DeleteExpected(identity, field, version)
+}
+
+// readKey is private to explicit owner operations. Read only the version
+// previously observed for this owner's connection.
+func (s authorityCredentialStore) readKey(ctx context.Context, ref, version string) (string, error) {
+	a, err := s.get(ctx)
+	if err != nil {
+		return "", err
+	}
+	if version == "" {
+		return "", errors.New("version-bound key read unavailable")
+	}
+	identity, err := credentialauthority.ParseIdentity(ref)
+	if err != nil {
+		return "", err
+	}
+	value, _, err := a.ReadActiveExpected(identity, credentialField, version)
+	return value, err
 }

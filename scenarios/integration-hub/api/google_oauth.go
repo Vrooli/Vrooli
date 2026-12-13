@@ -52,6 +52,7 @@ func (g *googleOAuth) StartWithPermissions(ctx context.Context, owner, profileID
 	}
 	return manager.StartWithPermissions(ctx, owner, profileID, send, modify, reauthorize)
 }
+
 func (g *googleOAuth) Complete(ctx context.Context, owner, state, code string) (googleauth.CallbackResult, error) {
 	manager, vault, err := g.manager()
 	if err != nil {
@@ -60,6 +61,7 @@ func (g *googleOAuth) Complete(ctx context.Context, owner, state, code string) (
 	h := googleauth.CallbackHandler{Attempts: manager, Secrets: vault, Exchange: googleauth.CodeExchanger{Transport: g.transport}, Verifiers: g.verifiers, Candidates: googleCandidateStager{store: g.store, credentials: g.credentials}}
 	return h.Complete(ctx, owner, state, code)
 }
+
 func (g *googleOAuth) Cancel(ctx context.Context, owner, state string) error {
 	manager, vault, err := g.manager()
 	if err != nil {
@@ -86,6 +88,7 @@ func googleOAuthHeaders(w http.ResponseWriter) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
 }
+
 func googleStartHandler(oauth googleOAuthOperations) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		googleOAuthHeaders(w)
@@ -135,6 +138,7 @@ func googleStartHandler(oauth googleOAuthOperations) http.Handler {
 		}{result.AttemptID, result.AuthorizationURL, result.ExpiresAt})
 	})
 }
+
 func googleCallbackHandler(oauth googleOAuthOperations) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		googleOAuthHeaders(w)

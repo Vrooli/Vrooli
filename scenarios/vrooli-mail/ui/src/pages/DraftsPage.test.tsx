@@ -8,6 +8,16 @@ import { strings } from "../consts/strings";
 const mocks = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), save: vi.fn(), get: vi.fn(), assign: vi.fn(), accounts: vi.fn(), upload: vi.fn(), describe: vi.fn() }));
 vi.mock("../api/drafts", () => ({ draftsClient: { listDrafts: mocks.list, createDraft: mocks.create, saveDraft: mocks.save, getDraft: mocks.get, assignDraft: mocks.assign, uploadAttachment: mocks.upload, describeAttachments: mocks.describe }, accountsClient: { listAccounts: mocks.accounts } }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
+it("loads discarded drafts when the accessible filter is checked", async () => {
+  mocks.accounts.mockResolvedValue({ accounts: [] }); mocks.list.mockResolvedValue({ drafts: [], next: undefined });
+  const user = userEvent.setup();
+  render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><DraftsPage /></MemoryRouter>);
+  const checkbox = await screen.findByRole("checkbox", { name: "Include discarded" });
+  expect(checkbox).not.toBeChecked();
+  await user.click(checkbox);
+  await waitFor(() => expect(mocks.list).toHaveBeenLastCalledWith({ accountId: "", includeDiscarded: true }));
+  expect(checkbox).toBeChecked();
+});
 it("opens a reply handoff only after loading the matching account draft", async () => {
   const draft = { id: "reply", accountId: "account", revision: 1n, discarded: false, content: { sender: "owner@example.test", to: ["reply@example.test"], cc: [], bcc: [], subject: "Re: Hello", textBody: "", htmlBody: "", attachmentRefs: [], threadId: "thread", inReplyTo: "<original@example.test>", references: ["<original@example.test>"] } };
   mocks.accounts.mockResolvedValue({ accounts: [{ id: "account", displayName: "Work" }] }); mocks.list.mockResolvedValue({ drafts: [], next: undefined }); mocks.get.mockResolvedValue({ draft });
@@ -63,13 +73,19 @@ it("does not replace a newer draft with different reply context", async () => {
 it("adds an outgoing file to the next saved draft revision", async () => {
   const draft = { id: "draft-file", accountId: "account", revision: 1n, discarded: false, content: { sender: "", to: [], cc: [], bcc: [], subject: "", textBody: "", htmlBody: "", attachmentRefs: [] } };
   mocks.accounts.mockResolvedValue({ accounts: [{ id: "account", displayName: "Work" }] }); mocks.list.mockResolvedValue({ drafts: [], next: undefined }); mocks.create.mockResolvedValue({ draft });
-  mocks.upload.mockResolvedValue({ ref: "ref-1" }); mocks.describe.mockResolvedValue({ attachments: [{ ref: "ref-1", filename: "offer.txt", mediaType: "text/plain", sizeBytes: 9n, sha256: "a".repeat(64) }] });
+  mocks.upload.mockRejectedValueOnce(new Error("temporary upload failure")).mockResolvedValueOnce({ ref: "ref-1" }); mocks.describe.mockResolvedValue({ attachments: [{ ref: "ref-1", filename: "offer.txt", mediaType: "text/plain", sizeBytes: 9n, sha256: "a".repeat(64) }] });
   mocks.save.mockResolvedValue({ draft: { ...draft, revision: 2n, content: { ...draft.content, attachmentRefs: ["ref-1"] } } });
   const user = userEvent.setup(); render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><DraftsPage /></MemoryRouter>);
   await user.selectOptions(await screen.findByLabelText("Mailbox"), "account");
   const [button] = screen.getAllByRole("button", { name: "New draft" }); if (!button) throw new Error("missing draft button"); await waitFor(() => expect(button).toBeEnabled()); await user.click(button);
   const file = new File(["synthetic"], "offer.txt", { type: "text/plain" }); Object.defineProperty(file, "arrayBuffer", { value: async () => new TextEncoder().encode("synthetic").buffer });
-  await user.upload(await screen.findByLabelText(strings.outgoingFiles.add), file);
+  const addFilesButton = await screen.findByRole("button", { name: strings.outgoingFiles.add });
+  const fileInput = addFilesButton.closest("[data-rcl-file-upload]")?.querySelector<HTMLInputElement>('input[type="file"]');
+  if (!fileInput) throw new Error("FileUpload input was not rendered");
+  await user.upload(fileInput, file);
+  expect(await screen.findByRole("alert")).toHaveTextContent(strings.outgoingFiles.uploadError);
+  await user.upload(fileInput, file);
+  await waitFor(() => expect(mocks.upload).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(mocks.upload).toHaveBeenCalled());
   expect(await screen.findByText("offer.txt")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Save draft" }));
@@ -159,19 +175,17 @@ it("compares a conflicting saved version before replacing it with current edits"
   const original = { id: "draft-conflict", accountId: "", revision: 1n, discarded: false, content: { sender: "", to: [], cc: [], bcc: [], subject: "", textBody: "", htmlBody: "", attachmentRefs: [] } };
   const current = { ...original, revision: 2n, content: { ...original.content, textBody: "Other editor's version" } };
   mocks.accounts.mockResolvedValue({ accounts: [] }); mocks.list.mockResolvedValue({ drafts: [], next: undefined }); mocks.create.mockResolvedValue({ draft: original }); mocks.get.mockResolvedValue({ draft: current }); mocks.save.mockRejectedValueOnce(new Error("conflict"));
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-  try {
-    const user = userEvent.setup(); render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><DraftsPage /></MemoryRouter>);
-    const [button] = screen.getAllByRole("button", { name: "New draft" }); if (!button) throw new Error("missing new draft"); await waitFor(() => expect(button).toBeEnabled()); await user.click(button);
-    const editor = await screen.findByRole("textbox", { name: "Message" }); await user.type(editor, "My version"); await user.click(screen.getByRole("button", { name: "Save draft" }));
-    await user.click(await screen.findByRole("button", { name: "Compare saved version" }));
-    expect(await screen.findByText("Other editor's version")).toBeInTheDocument(); expect(editor).toHaveValue("My version");
-    expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
-    mocks.save.mockResolvedValue({ draft: { ...current, revision: 3n, content: { ...current.content, textBody: "My version" } } });
-    await user.click(screen.getByRole("button", { name: "Replace saved version with my edits" }));
-    await waitFor(() => expect(mocks.save).toHaveBeenLastCalledWith(expect.objectContaining({ revision: 2n, content: expect.objectContaining({ textBody: "My version" }) })));
-    expect(await screen.findByText("Saved locally.")).toBeInTheDocument();
-  } finally { confirm.mockRestore(); }
+  const user = userEvent.setup(); render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><DraftsPage /></MemoryRouter>);
+  const [button] = screen.getAllByRole("button", { name: "New draft" }); if (!button) throw new Error("missing new draft"); await waitFor(() => expect(button).toBeEnabled()); await user.click(button);
+  const editor = await screen.findByRole("textbox", { name: "Message" }); await user.type(editor, "My version"); await user.click(screen.getByRole("button", { name: "Save draft" }));
+  await user.click(await screen.findByRole("button", { name: "Compare saved version" }));
+  expect(await screen.findByText("Other editor's version")).toBeInTheDocument(); expect(editor).toHaveValue("My version");
+  expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
+  mocks.save.mockResolvedValue({ draft: { ...current, revision: 3n, content: { ...current.content, textBody: "My version" } } });
+  await user.click(screen.getByRole("button", { name: "Replace saved version with my edits" }));
+  await user.click(screen.getByRole("button", { name: "Continue" }));
+  await waitFor(() => expect(mocks.save).toHaveBeenLastCalledWith(expect.objectContaining({ revision: 2n, content: expect.objectContaining({ textBody: "My version" }) })));
+  expect(await screen.findByText("Saved locally.")).toBeInTheDocument();
 });
 
 it("shows healthy mailboxes and discloses an incomplete account list", async () => {

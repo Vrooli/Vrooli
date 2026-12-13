@@ -3,14 +3,16 @@ import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Activity, Search, RefreshCw, X } from "lucide-react";
-import { Button } from "../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { EventTable } from "../components/EventTable";
 import { EventDetail } from "../components/EventDetail";
 import { ErrorAlert } from "../components/ErrorAlert";
-import { Spinner } from "../components/Spinner";
+import { EventLoadingIndicator } from "../components/EventLoadingIndicator";
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
 import { fetchEvents, type EventEnvelope } from "../lib/api";
 import { HEALTH_POLL_INTERVAL_MS, INPUT_CLASS, QUERY_LIMIT_OPTIONS } from "../lib/constants";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 export function EventLogPage() {
   const location = useLocation();
@@ -99,10 +101,10 @@ export function EventLogPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        leading={<Activity className="h-5 w-5 text-[var(--text-accent)]" />} level={2}
+        leading={<Activity className="h-5 w-5 text-[var(--color-primary)]" />} level={2}
         title="Event History"
         actions={
-          <Button size="sm" variant="outline" onClick={() => refetch()}>
+          <Button size="sm" variant="outline" onClick={() => refetch()} shape="pill">
             <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
             Refresh
           </Button>
@@ -111,8 +113,8 @@ export function EventLogPage() {
 
       <div className="flex flex-wrap gap-3">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-[var(--text-faint)]" />
-          <input
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-[var(--color-muted-foreground)]" />
+          <RclInput
             type="text"
             placeholder="Type glob (e.g. scenario.*.action.*)"
             value={typeFilter}
@@ -120,52 +122,48 @@ export function EventLogPage() {
             className={`w-full pl-9 pr-3 ${INPUT_CLASS}`}
           />
         </div>
-        <input
+        <RclInput
           type="text"
           placeholder="Source scenario"
           value={sourceFilter}
           onChange={(e) => updateSourceFilter(e.target.value)}
           className={`w-40 ${INPUT_CLASS}`}
         />
-        <input
+        <RclInput
           type="text"
           placeholder="Target scenario"
           value={targetFilter}
           onChange={(e) => updateTargetFilter(e.target.value)}
           className={`w-40 ${INPUT_CLASS}`}
         />
-        <input
+        <RclInput
           type="text"
           placeholder="Correlation ID"
           value={correlationFilter}
           onChange={(e) => updateCorrelationFilter(e.target.value)}
           className={`w-40 ${INPUT_CLASS}`}
         />
-        <select
+        <RclSelect options={[...QUERY_LIMIT_OPTIONS.map((n) => ({ value: String(n), label: String(n) }))]}
           value={limit}
-          onChange={(e) => updateLimit(Number(e.target.value))}
+          onValueChange={(selectedValue) => updateLimit(Number(selectedValue))}
           className={INPUT_CLASS}
-        >
-          {QUERY_LIMIT_OPTIONS.map((n) => (
-            <option key={n} value={n}>{n}</option>
-          ))}
-        </select>
+        ></RclSelect>
         {hasFilters && (
-          <Button size="sm" variant="outline" onClick={resetFilters}>
+          <Button size="sm" variant="outline" onClick={resetFilters} shape="pill">
             <X className="mr-1.5 h-3.5 w-3.5" />
             Reset
           </Button>
         )}
       </div>
 
-      {isLoading && <Spinner label="Loading events…" />}
+      {isLoading && <EventLoadingIndicator label="Loading events…" />}
       {error && <ErrorAlert error={error} onRetry={() => refetch()} compact />}
 
       {selected && <EventDetail event={selected} onClose={() => setSelected(null)} />}
 
       {data && (
         <>
-          <div className="text-xs text-[var(--text-faint)]">{data.length} events returned</div>
+          <div className="text-xs text-[var(--color-muted-foreground)]">{data.length} events returned</div>
           <EventTable events={data} onSelect={setSelected} />
         </>
       )}

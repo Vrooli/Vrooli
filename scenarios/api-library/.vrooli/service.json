@@ -56,13 +56,16 @@
     "resources": {
       "postgres": {
         "enabled": true,
-        "database": "api_library",
+        "config": {
+          "database": "api_library"
+        },
         "startup_policy": "try_start"
       },
       "qdrant": {
         "enabled": true,
         "collection": "api_embeddings",
-        "startup_policy": "try_start"
+        "required": false,
+        "startup_policy": "ignore"
       },
       "redis": {
         "enabled": false,

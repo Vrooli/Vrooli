@@ -4,11 +4,14 @@ import { CheckCircle2, FileDiff, Play, Search, XCircle } from "lucide-react";
 
 import { previewFix, statusLabel, validateScenario, type ValidationReport } from "../api/validation";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { errorMessage } from "../lib/errorMessage";
+import { Table } from "@vrooli/react-component-library/Table/1";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 const DEFAULT_SCENARIO = "api-health";
 
@@ -102,15 +105,7 @@ export function ValidationPage() {
             placeholder="/workspace/scenarios/api-health"
           />
         </label>
-        <label className="flex items-center gap-2 self-end rounded-control border border-app-border px-3 py-2 text-sm">
-          <input
-            type="checkbox"
-            checked={includeExecution}
-            onChange={(event) => setIncludeExecution(event.currentTarget.checked)}
-            data-testid={selectors.validation.executionToggle}
-          />
-          {t(strings.pages.validation.executionLabel)}
-        </label>
+        <RclCheckbox className="flex items-center gap-2 self-end rounded-control border border-app-border px-3 py-2 text-sm" label={<>{t(strings.pages.validation.executionLabel)}</>} checked={includeExecution} onChange={(event) => setIncludeExecution(event.currentTarget.checked)} data-testid={selectors.validation.executionToggle} />
         <div className="flex items-end gap-2">
           <Button type="submit" disabled={validation.isPending}>
             <Search className="h-4 w-4" aria-hidden="true" />
@@ -227,7 +222,7 @@ export function ValidationPage() {
           {t(strings.pages.validation.findingsTitle)}
         </h3>
         <div className="mt-3 overflow-x-auto">
-          <table className="min-w-full text-left text-sm">
+          <Table mode="semantic" className="min-w-full text-left text-sm">
             <thead className="text-xs uppercase text-app-muted-foreground">
               <tr>
                 <th className="py-2 pr-4">{t(strings.pages.validation.severityColumn)}</th>
@@ -252,7 +247,7 @@ export function ValidationPage() {
                 </tr>
               )}
             </tbody>
-          </table>
+          </Table>
         </div>
       </article>
 

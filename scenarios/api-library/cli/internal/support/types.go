@@ -3,6 +3,8 @@ package support
 import (
 	"encoding/json"
 	"time"
+
+	"github.com/vrooli/cli-core/mcpcatalog"
 )
 
 // API mirrors the API struct exposed by the api-library service.
@@ -49,12 +51,27 @@ type SearchResult struct {
 	MinPrice       *float64 `json:"min_price,omitempty"`
 }
 
-// SearchResponse is the envelope returned by /search.
+// IntegrationDirectory contains supported integrations and unreviewed leads.
+type IntegrationDirectory struct {
+	Total   int `json:"total"`
+	Results []struct {
+		ID, Name, Kind, Description, URL, Scope, Offer string
+		Scholarly                                      string
+		PublicMCP                                      string `json:"public_mcp,omitempty"`
+		BoundSearch                                    bool   `json:"bound_search"`
+		ProviderCheck                                  string `json:"provider_check"`
+		Warnings, Tools                                []string
+		ToolMatches                                    []mcpcatalog.ToolGuide `json:"tool_matches"`
+	}
+	Attribution, Source, License string
+}
+
 type SearchResponse struct {
-	Results []SearchResult `json:"results"`
-	Count   int            `json:"count"`
-	Query   string         `json:"query"`
-	Method  string         `json:"method"`
+	Integrations IntegrationDirectory `json:"integrations"`
+	Results      []SearchResult       `json:"results"`
+	Count        int                  `json:"count"`
+	Query        string               `json:"query"`
+	Method       string               `json:"method"`
 }
 
 // APIDetailResponse mirrors the /apis/{id} response shape.

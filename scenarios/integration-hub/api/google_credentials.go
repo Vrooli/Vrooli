@@ -55,6 +55,7 @@ func (c googleCredentials) Store(ctx context.Context, id, value string) (string,
 	}
 	return ref, nil
 }
+
 func validVerifier(value string) bool {
 	if len(value) < 43 || len(value) > 128 {
 		return false
@@ -66,6 +67,7 @@ func validVerifier(value string) bool {
 	}
 	return true
 }
+
 func verifierAddress(ref string) (credentialauthority.Identity, string, error) {
 	path, version, ok := strings.Cut(ref, "#")
 	if !ok || !strings.HasPrefix(path, oauthAttemptPrefix) || !validAttemptID(strings.TrimPrefix(path, oauthAttemptPrefix)) || len(version) != 32 {
@@ -80,6 +82,7 @@ func verifierAddress(ref string) (credentialauthority.Identity, string, error) {
 	}
 	return identity, version, nil
 }
+
 func (c googleCredentials) Verifier(ctx context.Context, ref string) (string, error) {
 	identity, version, err := verifierAddress(ref)
 	if err != nil {
@@ -87,6 +90,7 @@ func (c googleCredentials) Verifier(ctx context.Context, ref string) (string, er
 	}
 	return c.readExpected(ctx, identity, oauthVerifierField, version)
 }
+
 func (c googleCredentials) ClientSecret(ctx context.Context, p googleauth.Profile) (string, error) {
 	if p.Validate() != nil || p.Kind != googleauth.WebClient || len(p.ClientSecretVersion) != 32 {
 		return "", errGoogleCredential
@@ -100,6 +104,7 @@ func (c googleCredentials) ClientSecret(ctx context.Context, p googleauth.Profil
 	}
 	return c.readExpected(ctx, identity, googleClientSecretField, p.ClientSecretVersion)
 }
+
 func (c googleCredentials) readExpected(ctx context.Context, identity credentialauthority.Identity, field, version string) (string, error) {
 	if c.authority == nil || ctx.Err() != nil {
 		return "", errGoogleCredential

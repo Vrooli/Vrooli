@@ -24,6 +24,7 @@ type profileCredentialFixture struct {
 func (*profileCredentialFixture) Provision(context.Context, CredentialProvisionRequest) error {
 	return nil
 }
+
 func (f *profileCredentialFixture) Status(context.Context, string, string) (CredentialStatus, error) {
 	return CredentialStatus{Configured: f.configured, ProviderState: "available", Version: f.version}, nil
 }
@@ -70,6 +71,7 @@ func TestGoogleProfileOwnerScopeAndCurrentCredentialVersion(t *testing.T) {
 		t.Fatalf("restart: %v", err)
 	}
 }
+
 func TestGoogleProfileHandlerRequiresVerifiedHumanAndRejectsSecretInputs(t *testing.T) {
 	store, err := NewStore(filepath.Join(t.TempDir(), "connections.json"))
 	if err != nil {

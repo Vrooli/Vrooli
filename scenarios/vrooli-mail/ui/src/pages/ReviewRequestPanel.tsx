@@ -7,6 +7,12 @@ import { useHubDecisionUrl } from "../api/hubDecisionUrl";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { AttachmentPreview, useAttachmentPreview } from "./attachmentPreview";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+import { FileUpload } from "@vrooli/react-component-library/FileUpload/0";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 type Reference = { proposalId: string; revision: string; askId?: string; usable?: boolean };
 const storageKey = (account: string, draft: string) => `vrooli-mail.review.${account}.${draft}`;
@@ -125,7 +131,7 @@ export function ReviewRequestPanel({ account, draft, dirty, busy }: { account: s
   return <section className="draft-review" aria-labelledby="review-title">
     <p className="draft-eyebrow">Decision review</p><h3 id="review-title">Review before sending</h3>
     <p>Request a decision on the saved message and its context. This request does not send email.</p>
-    {history.length > 0 && <details><summary>Earlier review references</summary>{history.map((item) => <div key={item.proposalId}><p>Revision {item.revision}: <code>{item.proposalId}</code>{item.askId && <> · Hub request: <code>{item.askId}</code></>}</p><button type="button" disabled={working} onClick={() => void reconcileEarlier(item)}>Check earlier review status</button></div>)}</details>}
+    {history.length > 0 && <details><summary>Earlier review references</summary>{history.map((item) => <div key={item.proposalId}><p>Revision {item.revision}: <code>{item.proposalId}</code>{item.askId && <> · Hub request: <code>{item.askId}</code></>}</p><RclButton type="button" disabled={working} onClick={() => void reconcileEarlier(item)}>Check earlier review status</RclButton></div>)}</details>}
     {dirty && <p role="status">Save your changes before requesting review.</p>}
     {storageProblem && <p role="alert" className="draft-error">The saved review reference cannot be read. Restore browser storage or recover the existing request before starting another review.</p>}
     {error && <p role="alert" className="draft-error">{error}</p>}
@@ -135,30 +141,31 @@ export function ReviewRequestPanel({ account, draft, dirty, busy }: { account: s
       <p>Review reference: <code>{reference.proposalId}</code>{reference.askId && <> · Hub request: <code>{reference.askId}</code></>}</p>
       {hub.status === "ready" && hub.url && <p><a href={hub.url} target="_blank" rel="noopener noreferrer">{t(strings.hubLink.open)}</a></p>}
       {reference.askId && hub.status === "error" && <p>{t(strings.hubLink.unavailable)}</p>}
-      <button type="button" disabled={working} onClick={() => void reconcile()}>Check review status</button>
-      {!reference.askId && pendingRequest.current && reference.revision === draft.revision.toString() && <button type="button" disabled={dirty || busy || working} onClick={() => { if (pendingRequest.current) void submit(pendingRequest.current, reference, false); }}>Retry same review request</button>}
-      {reference.revision !== draft.revision.toString() && <button type="button" disabled={dirty || busy} onClick={reviewChangedDraft}>Review current revision</button>}
+      <RclButton type="button" disabled={working} onClick={() => void reconcile()}>Check review status</RclButton>
+      {!reference.askId && pendingRequest.current && reference.revision === draft.revision.toString() && <RclButton type="button" disabled={dirty || busy || working} onClick={() => { if (pendingRequest.current) void submit(pendingRequest.current, reference, false); }}>Retry same review request</RclButton>}
+      {reference.revision !== draft.revision.toString() && <RclButton type="button" disabled={dirty || busy} onClick={reviewChangedDraft}>Review current revision</RclButton>}
       {reference.askId && reference.usable && <SendApprovedPanel key={reference.proposalId} account={account} draft={draft} proposal={reference.proposalId} reviewedRevision={reference.revision} dirty={dirty} busy={busy} />}
     </div> : <form onSubmit={(event) => void request(event)}>
       <details className="draft-review-preview"><summary>Preview saved message · revision {draft.revision.toString()}</summary><dl><dt>From</dt><dd>{draft.content?.sender || "(empty)"}</dd><dt>To</dt><dd>{draft.content?.to.join(", ") || "(empty)"}</dd><dt>Cc</dt><dd>{draft.content?.cc.join(", ") || "(none)"}</dd><dt>Bcc</dt><dd>{draft.content?.bcc.join(", ") || "(none)"}</dd><dt>Subject</dt><dd>{draft.content?.subject || "(empty)"}</dd><dt>Message</dt><dd><pre>{draft.content?.textBody || "(empty)"}</pre></dd><dt>HTML source</dt><dd><pre>{draft.content?.htmlBody || "(none)"}</pre></dd></dl></details>
       <p>{t(strings.outgoingFiles.label)}</p>{outgoing.items ? <AttachmentPreview items={outgoing.items} contentIDs={draft.content?.attachmentContentIds} /> : <p role={outgoing.error ? "alert" : "status"}>{t(outgoing.error ? strings.outgoingFiles.unavailable : strings.outgoingFiles.loading)}</p>}
       <fieldset disabled={working || busy || dirty || storageProblem}>
-        <label>Decision question<input name="question" required defaultValue="Should this email be sent?" /></label>
-        <label>Why is this email needed?<textarea name="why" required rows={3} /></label>
-        <label>Recipient verification<select value={verification} onChange={(event) => setVerification(event.target.value)}><option value="unverified">Not verified</option><option value="partial">Partially verified</option><option value="verified">Verified</option></select></label>
-        <label>Verification details<textarea name="verificationDetails" required rows={2} placeholder="What is known, and what remains uncertain?" /></label>
-        {verification !== "unverified" && <label>Verification checked at<input name="checked" type="datetime-local" required /></label>}
-        <label>Follow-up owner<input name="followUpOwner" required /></label>
-        <label>{t(strings.followUpRun.label)}<input name="followUpAgentRunId" maxLength={256} pattern="[A-Za-z0-9_-]+" /></label><p>{t(strings.followUpRun.explanation)}</p>
-        <label>What happens on reply?<textarea name="onReply" required rows={2} /></label>
-        <label>What happens without a reply?<textarea name="onSilence" required rows={2} /></label>
-        <label><input type="checkbox" name="notifyAccountOwner" defaultChecked /> {t(strings.replyNotice.choice)}</label>
+        <label>Decision question<RclInput name="question" required defaultValue="Should this email be sent?" /></label>
+        <label>Why is this email needed?<RclTextarea name="why" required rows={3} /></label>
+        <label>Recipient verification<RclSelect options={[{ value: "unverified", label: "Not verified" }, { value: "partial", label: "Partially verified" }, { value: "verified", label: "Verified" }]} value={verification} onValueChange={(selectedValue) => setVerification(selectedValue)}></RclSelect></label>
+        <label>Verification details<RclTextarea name="verificationDetails" required rows={2} placeholder="What is known, and what remains uncertain?" /></label>
+        {verification !== "unverified" && <label>Verification checked at<RclInput name="checked" type="datetime-local" required /></label>}
+        <label>Follow-up owner<RclInput name="followUpOwner" required /></label>
+        <label>{t(strings.followUpRun.label)}<RclInput name="followUpAgentRunId" maxLength={256} pattern="[A-Za-z0-9_-]+" /></label><p>{t(strings.followUpRun.explanation)}</p>
+        <label>What happens on reply?<RclTextarea name="onReply" required rows={2} /></label>
+        <label>What happens without a reply?<RclTextarea name="onSilence" required rows={2} /></label>
+        <RclCheckbox name="notifyAccountOwner" defaultChecked label={t(strings.replyNotice.choice)} />
         <p>{t(strings.replyNotice.explanation)}</p>
-        <label>Decision deadline<input name="deadline" type="datetime-local" required /></label>
+        <label>Decision deadline<RclInput name="deadline" type="datetime-local" required /></label>
       </fieldset>
-      <label>{t(strings.reviewFiles.label)}<input type="file" multiple disabled={working || busy || dirty || storageProblem} onChange={(event) => setReviewFiles(Array.from(event.currentTarget.files ?? []))} /></label>
+      <FileUpload multiple disabled={working || busy || dirty || storageProblem} onFiles={(files) => setReviewFiles(Array.from(files))}>{t(strings.reviewFiles.label)}</FileUpload>
+      {reviewFiles.length > 0 && <p role="status" className="text-sm text-app-muted-foreground">{reviewFiles.map((file) => file.name).join(", ")}</p>}
       <p>{t(strings.reviewFiles.explanation)}</p>
-      <button type="submit" className="draft-primary" disabled={working || busy || dirty || storageProblem || !outgoing.items}>Request review</button>
+      <RclButton type="submit" className="draft-primary" disabled={working || busy || dirty || storageProblem || !outgoing.items}>Request review</RclButton>
     </form>}
   </section>;
 }

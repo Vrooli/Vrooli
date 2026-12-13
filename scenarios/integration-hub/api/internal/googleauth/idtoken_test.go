@@ -31,6 +31,7 @@ func signedToken(t *testing.T, key *rsa.PrivateKey, claims any) string {
 	}
 	return input + "." + base64.RawURLEncoding.EncodeToString(sig)
 }
+
 func TestGoogleIdentityVerifierChecksSignatureAudienceNonceAndIdentity(t *testing.T) {
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -83,6 +84,7 @@ func TestGoogleIdentityVerifierChecksSignatureAudienceNonceAndIdentity(t *testin
 		t.Fatal("different attempt accepted")
 	}
 }
+
 func TestClaimsRejectAmbiguousNames(t *testing.T) {
 	for _, claims := range []string{`{"nonce":"one","nonce":"two"}`, `{"nonce":"one","Nonce":"two"}`, `{"NONCE":"one"}`, `{"iſſ":"one"}`} {
 		if _, err := strictClaims([]byte(claims)); err == nil {

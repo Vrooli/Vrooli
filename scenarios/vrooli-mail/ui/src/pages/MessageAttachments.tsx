@@ -3,6 +3,7 @@ import type { MimePart } from "@vrooli/proto-types/vrooli-mail/v1/messages/messa
 import { messagesClient } from "../api/messages";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 function partsOf(part?: MimePart): MimePart[] {
   if (!part) return [];
@@ -43,7 +44,7 @@ export function MessageAttachments({ account, message, payload }: { account: str
   };
   return <section aria-label={t(strings.messageAttachments.title)}><h3>{t(strings.messageAttachments.title)}</h3>
     <p>{t(strings.messageAttachments.warning)}</p>
-    {parts.map((part, index) => <button type="button" key={`${part.attachmentId}:${index}`} disabled={!!busy} onClick={() => void download(part)}>{t(strings.messageAttachments.download)}: {part.filename || t(strings.messageAttachments.unnamed)}</button>)}
+    {parts.map((part, index) => <RclButton type="button" key={`${part.attachmentId}:${index}`} disabled={!!busy} onClick={() => void download(part)}>{t(strings.messageAttachments.download)}: {part.filename || t(strings.messageAttachments.unnamed)}</RclButton>)}
     {error && <p role="alert">{t(strings.messageAttachments.error)}</p>}
   </section>;
 }

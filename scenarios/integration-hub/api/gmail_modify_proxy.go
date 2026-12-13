@@ -10,9 +10,11 @@ import (
 	"github.com/vrooli/api-core/identity"
 )
 
-const mailModifySubject = "vrooli-mail-gmail-modifier"
-const mailModifyScope = "integration-hub:mail.modify"
-const gmailModifyURL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/"
+const (
+	mailModifySubject = "vrooli-mail-gmail-modifier"
+	mailModifyScope   = "integration-hub:mail.modify"
+	gmailModifyURL    = "https://gmail.googleapis.com/gmail/v1/users/me/messages/"
+)
 
 var errMailModify = errors.New("mail modification unavailable or outcome unknown")
 
@@ -83,6 +85,7 @@ func (b googleMailModifyBroker) Modify(ctx context.Context, in gmailModifyReques
 	}
 	return gmailModifyReceipt{MessageID: result.ID, LabelIDs: result.LabelIDs}, nil
 }
+
 func gmailModifyHandler(broker gmailModifyOperation) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var input gmailModifyRequest
@@ -130,10 +133,12 @@ func mailActionLabels(action string) (add, remove []string) {
 	}
 	return nil, nil
 }
+
 func validMailAction(action string) bool {
 	add, remove := mailActionLabels(action)
 	return len(add)+len(remove) == 1
 }
+
 func validReturnedLabels(labels []string) bool {
 	if len(labels) > 1000 {
 		return false
@@ -145,6 +150,7 @@ func validReturnedLabels(labels []string) bool {
 	}
 	return true
 }
+
 func hasGmailModifyScope(record ConnectionRecord) bool {
 	return hasGrantedScope(record, "https://www.googleapis.com/auth/gmail.modify")
 }

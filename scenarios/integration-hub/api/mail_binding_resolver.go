@@ -10,8 +10,10 @@ import (
 	"github.com/vrooli/api-core/identity"
 )
 
-const mailBindingResolverSubject = "vrooli-mail-binding-resolver"
-const mailBindingResolverScope = "integration-hub:mail.binding.resolve"
+const (
+	mailBindingResolverSubject = "vrooli-mail-binding-resolver"
+	mailBindingResolverScope   = "integration-hub:mail.binding.resolve"
+)
 
 type mailBindingRequest struct {
 	OwnerSubject string `json:"owner_subject"`

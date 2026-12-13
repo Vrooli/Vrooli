@@ -6,6 +6,8 @@ import type { OperatorState } from "../../api/operatorstate";
 import { i18n } from "../../i18n";
 import { CardShell } from "@vrooli/react-component-library/CardShell/1";
 import { readCoreAuthority } from "../../api/coreAuthority";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 export function DerivedResourceStep({ selected, operatorState, onToggle, onTierChange = () => undefined, target = "local" }: { selected: Set<string>; operatorState: OperatorState | null; onToggle: (name: string, enabled: boolean) => void; onTierChange?: (important: {kind: "scenario" | "resource"; name: string}[], members: {kind: "scenario" | "resource"; name: string}[], expectedRevision: string) => void; target?: string }) {
   const { data, isLoading, error } = useQuery({ queryKey: ["selection-resources", target, Array.from(selected).sort().join(",")], queryFn: () => fetchDerivedResources(target) });
@@ -52,6 +54,6 @@ function ResourceGroup({ title, items, locked = false, operatorState, onToggle, 
         {resource.description && <p className="scenario-choice-card__description">{resource.description}</p>}
         {locked && <span className="scenario-choice-card__supporting" data-testid="required-reason" role="note">{i18n.t("onboarding.resources.requiredByClosure")}</span>}
       </div>
-    </CardShell><div className="mt-2 flex flex-wrap gap-4 text-xs"><label className="flex items-center gap-2"><input type="checkbox" aria-label={i18n.t("onboarding.resources.importantResource", { name: resource.name })} checked={importantSelected} disabled={!tierReady || !checked || locked || coreSelected} onChange={(event) => updateTier("important", event.target.checked)} />{i18n.t("onboarding.resources.importantResourceLabel")}</label><label className="flex items-center gap-2"><input type="checkbox" aria-label={i18n.t("onboarding.resources.coreResource", { name: resource.name })} checked={coreSelected} disabled={!tierReady || !checked || locked || importantSelected} onChange={(event) => updateTier("core", event.target.checked)} />{i18n.t("onboarding.resources.coreResourceLabel")}</label></div></li>; })}</ul>}
+    </CardShell><div className="mt-2 flex flex-wrap gap-4 text-xs"><RclCheckbox className="flex items-center gap-2" label={<>{i18n.t("onboarding.resources.importantResourceLabel")}</>} aria-label={i18n.t("onboarding.resources.importantResource", { name: resource.name })} checked={importantSelected} disabled={!tierReady || !checked || locked || coreSelected} onChange={(event) => updateTier("important", event.target.checked)} /><RclCheckbox className="flex items-center gap-2" label={<>{i18n.t("onboarding.resources.coreResourceLabel")}</>} aria-label={i18n.t("onboarding.resources.coreResource", { name: resource.name })} checked={coreSelected} disabled={!tierReady || !checked || locked || importantSelected} onChange={(event) => updateTier("core", event.target.checked)} /></div></li>; })}</ul>}
   </section>;
 }

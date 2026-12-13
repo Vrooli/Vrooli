@@ -22,12 +22,14 @@ const googleJWKS = "https://www.googleapis.com/oauth2/v3/certs"
 
 var ErrIDToken = errors.New("Google identity token verification failed")
 
-type GoogleIdentity struct{ Subject, Email string }
-type GoogleIDVerifier struct {
-	clientID string
-	now      func() time.Time
-	issuers  map[string]*authn.JWTVerifier
-}
+type (
+	GoogleIdentity   struct{ Subject, Email string }
+	GoogleIDVerifier struct {
+		clientID string
+		now      func() time.Time
+		issuers  map[string]*authn.JWTVerifier
+	}
+)
 
 // GoogleVerifierFactory retains verifier key caches by configured client ID.
 type GoogleVerifierFactory struct {

@@ -4,6 +4,9 @@ import { fetchCoreSet, fetchScenarios } from "../../api/selection";
 import { readCoreAuthority } from "../../api/coreAuthority";
 import { i18n } from "../../i18n";
 import { CardShell } from "@vrooli/react-component-library/CardShell/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 interface Props {
   target?: string;
@@ -109,15 +112,12 @@ export function StepCoreSet({ seed, trustedBase, selectedScenarios = new Set(), 
               {!trusted && !eligible && <span className="core-set-option-card__dependency-label" role="note">{i18n.t("onboarding.core.selectBeforeTier")}</span>}
             </div>
           </CardShell>
-          {!trusted && !draft.has(scenario.name) && (eligible || importantSet.has(`scenario:${scenario.name}`)) && <label className="core-set-important">
-            <input type="checkbox" aria-label={i18n.t("onboarding.core.importantScenario", { name: scenario.name })} checked={importantSet.has(`scenario:${scenario.name}`)} disabled={seed.has(scenario.name)} onChange={() => toggleImportant(scenario.name)} />
-            {i18n.t("onboarding.core.importantScenarioLabel")}
-          </label>}
+          {!trusted && !draft.has(scenario.name) && (eligible || importantSet.has(`scenario:${scenario.name}`)) && <RclCheckbox className="core-set-important" label={<>{i18n.t("onboarding.core.importantScenarioLabel")}</>} aria-label={i18n.t("onboarding.core.importantScenario", { name: scenario.name })} checked={importantSet.has(`scenario:${scenario.name}`)} disabled={seed.has(scenario.name)} onChange={() => toggleImportant(scenario.name)} />}
           </li>;
       })}
         </ul>
       </section>
     </div>
-    <button type="button" disabled={(!dirty && !importantDirty) || preview.isLoading || preview.isError || preview.data?.available === false || authority.isLoading || !authority.data?.revision} onClick={() => onChange(draftSeed, draftImportant, authority.data?.authority.members ?? [], authority.data!.revision)} data-testid="core-set-confirm" className="mt-4 min-h-11 rounded-lg bg-primary px-4 py-2 font-medium text-on-primary disabled:cursor-not-allowed disabled:opacity-50">{i18n.t("onboarding.core.confirm")}</button>
+    <RclButton type="button" disabled={(!dirty && !importantDirty) || preview.isLoading || preview.isError || preview.data?.available === false || authority.isLoading || !authority.data?.revision} onClick={() => onChange(draftSeed, draftImportant, authority.data?.authority.members ?? [], authority.data!.revision)} data-testid="core-set-confirm" className="mt-4 min-h-11 rounded-lg bg-primary px-4 py-2 font-medium text-on-primary disabled:cursor-not-allowed disabled:opacity-50">{i18n.t("onboarding.core.confirm")}</RclButton>
   </div>;
 }

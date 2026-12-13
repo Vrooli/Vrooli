@@ -1,10 +1,12 @@
 import { useRef, useState } from "react";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { Draft } from "@vrooli/proto-types/vrooli-mail/v1/drafts/drafts_pb";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { proposalsClient } from "../api/proposals";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { AttachmentPreview, useAttachmentPreview } from "./attachmentPreview";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 type Receipt = { commandId: string; state: "pending" | "blocked" | "sent"; providerMessageId?: string; providerThreadId?: string };
 const keyFor = (account: string, proposal: string) => `vrooli-mail.delivery.${account}.${proposal}`;
@@ -23,6 +25,7 @@ export function SendApprovedPanel({ account, draft, proposal, reviewedRevision, 
   const [initial] = useState(() => readReceipt(account, proposal));
   const [receipt, setReceipt] = useState(initial.receipt); const [problem, setProblem] = useState(initial.problem);
   const [working, setWorking] = useState(false); const [error, setError] = useState(""); const inFlight = useRef(false);
+  const [confirmSend, setConfirmSend] = useState(false);
   const changed = dirty || draft.discarded || draft.revision.toString() !== reviewedRevision;
   const attachments = draft.content?.attachmentRefs ?? [];
   const preview = useAttachmentPreview(account, attachments);
@@ -30,7 +33,6 @@ export function SendApprovedPanel({ account, draft, proposal, reviewedRevision, 
   const save = (value: Receipt) => { localStorage.setItem(keyFor(account, proposal), JSON.stringify(value)); setReceipt(value); };
   const submit = async (commandId: string) => {
     if (inFlight.current || changed || busy || attachmentsUnavailable) return;
-    if (!window.confirm(t(strings.sendApproved.confirm))) return;
     const next: Receipt = { commandId, state: "pending" };
     try { save(next); } catch { setProblem(true); return; }
     inFlight.current = true; setWorking(true); setError("");
@@ -52,7 +54,7 @@ export function SendApprovedPanel({ account, draft, proposal, reviewedRevision, 
     const current = readReceipt(account, proposal);
     if (current.problem) { setProblem(true); return; }
     if (current.receipt) { setReceipt(current.receipt); return; }
-    await submit(crypto.randomUUID());
+    setConfirmSend(true);
   };
   const reconcile = async () => {
     if (!receipt || receipt.state === "sent" || inFlight.current) return;
@@ -71,6 +73,7 @@ export function SendApprovedPanel({ account, draft, proposal, reviewedRevision, 
     </dl></details>
     {changed && <p>{t(strings.sendApproved.disabled)}</p>}{preview.error && <p role="alert">{t(strings.outgoingFiles.unavailable)}</p>}
     {problem && <p role="alert">{t(strings.sendApproved.storage)}</p>}{error && <p role="alert">{error}</p>}
-    {receipt ? <div><p>{receipt.state === "sent" ? t(strings.sendApproved.sent) : receipt.state === "blocked" ? t(strings.sendApproved.blocked) : t(strings.sendApproved.unknown)}</p><p>{t(strings.sendApproved.reference)}: <code>{receipt.commandId}</code>{receipt.providerMessageId && <> · {t(strings.sendApproved.providerMessage)}: <code>{receipt.providerMessageId}</code></>}{receipt.providerThreadId && <> · {t(strings.sendApproved.thread)}: <code>{receipt.providerThreadId}</code></>}</p>{receipt.state === "pending" && <button type="button" disabled={working} onClick={() => void reconcile()}>{working ? t(strings.sendApproved.checking) : t(strings.sendApproved.check)}</button>}{receipt.state === "blocked" && <button type="button" disabled={working || busy || changed || problem || attachmentsUnavailable} onClick={() => void submit(receipt.commandId)}>{t(strings.sendApproved.retry)}</button>}</div> : <button type="button" className="draft-primary" disabled={changed || busy || working || problem || attachmentsUnavailable} onClick={() => void send()}>{t(strings.sendApproved.send)}</button>}
+    {receipt ? <div><p>{receipt.state === "sent" ? t(strings.sendApproved.sent) : receipt.state === "blocked" ? t(strings.sendApproved.blocked) : t(strings.sendApproved.unknown)}</p><p>{t(strings.sendApproved.reference)}: <code>{receipt.commandId}</code>{receipt.providerMessageId && <> · {t(strings.sendApproved.providerMessage)}: <code>{receipt.providerMessageId}</code></>}{receipt.providerThreadId && <> · {t(strings.sendApproved.thread)}: <code>{receipt.providerThreadId}</code></>}</p>{receipt.state === "pending" && <RclButton type="button" disabled={working} onClick={() => void reconcile()}>{working ? t(strings.sendApproved.checking) : t(strings.sendApproved.check)}</RclButton>}{receipt.state === "blocked" && <RclButton type="button" disabled={working || busy || changed || problem || attachmentsUnavailable} onClick={() => void submit(receipt.commandId)}>{t(strings.sendApproved.retry)}</RclButton>}</div> : <RclButton type="button" className="draft-primary" disabled={changed || busy || working || problem || attachmentsUnavailable} onClick={() => void send()}>{t(strings.sendApproved.send)}</RclButton>}
+    <AlertDialog open={confirmSend} title={t(strings.sendApproved.send)} description={t(strings.sendApproved.confirm)} destructive onCancel={() => setConfirmSend(false)} onConfirm={() => { setConfirmSend(false); void submit(crypto.randomUUID()); }} confirmLabel={t(strings.sendApproved.send)} />
   </section>;
 }

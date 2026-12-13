@@ -3,6 +3,7 @@ import type { SyncResponse } from "@vrooli/proto-types/vrooli-mail/v1/accounts/a
 import { accountsClient } from "../api/drafts";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 export function AccountSyncPanel({ accountId, label, onUpdated }: { accountId: string; label: string; onUpdated: () => void }) {
   const { t } = useTranslation();
@@ -35,10 +36,10 @@ export function AccountSyncPanel({ accountId, label, onUpdated }: { accountId: s
     {error && <p role="alert">{t(error === "operation" ? strings.mailSync.uncertain : strings.mailSync.unavailable)}</p>}
     {status && <><p>{t(phase)}</p><dl><div><dt>{t(strings.mailSync.count)}</dt><dd>{status.capturedCount.toString()}</dd></div><div><dt>{t(strings.mailSync.lastUpdated)}</dt><dd>{updated && !Number.isNaN(updated.getTime()) ? updated.toLocaleString() : t(strings.mailSync.noTime)}</dd></div></dl>{status.reconcilingFullScan && <p>{t(strings.mailSync.fullNotice)}</p>}</>}
     <div className="mail-sync-actions">
-      <button type="button" disabled={working} onClick={() => void refresh(true)}>{t(strings.mailSync.refresh)}</button>
-      {(status?.phase === "not_started" || status?.phase === "idle") && <button type="button" disabled={working} onClick={() => void act("full")}>{t(strings.mailSync.startFull)}</button>}
-      {status?.phase === "idle" && <button type="button" disabled={working} onClick={() => void act("incremental")}>{t(strings.mailSync.startIncremental)}</button>}
-      {(status?.phase === "full" || status?.phase === "catchup") && <button type="button" disabled={working} onClick={() => void act("advance")}>{t(strings.mailSync.advance)}</button>}
+      <RclButton type="button" disabled={working} onClick={() => void refresh(true)}>{t(strings.mailSync.refresh)}</RclButton>
+      {(status?.phase === "not_started" || status?.phase === "idle") && <RclButton type="button" disabled={working} onClick={() => void act("full")}>{t(strings.mailSync.startFull)}</RclButton>}
+      {status?.phase === "idle" && <RclButton type="button" disabled={working} onClick={() => void act("incremental")}>{t(strings.mailSync.startIncremental)}</RclButton>}
+      {(status?.phase === "full" || status?.phase === "catchup") && <RclButton type="button" disabled={working} onClick={() => void act("advance")}>{t(strings.mailSync.advance)}</RclButton>}
     </div>
   </section>;
 }

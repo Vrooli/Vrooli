@@ -1,0 +1,75 @@
+{
+  "$schema": "../../../.vrooli/schemas/search.schema.json",
+  "version": "1.0.0",
+  "providers": [
+    {
+      "provider_id": "api-library.integrations",
+      "provider_group": "api-library",
+      "bucket": "BUCKET_DO",
+      "type": "integration",
+      "class": "local_live",
+      "lifecycle": "experimental",
+      "scope": "SCOPE_PROJECT",
+      "description": "Search API Library's built-in integration directory for APIs, MCP servers, OAuth providers and scholarly services. Results carry source attribution, license, trust classification and setup guidance. Use for discovering a provider or tool; listings are discovery metadata and do not establish that credentials are configured or a provider is healthy.",
+      "routing_profile": {
+        "answer_spaces": ["integrations", "api_catalog"],
+        "intents": ["discover_integration", "find_api", "find_mcp_tool"],
+        "positive_examples": [
+          "find an API or MCP server for web scraping",
+          "what integrations can search the web",
+          "discover scholarly metadata APIs"
+        ],
+        "exclusions": ["credential values", "live provider health", "local API catalog records"]
+      },
+      "endpoint": {
+        "http_json": {
+          "scenario_id": "api-library",
+          "path": "/api/v1/search",
+          "method": "HTTP_METHOD_POST",
+          "body_template": "{\"query\":\"{{query}}\",\"limit\":{{limit}}}",
+          "headers": {"Content-Type": "application/json"}
+        }
+      },
+      "result_mapping": {
+        "results_path": "integrations.results",
+        "id_field": "catalog_id",
+        "title_field": "name",
+        "snippet_field": "description",
+        "path_field": "url",
+        "score_field": "score"
+      },
+      "tests": {
+        "minimum": {"reviewed_positive": 2, "negative": 1},
+        "suite_id": "api-library.integrations.primary",
+        "name": "API Library integration discovery",
+        "description": "Stable catalog lookups prove that API Library exposes built-in and community integration discovery with an empty-result negative case.",
+        "cases": [
+          {
+            "id": "firecrawl-scraping",
+            "query": "firecrawl search",
+            "expect_ids": ["hub.firecrawl"],
+            "expect_within_top_k": 5,
+            "status": "reviewed",
+            "tags": ["reviewed", "mcp", "scraping"]
+          },
+          {
+            "id": "crossref-doi",
+            "query": "crossref scholarly",
+            "expect_ids": ["scholarly.crossref"],
+            "expect_within_top_k": 5,
+            "status": "reviewed",
+            "tags": ["reviewed", "scholarly", "metadata"]
+          },
+          {
+            "id": "unrelated-query",
+            "query": "zzqxwv florbnax unrelated nonsense",
+            "expect_no_strong_hit": true,
+            "expect_max_score": 0.6,
+            "status": "reviewed",
+            "tags": ["reviewed", "negative"]
+          }
+        ]
+      }
+    }
+  ]
+}

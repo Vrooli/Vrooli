@@ -1,16 +1,15 @@
 // DOC: docs/internal/EXPERIENCE-AUDIT.md#navigation-integrity
 import {
   AppShell as LibraryAppShell,
-  type AppShellLinkProps,
   type AppShellNavItem,
 } from "@vrooli/react-component-library/AppShell/2";
 import { Heart, Activity } from "lucide-react";
-import { Outlet, NavLink, useLocation } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { STATUS_COLORS, HEALTH_POLL_INTERVAL_MS } from "../lib/constants";
 import { NAV_ITEMS, ROUTES, type Route } from "../lib/router";
 import { fetchHealth } from "../lib/api";
-import { ErrorBoundary } from "./ErrorBoundary";
+import { ErrorBoundary } from "./AppErrorBoundary";
 
 type HealthLevel = "healthy" | "degraded" | "unhealthy";
 const HEALTH_LEVELS: readonly HealthLevel[] = ["healthy", "degraded", "unhealthy"];
@@ -27,6 +26,7 @@ function toRoute(pathname: string): Route {
 
 export function Layout() {
   const location = useLocation();
+  const navigate = useNavigate();
 
   const currentPage = toRoute(location.pathname);
 
@@ -48,17 +48,13 @@ export function Layout() {
     icon: <item.icon aria-hidden className="h-4 w-4" />,
     current: currentPage === item.id,
   }));
-  const renderLink = (item: AppShellNavItem, { href: _href, children, ...props }: AppShellLinkProps) => (
-    <NavLink to={item.href} {...props}>{children}</NavLink>
-  );
-
   return (
     <LibraryAppShell
       brand="Vrooli Events"
       brandMark={<Activity aria-hidden className="h-4 w-4" />}
       brandHref="/stream"
       items={items}
-      renderLink={renderLink}
+      onNavigate={(item) => { void navigate(item.href); }}
       density="sidebar"
       mobileNav="drawer"
       mainMode="scroll"

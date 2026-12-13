@@ -32,14 +32,15 @@ import { Timeline } from "@vrooli/react-component-library/Timeline/1";
 import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import { SetupTask, type SetupTaskStatus } from "@vrooli/react-component-library/SetupTask/0";
 import { Input } from "@vrooli/react-component-library/Input/1";
-import { InputGroup } from "@vrooli/react-component-library/InputGroup";
-import { Select } from "@vrooli/react-component-library/Select/1";
+import { InputGroup } from "@vrooli/react-component-library/InputGroup/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { PasswordInput as SecureValueInput } from "@vrooli/react-component-library/PasswordInput/2";
 import { i18n } from "../../i18n";
 import { useCredentialTargetState, type ProvisionError } from "../../hooks/useCredentialTargetState";
 import { useOperatorQuestionDraft } from "../../hooks/useOperatorQuestionDraft";
 import { operatorAnswerValue } from "../../lib/operatorAnswer";
 import { credentialNeedsAttention as needsCredentialAttention, summarizeCredentials } from "../../lib/credentialSummary";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 type ReadinessSurfaceProps = { title: "Credentials" | "Apply" | "Validation"; target?: string };
 
@@ -834,7 +835,7 @@ function CredentialRecoveryDialog({
       ? i18n.t("onboarding.readiness.openAuthenticator")
       : i18n.t("onboarding.readiness.openAccessSignIn")
     : i18n.t("onboarding.readiness.refreshSession");
-  const confirm = async () => {
+  const retryCredentialRecovery = async () => {
     if (!usesAuthenticator) {
       onOpenRecovery();
       return;
@@ -875,10 +876,10 @@ function CredentialRecoveryDialog({
     busyLabel={i18n.t("onboarding.readiness.signingIn")}
     closeLabel={i18n.t("onboarding.readiness.credentialRecoveryDialog")}
     onCancel={onDismiss}
-    onConfirm={confirm}
+    onConfirm={retryCredentialRecovery}
     testIdPrefix="credential-recovery"
   >
-    {usesAuthenticator ? <form className="credential-recovery__form" onSubmit={(event) => { event.preventDefault(); void confirm(); }}>
+    {usesAuthenticator ? <form className="credential-recovery__form" onSubmit={(event) => { event.preventDefault(); void retryCredentialRecovery(); }}>
       <label className="credential-recovery__field">
         <span>{i18n.t("onboarding.readiness.authenticatorEmail")}</span>
         <Input autoComplete="username" type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
@@ -930,7 +931,7 @@ function CredentialConfiguration({
     <div className="credential-config__mobile-tabs"><Tabs ariaLabel={i18n.t("onboarding.readiness.credentialConfigurationSections")} items={tabs} active={activeTab} onChange={onTabChange} density="compact" variant="segmented" testId="credential-config-tabs" /></div>
     <div className="credential-config__layout">
       <nav className="credential-config__sidebar" aria-label={i18n.t("onboarding.readiness.credentialConfigurationSections")}>
-        {tabs.map((tab) => <button key={tab.id} type="button" className={activeTab === tab.id ? "is-active" : ""} aria-current={activeTab === tab.id ? "page" : undefined} onClick={() => onTabChange(tab.id)}>{tab.label}</button>)}
+        {tabs.map((tab) => <RclButton key={tab.id} type="button" className={activeTab === tab.id ? "is-active" : ""} aria-current={activeTab === tab.id ? "page" : undefined} onClick={() => onTabChange(tab.id)}>{tab.label}</RclButton>)}
       </nav>
       <section className="credential-config__panel" role="tabpanel" aria-label={tabs.find((tab) => tab.id === activeTab)?.label}>
         {activeTab === "provider" && <>

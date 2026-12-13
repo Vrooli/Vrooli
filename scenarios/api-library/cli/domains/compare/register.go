@@ -29,7 +29,7 @@ func Register(core *cliapp.ScenarioApp) cliapp.CommandGroup {
 
 func runCompare(core *cliapp.ScenarioApp, args []string) error {
 	fs := support.NewFlagSet("compare")
-	attributes := fs.String("attributes", "", "Comma-separated attribute names (default: pricing,rate_limits,auth_type,regions,features,support)")
+	attributes := fs.String("attributes", "", "Comma-separated attribute names (default: pricing,rate_limits,auth_type,category,features,status)")
 	bodyFile := fs.String("body-file", "", "Path to JSON file with the full comparison request body")
 	jsonOutput := cliutil.JSONFlag(fs)
 	if err := support.ParseFlags(fs, args); err != nil {

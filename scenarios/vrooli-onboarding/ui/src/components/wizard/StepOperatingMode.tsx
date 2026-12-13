@@ -3,6 +3,7 @@ import { fetchScenarios } from "../../api/selection";
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";
 import { Switch } from "@vrooli/react-component-library/Switch/1";
 import { i18n } from "../../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 export function StepOperatingMode({ selected, overrides, onAutoRestart, target = "local" }: { selected: Set<string>; overrides?: Record<string, { autoRestart?: boolean }>; onAutoRestart: (name: string, enabled: boolean) => void; target?: string }) {
   const { data, isError, isFetching, refetch } = useQuery({ queryKey: ["selection-scenarios", target], queryFn: () => fetchScenarios(target), retry: false });
@@ -24,9 +25,9 @@ export function StepOperatingMode({ selected, overrides, onAutoRestart, target =
     <p className="mt-2 text-sm text-muted">{i18n.t("onboarding.mode.intro")}</p>
     {isError && <div className="mt-4 rounded-xl border border-warning/30 bg-warning-surface p-4" data-testid="scenario-list-unavailable" role="alert">
       <p className="text-sm text-foreground">{i18n.t("onboarding.mode.catalogError")}</p>
-      <button type="button" className="mt-3 inline-flex min-h-11 items-center rounded px-3 text-sm text-warning underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus" onClick={() => void refetch()} disabled={isFetching}>
+      <RclButton type="button" className="mt-3 inline-flex min-h-11 items-center rounded px-3 text-sm text-warning underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus" onClick={() => void refetch()} disabled={isFetching}>
         {i18n.t(isFetching ? "onboarding.mode.retryingCatalog" : "onboarding.mode.retryCatalog")}
-      </button>
+      </RclButton>
     </div>}
     <SettingsList className="mt-6" variant="auto" density="comfortable">
       {scenarios.length === 0 && !isError && <SettingsList.Group label={i18n.t("onboarding.mode.loading")}><SettingsList.Row label={i18n.t("onboarding.mode.operatingMode")} hint={<span data-testid="recommendation-note" role="note">{i18n.t("onboarding.mode.loadingRecommendations")}</span>}><Switch disabled aria-label={i18n.t("onboarding.mode.keepSelected")} data-testid="keep-running-toggle" /></SettingsList.Row></SettingsList.Group>}

@@ -17,7 +17,7 @@ import (
 // authority on disclosure, and two authorities on a compliance record is how
 // one of them ends up wrong.
 //
-// It exists because Backdrop Studio had no third option. Its model-backed
+// It exists because Graphics Studio had no third option. Its model-backed
 // styles could either be released with a fabricated or absent disclosure, or
 // not released at all; it chose not at all, which was correct and also meant a
 // working capability shipped disabled.
@@ -27,7 +27,7 @@ import (
 // It carries no identity record. The composition path elsewhere in this
 // scenario is built around binding identities — characters, products, scenes —
 // into a prompt, and requiring one here would have made the door usable only by
-// producers that already fit that model. Backdrop Studio binds a scaffold and a
+// producers that already fit that model. Graphics Studio binds a scaffold and a
 // palette; neither is an identity, and neither should have to pretend to be.
 type ExternalProvenance struct {
 	ProducingScenario string

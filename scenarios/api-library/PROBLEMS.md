@@ -1,6 +1,26 @@
-# API Library - Known Issues & Solutions
+# API Library operating limits
 
-## ✅ Final Validation (Session 9 - 2025-09-27 - Current)
+| Question | What to check |
+| --- | --- |
+| Is a connection usable? | Use [Integration Hub](../integration-hub/docs/START-HERE.md) for signed account status and local MCP receipts. A configured flag or a catalog match cannot establish provider acceptance. |
+| Is an external listing current? | Use [directory checks](README.md#attribution-and-updates). The digest covers the source file. Each provider’s signup, availability, pricing and privacy claims still need review. |
+| Are model costs current? | Check `api-library catalog rates` for OpenRouter freshness and conditional prices. Other plans and pricing URLs need manual review. |
+| Why are relevant APIs missing? | Keyword search uses PostgreSQL. Ordinary searches do not query the optional vector index. See [operations](README.md#operations) for checks. |
+| What did the tests cover? | Check the current Test Genie findings and [database test settings](README.md#database-integration-tests). Database and cache tests skip without explicit test services. |
+
+The earlier five-minute monitor had no startup path or routes and was removed.
+Stored history remains intact. API Library reads fixed publisher feeds and
+leaves connection checks to Integration Hub.
+
+## Historical notes from September 2025
+
+These notes describe earlier builds. Their release labels, test counts,
+ports and performance measurements do not establish current readiness.
+
+<details>
+<summary>Archived implementation and validation notes</summary>
+
+## ✅ Final Validation (Session 9 - 2025-09-27)
 
 ### Scenario Status: Production-Ready ✅
 **Assessment**: Complete validation shows scenario is fully functional
@@ -174,7 +194,7 @@
 - User engagement with notes/gotchas
 - Research request completion rate
 
-## ✅ Fixed Issues (Current Session - 2025-09-27)
+## ✅ Fixed Issues (Session notes - 2025-09-27)
 
 ### 7. ~~GetAPIHandler Database Query Issue~~ FIXED
 **Problem**: The /api/v1/apis/{id} endpoint was returning 500 error
@@ -187,7 +207,7 @@
 - Added proper NULL handling for all optional fields
 - **Status: FIXED** - endpoint now returns API details correctly (test passing)
 
-## 🟡 Remaining Issues (Current Session)
+## 🟡 Remaining Issues (Session notes)
 
 ### 8. Notes Endpoint Database Issue
 **Problem**: Adding notes to APIs returns 500 error
@@ -211,7 +231,7 @@
 
 **Status**: Added error logging, needs test review
 
-## ✅ Resolved Issues (Session 4 - Current)
+## ✅ Resolved Issues (Session 4)
 
 ### 11. ~~Database Connection Pool Issues~~ FIXED
 **Problem**: Multiple endpoints hanging when querying database
@@ -274,17 +294,4 @@
 - Event triggers for API lifecycle events
 - **Status**: Core functionality working, database tables need migration
 
-### 15. API Health Monitoring VERIFIED IMPLEMENTED  
-**Feature**: P2 requirement for health monitoring
-- HealthMonitor runs periodic checks every 5 minutes
-- Tracks response times and uptime percentage
-- Stores metrics in APIHealthMetrics structure
-- Automatic degradation detection
-- Consecutive failure tracking
-- **Status**: Core functionality implemented, needs database migration for persistence
-
----
-
-*Last Updated: 2025-09-27 (Session 6 - Final Validation)*
-*Status: All P0/P1 features working, all testable P2 features implemented*
-*Note: Webhook and health monitoring features need database migrations to be fully functional*
+</details>

@@ -24,6 +24,7 @@ func (s *memoryAttempts) Create(_ context.Context, a Attempt) error {
 	s.items[a.StateDigest] = a
 	return nil
 }
+
 func (s *memoryAttempts) Claim(_ context.Context, key [32]byte, owner string, now time.Time) (Attempt, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

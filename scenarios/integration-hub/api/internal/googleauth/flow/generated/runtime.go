@@ -6,8 +6,10 @@ import (
 	"fmt"
 )
 
-type Status string
-type Event string
+type (
+	Status string
+	Event  string
+)
 
 const (
 	AttemptPending Status = "pending"
@@ -24,15 +26,19 @@ const (
 	AttemptCleanupAfterGrace      Event = "cleanup_after_grace"
 )
 
-const AttemptContractPath = "api/internal/googleauth/flow/flow.json"
-const AttemptModelPath = "api/internal/googleauth/flow/generated/model.qnt"
-const AttemptGeneratorPath = "flow-verifier"
-const AttemptContractSHA256 = "9975c7d59e4a7c13741c2a4c1dde20088131e86dbe4931befd2af43c936eed0d"
-const AttemptModelSHA256 = "3b11e26fb25e81388252ca3e3bedcb9cad96423f44af742296aa9b5164251f4b"
-const AttemptGeneratorSHA256 = "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090"
+const (
+	AttemptContractPath    = "api/internal/googleauth/flow/flow.json"
+	AttemptModelPath       = "api/internal/googleauth/flow/generated/model.qnt"
+	AttemptGeneratorPath   = "flow-verifier"
+	AttemptContractSHA256  = "9975c7d59e4a7c13741c2a4c1dde20088131e86dbe4931befd2af43c936eed0d"
+	AttemptModelSHA256     = "3b11e26fb25e81388252ca3e3bedcb9cad96423f44af742296aa9b5164251f4b"
+	AttemptGeneratorSHA256 = "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090"
+)
 
-var attemptFormalInvariants = []string{"TypeOK", "SingleClaim", "OwnerAndTimeGates", "CleanupRetrySafety", "IllegalTransitionsPreserveState"}
-var attemptFormalGeneratedChecks = []string{"transitionTable"}
+var (
+	attemptFormalInvariants      = []string{"TypeOK", "SingleClaim", "OwnerAndTimeGates", "CleanupRetrySafety", "IllegalTransitionsPreserveState"}
+	attemptFormalGeneratedChecks = []string{"transitionTable"}
+)
 
 func AllAttemptStatuses() []Status {
 	return []Status{AttemptPending, AttemptClaimed, AttemptExpired}

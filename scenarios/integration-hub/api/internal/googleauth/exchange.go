@@ -63,6 +63,7 @@ func (e CodeExchanger) Exchange(ctx context.Context, profile Profile, secret, ve
 	}
 	return ExchangeResult{AccessToken: token.AccessToken, RefreshToken: token.RefreshToken, IDToken: idToken, Expiry: token.Expiry, GrantedScopes: scopes}, nil
 }
+
 func validCode(code string) bool {
 	if len(code) == 0 || len(code) > 4096 || strings.TrimSpace(code) != code {
 		return false

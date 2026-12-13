@@ -23,17 +23,21 @@ func (a *credentialAuthorityFixture) PutCandidate(id credentialauthority.Identit
 	a.identity, a.field, a.value = id, field, value
 	return credentialauthority.CandidateRef{Identity: id, Field: field, Version: "candidate-version"}, nil
 }
+
 func (a *credentialAuthorityFixture) ActivateCandidate(credentialauthority.CandidateRef) error {
 	a.activated++
 	return nil
 }
+
 func (a *credentialAuthorityFixture) Status(credentialauthority.Identity, string) credentialauthority.Status {
 	return a.status
 }
+
 func (a *credentialAuthorityFixture) Delete(credentialauthority.Identity, string) error {
 	a.deleted++
 	return nil
 }
+
 func (a *credentialAuthorityFixture) DeleteExpected(_ credentialauthority.Identity, _ string, version string) error {
 	a.deletedVer = version
 	return nil
@@ -41,6 +45,7 @@ func (a *credentialAuthorityFixture) DeleteExpected(_ credentialauthority.Identi
 func (*credentialAuthorityFixture) Availability() error { return nil }
 
 func TestAuthorityCredentialStoreUsesVersionedAuthorityOperations(t *testing.T) {
+	// [REQ:INTEGRATION-HUB-P0-001]
 	authority := &credentialAuthorityFixture{status: credentialauthority.Status{
 		Configured: true, Version: "active-version", ProviderState: "available",
 	}}
@@ -79,5 +84,23 @@ func TestAuthorityCredentialStoreHonorsCanceledContext(t *testing.T) {
 	}
 	if called {
 		t.Fatal("authority was opened after the request was canceled")
+	}
+}
+
+func (a *credentialAuthorityFixture) ReadActiveExpected(id credentialauthority.Identity, field, version string) (string, string, error) {
+	if field != credentialField || version != a.status.Version {
+		return "", "", errNotFound
+	}
+	return a.value, version, nil
+}
+
+func TestProviderReadRequiresExactVersion(t *testing.T) {
+	a := &credentialAuthorityFixture{status: credentialauthority.Status{Version: "current"}, value: "fixture"}
+	store := authorityCredentialStore{authority: func() (credentialAuthority, error) { return a, nil }}
+	for _, version := range []string{"", "stale", "current"} {
+		key, err := store.readKey(t.Context(), "hub/connection", version)
+		if (err == nil) != (version == "current") || (key == "fixture") != (version == "current") {
+			t.Fatal("version check failed")
+		}
 	}
 }

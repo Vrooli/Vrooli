@@ -24,7 +24,7 @@ func validIngest() IngestRequest {
 		Width:     1440,
 		Height:    720,
 		Provenance: ExternalProvenance{
-			ProducingScenario: "backdrop-studio",
+			ProducingScenario: "graphics-studio",
 			Strategy:          "procedural-treated",
 		},
 	}
@@ -35,14 +35,14 @@ func validIngest() IngestRequest {
 //
 // The recorded worry was that this scenario's composition path is built around
 // binding identity records — characters, products, scenes — into a prompt, and
-// that a producer conditioning on something else would not fit. Backdrop Studio
+// that a producer conditioning on something else would not fit. Graphics Studio
 // binds a scaffold and a palette. This proves the ingress does not require an
 // identity and records the scaffold as what steered generation.
 func TestIngestAcceptsANonCharacterConditioningKind(t *testing.T) {
 	s := newStudio()
 	req := validIngest()
 	req.Provenance = ExternalProvenance{
-		ProducingScenario: "backdrop-studio",
+		ProducingScenario: "graphics-studio",
 		Strategy:          "guided",
 		ModelBacked:       true,
 		Model:             "sd-1.5/local-gpu",
@@ -82,7 +82,7 @@ func TestModelBackedIngestWithoutModelOrPromptIsRefused(t *testing.T) {
 			s := newStudio()
 			req := validIngest()
 			req.Provenance = ExternalProvenance{
-				ProducingScenario: "backdrop-studio",
+				ProducingScenario: "graphics-studio",
 				Strategy:          "synthesized",
 				ModelBacked:       true,
 				Model:             "sd-1.5/local-gpu",
@@ -141,7 +141,7 @@ func TestNonModelBackedDisclosureNamesItsProducer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(asset.Disclosure, "backdrop-studio") {
+	if !strings.Contains(asset.Disclosure, "graphics-studio") {
 		t.Fatalf("disclosure does not name the producer: %q", asset.Disclosure)
 	}
 	if !strings.Contains(asset.Disclosure, "no generative model") {

@@ -3,6 +3,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
 import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
+import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1";
 import { AppRouter } from "./router";
 import { onProfilerRender } from "./lib/profiler";
 import "./styles.css";
@@ -60,6 +61,7 @@ ReactDOM.createRoot(rootEl).render(
   <React.StrictMode>
     <SpatialNavProvider controller={spatialNav}>
       <React.Profiler id="vrooli-events" onRender={onProfilerRender}>
+        <BaseStyles />
         <AppRouter />
       </React.Profiler>
     </SpatialNavProvider>
