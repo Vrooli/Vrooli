@@ -3,12 +3,83 @@
 Lifecycle log for meaningful scenario changes. Future agents read this
 file to understand what changed without reconstructing history from git.
 
+
 Append entries when work lands, not while work is still speculative.
 
 ## Progress Log
 
+### 2026-12-11 — Planner preserves and displays rejected Portfolio rows
+
+- Added strict typed support for Portfolio's owner-approved v2 `rejections` field in the current schedule observation. Planner rejects unsafe/unknown diagnostic fields, requires a partial envelope when rejections exist, and includes diagnostics in same-revision content checks. The Plan surface renders current diagnostics beside last-good schedule context using allowlisted localized fields; no allocation behavior changed.
+- `go test ./internal/portfolioread` passed; `PortfolioSchedule.test.tsx` and locale tests passed (19 tests); strings check, TypeScript check, and scoped whitespace check passed. The extended [PP9 cross-consumer outage/recovery receipt](PP9-CROSS-CONSUMER-OUTAGE-RECOVERY-20261211.md#sanitized-rejected-schedule-row-round-trip--2026-12-11) also passed with the actual Portfolio CLI, mounted Planner refresh route, source failure/advance/recovery, SQLite reopen, and unchanged accepted allocation. All records were synthetic. This does not authorize or claim current live source rows, owner identity, complete coverage, or PP9 gate closure.
+
+Operator stance (verbatim): “...the most reliable setup is one where the agents are antifagile to our infra, meaning that all the planning should still work just fine even if personal-planner or other scenarios are broken or experience downtime. But at the same time, I do want to make sure that all things we have planned to progress these projects are properly stored in a data-driven, ssot way and that the portfolio steward can see everything and that personal-planner can see it too.”
+
+Operator stance (verbatim): “Most problems are solved by removing patches and making the topology more pure and idiomatic. And we are trying to make Vrooli’s understanding of its own work operational: something it can query, execute, check, and improve.”
+
+### 2026-12-11 — G10 malformed projection and unknown enum test
+
+- Added `internal/portfolioread.TestDecodeRejectsMalformedPayloadAndUnknownStatusEnum`, a synthetic contract test for malformed JSON and an unknown typed `status` value. The Planner Test Genie `unit` phase reran afterward and passed: `20261211-150444-430ec9fe` (64 observations, 61 low-coverage warnings). Full evidence, tree digest, and limits are in the [PP9 G10 suite receipt](../../../../../.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/G10-OWNER-UNIT-SUITES-20261211.md). G10 row 206 remains open for unratified timeout/pagination behavior and real owner DB/API loss; no production behavior or PP9 estimate/model state changed.
+
+
+### 2026-12-11 — Current-tree PP9 unit-suite refresh
+
+- Personal Planner Test Genie `unit` run `20261211-144005-8a7e78ec` passed on the current dirty tree (179 scenario paths) after the Dec 11 outage/recovery and workspace-pin tests; 61 low-coverage warnings remain. Exact run/tree/phase identity and limits are in the [PP9 G10 owner unit-suite qualification](../../../../../.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/G10-OWNER-UNIT-SUITES-20261211.md). The receipt is scoped unit-suite evidence, not full G10 or production acceptance; no estimate/model/check state changed.
+
+### 2026-12-11 — Verified synthetic API sessions through Planner Month
+
+- Exercised actual `App → WorkspaceAccess → AppRouter → PlanPage` in Chromium against a temporary API server running Planner's production `plannerRuntime`, `authn.Middleware`, and workspace-bound routes. Existing API test helpers generated the RSA/JWKS verifier and signed scoped browser-session cookies; the browser used the same cookie contract through a same-origin Vite proxy. Alice's private synthetic item appeared in Alice's list; Bob's verified identity saw an empty list, and a request carrying Alice's workspace pin under Bob's cookie returned HTTP 401. No-cookie admission kept the access screen up and issued zero private requests. Detailed commands, counts, harness hashes, and exact Authenticator/BAS limits: [G10 verified synthetic session receipt](../../../../../.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/G10-PLANNER-VERIFIED-SYNTHETIC-SESSION-CHROMIUM-20261211.md).
+- The server verified locally signed test tokens against a generated local JWKS; this proves Planner's test-key auth/workspace integration only, not deployed Authenticator/BAS/edge issuance or live API authorization. Temporary server, fixture tokens/data, Vite proxy, and driver were cleaned. G10 row 212 remains open; no model status/estimate or 130–200h envelope changed.
+
+Operator stance (verbatim): “...the most reliable setup is one where the agents are antifagile to our infra, meaning that all of the planning should still work just fine even if personal-planner or other scenarios are broken or experience downtime. But at the same time, I do want to make sure that all things we have planned to progress these projects are properly stored in a data-driven, ssot way and that the portfolio steward can see everything and that personal-planner can see it too.”
+
+Operator stance (verbatim): “Most problems are solved by removing patches and making the topology more pure and idiomatic. And we are trying to make Vrooli’s understanding of its own work operational: something it can query, execute, check, and improve.”
+
+### 2026-12-11 — Workspace gate on the actual Planner application route
+
+- Mounted the checked-in `src/main.tsx` application composition through real `WorkspaceAccess` and `/plan` in Playwright/Chromium. An intercepted synthetic status response with workspace `pp9-synthetic-workspace` opened Month and led to 10 fixture-only Planner requests, including the bound workspace header. A `session:null` fixture left the access screen up and generated zero private Planner requests. The exact setup, source hashes, and limits are in the [G10 workspace-access route receipt](../../../../../.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/G10-PLANNER-WORKSPACE-ACCESS-ROUTE-20261211.md).
+- This is frontend-gate evidence, not proof of signed identity/authenticator verification or owner API authorization. No external Authenticator, credential, real API/service, calendar data, or write was used. G10 row 212 stays open; model statuses, estimates, and the 130–200h PP9 envelope are unchanged.
+
+Operator stance (verbatim): “...the most reliable setup is one where the agents are antifagile to our infra, meaning that all of the planning should still work just fine even if personal-planner or other scenarios are broken or experience downtime. But at the same time, I do want to make sure that all things we have planned to progress these projects are properly stored in a data-driven, ssot way and that the portfolio steward can see everything and that personal-planner can see it too.”
+
+Operator stance (verbatim): “Most problems are solved by removing patches and making the topology more pure and idiomatic. And we are trying to make Vrooli’s understanding of its own work operational: something it can query, execute, check, and improve.”
+
+### 2026-12-11 — Primary Month calendar through the actual `/plan` route
+
+- A temporary local harness mounted the actual production route table, `AppShell`, and lazy `PlanPage` in Playwright 1.57.0 / Chromium 158, with synthetic intercepted local REST/Connect responses and a guard rejecting every non-local fetch. Desktop partial, unavailable, and failed-refetch states retained the Month grid; Add opened the event editor for partial/unavailable. Desktop and mobile axe checks reported 0 violations; mobile 390×844 had no horizontal overflow; no page/console errors were observed. The exact browser results, harness hashes, test-only refetch trigger, and limitations are in the [G10 route Chromium receipt](../../../../../.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/G10-PLANNER-PLANPAGE-ROUTE-CHROMIUM-20261211.md).
+- This is synthetic route-runtime evidence only. It bypasses production workspace/auth admission and does not establish authenticated BAS, live owner/source APIs, service outage, or assistive-technology coverage. No persistent harness, service, API, credential, calendar data, or mutation was used. G10 row 212 remains open; no PP9 target/status or estimate changed and the 130–200h envelope remains intact.
+
+Operator stance (verbatim): “...the most reliable setup is one where the agents are antifagile to our infra, meaning that all of the planning should still work just fine even if personal-planner or other scenarios are broken or experience downtime. But at the same time, I do want to make sure that all things we have planned to progress these projects are properly stored in a data-driven, ssot way and that the portfolio steward can see everything and that personal-planner can see it too.”
+
+Operator stance (verbatim): “Most problems are solved by removing patches and making the topology more pure and idiomatic. And we are trying to make Vrooli’s understanding of its own work operational: something it can query, execute, check, and improve.”
+
+### 2026-12-11 — PlanPage Month Portfolio-state integration coverage
+
+- Added PlanPage-level synthetic cases verifying the primary Month view mounts partial/unavailable Portfolio empty-state messages and retains the grid and local Add event editor; a rejected background refetch after a cached fresh-empty snapshot likewise shows saved/unavailable copy while preserving Add. The focused PlanPage suite passes 59/59; strings check and `tsc --noEmit` pass. Exact commands, hash, and synthetic-only limits are in the [G4 integration receipt](../../../../../.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/G4-PLANNER-CONSUMER-20261210.md#planpage-month-integration-audit--2026-12-11).
+- No live data, model/check state, authorization, calendar entry, or estimate changed.
+
+Operator stance (verbatim): “...the most reliable setup is one where the agents are antifagile to our infra, meaning that all of the planning should still work just fine even if personal-planner or other scenarios are broken or experience downtime. But at the same time, I do want to make sure that all things we have planned to progress these projects are properly stored in a data-driven, ssot way and that the portfolio steward can see everything and that personal-planner can see it too.”
+
+Operator stance (verbatim): “Most problems are solved by removing patches and making the topology more pure and idiomatic. And we are trying to make Vrooli’s understanding of its own work operational: something it can query, execute, check, and improve.”
+
 | date | author | status | notes |
 |---|---|---|---|
+| 2026-12-11 | PP9 current-tree Planner qualification after Month integration | partial | After confirming no Personal Planner Test Genie run was active, ran `test-genie execute personal-planner unit --json` and waited with the reported command `test-genie runs wait --json personal-planner 20261211-124640-cdbf942b`. Run `20261211-124640-cdbf942b` passed the unit phase (1/1, 172.259s, 64 observations, 0 errors/blockers, 61 `LOW_COVERAGE` advisories, L2/ceiling, `clean=true`); findings command returned PASS. Commit `f19371c60715571a704e7d231a3d0c1d28a2ddf4`, dirty tree digest `td:4fddfb25356025811ae00e1f5c3037a583ced786d77c5096b5f5130d89d5b3a1` (177 scenario paths), evidence tier `shared-scoped`. Findings artifact `artifact_2801349f3e4cd96d569a2c177bad3098`, SHA-256 `6b697316bc6726cfbb6fc5cbb0e66de8c0bca5371842c2f6778f59856289ed45`; artifact catalog digest `ac:sha256:e16916271c4b6cd123e8c733f2a4f233103ec36a47bd0ec104584a151196cc0c`. This is unit-only; full route/runtime/auth, live source outage, accessibility, and PP9 acceptance remain open. No model check, estimate or source data changed. Evidence and operator stances are in the [PP9 current-tree receipt](../../../../../.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/STATUS.md#2026-12-11-1249-utc--planner-current-tree-test-genie-after-month-integration). |
+| 2026-12-11 | PP9 representative-input measurements | partial | Added reproducible synthetic measurements for owner-observation ages (1 h Content Desk / 48 h SEO fixture), the 30 min modeled revision interval across Planner process downtime, and the 0.14 s focused recovery test (0.155 s package). Two synthetic source items had zero accepted/Planner-linked source items, so attention per accepted item is undefined; no human session was measured. Live freshness, reconciliation lag, and operator attention remain unknown because no authorized Portfolio reader or accepted current item/session exists. The earlier time-aged harness failure was repaired by run-relative fixture timestamps; exact commands, hashes, and the two-pass correction are in the [G10 representative-input measurements](</home/matthalloran8/.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/G10-REPRESENTATIVE-MEASUREMENTS-20261211.md>). No source data or model state changed. |
+| 2026-12-11 | PP9 post-edit qualification | partial | Current-tree Personal Planner Test Genie unit run `20261211-091446-33ba72d1` passed: 1/1 phase, 167.118s, 64 observations, 0 errors/blockers, 61 advisory low-coverage findings, L2/ceiling and `clean=true`; Test Genie `runs findings` also returned PASS. Findings SHA-256: `34611b3edb1ff89b7332fd7af05902c56192517881a5ea5580c109640d6f6423`; phase result SHA-256: `f45ae86c021fc17bca5effc4e254ed84c5110505d5148111de338315e25642ae`; unit log SHA-256: `3a18f0c56b0c3495b9a5ae4188b8ca2ac5aa2af318458ccf4886adc18f5b7d07`. This follows the latest Month-calendar contrast/test and PlanPage contract changes. Unit qualification only; live owner authorization, browser experience, and PP9 acceptance remain separate. |
+| 2026-12-11 | PP9 current-tree Planner qualification | partial | After confirming no Planner run was active, ran `test-genie execute personal-planner unit --json` once and waited once with `test-genie runs wait --json personal-planner 20261211-114644-e7c8468a`. Run `20261211-114644-e7c8468a` passed 1/1 unit phase in 208.91s with 64 observations, 0 errors/blockers, 61 advisory low-coverage findings, L2/ceiling and `clean=true`. Source identity: commit `f19371c60715571a704e7d231a3d0c1d28a2ddf4`, dirty tree digest `td:cd14c1d6e331a2b88d57d4f6d59a0c76dab4af38c29ea255f357020f4cc7df9d` (177 scenario paths modified/untracked); Test Genie marked evidence tier degraded because the shared scenario tree was dirty. Findings artifact `artifact_ae7dd4e57c1912849664b1818f185a35`, 738156 bytes, SHA-256 `132c8d0c9b0436185d0a66bbd57f038d0383774da17543d8006a34fbb5b5ec65`; catalog digest `ac:sha256:914be52ace359921a0f8773a86bde012bc8f8b11286fddf6b1b2007b402f8834`. This qualifies the current unit phase only. It does not qualify full-route/runtime/auth, live source outage, accessibility, or PP9 acceptance; model/check statuses and estimates remain unchanged. |
+| 2026-12-11 | PP9 planning during source outage | partial | Extended the synthetic Portfolio reader outage route test to mount Planner's ordinary calendar HTTP module in the same disposable SQLite workspace. While the Portfolio reader returns a synthetic transport error and the saved source is stale, an authenticated owner can create and list a date-only personal event; the last-good source revision/stale state and a separate locked Planner allocation remain intact. Focused `go test ./handlers/portfolioread -run '^TestLiveSchedulePreservesOwnerWorkAcrossOutageAndRecovery$' -count=1 -v` passes. Exact command, hash, and limits are in the PP9 [G10 qualification receipt](</home/matthalloran8/.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/G10-RESTART-QUALIFICATION-20261210.md#personal-calendar-action-and-read-during-portfolio-reader-outage--2026-12-11-0455-utc>). This is synthetic reader failure, not a live Portfolio outage; G10 row 199 remains open. |
+| 2026-12-11 | PP9 downtime reconciliation | partial | Extended the synthetic Planner portfolio-read process-recovery test: Portfolio's disposable source fixture advances from r1 to r2 while the Planner handler process is force-stopped; after restart, Planner serves cached r1 then refreshes to r2 while preserving the separate accepted/locked Planner allocation. Focused `go test ./handlers/portfolioread -run '^TestLiveScheduleHandlerRecoversAfterForcedProcessLoss$' -count=1 -v` passes (1 test). Exact command, source hash, and limits are in the PP9 [G10 qualification receipt](</home/matthalloran8/.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/G10-RESTART-QUALIFICATION-20261210.md#portfolio-advances-while-planner-is-down--2026-12-11-0448-utc>). Synthetic temporary state only; live outages, owner authorization, and G10/PP9 exits remain open. |
+| 2026-12-10 | PP9 replay qualification | partial | Audited replay/freshness coverage and rejected duplicate JSON object keys at any nesting depth while retaining additive-field compatibility. `go test ./internal/portfolioread ./handlers/portfolioread -count=1` passes with synthetic fixtures. Receipt and exact limits: [PP9 replay evidence](PP9-REPLAY-EVIDENCE.md#replay-contract-qualification--2026-12-10). No scenario `STATUS.md` exists; the status-home cross-link remains unplaced pending an established PP9 status file. Live producer-down independence, production authorization, and the owner's real weekly decision remain unverified. |
+| 2026-12-08 | RCL fresh-producer replay | partial | Through the live RCL owner API, forked accepted authored workspace `ws_8824bf94f5bf6ce102bd32f7c494c8a3` into distinct fork `ws_a8998e745474ec4d6cabd5781364da0d`, saved revisions 2 and 3, and exported both exact region sources with provenance receipts/snapshots. The supported CLI installed revision 2 into a disposable receiver copy; revision 3 applied cleanly after a receiver `aria-label` and `data-planner-region` edit, preserving those attributes and all four behavior slots. Exact apply replay left receiver and lineage hashes identical. Evidence and limits: [fresh producer case](~/.vrooli/research/topics/personal-planner-maturity/runs/20261202-planner-maturity/quality/pp8/rcl-source-fresh-producer-20261208/CASE-REPORT.md). The original Planner source and lineage stayed byte-identical. This distinct fork lineage does not establish an update to Planner's existing workspace identity, served behavior, or visual/device fidelity. |
+| 2026-12-07 | Observatory maturity | in-progress | Replayed the current Planner production build through Portal's synthetic gateway fixture in five fresh 1280×720 contexts. Today ready in 115–291 ms, D-pad focus in 5–6 ms, Enter-to-Plan in 114–119 ms, same-context reopen in 71 ms; route/assets/service-worker scope, controller/manual entry and focus return passed without mutation. Portrait 390×844 and landscape 844×390 first-use views showed no horizontal overflow or browser errors. Captured the synthetic Today and focus-return views in `~/.vrooli/research/topics/personal-planner-maturity/runs/20261202-planner-maturity/capture/pp5-proxy-20261207/`; hashes and scope limits are in `PP5-PP8-BROWSER-EVIDENCE-20261207.md`. Added BAS real-browser canaries for 503/network failure/console error and bounded delayed/missing readiness, plus stable-preview remount flicker guard with a deliberate faulty negative control. BAS integration passes 32/32 and record-mode UI passes 1/1. This is proxy and checker evidence only; physical-TV and independent usability finish lines remain open. |
+| 2026-12-07 | Observatory maturity | in-progress | Closed the local-only RCL schedule-range seam: authored workspace `ws_8824bf94f5bf6ce102bd32f7c494c8a3` now supplies the generated four-slot layout used by Plan through the visibility wrapper. Installed revision 1 with `.vrooli/rcl-region-sync/schedule-range.json`; revision 2 increased the slot gap to 12 and applied a clean lineage merge after a local `aria-label` receiver edit. `~/.vrooli/research/topics/personal-planner-maturity/runs/20261202-planner-maturity/quality/pp8/rcl-schedule-range/PP8-RCL-region-update-preview.json` and `~/.vrooli/research/topics/personal-planner-maturity/runs/20261202-planner-maturity/quality/pp8/rcl-schedule-range/PP8-RCL-region-update-applied.json` pin all source/receiver/proposal/merged digests and show the label survived with no conflicts. The RCL contract doc now reflects actual integration. Focused region/Plan tests pass 54/54, UI `tsc --noEmit` and production build pass; build retains the existing 1.1 MB chunk warning. This is source-level RCL adoption evidence, not independent visual/usability judgment, responsive capture, or device evidence. |
+| 2026-12-07 | Observatory maturity | in-progress | Pinned PP9 replay evidence in `docs/internal/PP9-REPLAY-EVIDENCE.md` and bound seven exact targets in the canonical mission model: replay healthy/stale/partial/incompatible/out-of-order plus isolation accepted-schedule/refused-scope. Research Desk validated the readings and recomputed PP9 to 7/14; Lean structural certificate is verified. Focused API/domain tests and the opt-in real read-only O10 route proof pass. PP9 authorized route, independent producer/consumer operation, and weekly decision remain open; PP8, PP5 and other release workstreams remain open. |
+| 2026-12-07 | Observatory maturity | in-progress | Added replayable refresh-route coverage on fixed time and disposable SQLite: after a human accepts a Portfolio item, unavailable, partial, stale, and incompatible source reads return failure while the prior revision, schedule facts, and acceptance remain intact. A compatible source revision preserves acceptance with no schedule impact; changed target date preserves the accepted baseline and raises `review_required`. Focused Portfolio handler/domain tests pass, and the real read-only Portfolio O10 CLI still passes two refreshes through the route with version 1, five items, current freshness, and repeat-stable revision. A route test also proves an unverified caller is rejected before the source reader runs. This improves PP9 recovery and refused-scope evidence; a human-authorized real-week scheduling decision and PP8/PP5 gates remain open. |
+| 2026-12-07 | Observatory maturity | in-progress | Added an opt-in real-producer proof that invokes Portfolio’s read-only O10 CLI and sends two reads through Planner’s actual refresh route into a disposable SQLite workspace. The first read validated contract version 1, complete/date-only semantics, five items, and freshness; repeat read preserved revision and tracked count. This exposed and fixed equality treating omitted and empty dependency arrays as different facts, while same-revision content changes remain rejected. `go test ./handlers/portfolioread ./internal/portfolioread -count=1` and the opt-in live route proof pass. This binds evidence to the PP9 source-read/repeat-read route slice only; authorized weekly scheduling, disruption/recovery matrix, PP8 independent usability, PP5 physical-TV acceptance, and other mission finish lines remain open. |
+| 2026-12-07 | Observatory maturity | in-progress | Closed actionable local findings from the comprehensive run: dependency analyzer `--check` and `go mod tidy -diff` are clean; seven reported SQL row iterators now defer cleanup, with calendar/focus/goals/work/workdeps tests passing. Route entry only resets owned scroll containers; desktop placement switches back to a schedulable view and focuses the visible shared Select trigger. Portfolio move review now uses RCL Select/EmptyState and its journey test follows the visible select popover. Dead `PlanningSurfacePage` placeholder/tests were removed. Full API `go test ./...` passes with approved loopback listeners; UI coverage passes 72 files (516 tests, 1 skipped), type-check/build pass, and feature-focused Portfolio tests pass 6/6. UI-health visual/runtime/evidence packages pass with approved loopback listeners; analyzer fixtures cover broken network assets, stuck loading, duplicate requests, temporal flicker, and console errors are retained and surfaced with source attribution. Comprehensive Test Genie run `20261208-032131-f26a4ffc` remains FAIL (20/27 pass, 4 fail, 1 skip, 2 not evaluated): BAS unavailable; docs has broad reference/snippet debt (the new Portfolio manifest entry's empty `requiredBy` is fixed); proto reports REST exception payload/domain issues; and its Go unit command hit missing build-cache artifacts before the successful isolated full Go run. Focused unit rerun `20261208-034557-79456557` passes at L2 after the committed function coverage floor was raised from 84% to the 85% policy minimum; 61 file-level low-coverage warnings remain. Storage still reports two cross-domain hard FKs and four DB-handle captures; architecture and dependency phases also retain topology observations. Targeted experience rerun remains blocked by BAS (`20261208-033659-70e89d74`). Physical Hisense and authorized live Portfolio-week acceptance remain open. Production build still emits a 1.1 MB initial JS chunk warning. |
+| 2026-12-07 | Observatory maturity | in-progress | Reconciled the Planner API module through Scenario Dependency Analyzer and confirmed `go mod tidy -diff` plus analyzer `--check` are clean. Added deferred cleanup guards to seven reported SQL row iterators; calendar, focus, goals, work, and workdeps Go packages pass. Removed two cross-boundary scroll calls: route entry resets only Planner/RCL-owned scroll containers, while desktop placement returns supporting views to Day and focuses the visible shared Select trigger. Regression slice passes 96/96, UI type-check and production build pass, and full UI coverage previously passed 516 tests (one skipped). Build still reports a 1.1 MB main JS chunk. Latest comprehensive Test Genie receipt remains failed (17/27 phases), including unavailable BAS runtime, transient graph timeout, docs/proto/storage issues; it began during concurrent edits and must be rerun. Full objective, independent six-screen judgments, authorized portfolio week, temporal browser proof, and physical Hisense acceptance remain open. `git diff --check` across the shared tree reports unrelated trailing whitespace in `scenarios/system-monitor/api/internal/collectors/platform_network_windows.go`; Planner-only diff check is clean. |
+| 2026-12-07 | Experience Engineering | in-progress | Extracted the `/plan` schedule-range presentation into `ScheduleRangeRegion` with four named live slots in the same `slots` object shape emitted by RCL region source, plus a stable `rcl-region:v1` source marker. `PlanPage` continues to own schedule queries, mutation state, async/error transitions, and callbacks. The focused region plus Plan page suites pass (54 tests) after aligning the receiver prop shape; direct `tsc --noEmit` and ESLint for the component/tests pass. The whole `PlanPage.tsx` ESLint run still reports 112 file-level findings, primarily i18n and numeric-conversion rules. **Remaining:** generate/install the RCL-authored layout source at this seam, store source/receiver lineage, prove an update after an intentional receiver edit, then validate the running route and device behavior through permitted evidence. No service or capture was run. |
 | 2026-09-19 | shared form language | in-progress | Completed the Settings availability/protected-time and Plan routine editor migration onto shared FormField composition over library controls, including explicit weekday structure and unique accessible names. The new Settings regression and full UI suite pass at 33 files/180 tests; type-check, production build, and relevant diff hygiene pass. The broader responsive/accessibility visual release sweep and shared portability closure remain open. |
 | 2026-09-19 | cross-route appearance contract | in-progress | Corrected the shell class contract so resolved light/dark themes emit the Observatory day/night vocabulary consumed by sidebar, bottom-nav, and page-canvas styling. Added an AppShell regression proving dark settings routes use `appearance-night`; full UI suite passes 33 files/181 tests, type-check/build pass, managed restart is healthy, and UI-health receipt `20260919-210311-a3d15dcc` passes at L5 across all seven routes. Browser-native Safari chrome remains platform-controlled outside the page. |
 | 2026-09-19 | timeline lane reuse | in-progress | Extended Today regression coverage to prove interval lanes are reused after an overlap ends: a third block returns to lane 0 rather than being pushed into a new row. Dashboard suite passes 9/9; the broader UI suite remains green at 33 files/181 tests. |
@@ -868,3 +939,142 @@ hidden behind the home-indicator/navigation region. Full UI validation passes
 Verified existing secured URL, repaired managed lifecycle access, proved shadow SQLite isolation, captured synthetic BAS video/screenshots, and executed supported Open timer loop17/17 with independent persistence readback. Countdown start and accepted placement defects remain unfixed; full daily loop blocked. Procedure/evidence/limits appended to RUNBOOK, TESTING and PROBLEMS. No live-row write tests, credential handling, authentication/public exposure changes, commits or pushes.
 
 - 2026-10-02 05:30UTC: bounded second shadow UX sweep; canonical P01–P42 dispositions added to TESTING. Name-only duplicate capture, milestone-list timeout and blank persisted Review note/reason defects documented; profile/preferences restored; live aggregate counts unchanged. No full daily-loop or F14 acceptance; native200%zoom/destination playback remain unverified. Evidence in /tmp/planner-second/delivery; Library receipt follows.
+
+## 2026-12-07 — Portfolio state survives reopen and refresh failure
+
+The Plan commitments panel now reloads the last persisted Portfolio snapshot,
+keeps the prior comparison painted during a repeat read or source outage, and
+resolves dependency refs to their milestone titles. Five focused tests cover
+initial waiting, repeat-read visual stability, outage recovery, dependency
+display, and local accept/undo. A revision-safe preview/apply/undo path now
+supports moving an existing allocation. RCL's
+component-test browser evidence now maps BAS resource-failure L0 reasons into
+the existing `failedRequests` path, with focused executor and console-clean
+tests. Full RCL gate suite has an unrelated vocabulary failure; live BAS and
+physical-TV access remain unverified.
+
+## 2026-12-07 — Portfolio change can drive a deliberate schedule move
+
+Added a dedicated move proposal path for existing accepted allocations. The
+preview validates source revision and current capacity/session constraints;
+apply checks both proposal and global schedule revisions and is idempotent;
+undo restores only an unchanged move whose original slot is still available,
+otherwise returning a reverse preview without mutating the schedule. Plan's
+Portfolio change review now lets the owner inspect allocations on the affected
+day, choose a destination, compare before/after, apply and undo. The Portfolio
+operations guide documents the boundary. Two calendar move lifecycle tests
+pass, including stale schedule rejection, idempotent apply/undo, and a blocked
+reverse move that leaves accepted work untouched. `make endpoints`, API build,
+UI type-check, production build, and 23 focused UI/API tests pass, including a
+component journey from impact review through preview, apply, and undo. The broader
+calendar handler suite remains constrained by sandbox-disabled IPv6 listeners.
+This does not yet prove an authorized live schedule run, all six-screen UX
+acceptance, BAS temporal/network/console checks, or physical TV acceptance.
+
+## 2026-12-08 — Keep an open portfolio review aligned after a source slip
+
+Fixed the move-review panel retaining an obsolete impacted day and target when
+the same Portfolio item refreshed with a later target date. The panel follows
+source-derived defaults, preserves dates the person selected, and clears any
+preview/error that was checked against the old date. The focused component
+suite passes 14 tests; UI type-check, generated-string consistency, and
+targeted ESLint pass. Details and remaining limits are recorded in
+`PP9-REPLAY-EVIDENCE.md`. This improves the actual compare-and-replan route;
+human decision-time/accuracy and the broader PP8/PP5 finish lines remain open.
+| 2026-12-08 | Observatory maturity | in-progress | Strengthened the Plan page test for RCL region `schedule-range` so async runtime feedback is checked at the exported slot boundary: recoverable background-start failure and queued progress render through `job-status`, and the reviewed schedule through `proposal`, all under the same version-1 region marker. Full `pnpm exec vitest run src/pages/PlanPage.test.tsx` passes 52 tests. Hash-bound supporting evidence is in the EX15 `evidence/ex11-planner-runtime-slot-test-20261208/` folder and ties the test to the revision-3 generated region source and lineage receipt. This is mocked UI test evidence only; served runtime-state replay after a source update, server recovery, visual/device capture, and complete EX11 gate remain open.
+
+## 2026-12-08 — Served runtime error and recovery through the RCL region
+
+On an isolated disposable Planner instance with dedicated storage, exercised a
+real background preview failure for unavailable synthetic work, then recovered
+through the normal Plan UI using an estimated synthetic task. The failure and
+recovered preview rendered in the revision-3 `schedule-range` region's
+`job-status` and `proposal` slots. The preview was discarded; no allocation was
+accepted. The instance stopped with zero processes and no bound ports. Hash-bound
+case details are in the EX15 evidence bundle
+`ex11-planner-served-runtime-recovery-20261208/case.json` (SHA-256
+`826aa281001108272f56b060851e9970388b9326636eab4ecb0b5cf5f093c85e`). This
+is served DOM evidence for one synthetic runtime sequence. It does not prove
+visual/device fidelity, BAS capture, native navigation, replay during a source
+update, or the full EX11 gate.
+
+## 2026-12-10 — Nutrition event provenance reconciliation
+
+Personal Planner now reconciles typed Nutrition-origin meal, fast, prep, cook,
+and shopping events by source/event identity. Accepted events can be reopened,
+edited, canceled, or restored with provenance intact; new prep/cook handoffs
+keep local-time and DST-fold review, while legacy meal-origin links remain
+readable. The focused API regression
+`TestTypedNutritionOriginsReconcileThroughEditCancelAndRestore` passes. API
+build, UI type-check, generated-string check, and Vite build also passed.
+
+The Test Genie receipt `f031328a-5f20-4543-a66e-fe2d05379158` ended `FAILED`
+after shared source identity changed during execution. The Nutrition Planner
+workflow attempt also reported unavailable Test Genie seed-lease health and
+missing paired routed cleanup proof. The synthetic BAS case
+`bas/cases/calendar/typed-nutrition-handoff.json` is registered but has not
+received a stable-identity routed acceptance run. Live cross-scenario acceptance
+and the broader PP suite remain open.
+
+Follow-up verification on 2026-12-10 expanded the focused evidence: the API
+reconciliation regression now exercises meal, prep, cook, shopping, and fast
+through create, read, update, cancel, and restore, and confirms provenance
+cannot be rewritten. It passes. The `nutritionCalendarHandoff` UI tests pass
+6/6 for all five handoff kinds and invalid input cases. A fresh Test Genie
+status query could not dispatch because CLI refresh detected shared compiler
+inputs changing during its build. The active run `20261210-062443-8d2c2900`
+belongs to concurrent work and remains untouched. Routed BAS acceptance is
+still pending.
+
+Current-checkout rerun on 2026-12-10 passed the typed-origin API regression
+through create, read, update, cancel, and restore across all five Nutrition
+event kinds; the handoff parser UI tests passed 6/6. Program Runtime's health
+handler test passes with its immutable identity now exposed as
+`artifact_build_identity`. Runtime restart still failed readiness at the
+original 15-second startup window; its grace is now 60 seconds, but the next
+restart was blocked before dispatch by shared compiler-context drift. No fresh
+routed Test Genie result is available, so this does not qualify the synthetic
+BAS case.
+
+The previously live concurrent Personal Planner run `20261210-062443-8d2c2900`
+has since reached a terminal failed status. Its docs and proto phases failed
+with 860 and 51 findings respectively; experience, unit, workflow, and
+launch-video-media were provider-unavailable. It supplied no routed Nutrition
+handoff acceptance evidence.
+
+After host memory pressure returned below the admission ceiling, a supported
+start attempt for Workflow Health still did not dispatch: local Vrooli CLI
+refresh was blocked by another refresh holding the build lock. Both the
+Workflow Health and Program Runtime health endpoints remain unreachable. The
+required git-control-tower readiness review was not run because its
+`program-runtime.supervision-sweep` prerequisite could not execute while
+Program Runtime was down. The routed acceptance route remains the registered
+typed-handoff case under `personal-planner@shadow`, followed by the full Test
+Genie workflow phase after provider recovery.
+
+Routed workflow attempt `20261210-073847-fa904537` ended
+`NOT_EVALUATED`/`missing_dependency`, not a failed event assertion: Test Genie
+could not evaluate the BAS phase because Workflow Health was unavailable. Its
+restart failed during setup when memory pressure exceeded the build admission
+ceiling. The acceptance case still needs a routed run after provider recovery.
+
+Follow-up on 2026-12-10: Workflow Health was started through the supported
+lifecycle path and reported healthy with matching served/expected build identity.
+Its retained lifecycle admission fence from the earlier memory-denied restart
+was closed; the provider reported complete inventory and a drained fence owned
+by that exact failed operation. Admission was resumed through the maintenance
+contract and the subsequent Status reported the fence open. Selected run
+`eeb539ac-fb32-400c-a510-459bf4f2860a` accepted the registered
+`typed-nutrition-handoff.json` case, but its execution was refused because
+`personal-planner@shadow` was not running, so the provider could not prove routed
+test isolation. The attempt is not acceptance evidence. The documented
+`vrooli scenario start personal-planner --instance shadow --json` command was
+blocked before dispatch by a concurrent CLI build lock. Retry after that lock
+clears, then use a fresh idempotency key for the same selected case.
+
+The shadow start was retried after the active refresh count fell, but the CLI
+again stopped before dispatch because compiler inputs changed during the
+freshness build (`source_changed_during_build`). No Personal Planner lifecycle
+operation was created. The accepted selected-run record remains a refusal, not
+acceptance. Retry after shared compiler inputs settle, then start a fresh
+selected run with a new idempotency key.

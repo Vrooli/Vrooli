@@ -36,6 +36,7 @@ import (
 	costH "nutrition-planner/handlers/cost"
 	diagnosticsH "nutrition-planner/handlers/diagnostics"
 	eligibilityH "nutrition-planner/handlers/eligibility"
+	fastingH "nutrition-planner/handlers/fasting"
 	healthH "nutrition-planner/handlers/health"
 	inventoryH "nutrition-planner/handlers/inventory"
 	jobsH "nutrition-planner/handlers/jobs"
@@ -175,6 +176,7 @@ func main() {
 		nutritionH.ModuleWithCoverage(coverageService, planRepo, workspaceService, log.Default()),
 		supplementH.Module(db, schedule.System(), log.Default()),
 		routineH.Module(db, schedule.System(), log.Default()),
+		fastingH.Module(db, schedule.System(), log.Default()),
 		workspaceH.ModuleWithService(workspaceService, log.Default()),
 		recipeH.ModuleWithService(recipeService, workspaceService, log.Default(), db, clock),
 		portabilityH.ModuleWithSchedules(recipeService, workspaceService, planRepo, shoppingRepo, coverageService.Targets, profileService, coverageService.Intakes, coverageService.Supplements, internalPortability.NewSQLiteRestorer(db, schedule.System()), log.Default(), coverageService, db, costRepo, planningHandler.ProjectPreparation),

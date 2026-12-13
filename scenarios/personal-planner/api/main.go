@@ -9,9 +9,12 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/user"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	repocontract "github.com/vrooli/repo-contract-go"
 
 	"personal-planner/internal/calendar"
 	"personal-planner/internal/middleware"
@@ -47,6 +50,7 @@ import (
 	healthH "personal-planner/handlers/health"
 	integrationsH "personal-planner/handlers/integrations"
 	portabilityH "personal-planner/handlers/portability"
+	portfolioReadH "personal-planner/handlers/portfolioread"
 	reviewH "personal-planner/handlers/review"
 	searchH "personal-planner/handlers/search"
 	sharingH "personal-planner/handlers/sharing"
@@ -85,6 +89,10 @@ func main() {
 	if err != nil {
 		log.Fatalf("authentication configuration failed: %v", err)
 	}
+	portfolioReader, err := plannerPortfolioReader(mode, os.Getenv("PERSONAL_PLANNER_PORTFOLIO_READER"))
+	if err != nil {
+		log.Fatalf("Portfolio reader configuration failed: %v", err)
+	}
 	// Resolve the historical database path without opening it. Only an explicit
 	// offline adoption can place legacy records in a private workspace.
 	legacyPath, err := workspaceaccess.LegacyDatabasePath()
@@ -95,7 +103,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("file storage configuration failed: %v", err)
 	}
-	handler, cleanup, err := plannerRuntime(context.Background(), workspaceaccess.WorkspaceDirectory(legacyPath), primaryFileRoots, log.Default(),
+	handler, cleanup, err := plannerRuntimeWithPortfolioReader(context.Background(), workspaceaccess.WorkspaceDirectory(legacyPath), primaryFileRoots, log.Default(), portfolioReader,
 		accessH.ModuleForMode(workspaceaccess.OwnerKey, mode))
 	if err != nil {
 		log.Fatalf("workspace runtime failed: %v", err)
@@ -121,6 +129,52 @@ func plannerServerConfiguration(mode string, authConfig authn.Config, handler ht
 		out.Handler = workspaceaccess.LocalWorkspace(authConfig.OwnerBindings, handler)
 	}
 	return out
+}
+
+func plannerPortfolioReader(mode, configured string) (portfolioReadH.Reader, error) {
+	if strings.TrimSpace(configured) != "" || mode != personalLocalMode {
+		return portfolioReadH.ReaderFromEnvironment(configured)
+	}
+	account, err := user.Current()
+	if err != nil {
+		return nil, nil
+	}
+	return plannerPortfolioReaderAtHome(os.Getenv("HOME"), account.HomeDir)
+}
+
+// plannerPortfolioReaderAtHome discovers only the current account's local
+// Portfolio install. Explicit argv remains the deployment seam for other
+// hosts or service identities.
+func plannerPortfolioReaderAtHome(home, accountHome string) (portfolioReadH.Reader, error) {
+	if !filepath.IsAbs(home) || !filepath.IsAbs(accountHome) {
+		return nil, nil
+	}
+	canonicalHome, err := filepath.EvalSymlinks(filepath.Clean(home))
+	if err != nil {
+		return nil, nil
+	}
+	canonicalAccountHome, err := filepath.EvalSymlinks(filepath.Clean(accountHome))
+	if err != nil || canonicalHome != canonicalAccountHome {
+		return nil, nil
+	}
+	portfolioRoot, err := repocontract.RuntimeHomeEntryPath(canonicalHome, repocontract.HomeKeyPortfolio)
+	if err != nil {
+		return nil, fmt.Errorf("resolve Portfolio runtime-home entry: %w", err)
+	}
+	path := filepath.Join(portfolioRoot, "steward", "bin", "steward.py")
+	resolvedPath, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return nil, nil
+	}
+	rel, err := filepath.Rel(canonicalHome, resolvedPath)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return nil, nil
+	}
+	info, err := os.Stat(resolvedPath)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, nil
+	}
+	return portfolioReadH.ExecReader{"python3", resolvedPath}, nil
 }
 
 func plannerAccessConfiguration(getenv func(string) string) (string, authn.Config, error) {
@@ -149,6 +203,10 @@ func plannerAccessConfiguration(getenv func(string) string) (string, authn.Confi
 }
 
 func plannerRuntime(ctx context.Context, root string, primaryFileRoots storage.Paths, logger *log.Logger, sessionModules ...module.Module) (http.Handler, func() error, error) {
+	return plannerRuntimeWithPortfolioReader(ctx, root, primaryFileRoots, logger, nil, sessionModules...)
+}
+
+func plannerRuntimeWithPortfolioReader(ctx context.Context, root string, primaryFileRoots storage.Paths, logger *log.Logger, portfolioReader portfolioReadH.Reader, sessionModules ...module.Module) (http.Handler, func() error, error) {
 	if err := workspaceaccess.PrepareRoot(root); err != nil {
 		return nil, nil, err
 	}
@@ -181,7 +239,7 @@ func plannerRuntime(ctx context.Context, root string, primaryFileRoots storage.P
 			commitmentsH.Module(workspaceDB, clock, logger), forecastsH.Module(workspaceDB, clock, logger),
 			goalsH.Module(workspaceDB, clock, logger), integrationsH.Module(workspaceDB, clock, logger, googleCalendar),
 			reviewH.Module(workspaceDB, clock, logger, noticeSetup), workH.Module(workspaceDB, clock, logger),
-			workspaceH.Module(workspaceDB, clock, logger), portabilityH.Module(workspaceDB, clock, transfers), sourceintakeH.Module(workspaceDB, clock), sharingH.OwnerModule(workspaceDB, clock, logger),
+			workspaceH.Module(workspaceDB, clock, logger), portabilityH.Module(workspaceDB, clock, transfers), portfolioReadH.Module(workspaceDB, clock, portfolioReader), sourceintakeH.Module(workspaceDB, clock), sharingH.OwnerModule(workspaceDB, clock, logger),
 			searchH.Module(workspaceDB, clock, logger),
 		).Handler()
 	}
@@ -202,7 +260,8 @@ func plannerRuntime(ctx context.Context, root string, primaryFileRoots storage.P
 	if err != nil {
 		logger.Print("Planner background schedule previews unavailable")
 	}
-	stopReminders := startPlannerReminders(ctx, private, clock, noticeSender, noticeSetup, logger)
+	scheduleReader, _ := portfolioReader.(portfolioReadH.ScheduleReader)
+	stopReminders := startPlannerReminders(ctx, private, clock, noticeSender, noticeSetup, logger, scheduleReader)
 	stopCalendarRefresh := startCalendarRefresh(ctx, private, clock, logger, googleCalendar)
 
 	// The routing control plane is host-local. It accepts SQL storage leases

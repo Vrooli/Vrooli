@@ -43,8 +43,8 @@ func privateApplicationRequest(r *http.Request) bool {
 		return false
 	}
 
-	// The loopback UI/Portal proxy overwrites X-Forwarded-Host with the
-	// incoming Host. Its authority still has to belong to the private surface.
+	// The local UI/Portal proxy may forward private authorities. Public hosts
+	// and externally supplied forwarding metadata cannot establish local access.
 	forwarded := r.Header.Values("X-Forwarded-Host")
 	if len(forwarded) > 1 || len(forwarded) == 1 && !privateAuthority(forwarded[0]) {
 		return false

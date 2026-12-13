@@ -1,8 +1,8 @@
 /**
  * AppShell accessibility regression test. Renders the full route table through
  * the test-only memory router so axe sees the composition the library shell
- * produces (skip link, navigation landmarks, main). Feature cards keep their
- * own a11y tests.
+ * produces (skip link, navigation landmarks, main) on each Observatory route.
+ * Feature-specific states keep their own a11y tests.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanup, screen } from "@testing-library/react";
@@ -24,6 +24,22 @@ describe("AppShell accessibility", () => {
 
   it("renders the shell without axe violations in English", async () => {
     const { container } = renderWithProviders(<TestAppRouter initialEntries={["/"]} />, { withoutRouter: true });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    });
+    await expectNoA11yViolations(container);
+  });
+
+  it.each([
+    ["Today", "/", selectors.pages.dashboard],
+    ["Plan", "/plan", selectors.pages.plan],
+    ["Goals", "/goals", selectors.pages.goals],
+    ["Focus", "/focus", selectors.pages.focus],
+    ["Review", "/review", selectors.pages.review],
+    ["Settings", "/settings", selectors.pages.settings],
+  ])("keeps the %s Observatory screen free of axe violations", async (_name, route, pageSelector) => {
+    const { container } = renderWithProviders(<TestAppRouter initialEntries={[route]} />, { withoutRouter: true });
+    await screen.findByTestId(pageSelector);
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 200));
     });

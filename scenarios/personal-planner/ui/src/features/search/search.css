@@ -4,7 +4,7 @@
   max-inline-size: 48rem;
   padding: clamp(1rem, 3vw, 1.5rem);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-panel);
   background: var(--color-surface);
 }
 .planner-search-field { display: grid; gap: .5rem; color: var(--color-foreground); }

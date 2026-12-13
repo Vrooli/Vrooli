@@ -233,6 +233,7 @@ func (r *sqliteRepository) ListMilestones(ctx context.Context, goalID string) ([
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 	out := []Milestone{}
 	for rows.Next() {
 		var m Milestone

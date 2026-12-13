@@ -23,6 +23,7 @@ func Module(db *database.RoutedDB, clock schedule.Clock, logger *log.Logger, pre
 	return module.Module{Name: "calendar", Mount: func(r *mux.Router) {
 		connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler})
 		mountEventRoutes(r, events)
+		mountMoveRoutes(r, service)
 		r.HandleFunc("/api/v1/calendar/carry-forward", func(w http.ResponseWriter, req *http.Request) {
 			var body struct {
 				AllocationID string `json:"allocation_id"`

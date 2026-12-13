@@ -231,6 +231,7 @@ func readAvailability(ctx context.Context, db database.SQLExecutor, owner, date 
 	if err != nil {
 		return daySchedule{}, err
 	}
+	defer rows.Close()
 	var windows []capacityInterval
 	for rows.Next() {
 		var i capacityInterval

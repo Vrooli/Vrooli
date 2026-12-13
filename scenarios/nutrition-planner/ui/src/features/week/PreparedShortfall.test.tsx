@@ -3,6 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlanDraft } from "../../api/planning";
+import { selectors } from "../../consts/selectors";
 import { renderWithProviders } from "../../test-utils";
 import { strings } from "../../consts/strings";
 import { i18n, setLocale } from "../../i18n";
@@ -51,6 +52,19 @@ beforeEach(async () => {
 const copy = strings.preparedShortfall;
 
 describe("prepared shortfall follow-through", () => {
+  it("uses the released responsive dialog and restores focus when dismissed", async () => {
+    const user = userEvent.setup();
+    renderSection();
+    const trigger = await screen.findByRole("button", { name: /review shortfall for/i });
+    await user.click(trigger);
+    const dialog = screen.getByTestId(selectors.weekActions.preparedRepairDialog);
+    expect(dialog.closest("[data-rcl-responsive-dialog]")).toBeInTheDocument();
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
   it("shows the donor first and requires a preview before reducing the dependent meal", async () => {
     const onRefresh = renderSection();
     const user = userEvent.setup();

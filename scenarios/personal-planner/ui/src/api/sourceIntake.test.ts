@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { applySourcePlacement, getSourceCapabilities, getSourceIntent, getSourceIntents, previewSourcePlacement, type SourceIntentEntry } from "./sourceIntake";
 
 const entry: SourceIntentEntry = {
-  id: "source-1", state: "marker",
+  id: "source-1", state: "marker", workItemId: "work-1",
   intent: {
     schemaVersion: 1, kind: "marker", title: "Review callback",
     source: { appId: "agent-work", objectId: "run-1", objectType: "run_marker", sourceRevision: "v1", sequence: 1 },

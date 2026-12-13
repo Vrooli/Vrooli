@@ -42,22 +42,33 @@ INSERT OR IGNORE INTO plan_occurrences (
 SELECT 'nooch-daily', '$fixture_date', 'dinner', 'nooch-starter-nooch-daily-crispy-tofu-bowls', 1,
   'Crispy tofu bowls (routed test fixture)', 'meal', '2', '2',
   'Phone rehearsal dinner from the isolated test fixture.';
-UPDATE plan_occurrences
-SET recipe_id = 'nooch-starter-nooch-daily-crispy-tofu-bowls',
-    recipe_revision = 1,
-    recipe_name = 'Crispy tofu bowls (routed test fixture)',
-    reason = 'Planned leftover from the isolated routed tofu dinner.'
-WHERE workspace_id = 'nooch-daily' AND slot_name = 'lunch' AND date IN ('$next_day', '$second_day')
-  AND EXISTS (
-    SELECT 1 FROM plan_leftover_links AS link
-    WHERE link.workspace_id = plan_occurrences.workspace_id
-      AND link.date = plan_occurrences.date
-      AND link.slot_name = plan_occurrences.slot_name
-      AND link.source_date = '$fixture_date'
-      AND link.source_slot_name = 'dinner'
-  );
+INSERT INTO plan_occurrences (
+  workspace_id, date, slot_name, mode, quantity, household_quantity,
+  recipe_id, recipe_revision, recipe_name, reason
+)
+VALUES
+  ('nooch-daily', '$next_day', 'lunch', 'fixed', '2', '2',
+   'nooch-starter-nooch-daily-crispy-tofu-bowls', 1,
+   'Crispy tofu bowls (routed test fixture)', 'Planned leftover from the isolated routed tofu dinner.'),
+  ('nooch-daily', '$second_day', 'lunch', 'fixed', '2', '2',
+   'nooch-starter-nooch-daily-crispy-tofu-bowls', 1,
+   'Crispy tofu bowls (routed test fixture)', 'Planned leftover from the isolated routed tofu dinner.')
+ON CONFLICT(workspace_id, date, slot_name) DO UPDATE SET
+  mode = excluded.mode,
+  quantity = excluded.quantity,
+  household_quantity = excluded.household_quantity,
+  recipe_id = excluded.recipe_id,
+  recipe_revision = excluded.recipe_revision,
+  recipe_name = excluded.recipe_name,
+  reason = excluded.reason;
+INSERT OR REPLACE INTO plan_leftover_links (
+  workspace_id, date, slot_name, source_date, source_slot_name
+)
+VALUES
+  ('nooch-daily', '$next_day', 'lunch', '$fixture_date', 'dinner'),
+  ('nooch-daily', '$second_day', 'lunch', '$fixture_date', 'dinner');
 SQL
-linked_lunches="$(sqlite3 -batch -bail "$test_db" "SELECT COUNT(*) FROM plan_occurrences WHERE workspace_id='nooch-daily' AND slot_name='lunch' AND date IN ('$next_day', '$second_day') AND recipe_id='nooch-starter-nooch-daily-crispy-tofu-bowls' AND recipe_revision=1;")"
+linked_lunches="$(sqlite3 -batch -bail "$test_db" "SELECT COUNT(*) FROM plan_occurrences AS meal JOIN plan_leftover_links AS link USING (workspace_id, date, slot_name) WHERE meal.workspace_id='nooch-daily' AND meal.slot_name='lunch' AND meal.date IN ('$next_day', '$second_day') AND meal.recipe_id='nooch-starter-nooch-daily-crispy-tofu-bowls' AND meal.recipe_revision=1 AND link.source_date='$fixture_date' AND link.source_slot_name='dinner';")"
 if [[ "$linked_lunches" != 2 ]]; then
   printf 'The isolated dinner must retain both matching leftover lunches; found %s.\n' "$linked_lunches" >&2
   exit 1

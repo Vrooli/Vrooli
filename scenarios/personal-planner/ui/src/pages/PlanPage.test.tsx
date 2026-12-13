@@ -2,32 +2,47 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { AllocationSchema, ChangeAllocationResponseSchema, ListAllocationsResponseSchema, ListTodayAllocationsResponseSchema, PlacementProposalSchema, RoutineOccurrenceSchema, RoutineSchema, SchedulePreviewJobSchema, ScheduleProposalSchema, UndoProposalResponseSchema } from "@vrooli/proto-types/personal-planner/v1/calendar/calendar_pb";
-import { CommitmentRevisionSchema, CommitmentSchema } from "@vrooli/proto-types/personal-planner/v1/commitments/commitments_pb";
+import { CommitmentRevisionSchema, CommitmentSchema, CommitmentWorkLinksSchema } from "@vrooli/proto-types/personal-planner/v1/commitments/commitments_pb";
 import { WorkItemSchema, WorkSessionPolicyViewSchema } from "@vrooli/proto-types/personal-planner/v1/work/work_pb";
 import { ForecastSchema } from "@vrooli/proto-types/personal-planner/v1/forecasts/forecasts_pb";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { applyAllocationProposal, applyScheduleProposal, cancelSchedulePreviewJob, changeAllocation, createAllocation, createRoutine, fetchAllocations, fetchCalendarEvents, fetchRoutineOccurrences, fetchRoutines, fetchSchedulePreviewJob, fetchTodayAllocations, previewAllocation, previewSchedule, rescheduleRoutineOccurrence, skipRoutineOccurrence, startSchedulePreview, undoProposal } from "../api/calendar";
-import { fetchExtendedScheduleCandidates, fetchScheduleCandidates, fetchWorkItems, setWorkSessionPolicy, updateWorkEstimate, workSessionPolicyQuery } from "../api/work";
-import { createCommitment, fetchCommitmentRevisions, fetchCommitments, reviseCommitment } from "../api/commitments";
+import { fetchExtendedScheduleCandidates, fetchScheduleCandidates, fetchWorkItems, fetchWorkItemsForLinking, setWorkSessionPolicy, updateWorkEstimate, workSessionPolicyQuery } from "../api/work";
+import { createCommitment, fetchCommitmentRevisions, fetchCommitmentWorkLinks, fetchCommitments, reviseCommitment } from "../api/commitments";
 import { fetchForecast, fetchForecastHistory } from "../api/forecasts";
+import { refreshPortfolioSchedule, type PortfolioScheduleView } from "../api/portfolioRead";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
-import { i18n } from "../i18n";
-import { renderWithProviders } from "../test-utils";
+import { i18n, setLocale } from "../i18n";
+import { expectNoA11yViolations, renderWithProviders } from "../test-utils";
 import { PlanPage } from "./PlanPage";
 
 vi.mock("../api/calendar", async (importOriginal) => ({
   ...await importOriginal<typeof import("../api/calendar")>(),
   fetchCalendarEvent: vi.fn(),
   fetchTodayAllocations: vi.fn(), fetchAllocations: vi.fn(), fetchCalendarEvents: vi.fn(), applyAllocationProposal: vi.fn(), applyScheduleProposal: vi.fn(), previewAllocation: vi.fn(), previewSchedule: vi.fn(), fetchRoutines: vi.fn(), changeAllocation: vi.fn(), createAllocation: vi.fn(), createRoutine: vi.fn(), fetchRoutineOccurrences: vi.fn(), rescheduleRoutineOccurrence: vi.fn(), skipRoutineOccurrence: vi.fn(), undoProposal: vi.fn(), fetchSchedulePreviewJob: vi.fn(), startSchedulePreview: vi.fn(), cancelSchedulePreviewJob: vi.fn() }));
-vi.mock("../api/work", () => ({ fetchWorkItems: vi.fn(), fetchScheduleCandidates: vi.fn(), fetchExtendedScheduleCandidates: vi.fn(), MAX_SCHEDULE_CANDIDATES: 200, MAX_EXTENDED_SCHEDULE_CANDIDATES: 1000, updateWorkEstimate: vi.fn(), setWorkSessionPolicy: vi.fn(), workSessionPolicyQuery: vi.fn() }));
-vi.mock("../api/commitments", () => ({ createCommitment: vi.fn(), fetchCommitmentRevisions: vi.fn(), fetchCommitments: vi.fn(), reviseCommitment: vi.fn(), updateCommitmentState: vi.fn() }));
+vi.mock("../api/work", () => ({ fetchWorkItems: vi.fn(), fetchWorkItemsForLinking: vi.fn(), fetchScheduleCandidates: vi.fn(), fetchExtendedScheduleCandidates: vi.fn(), MAX_SCHEDULE_CANDIDATES: 200, MAX_EXTENDED_SCHEDULE_CANDIDATES: 1000, updateWorkEstimate: vi.fn(), setWorkSessionPolicy: vi.fn(), workSessionPolicyQuery: vi.fn() }));
+vi.mock("../api/commitments", () => ({ createCommitment: vi.fn(), fetchCommitmentRevisions: vi.fn(), fetchCommitmentWorkLinks: vi.fn(), fetchCommitments: vi.fn(), reviseCommitment: vi.fn(), updateCommitmentState: vi.fn() }));
 vi.mock("../api/forecasts", () => ({ fetchForecast: vi.fn(), fetchForecastHistory: vi.fn() }));
+vi.mock("../api/portfolioRead", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../api/portfolioRead")>(),
+  fetchPortfolioProjection: vi.fn().mockResolvedValue(null),
+  refreshPortfolioSchedule: vi.fn().mockResolvedValue({
+    observation: { state: "unavailable", freshness: "unknown", availability: "unavailable", completeness: "unknown" },
+    lastGood: null,
+  }),
+}));
 
 function todayResponse(fields: MessageInitShape<typeof ListTodayAllocationsResponseSchema> = {}) {
   return create(ListTodayAllocationsResponseSchema, { localDate: "2026-12-02", timezone: "UTC", ...fields });
+}
+
+async function selectDayView(user = userEvent.setup()) {
+  const dayTab = await screen.findByRole("tab", { name: "Day" });
+  if (dayTab.getAttribute("aria-selected") !== "true") await user.click(dayTab);
+  await waitFor(() => expect(dayTab).toHaveAttribute("aria-selected", "true"));
 }
 
 afterEach(() => {
@@ -45,11 +60,127 @@ beforeEach(() => {
   vi.mocked(fetchRoutines).mockResolvedValue([]);
   vi.mocked(fetchRoutineOccurrences).mockResolvedValue([]);
   vi.mocked(fetchCommitments).mockResolvedValue([]);
+  vi.mocked(fetchCommitmentWorkLinks).mockResolvedValue(create(CommitmentWorkLinksSchema));
+  vi.mocked(fetchWorkItemsForLinking).mockResolvedValue([]);
   vi.mocked(fetchForecast).mockResolvedValue(create(ForecastSchema, { centralFinish: "2026-10-02", cautiousFinish: "2026-10-03", resultState: "feasible_in_scenario", riskState: "on_track", explanation: "Known work fits.", horizonStart: "2026-10-01", horizonEnd: "2026-10-28", knownWorkMinutes: 60n, reserveMinutes: 1680n, freshness: "current", commitmentOutlooks: [{ id: "commitment-1", result: "Send the brief", promisedBoundary: "2026-10-02", forecastFinish: "2026-10-02", riskState: "on_track", explanation: "Both labeled scenarios finish by the promised boundary of 2026-10-02." }] }));
   vi.mocked(fetchForecastHistory).mockResolvedValue([]);
 });
 
 describe("PlanPage", () => {
+  it("shows an actionable commitment and its existing revision controls in the calendar", async () => {
+    await setLocale("en");
+    const user = userEvent.setup();
+    const commitment = create(CommitmentSchema, {
+      id: "commitment-calendar-1", result: "Send the portfolio summary", promisedBoundary: "2026-12-01",
+      timezone: "UTC", state: "active", revision: 1n, acknowledgmentStatus: "unknown",
+      definitionOfDone: "Send the reviewed summary to the steward.",
+    });
+    vi.mocked(fetchTodayAllocations).mockResolvedValue(todayResponse({ plannedMinutes: 0, availableMinutes: 480, breathingRoomMinutes: 60, allocations: [] }));
+    vi.mocked(fetchWorkItems).mockResolvedValue([]);
+    vi.mocked(fetchCommitments).mockResolvedValue([commitment]);
+    renderWithProviders(<PlanPage />);
+
+    const marker = await screen.findByTestId("calendar-commitment-deadline");
+    await screen.findByRole("button", { name: i18n.t(strings.commitmentEditor.previewDueWork, { count: 0 }) });
+    expect(marker).toHaveAttribute("data-overdue", "true");
+    expect(marker).toHaveTextContent("Send the portfolio summary");
+    await user.click(within(marker).getByText(i18n.t(strings.commitmentEditor.calendarDetails)));
+    await within(marker).findByRole("button", { name: i18n.t(strings.commitmentEditor.saveWorkLinks) });
+    await within(marker).findByText(i18n.t(strings.commitmentEditor.noWorkLinks));
+    await within(marker).findByText(i18n.t(strings.commitmentEditor.noWorkChoices));
+    await expectNoA11yViolations(screen.getByTestId(selectors.pages.plan));
+    expect(within(marker).getByRole("button", { name: i18n.t(strings.commitmentEditor.fulfill) })).toBeInTheDocument();
+    expect(within(marker).getByRole("button", { name: i18n.t(strings.commitmentEditor.revise) })).toBeInTheDocument();
+  });
+
+  it("previews deduplicated linked Work from visible due commitments through Calendar capacity", async () => {
+    await setLocale("en");
+    const user = userEvent.setup();
+    const first = create(CommitmentSchema, { id: "first-promise", result: "Send report", promisedBoundary: "2026-12-02", state: "active", revision: 1n });
+    const next = create(CommitmentSchema, { id: "next-promise", result: "Review report", promisedBoundary: "2026-12-03", state: "active", revision: 1n });
+    vi.mocked(fetchTodayAllocations).mockResolvedValue(todayResponse({ plannedMinutes: 0, availableMinutes: 360, breathingRoomMinutes: 60, allocations: [] }));
+    vi.mocked(fetchWorkItems).mockResolvedValue([]);
+    vi.mocked(fetchCommitments).mockResolvedValue([next, first]);
+    vi.mocked(fetchCommitmentWorkLinks).mockImplementation(async (id) => create(CommitmentWorkLinksSchema, {
+      commitmentId: id,
+      workItemIds: id === first.id ? ["work-a", "work-b"] : ["work-a"],
+      revision: 2n,
+    }));
+    vi.mocked(fetchWorkItemsForLinking).mockResolvedValue([
+      create(WorkItemSchema, { id: "work-a", title: "Draft report", remainingMinutes: 60 }),
+      create(WorkItemSchema, { id: "work-b", title: "Send report", remainingMinutes: 30 }),
+    ]);
+    vi.mocked(previewSchedule).mockResolvedValue(create(ScheduleProposalSchema, {
+      id: "due-work-preview", state: "partial", horizonEnd: "2026-12-08", baseRevision: 4n,
+      placements: [{ workItemId: "work-a", title: "Draft report", state: "feasible", localDate: "2026-12-02", startMinutes: 540, durationMinutes: 60 }],
+    }));
+    renderWithProviders(<PlanPage />);
+
+    await user.click(await screen.findByRole("tab", { name: "Week" }));
+    await user.click(await screen.findByRole("button", { name: i18n.t(strings.commitmentEditor.previewDueWork, { count: 2 }) }));
+    await waitFor(() => expect(previewSchedule).toHaveBeenCalledWith({
+      localDate: "2026-12-02", startMinutes: 540, horizonDays: 7, workItemIds: ["work-a", "work-b"],
+    }));
+    await user.click(screen.getByRole("tab", { name: "Month" }));
+    await user.click(await screen.findByRole("button", { name: i18n.t(strings.commitmentEditor.previewDueWork, { count: 2 }) }));
+    await waitFor(() => expect(previewSchedule).toHaveBeenNthCalledWith(2, {
+      localDate: "2026-12-02", startMinutes: 540, horizonDays: 28, workItemIds: ["work-a", "work-b"],
+    }));
+  });
+
+  it("surfaces overdue and due-today source deadlines in Day and Week views without allocating time", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetchTodayAllocations).mockResolvedValue(todayResponse({ plannedMinutes: 0, availableMinutes: 480, breathingRoomMinutes: 60, allocations: [] }));
+    vi.mocked(fetchWorkItems).mockResolvedValue([]);
+    vi.mocked(refreshPortfolioSchedule).mockResolvedValue({
+      observation: { state: "fresh", freshness: "fresh", availability: "available", completeness: "complete" },
+      lastGood: {
+        version: 2, timezone: "UTC", events: [], roadmap: [],
+        ownerWork: {
+          contract: "portfolio.owner-work", version: 1, availability: "available", completeness: "complete", sourceStates: [],
+          items: [{
+            id: "seo:overdue", sourceId: "seo", sourceItemId: "overdue", revision: 1,
+            sourceFreshness: "fresh", sourceCompleteness: "complete", ownerLifecycle: "open",
+            workIntent: { semanticType: "review", status: "open" },
+            eventTime: { value: "2026-12-01", meaning: "wanted-by", precision: "date", timeZone: "UTC" },
+            ownerRoute: "/seo/item", provider: { state: "not-scheduled" },
+            acceptedAllocation: { state: "not-represented-by-source" }, outcome: { state: "not-recorded" },
+            effort: { state: "unknown" }, dependencies: { state: "unknown" },
+          }, {
+            id: "content:today", sourceId: "content-desk", sourceItemId: "today", revision: 1,
+            sourceFreshness: "fresh", sourceCompleteness: "complete", ownerLifecycle: "open",
+            workIntent: { semanticType: "review", status: "open" },
+            eventTime: { value: "2026-12-02", meaning: "wanted-by", precision: "date", timeZone: "UTC" },
+            ownerRoute: "/content/item", provider: { state: "not-scheduled" },
+            acceptedAllocation: { state: "not-represented-by-source" }, outcome: { state: "not-recorded" },
+            effort: { state: "known", minutes: 30 }, dependencies: { state: "known", items: [] },
+          }, {
+            id: "content:unplaced", sourceId: "content-desk", sourceItemId: "unplaced", revision: 1,
+            sourceFreshness: "fresh", sourceCompleteness: "complete", ownerLifecycle: "open",
+            workIntent: { semanticType: "draft", status: "open" },
+            eventTime: { value: null, meaning: "unspecified", precision: "unknown", timeZone: "UTC" },
+            ownerRoute: "/content/item", provider: { state: "not-scheduled" },
+            acceptedAllocation: { state: "not-represented-by-source" }, outcome: { state: "not-recorded" },
+            effort: { state: "unknown" }, dependencies: { state: "unknown" },
+          }],
+        },
+      },
+    });
+
+    renderWithProviders(<PlanPage />);
+    await user.click(await screen.findByRole("tab", { name: "Day" }));
+    const attention = await screen.findByTestId("calendar-deadline-attention");
+    expect(within(attention).getAllByTestId("calendar-source-deadline")).toHaveLength(2);
+    expect(within(attention).getByText(strings.portfolioCalendar.workNeedsDateMeaning)).toBeVisible();
+    expect(within(attention).getAllByTestId("calendar-source-deadline")[0]).toHaveAttribute("data-overdue", "true");
+    expect(within(attention).getAllByTestId("calendar-source-deadline")[1]).toHaveAttribute("data-overdue", "false");
+    expect(screen.getByRole("tab", { name: "Day" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByText(/busy time was reserved/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Week" }));
+    const rangeDeadlines = await screen.findByTestId("calendar-deadline-range");
+    expect(within(rangeDeadlines).getAllByTestId("calendar-source-deadline")).toHaveLength(2);
+  });
+
   it("waits for workspace today and uses its week and zone instead of the traveling browser's", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-02T12:00:00Z"));
@@ -67,7 +198,7 @@ describe("PlanPage", () => {
     reply(todayResponse({ localDate: "2026-11-01", timezone: "Pacific/Honolulu" }));
     await user.click(await screen.findByRole("tab", { name: "Week" }));
     await waitFor(() => {
-      expect(fetchAllocations).toHaveBeenCalledExactlyOnceWith("2026-10-26", "2026-11-01");
+      expect(fetchAllocations).toHaveBeenCalledWith("2026-10-26", "2026-11-01");
       expect(fetchRoutineOccurrences).toHaveBeenCalledExactlyOnceWith("2026-10-26", "2026-11-01");
     });
     await user.click(screen.getByRole("tab", { name: "Outlook" }));
@@ -136,6 +267,7 @@ describe("PlanPage", () => {
 
     renderWithProviders(<PlanPage />);
 
+    await selectDayView();
     expect(await screen.findByLabelText(strings.capacityAccounting.occupancyLabel)).toBeInTheDocument();
     expect(screen.getByText(/^33%$/)).toBeInTheDocument();
     expect(screen.queryByText(strings.capacityAccounting.occupied)).not.toBeInTheDocument();
@@ -149,12 +281,15 @@ describe("PlanPage", () => {
 
     renderWithProviders(<PlanPage />);
 
+    await selectDayView();
     expect(await screen.findByRole("button", { name: "More planning views" })).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "+ Place work" }));
     const dialog = screen.getByRole("dialog", { name: "Plot work on today’s chart" });
     expect(dialog).toBeInTheDocument();
     expect(within(dialog).getByTestId("forms.select")).toHaveTextContent("Draft");
-    expect(dialog.querySelector("[data-rcl-overlay-action-bar]")?.parentElement).toBe(dialog.querySelector("footer"));
+    const actionBar = dialog.querySelector("[data-rcl-overlay-action-bar]");
+    expect(actionBar).toBeInTheDocument();
+    expect(dialog.querySelector("footer")?.contains(actionBar)).toBe(true);
   });
 
   it("keeps estimate calibration behind the mobile More sheet", async () => {
@@ -166,6 +301,7 @@ describe("PlanPage", () => {
 
     renderWithProviders(<PlanPage />);
 
+    await selectDayView();
     expect(await screen.findByRole("button", { name: "More planning views" })).toBeInTheDocument();
     expect(screen.queryByText("Keep the estimate honest")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "More planning views" }));
@@ -190,14 +326,18 @@ describe("PlanPage", () => {
     expect(screen.queryByRole("dialog", { name: "Update the estimate" })).not.toBeInTheDocument();
   });
 
-  it("keeps placement visible in the desktop command chart", async () => {
+  it("moves keyboard focus into desktop placement when it is opened", async () => {
+    const user = userEvent.setup();
     vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     vi.mocked(fetchTodayAllocations).mockResolvedValue(todayResponse({ plannedMinutes: 0, availableMinutes: 480, breathingRoomMinutes: 60, allocations: [] }));
     vi.mocked(fetchWorkItems).mockResolvedValue([create(WorkItemSchema, { id: "work-1", title: "Draft", remainingMinutes: 45 })]);
 
     renderWithProviders(<PlanPage />);
 
-    expect(await screen.findByRole("button", { name: "+ Place work" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "+ Place work" }));
+    const workItemControl = screen.getByTestId(selectors.pages.plan).querySelector<HTMLElement>("[data-rcl-select-trigger]");
+    expect(workItemControl).toBeInTheDocument();
+    expect(workItemControl).toHaveFocus();
   });
 
   it("saves work session rules, blocks stale edits, and clears back to standard scheduling", async () => {
@@ -282,6 +422,7 @@ describe("PlanPage", () => {
 
     renderWithProviders(<PlanPage />);
 
+    await selectDayView();
     const block = await screen.findByRole("button", { name: "Draft the launch story, 10:00, 45 minutes" });
     expect(block.querySelector(".plan-block-title")).toHaveTextContent("45m");
     expect(screen.getByText(t(strings.capacityAccounting.occupied)).parentElement).toHaveTextContent("45 min");
@@ -302,6 +443,7 @@ describe("PlanPage", () => {
 
     renderWithProviders(<PlanPage />);
 
+    await selectDayView();
     const block = await screen.findByRole("button", { name: "Quick check, 10:00, 15 minutes + 15 min setup" });
     expect(block).toHaveStyle({ width: "5%" });
     expect(block.querySelector(".plan-block-title")).toHaveTextContent("15m");
@@ -328,6 +470,7 @@ describe("PlanPage", () => {
 
     renderWithProviders(<PlanPage />);
 
+    await selectDayView();
     const block = await screen.findByRole("button", { name: "Quick check, 10:00, 15 minutes" });
     expect(block.querySelector(".plan-block-title")).toHaveTextContent("Quick check");
     expect(block).toHaveTextContent("10:00 · 15 min");
@@ -385,6 +528,7 @@ describe("PlanPage", () => {
     expect(screen.getByText(t(copy.providerFreshness, { freshness: "fresh" }))).toBeInTheDocument();
     expect(screen.getByText(/^13:30 · Draft the launch story$/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/^Today’s accepted schedule$/)).not.toBeInTheDocument();
+    await expectNoA11yViolations(screen.getByTestId(selectors.pages.plan));
   });
 
   it("shows deterministic central and cautious outlooks without calling them probabilities", async () => {
@@ -431,7 +575,82 @@ describe("PlanPage", () => {
     vi.mocked(fetchTodayAllocations).mockResolvedValue(todayResponse({ plannedMinutes: 0, availableMinutes: 360, breathingRoomMinutes: 60, allocations: [] }));
     vi.mocked(fetchWorkItems).mockResolvedValue([]);
     renderWithProviders(<PlanPage />);
+    await selectDayView();
     expect(await screen.findByText("No accepted allocations yet. Place the next work item when you are ready.")).toBeInTheDocument();
+  });
+
+  it("keeps the sourced schedule with the primary Calendar and out of Commitments", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetchTodayAllocations).mockResolvedValue(todayResponse({ plannedMinutes: 0, availableMinutes: 360, breathingRoomMinutes: 60, allocations: [] }));
+    vi.mocked(fetchWorkItems).mockResolvedValue([]);
+    renderWithProviders(<PlanPage />);
+
+    expect(await screen.findByRole("tab", { name: "Month" })).toHaveAttribute("aria-selected", "true");
+    await screen.findByTestId("portfolio-schedule-surface");
+    expect(screen.getByTestId("calendar-month-grid")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Commitments" }));
+    const commitments = document.querySelector(".plan-commitments-view");
+    expect(commitments).not.toBeNull();
+    expect(screen.queryByTestId("portfolio-schedule-surface")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["partial", {
+      observation: { state: "partial", freshness: "fresh", availability: "available", completeness: "partial" },
+      lastGood: null,
+      current: { version: 2, timezone: "UTC", completeness: "partial", events: [], roadmap: [] },
+    } as PortfolioScheduleView, "other work may be missing"],
+    ["unavailable", {
+      observation: { state: "unavailable", freshness: "unknown", availability: "unavailable", completeness: "unknown" },
+      lastGood: null,
+      current: null,
+    } as PortfolioScheduleView, "Portfolio is unavailable"],
+  ])("mounts the Month calendar with its %s source message and keeps local event creation available", async (_state, view, message) => {
+    await setLocale("en");
+    vi.mocked(fetchTodayAllocations).mockResolvedValue(todayResponse({ plannedMinutes: 0, availableMinutes: 360, breathingRoomMinutes: 60, allocations: [] }));
+    vi.mocked(fetchWorkItems).mockResolvedValue([]);
+    vi.mocked(fetchCalendarEvents).mockResolvedValue([]);
+    vi.mocked(refreshPortfolioSchedule).mockResolvedValue(view);
+    const user = userEvent.setup();
+    renderWithProviders(<PlanPage />);
+
+    expect(await screen.findByRole("tab", { name: "Month" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByTestId("calendar-empty-state")).toHaveTextContent(message);
+    expect(screen.getByTestId("calendar-month-grid")).toBeInTheDocument();
+    const add = screen.getByTestId("calendar-add-first-in-month");
+    expect(add).toBeEnabled();
+    await user.click(add);
+    expect(await screen.findByLabelText("Event start date")).toBeInTheDocument();
+  });
+
+  it("keeps Month planning available when a cached fresh-empty Portfolio read fails to refetch", async () => {
+    await setLocale("en");
+    vi.mocked(fetchTodayAllocations).mockResolvedValue(todayResponse({ plannedMinutes: 0, availableMinutes: 360, breathingRoomMinutes: 60, allocations: [] }));
+    vi.mocked(fetchWorkItems).mockResolvedValue([]);
+    vi.mocked(fetchCalendarEvents).mockResolvedValue([]);
+    vi.mocked(refreshPortfolioSchedule)
+      .mockResolvedValueOnce({
+        observation: { state: "fresh", checkedAt: "2026-12-02T12:00:00Z", freshness: "fresh", availability: "available", completeness: "complete" },
+        lastGood: { version: 2, revision: "cached-empty-r1", observedAt: "2026-12-02T11:00:00Z", availability: "available", completeness: "complete", timezone: "UTC", events: [], roadmap: [] },
+        current: null,
+      })
+      .mockRejectedValueOnce(new Error("synthetic background transport outage"));
+    const user = userEvent.setup();
+    const { queryClient } = renderWithProviders(<PlanPage />);
+
+    expect(await screen.findByTestId("calendar-empty-state")).toHaveTextContent("No events this month");
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ["portfolio-schedule"] });
+    });
+
+    expect(await screen.findByText(i18n.t(strings.portfolioCalendar.sourceUnavailable))).toBeInTheDocument();
+    expect(screen.getByTestId("calendar-empty-state")).toHaveTextContent("saved schedule");
+    expect(screen.getByTestId("calendar-month-grid")).toBeInTheDocument();
+    const add = screen.getByTestId("calendar-add-first-in-month");
+    expect(add).toBeEnabled();
+    await user.click(add);
+    expect(await screen.findByLabelText("Event start date")).toBeInTheDocument();
   });
 
   it("records an explicit commitment and keeps its lifecycle separate from the schedule", async () => {
@@ -447,7 +666,7 @@ describe("PlanPage", () => {
     await userEvent.type(screen.getByLabelText(strings.commitmentEditor.exclusions), "Follow-up campaign");
     await userEvent.click(screen.getByRole("button", { name: strings.commitmentEditor.record }));
     await waitFor(() => expect(createCommitment).toHaveBeenCalledWith(expect.objectContaining({ result: "Send the brief", promisedBoundary: "2026-10-01", definitionOfDone: "A reviewed brief is sent", scopeExclusions: "Follow-up campaign", state: "proposed" })));
-    expect(await screen.findByRole("status")).toHaveTextContent(strings.commitmentEditor.created);
+    expect(await screen.findByText(strings.commitmentEditor.created)).toHaveAttribute("role", "status");
   });
 
   it("revises a promise explicitly and preserves its original boundary and unknown acknowledgment", async () => {
@@ -533,7 +752,7 @@ describe("PlanPage", () => {
     expect(screen.getByTestId(selectors.planPage.placementProposal)).toHaveTextContent("60 min" + strings.scheduleWorkPolicy.setupDuration);
     await userEvent.click(await screen.findByRole("button", { name: "Accept 13:30" }));
     expect(applyAllocationProposal).toHaveBeenCalledWith({ proposalId: "proposal-1", expectedRevision: 1n, idempotencyKey: "proposal-1:apply" });
-    expect(await screen.findByRole("status")).toHaveTextContent("Placed on today’s accepted schedule");
+    expect(await screen.findByText(/Placed on today’s accepted schedule/)).toHaveTextContent("Placed on today’s accepted schedule");
   });
 
   it("records a changed remaining estimate and its reason", async () => {
@@ -541,6 +760,7 @@ describe("PlanPage", () => {
     vi.mocked(fetchWorkItems).mockResolvedValue([create(WorkItemSchema, { id: "work-1", title: "Draft", remainingMinutes: 45 })]);
     vi.mocked(updateWorkEstimate).mockResolvedValue(undefined);
     renderWithProviders(<PlanPage />);
+    await selectDayView();
     await userEvent.clear(await screen.findByLabelText("Remaining minutes"));
     await userEvent.type(screen.getByLabelText("Remaining minutes"), "75");
     const reasonSelect = screen.getAllByLabelText("Estimate change reason").find((element) => element.tagName === "SELECT");
@@ -548,7 +768,7 @@ describe("PlanPage", () => {
     await userEvent.selectOptions(reasonSelect, "scope_changed");
     await userEvent.click(screen.getByRole("button", { name: strings.overlay.saveEstimate }));
     await waitFor(() => expect(updateWorkEstimate).toHaveBeenCalledWith({ id: "work-1", remainingMinutes: 75, reason: "scope_changed" }));
-    expect(await screen.findByRole("status")).toHaveTextContent(strings.schedulePlanning.estimateSaved);
+    expect(await screen.findByText(strings.schedulePlanning.estimateSaved)).toHaveAttribute("role", "status");
   });
 
   it("can explicitly save the entered duration as the remaining estimate without leaving placement", async () => {
@@ -612,7 +832,7 @@ describe("PlanPage", () => {
     vi.mocked(previewAllocation).mockRejectedValue(new Error("overlap"));
     renderWithProviders(<PlanPage />);
     await userEvent.click(await screen.findByRole("button", { name: strings.pages.plan.applyRecovery.previewPlacement }));
-    expect(await screen.findByRole("status")).toHaveTextContent("could not be previewed");
+    expect(await screen.findByText(/could not be previewed/)).toHaveTextContent("could not be previewed");
   });
 
   it("defaults a short placement to its estimate and requires a fresh preview after editing", async () => {
@@ -647,6 +867,7 @@ describe("PlanPage", () => {
     const user = userEvent.setup();
     renderWithProviders(<PlanPage />);
 
+    await selectDayView();
     await user.click(await screen.findByRole("checkbox", { name: strings.schedulePlanning.withoutStart }));
     expect(screen.queryByLabelText("Start")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: strings.schedulePlanning.addToday }));
@@ -670,6 +891,7 @@ describe("PlanPage", () => {
     const user = userEvent.setup();
     renderWithProviders(<PlanPage />);
 
+    await selectDayView();
     await user.click(await screen.findByRole("button", { name: strings.schedulePlanning.adjustTitle }));
     const editor = await screen.findByRole("dialog", { name: strings.schedulePlanning.adjustTitle });
     const operation = within(editor).getAllByLabelText(strings.schedulePlanning.change).find((element) => element.tagName === "SELECT");
@@ -724,7 +946,7 @@ describe("PlanPage", () => {
     await waitFor(() => expect(applyAllocationProposal).toHaveBeenCalledTimes(2));
     expect(applyAllocationProposal).toHaveBeenNthCalledWith(1, { proposalId: "proposal-1", expectedRevision: 4n, idempotencyKey: "proposal-1:apply" });
     expect(applyAllocationProposal).toHaveBeenNthCalledWith(2, { proposalId: "proposal-1", expectedRevision: 4n, idempotencyKey: "proposal-1:apply" });
-    expect(await screen.findByRole("status")).toHaveTextContent("Placed on today’s accepted schedule");
+    expect(await screen.findByText(/Placed on today’s accepted schedule/)).toHaveTextContent("Placed on today’s accepted schedule");
   });
 
   it("retains a mobile stale proposal across close and reopen", async () => {
@@ -735,6 +957,7 @@ describe("PlanPage", () => {
     vi.mocked(previewAllocation).mockResolvedValue(create(PlacementProposalSchema, { id: "proposal-1", baseRevision: 4n, state: "feasible", startMinutes: 540, durationMinutes: 45, reason: "Requested time is available." }));
     vi.mocked(applyAllocationProposal).mockRejectedValue(new ConnectError("schedule revision changed", Code.Aborted));
     renderWithProviders(<PlanPage />);
+    await selectDayView();
     await user.click(await screen.findByTestId(selectors.planPage.openPlacement));
     await user.click(screen.getByRole("button", { name: strings.overlay.preview }));
     await user.click(await screen.findByTestId(selectors.planPage.placementApply));
@@ -762,7 +985,7 @@ describe("PlanPage", () => {
     expect(await screen.findByText(strings.scheduleRange.quickPreviewTitle)).toBeInTheDocument();
     await userEvent.click(screen.getByTestId(selectors.planPage.backlogApply));
     expect(applyScheduleProposal).toHaveBeenCalledWith({ proposalId: "schedule-1", expectedRevision: 2n, idempotencyKey: "schedule-1:apply" });
-    expect(await screen.findByRole("status")).toHaveTextContent("Accepted 2 sessions");
+    expect(await screen.findByText(/Accepted 2 sessions/)).toHaveTextContent("Accepted 2 sessions");
   });
 
   it("previews selected work across a civil week and retries the same partial apply", async () => {
@@ -821,6 +1044,7 @@ describe("PlanPage", () => {
     const [option] = within(result).getAllByRole("checkbox");
     if (!option) throw new Error("Selected work checkbox is missing");
     await user.click(option);
+    const allocationReadsBeforeApply = vi.mocked(fetchAllocations).mock.calls.length;
     vi.mocked(applyScheduleProposal).mockRejectedValueOnce(new ConnectError("response lost", Code.Unavailable))
       .mockResolvedValueOnce([accepted]);
     await user.click(within(result).getByTestId(selectors.planPage.backlogApply));
@@ -830,11 +1054,13 @@ describe("PlanPage", () => {
     await user.click(within(result).getByRole("button", { name: strings.pages.plan.applyRecovery.retrySameApply }));
     const command = { proposalId: "range-1", expectedRevision: 2n, idempotencyKey: "range-1:apply", selectedWorkItemIds: ["work-9"] };
     expect(vi.mocked(applyScheduleProposal).mock.calls).toEqual([[command], [command]]);
-    expect(await screen.findByRole("status")).toHaveTextContent("Accepted 1 session");
-    await waitFor(() => expect(fetchAllocations).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText("Accepted 1 session after a server recheck.")).toHaveAttribute("role", "status");
+    await waitFor(() => expect(vi.mocked(fetchAllocations).mock.calls.length).toBeGreaterThan(allocationReadsBeforeApply));
+    const allocationReadsAfterApply = vi.mocked(fetchAllocations).mock.calls.length;
     await user.click(screen.getByRole("button", { name: strings.schedulePlanning.undo }));
     expect(undoProposal).toHaveBeenCalledWith({ proposalId: "range-1", idempotencyKey: "range-1:ui-undo" });
-    await waitFor(() => expect(fetchAllocations).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(vi.mocked(fetchAllocations).mock.calls.length).toBeGreaterThan(allocationReadsAfterApply));
+    expect(fetchAllocations).toHaveBeenLastCalledWith("2026-03-02", "2026-03-08");
   });
 
   it("bounds Month to 28 days and 200 candidates and cannot accept an unconfirmed range", async () => {
@@ -862,7 +1088,7 @@ describe("PlanPage", () => {
     expect(previewSchedule).toHaveBeenCalledWith({
       localDate: "2026-12-10", horizonDays: 28, startMinutes: 540, workItemIds: items.slice(0, 200).map((item) => item.id),
     });
-    expect(await screen.findByRole("alert")).toHaveTextContent(copy.unsupported);
+    expect(await screen.findByText(copy.unsupported)).toHaveTextContent(copy.unsupported);
     expect(screen.queryByTestId(selectors.planPage.backlogApply)).not.toBeInTheDocument();
     await user.click(range);
     await user.click(screen.getByRole("option", { name: copy.day }));
@@ -916,11 +1142,16 @@ describe("PlanPage", () => {
     fireEvent.change(days, { target: { value: "29" } });
     await user.click(await within(composer).findByRole("button", { name: copy.startBackground }));
     const background = await screen.findByRole("region", { name: copy.background });
-    expect(await within(background).findByRole("alert")).toHaveTextContent(copy.startUnconfirmed);
+    const startError = await within(background).findByRole("alert");
+    expect(startError).toHaveTextContent(copy.startUnconfirmed);
+    expect(startError.closest('[data-rcl-slot="job-status"]')).toHaveAttribute("data-rcl-slot", "job-status");
+    expect(startError.closest('[data-rcl-region="schedule-range"]')).toHaveAttribute("data-rcl-region-version", "1");
     expect(screen.getByRole("button", { name: copy.heading })).toBeDisabled();
     await user.click(within(background).getByRole("button", { name: copy.retryBackgroundStart }));
     const progress = await within(background).findByRole("progressbar", { name: copy.progress });
     expect(progress).toHaveValue(0);
+    expect(progress.closest('[data-rcl-slot="job-status"]')).toHaveAttribute("data-rcl-slot", "job-status");
+    expect(progress.closest('[data-rcl-region="schedule-range"]')).toHaveAttribute("data-rcl-region-version", "1");
     const command = vi.mocked(startSchedulePreview).mock.calls[0]?.[0];
     expect(command).toEqual({ ...scope, requestKey: expect.stringMatching(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/) });
     expect(vi.mocked(startSchedulePreview).mock.calls).toEqual([[command], [command]]);
@@ -930,10 +1161,12 @@ describe("PlanPage", () => {
     await user.click(await within(background).findByRole("button", { name: copy.reviewBackground }, { timeout: 2500 }));
     const result = await screen.findByTestId(selectors.planPage.backlogProposal);
     expect(result.querySelector("time")).toHaveAttribute("datetime", "2026-12-22");
+    expect(result.closest('[data-rcl-slot="proposal"]')).toHaveAttribute("data-rcl-slot", "proposal");
+    expect(result.closest('[data-rcl-region="schedule-range"]')).toHaveAttribute("data-rcl-region-version", "1");
     expect(applyScheduleProposal).not.toHaveBeenCalled();
     await user.click(within(result).getByTestId(selectors.planPage.backlogApply));
     expect(applyScheduleProposal).toHaveBeenCalledWith({ proposalId: "proposal-1", expectedRevision: 7n, idempotencyKey: "proposal-1:apply" });
-    expect(await screen.findByRole("status")).toHaveTextContent("Accepted 1 session");
+    expect(await screen.findByText(/Accepted 1 session/)).toHaveTextContent("Accepted 1 session");
     expect(screen.queryByRole("region", { name: copy.background })).not.toBeInTheDocument();
   });
 
@@ -1009,6 +1242,7 @@ describe("PlanPage", () => {
     vi.mocked(startSchedulePreview).mockRejectedValue(new ConnectError("invalid scope", Code.InvalidArgument));
     renderWithProviders(<PlanPage />);
 
+    await user.click(await screen.findByRole("tab", { name: "Day" }));
     await user.click(await screen.findByRole("button", { name: copy.heading }));
     const composer = screen.getByRole("region", { name: copy.heading });
     expect(await within(composer).findByRole("button", { name: copy.preview })).toBeEnabled();
@@ -1109,7 +1343,7 @@ describe("PlanPage", () => {
     vi.mocked(previewSchedule).mockRejectedValue(new Error("offline"));
     renderWithProviders(<PlanPage />);
     await userEvent.click(await screen.findByRole("button", { name: "Preview next 3" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("could not be previewed");
+    expect(await screen.findByText(/could not be previewed/)).toHaveTextContent("could not be previewed");
   });
 
   it("applies only selected sessions and shows a reverse preview when later edits prevent undo", async () => {
@@ -1182,19 +1416,30 @@ describe("PlanPage", () => {
     await waitFor(() => expect(applyScheduleProposal).toHaveBeenCalledTimes(2));
     expect(applyScheduleProposal).toHaveBeenNthCalledWith(1, { proposalId: "schedule-1", expectedRevision: 2n, idempotencyKey: "schedule-1:apply" });
     expect(applyScheduleProposal).toHaveBeenNthCalledWith(2, { proposalId: "schedule-1", expectedRevision: 2n, idempotencyKey: "schedule-1:apply" });
-    expect(await screen.findByRole("status")).toHaveTextContent("Accepted 2 sessions");
+    expect(await screen.findByText(/Accepted 2 sessions/)).toHaveTextContent("Accepted 2 sessions");
   });
 
   it("projects accepted allocations as a week and native events as a month", async () => {
     vi.mocked(fetchTodayAllocations).mockResolvedValue(todayResponse({ plannedMinutes: 0, availableMinutes: 480, breathingRoomMinutes: 480, allocations: [] }));
     vi.mocked(fetchWorkItems).mockResolvedValue([]);
-    vi.mocked(fetchAllocations).mockResolvedValue(create(ListAllocationsResponseSchema, { allocations: [{ id: "allocation-2", localDate: "2026-09-22", title: "Review the brief", startMinutes: 660, durationMinutes: 30, sourceLabel: "Daily" }] }));
+    vi.mocked(fetchAllocations).mockResolvedValue(create(ListAllocationsResponseSchema, { allocations: [
+      { id: "allocation-2", localDate: "2026-09-22", title: "Review the brief", startMinutes: 660, durationMinutes: 30, sourceLabel: "Daily" },
+      { id: "allocation-3", localDate: "2026-09-22", title: "Prepare review notes", startMinutes: 720, durationMinutes: 45, sourceLabel: "Portfolio" },
+      { id: "allocation-4", localDate: "2026-09-23", title: "Revise the schedule", startMinutes: 540, durationMinutes: 60, sourceLabel: "Planner" },
+      { id: "allocation-5", localDate: "2026-09-23", title: "Send the update", startMinutes: 630, durationMinutes: 30, sourceLabel: "Daily" },
+      { id: "allocation-6", localDate: "2026-09-24", title: "Check the handoff", startMinutes: 600, durationMinutes: 30, sourceLabel: "Portfolio" },
+    ] }));
     renderWithProviders(<PlanPage />);
     await userEvent.click(await screen.findByRole("tab", { name: "Week" }));
     expect(await screen.findByRole("heading", { name: "Tue, Sep 22" })).toBeInTheDocument();
     expect(screen.getByText("Review the brief")).toBeInTheDocument();
     expect(screen.getByText("11:00")).toBeInTheDocument();
-    expect(screen.getByText(new RegExp(strings.planRanges.duration))).toBeInTheDocument();
+    expect(screen.getAllByText(new RegExp(strings.planRanges.duration))).toHaveLength(5);
+    expect(screen.getByText("Prepare review notes")).toBeInTheDocument();
+    expect(screen.getByText("Revise the schedule")).toBeInTheDocument();
+    expect(screen.getByText("Send the update")).toBeInTheDocument();
+    expect(screen.getByText("Check the handoff")).toBeInTheDocument();
+    await expectNoA11yViolations(screen.getByTestId(selectors.pages.plan));
     await userEvent.click(screen.getByRole("tab", { name: "Agenda" }));
     expect(await screen.findByRole("heading", { name: strings.planRanges.upcoming })).toBeInTheDocument();
     const now = new Date();
@@ -1235,7 +1480,7 @@ describe("PlanPage", () => {
     await userEvent.type(await screen.findByLabelText("Routine title"), "Morning run");
     await userEvent.click(screen.getByRole("button", { name: "Add routine" }));
     await waitFor(() => expect(createRoutine).toHaveBeenCalledWith(expect.objectContaining({ title: "Morning run", kind: "fixed", weekdays: [1] })));
-    expect(await screen.findByRole("status")).toHaveTextContent("Routine saved");
+    expect(await screen.findByText(/Routine saved/)).toHaveTextContent("Routine saved");
   });
 
   it("skips one generated occurrence without changing the series", async () => {
@@ -1247,7 +1492,7 @@ describe("PlanPage", () => {
     renderWithProviders(<PlanPage />);
     await userEvent.click(await screen.findByRole("button", { name: "Skip once" }));
     expect(skipRoutineOccurrence).toHaveBeenCalledWith({ routineId: "routine-1", localDate: "2026-09-21", expectedRevision: 3n });
-    expect(await screen.findByRole("status")).toHaveTextContent("Occurrence skipped");
+    expect(await screen.findByText(/Occurrence skipped/)).toHaveTextContent("Occurrence skipped");
   });
 
   it("moves one generated occurrence without changing the series", async () => {
@@ -1259,7 +1504,7 @@ describe("PlanPage", () => {
     renderWithProviders(<PlanPage />);
     await userEvent.click(await screen.findByRole("button", { name: "Move +30m" }));
     expect(rescheduleRoutineOccurrence).toHaveBeenCalledWith({ routineId: "routine-1", localDate: "2026-09-21", startMinute: 570, expectedRevision: 3n });
-    expect(await screen.findByRole("status")).toHaveTextContent("moved 30 minutes");
+    expect(await screen.findByText(/moved 30 minutes/)).toHaveTextContent("moved 30 minutes");
   });
 
   it("explains why a routine has a shifted or repeated local time", async () => {

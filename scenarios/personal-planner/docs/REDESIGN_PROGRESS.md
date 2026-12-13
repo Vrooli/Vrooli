@@ -696,3 +696,35 @@
 
 - A final six-page Day/Night desktop/mobile visual certification is still open, including active/overtime Focus states and adversarial long-content scrolling.
 - UI-health still reports informational raw-color debt for the scenic palette and scoped-scroll advisories; neither is a failing finding, but the palette should migrate to named scenic tokens during the next design-system cleanup.
+
+## 2026-12-10 — PP9 calendar-first Plan hierarchy
+
+### Direction
+
+- The operator clarified that Calendar stays primary for accepted timed events, source-origin facts, and Planner allocations. Imported-schedule lists must not be the primary destination, and date meanings or source identity must not be invented.
+
+### Changed
+
+- Keep Plan’s default Day calendar view as the primary destination; the imported Portfolio schedule is not mounted there. Within the separate Commitments view, render the existing `CommitmentsView` before `PortfolioSchedule` source context and `PortfolioPlanning`.
+- No Portfolio rows were inserted into the calendar; their date semantics and source binding are not established by this hierarchy change.
+
+### Preserved
+
+- The existing Day calendar and commitment data, selection, timezone, and interaction props are unchanged. Portfolio schedule/context and planning remain in the separate Commitments view, with their existing data and actions.
+- No API, source field, authorization, live data, or credential behavior changed. The prior shared working-tree edits in `PlanPage.tsx` were retained.
+
+### Evidence and rollback
+
+- Reviewed the full pre-existing `PlanPage.tsx` diff before editing. The default Day view remains the calendar destination; the JSX places `CommitmentsView` before `PortfolioSchedule` and `PortfolioPlanning` in the separate `view === "commitments"` branch.
+- Existing Plan page tests cover commitment creation and revision, but no target-specific UI/test assertion checks the relative order of these three regions. No tests were run for this one-line, reversible JSX reorder.
+- Rollback is to restore the previous sibling order in that branch (`PortfolioSchedule`, `PortfolioPlanning`, `CommitmentsView`); no data migration or cleanup is needed.
+
+### Regression guard added — 2026-12-10
+
+- Added a Plan page regression test that confirms the default Day calendar tab is selected and the Portfolio schedule surface is absent there. After opening Commitments, the test confirms the sourced schedule surface follows the commitments section.
+- Focused verification passed: `pnpm exec vitest run src/pages/PlanPage.test.tsx -t 'keeps Calendar primary and places the sourced schedule below commitment work'` (1 test passed; 52 skipped by the name filter).
+- The test verifies view placement and order with a synthetic Portfolio API response. It does not validate live schedule semantics or served desktop/mobile presentation; see the [G4 consumer receipt](../../../../.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/G4-PLANNER-CONSUMER-20261210.md#calendar-first-plan-surface-regression-guard--2026-12-10).
+
+### Unverified
+
+- The served desktop and mobile result has not been inspected after this change. The new ordering is a source-level hierarchy change only; no served visual result is claimed.

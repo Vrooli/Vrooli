@@ -8,4 +8,6 @@ type Repository interface {
 	Create(context.Context, Commitment) (Commitment, error)
 	UpdateState(context.Context, string, string, int64) (Commitment, error)
 	Revise(context.Context, ReviseInput) (Commitment, Revision, error)
+	GetWorkLinks(context.Context, string) (WorkLinks, error)
+	ReplaceWorkLinks(context.Context, ReplaceWorkLinksInput) (WorkLinks, error)
 }

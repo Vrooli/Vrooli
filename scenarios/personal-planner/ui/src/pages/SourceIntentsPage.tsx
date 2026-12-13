@@ -9,8 +9,8 @@ import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 
 import { ApiError } from "../api/client";
 import {
-  agentManagerSource, agentWorkSource, applySourcePlacement, getSourceCapabilities, getSourceIntent, getSourceIntents, nutritionPlannerSource,
-  previewSourcePlacement, releaseSourcePlacement, submitSourceIntent,
+  agentManagerSource, agentWorkSource, applySourcePlacement, contentDeskSource, getSourceCapabilities, getSourceIntent, getSourceIntents, nutritionPlannerSource,
+  previewSourcePlacement, releaseSourcePlacement, setSourcePlannerEstimate, submitContentDeskIntent, submitSourceIntent,
   type SourceCapability, type SourceIntent, type SourceIntentEntry, type SourcePlacement, type SourcePreview,
 } from "../api/sourceIntake";
 import { AdaptivePageHeader } from "../components/AdaptivePageHeader";
@@ -60,6 +60,7 @@ function SourceScheduleFacts({ intent }: { intent: SourceIntent }) {
         <div><dt>{t(copy.validUntil)}</dt><dd><time dateTime={constraints.validUntil}>{dateTime(constraints.validUntil, timing?.zone)}</time></dd></div>
       </>}
       {timing?.zone && <div><dt>{t(copy.timeZone)}</dt><dd>{timing.zone}</dd></div>}
+      {timing?.wantedByDate && <div><dt>{t(copy.wantedBy)}</dt><dd>{formatDate(new Date(`${timing.wantedByDate}T00:00:00Z`), { dateStyle: "medium", timeZone: "UTC" })}</dd></div>}
     </dl>}
     {timing?.eligibleWindows && timing.eligibleWindows.length > 0 && <div className="source-intent-windows">
       <strong>{t(copy.eligibleWindows)}</strong>
@@ -77,7 +78,11 @@ function SourceRevisionDetails({ entry }: { entry: SourceIntentEntry }) {
   return <details className="source-intent-revisions">
     <summary>{t(copy.revisionDetails)}</summary>
     <dl className="source-intent-pins">
-      <div><dt>{t(copy.sourceRevision)}</dt><dd>{source.sourceRevision} · {t(copy.sequence, { sequence: formatNumber(source.sequence) })}</dd></div>
+      <div><dt>{t(copy.sourceRevision)}</dt><dd>{source.appId} / {source.objectType} / {source.objectId}</dd></div>
+      <div><dt>{t(copy.sourceItemRevision)}</dt><dd>{source.sourceItemRevision ?? source.sequence}</dd></div>
+      <div><dt>{t(copy.sourceRevisionId)}</dt><dd>{source.sourceRevision}</dd></div>
+      <div><dt>{t(copy.plannerWorkItem)}</dt><dd>{entry.workItemId}</dd></div>
+      {entry.allocationId && <div><dt>{t(copy.plannerAllocation)}</dt><dd>{entry.allocationId} · r{entry.allocationRevision}</dd></div>}
       {constraints && <div><dt>{t(copy.constraintVersion)}</dt><dd>{constraints.version}</dd></div>}
       {entry.appliedSequence !== undefined && entry.appliedSequence > 0 &&
         <div><dt>{t(copy.acceptedSequence)}</dt><dd>{formatNumber(entry.appliedSequence)}</dd></div>}
@@ -100,9 +105,15 @@ function IntentReview({ entry, capability }: { entry: SourceIntentEntry; capabil
   const queryClient = useQueryClient();
   const [date, setDate] = useState(entry.intent.timing?.preferredLocalDate ?? "");
   const [time, setTime] = useState("");
+  const [estimate, setEstimate] = useState("");
   const [proposal, setProposal] = useState<{ slot: SourcePreview; commandKey: string }>();
   const releaseKey = useRef<string>();
   const refreshIntents = () => queryClient.invalidateQueries({ queryKey: queryKey(capability.id) });
+  const plannerEstimate = useMutation({
+    mutationFn: (minutes: number) => setSourcePlannerEstimate(entry.id, minutes, makeCommandKey()),
+    onSuccess: async () => { setEstimate(""); await refreshIntents(); },
+    onError: refreshIntents,
+  });
   const preview = useMutation({
     mutationFn: (slot: SourcePlacement) => previewSourcePlacement(entry.id, slot),
     onSuccess: (slot) => setProposal({ slot, commandKey: makeCommandKey() }),
@@ -131,15 +142,18 @@ function IntentReview({ entry, capability }: { entry: SourceIntentEntry; capabil
     },
   });
 
-  const busy = preview.isPending || change.isPending;
-  const remaining = entry.intent.effort?.remaining.centralMinutes;
+  const busy = preview.isPending || change.isPending || plannerEstimate.isPending;
+  const sourceRemaining = entry.intent.effort?.remaining.centralMinutes;
+  const plannerMinutes = capability.id === contentDeskSource ? entry.intent.plannerEstimateMinutes : undefined;
+  const remaining = sourceRemaining ?? plannerMinutes;
   const reservation = entry.reservation;
   const marker = entry.intent.kind === "marker";
   const mealPrep = capability.id === nutritionPlannerSource;
   const completed = entry.intent.outcome === "completed";
+  const workAction = capability.id === contentDeskSource ? "reserve_work" : mealPrep ? "reserve_prep" : "reserve_review";
   const canPreview = capability.allowedActions.includes("preview") && capability.allowedActions.includes("accept") &&
-    !entry.allocationId && entry.state === "pending" && remaining != null &&
-    entry.intent.constraints?.allowedActions?.includes(mealPrep ? "reserve_prep" : "reserve_review");
+    !entry.allocationId && (entry.state === "pending" || entry.state === "ready") && remaining != null &&
+    entry.intent.constraints?.allowedActions?.includes(workAction);
   const releasableRevision = entry.allocationId && capability.allowedActions.includes("release") ? entry.allocationRevision : undefined;
   const slotLocked = busy || Boolean(proposal && change.isError && !wasRejected(change.error));
   const failure = change.error ?? preview.error;
@@ -169,7 +183,12 @@ function IntentReview({ entry, capability }: { entry: SourceIntentEntry; capabil
     {entry.state === "stale" && <p>{t(copy.staleDetail)}</p>}
     {entry.intent.kind === "human_work" && <p>{remaining == null
       ? t(mealPrep ? copy.noochUnknown : copy.unknownEffort)
-      : t(mealPrep ? copy.noochMinutes : copy.reviewMinutes, { minutes: formatNumber(remaining) })}</p>}
+      : t(plannerMinutes != null ? copy.plannerMinutes : mealPrep ? copy.noochMinutes : copy.reviewMinutes, { minutes: formatNumber(remaining) })}</p>}
+    {capability.id === contentDeskSource && sourceRemaining == null && plannerMinutes == null && entry.state === "pending" &&
+      <form className="source-intent-slot" onSubmit={(event) => { event.preventDefault(); const value = Number(estimate); if (Number.isInteger(value) && value > 0 && value <= 480) plannerEstimate.mutate(value); }}>
+        <FormField required label={t(copy.plannerEstimate)} control={<Input type="number" min="1" max="480" step="1" aria-label={t(copy.plannerEstimate)} required value={estimate} disabled={busy} onChange={(event) => setEstimate(event.target.value)} />} />
+        <Button type="submit" variant="secondary" pending={plannerEstimate.isPending} disabled={busy || !estimate}>{t(copy.recordPlannerEstimate)}</Button>
+      </form>}
     <SourceScheduleFacts intent={entry.intent} />
     {reservation && <div className="source-intent-proposal">
       <div>
@@ -194,6 +213,7 @@ function IntentReview({ entry, capability }: { entry: SourceIntentEntry; capabil
       change.mutate({ revision: releasableRevision, commandKey: releaseKey.current });
     }}>{t(copy.release)}</Button>}
     {failure && <p role="alert">{requestError(failure, t(change.error ? copy.uncertain : copy.previewError))}</p>}
+    {plannerEstimate.error && <p role="alert">{requestError(plannerEstimate.error, t(copy.uncertain))}</p>}
     <SourceRevisionDetails entry={entry} />
   </div>;
 }
@@ -207,13 +227,16 @@ function IntentDelivery({ source, selected, handoff }: { source: string; selecte
   const commandKey = useRef<string>();
   const fixture = source === agentWorkSource;
   const mealPrep = source === nutritionPlannerSource;
+  const contentDesk = source === contentDeskSource;
   const delivery = useMutation({
-    mutationFn: ({ intent, key }: { intent: unknown; key: string }) => submitSourceIntent(intent, key),
+    mutationFn: ({ intent, key }: { intent: unknown; key: string }) => contentDesk
+      ? submitContentDeskIntent(intent, key)
+      : submitSourceIntent(intent, key),
     onSuccess: async (result) => {
       commandKey.current = undefined;
       setDraft("");
       await queryClient.invalidateQueries({ queryKey: queryKey(source) });
-      if (mealPrep) await navigate(intentLink(source, result.id), { replace: true });
+      if (mealPrep || contentDesk) await navigate(intentLink(source, result.id), { replace: true });
     },
   });
 
@@ -235,12 +258,12 @@ function IntentDelivery({ source, selected, handoff }: { source: string; selecte
       return;
     }
     const envelope = jsonObject(input) ? input : undefined;
-    const intent = fixture ? envelope : envelope?.intent;
-    if (!jsonObject(intent) || !jsonObject(intent.source) || intent.source.appId !== source) {
+    const intent = fixture || contentDesk ? envelope : envelope?.intent;
+    if (!jsonObject(intent) || (!contentDesk && (!jsonObject(intent.source) || intent.source.appId !== source))) {
       setParseError(t(copy.wrongSource));
       return;
     }
-    if (fixture) {
+    if (fixture || contentDesk) {
       commandKey.current ??= makeCommandKey();
     } else if (typeof envelope?.idempotencyKey === "string" && envelope.idempotencyKey) {
       commandKey.current = envelope.idempotencyKey;
@@ -252,9 +275,9 @@ function IntentDelivery({ source, selected, handoff }: { source: string; selecte
   };
 
   return <details className="source-intent-delivery" open={Boolean(handoff) || undefined}>
-    <summary>{t(mealPrep ? copy.noochImportTitle : fixture ? copy.importTitle : copy.agentImportTitle)}</summary>
+    <summary>{t(mealPrep ? copy.noochImportTitle : contentDesk ? copy.contentDeskImportTitle : fixture ? copy.importTitle : copy.agentImportTitle)}</summary>
     <form onSubmit={submit}>
-      {mealPrep ? <p>{t(copy.noochImportHelp)}</p> : fixture ? <p>{t(copy.importHelp)}</p> : <>
+      {mealPrep ? <p>{t(copy.noochImportHelp)}</p> : contentDesk ? <p>{t(copy.contentDeskImportHelp)}</p> : fixture ? <p>{t(copy.importHelp)}</p> : <>
         <p>{t(copy.agentImportHelp)}</p>
         <p><code>{agentReviewCommand}</code></p>
       </>}
@@ -294,7 +317,7 @@ export function SourceIntentsPage() {
   return <ObservatoryScene kind="plan"><section className="planner-surface source-intents-page" aria-labelledby="source-intents-heading">
     <div className="source-intent-actions"><Link className="source-intent-link" to="/plan"><ArrowLeft size={16} aria-hidden="true" />{t(copy.back)}</Link></div>
     <AdaptivePageHeader className="planner-page-header" headingId="source-intents-heading" eyebrow={t(copy.eyebrow)}
-      title={source === nutritionPlannerSource && capability ? t(copy.nooch) : capability?.id === agentWorkSource ? t(copy.fixture) : capability?.id === agentManagerSource ? t(copy.agentManager) : capability?.displayName ?? t(copy.heading)}
+      title={source === nutritionPlannerSource && capability ? t(copy.nooch) : capability?.id === contentDeskSource ? t(copy.contentDesk) : capability?.id === agentWorkSource ? t(copy.fixture) : capability?.id === agentManagerSource ? t(copy.agentManager) : capability?.displayName ?? t(copy.heading)}
       description={t(copy.help)} leading={<span className="planner-page-mark" aria-hidden="true"><CalendarCheck size={21} /></span>} />
     <div className="source-intents-board">
       <div className="source-intent-actions source-intent-toolbar">
@@ -323,7 +346,7 @@ export function SourceIntentsPage() {
             {selected?.id === entry.id && <IntentReview key={`${entry.intent.source.sequence}:${entry.state}:${entry.allocationRevision}`} entry={entry} capability={capability} />}
           </li>)}
         </ul>}
-        {!capability.live && (source === agentWorkSource || source === agentManagerSource || source === nutritionPlannerSource) &&
+        {!capability.live && (source === agentWorkSource || source === agentManagerSource || source === nutritionPlannerSource || source === contentDeskSource) &&
           <IntentDelivery key={hash || source} source={source} selected={selected} handoff={handoff} />}
       </>}
     </div>

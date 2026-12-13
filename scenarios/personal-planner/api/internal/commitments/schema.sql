@@ -27,3 +27,14 @@ CREATE TABLE IF NOT EXISTS commitment_revisions (
   revision INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_commitment_revisions_commitment ON commitment_revisions(commitment_id, revision DESC);
+-- Relationship revisions are separate from promise revisions/history.
+CREATE TABLE IF NOT EXISTS commitment_work_links (
+  commitment_id TEXT PRIMARY KEY NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS commitment_work_items (
+  commitment_id TEXT NOT NULL,
+  work_item_id TEXT NOT NULL,
+  PRIMARY KEY(commitment_id, work_item_id)
+);
+CREATE INDEX IF NOT EXISTS idx_commitment_work_items_work ON commitment_work_items(work_item_id, commitment_id);

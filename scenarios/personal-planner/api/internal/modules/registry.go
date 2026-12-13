@@ -31,6 +31,7 @@ import (
 	healthH "personal-planner/handlers/health"
 	integrationsH "personal-planner/handlers/integrations"
 	portabilityH "personal-planner/handlers/portability"
+	portfolioReadH "personal-planner/handlers/portfolioread"
 	reviewH "personal-planner/handlers/review"
 	searchH "personal-planner/handlers/search"
 	sharingH "personal-planner/handlers/sharing"
@@ -38,6 +39,7 @@ import (
 	workH "personal-planner/handlers/work"
 	workspaceH "personal-planner/handlers/workspace"
 	localdb "personal-planner/internal/database"
+	portfolioread "personal-planner/internal/portfolioread"
 
 	calendarv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/calendar"
 	commitmentsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/commitments"
@@ -66,6 +68,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, goalsH.Endpoints...)
 	out = append(out, integrationsH.Endpoints...)
 	out = append(out, portabilityH.Endpoints...)
+	out = append(out, portfolioReadH.Endpoints...)
 	out = append(out, sourceintakeH.Endpoints...)
 	out = append(out, reviewH.Endpoints...)
 	out = append(out, searchH.Endpoints...)
@@ -131,6 +134,8 @@ func AllSchemas() []apidb.SchemaProvider {
 		apidb.SchemaProviderFunc(workH.Schema),
 		apidb.SchemaProviderFunc(workspaceH.Schema),
 		apidb.SchemaProviderFunc(portabilityH.Schema),
+		apidb.SchemaProviderFunc(portfolioReadH.Schema),
+		apidb.SchemaProviderFunc(portfolioread.Schema),
 		apidb.SchemaProviderFunc(sourceintakeH.Schema),
 		apidb.SchemaProviderFunc(reviewH.Schema),
 		apidb.SchemaProviderFunc(sharingH.Schema),

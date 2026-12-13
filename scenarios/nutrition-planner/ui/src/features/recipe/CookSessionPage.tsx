@@ -3,6 +3,8 @@ import { Link, NavigationType, useLocation, useNavigate, useNavigationType, useP
 import { ArrowLeft, Check, History, List, Timer as TimerIcon } from "lucide-react";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { Recipe } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { strings } from "../../consts/strings";
 import { selectors } from "../../consts/selectors";
 import { useTranslation } from "../../i18n";
@@ -10,7 +12,6 @@ import { ensureWorkspace } from "../../api/workspace";
 import { getRecipeRevision } from "../../api/recipes";
 import { getCookingSession, saveCookingSession, type CookingSession, type Timer } from "../../api/cooking";
 import { listInventoryBatches, prepareInventoryBatch, type BatchPreparationInput, type InventoryBatch } from "../../api/inventory";
-import { useDialogFocusTrap } from "../../lib/useDialogFocusTrap";
 import { connectionFailed, isOnline, normalizeQuantity, useOnline } from "../offline/actualDrafts";
 import { cookSessionIdentity, matchesCookSession, matchesYieldReceipt, readCookRawUseDraft, readCookYieldDraft, saveCookRawUseDraft, saveCookYieldDraft, type CookRawUseDraft, type CookYieldDraft } from "./cookYieldDraft";
 import { buildMethodGraph, dependencyLabel, isValidYield, readableName, servingUnitForAmount, timingLabel, type GraphStep } from "./methodGraph";
@@ -111,8 +112,6 @@ export function CookSessionPage() {
   const resettingTimer = useRef(false);
   const closeStepList = useCallback(() => setStepListOpen(false), []);
   const closeStepOverride = useCallback(() => setStepOverride(undefined), []);
-  useDialogFocusTrap(stepListOpen && !wideCook, closeStepList, "[data-cook-step-list] [role=dialog]");
-  useDialogFocusTrap(Boolean(stepOverride), closeStepOverride, "[data-cook-step-override] [role=dialog]");
   useEffect(() => {
     if (wideCook) closeStepList();
   }, [wideCook, closeStepList]);
@@ -122,7 +121,6 @@ export function CookSessionPage() {
   const closeAbandonConfirm = useCallback(() => {
     if (!saving) setAbandonConfirm(false);
   }, [saving]);
-  useDialogFocusTrap(abandonConfirm, closeAbandonConfirm, "[data-cook-abandon] [role=dialog]");
 
   useEffect(() => {
     let active = true;
@@ -201,7 +199,6 @@ export function CookSessionPage() {
   const { now, timers } = timerSync;
   const resetTimer = timers?.find((timer) => resetSelection?.id === timer.id && resetSelection.startedAt === timer.startedAt &&
     resetSelection.pausedAt === timer.pausedAt && resetSelection.durationSeconds === timer.durationSeconds);
-  useDialogFocusTrap(Boolean(resetTimer), closeResetTimer, "[data-cook-timer-reset] [role=dialog]");
   const timerBlocked = saving || timerSync.busy || timerSync.conflict || online && (timerSync.clockUncertain || Boolean(timerSync.draft));
   const timerCards = (timers ?? []).map((timer) => {
     const remaining = Math.max(0, Number(timer.durationSeconds) - timerSecondsElapsed(timer, now));
@@ -715,48 +712,32 @@ export function CookSessionPage() {
               <p id="cook-actual-yield-hint" className={validMeasuredYield ? undefined : "recipe-warning"}>{t(validMeasuredYield ? strings.cook.preparedOutputHint : strings.recipe.positiveYield)}</p>
             </div>} />}
     </section>
-    {!wideCook && stepListOpen && <div className="cook-dialog-backdrop" data-cook-step-list>
-      <section role="dialog" aria-modal="true" aria-labelledby="cook-step-list-title" className="recipe-panel cook-dialog">
-        <header><div><h2 id="cook-step-list-title">{t(strings.cook.steps)}</h2><p className="recipe-step-dependency">{method.name || method.id}</p></div>
-          <button type="button" className="recipe-control" aria-label={t(strings.cook.closeSteps)} onClick={closeStepList}>{t(strings.cook.close)}</button>
-        </header>
-        <CookStepChoices {...stepChoices} onSelect={(index) => { closeStepList(); moveToStep(index); }} />
-      </section>
-    </div>}
-    {stepOverride && overrideAction && overridePrerequisiteNames.length > 0 && <div className="cook-dialog-backdrop" data-cook-step-override>
-      <section role="dialog" aria-modal="true" aria-labelledby="cook-step-override-title" aria-describedby="cook-step-override-description" className="recipe-panel cook-dialog">
-        <h2 id="cook-step-override-title">{t(strings.cook.stepPrerequisiteTitle)}</h2>
-        <p id="cook-step-override-description">{t(strings.cook.stepPrerequisiteDescription, { steps: overridePrerequisiteNames.join(", ") })}</p>
-        <div className="recipe-actions">
-          <button type="button" className="recipe-control" data-dialog-initial-focus onClick={closeStepOverride}>{t(strings.cook.stepPrerequisiteCancel)}</button>
-          <button type="button" className="recipe-control recipe-primary" disabled={saving || timerSync.busy}
-            onClick={() => void completeCurrentStep(true)}>{t(strings.cook.stepPrerequisiteOverride)}</button>
-        </div>
-      </section>
-    </div>}
-    {resetTimer && <div className="cook-dialog-backdrop" data-cook-timer-reset>
-      <section role="dialog" aria-modal="true" aria-labelledby="cook-timer-reset-title" aria-describedby="cook-timer-reset-description" aria-busy={saving || timerSync.busy} className="recipe-panel cook-dialog">
-        <h2 id="cook-timer-reset-title">{t(strings.cook.resetTimerTitle, { duration: formatTimerDuration(Number(timerOriginalDuration(resetTimer))) })}</h2>
-        <p id="cook-timer-reset-description">{t(resetTimer.originalDurationSeconds > 0n ? strings.cook.resetTimerDescription : strings.cook.resetLegacyTimerDescription, {
-          step: timerTitle(resetTimer),
-        })}</p>
-        {(timerIssue || error) && <p role="alert" className="recipe-warning">{timerIssue || error}</p>}
-        <div className="recipe-actions">
-          <button type="button" className="recipe-control" data-dialog-initial-focus disabled={saving || timerSync.busy} onClick={closeResetTimer}>{t(strings.cook.keepTimer)}</button>
-          <button type="button" className="recipe-control recipe-primary" disabled={timerBlocked} onClick={() => void confirmTimerReset()}>{t(saving || timerSync.busy ? strings.cook.saving : strings.cook.confirmTimerReset)}</button>
-        </div>
-      </section>
-    </div>}
-    {abandonConfirm && <div className="cook-dialog-backdrop" data-cook-abandon>
-      <section role="dialog" aria-modal="true" aria-labelledby="cook-abandon-title" aria-describedby="cook-abandon-description" aria-busy={saving} className="recipe-panel cook-dialog">
-        <h2 id="cook-abandon-title">{t(strings.cook.abandonTitle)}</h2>
-        <p id="cook-abandon-description">{t(strings.cook.abandonDescription)}</p>
-        {abandonError && <p role="alert" className="recipe-warning">{abandonError}</p>}
-        <div className="recipe-actions">
-          <button type="button" className="recipe-control" data-dialog-initial-focus disabled={saving} onClick={closeAbandonConfirm}>{t(strings.actions.cancel)}</button>
-          <button type="button" className="recipe-control recipe-primary" disabled={saving || timerSync.busy || !online} onClick={() => void confirmAbandonCooking()}>{t(strings.cook.confirmAbandon)}</button>
-        </div>
-      </section>
-    </div>}
+    <ResponsiveDialog open={stepListOpen && !wideCook} onClose={closeStepList} title={t(strings.cook.steps)}
+      subheader={<p className="recipe-step-dependency">{method.name || method.id}</p>}
+      ariaLabel={t(strings.cook.steps)} closeLabel={t(strings.cook.closeSteps)} dismissAffordance="close" size="sm"
+      panelClassName="cook-step-list-dialog" contentClassName="cook-step-list-content">
+      <CookStepChoices {...stepChoices} onSelect={(index) => { closeStepList(); moveToStep(index); }} />
+    </ResponsiveDialog>
+    <AlertDialog open={Boolean(stepOverride && overrideAction && overridePrerequisiteNames.length)}
+      title={t(strings.cook.stepPrerequisiteTitle)}
+      description={t(strings.cook.stepPrerequisiteDescription, { steps: overridePrerequisiteNames.join(", ") })}
+      onCancel={closeStepOverride} onConfirm={() => completeCurrentStep(true)}
+      cancelLabel={t(strings.cook.stepPrerequisiteCancel)} confirmLabel={t(strings.cook.stepPrerequisiteOverride)}
+      busy={saving || timerSync.busy} busyLabel={t(strings.cook.saving)} closeLabel={t(strings.cook.stepPrerequisiteTitle)}
+      testId="cook-step-override-dialog" />
+    <AlertDialog open={Boolean(resetTimer)}
+      title={resetTimer ? t(strings.cook.resetTimerTitle, { duration: formatTimerDuration(Number(timerOriginalDuration(resetTimer))) }) : ""}
+      description={resetTimer ? t(resetTimer.originalDurationSeconds > 0n ? strings.cook.resetTimerDescription : strings.cook.resetLegacyTimerDescription, { step: timerTitle(resetTimer) }) : ""}
+      status={timerIssue || error ? "error" : "default"} errorMessage={timerIssue || error}
+      onCancel={closeResetTimer} onConfirm={confirmTimerReset}
+      cancelLabel={t(strings.cook.keepTimer)} confirmLabel={t(strings.cook.confirmTimerReset)}
+      busy={saving || timerSync.busy || timerBlocked} busyLabel={t(saving || timerSync.busy ? strings.cook.saving : strings.cook.confirmTimerReset)}
+      closeLabel={t(strings.cook.keepTimer)} testId="cook-timer-reset-dialog" />
+    <AlertDialog open={abandonConfirm} title={t(strings.cook.abandonTitle)} description={t(strings.cook.abandonDescription)}
+      status={abandonError ? "error" : "default"} errorMessage={abandonError}
+      onCancel={closeAbandonConfirm} onConfirm={confirmAbandonCooking}
+      cancelLabel={t(strings.actions.cancel)} confirmLabel={t(strings.cook.confirmAbandon)}
+      busy={saving || timerSync.busy} busyLabel={t(strings.cook.saving)} closeLabel={t(strings.actions.cancel)}
+      testId="cook-abandon-dialog" />
   </section>;
 }

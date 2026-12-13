@@ -1,17 +1,18 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { ArrowRight, CookingPot, TriangleAlert } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   applyPlan, exploreRecipes, getPreparedCoverage, previewPreparedRepair,
   type ExploreRecipe, type PlanDraft, type PreparedCoverageGroup, type PreparedReservation, type PrepSlot,
 } from "../../api/planning";
 import { strings } from "../../consts/strings";
+import { selectors } from "../../consts/selectors";
 import { useTranslation } from "../../i18n";
 import { formatNumber } from "../../i18n/format";
 import { leftoverReviewPath, preparedResidualAmount } from "../../lib/prepLinks";
-import { useDialogFocusTrap } from "../../lib/useDialogFocusTrap";
 import { SwapNutrition } from "../nutrition/CoverageTable";
 import { PrepImpact } from "./WeekPrep";
 import { WeekMealPicker } from "./WeekMealPicker";
@@ -49,6 +50,7 @@ export function PreparedShortfall({ workspaceId, fromDate, toDate, draft, disabl
   const [applied, setApplied] = useState<PrepSlot>();
   const [refresh, setRefresh] = useState(0);
   const panel = useRef<HTMLElement>(null);
+  const repairTrigger = useRef<HTMLElement | null>(null);
   const focused = useRef(false);
   const groups = (coverage?.groups ?? []).filter((group) => group.reservations.some((row) =>
     Number(row.shortfall) > 0 || (group.batchIds.length > 0 && row.state === "unknown") || preparedResidualAmount(draft, row.meal)));
@@ -98,7 +100,7 @@ export function PreparedShortfall({ workspaceId, fromDate, toDate, draft, disabl
 
   if (!groups.length && !loadFailed && !planChanged && !applied) return null;
 
-  return <section className="prepared-shortfall" id={panelId} tabIndex={-1} ref={panel} aria-labelledby="prepared-shortfall-title">
+  return <section className="prepared-shortfall" id={panelId} data-testid={selectors.weekActions.preparedShortfall} tabIndex={-1} ref={panel} aria-labelledby="prepared-shortfall-title">
     <div className="prepared-shortfall-heading">
       {needsAttention ? <TriangleAlert aria-hidden="true" /> : <CookingPot aria-hidden="true" />}
       <h2 id="prepared-shortfall-title">{t(needsAttention ? copy.heading : copy.reservations)}</h2>
@@ -131,8 +133,9 @@ export function PreparedShortfall({ workspaceId, fromDate, toDate, draft, disabl
             </div>
             {short && row.canRepair
               ? <button type="button" className="week-primary-button" disabled={disabled || planChanged}
+                data-testid={selectors.weekActions.preparedRepairButton}
                 aria-label={t(copy.reviewNamed, { meal: slotTitle(row.meal) })}
-                onClick={() => { onSelectMeal(row.meal); setTarget({ group, row }); }}>{t(copy.review)}</button>
+                onClick={(event) => { repairTrigger.current = event.currentTarget; onSelectMeal(row.meal); setTarget({ group, row }); }}>{t(copy.review)}</button>
               : !short && !sameSlot(group.source, row.meal)
                 ? Number(row.covered) > Number(row.taken) && <Link to={leftoverReviewPath(row.meal, returnPath, workspaceId)}>{t(copy.reviewPortion)}</Link>
                 : null}
@@ -140,13 +143,13 @@ export function PreparedShortfall({ workspaceId, fromDate, toDate, draft, disabl
         })}
       </ul>
     </article>)}
-    {target && coverage && <RepairDialog workspaceId={workspaceId} revision={coverage.revision} target={target} onClose={close}
+    {target && coverage && <RepairDialog workspaceId={workspaceId} revision={coverage.revision} target={target} onClose={close} returnFocusRef={repairTrigger}
       onApplied={() => void finish(target.row.meal)} onReload={reload} />}
   </section>;
 }
 
-function RepairDialog({ workspaceId, revision, target, onClose, onApplied, onReload }: {
-  workspaceId: string; revision: bigint; target: Selection; onClose: () => void; onApplied: () => void; onReload: () => Promise<void>;
+function RepairDialog({ workspaceId, revision, target, onClose, returnFocusRef, onApplied, onReload }: {
+  workspaceId: string; revision: bigint; target: Selection; onClose: () => void; returnFocusRef: RefObject<HTMLElement | null>; onApplied: () => void; onReload: () => Promise<void>;
 }) {
   const { t } = useTranslation();
   const { group, row } = target;
@@ -180,8 +183,11 @@ function RepairDialog({ workspaceId, revision, target, onClose, onApplied, onRel
     return () => { current = false; };
   }, [selectingReplacement, workspaceId, row.meal.date, row.meal.slotName, choiceAttempt]);
 
-  const dismiss = useCallback(() => { if (!writing.current) onClose(); }, [onClose]);
-  useDialogFocusTrap(true, dismiss, "#prepared-repair-dialog");
+  const dismiss = useCallback(() => {
+    if (writing.current) return;
+    onClose();
+    requestAnimationFrame(() => returnFocusRef.current?.focus());
+  }, [onClose, returnFocusRef]);
   useEffect(() => { if (preview) heading.current?.focus(); }, [preview]);
 
   async function proceed() {
@@ -216,18 +222,25 @@ function RepairDialog({ workspaceId, revision, target, onClose, onApplied, onRel
     { value: "unresolved", label: copy.leaveOpen, description: copy.leaveOpenHelp, enabled: true },
   ] as const;
 
-  return <>
-    <div className="today-swap-backdrop" aria-hidden="true" />
-    <div role="dialog" id="prepared-repair-dialog" aria-labelledby="prepared-repair-heading" aria-modal="true"
-      className="today-swap-sheet week-swap-dialog prepared-repair-dialog">
-      <div className="week-swap-dialog-content">
-        <h2 id="prepared-repair-heading" tabIndex={-1} ref={heading}>{t(preview ? copy.reviewChanges : copy.chooseRepair)}</h2>
+  const title = t(preview ? copy.reviewChanges : copy.chooseRepair);
+  return <ResponsiveDialog open onClose={dismiss} title={<span tabIndex={-1} ref={heading}>{title}</span>} ariaLabel={title}
+    closeLabel={t(strings.actions.cancel)} testId={selectors.weekActions.preparedRepairDialog}
+    returnFocusRef={returnFocusRef}
+    panelClassName="week-swap-dialog prepared-repair-dialog" contentClassName="week-swap-dialog-content"
+    footer={<OverlayActionBar className="week-swap-action-bar" label={title} actions={[
+      { id: "review-prepared-repair", testId: selectors.weekActions.preparedRepairPreview, label: t(busy ? week.saving : stale ? week.reviewLatest : preview ? week.applySwap : copy.preview),
+        onSelect: () => { if (stale) { onClose(); void onReload(); } else void proceed(); },
+        disabled: busy || (!stale && (!action || (action === "replace" && !replacement))), primary: true },
+      { id: "keep-prepared-plan", label: t(preview && !stale ? copy.changeChoice : strings.actions.cancel), disabled: busy,
+        onSelect: () => { if (preview && !stale) { setPreview(undefined); setError(""); } else dismiss(); } },
+    ]} />}>
         <p className="prepared-repair-meal">{slotTitle(row.meal)} · {t(copy.short, { amount: amountText(row.shortfall) })}</p>
-        {error && <p role="alert" className="prepared-shortfall-warning">{error}</p>}
+        {error && <p role="alert" data-testid={selectors.weekActions.preparedRepairError} className="prepared-shortfall-warning">{error}</p>}
         {!preview && <fieldset className="prepared-repair-options" disabled={busy}>
           <legend className="sr-only">{t(copy.chooseRepair)}</legend>
           {options.filter((option) => option.enabled).map((option) => <label key={option.value} htmlFor={`prepared-choice-${option.value}`}>
-            <input type="radio" name="prepared-repair" id={`prepared-choice-${option.value}`} value={option.value} checked={action === option.value}
+            <input type="radio" name="prepared-repair" id={`prepared-choice-${option.value}`} value={option.value}
+              data-testid={option.value === "unresolved" ? selectors.weekActions.preparedRepairChoiceUnresolved : undefined} checked={action === option.value}
               onChange={() => { setAction(option.value); setError(""); }} />
             <span>{t(option.label)}<small>{t(option.description, { covered: amountText(row.covered), short: amountText(row.shortfall), planned: amountText(row.planned) })}</small></span>
           </label>)}
@@ -239,16 +252,7 @@ function RepairDialog({ workspaceId, revision, target, onClose, onApplied, onRel
             : <p className="prepared-repair-note" role="status">{t(!choices ? copy.loadingMeals : suggested.length ? copy.replacementPinned : week.noReviewedReplacement)}</p>}
         </>}
         {preview && <RepairPreview target={target} review={preview} replacement={replacement} />}
-      </div>
-      <OverlayActionBar className="week-swap-action-bar" label={t(copy.chooseRepair)} actions={[
-        { id: "review-prepared-repair", label: t(busy ? week.saving : stale ? week.reviewLatest : preview ? week.applySwap : copy.preview),
-          onSelect: () => { if (stale) { onClose(); void onReload(); } else void proceed(); },
-          disabled: busy || (!stale && (!action || (action === "replace" && !replacement))), primary: true },
-        { id: "keep-prepared-plan", label: t(preview && !stale ? copy.changeChoice : strings.actions.cancel), disabled: busy,
-          onSelect: () => { if (preview && !stale) { setPreview(undefined); setError(""); } else dismiss(); } },
-      ]} />
-    </div>
-  </>;
+  </ResponsiveDialog>;
 }
 
 function RepairPreview({ target, review, replacement }: { target: Selection; review: Preview; replacement?: ExploreRecipe }) {

@@ -109,7 +109,7 @@ func TestGenerateLeavesOpenAndSocialSlotsUserControlled(t *testing.T) {
 	}
 }
 
-func TestGenerateExplainsSlotMismatchWithoutChangingAnExplicitLock(t *testing.T) {
+func TestGenerateUsesSlotMismatchAsASuggestionAndPreservesExplicitLocks(t *testing.T) {
 	draft := Generate(GenerateInput{
 		Slots: []Slot{
 			{Date: "2026-09-21", SlotName: "dinner"},
@@ -117,10 +117,34 @@ func TestGenerateExplainsSlotMismatchWithoutChangingAnExplicitLock(t *testing.T)
 		},
 		Candidates: []Candidate{{ID: "oats", Name: "Cinnamon pear oats", Eligible: true, MealSlots: []string{"breakfast"}}},
 	})
-	if len(draft.Unresolved) != 1 || draft.Unresolved[0].Code != "no_meal_slot_match" || draft.Unresolved[0].Date != "2026-09-21" {
-		t.Fatalf("unexpected dinner fit outcome: %#v", draft.Unresolved)
+	if len(draft.Unresolved) != 0 || len(draft.Occurrences) != 2 || draft.Occurrences[0].RecipeID != "oats" {
+		t.Fatalf("a breakfast suggestion should remain available for dinner: %#v", draft)
 	}
-	if len(draft.Occurrences) != 1 || !draft.Occurrences[0].Locked || draft.Occurrences[0].RecipeID != "oats" {
+	if !draft.Occurrences[1].Locked || draft.Occurrences[1].RecipeID != "oats" {
 		t.Fatalf("explicit lock changed: %#v", draft.Occurrences)
+	}
+}
+
+func TestGenerateAppliesDirectionalMealSlotPairPreferences(t *testing.T) {
+	frequencies := map[MealSlotPair]int{
+		{SuggestedSlot: "breakfast", TargetSlot: "dinner"}: 1,
+		{SuggestedSlot: "dinner", TargetSlot: "breakfast"}: 3,
+	}
+	breakfastDinner := Generate(GenerateInput{
+		Slots: []Slot{{Date: "2026-09-21", SlotName: "dinner"}},
+		Candidates: []Candidate{
+			{ID: "oats", Name: "Oats", Eligible: true, MealSlots: []string{"breakfast"}},
+			{ID: "stew", Name: "Stew", Eligible: true, MealSlots: []string{"dinner"}},
+		},
+		SlotFrequencies: frequencies,
+	})
+	if got := breakfastDinner.Occurrences[0].RecipeID; got != "stew" {
+		t.Fatalf("rarely serving breakfast recipes at dinner should affect ranking, got %q", got)
+	}
+	if got, want := MealSlotMismatchPenalty([]string{"breakfast"}, "dinner", frequencies), SlotMismatchPenalty(1); got != want {
+		t.Fatalf("breakfast→dinner penalty = %v, want %v", got, want)
+	}
+	if got, want := MealSlotMismatchPenalty([]string{"dinner"}, "breakfast", frequencies), SlotMismatchPenalty(3); got != want {
+		t.Fatalf("dinner→breakfast penalty = %v, want %v", got, want)
 	}
 }

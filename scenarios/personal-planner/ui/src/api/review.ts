@@ -19,7 +19,7 @@ export type Calibration = {
 export type GoalVariance = { goalId: string; targetDate: string; completedDate: string; deltaDays: number; label: string };
 export type TodaySignals = { overdueCount: number; overdueMinutes: number; momentumDays: number; label: string };
 export type GoalDrift = { goalId: string; targetDate: string; expectedBasis: number; actualBasis: number; driftBasis: number; label: string };
-export type Reminder = { id: string; kind: "upcoming" | "overdue" | "goal"; title: string; body: string; startDate: string; startMin: number };
+export type Reminder = { id: string; kind: "upcoming" | "overdue" | "goal" | "portfolio"; title: string; body: string; startDate: string; startMin: number };
 export type ReminderPreferences = { enabled: boolean; quietStartMinutes: number; quietEndMinutes: number; leadMinutes: number; updatedAt: string };
 export type AgentReadModel = { estimationBias: Calibration; generatedAt: string };
 export type ReviewWin = { localDate: string; text: string; updatedAt: string };
@@ -147,7 +147,7 @@ export async function fetchReminders(localDate = ""): Promise<Reminder[]> {
       throw invalidResponse();
     }
     const { kind } = value;
-    if (kind !== "upcoming" && kind !== "overdue" && kind !== "goal") throw invalidResponse();
+    if (kind !== "upcoming" && kind !== "overdue" && kind !== "goal" && kind !== "portfolio") throw invalidResponse();
     return { id: value.id, kind, title: value.title, body: value.body, startDate: value.start_date, startMin: value.start_minutes };
   });
 }

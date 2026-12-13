@@ -51,7 +51,7 @@ func TestOwnerScopedMealOriginSurvivesCalendarEditsAndCancellation(t *testing.T)
 		t.Fatal(err)
 	}
 	receipt, err := repo.GetEventByIdempotencyKey(ctx, key)
-	if err != nil || !receipt.Canceled || receipt.Revision != 3 || receipt.MealOrigin == nil || *receipt.MealOrigin != *origin {
+	if err != nil || !receipt.Canceled || receipt.Revision != 3 || receipt.EventKind != "prep" || receipt.MealOrigin == nil || *receipt.MealOrigin != *origin {
 		t.Fatalf("reconciliation after unscheduling lost the source: %+v, %v", receipt, err)
 	}
 	if _, err := repo.GetEventByIdempotencyKey(eventOwnerContext("different-owner"), key); !errors.As(err, new(ErrEventNotFound)) {

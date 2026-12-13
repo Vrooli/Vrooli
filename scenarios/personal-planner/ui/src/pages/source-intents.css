@@ -129,3 +129,58 @@
 .source-intents-board p {
   margin: 0;
 }
+.portfolio-planning {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0 1.5rem;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  background: var(--color-surface-raised);
+}
+.portfolio-planning header h2 { margin: .35rem 0; }
+.portfolio-planning header p, .portfolio-planning .portfolio-change p { max-width: 70ch; color: var(--color-muted-foreground); }
+.portfolio-planning form { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; }
+.portfolio-planning form label { display: grid; gap: .35rem; }
+.portfolio-provenance { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; color: var(--color-muted-foreground); font-size: .875rem; }
+.portfolio-planning ul { display: grid; gap: .65rem; padding: 0; margin: 0; list-style: none; }
+.portfolio-change { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem; border: 1px solid var(--color-border); border-radius: .8rem; }
+.portfolio-change > div { min-width: 0; overflow-wrap: anywhere; }
+.portfolio-change > div > strong, .portfolio-change > div > span { display: block; }
+.portfolio-change > div > span { margin-top: .2rem; color: var(--color-muted-foreground); font-size: .875rem; }
+@media (max-width: 640px) {
+  .portfolio-planning { margin-inline: -.25rem; padding: .9rem; }
+  .portfolio-planning form { align-items: stretch; }
+  .portfolio-planning form label { flex: 1 1 100%; }
+  .portfolio-change { align-items: stretch; flex-direction: column; }
+  .portfolio-change > button { align-self: flex-start; }
+}
+
+.portfolio-schedule-label.is-publication { color: #007ca8; font-weight: 700; }
+.portfolio-schedule-label.is-seo { color: #7954af; font-weight: 700; }
+.portfolio-schedule-label.is-review,.portfolio-schedule-label.is-commerce { color: #884217; font-weight: 700; }
+.portfolio-schedule-label.is-production,.portfolio-schedule-label.is-jobs { color: #235c40; font-weight: 700; }
+.portfolio-schedule-label.is-unclassified { color: #5b6068; font-weight: 700; }
+
+.portfolio-schedule-event {
+  display: grid;
+  gap: .55rem;
+  min-width: 0;
+  background: var(--color-surface-raised);
+}
+.portfolio-schedule-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .25rem .85rem;
+  font-size: .875rem;
+}
+.portfolio-change > .portfolio-schedule-meta > span { margin-top: 0; }
+.portfolio-schedule-details > summary { cursor: pointer; }
+.portfolio-schedule-actions {
+  display: grid;
+  gap: .55rem;
+  margin-top: .65rem;
+  overflow-wrap: anywhere;
+}
+.portfolio-schedule-actions p { margin: 0; }

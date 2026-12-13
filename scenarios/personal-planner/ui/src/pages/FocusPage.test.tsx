@@ -10,6 +10,7 @@ import { correctActual, endFocus, fetchActualCorrections, fetchFocusLedger, fetc
 import { fetchWorkItems, fetchWorkItemsForLinking } from "../api/work";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
+import { setLocale } from "../i18n";
 import { renderWithProviders } from "../test-utils";
 import { FocusPage } from "./FocusPage";
 
@@ -155,6 +156,31 @@ describe("FocusPage", () => {
     await waitFor(() => expect(screen.queryByText(labels.saving)).not.toBeInTheDocument());
   });
 
+  it("locks stale pause controls until the updated session has been read", async () => {
+    await setLocale("en");
+    const user = userEvent.setup();
+    const paused = { ...session, state: "paused", revision: 2n };
+    let finishRefresh: ((value: Awaited<ReturnType<typeof fetchCurrentFocus>>) => void) | undefined;
+    vi.mocked(fetchCurrentFocus).mockResolvedValueOnce(session).mockImplementationOnce(() => new Promise((resolve) => {
+      finishRefresh = resolve;
+    }));
+    vi.mocked(fetchFocusLedger).mockResolvedValue({ actuals: [], unconfirmedSessions: [] });
+    vi.mocked(fetchWorkItems).mockResolvedValue(work);
+    vi.mocked(pauseFocus).mockRejectedValueOnce(new ConnectError("focus session changed", Code.Aborted));
+    renderWithProviders(<FocusPage />);
+
+    const pause = await screen.findByRole("button", { name: "Pause" });
+    await user.click(pause);
+    expect(await screen.findByText("The session changed while that action was being saved. Refreshing the current session before you can continue.")).toBeInTheDocument();
+    expect(pause).toBeDisabled();
+    if (!finishRefresh) throw new Error("Conflict recovery read did not start");
+    finishRefresh(paused);
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Resume" })).toBeEnabled());
+    expect(await screen.findByRole("alert")).toHaveTextContent("Pause was not applied");
+    expect(screen.getByText("Paused")).toBeInTheDocument();
+  });
+
   it("starts a persisted pomodoro mode with an explicit cycle plan", async () => {
     const user = userEvent.setup();
     vi.mocked(fetchCurrentFocus).mockResolvedValue(null);
@@ -268,7 +294,9 @@ describe("FocusPage", () => {
     expect(screen.queryByLabelText(strings.focusGuidance.titleField)).not.toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: strings.focusGuidance.openLedger }));
     const dialog = screen.getByTestId("overlays.responsive-dialog");
-    expect(dialog.querySelector("[data-rcl-overlay-action-bar]")?.parentElement).toBe(dialog.querySelector("footer"));
+    const actionBar = dialog.querySelector("[data-rcl-overlay-action-bar]");
+    expect(actionBar).toBeInTheDocument();
+    expect(dialog.querySelector("footer")?.contains(actionBar)).toBe(true);
     expect(await screen.findByText(strings.focusGuidance.corrections_one)).toBeInTheDocument();
     await user.type(await screen.findByLabelText(strings.focusGuidance.titleField), "Review launch brief");
     await user.type(screen.getByLabelText(strings.focusGuidance.minutes), "45");

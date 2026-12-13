@@ -8,10 +8,46 @@ import (
 type fakeRepository struct {
 	commitment Commitment
 	revision   Revision
+	links      WorkLinks
+}
+
+func (f *fakeRepository) GetWorkLinks(_ context.Context, id string) (WorkLinks, error) {
+	if f.links.CommitmentID == "" {
+		return WorkLinks{CommitmentID: id, WorkItemIDs: []string{}}, nil
+	}
+	return f.links, nil
+}
+func (f *fakeRepository) ReplaceWorkLinks(_ context.Context, in ReplaceWorkLinksInput) (WorkLinks, error) {
+	f.links = WorkLinks{CommitmentID: in.CommitmentID, WorkItemIDs: in.WorkItemIDs, Revision: in.ExpectedRevision + 1}
+	return f.links, nil
+}
+
+type fakeWorkReader map[string]bool
+
+func (f fakeWorkReader) ExistingWorkItemIDs(_ context.Context, ids []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	for _, id := range ids {
+		out[id] = f[id]
+	}
+	return out, nil
 }
 
 func (f *fakeRepository) List(context.Context) ([]Commitment, error) {
 	return []Commitment{f.commitment}, nil
+}
+
+func TestWorkLinkServiceRejectsInvalidAndMissingIDs(t *testing.T) {
+	repo := &fakeRepository{}
+	svc := NewService(repo, fakeWorkReader{"w1": true, "w2": true})
+	for _, ids := range [][]string{{"w1", ""}, {"w1", "w1"}, {"missing"}} {
+		_, err := svc.ReplaceWorkLinks(t.Context(), ReplaceWorkLinksInput{CommitmentID: "c1", WorkItemIDs: ids})
+		if err == nil {
+			t.Fatalf("accepted IDs %v", ids)
+		}
+	}
+	if repo.links.CommitmentID != "" {
+		t.Fatalf("invalid request mutated links: %+v", repo.links)
+	}
 }
 func (f *fakeRepository) ListRevisions(context.Context, string) ([]Revision, error) {
 	return []Revision{f.revision}, nil
@@ -37,7 +73,7 @@ func (f *fakeRepository) Revise(_ context.Context, in ReviseInput) (Commitment, 
 
 func TestServicePreservesExplicitPromiseBoundaries(t *testing.T) {
 	repo := &fakeRepository{}
-	service := NewService(repo)
+	service := NewService(repo, nil)
 	created, err := service.Create(context.Background(), CreateInput{Result: "Send the brief", PromisedBoundary: "2026-10-01"})
 	if err != nil || created.State != StateProposed || created.Risk != RiskUnknown || created.AcknowledgmentStatus != AcknowledgmentUnknown {
 		t.Fatalf("created=%+v err=%v", created, err)
@@ -53,7 +89,7 @@ func TestServicePreservesExplicitPromiseBoundaries(t *testing.T) {
 }
 
 func TestServiceRejectsInvalidPromiseBoundaries(t *testing.T) {
-	svc := NewService(&fakeRepository{})
+	svc := NewService(&fakeRepository{}, nil)
 	for _, boundary := range []string{"", "after lunch", "2026-02-30", "2026-12-07T25:00"} {
 		_, err := svc.Create(t.Context(), CreateInput{Result: "Something useful", PromisedBoundary: boundary})
 		if _, ok := err.(ErrInvalidCommitment); !ok {

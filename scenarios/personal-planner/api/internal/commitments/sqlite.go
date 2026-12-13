@@ -165,3 +165,82 @@ func insertRevision(ctx context.Context, tx *sql.Tx, rev Revision) error {
 	}
 	return nil
 }
+
+func (r *sqliteRepository) GetWorkLinks(ctx context.Context, id string) (WorkLinks, error) {
+	var rev int64
+	err := r.db.QueryRowContext(ctx, `SELECT revision FROM commitment_work_links WHERE commitment_id=?`, id).Scan(&rev)
+	if errors.Is(err, sql.ErrNoRows) {
+		var exists bool
+		if e := r.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM commitments WHERE id=?)`, id).Scan(&exists); e != nil {
+			return WorkLinks{}, e
+		}
+		if !exists {
+			return WorkLinks{}, ErrCommitmentNotFound{id}
+		}
+		return WorkLinks{CommitmentID: id, WorkItemIDs: []string{}, Revision: 0}, nil
+	}
+	if err != nil {
+		return WorkLinks{}, err
+	}
+	rows, err := r.db.QueryContext(ctx, `SELECT work_item_id FROM commitment_work_items WHERE commitment_id=? ORDER BY work_item_id`, id)
+	if err != nil {
+		return WorkLinks{}, err
+	}
+	defer rows.Close()
+	ids := []string{}
+	for rows.Next() {
+		var wid string
+		if err := rows.Scan(&wid); err != nil {
+			return WorkLinks{}, err
+		}
+		ids = append(ids, wid)
+	}
+	if err := rows.Err(); err != nil {
+		return WorkLinks{}, err
+	}
+	return WorkLinks{CommitmentID: id, WorkItemIDs: ids, Revision: rev}, nil
+}
+
+func (r *sqliteRepository) ReplaceWorkLinks(ctx context.Context, in ReplaceWorkLinksInput) (WorkLinks, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return WorkLinks{}, err
+	}
+	defer tx.Rollback()
+	var rev int64
+	err = tx.QueryRowContext(ctx, `SELECT revision FROM commitment_work_links WHERE commitment_id=?`, in.CommitmentID).Scan(&rev)
+	if errors.Is(err, sql.ErrNoRows) {
+		var exists bool
+		if e := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM commitments WHERE id=?)`, in.CommitmentID).Scan(&exists); e != nil {
+			return WorkLinks{}, e
+		}
+		if !exists {
+			return WorkLinks{}, ErrCommitmentNotFound{in.CommitmentID}
+		}
+		if in.ExpectedRevision != 0 {
+			return WorkLinks{}, ErrRevisionConflict{in.CommitmentID}
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO commitment_work_links(commitment_id,revision) VALUES(?,1)`, in.CommitmentID)
+		rev = 0
+	} else if err == nil {
+		if rev != in.ExpectedRevision {
+			return WorkLinks{}, ErrRevisionConflict{in.CommitmentID}
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE commitment_work_links SET revision=revision+1 WHERE commitment_id=? AND revision=?`, in.CommitmentID, rev)
+	}
+	if err != nil {
+		return WorkLinks{}, err
+	}
+	if _, err = tx.ExecContext(ctx, `DELETE FROM commitment_work_items WHERE commitment_id=?`, in.CommitmentID); err != nil {
+		return WorkLinks{}, err
+	}
+	for _, id := range in.WorkItemIDs {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO commitment_work_items(commitment_id,work_item_id) VALUES(?,?)`, in.CommitmentID, id); err != nil {
+			return WorkLinks{}, err
+		}
+	}
+	if err = tx.Commit(); err != nil {
+		return WorkLinks{}, err
+	}
+	return WorkLinks{CommitmentID: in.CommitmentID, WorkItemIDs: append([]string{}, in.WorkItemIDs...), Revision: rev + 1}, nil
+}

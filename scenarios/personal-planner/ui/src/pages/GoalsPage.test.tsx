@@ -196,7 +196,8 @@ describe("GoalsPage", () => {
     renderWithProviders(<GoalsPage />);
     const dialog = await openGoalCreation(user);
     const actionBar = dialog.querySelector("[data-rcl-overlay-action-bar]");
-    expect(actionBar?.parentElement).toBe(dialog.querySelector("footer"));
+    expect(actionBar).toBeInTheDocument();
+    expect(dialog.querySelector("footer")?.contains(actionBar)).toBe(true);
     expect(actionBar).toHaveStyle({ display: "flex", flexWrap: "nowrap" });
     await user.type(await screen.findByLabelText("Goal title"), "Protect mornings");
     await user.type(screen.getByLabelText("Purpose"), "Be deliberate");

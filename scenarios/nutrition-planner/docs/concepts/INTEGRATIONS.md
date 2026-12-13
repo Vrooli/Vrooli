@@ -130,17 +130,17 @@ evidence remain unknown. See the [configuration reference](../reference/configur
 ### Personal Planner
 
 Nooch owns meals, servings, and prep tasks. Personal Planner owns calendar times and requires
-its verified owner identity. From **Week → Time & cost**, a saved prep or cooking task can
-open an editable proposal in Personal Planner. The URL fragment carries the workspace,
-planned date and slot, prep or cooking purpose, plan revision, recipe and method pins,
-Nooch browser time zone, and a duration estimate when one is available. The user confirms
-a local start time in Personal Planner. A new ambiguous wall time requires an earlier or
-later occurrence. Reopening a saved block preserves the selected occurrence.
+its verified owner identity. From **Week → Time & cost**, a saved prep or cooking task opens
+the typed Nutrition v1 event handoff in Personal Planner. Its URL fragment carries the stable
+source event ID, workspace, planned date and slot, plan revision, pinned recipe revision,
+Nooch browser time zone, and duration estimate when one is available. The owner confirms the
+local start time in Personal Planner. A new ambiguous wall time requires an earlier or later
+occurrence. Reopening a saved block preserves the selected occurrence.
 
-The calendar looks up a stable workspace/date/slot/purpose command key scoped to the verified
-owner before creating an event. Personal Planner stores the original pins separately from
-editable calendar content. A lost response can be reconciled by checking the same key.
-A different or unverified recipe source opens a review state with a link to the full calendar.
+The calendar looks up a stable typed source command key scoped to the verified owner before
+creating an event. Personal Planner stores `nutrition_origin` separately from editable
+calendar content. A lost response can be reconciled by checking the same key. A different or
+unverified recipe source opens a review state with a link to the full calendar.
 Failed status checks hide calendar write controls until access is verified again. Moving a
 block across dates prompts review of the Nooch meal and leftover dependencies. Unscheduling
 removes the block from the calendar and keeps its command history for recovery or restoration.
@@ -151,6 +151,18 @@ deployment. A same-machine Nooch session can resolve a running Planner through l
 discovery. The Nooch installation never holds calendar credentials. If no browser destination
 is available, prep stays untimed. Personal Planner reports whether the user can access the
 calendar after the handoff.
+
+Meal, prep, cook, shopping, and fast events use Personal Planner's typed Nutrition event
+contract. Prep and cook keep their local-time/DST review editor before the typed event is saved.
+**Week** offers
+a review link for each saved meal occurrence, and **Groceries** offers one for a saved shopping
+trip. **Settings → Fasting windows** stores one-time or repeating local-time intervals with an
+IANA timezone and duration; upcoming intervals appear alongside the meal plan and can be
+reviewed in Personal Planner as `fast` events. These links prefill the event editor with the
+Nooch workspace and source revision. Opening a link does not create an event: the owner reviews
+and saves it in Personal Planner, which then owns its time, updates, and cancellation. The
+typed event contract and URL fields are documented in
+[Personal Planner's Nutrition event contract](../../../personal-planner/docs/nutrition-event-contract.md).
 
 ### Weekly drafts and reminders
 

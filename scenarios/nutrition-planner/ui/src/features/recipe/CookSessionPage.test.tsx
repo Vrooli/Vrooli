@@ -137,15 +137,18 @@ describe("CookSessionPage", () => {
   it("[REQ:COOK-001] confirms abandonment, preserves history, and records no food or stock", async () => {
     const user = userEvent.setup();
     renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
-    await user.click(await screen.findByRole("button", { name: "Abandon session" }));
-    const dialog = screen.getByRole("dialog", { name: "Abandon this cooking session?" });
+    const abandonTrigger = await screen.findByRole("button", { name: "Abandon session" });
+    await user.click(abandonTrigger);
+    const dialog = screen.getByRole("alertdialog", { name: "Abandon this cooking session?" });
+    expect(dialog).toHaveAttribute("data-rcl-alert-dialog", "true");
     expect(dialog).toHaveTextContent("Completed steps will stay in history");
     expect(dialog).toHaveTextContent("Running timers will pause");
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(saveCookingSession).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Abandon session" }));
-    const confirmation = screen.getByRole("dialog", { name: "Abandon this cooking session?" });
+    await user.click(abandonTrigger);
+    const confirmation = screen.getByRole("alertdialog", { name: "Abandon this cooking session?" });
     await user.click(within(confirmation).getByRole("button", { name: "Abandon session" }));
     await waitFor(() => expect(saveCookingSession).toHaveBeenCalledWith(expect.objectContaining({ status: "abandoned" })));
     expect(prepareInventoryBatch).not.toHaveBeenCalled();
@@ -197,20 +200,21 @@ describe("CookSessionPage", () => {
     await screen.findByRole("heading", { name: "Simmer for ten minutes" });
     const markDone = screen.getByRole("button", { name: "Mark step done" });
     await user.click(markDone);
-    const dialog = screen.getByRole("dialog", { name: i18n.t(strings.cook.stepPrerequisiteTitle) });
-    expect(dialog).toHaveAttribute("aria-describedby", "cook-step-override-description");
+    const dialog = screen.getByRole("alertdialog", { name: i18n.t(strings.cook.stepPrerequisiteTitle) });
+    expect(dialog).toHaveAttribute("data-rcl-alert-dialog", "true");
+    expect(dialog).toHaveAccessibleDescription(i18n.t(strings.cook.stepPrerequisiteDescription, { steps: "Chop vegetables, missing step" }));
     expect(within(dialog).getByText(i18n.t(strings.cook.stepPrerequisiteDescription, { steps: "Chop vegetables, missing step" }))).toBeInTheDocument();
-    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: i18n.t(strings.cook.stepPrerequisiteCancel) }));
+    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: i18n.t(strings.cook.stepPrerequisiteCancel) })));
     expect(saveCookingSession).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole("button", { name: i18n.t(strings.cook.stepPrerequisiteCancel) }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(document.activeElement).toBe(markDone);
     expect(saveCookingSession).not.toHaveBeenCalled();
 
     await user.click(markDone);
     await user.click(screen.getByRole("button", { name: i18n.t(strings.cook.stepPrerequisiteOverride) }));
     await waitFor(() => expect(saveCookingSession).toHaveBeenLastCalledWith(expect.objectContaining({ completedSteps: ["simmer"] })));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(screen.getByRole("button", { name: i18n.t(strings.cook.stepDone) })).toHaveAttribute("aria-disabled", "true");
   });
 
@@ -265,14 +269,16 @@ describe("CookSessionPage", () => {
     const opener = await screen.findByRole("button", { name: "View all steps" });
     await user.click(opener);
     const dialog = screen.getByRole("dialog", { name: "Cooking steps" });
+    expect(dialog.closest("[data-rcl-responsive-dialog]")).toBeInTheDocument();
     expect(dialog).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: /Step 1 · Current Chop vegetables Completed/ })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: /Step 2 Simmer for ten minutes Not completed/ })).toBeInTheDocument();
-    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Close step list" }));
+    const close = within(dialog).getByRole("button", { name: "Close step list" });
+    await waitFor(() => expect(document.activeElement).toBe(close));
     await user.tab({ shift: true });
     expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: /Step 2 Simmer for ten minutes Not completed/ }));
     await user.tab();
-    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Close step list" }));
+    expect(document.activeElement).toBe(close);
   });
 
   it("persists direct step navigation without changing completed steps and restores focus", async () => {
@@ -284,7 +290,7 @@ describe("CookSessionPage", () => {
     await user.click(screen.getByRole("button", { name: /Step 2 Simmer for ten minutes Not completed/ }));
     await waitFor(() => expect(saveCookingSession).toHaveBeenLastCalledWith(expect.objectContaining({ currentStepIndex: 1, completedSteps: ["chop"] })));
     await waitFor(() => expect(document.activeElement).toBe(opener));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("closes the step list with Escape and returns focus to its opener", async () => {
@@ -292,14 +298,15 @@ describe("CookSessionPage", () => {
     renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
     const opener = await screen.findByRole("button", { name: "View all steps" });
     await user.click(opener);
-    const close = screen.getByRole("button", { name: "Close step list" });
+    const dialog = screen.getByRole("dialog", { name: "Cooking steps" });
+    expect(within(dialog).getByRole("button", { name: "Close step list" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(document.activeElement).toBe(opener);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
     await user.click(opener);
-    await user.click(screen.getByRole("button", { name: "Close step list" }));
-    expect(document.activeElement).toBe(opener);
-    expect(close).not.toBeInTheDocument();
+    await user.click(within(screen.getByRole("dialog", { name: "Cooking steps" })).getByRole("button", { name: "Close step list" }));
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(saveCookingSession).not.toHaveBeenCalled();
   });
 
@@ -633,22 +640,23 @@ describe("CookSessionPage", () => {
 
     await user.click(opener);
     const dialogName = "Restart timer at 5:00?";
-    const opened = screen.getByRole("dialog", { name: dialogName });
+    const opened = screen.getByRole("alertdialog", { name: dialogName });
+    expect(opened).toHaveAttribute("data-rcl-alert-dialog", "true");
     expect(opened).toHaveAccessibleDescription(/Chop vegetables/);
     const cancel = within(opened).getByRole("button", { name: "Keep timer" });
-    expect(cancel).toHaveFocus();
+    await waitFor(() => expect(cancel).toHaveFocus());
     await user.click(cancel);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(opener).toHaveFocus();
     await user.click(opener);
     await user.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(opener).toHaveFocus();
     expect(saveCookingSession).not.toHaveBeenCalled();
 
     await user.click(opener);
-    await user.click(within(screen.getByRole("dialog", { name: dialogName })).getByRole("button", { name: "Confirm reset" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(within(screen.getByRole("alertdialog", { name: dialogName })).getByRole("button", { name: "Confirm reset" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(opener).toHaveFocus();
     expect(saveCookingSession).toHaveBeenCalledTimes(1);
     expect(saveCookingSession).toHaveBeenCalledWith(expect.objectContaining({
@@ -671,7 +679,7 @@ describe("CookSessionPage", () => {
     saveCookingSession.mockRejectedValueOnce(new Error("Cooking session changed. Reload to review it."));
     renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
     await user.click(await screen.findByRole("button", { name: "Reset timer for Chop vegetables" }));
-    const dialog = screen.getByRole("dialog", { name: "Restart timer at 7:00?" });
+    const dialog = screen.getByRole("alertdialog", { name: "Restart timer at 7:00?" });
     expect(dialog).toHaveAccessibleDescription(/restart at its saved duration/);
     await user.click(within(dialog).getByRole("button", { name: "Confirm reset" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(i18n.t(strings.cook.saveError));

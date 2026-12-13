@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { useBreakpoint } from "../hooks/useBreakpoint";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { useTheme } from "../theme/ThemeProvider";
 import { useSampledSceneColors } from "../theme/observatoryAppearance";
 import { ProceduralSky } from "./ProceduralSky";
@@ -9,7 +9,7 @@ type SceneKind = "plan" | "focus" | "settings" | "goals" | "review";
 /** Shared L0/L1/L2 scene composition. Pages own content; this owns the world behind it. */
 export function ObservatoryScene({ kind, children, className = "" }: { kind: SceneKind; children: ReactNode; className?: string }) {
   const { resolved } = useTheme();
-  const { isMobile } = useBreakpoint();
+  const isMobile = useMediaQuery("(max-width: 42rem)");
   const sampled = useSampledSceneColors();
   const appearance = resolved === "dark" ? "night" : "day";
   const style: CSSProperties & {

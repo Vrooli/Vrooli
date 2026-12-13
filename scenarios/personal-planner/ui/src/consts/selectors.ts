@@ -70,8 +70,16 @@ const literalSelectors = {
     review: "page-review",
     settings: "page-settings",
   },
+  todayCapture: {
+    trigger: "today-capture-trigger",
+    title: "today-capture-title",
+    minutes: "today-capture-minutes",
+    submit: "today-capture-submit",
+  },
   planPage: {
     openPlacement: "plan-placement-open",
+    previewPlacement: "plan-preview-placement",
+    startTime: "plan-start-time-control",
     placementProposal: "plan-placement-proposal",
     placementApply: "plan-placement-apply",
     backlogProposal: "plan-backlog-proposal",

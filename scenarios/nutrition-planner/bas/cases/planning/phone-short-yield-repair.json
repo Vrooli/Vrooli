@@ -89,7 +89,7 @@
     {
       "id": "shortfall-visible",
       "action": { "type": "ACTION_TYPE_ASSERT", "assert": {
-        "selector": "#prepared-shortfall", "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+        "selector": "@selector/weekActions.preparedShortfall", "mode": "ASSERTION_MODE_TEXT_CONTAINS",
         "expected": { "stringValue": "1.5 short" }, "case_sensitive": false, "timeout_ms": 15000,
         "failure_message": "Week must surface a linked leftover's 1.5-serving measured deficit."
       }, "metadata": { "label": "Verify the saved week explains the prepared shortfall" } }
@@ -97,36 +97,36 @@
     {
       "id": "open-leftover-repair",
       "action": { "type": "ACTION_TYPE_CLICK", "click": {
-        "selector": "button[aria-label*='Review shortfall for']"
+        "selector": "@selector/weekActions.preparedRepairButton"
       }, "metadata": { "label": "Choose an explicit repair for the affected leftover" } }
     },
     {
       "id": "leave-shortage-open",
       "action": { "type": "ACTION_TYPE_CLICK", "click": {
-        "selector": "input[name='prepared-repair'][value='unresolved']"
+        "selector": "@selector/weekActions.preparedRepairChoiceUnresolved"
       }, "metadata": { "label": "Preview keeping the shortage visible without inventing a replacement" } }
     },
     {
       "id": "repair-preview-enabled",
       "action": { "type": "ACTION_TYPE_WAIT", "wait": {
-        "selector": "button[aria-label='Preview changes']", "state": "WAIT_STATE_VISIBLE", "timeout_ms": 15000
+        "selector": "@selector/weekActions.preparedRepairPreview", "state": "WAIT_STATE_VISIBLE", "timeout_ms": 15000
       }, "metadata": { "label": "Wait until the explicit repair choice is ready to preview" } }
     },
     {
       "id": "preview-repair",
-      "action": { "type": "ACTION_TYPE_CLICK", "click": { "selector": "button[aria-label='Preview changes']" },
+      "action": { "type": "ACTION_TYPE_CLICK", "click": { "selector": "@selector/weekActions.preparedRepairPreview" },
         "metadata": { "label": "Review the unresolved meal and its shopping impact" } }
     },
     {
       "id": "wait-repair-preview",
       "action": { "type": "ACTION_TYPE_WAIT", "wait": {
-        "selector": "[role='dialog'] [role='alert']", "state": "WAIT_STATE_HIDDEN", "timeout_ms": 15000
+        "selector": "@selector/weekActions.preparedRepairError", "state": "WAIT_STATE_HIDDEN", "timeout_ms": 15000
       }, "metadata": { "label": "Ensure the repair preview did not return an error" } }
     },
     {
       "id": "repair-preview-evidence",
       "action": { "type": "ACTION_TYPE_ASSERT", "assert": {
-        "selector": "[role='dialog']", "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+        "selector": "@selector/weekActions.preparedRepairDialog", "mode": "ASSERTION_MODE_TEXT_CONTAINS",
         "expected": { "stringValue": "Meal after applying" }, "case_sensitive": false, "timeout_ms": 15000,
         "failure_message": "The repair preview must state the proposed meal state before apply."
       }, "metadata": { "label": "Verify an explicit repair preview without applying it" } }

@@ -3,8 +3,10 @@ import { create } from "@bufbuild/protobuf";
 import { RecipeIngredientSchema, RecipeMethodSchema, type Recipe } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { CollectionPage } from "@vrooli/react-component-library/CollectionPage/1";
-import { SearchInput } from "@vrooli/react-component-library/SearchInput/1.2.4";
+import { Container } from "@vrooli/react-component-library/Container/1";
+import { SearchInput } from "@vrooli/react-component-library/SearchInput/1";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@vrooli/react-component-library/Menu/2";
+import { ScrollArea } from "@vrooli/react-component-library/ScrollArea/1";
 import { Ellipsis } from "lucide-react";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -488,7 +490,8 @@ export function MealsPage() {
     }} />;
   }
 
-  return <section aria-labelledby={focusedCapture || capturingRoutine ? undefined : "meals-heading"} className="meals-page" data-capture-selection={Boolean(savedRecipe)}>
+  return <Container className="meals-page-container" width="content">
+    <section aria-labelledby={focusedCapture || capturingRoutine ? undefined : "meals-heading"} className="meals-page" data-capture-selection={Boolean(savedRecipe)}>
     {!focusedCapture && !capturingRoutine && <CollectionPage regions={{
       header: <header className="meals-heading">
       <h1 id="meals-heading" ref={collectionHeading} tabIndex={-1}>{t(strings.meals.collectionTitle)}</h1>
@@ -506,9 +509,9 @@ export function MealsPage() {
     </header>,
       filters: <div className="meals-tools">
         <SearchInput className="meals-search" id="meal-search" appearance="toolbar" shape="rounded" aria-label={t(strings.meals.searchLabel)} value={query} onValueChange={(value) => updateCollectionParameter("q", value)} placeholder={t(strings.meals.searchHint)} />
-        <div className="meals-filters" role="group" aria-label={t(strings.meals.filterLabel)}>
+        <ScrollArea className="meals-filters" role="group" aria-label={t(strings.meals.filterLabel)} tabIndex={0}>
           {mealFilters.map(([value, label]) => <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => updateCollectionParameter("status", value === "all" ? "" : value)}>{t(label)}</button>)}
-        </div>
+        </ScrollArea>
       </div>,
       collection: <section className="meals-collection" aria-labelledby="saved-meals-heading">
       <div className="meals-collection-heading">
@@ -662,5 +665,6 @@ export function MealsPage() {
         </li>)}</ul>
       </div>}
     </section>}
-  </section>;
+    </section>
+  </Container>;
 }

@@ -68,3 +68,21 @@ func (h *connectHandler) ReviseCommitment(ctx context.Context, r *connect.Reques
 	}
 	return connect.NewResponse(&v.ReviseCommitmentResponse{Commitment: toProto(x), Revision: revisionToProto(revision)}), nil
 }
+
+func (h *connectHandler) GetCommitmentWorkLinks(ctx context.Context, r *connect.Request[v.GetCommitmentWorkLinksRequest]) (*connect.Response[v.GetCommitmentWorkLinksResponse], error) {
+	x, err := h.deps.Service.GetWorkLinks(ctx, r.Msg.GetCommitmentId())
+	if err != nil {
+		return nil, c.ToConnectError(err)
+	}
+	return connect.NewResponse(&v.GetCommitmentWorkLinksResponse{Links: workLinksToProto(x)}), nil
+}
+func (h *connectHandler) ReplaceCommitmentWorkLinks(ctx context.Context, r *connect.Request[v.ReplaceCommitmentWorkLinksRequest]) (*connect.Response[v.ReplaceCommitmentWorkLinksResponse], error) {
+	x, err := h.deps.Service.ReplaceWorkLinks(ctx, c.ReplaceWorkLinksInput{CommitmentID: r.Msg.GetCommitmentId(), WorkItemIDs: r.Msg.GetWorkItemIds(), ExpectedRevision: r.Msg.GetExpectedRevision()})
+	if err != nil {
+		return nil, c.ToConnectError(err)
+	}
+	return connect.NewResponse(&v.ReplaceCommitmentWorkLinksResponse{Links: workLinksToProto(x)}), nil
+}
+func workLinksToProto(x c.WorkLinks) *v.CommitmentWorkLinks {
+	return &v.CommitmentWorkLinks{CommitmentId: x.CommitmentID, WorkItemIds: x.WorkItemIDs, Revision: x.Revision}
+}

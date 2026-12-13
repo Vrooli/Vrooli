@@ -10,6 +10,7 @@ import (
 	"github.com/vrooli/api-core/schedule"
 	connect "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/recipe/recipe_v1connect"
 
+	foodcatalog "nutrition-planner/internal/catalog"
 	"nutrition-planner/internal/module"
 	internal "nutrition-planner/internal/recipe"
 	"nutrition-planner/internal/starter"
@@ -23,7 +24,7 @@ func Module(db *database.RoutedDB, clock schedule.Clock, logger *log.Logger) mod
 }
 
 func ModuleWithService(s internal.CollectionService, w workspace.Service, logger *log.Logger, db database.SQLTxExecutor, clock schedule.Clock) module.Module {
-	handler := NewConnectHandler(s, w, logger)
+	handler := NewConnectHandler(s, w, logger).withCatalog(foodcatalog.NewSQLiteRepository(db, clock))
 	handler.saveStarter = func(ctx context.Context, workspaceID, key string, revision int64) (internal.Recipe, error) {
 		return starter.SaveRecipe(ctx, db, clock, workspaceID, key, revision)
 	}

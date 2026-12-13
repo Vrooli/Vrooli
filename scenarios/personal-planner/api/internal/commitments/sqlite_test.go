@@ -1,6 +1,7 @@
 package commitments
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -13,7 +14,7 @@ func TestCommitmentAndHistoryRollbackTogether(t *testing.T) {
 	db.SetMaxOpenConns(1)
 	_, err := db.ExecContext(t.Context(), Schema())
 	require.NoError(t, err)
-	store := NewService(NewSQLiteRepository(db, schedule.System()))
+	store := NewService(NewSQLiteRepository(db, schedule.System()), nil)
 	ctx := t.Context()
 	create := CreateInput{Result: "Synthetic promise", PromisedBoundary: "2031-03-14"}
 	_, err = db.ExecContext(ctx, `CREATE TRIGGER fail_promise_history BEFORE INSERT ON commitment_revisions
@@ -51,7 +52,7 @@ func TestDateOnlyCommitmentKeepsCivilBoundaryAndTimezoneAcrossRevision(t *testin
 	_, err := db.Exec(Schema())
 	require.NoError(t, err)
 	ctx := t.Context()
-	service := NewService(NewSQLiteRepository(db, schedule.System()))
+	service := NewService(NewSQLiteRepository(db, schedule.System()), nil)
 	first, err := service.Create(ctx, CreateInput{
 		Result: "Send the itinerary", PromisedBoundary: "2026-11-01", Timezone: "Pacific/Kiritimati",
 	})
@@ -73,4 +74,41 @@ func TestDateOnlyCommitmentKeepsCivilBoundaryAndTimezoneAcrossRevision(t *testin
 		dates = append(dates, snapshot.PromisedBoundary)
 	}
 	require.ElementsMatch(t, []string{"2026-11-01", "2026-11-02"}, dates)
+}
+
+func TestCommitmentWorkLinksRevisionIsIndependentAndOptimistic(t *testing.T) {
+	db := databasetest.NewSQLite(t)
+	_, err := db.Exec(Schema())
+	require.NoError(t, err)
+	ctx := t.Context()
+	svc := NewService(NewSQLiteRepository(db, schedule.System()), workItemIDs{"w1": true, "w2": true})
+	promise, err := svc.Create(ctx, CreateInput{Result: "ship", PromisedBoundary: "2032-01-01"})
+	require.NoError(t, err)
+	before, err := svc.ListRevisions(ctx, promise.ID)
+	require.NoError(t, err)
+	links, err := svc.ReplaceWorkLinks(ctx, ReplaceWorkLinksInput{CommitmentID: promise.ID, WorkItemIDs: []string{"w2", "w1"}, ExpectedRevision: 0})
+	require.NoError(t, err)
+	require.Equal(t, int64(1), links.Revision)
+	got, err := svc.GetWorkLinks(ctx, promise.ID)
+	require.NoError(t, err)
+	require.Equal(t, []string{"w1", "w2"}, got.WorkItemIDs)
+	_, err = svc.ReplaceWorkLinks(ctx, ReplaceWorkLinksInput{CommitmentID: promise.ID, WorkItemIDs: []string{"w1"}, ExpectedRevision: 0})
+	require.ErrorAs(t, err, &ErrRevisionConflict{})
+	after, err := svc.ListRevisions(ctx, promise.ID)
+	require.NoError(t, err)
+	require.Equal(t, before, after)
+	cleared, err := svc.ReplaceWorkLinks(ctx, ReplaceWorkLinksInput{CommitmentID: promise.ID, ExpectedRevision: 1})
+	require.NoError(t, err)
+	require.Empty(t, cleared.WorkItemIDs)
+	require.Equal(t, int64(2), cleared.Revision)
+}
+
+type workItemIDs map[string]bool
+
+func (w workItemIDs) ExistingWorkItemIDs(_ context.Context, ids []string) (map[string]bool, error) {
+	existing := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		existing[id] = w[id]
+	}
+	return existing, nil
 }

@@ -4,8 +4,32 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "nutrition-planner",
   "generator": "v1.0.0",
-  "manifest_hash": "fd972f50d58726cb9b84673aa05a2183773f8d4345fd3199f8c71b4f4cf8015f",
+  "manifest_hash": "d081884bc11f4f3b52f4675c6d23eed803cbd39b98c5e4e07056438042a2213f",
   "commands": [
+    {
+      "path": "food review",
+      "group": "food",
+      "command": "review",
+      "binding": "CaptureService.ReviewFood",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
+      "path": "food save",
+      "group": "food",
+      "command": "save",
+      "binding": "CaptureService.SaveFood",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "food search",
+      "group": "food",
+      "command": "search",
+      "binding": "CaptureService.SearchFoods",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
     {
       "path": "recipe create",
       "group": "recipe",
@@ -13,6 +37,22 @@
       "binding": "RecipeService.CreateRecipe",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "recipe get",
+      "group": "recipe",
+      "command": "get",
+      "binding": "RecipeService.GetRecipe",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
+      "path": "recipe link-food",
+      "group": "recipe",
+      "command": "link-food",
+      "binding": "RecipeService.UpdateRecipe",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
     },
     {
       "path": "recipe list",

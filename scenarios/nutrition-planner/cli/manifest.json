@@ -4,6 +4,36 @@
   "description": "Nutrition Planner CLI for the local meal dataset. Internal workspace scoping is resolved automatically.",
   "groups": [
     {
+      "name": "food",
+      "description": "Search, review, and explicitly save sourced food records.",
+      "commands": [
+        {
+          "name": "search",
+          "description": "Search FoodData Central for food candidates.",
+          "flags": [{"name": "query", "required": true, "description": "Food name or search terms"}],
+          "binding": {"kind": "connect-rpc", "service": "CaptureService", "method": "SearchFoods"},
+          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "proto_list"}
+        },
+        {
+          "name": "review",
+          "description": "Review a food candidate and its sourced nutrient basis before saving.",
+          "flags": [{"name": "source-id", "required": true, "description": "Source ID returned by food search"}],
+          "binding": {"kind": "connect-rpc", "service": "CaptureService", "method": "ReviewFood"},
+          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "action"}
+        },
+        {
+          "name": "save",
+          "description": "Explicitly save a previously reviewed food candidate to the catalog.",
+          "flags": [{"name": "review-id", "required": true, "description": "Review ID returned by food review"}],
+          "binding": {"kind": "connect-rpc", "service": "CaptureService", "method": "SaveFood"},
+          "governance": {"effect": "write", "run_eligible": true, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "proto_mutation"}
+        }
+      ]
+    },
+    {
       "name": "recipe",
       "description": "Manage meals in the local dataset.",
       "commands": [
@@ -15,12 +45,34 @@
           "architecture": {"primitive": "proto_list"}
         },
         {
+          "name": "get",
+          "description": "Review every ingredient's food-record link and the linked nutrient evidence.",
+          "flags": [{"name": "recipe-id", "required": true, "description": "Recipe ID returned by recipe list or create"}],
+          "binding": {"kind": "connect-rpc", "service": "RecipeService", "method": "GetRecipe"},
+          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "action"}
+        },
+        {
+          "name": "link-food",
+          "description": "Explicitly link a reviewed saved food revision to one recipe ingredient.",
+          "flags": [
+            {"name": "recipe-id", "required": true, "description": "Recipe ID"},
+            {"name": "ingredient-id", "required": true, "description": "Ingredient ID shown by recipe get"},
+            {"name": "food-id", "required": true, "description": "Saved food ID returned by food save"},
+            {"name": "food-revision", "required": true, "description": "Saved food revision returned by food save"}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "RecipeService", "method": "UpdateRecipe"},
+          "governance": {"effect": "write", "run_eligible": true, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "action"}
+        },
+        {
           "name": "create",
           "description": "Create a name-first meal draft in the local dataset.",
           "flags": [
             {"name": "name", "required": true, "description": "Recipe name"},
             {"name": "notes", "description": "Optional notes"},
-            {"name": "source-url", "description": "Optional source URL"}
+            {"name": "source-url", "description": "Optional source URL"},
+            {"name": "ingredients-json", "description": "Optional JSON array of ingredients with name, amount, unit, and preparation"}
           ],
           "binding": {"kind": "connect-rpc", "service": "RecipeService", "method": "CreateRecipe"},
           "governance": {"effect": "write", "run_eligible": true, "permissions": ["network:internal"]},
@@ -51,8 +103,6 @@
     {"service": "PortabilityService", "method": "RecoverRestoreCheckpoint", "reason": "The transfer center owns explicit recovery confirmation and result review."},
     {"service": "WorkspaceService", "method": "CreateWorkspace", "reason": "The local dataset is initialized automatically; workspace lifecycle is intentionally hidden from normal CLI operations."},
     {"service": "WorkspaceService", "method": "GetWorkspace", "reason": "Normal CLI operations use the local dataset without exposing workspace lifecycle or identifiers."},
-    {"service": "RecipeService", "method": "GetRecipe", "reason": "Recipe CLI get/update parity is scheduled after the name-first collection slice."},
-    {"service": "RecipeService", "method": "UpdateRecipe", "reason": "Recipe CLI commands are introduced with the durable meal collection UI slice."},
     {"service": "RecipeService", "method": "SetRecipeArchived", "reason": "Your meals shows archive and restore with the recipe’s saved-plan and history context."},
     {"service": "RecipeService", "method": "SetRecipeFavorite", "reason": "Meals and recipe reading expose favorites as personal collection metadata through their selection and filter controls."},
     {"service": "RecipeService", "method": "ForkRecipeDraft", "reason": "Explore creates an editable draft from the selected pinned recipe and opens that draft in Your meals."},
@@ -100,7 +150,7 @@
     {"service": "PlanningService", "method": "UpdateMealPreferences", "reason": "Meal preferences are configurable in workspace settings."},
     {"service": "CatalogService", "method": "ListCatalog", "reason": "Catalog CLI parity is scheduled with the nutrition and food evidence surface."},
     {"service": "CatalogService", "method": "CreateRevision", "reason": "Catalog CLI parity is scheduled with the nutrition and food evidence surface."},
-    {"service": "CatalogService", "method": "GetRevision", "reason": "Catalog CLI parity is scheduled with the nutrition and food evidence surface."}
+    {"service": "CatalogService", "method": "GetRevision", "reason": "The recipe link workflow verifies an explicitly selected saved food revision before linking it; this read is not exposed as a standalone catalog command."}
     ,{"service": "NutritionService", "method": "ListTargets", "reason": "Nutrition target CLI parity is scheduled with the nutrition analysis surface."}
     ,{"service": "NutritionService", "method": "CreateTarget", "reason": "Nutrition target CLI parity is scheduled with the nutrition analysis surface."}
     ,{"service": "NutritionService", "method": "GetTarget", "reason": "Nutrition target CLI parity is scheduled with the nutrition analysis surface."}
@@ -121,9 +171,6 @@
     ,{"service": "RoutineService", "method": "UpdateTemplate", "reason": "Routine CLI parity is scheduled with the full-day planning surface."}
     ,{"service": "RoutineService", "method": "GenerateOccurrences", "reason": "Routine CLI parity is scheduled with the full-day planning surface."}
     ,{"service": "CaptureService", "method": "GetCaptureCapabilities", "reason": "Capability state controls the optional capture actions in Meals."}
-    ,{"service": "CaptureService", "method": "SearchFoods", "reason": "FoodData Central search starts the food evidence review in Meals."}
-    ,{"service": "CaptureService", "method": "ReviewFood", "reason": "Meals presents the source and nutrient basis before catalog confirmation."}
-    ,{"service": "CaptureService", "method": "SaveFood", "reason": "Reviewed food snapshots are confirmed and pinned to ingredients in Meals."}
     ,{"service": "CaptureService", "method": "ExtractMeal", "reason": "In Meals, selected proposal fields apply to a local draft before a separate save."}
     ,{"service": "CaptureService", "method": "StageMealImport", "reason": "Meals accepts the source and shows what it will read before any recipe can be saved."}
     ,{"service": "CaptureService", "method": "GetMealImport", "reason": "Meals reloads the source and its staged proposal for review."}

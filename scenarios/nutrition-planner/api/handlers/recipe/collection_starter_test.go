@@ -3,12 +3,14 @@ package recipe
 import (
 	"context"
 	"database/sql"
+	"net/http/httptest"
 	"testing"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/schedule"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/recipe"
+	"github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/recipe/recipe_v1connect"
 	_ "modernc.org/sqlite"
 
 	"nutrition-planner/internal/catalog"
@@ -106,6 +108,59 @@ func TestSavingStarterThroughRecipeHandlerIsIdempotent(t *testing.T) {
 	}
 	if items[0].CuratedSource == nil || items[0].CuratedSource.Key != request.SourceKey || items[0].CuratedSource.Revision != request.SourceRevision {
 		t.Fatalf("private recipe lost its pinned curated source: %+v", items[0].CuratedSource)
+	}
+}
+
+func TestSplitPeaHandPiesGetSaveAndReopenThroughRecipeHandler(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	for _, schema := range []string{workspace.Schema(), catalog.Schema(), internal.Schema()} {
+		if _, err := db.Exec(schema); err != nil {
+			t.Fatal(err)
+		}
+	}
+	clock := schedule.System()
+	workspaces := workspace.NewService(workspace.NewSQLiteRepository(db, clock))
+	ws, err := workspaces.Create(context.Background(), workspace.CreateInput{Name: "Disposable hand-pie review", OwnerSubject: workspace.LocalOwnerSubject})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := NewConnectHandler(internal.NewService(internal.NewSQLiteRepository(db, clock)), workspaces, nil)
+	h.saveStarter = func(ctx context.Context, workspaceID, key string, revision int64) (internal.Recipe, error) {
+		return starter.SaveRecipe(ctx, db, clock, workspaceID, key, revision)
+	}
+	_, httpHandler := recipe_v1connect.NewRecipeServiceHandler(h)
+	server := httptest.NewServer(httpHandler)
+	defer server.Close()
+	client := recipe_v1connect.NewRecipeServiceClient(server.Client(), server.URL)
+	const key = "np2-variety-split-pea-hand-pies"
+	preview, err := client.GetStarterRecipe(ctx, connect.NewRequest(&v1.GetStarterRecipeRequest{WorkspaceId: ws.ID, SourceKey: key, SourceRevision: 1}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if preview.Msg.Recipe.Name != "Curried split pea hand pies" || preview.Msg.Recipe.CanonicalYield != "2" {
+		t.Fatalf("unexpected pinned starter: %+v", preview.Msg.Recipe)
+	}
+	request := &v1.SaveStarterRecipeRequest{WorkspaceId: ws.ID, SourceKey: key, SourceRevision: 1}
+	saved, err := client.SaveStarterRecipe(ctx, connect.NewRequest(request))
+	if err != nil {
+		t.Fatal(err)
+	}
+	retry, err := client.SaveStarterRecipe(ctx, connect.NewRequest(request))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := client.GetRecipeRevision(ctx, connect.NewRequest(&v1.GetRecipeRevisionRequest{WorkspaceId: ws.ID, Id: saved.Msg.Recipe.Id, Revision: saved.Msg.Recipe.Revision}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Msg.Recipe.Id != retry.Msg.Recipe.Id || saved.Msg.Recipe.Revision != 1 || reopened.Msg.Recipe.CanonicalYield != "2" || reopened.Msg.Recipe.CuratedSource.Key != key || len(reopened.Msg.Recipe.Ingredients) != 7 || len(reopened.Msg.Recipe.Methods) != 1 {
+		t.Fatalf("save/retry/reopen lost candidate identity or recipe data: saved=%+v retry=%+v reopened=%+v", saved.Msg.Recipe, retry.Msg.Recipe, reopened.Msg.Recipe)
 	}
 }
 

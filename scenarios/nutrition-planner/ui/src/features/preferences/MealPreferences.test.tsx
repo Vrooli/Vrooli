@@ -23,6 +23,20 @@ describe("Meal preferences", () => {
     recordMealPreference.mockResolvedValue({});
   });
 
+  it("saves a directional breakfast-to-dinner preference", async () => {
+    const user = userEvent.setup();
+    getMealPreferences.mockResolvedValue({ cooldownDays: 14, meals: [], slotPairs: [] });
+    updateMealPreferences.mockResolvedValue({ cooldownDays: 14, meals: [], slotPairs: [
+      { suggestedSlot: "breakfast", targetSlot: "dinner", frequency: 1 },
+    ] });
+    renderWithProviders(<MealPreferenceSettings workspaceId="w1" />);
+    const setting = await screen.findByRole("combobox", { name: i18n.t(copy.slotPair, { suggested: i18n.t(strings.meals.breakfast), target: i18n.t(strings.meals.dinner) }) });
+    await user.selectOptions(setting, "1");
+    expect(updateMealPreferences).toHaveBeenCalledWith("w1", { slotPairs: [
+      { suggestedSlot: "breakfast", targetSlot: "dinner", frequency: 1 },
+    ] });
+  });
+
   it("saves a swap reason with one tap and reuses the event reference on retry", async () => {
     const user = userEvent.setup();
     const onDismiss = vi.fn();

@@ -25,6 +25,7 @@ its contracts; a shared database is never the integration API (plan §15).
 | Shared event transport | Platform | No | reuse | Domain event envelope + receipts for outbox delivery. |
 | Credential storage owner | Platform | Conditional | reuse | Read-only external-calendar provider tokens; never in logs/exports. |
 | External calendar provider (Google fallback) | Third-party | No (optional feature) | on-connect | Read-only import of external obligations into capacity. |
+| Portfolio steward | Scenario CLI contract | No (optional) | owner-triggered | Read versioned project milestones into Planner's private planning review; never write to Portfolio. |
 | Daily / Cadence / agent work | Scenario (consumers) | No | contract | Submit scheduling intent; read accepted schedule. Personal Planner is their dependency, not vice versa. |
 
 No mandatory Vrooli *resource* (Postgres/Redis/Qdrant/Ollama) is declared
@@ -49,6 +50,25 @@ through the Scenario Dependency Analyzer.
   `calendar` domain and must be found + installed through SDA.
 
 ## Scenario Dependencies
+
+### Portfolio schedule projection (optional)
+
+Planner consumes the published `portfolio.schedule-projection` v1 milestone
+JSON via Portfolio's `portfolio-projection --line <ID>` CLI operation. Its Plan
+Commitments view separately consumes the `portfolio.schedule` v2 schedule via
+`portfolio-schedule-projection`. It does not
+read Portfolio files or import Portfolio code. Configure
+`PERSONAL_PLANNER_PORTFOLIO_READER` as a JSON argv array (for example,
+`["python3","/path/to/steward.py"]`); Planner appends the public CLI
+arguments without invoking a shell. If unset or unavailable, the Plan
+commitments view keeps local planning usable. Milestone observations are
+bounded to 15 seconds and 1 MiB, validated for contract version, complete
+scope, date-only semantics, and freshness, then stored only in the
+authenticated Planner workspace. The schedule view persists its versioned
+last-complete copy and shows stale, partial, unavailable, incompatible, or
+legacy freshness state after source failures. Acceptance and undo are local
+decisions. See [`../operations/PORTFOLIO.md`](../operations/PORTFOLIO.md) for
+operations and the consumer contracts.
 
 ### Vrooli identity
 
@@ -173,9 +193,15 @@ documents the configuration and consent prerequisite.
 
 ### Nooch
 
-Nooch prep and cooking tasks open an editable calendar proposal in the owner’s
-Personal Planner session. Calendar command keys are scoped to the verified owner
-so a task can be scheduled independently in separate accounts. The linked editor
-can reconcile the current event after a lost response and change or unschedule its
-block at the current revision. An unscheduled block keeps its identity and can be
-restored. Meal dates, leftovers, and food history remain in Nooch.
+Nutrition Planner meal, prep, cooking, shopping, and fasting handoffs open an
+editable proposal in the owner’s Personal Planner session. The proposal carries
+versioned `nutrition_origin` separately from the event's editable title, notes,
+and time. Opening a handoff never creates an event; the owner saves the proposal.
+For prep and cooking, the owner chooses local time and resolves a repeated daylight
+saving time before save. Typed source command keys are scoped to the verified owner.
+The linked editor reconciles a saved event by source, reopens it by event ID, and
+can edit, cancel, or restore it while retaining immutable provenance. Older prep
+and cook links continue to read and preserve their legacy `meal_origin` records.
+Meal dates, leftovers, recipes, and food history remain in Nutrition Planner. See
+[`../nutrition-event-contract.md`](../nutrition-event-contract.md) for request shapes
+and revision behavior.

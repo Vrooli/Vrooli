@@ -65,9 +65,8 @@ func (h *connectHandler) resolveDependentChoices(ctx context.Context, workspaceI
 			return nil, connect.NewError(connect.CodeAborted, errors.New("the dependent replacement changed; review the latest recipe"))
 		}
 		candidate := eligibility.Candidate{Revision: item.Revision, Groups: item.Groups, AllergenEvidence: mapEvidence(item.AllergenEvidence), Methods: eligibilityMethods(item.Methods)}
-		fit := internal.AssessMealSlot(item.MealSlots, input.SlotName)
 		preference := preferences.Recipes[item.ID]
-		if eligibility.Evaluate(active, candidate).Status != eligibility.Eligible || !fit.Allowed ||
+		if eligibility.Evaluate(active, candidate).Status != eligibility.Eligible ||
 			preference.Excluded || preference.CoolingOn(input.Date) {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the dependent replacement does not fit this meal and the active rules"))
 		}

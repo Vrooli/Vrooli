@@ -6,6 +6,7 @@ import { strings } from "../../consts/strings";
 import { getCurrentLocale, i18n, useTranslation } from "../../i18n";
 import { formatCurrency, formatDate, formatNumber } from "../../i18n/format";
 import { listInventoryBatches, type InventoryBatch } from "../../api/inventory";
+import { listFastOccurrences } from "../../api/fasting";
 import { getShoppingPreview, type DayPrepImpact, type PrepTiming, type PlanDraft, type PrepMeal, type PrepSlot, type PrepTask, type ShoppingActualSpend, type ShoppingLine } from "../../api/planning";
 import { isPlannedCookSession, leftoverReviewPath, prepRecipePath } from "../../lib/prepLinks";
 import { PreparationCostText } from "../cost/PreparationCostText";
@@ -18,6 +19,16 @@ const copy = strings.weekPrep;
 
 const displayDate = (date: string) =>
   formatDate(new Date(date + "T12:00:00Z"), { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const dateInZone = (instant: string, timezone: string) => {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(instant));
+  const part = (type: string) => parts.find((value) => value.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+};
+const dateBefore = (date: string, days: number) => {
+  const value = new Date(`${date}T00:00:00Z`);
+  value.setUTCDate(value.getUTCDate() - days);
+  return value.toISOString().slice(0, 10);
+};
 const sourceKey = (date: string, slotName: string) => date + "|" + slotName;
 const sourceLabel = ({ date, slotName }: PrepSlot) =>
   i18n.t(copy.datedSlot, { date: displayDate(date), slot: mealSlotLabel(slotName) });
@@ -117,6 +128,17 @@ export function WeekPrep({ draft, dates, returnPath, pending, saved, workspaceId
   const fromDate = dates[0] ?? "";
   const toDate = dates[dates.length - 1] ?? "";
   const [batchResult, setBatchResult] = useState<{ workspaceId: string; batches: InventoryBatch[] }>();
+  const [fasting, setFasting] = useState<Awaited<ReturnType<typeof listFastOccurrences>>["occurrences"]>([]);
+  const fastRange = dates.length ? `${dates[0]}|${dates[dates.length - 1]}` : "";
+  useEffect(() => {
+    if (!fastRange || !workspaceId) { setFasting([]); return; }
+    let active = true;
+    const [fromDate, toDate] = fastRange.split("|");
+    void listFastOccurrences(workspaceId, dateBefore(fromDate!, 2), toDate!).then((response) => {
+      if (active) setFasting(response.occurrences);
+    }).catch(() => { if (active) setFasting([]); });
+    return () => { active = false; };
+  }, [fastRange, workspaceId]);
   useEffect(() => {
     if (!saved || pending || !workspaceId) return;
     let active = true;
@@ -135,9 +157,17 @@ export function WeekPrep({ draft, dates, returnPath, pending, saved, workspaceId
     </a>}
     <ol className="week-evidence-list" aria-label={t(copy.dailyCoverage)}>
       {timeline.map(({ date, prep, slots, gaps }) => {
+        const dayFasts = fasting.filter((item) => date >= dateInZone(item.startAt, item.timezone) && date <= dateInZone(item.endAt, item.timezone));
         return <li key={date}>
           <time dateTime={date}>{displayDate(date)}</time>
           <div className="week-time-day">
+            {dayFasts.map((item) => <p className="week-prep-unmeasured" key={`${item.scheduleId}:${item.startAt}`}>
+              <strong>{t(strings.fasting.dayWindows)}</strong>{" · "}
+              {new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short", timeZone: item.timezone }).format(new Date(item.startAt))}
+              {"–"}
+              {new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short", timeZone: item.timezone }).format(new Date(item.endAt))}
+              {" · "}{item.timezone}
+            </p>)}
             {slots.map(({ slot, occurrence, meal, gap }) => {
               if (!meal || !prep) return <article id={weekMealId({ date, slotName: slot })} tabIndex={-1} className="week-prep-meal week-prep-unmeasured" key={slot}>
                 <strong>{mealSlotLabel(slot)} · {occurrence.recipeName || t(

@@ -57,7 +57,11 @@ it("changes the theme when the focused setting receives gamepad Select", async (
     { withoutRouter: true },
   );
   try {
-    const night = await screen.findByTestId(selectors.settingsPage.themeOption({ choice: "night" }));
+    const night = await screen.findByTestId(
+      selectors.settingsPage.themeOption({ choice: "night" }),
+      {},
+      { timeout: 10_000 },
+    );
     expect(night).not.toBeChecked();
     night.focus();
     expect(night).toHaveFocus();

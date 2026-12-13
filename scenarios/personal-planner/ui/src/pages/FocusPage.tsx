@@ -10,7 +10,7 @@ import { Select } from "@vrooli/react-component-library/Select/1";
 import { FormField } from "@vrooli/react-component-library/FormField/1";
 import { ObservatoryScene } from "../components/ObservatoryScene";
 import { PlannerDialog as Dialog } from "../components/PlannerDialog";
-import { useBreakpoint } from "../hooks/useBreakpoint";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { FocusActualReview } from "../components/FocusActualReview";
 import { FocusStartGuidance, type FocusTimerMode } from "../components/FocusStartGuidance";
 import { readFocusTiming } from "../lib/focusTiming";
@@ -55,7 +55,7 @@ type FocusCommand = { action: FocusAction; run: () => Promise<FocusSession> };
 export function FocusPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { isMobile } = useBreakpoint();
+  const isMobile = useMediaQuery("(max-width: 42rem)");
   const [, updateClock] = useState(0);
   const now = Math.floor(Date.now() / 1000);
   const current = useQuery({ queryKey: ["focus-current"], queryFn: fetchCurrentFocus, refetchInterval: 30_000 });
@@ -91,6 +91,7 @@ export function FocusPage() {
   const pendingCommand = useRef<FocusCommand | null>(null);
   const sendingCommand = useRef(false);
   const [pauseReason, setPauseReason] = useState<PauseEvent["reason"]>("interrupted");
+  const [refreshingAfterConflict, setRefreshingAfterConflict] = useState(false);
   const announcedTarget = useRef(false);
   const selected = selectedWorkId === null ? work.data?.[0] : work.data?.find((item) => item.id === selectedWorkId);
   const session = current.data;
@@ -117,10 +118,19 @@ export function FocusPage() {
       await queryClient.invalidateQueries({ queryKey: ["focus-current"] });
       if (command.action === "end") await queryClient.invalidateQueries({ queryKey: ["focus-actuals"] });
     },
-    onError: (error) => {
+    onError: async (error) => {
       if (error instanceof ConnectError && [Code.Aborted, Code.FailedPrecondition, Code.InvalidArgument, Code.NotFound, Code.AlreadyExists].includes(error.code)) {
         pendingCommand.current = null;
-        void queryClient.invalidateQueries({ queryKey: ["focus-current"] });
+        if (error.code === Code.Aborted) {
+          setRefreshingAfterConflict(true);
+          try {
+            await queryClient.invalidateQueries({ queryKey: ["focus-current"] });
+          } finally {
+            setRefreshingAfterConflict(false);
+          }
+        } else {
+          void queryClient.invalidateQueries({ queryKey: ["focus-current"] });
+        }
       }
     },
     onSettled: () => { sendingCommand.current = false; },
@@ -227,7 +237,7 @@ export function FocusPage() {
     : 0;
   const timing = session ? readFocusTiming(session, now, current.dataUpdatedAt, legacyTarget) : null;
   const targetReached = Boolean(timing && !timing.breakRemaining && !timing.awaitingResume && (timing.target || legacyTarget) && timing.workRemaining === 0);
-  const focusLocked = mutation.isPending || unconfirmed;
+  const focusLocked = mutation.isPending || unconfirmed || refreshingAfterConflict || current.isError;
   const breakActive = Boolean(timing?.breakRemaining);
   const paused = session?.state === "paused";
   const untimed = session?.mode === "untimed";
@@ -238,15 +248,24 @@ export function FocusPage() {
     : paused ? focusCopy.paused
     : focusCopy.inFocus;
   const retryFocus = pendingCommand.current?.action;
+  const failedAction = mutation.variables?.action;
+  const failedActionLabel = failedAction === "start" ? t(focusCopy.start)
+    : failedAction === "pause" ? t(focusCopy.pause)
+    : failedAction === "resume" ? t(focusCopy.resume)
+    : failedAction === "end" ? t(focusCopy.end)
+    : failedAction === "break" ? t(focusCopy.startBreak, { minutes: breakMinutes })
+    : t(focusCopy.end);
   const recoveredConcurrentStart = mutation.variables?.action === "start"
     && mutation.error instanceof ConnectError && mutation.error.code === Code.AlreadyExists
     && current.isSuccess && Boolean(session);
-  const commandError = mutation.isError && !recoveredConcurrentStart && (
-    <div role="alert">
-      <p>{t(unconfirmed ? focusCopy.commandUnconfirmed : focusCopy.commandRejected)}</p>
-      {unconfirmed && retryFocus && <Button type="button" onClick={() => requestFocus(retryFocus)}>{t(focusCopy.retry)}</Button>}
-    </div>
-  );
+  const commandError = refreshingAfterConflict
+    ? <div role="status"><p>{t(focusCopy.conflictRefreshing)}</p></div>
+    : mutation.isError && !recoveredConcurrentStart && (
+      <div role="alert">
+        <p>{t(unconfirmed ? focusCopy.commandUnconfirmed : focusCopy.commandRejected, { action: failedActionLabel })}</p>
+        {unconfirmed && retryFocus && <Button type="button" onClick={() => requestFocus(retryFocus)}>{t(focusCopy.retry)}</Button>}
+      </div>
+    );
   const recordActualAction = { id: "record-actual", label: actualMutation.isPending ? t(strings.overlay.saving) : actualUnconfirmed ? t(actualCopy.retry) : t(strings.overlay.recordActual), onSelect: submitForm("focus-actual-form"), disabled: actualMutation.isPending || overlap !== null, primary: false as const, testId: "focus-record-actual" };
   const actualsDialogActions = editingActual
     ? overlayActions(
@@ -287,7 +306,7 @@ export function FocusPage() {
     <ObservatoryScene kind="focus" className={session ? "focus-active" : "focus-standby"}><section className="focus-surface" data-testid={selectors.pages.focus} aria-labelledby="focus-heading">
       <AdaptivePageHeader className="planner-page-header" headingId="focus-heading" eyebrow={t(focusCopy.eyebrow)} title={t(focusCopy.title)} description={t(focusCopy.description)} leading={<span className="planner-page-mark" aria-hidden="true"><Timer size={21} /></span>} />
       {current.isLoading && <p role="status">{t(focusCopy.checking)}</p>}
-      {current.isError && <p role="alert">{t(focusCopy.unavailable)}</p>}
+      {current.isError && <div role="alert"><p>{t(focusCopy.unavailable)}</p><Button type="button" variant="secondary" onClick={() => void current.refetch()}>{t(focusCopy.retry)}</Button></div>}
       {!current.isLoading && !current.isError && !session && (
         <div className="focus-start-card">
           <span className="card-kicker">{t(focusCopy.ready)}</span>

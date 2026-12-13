@@ -794,21 +794,21 @@ describe("Today fixed supplement expectations", () => { beforeEach(() => { vi.cl
 
 describe("Today mapped supplement expectations", () => { beforeEach(() => { vi.clearAllMocks(); listCatalogRevisions.mockResolvedValue([]); }); it("includes pinned catalog nutrient amounts in Expected without recording a dose", async () => { const now = new Date(); const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; listSupplementSchedules.mockResolvedValue([{ id: "s1", revision: 3n, productRevisionId: "catalog:vitamin-c:2", dose: "2", doseUnit: "capsule", localTimes: [], weekdays: [now.getDay()], startDate: date, endDate: date, paused: false, confirmed: true, createdAt: "" }]); listCatalogRevisions.mockResolvedValue([create(CatalogRevisionSchema, { id: "vitamin-c", revision: 2n, name: "Vitamin C", productName: "Citrus tablet", servingQuantity: "1", servingUnit: "capsule", nutrients: [create(NutrientValueSchema, { nutrientId: "vitamin_c", amount: "250", unit: "mg", basis: "1", basisUnit: "capsule", evidence: "label", sourceRef: "label:2" })] })]); renderToday(); expect(await screen.findByText(/vitamin_c: 500 mg expected \(label\)/)).toBeInTheDocument(); expect(screen.getByText(/does not record that a dose was taken/)).toBeInTheDocument(); }); });
 
-describe("Today swap dialog keyboard behavior", () => { beforeEach(() => { vi.clearAllMocks(); }); it("focuses the dialog, traps both Tab directions, ignores other keys, and restores the trigger on Escape", async () => { const user = userEvent.setup(); generatePlan.mockResolvedValue({ occurrences: [{ date: "2026-09-21", slotName: "dinner", recipeId: "r1", recipeName: "Bowl", locked: false, reason: "Known fit" }], unresolved: [] }); exploreRecipes.mockResolvedValue({ candidates: [{ recipeId: "r2", name: "Soup", recipeRevision: 1n, fitReasons: [{ code: "eligible", rule: "current rules", reference: "profile", message: "Fits current food rules.", methodId: "" }], methodAssessments: [], summary: "" }] }); renderToday(); await waitFor(() => expect(screen.getByRole("button", { name: i18n.t(strings.today.swap.button) })).toBeInTheDocument()); const trigger = screen.getByRole("button", { name: i18n.t(strings.today.swap.button) }); await user.click(trigger); const firstCandidate = screen.getByRole("button", { name: "Review Soup swap" }); expect(firstCandidate).toHaveFocus(); await user.keyboard("x"); expect(firstCandidate).toHaveFocus(); await user.keyboard("{Shift>}{Tab}{/Shift}"); const cancel = screen.getByRole("button", { name: i18n.t(strings.actions.cancel) }); expect(cancel).toHaveFocus(); expect(screen.queryByRole("group", { name: i18n.t(strings.actions.swapLabel) })).not.toBeInTheDocument(); await user.tab(); expect(firstCandidate).toHaveFocus(); await user.keyboard("{Escape}"); expect(screen.queryByRole("dialog")).not.toBeInTheDocument(); expect(trigger).toHaveFocus(); }); });
-
-it("places the dimming backdrop outside the swap dialog content", async () => {
-  vi.clearAllMocks();
-  generatePlan.mockResolvedValue({ occurrences: [{ date: "2026-09-21", slotName: "dinner", recipeId: "r1", recipeName: "Bowl", locked: false, reason: "Known fit" }], unresolved: [] });
-  exploreRecipes.mockResolvedValue({ candidates: [{ recipeId: "r2", name: "Soup", recipeRevision: 1n, fitReasons: [], methodAssessments: [], summary: "" }] });
-  renderToday();
-  await userEvent.click(await screen.findByRole("button", { name: i18n.t(strings.today.swap.button) }));
-  const dialog = await screen.findByRole("dialog");
-  const backdrop = document.querySelector(".today-swap-backdrop");
-  expect(backdrop).toHaveAttribute("aria-hidden", "true");
-  expect(backdrop?.nextElementSibling).toBe(dialog);
-  await userEvent.click(screen.getByRole("button", { name: i18n.t(strings.actions.cancel) }));
-  expect(document.querySelector(".today-swap-backdrop")).not.toBeInTheDocument();
+describe("Today swap dialog keyboard behavior", () => {
+  beforeEach(() => { vi.clearAllMocks(); });
+  it("focuses the dialog, traps both Tab directions, ignores other keys, and restores the trigger on Escape", async () => {
+    const user = userEvent.setup(); generatePlan.mockResolvedValue({ occurrences: [{ date: "2026-09-21", slotName: "dinner", recipeId: "r1", recipeName: "Bowl", locked: false, reason: "Known fit" }], unresolved: [] });
+    exploreRecipes.mockResolvedValue({ candidates: [{ recipeId: "r2", name: "Soup", recipeRevision: 1n, fitReasons: [{ code: "eligible", rule: "current rules", reference: "profile", message: "Fits current food rules.", methodId: "" }], methodAssessments: [], summary: "" }] });
+    renderToday(); const trigger = await screen.findByRole("button", { name: i18n.t(strings.today.swap.button) }); await user.click(trigger);
+    const dialog = screen.getByRole("dialog"); const firstCandidate = screen.getByRole("button", { name: "Review Soup swap" });
+    await waitFor(() => expect(firstCandidate).toHaveFocus()); await user.keyboard("x"); expect(firstCandidate).toHaveFocus();
+    await user.keyboard("{Shift>}{Tab}{/Shift}"); const cancel = within(dialog.querySelector("header") as HTMLElement).getByRole("button", { name: i18n.t(strings.actions.cancel) }); expect(cancel).toHaveFocus();
+    await user.tab(); expect(firstCandidate).toHaveFocus(); await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument()); expect(trigger).toHaveFocus();
+  });
 });
+
+it("places the dimming backdrop outside the swap dialog content", async () => { vi.clearAllMocks(); generatePlan.mockResolvedValue({ occurrences: [{ date: "2026-09-21", slotName: "dinner", recipeId: "r1", recipeName: "Bowl", locked: false, reason: "Known fit" }], unresolved: [] }); exploreRecipes.mockResolvedValue({ candidates: [{ recipeId: "r2", name: "Soup", recipeRevision: 1n, fitReasons: [], methodAssessments: [], summary: "" }] }); renderToday(); await userEvent.click(await screen.findByRole("button", { name: i18n.t(strings.today.swap.button) })); const dialog = await screen.findByRole("dialog"); const backdrop = document.querySelector(".today-swap-backdrop"); expect(backdrop).toHaveAttribute("aria-hidden", "true"); expect(backdrop?.nextElementSibling).toBe(dialog); await userEvent.click(screen.getByRole("button", { name: i18n.t(strings.actions.cancel) })); expect(document.querySelector(".today-swap-backdrop")).not.toBeInTheDocument(); });
 
 it("shows the pinned revision for unchanged later uses in Today swap review", async () => {
   const todayDate = new Date();

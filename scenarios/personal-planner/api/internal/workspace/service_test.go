@@ -64,6 +64,23 @@ func TestServiceRejectsAmbiguousAvailability(t *testing.T) {
 	}
 }
 
+func TestServiceRejectsCrossMidnightAvailabilityWindowBeforeWrite(t *testing.T) {
+	repo := &fakeRepo{profile: Profile{Revision: 3}}
+	_, err := NewService(repo).ReplaceAvailability(context.Background(), AvailabilityInput{
+		ExpectedRevision: 3,
+		Windows: []AvailabilityWindow{{
+			Weekday: 1, StartMinute: 22 * 60, EndMinute: 2 * 60, Timezone: "America/New_York",
+		}},
+	})
+	var invalid ErrInvalidAvailability
+	if !errors.As(err, &invalid) || invalid.Field != "windows[0].interval" {
+		t.Fatalf("expected cross-midnight window to be rejected as an invalid interval, got %v", err)
+	}
+	if len(repo.availability.Windows) != 0 {
+		t.Fatal("cross-midnight window reached the repository")
+	}
+}
+
 func TestServiceAcceptsProtectedException(t *testing.T) {
 	repo := &fakeRepo{profile: Profile{Revision: 3}}
 	a, err := NewService(repo).ReplaceAvailability(context.Background(), AvailabilityInput{

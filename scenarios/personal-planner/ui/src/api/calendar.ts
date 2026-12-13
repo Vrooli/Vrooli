@@ -11,7 +11,9 @@ export type CalendarEvent = {
   title: string;
   subject: string;
   notes: string;
+  event_kind?: "personal" | "meal" | "prep" | "cook" | "shopping" | "fast";
   meal_origin?: MealOrigin;
+  nutrition_origin?: NutritionOrigin;
   availability: "busy" | "free";
   timezone: string;
   all_day: boolean;
@@ -27,6 +29,16 @@ export type CalendarEvent = {
   canceled?: boolean;
   created_at: string;
   updated_at: string;
+};
+
+export type NutritionOrigin = {
+  contract_version: 1;
+  workspace_id: string;
+  source_event_id: string;
+  event_kind: "meal" | "prep" | "cook" | "shopping" | "fast";
+  plan_revision: string;
+  recipe_id?: string;
+  recipe_revision?: string;
 };
 
 export type CalendarEventInput = Omit<CalendarEvent, "id" | "meal_origin" | "revision" | "canceled" | "created_at" | "updated_at" | "provider" | "provider_calendar_id" | "provider_event_id" | "occurrence_id">;
@@ -49,6 +61,7 @@ function isMealOrigin(value: unknown): value is MealOrigin {
 function isCalendarEvent(value: unknown): value is CalendarEvent {
   return isRecord(value) && typeof value.id === "string" && typeof value.title === "string"
     && typeof value.subject === "string" && typeof value.notes === "string"
+    && (value.event_kind === undefined || ["personal", "meal", "prep", "cook", "shopping", "fast"].includes(value.event_kind as string))
     && (value.availability === "busy" || value.availability === "free")
     && typeof value.timezone === "string" && typeof value.all_day === "boolean"
     && typeof value.start_date === "string" && typeof value.end_date_exclusive === "string"
@@ -57,7 +70,16 @@ function isCalendarEvent(value: unknown): value is CalendarEvent {
     && typeof value.provider_event_id === "string" && typeof value.occurrence_id === "string"
     && isCount(value.revision) && typeof value.created_at === "string" && typeof value.updated_at === "string"
     && (value.canceled === undefined || typeof value.canceled === "boolean")
-    && (value.meal_origin === undefined || isMealOrigin(value.meal_origin));
+    && (value.meal_origin === undefined || isMealOrigin(value.meal_origin))
+    && (value.nutrition_origin === undefined || isNutritionOrigin(value.nutrition_origin));
+}
+
+function isNutritionOrigin(value: unknown): value is NutritionOrigin {
+  return isRecord(value) && value.contract_version === 1 && typeof value.workspace_id === "string"
+    && typeof value.source_event_id === "string" && typeof value.plan_revision === "string"
+    && ["meal", "prep", "cook", "shopping", "fast"].includes(String(value.event_kind))
+    && (value.recipe_id === undefined || typeof value.recipe_id === "string")
+    && (value.recipe_revision === undefined || typeof value.recipe_revision === "string");
 }
 
 function isCalendarEventList(value: unknown): value is { events: CalendarEvent[] } {
@@ -105,8 +127,8 @@ export async function lookupCalendarEventByIdempotencyKey(key: string): Promise<
   }
 }
 
-export async function createCalendarEvent(event: CalendarEventInput, idempotencyKey: string, mealOrigin?: MealOrigin): Promise<CalendarEvent> {
-  return eventRequest("/api/v1/calendar/events", isCalendarEvent, { method: "POST", body: JSON.stringify({ ...event, idempotency_key: idempotencyKey, meal_origin: mealOrigin }) });
+export async function createCalendarEvent(event: CalendarEventInput, idempotencyKey: string, mealOrigin?: MealOrigin, nutritionOrigin?: NutritionOrigin): Promise<CalendarEvent> {
+  return eventRequest("/api/v1/calendar/events", isCalendarEvent, { method: "POST", body: JSON.stringify({ ...event, idempotency_key: idempotencyKey, meal_origin: mealOrigin, nutrition_origin: nutritionOrigin }) });
 }
 
 export async function updateCalendarEvent(id: string, event: CalendarEventInput, expectedRevision: number): Promise<CalendarEvent> {
@@ -115,11 +137,41 @@ export async function updateCalendarEvent(id: string, event: CalendarEventInput,
 
 export const calendarClient = createClient(CalendarService, transport);
 export async function setCalendarEventCanceled(event: CalendarEvent, canceled: boolean): Promise<void> {
-  await calendarClient.setEventCanceled({ eventId: event.id, expectedRevision: BigInt(event.revision), canceled });
+  await eventRequest(`/api/v1/calendar/events/${encodeURIComponent(event.id)}/cancel`, isCalendarEvent, { method: "POST", body: JSON.stringify({ expected_revision: event.revision, canceled }) });
 }
 export async function fetchTodayAllocations(localDate = ""): Promise<ListTodayAllocationsResponse> { return calendarClient.listTodayAllocations({ localDate }); }
 export async function fetchAllocations(startLocalDate: string, endLocalDate: string): Promise<ListAllocationsResponse> {
   return calendarClient.listAllocations({ startLocalDate, endLocalDate });
+}
+export type AllocationMoveProposal = { id: string; allocationId: string; baseRevision: number; state: "feasible" | "blocked"; reason?: string; before: Allocation; after: Allocation };
+export type AllocationMoveUndo = { restored: boolean; allocation?: Allocation; reversePreview?: Allocation; reason?: string };
+async function moveRequest<T>(path: string, body: unknown, accept: (value: unknown) => value is T): Promise<T> {
+  const response = await plannerFetch(`${API_BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!response.ok) throw new Error((await response.text()).trim() || `Schedule change failed (${response.status})`);
+  return readResponseJson(response, accept);
+}
+function isAllocationMoveProposal(value: unknown): value is AllocationMoveProposal {
+  return isRecord(value) && typeof value.id === "string" && typeof value.allocationId === "string" && isCount(value.baseRevision)
+    && (value.state === "feasible" || value.state === "blocked") && isRecord(value.before) && isRecord(value.after);
+}
+function isAllocationMoveUndo(value: unknown): value is AllocationMoveUndo {
+  return isRecord(value) && typeof value.restored === "boolean"
+    && (value.allocation === undefined || isRecord(value.allocation))
+    && (value.reversePreview === undefined || isRecord(value.reversePreview))
+    && (value.reason === undefined || typeof value.reason === "string");
+}
+function isAllocationEnvelope(value: unknown): value is { allocation: Allocation } {
+  return isRecord(value) && isRecord(value.allocation);
+}
+export function previewAllocationMove(input: { allocationId: string; expectedRevision: number; targetLocalDate: string; startMinutes: number }) {
+  return moveRequest("/api/v1/calendar/move-proposals", { allocation_id: input.allocationId, expected_revision: input.expectedRevision, target_local_date: input.targetLocalDate, start_minutes: input.startMinutes }, isAllocationMoveProposal);
+}
+export async function applyAllocationMove(input: { proposalId: string; expectedScheduleRevision: number; idempotencyKey: string }): Promise<Allocation> {
+  const value = await moveRequest(`/api/v1/calendar/move-proposals/${encodeURIComponent(input.proposalId)}/apply`, { expected_schedule_revision: input.expectedScheduleRevision, idempotency_key: input.idempotencyKey }, isAllocationEnvelope);
+  return value.allocation;
+}
+export function undoAllocationMove(input: { proposalId: string; idempotencyKey: string }) {
+  return moveRequest(`/api/v1/calendar/move-proposals/${encodeURIComponent(input.proposalId)}/undo`, { idempotency_key: input.idempotencyKey }, isAllocationMoveUndo);
 }
 export async function createAllocation(input: {
   workItemId: string;

@@ -1,12 +1,13 @@
 import { CalendarDays, FilePlus2, FileText, Moon, Play, Sparkles, Sun, SunMoon } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { IconButton } from "@vrooli/react-component-library/IconButton/3.1.8";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { FormField } from "@vrooli/react-component-library/FormField/1";
 import { Input } from "@vrooli/react-component-library/Input/1";
 import { Popover, PopoverParts } from "@vrooli/react-component-library/Popover/1";
 import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 import type { FormEvent, ReactNode, RefObject } from "react";
 import { strings } from "../consts/strings";
+import { selectors } from "../consts/selectors";
 import { useTranslation } from "../i18n";
 import { TodayDraftDictation } from "./TodayDraftDictation";
 import { TimelineDetailClose } from "./TimelineDetailClose";
@@ -29,7 +30,7 @@ export function TodayAppearanceControl({ choice, onChange }: { choice: TodayAppe
 }
 
 export function TodayCaptureLink({ onClick, label = "Capture task" }: { onClick: () => void; label?: string }) {
-  return <Button type="button" variant="ghost" className="capture-link" icon={<FilePlus2 size={16} aria-hidden="true" />} onClick={onClick}>{label}</Button>;
+  return <Button type="button" variant="ghost" className="capture-link" data-testid={selectors.todayCapture.trigger} icon={<FilePlus2 size={16} aria-hidden="true" />} onClick={onClick}>{label}</Button>;
 }
 
 export function TodayCaptureForm({ titleRef, title, description, minutes, source, error, locked, onTitleChange, onDescriptionChange, onMinutesChange, onSourceChange, onSubmit }: {
@@ -47,13 +48,13 @@ export function TodayCaptureForm({ titleRef, title, description, minutes, source
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   return <form id="today-capture-form" className="capture-panel" onSubmit={onSubmit}>
-    <FormField label="Task title" required control={<Input ref={titleRef} disabled={locked} aria-label="Task title" value={title} onChange={(event) => onTitleChange(event.target.value)} required />} />
+    <FormField label="Task title" required control={<Input ref={titleRef} disabled={locked} aria-label="Task title" data-testid={selectors.todayCapture.title} value={title} onChange={(event) => onTitleChange(event.target.value)} required />} />
     {location.protocol === "https:" && /\bVrooliDraftDictation\/1\b/.test(navigator.userAgent) &&
       <TodayDraftDictation title={title} locked={locked} onTitleChange={onTitleChange}
         onReview={() => titleRef.current?.focus()} />}
     <FormField label="Why it matters" optionalLabel="(optional)" control={<Textarea disabled={locked} aria-label="Why it matters (optional)" value={description} onChange={(event) => onDescriptionChange(event.target.value)} rows={2} />} />
     <div className="capture-fields">
-      <FormField label="Minutes" optionalLabel="(optional)" control={<Input disabled={locked} aria-label="Minutes (optional)" type="number" min="0" max="1440" step="1" value={minutes} onChange={(event) => onMinutesChange(event.target.value)} />} />
+      <FormField label="Minutes" optionalLabel="(optional)" control={<Input disabled={locked} aria-label="Minutes (optional)" data-testid={selectors.todayCapture.minutes} type="number" min="0" max="1440" step="1" value={minutes} onChange={(event) => onMinutesChange(event.target.value)} />} />
       <FormField label="Source" optionalLabel="(optional)" control={<Input disabled={locked} aria-label="Source (optional)" value={source} onChange={(event) => onSourceChange(event.target.value)} />} />
     </div>
     {error && <p role="alert">{error}</p>}
@@ -61,7 +62,7 @@ export function TodayCaptureForm({ titleRef, title, description, minutes, source
   </form>;
 }
 
-export function TodayTaskActions({ focusLabel, pending, hasWork, onFocus, onOpenDraft, onCapture, onDefer }: {
+export function TodayTaskActions({ focusLabel, pending, hasWork, onFocus, onOpenDraft, onCapture, onDefer, captureTestId }: {
   focusLabel: string;
   pending: boolean;
   hasWork: boolean;
@@ -69,6 +70,7 @@ export function TodayTaskActions({ focusLabel, pending, hasWork, onFocus, onOpen
   onOpenDraft: () => void;
   onCapture: () => void;
   onDefer?: () => void;
+  captureTestId?: string;
 }) {
   const { t } = useTranslation();
   return <>
@@ -76,7 +78,7 @@ export function TodayTaskActions({ focusLabel, pending, hasWork, onFocus, onOpen
       <Button type="button" className="primary-action" icon={<Play size={18} fill="currentColor" />} onClick={onFocus} disabled={pending} pending={pending} pendingLabel="Saving…">{focusLabel}</Button>
       {hasWork
         ? <Button type="button" className="quiet-action" variant="secondary" icon={<FileText size={18} aria-hidden="true" />} onClick={onOpenDraft}>Open draft</Button>
-        : <Button type="button" className="quiet-action" variant="secondary" icon={<FilePlus2 size={18} aria-hidden="true" />} onClick={onCapture}>Capture task</Button>}
+        : <Button type="button" data-testid={captureTestId} className="quiet-action" variant="secondary" icon={<FilePlus2 size={18} aria-hidden="true" />} onClick={onCapture}>Capture task</Button>}
     </div>
     {onDefer && <Button type="button" className="quiet-action next-step-snooze" variant="ghost" onClick={onDefer} disabled={pending}>{t(strings.schedulePlanning.notNow)}</Button>}
   </>;

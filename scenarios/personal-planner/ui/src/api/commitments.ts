@@ -15,6 +15,18 @@ export async function fetchCommitmentRevisions(commitmentId: string, signal: Abo
   return revisions;
 }
 
+export async function fetchCommitmentWorkLinks(commitmentId: string, signal?: AbortSignal) {
+  const response = await commitmentsClient.getCommitmentWorkLinks({ commitmentId }, { signal });
+  if (!response.links) throw new Error("The server returned no commitment work links");
+  return response.links;
+}
+
+export async function replaceCommitmentWorkLinks(input: { commitmentId: string; workItemIds: string[]; expectedRevision: bigint }) {
+  const response = await commitmentsClient.replaceCommitmentWorkLinks(input);
+  if (!response.links) throw new Error("The server returned no commitment work links");
+  return response.links;
+}
+
 export async function reviseCommitment(commitment: Commitment, { promisedBoundary, reason, acknowledgmentStatus }: { promisedBoundary: string; reason: string; acknowledgmentStatus: string }): Promise<Commitment> {
   const response = await commitmentsClient.reviseCommitment({
     promisedBoundary,

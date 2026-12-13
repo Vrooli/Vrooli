@@ -26,6 +26,7 @@ import { ensureWorkspace } from "../../api/workspace";
 import { exportWeeklyPDF } from "../../api/portability";
 import { useDialogFocusTrap } from "../../lib/useDialogFocusTrap";
 import { localDateString } from "../../lib/dates";
+import { nutritionEventURL, useMealCalendarTarget } from "../calendar/mealCalendar";
 import { plannedRecipePath } from "../../lib/prepLinks";
 import { isFlexibleMeal, mealPrioritiesPath } from "../../lib/priorityScope";
 import { savedPlanFindingStatusKey, savedPlanReasonText } from "../onboarding/savedPlanLabels";
@@ -162,6 +163,8 @@ export function WeekPage() {
   const Previous = rtl ? ChevronRight : ChevronLeft;
   const Next = rtl ? ChevronLeft : ChevronRight;
   const cache = useQueryClient();
+  const mealCalendar = useMealCalendarTarget(true);
+  const mealCalendarURL = mealCalendar.isSuccess ? mealCalendar.data : undefined;
   const { hash } = useLocation();
   const pendingScheduledDraft = useRef<WeeklyDraftProposal>();
   const [scheduledPeriod, setScheduledPeriod] = useState("");
@@ -982,6 +985,8 @@ export function WeekPage() {
                   {displayedEligibility?.unavailable && <p role="status">{t(strings.setupPlanImpact.evidenceNeeded)}</p>}
                   {!compact && agenda === "all" && <WeekBoard
                     workspaceId={workspaceId}
+                    mealCalendarURL={mealCalendarURL}
+                    allowMealScheduling={hasPlan && !draftNeedsSave && !staleConflict}
                     mealContext={mealContext}
                     allowPriorities={hasPlan && !draftNeedsSave}
                     dates={dates}
@@ -999,6 +1004,8 @@ export function WeekPage() {
                     phone={phoneMeals}
                     showDate={agenda === "all"}
                     workspaceId={workspaceId}
+                    mealCalendarURL={mealCalendarURL}
+                    allowMealScheduling={hasPlan && !draftNeedsSave && !staleConflict}
                     mealContext={mealContext}
                     allowPriorities={hasPlan && !draftNeedsSave}
                     dates={visibleDates}
@@ -1122,6 +1129,8 @@ export function WeekPage() {
 interface WeekOccurrenceActions {
   savedMealEligibility?: SavedMealEligibility;
   workspaceId: string;
+  mealCalendarURL?: string;
+  allowMealScheduling: boolean;
   mealContext: { firstDate: string; lastDate: string; batches?: Map<string, WeekBatchAllocation>; prepMeals: Map<string, PrepMeal> };
   allowPriorities: boolean;
   onSwap: (date: string, slotName: string, unlock?: boolean) => void;
@@ -1132,6 +1141,27 @@ interface WeekOccurrenceActions {
 
 function WeekMealArt({ workspaceId, item, className }: { workspaceId: string; item?: PlanDraft["occurrences"][number]; className: string }) {
   return <MealMediaFrame workspaceId={workspaceId} recipeId={item?.recipeId} recipeRevision={item?.recipeRevision} className={className} label={item?.recipeName ?? ""} fallbackText="" thumbnailOnly decorative />;
+}
+
+function scheduledMealURL(base: string, workspaceId: string, item: PlanOccurrence, planRevision: bigint): string | undefined {
+  if (!item.recipeId || item.recipeRevision === undefined || !item.recipeName) return;
+  const start = new Date(`${item.date}T12:00:00`);
+  if (Number.isNaN(start.getTime())) return;
+  const end = new Date(start.getTime() + 60 * 60 * 1000);
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return nutritionEventURL(base, {
+    workspaceId,
+    sourceEventId: `meal:${item.date}:${item.slotName ?? "meal"}:${planRevision}`,
+    planRevision,
+    eventKind: "meal",
+    title: item.recipeName,
+    notes: `Planned ${item.slotName ?? "meal"}${item.quantity ? ` · ${item.quantity} portion(s)` : ""}`,
+    startAt: start.toISOString(),
+    endAt: end.toISOString(),
+    timezone,
+    recipeId: item.recipeId,
+    recipeRevision: item.recipeRevision,
+  });
 }
 
 function MealOccurrence({ item, unresolved, planRevision, phone = false, board = false, onDragMeal, onDragEnd, ...actions }: {
@@ -1160,6 +1190,8 @@ function MealOccurrence({ item, unresolved, planRevision, phone = false, board =
   const recipeReturn = mealDayPath(mealSlot, "meals");
   const recipePath = !item.recipeId || !item.recipeRevision ? undefined
     : plannedRecipePath(item.recipeId, BigInt(item.recipeRevision), mealSlot, recipeReturn);
+  const scheduleMealHref = actions.allowMealScheduling && actions.mealCalendarURL
+    ? scheduledMealURL(actions.mealCalendarURL, actions.workspaceId, item, planRevision) : undefined;
   const namedSlot = (target: PrepSlot) => t(copy.namedAllocationSlot, {
     day: formatWeekday(target.date), slot: mealSlotLabel(target.slotName),
   });
@@ -1182,6 +1214,7 @@ function MealOccurrence({ item, unresolved, planRevision, phone = false, board =
           {finding.reasons.map((reason, index) => <span key={`${reason.code}:${index}`}>{savedPlanReasonText(t, reason)}</span>)}
         </span> : unresolved && <span className="week-meal-review" role="status"><strong>{t(copy.eligibilityReview)}</strong><span>{unresolvedMessage(unresolved)}</span></span>;
   const mealActions = <div className="week-meal-actions">
+        {scheduleMealHref && <a href={scheduleMealHref} target="_blank" rel="noreferrer">{t(strings.mealCalendar.scheduleMeal)}</a>}
         {recipePath && <Link data-testid={selectors.weekMeal.openRecipe({ recipe: item.recipeId })} to={recipePath}>{t(strings.weekPrep.openRecipe)}</Link>}
         <Link to={exploreSlotPath(date, slotName, planRevision, item.recipeId)}>{t(unresolved || finding ? copy.reviewOptions : copy.exploreOptions)}</Link>
         {item.recipeId && <button type="button" onClick={() => actions.onSwap(date, slotName, repairLock)}>{t(repairLock ? copy.unlockAndReview : copy.swapMeal)}</button>}

@@ -1,13 +1,14 @@
 // [REQ:PLAN-P0-005]
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { useLocation } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { create } from "@bufbuild/protobuf";
 import { WorkItemSchema, WorkItemStatus } from "@vrooli/proto-types/personal-planner/v1/work/work_pb";
 import { ListTodayAllocationsResponseSchema } from "@vrooli/proto-types/personal-planner/v1/calendar/calendar_pb";
 import { FocusSessionSchema } from "@vrooli/proto-types/personal-planner/v1/focus/focus_pb";
 
-import { renderWithProviders } from "../test-utils";
+import { expectNoA11yViolations, renderWithProviders } from "../test-utils";
 import { DashboardPage } from "./DashboardPage";
 import { fetchRoutineOccurrences, fetchTodayAllocations } from "../api/calendar";
 import { completeWorkItem, createWorkItem, fetchWorkItems, snoozeWorkItem } from "../api/work";
@@ -216,6 +217,38 @@ describe("Observatory Today", () => {
     expect(await screen.findByRole("region", { name: "Next step" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Next step" })).toHaveTextContent("Write the brief");
     expect(screen.queryByRole("button", { name: "Capture task" })).not.toBeInTheDocument();
+  });
+
+  it("explains an empty day honestly and takes first-use planning straight to Plan", async () => {
+    await i18n.changeLanguage("en");
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    vi.mocked(fetchWorkItems).mockResolvedValue([]);
+    vi.mocked(fetchTodayAllocations).mockResolvedValue(emptyPlan);
+    vi.mocked(fetchCurrentFocus).mockResolvedValue(noFocus);
+    function CurrentPath() {
+      return <output data-testid="route-path">{useLocation().pathname}</output>;
+    }
+    const { container } = renderWithProviders(<><DashboardPage /><CurrentPath /></>);
+
+    const emptyState = await screen.findByTestId("feedback.empty-state");
+    expect(emptyState).toHaveAttribute("data-density", "compact");
+    expect(emptyState).toHaveTextContent("Capture a task, then open Plan to choose when it fits.");
+    await expectNoA11yViolations(container);
+    await userEvent.click(screen.getByRole("button", { name: "Open plan" }));
+    expect(screen.getByTestId("route-path")).toHaveTextContent("/plan");
+  });
+
+  it("keeps first-use manual capture discoverable through the shared selector on mobile", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    vi.mocked(fetchWorkItems).mockResolvedValue([]);
+    vi.mocked(fetchTodayAllocations).mockResolvedValue(emptyPlan);
+    vi.mocked(fetchCurrentFocus).mockResolvedValue(noFocus);
+    renderWithProviders(<DashboardPage />);
+
+    await userEvent.click(await screen.findByTestId("today-capture-trigger"));
+    expect(await screen.findByRole("dialog", { name: "Capture task" })).toBeInTheDocument();
+    expect(screen.getByTestId("today-capture-title")).toBeVisible();
+    expect(screen.getByTestId("today-capture-minutes")).toBeVisible();
   });
 
   it("renders the first real work item from the work domain", async () => {

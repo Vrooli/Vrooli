@@ -5,7 +5,7 @@
   "journey": {
     "id": "set-up-kitchen",
     "title": "Set up the kitchen",
-    "purpose": "Choose equipment through the tiles and scene, adjust a device's functions, see which future meals a removal affects, and change a required preference with its conflicts previewed.",
+    "purpose": "Choose equipment from the catalog, see meal-fit counts update, record physical device capabilities, and change a required preference with its conflicts previewed.",
     "prd_refs": [
       "OT-P0-020",
       "OT-P0-006",
@@ -17,20 +17,20 @@
     {
       "page": "kitchen",
       "state": "equipment-tab",
-      "intent": "Select appliances with the tiles and watch the scene reflect them.",
+      "intent": "Select an appliance with a direct catalog control and see the saved equipment count and meal-fit summary.",
       "via": "equipment-tile"
     },
     {
       "page": "kitchen",
       "state": "equipment-details",
-      "intent": "Open a device's details from a scene marker or tile and set its functions.",
-      "via": "scene-marker"
+      "intent": "Record a physical device and choose only the functions it supports.",
+      "via": "device-editor"
     },
     {
       "page": "kitchen",
-      "state": "equipment-removal-preview",
-      "intent": "Remove an appliance and review the affected future meals.",
-      "via": "removal-preview"
+      "state": "equipment-removal",
+      "intent": "Remove an appliance in one click and confirm the saved meal-fit summary updates without a confirmation step.",
+      "via": "equipment-tile"
     },
     {
       "page": "kitchen",

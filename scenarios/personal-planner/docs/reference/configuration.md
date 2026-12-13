@@ -26,6 +26,7 @@ scenario starts a separate listener process.
 | _(none)_ | — | The SQLite file location is **not** configurable through the environment. It is resolved from the scenario id by `api-core/storage`, so no inherited variable can point one scenario at another's database. Set `VROOLI_STORAGE_ROOT` to relocate the whole storage tree for a test run. |
 | `API_TOKEN` | unset | Shared bearer token for CLI ↔ API auth (only enforce in production deployments). |
 | `UI_BASE_URL` | (resolved by `@vrooli/api-base`) | External UI URL when the scenario is iframe-embedded. |
+| `PERSONAL_PLANNER_PORTFOLIO_READER` | unset | Optional JSON argv array for Portfolio's read-only CLI, e.g. `["python3","/opt/portfolio/steward/bin/steward.py"]`. In `personal_local` mode, an unset value discovers `${HOME}/.vrooli/portfolio/steward/bin/steward.py` for the same OS user on the same host. Other modes/deployments use explicit argv. The schedule refresh appends `portfolio-schedule-projection`; the line-specific milestone refresh appends `portfolio-projection --line <ID>`. Never use a shell string. See [Portfolio read operations](../operations/PORTFOLIO.md). |
 
 The browser UI does not read `API_PORT` directly. It resolves API calls through
 the UI origin, and `ui/server.js` proxies `/api/*` plus the scenario's Connect

@@ -8,15 +8,22 @@ import (
 )
 
 type Allocation struct {
-	ID, WorkItemID, Title, SourceLabel, LocalDate, State, CarriedFromID string
-	StartMinutes, DurationMinutes                                       int
-	SetupMinutes                                                        int
-	Dated                                                               bool
-	WorkCompleted                                                       bool
-	Locked                                                              bool
-	Revision                                                            int64
-	ParentAllocationID                                                  string
-	CreatedAt                                                           time.Time
+	ID                 string    `json:"id"`
+	WorkItemID         string    `json:"workItemId"`
+	Title              string    `json:"title"`
+	SourceLabel        string    `json:"sourceLabel"`
+	LocalDate          string    `json:"localDate"`
+	State              string    `json:"state"`
+	CarriedFromID      string    `json:"carriedFromId,omitempty"`
+	StartMinutes       int       `json:"startMinutes"`
+	DurationMinutes    int       `json:"durationMinutes"`
+	SetupMinutes       int       `json:"setupMinutes"`
+	Dated              bool      `json:"dated"`
+	WorkCompleted      bool      `json:"workCompleted"`
+	Locked             bool      `json:"locked"`
+	Revision           int64     `json:"revision"`
+	ParentAllocationID string    `json:"parentAllocationId,omitempty"`
+	CreatedAt          time.Time `json:"createdAt"`
 }
 
 type CreateInput struct {

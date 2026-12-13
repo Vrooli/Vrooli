@@ -13,7 +13,7 @@ const capability: SourceCapability = {
   version: 1, validation: "owner-presented observed revision", live: false, allowedActions: ["preview", "accept", "release"],
 };
 const review: SourceIntentEntry = {
-  id: "review-1", state: "pending", intent: {
+  id: "review-1", state: "pending", workItemId: "work-1", intent: {
     schemaVersion: 1,
     source: { appId: "agent-work", objectType: "run_review", objectId: "run-1", sourceRevision: "original-run-revision", sequence: 1 },
     title: "Review the run", kind: "human_work", attention: "exclusive", effort: { basis: "source", remaining: { centralMinutes: 30 } },
@@ -85,11 +85,53 @@ describe("filtered source scheduling", () => {
     expect(screen.getByText(copy.state.scheduled)).toBeInTheDocument();
   });
 
+  it("keeps Content Desk effort unknown until the owner records a Planner estimate and labels wanted-by separately", async () => {
+    const contentCapability: SourceCapability = {
+      id: "content-desk", displayName: "Content Desk work intent", supportedKinds: ["human_work"], version: 1,
+      validation: "approved owner metadata", live: false, allowedActions: ["preview", "accept", "release"],
+    };
+    let entry: SourceIntentEntry = {
+      id: "content-entry", state: "pending", workItemId: "planner-work-7", intent: {
+        schemaVersion: 1,
+        source: { appId: "content-desk", objectType: "marketing.work-intent", objectId: "marketing-work-7", sourceRevision: "draft-rev-7", sequence: 2, sourceItemRevision: 2 },
+        title: "Review Content Desk work", kind: "human_work", attention: "exclusive",
+        effort: { basis: "source", remaining: { centralMinutes: null } },
+        timing: { zone: "America/New_York", wantedByDate: "2026-12-12" },
+        ownerRoute: "/content?workIntentId=marketing-work-7", observedAt: "2026-12-10T12:00:00Z",
+        completionMeaning: "reviewed", ownerStatus: "open",
+        constraints: { version: "planner-content-desk-v1", validatedAt: "2026-12-10T12:00:00Z", validUntil: "2027-01-09T12:00:00Z", allowedActions: ["reserve_work"] },
+      },
+    };
+    const { command } = mockSource(() => [entry], (path, body) => {
+      if (path === `/intents/${entry.id}/planner-estimate`) {
+        entry = { ...entry, state: "ready", intent: { ...entry.intent, plannerEstimateMinutes: (body as { minutes: number }).minutes } };
+        return Response.json(entry);
+      }
+      if (path.endsWith("/preview")) return Response.json({ ...slot, durationMinutes: 45 });
+      if (path.endsWith("/apply")) return Response.json({ ...entry, state: "scheduled", allocationId: "planner-allocation-7", allocationRevision: 1 });
+      return Response.json({}, { status: 404 });
+    }, () => entry, contentCapability);
+
+    showPage(entry.id, "content-desk");
+    await screen.findByText("Review Content Desk work");
+    expect(await screen.findByText(copy.unknownEffort)).toBeInTheDocument();
+    expect(screen.getByText(copy.wantedBy)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: copy.preview })).toBeNull();
+    const estimate = screen.getByLabelText(copy.plannerEstimate);
+    await userEvent.type(estimate, "45");
+    await userEvent.click(screen.getByRole("button", { name: copy.recordPlannerEstimate }));
+    await waitFor(() => expect(command).toHaveBeenCalledWith(`/intents/${entry.id}/planner-estimate`, expect.objectContaining({ minutes: 45 })));
+    await waitFor(() => expect(screen.getByText(copy.plannerMinutes, { exact: false })).toBeInTheDocument());
+    expect(screen.getByLabelText(copy.date)).toHaveValue("");
+    expect(screen.getByText("draft-rev-7")).toBeInTheDocument();
+    expect(screen.getByText("planner-work-7")).toBeInTheDocument();
+  });
+
   it("shows a cancellation with the existing accepted reservation until its revision is released", async () => {
     const tombstone = { schemaVersion: 1, removed: true, source: { ...review.intent.source, sequence: 2, sourceRevision: "canceled-run-revision" } };
     let entry: SourceIntentEntry = { ...reserved, state: "needs_review", intent: tombstone };
     const { command } = mockSource(() => [entry], () => {
-      entry = { id: review.id, state: "withdrawn", intent: tombstone };
+      entry = { id: review.id, state: "withdrawn", workItemId: reserved.workItemId, intent: tombstone };
       return Response.json(entry);
     });
     showPage();
@@ -112,7 +154,7 @@ describe("filtered source scheduling", () => {
     };
     let entry: SourceIntentEntry = { ...reserved, intent: pending };
     const { command } = mockSource(() => [entry], () => {
-      entry = { id: review.id, state: "withdrawn", intent: completed };
+      entry = { id: review.id, state: "withdrawn", workItemId: reserved.workItemId, intent: completed };
       return Response.json(entry);
     }, undefined, { ...capability, id: appId, supportedKinds: ["human_work"] });
     const user = userEvent.setup();
@@ -172,7 +214,7 @@ describe("filtered source scheduling", () => {
     const envelope = { idempotencyKey: "nooch-removed-slot", intent };
     let entry: SourceIntentEntry = { ...reserved, intent: { ...review.intent, source: { ...source, sequence: 1 } } };
     const { command } = mockSource(() => [entry], (path) => {
-      entry = path.endsWith("/release") ? { id: review.id, intent, state: "withdrawn" } : { ...reserved, intent, state: "needs_review" };
+      entry = path.endsWith("/release") ? { id: review.id, intent, state: "withdrawn", workItemId: reserved.workItemId } : { ...reserved, intent, state: "needs_review" };
       return Response.json(entry);
     }, undefined, { ...capability, id: appId, supportedKinds: ["human_work"] });
     const fragment = "#" + new URLSearchParams({ "source-intent": JSON.stringify(envelope) }).toString();

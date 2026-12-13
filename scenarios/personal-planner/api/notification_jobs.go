@@ -49,13 +49,13 @@ func plannerNoticeSetup(open func() (*credentialauthority.Authority, error)) fun
 	}
 }
 
-func startPlannerReminders(parent context.Context, workspaces *workspaceaccess.Store, clock schedule.Clock, sender *review.HubSender, setup func() review.DeliverySetup, logger *log.Logger) func() {
+func startPlannerReminders(parent context.Context, workspaces *workspaceaccess.Store, clock schedule.Clock, sender *review.HubSender, setup func() review.DeliverySetup, logger *log.Logger, reader review.PortfolioReader) func() {
 	if sender == nil {
 		return func() {}
 	}
 	ctx, cancel := context.WithCancel(parent)
 	done := make(chan struct{})
-	dispatcher := review.Dispatcher{Clock: clock, Hub: sender, Setup: setup, ReadFocus: plannerFocusPhase}
+	dispatcher := review.Dispatcher{Portfolio: reader, Clock: clock, Hub: sender, Setup: setup, ReadFocus: plannerFocusPhase}
 	go func() {
 		defer close(done)
 		ticker := time.NewTicker(20 * time.Second)

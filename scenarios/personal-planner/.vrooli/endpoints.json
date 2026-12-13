@@ -137,6 +137,42 @@
       "category": "focus"
     },
     {
+      "id": "calendar_preview_allocation_move",
+      "path": "/api/v1/calendar/move-proposals",
+      "method": "POST",
+      "summary": "Preview moving an accepted allocation",
+      "description": "Checks a proposed date and time against current capacity, work session policy, prerequisites, calendar events, and the allocation revision without changing the accepted schedule.",
+      "category": "calendar",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract."
+      }
+    },
+    {
+      "id": "calendar_apply_allocation_move",
+      "path": "/api/v1/calendar/move-proposals/{proposalID}/apply",
+      "method": "POST",
+      "summary": "Apply a reviewed allocation move",
+      "description": "Applies a current move proposal only while its schedule and allocation revisions still match; retries are idempotent.",
+      "category": "calendar",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract."
+      }
+    },
+    {
+      "id": "calendar_undo_allocation_move",
+      "path": "/api/v1/calendar/move-proposals/{proposalID}/undo",
+      "method": "POST",
+      "summary": "Undo a reviewed allocation move",
+      "description": "Restores the previous placement only if the moved allocation is unchanged and the original slot remains feasible; otherwise returns a reverse preview.",
+      "category": "calendar",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract."
+      }
+    },
+    {
       "id": "calendar_events",
       "path": "/api/v1/calendar/events",
       "method": "GET",
@@ -710,6 +746,78 @@
       "rest_exception": {
         "reason": "browser_surface",
         "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+      }
+    },
+    {
+      "id": "portfolio_read_schedule",
+      "path": "/api/v1/portfolio-read/schedule",
+      "method": "GET",
+      "summary": "Read Planner's saved Portfolio schedule observation and last-good copy",
+      "description": "",
+      "category": "portfolio-read",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Versioned read-only Portfolio projection imported into the owner's private Planner workspace."
+      }
+    },
+    {
+      "id": "portfolio_read_schedule_refresh",
+      "path": "/api/v1/portfolio-read/schedule/refresh",
+      "method": "POST",
+      "summary": "Refresh and save the versioned Portfolio schedule observation",
+      "description": "",
+      "category": "portfolio-read",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Versioned read-only Portfolio projection imported into the owner's private Planner workspace."
+      }
+    },
+    {
+      "id": "portfolio_read_current",
+      "path": "/api/v1/portfolio-read/projection",
+      "method": "GET",
+      "summary": "Read the latest Portfolio observation and local acceptance state",
+      "description": "",
+      "category": "portfolio-read",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Versioned read-only Portfolio projection imported into the owner's private Planner workspace."
+      }
+    },
+    {
+      "id": "portfolio_read_refresh",
+      "path": "/api/v1/portfolio-read/projection",
+      "method": "POST",
+      "summary": "Reconcile a complete versioned Portfolio projection into this private workspace",
+      "description": "",
+      "category": "portfolio-read",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Versioned read-only Portfolio projection imported into the owner's private Planner workspace."
+      }
+    },
+    {
+      "id": "portfolio_read_refresh_source",
+      "path": "/api/v1/portfolio-read/refresh/{line}",
+      "method": "POST",
+      "summary": "Read the independent Portfolio CLI and reconcile its versioned projection",
+      "description": "",
+      "category": "portfolio-read",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Versioned read-only Portfolio projection imported into the owner's private Planner workspace."
+      }
+    },
+    {
+      "id": "portfolio_read_set_acceptance",
+      "path": "/api/v1/portfolio-read/projection/{ref}/acceptance",
+      "method": "POST",
+      "summary": "Accept or undo a local planning baseline for a Portfolio item",
+      "description": "",
+      "category": "portfolio-read",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Versioned read-only Portfolio projection imported into the owner's private Planner workspace."
       }
     },
     {

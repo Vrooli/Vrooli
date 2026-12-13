@@ -585,7 +585,7 @@ export function TodayPage() {
       </div>}
       {state === "ready" && error && !swapOpen && <p role="alert" className="rounded border border-app-danger bg-app-surface-muted p-4 text-app-danger">{error}</p>}
       <ActualDraftReview title={t(strings.actualDrafts.portionTitle)} {...intakeDrafts} summarize={summarizePortionDraft}
-        validate={validatePortionDraft} confirm={confirmPortion} onAlreadyRecorded={() => setIntakeRefresh((current) => current + 1)} />
+        validate={validatePortionDraft} commit={confirmPortion} onAlreadyRecorded={() => setIntakeRefresh((current) => current + 1)} />
       {state === "ready" && staleToday && <section className="today-stale-review" aria-label={t(strings.today.day.staleReview)}>
         <h2>{t(strings.today.day.staleHeading)}</h2>
         <p>{t(strings.today.day.staleDescription)}</p>
@@ -780,9 +780,10 @@ export function TodayPage() {
           </ul>)}
         <Link className="today-text-action" to="/nutrition#nutrition-supplement-intake">{t(strings.nutritionPage.supplementIntake.heading)}</Link>
       </section>}
-      {swapOpen && <><div className="today-swap-backdrop" aria-hidden="true" /><div ref={swapSheet} role="dialog" aria-labelledby="today-swap-heading" aria-modal="true" className="today-swap-sheet">
-        <header className="today-swap-header">
-          <h2 id="today-swap-heading">{t(strings.today.swap.heading)}</h2>
+      {swapOpen && <>
+      <div className="today-swap-backdrop" aria-hidden="true" />
+      <div ref={swapSheet} role="dialog" aria-labelledby="today-swap-heading" aria-modal="true" className="today-swap-sheet">
+        <header className="today-swap-header"><h2 id="today-swap-heading">{t(strings.today.swap.heading)}</h2>
           {!swapPreview && <button type="button" className="today-secondary-action" onClick={closeSwap}>{t(strings.actions.cancel)}</button>}
         </header>
         {error && <p role="alert" className="rounded border border-app-danger bg-app-surface-muted p-4 text-app-danger">{error}</p>}
@@ -821,7 +822,6 @@ export function TodayPage() {
           actions={[
             { id: "apply-swap", label: swapNeedsImpactReview ? t(strings.actions.applyChanges) : t(strings.actions.confirmSwap), onSelect: () => void applySwap(), primary: true },
             { id: "choose-another-meal", label: t(strings.actions.chooseAnother), onSelect: () => { returnToSwapChoices.current = true; setReplacementId(""); setSwapPreview(undefined); setError(undefined); } },
-            { id: "cancel-swap", label: t(strings.actions.cancel), onSelect: closeSwap },
           ]}
         />}
       </div></>}

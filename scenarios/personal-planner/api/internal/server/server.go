@@ -17,8 +17,8 @@ import (
 	"personal-planner/internal/module"
 
 	"github.com/vrooli/api-core/schedule"
+	coreServer "github.com/vrooli/api-core/server"
 
-	"github.com/gorilla/handlers"
 	"github.com/gorilla/mux"
 )
 
@@ -72,5 +72,5 @@ func New(d Deps, modules ...module.Module) *Server {
 // middleware. This is what main.go listens on and what
 // internal/testutil/httpx.NewLiveServer wraps for handler tests.
 func (s *Server) Handler() http.Handler {
-	return handlers.RecoveryHandler()(s.router)
+	return coreServer.RecoveryMiddleware(s.deps.Logger)(s.router)
 }

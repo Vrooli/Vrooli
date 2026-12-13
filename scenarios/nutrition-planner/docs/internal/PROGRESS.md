@@ -1237,7 +1237,7 @@ healthy. The historical image-spend record is incomplete, so no new generation
 was submitted against the US$15 cap. A-012 and OF-010 remain open.
 
 The API log explains the EOF: `models.ExplainResolution` spends 30 seconds
-running `/home/matthalloran8/.vrooli/bin/vrooli host inventory --json`, which
+running `~/.vrooli/bin/vrooli host inventory --json`, which
 times out while that installed CLI attempts its one-time source refresh. A
 supported Image Tools restart was attempted; the lifecycle started preparing
 replacement artifacts but failed during compiler-closure capture after the
@@ -1709,7 +1709,7 @@ surface observation, not exact-build qualification or a full week-flow pass.
 
 Against the healthy running build `sha256:6ab3e1b127f39ee73123de796d7c53961f930181f1a82132c4b9f38bd4f444b3`, a read-only fixed-seed GeneratePlan preview used 28 explicit breakfast/lunch/dinner/snack slots over seven dates. It assigned all 28 slots across 12 recipe identities with no unresolved slots or bounded search; all seven daily nutrition assessments remained incomplete, and evaluation was incomplete due to missing comparable portion prices. The objective version was `normalized-loss-v4-weighted-repetition`. No apply was performed.
 
-A read-only GetPlan of the current saved revision found 24 occurrences across six dates, 11 recipe identities, and six incomplete daily assessments. The saved plan is therefore not yet a complete seven-day baseline. Raw request/response artifacts with mode 0600 and their hashes are retained in the local proving workspace at `/home/matthalloran8/.vrooli/research/topics/nutrition-planner-maturity/work/NP3/evidence/current-profile-2026-12-10/`; the summary is in `work/NP3/EVIDENCE-2026-12-09.md`. A second synthetic profile could not be captured through the live service: its local-workspace boundary returned 404 for the demo workspace. Use an isolated Test Genie/routed database for the contrasting profile; no extra live workspace was created.
+A read-only GetPlan of the current saved revision found 24 occurrences across six dates, 11 recipe identities, and six incomplete daily assessments. The saved plan is therefore not yet a complete seven-day baseline. Raw request/response artifacts with mode 0600 and their hashes are retained in the local proving workspace at `~/.vrooli/research/topics/nutrition-planner-maturity/work/NP3/evidence/current-profile-2026-12-10/`; the summary is in `work/NP3/EVIDENCE-2026-12-09.md`. A second synthetic profile could not be captured through the live service: its local-workspace boundary returned 404 for the demo workspace. Use an isolated Test Genie/routed database for the contrasting profile; no extra live workspace was created.
 
 The isolated handler fixtures provide two contrasting seven-day cases without touching the serving database. Focused command `go test ./handlers/planning -run '^(TestSevenDayVeganProteinWindowReconcilesAfterReopen|TestSevenDayVeganSoyAllergyProfileKeepsEligibilityAfterReopen)$' -count=1` passed both after the current-generator baseline assertion was refreshed. The tight-protein profile pins the current effort-only output and proves the default and variety priorities produce less repetition, keep three different meals per day, and remain in the fixture's 90–100 g/day protein range. It now also requires exact generated-to-reopened occurrence identity and independently reconciles all 15 tracked nutrient subtotals and completeness flags from pinned food rows on both sides of apply/reopen. Daily target validity windows in the fixture are date-scoped, preventing duplicate targets from accumulating across days. The soy-allergy profile verifies all 21 assignments exclude soy, reconciles nutrient totals, applies the plan and checks the reopened revisions. The oracle covers Silk's dated per-100-ml label row, sunflower seeds and iodized salt used by current meal choices. These are synthetic handler fixtures, not a second real-data profile or held-out week comparison.
 
@@ -2300,3 +2300,122 @@ yield as open. Updated attempt SHA-256:
 This narrows the blocker accurately; the meal remains unqualified because
 provenance/owner approval, hands-on cook/yield, nutrient adequacy, routed product
 import/reopen, and integrated receipts remain open.
+
+### 2026-12-10 — Directional meal slots and food-link evidence
+
+Completed directional suggested-slot to planned-slot preferences, including a
+legacy scalar migration, advisory Explore reasons, and persisted UI controls.
+Food matching now auto-links only one exact normalized name-plus-preparation
+concept; ambiguous or missing matches remain unresolved. The CLI can inspect
+recipe link and nutrient coverage, search/review/save food records, and
+revision-check an explicit `recipe link-food` mutation. Unreported nutrient
+values remain unknown.
+
+Focused verification passed for food-match ambiguity/latest-revision cases,
+legacy preference migration, directional ranking, preference save/reset,
+Explore advisory availability, recipe CLI idempotency/conflict handling, and
+the Personal Planner typed-provenance API regression. In particular,
+`TestStarterWeekAndExploreUseSavedMealTimes` now uses the current starter
+catalogue, a frozen target-search clock, and advisory slot assertions; it passes
+with deterministic choices and persisted-plan reopen.
+
+Two Test Genie Nutrition Planner receipts, `2168d225-3e07-489c-b9c3-24bc77755cc9`
+and `6850b60a-8dbf-418f-be77-a686f3d4e9cc`, ended `FAILED` because relevant
+shared inputs changed during execution. The first captured 719 experience
+findings, unit command failures in API/CLI/UI, and three workflow errors; the
+workflow provider reported unavailable Test Genie seed-lease health and missing
+paired routed cleanup proof. A fresh clean full-suite verdict is still open.
+The Personal Planner receipt `f031328a-5f20-4543-a66e-fe2d05379158` also ended
+`FAILED` on input identity change. The typed Nutrition-to-Planner BAS handoff
+remains unqualified until a stable-identity routed run can exercise its
+synthetic case. OT-P0-022 and OT-P0-023 are implemented and covered by focused
+checks; OT-P1-008 remains open pending routed end-to-end acceptance.
+
+Follow-up verification on 2026-12-10 expanded the evidence at each handoff
+boundary. The Nutrition Planner `ScheduleMealLink` UI tests pass 11/11, covering
+typed URL construction for meal, prep, cook, shopping, and fast plus shopping
+handoff. Personal Planner `nutritionCalendarHandoff` UI tests pass 6/6,
+including provenance parsing and invalid-kind/interval/recipe rejection. The
+Personal Planner API reconciliation regression passes across all five event
+kinds, including immutable-provenance rejection through update. The old
+meal-block URL remains a compatibility path and now enters the same typed
+provenance contract when marked `nutrition.v1`.
+
+The fresh Test Genie CLI status query could not dispatch: its local refresh
+detected shared compiler inputs changing during the build (`source_changed_during_build`).
+The separate Personal Planner run `20261210-062443-8d2c2900` belongs to
+concurrent work and was left untouched; a later read-only status query found it
+terminal failed with docs/proto failures and workflow-provider unavailability.
+It supplies no Nutrition handoff evidence. No stable-identity routed BAS
+acceptance is available yet; OT-P1-008 therefore remains open.
+
+Current-checkout rerun on 2026-12-10 passed the focused API matrix for normalized
+food matching, legacy meal-slot migration, directional ranking, saved/reset
+preferences, and advisory Explore availability. The recipe-link CLI regression
+passed; Personal Planner's five-kind create/reconcile/edit/cancel/restore API
+regression passed; Nutrition Planner handoff URL tests passed 11/11; Personal
+Planner handoff parser tests passed 6/6. Program Runtime's health handler test
+also passes after wiring its immutable build identity into `artifact_build_identity`.
+
+The Program Runtime dependency still could not be brought to a verified healthy
+state. Its first restart failed because API readiness did not arrive within
+the configured 15 seconds; the startup grace was raised to 60 seconds. A retry
+was blocked before dispatch when the local Vrooli CLI refresh detected changing
+shared compiler context. The identity endpoint fix is unit-tested, but the
+scenario restart and Test Genie supervision prerequisite remain unverified.
+
+CLI coverage was completed on 2026-12-10 for the catalog workflow. The new
+`food` package regression exercises `food search`, `food review`, and `food
+save` through their Connect handlers, verifies local workspace scoping and the
+request IDs, and checks next-command guidance; it passes uncached. The recipe
+CLI regression also checks `recipe get` output for linked nutrient-value and
+evidence counts, unknown-not-zero semantics, and the unlinked-ingredient
+follow-up; the focused recipe-link test passes uncached. This closes the local
+CLI behavior-coverage gap while scenario-level acceptance remains subject to
+the routed validation gate described above.
+
+Routed workflow attempt `20261210-073847-fa904537` completed as
+`NOT_EVALUATED`, with failure class `missing_dependency`. Its phase artifact
+reports that `workflow-health` could not evaluate the experience. Provider
+preparation took 3m47s; the Workflow Health lifecycle restart failed during
+setup because host memory pressure (`some.avg10` 30.73%) exceeded the 20% build
+admission ceiling, leaving its API unreachable. This is not BAS acceptance;
+rerun after the provider and host capacity recover.
+
+The readiness review remains not assessable. Its required prerequisite,
+`program-runtime.supervision-sweep` for git-control-tower, could not run because
+Program Runtime had no API (`connect request URL must be absolute` from the
+runtime invocation). The health-field regression is now fixed and tested, but
+both Program Runtime and Workflow Health are currently unreachable. A later
+supported `vrooli scenario start workflow-health --json` attempt was blocked
+before dispatch by another local CLI refresh holding the build lock. The
+documented next route is to start each scenario through `vrooli scenario start`
+and its one-shot `vrooli scenario wait`, then run the selected registered BAS
+case under `personal-planner@shadow`; no commit readiness classification was
+produced.
+
+Follow-up on 2026-12-10: Workflow Health now starts healthy through the
+supported lifecycle path. Its retained fence from the memory-denied restart
+was verified drained with complete inventory and reopened under its exact
+operation owner. Selected run `eeb539ac-fb32-400c-a510-459bf4f2860a` accepted
+the registered typed-handoff BAS case but refused execution because
+`personal-planner@shadow` was not running, so routed isolation could not be
+proven. The supported shadow start was blocked before dispatch by a concurrent
+CLI build lock. This run does not qualify OT-P1-008; rerun with a fresh
+idempotency key after the lock clears. Program Runtime remains unavailable, so
+the git-control-tower readiness review is still not assessable.
+
+The documented `test-genie --auto-start execute nutrition-planner workflow
+--wait --json` command also stopped before dispatch: CLI refresh detected that
+the shared compiler context changed during the build (`source_changed_during_build`).
+No Test Genie suite run was created. Retry after shared source/build activity
+settles; this CLI refresh failure is not workflow test evidence.
+
+A second documented attempt to start `personal-planner@shadow` also stopped
+before dispatch after CLI freshness found source and compiler-context changes
+during build (`source_changed_during_build`); no scenario operation was
+created. Shared CLI refresh activity remains live. Retrying again before those
+inputs settle would repeat the same pre-dispatch failure. The outstanding live
+gates are the shadow target, the new selected BAS run, the Nutrition workflow
+phase, Program Runtime health/supervision-sweep, and the git-control-tower
+readiness review.

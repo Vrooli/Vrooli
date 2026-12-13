@@ -12,7 +12,7 @@ import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 
 const copy = strings.pages.notificationDelivery;
-const kinds = ["fixed", "stop", "focus", "upcoming", "overdue", "goal", "risk", "review", "connection"] as const;
+const kinds = ["fixed", "stop", "focus", "upcoming", "overdue", "goal", "risk", "review", "portfolio", "connection"] as const;
 const statuses = ["in_app", "waiting", "accepted", "retrying", "unresolved", "setup_required", "authority_unavailable"] as const;
 type Kind = (typeof kinds)[number];
 type Preferences = { kinds: Kind[]; review_minute: number; transition_minutes: number };

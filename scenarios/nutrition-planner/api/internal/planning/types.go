@@ -23,6 +23,7 @@ type Candidate struct {
 	PreferenceRank           int
 	MealSlots                []string
 }
+type MealSlotPair struct{ SuggestedSlot, TargetSlot string }
 type (
 	Slot struct {
 		Date             string `json:"date"`
@@ -73,6 +74,7 @@ type (
 		Candidates                                 []Candidate
 		Seed                                       int64
 		CostWeight, EffortWeight, RepetitionWeight float64
+		SlotFrequencies                            map[MealSlotPair]int
 		TemporaryPriorities                        map[MealSlotKey]ObjectiveWeights
 		InputReferences                            []string
 	}

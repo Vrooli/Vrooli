@@ -1,11 +1,7 @@
-.meal-move-dialog {
-  --move-gap: 12px;
-}
-
 .meal-move-origin {
   display: flex;
   align-items: center;
-  gap: var(--move-gap);
+  gap: var(--space-xs);
   margin-block: 16px;
   padding: 12px;
   background: var(--color-surface-muted);
@@ -42,7 +38,7 @@
 .meal-move-result {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
-  gap: var(--move-gap);
+  gap: var(--space-xs);
   margin-block: 12px;
 }
 
@@ -121,4 +117,6 @@
 .week-board-slot[data-meal-drop-ready] {
   outline: 2px dashed var(--color-accent);
   outline-offset: -3px;
+}
+.meal-move-dialog {
 }

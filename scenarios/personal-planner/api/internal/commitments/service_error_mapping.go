@@ -15,6 +15,14 @@ func ToConnectError(err error) error {
 	if errors.As(err, &nf) {
 		return connect.NewError(connect.CodeNotFound, err)
 	}
+	var wf ErrWorkItemNotFound
+	if errors.As(err, &wf) {
+		return connect.NewError(connect.CodeNotFound, err)
+	}
+	var wl ErrWorkItemLookupUnavailable
+	if errors.As(err, &wl) {
+		return connect.NewError(connect.CodeUnavailable, err)
+	}
 	var rc ErrRevisionConflict
 	if errors.As(err, &rc) {
 		return connect.NewError(connect.CodeAborted, err)

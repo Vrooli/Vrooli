@@ -76,6 +76,12 @@ const literalSelectors = {
   },
   weekActions: {
     tools: "week-plan-tools",
+    preparedShortfall: "prepared-shortfall",
+    preparedRepairButton: "prepared-repair-review",
+    preparedRepairChoiceUnresolved: "prepared-repair-choice-unresolved",
+    preparedRepairPreview: "prepared-repair-preview",
+    preparedRepairDialog: "prepared-repair-dialog",
+    preparedRepairError: "prepared-repair-error",
     reviewGroceries: "week-review-groceries",
     replan: "week-replan",
     save: "week-save",

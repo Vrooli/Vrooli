@@ -38,6 +38,7 @@ import (
 	catalogH "nutrition-planner/handlers/catalog"
 	diagnosticsH "nutrition-planner/handlers/diagnostics"
 	eligibilityH "nutrition-planner/handlers/eligibility"
+	fastingH "nutrition-planner/handlers/fasting"
 	jobsH "nutrition-planner/handlers/jobs"
 	nutritionH "nutrition-planner/handlers/nutrition"
 	planningH "nutrition-planner/handlers/planning"
@@ -61,6 +62,7 @@ import (
 	cookingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/cooking"
 	costv1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/cost"
 	eligibilityv1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/eligibility"
+	fastingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/fasting"
 	inventoryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/inventory"
 	jobsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/jobs"
 	nutritionv1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/nutrition"
@@ -75,7 +77,7 @@ import (
 
 // NativeSchemaVersion is the version exposed by SQLite PRAGMA user_version.
 // Advance it only when the shared startup schema and data migrations succeed.
-const NativeSchemaVersion = 4
+const NativeSchemaVersion = 5
 
 // InitializeDatabase is the single native bootstrap path used by API startup
 // and populated-predecessor tests. The version receipt is committed only
@@ -138,6 +140,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, eligibilityH.Endpoints...)
 	out = append(out, jobsH.Endpoints...)
 	out = append(out, planningH.Endpoints...)
+	out = append(out, fastingH.Endpoints...)
 	return out
 }
 
@@ -180,6 +183,7 @@ func AllProtoFiles() []ProtoFileEntry {
 		{Module: "eligibility", File: eligibilityv1.File_nutrition_planner_v1_eligibility_eligibility_proto},
 		{Module: "jobs", File: jobsv1.File_nutrition_planner_v1_jobs_jobs_proto},
 		{Module: "planning", File: planningv1.File_nutrition_planner_v1_planning_planning_proto},
+		{Module: "fasting", File: fastingv1.File_nutrition_planner_v1_fasting_fasting_proto},
 	}
 }
 
@@ -210,5 +214,6 @@ func AllSchemas() []apidb.SchemaProvider {
 		apidb.SchemaProviderFunc(portabilityH.Schema),
 		apidb.SchemaProviderFunc(jobsH.Schema),
 		apidb.SchemaProviderFunc(entitlementsDomain.Schema),
+		apidb.SchemaProviderFunc(fastingH.Schema),
 	}
 }

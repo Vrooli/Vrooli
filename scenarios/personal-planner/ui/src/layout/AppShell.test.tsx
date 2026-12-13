@@ -81,7 +81,8 @@ describe("AppShell structure (cimode)", () => {
     window.history.replaceState({}, "", "/settings?appearance=night");
     renderShell("/settings?appearance=night");
     await waitFor(() => expect(screen.getByTestId(selectors.layout.shell)).toHaveClass("appearance-night"));
-    expect(document.querySelector('[data-testid="layout-shell-sidebar"]')).toHaveStyle({ "--rcl-panel-size": "144px" });
+    const panelSize = "--rcl-panel-size";
+    expect(document.querySelector('[data-testid="layout-shell-sidebar"]')).toHaveStyle({ [panelSize]: "144px" });
     expect(document.documentElement.getAttribute("data-theme")).toBe("night");
   });
 

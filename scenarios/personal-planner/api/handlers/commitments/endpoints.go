@@ -11,4 +11,6 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "commitments_create", Path: c.CommitmentsServiceCreateCommitmentProcedure, Method: "POST", Summary: "Create commitment", Description: "Records a proposed or active promise without inventing acknowledgment.", Category: "commitments"},
 	{ID: "commitments_update_state", Path: c.CommitmentsServiceUpdateCommitmentStateProcedure, Method: "POST", Summary: "Update commitment state", Description: "Moves a commitment through its explicit lifecycle.", Category: "commitments"},
 	{ID: "commitments_revise", Path: c.CommitmentsServiceReviseCommitmentProcedure, Method: "POST", Summary: "Revise commitment", Description: "Stores a new promise revision while retaining the original boundary.", Category: "commitments"},
+	{ID: "commitments_get_work_links", Path: c.CommitmentsServiceGetCommitmentWorkLinksProcedure, Method: "POST", Summary: "Get commitment work links", Description: "Lists linked existing Work identities and their relationship revision.", Category: "commitments"},
+	{ID: "commitments_replace_work_links", Path: c.CommitmentsServiceReplaceCommitmentWorkLinksProcedure, Method: "POST", Summary: "Replace commitment work links", Description: "Replaces linked existing Work identities with optimistic revision safety.", Category: "commitments"},
 }

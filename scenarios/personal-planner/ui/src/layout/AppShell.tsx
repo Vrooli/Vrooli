@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 import { AppShell as LibraryAppShell, type AppShellNavItem } from "@vrooli/react-component-library/AppShell/2";
@@ -12,7 +12,7 @@ import { useTranslation } from "../i18n";
 import { BrandMark } from "./BrandMark";
 import { NAV_ITEMS, isNavItemActive } from "./navItems";
 import { useTheme } from "../theme/ThemeProvider";
-import { useMediaQuery } from "../hooks/useBreakpoint";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { GlobalCapture } from "../components/GlobalCapture";
 
 /**
@@ -87,7 +87,6 @@ export function AppShell() {
       for (const scrollContainer of pageScrollers) {
         resetElementScroll(scrollContainer);
       }
-      if (window.scrollX || window.scrollY) window.scrollTo({ top: 0, left: 0, behavior: "auto" });
     };
     resetPageScroll();
     const sidebar = moved ? document.querySelector<HTMLElement>("[data-rcl-sidebar-shell]") : null;
@@ -175,11 +174,6 @@ export function AppShell() {
         mobileNav={SHELL.mobileNav}
         mainMode={SHELL.mainMode}
         mainClassName="planner-app-main"
-        renderLink={(item, { href, children, onClick, ...rest }) => (
-          <NavLink to={href} end={item.id === "brand" || NAV_ITEMS.find((entry) => entry.key === item.id)?.end === true} onClick={onClick} {...rest}>
-            {children}
-          </NavLink>
-        )}
         onNavigate={(item) => navigate(item.href)}
         navigationLabel={t(strings.layout.navigationLabel)}
         mobileNavigationLabel={t(strings.layout.mobileNavigationLabel)}

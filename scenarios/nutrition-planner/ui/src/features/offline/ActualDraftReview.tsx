@@ -12,13 +12,13 @@ type Props<D extends ActualDraft> = {
   error: string;
   summarize: (draft: D) => string;
   validate: (draft: D) => Promise<DraftReview>;
-  confirm: (draft: D) => Promise<void>;
+  commit: (draft: D) => Promise<void>;
   save: (draft: D) => boolean;
   remove: (draft: D) => void;
   onAlreadyRecorded?: (draft: D) => void;
 };
 
-export function ActualDraftReview<D extends ActualDraft>({ title, drafts, online, error, summarize, validate, confirm, save, remove, onAlreadyRecorded }: Props<D>) {
+export function ActualDraftReview<D extends ActualDraft>({ title, drafts, online, error, summarize, validate, commit, save, remove, onAlreadyRecorded }: Props<D>) {
   const { t } = useTranslation();
   const checking = useRef(false);
   const [busy, setBusy] = useState("");
@@ -52,7 +52,7 @@ export function ActualDraftReview<D extends ActualDraft>({ title, drafts, online
           setReview({ id: draft.id, result });
         } else {
           try {
-            await confirm(draft);
+            await commit(draft);
           } catch (reason) {
             if (connectionFailed(reason)) save({ ...draft, receiptUnconfirmed: true });
             throw reason;

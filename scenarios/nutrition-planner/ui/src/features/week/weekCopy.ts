@@ -34,7 +34,6 @@ export function userControlledSlotLabel(meal: Pick<PlanDraft["occurrences"][numb
 
 const translationForUnresolved = new Map<string, WeekKey>([
   ["no_eligible_meal", copy.noEligible],
-  ["no_meal_slot_match", copy.noSlotMatch],
   ["locked_recipe_ineligible", copy.lockedIneligible],
   ["selected_recipe_ineligible", copy.selectedIneligible],
 ]);

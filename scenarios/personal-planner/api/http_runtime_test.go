@@ -10,10 +10,10 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/stretchr/testify/require"
-	"github.com/vrooli/api-core/module"
 	"github.com/vrooli/api-core/storage"
 
 	accessH "personal-planner/handlers/access"
+	"personal-planner/internal/module"
 )
 
 func TestPlannerHTTPBoundaryRecoversBeforeWritingAndKeepsQueriesOutOfLogs(t *testing.T) {

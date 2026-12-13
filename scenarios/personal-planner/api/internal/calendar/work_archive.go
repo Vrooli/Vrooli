@@ -23,6 +23,7 @@ func RestoreArchivedWorkAllocations(ctx context.Context, tx *sql.Tx, clock sched
 	if err != nil {
 		return err
 	}
+	defer rows.Close()
 	var ids []string
 	for rows.Next() {
 		var id string

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { getSpatialNav } from "@vrooli/iframe-bridge/spatial";
-import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1.3.8";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { OverlayActionBar, type OverlayActionList } from "@vrooli/react-component-library/OverlayActionBar/1";
 
 type PlannerDialogProps = Omit<ComponentProps<typeof ResponsiveDialog>, "title" | "footer"> & {

@@ -14,6 +14,7 @@ const (
 	AgentWorkSource        = "agent-work"
 	AgentManagerSource     = "agent-manager"
 	NutritionPlannerSource = "nutrition-planner"
+	ContentDeskSource      = "content-desk"
 	contractVersion        = 1
 	dateLayout             = "2006-01-02"
 )
@@ -42,6 +43,10 @@ func Capabilities() []Capability {
 		ID: NutritionPlannerSource, DisplayName: "Nooch meal prep", SupportedKinds: []string{"human_work"},
 		SupportedObjectTypes: []string{"meal_prep"}, Version: contractVersion,
 		Validation: "owner-presented saved meal plan revision", AllowedActions: []string{"preview", "accept", "release"},
+	}, {
+		ID: ContentDeskSource, DisplayName: "Content Desk work intent", SupportedKinds: []string{"human_work"},
+		SupportedObjectTypes: []string{"marketing.work-intent"}, Version: contractVersion,
+		Validation: "approved owner metadata; Planner-owned estimate required when source effort is unknown", AllowedActions: []string{"preview", "accept", "release"},
 	}}
 }
 
@@ -60,25 +65,32 @@ type Delivery struct {
 }
 
 type Intent struct {
-	SchemaVersion int          `json:"schemaVersion"`
-	Source        Reference    `json:"source"`
-	Removed       bool         `json:"removed,omitempty"`
-	Outcome       string       `json:"outcome,omitempty"`
-	Title         string       `json:"title,omitempty"`
-	Kind          string       `json:"kind,omitempty"`
-	Attention     string       `json:"attention,omitempty"`
-	Effort        *Effort      `json:"effort,omitempty"`
-	Timing        *Timing      `json:"timing,omitempty"`
-	Constraints   *Constraints `json:"constraints,omitempty"`
+	SchemaVersion     int          `json:"schemaVersion"`
+	Source            Reference    `json:"source"`
+	Removed           bool         `json:"removed,omitempty"`
+	Outcome           string       `json:"outcome,omitempty"`
+	Title             string       `json:"title,omitempty"`
+	Kind              string       `json:"kind,omitempty"`
+	Attention         string       `json:"attention,omitempty"`
+	Effort            *Effort      `json:"effort,omitempty"`
+	Timing            *Timing      `json:"timing,omitempty"`
+	Constraints       *Constraints `json:"constraints,omitempty"`
+	OwnerRoute        string       `json:"ownerRoute,omitempty"`
+	ObservedAt        *time.Time   `json:"observedAt,omitempty"`
+	CompletionMeaning string       `json:"completionMeaning,omitempty"`
+	OwnerStatus       string       `json:"ownerStatus,omitempty"`
+	// PlannerEstimateMinutes is set only by Planner's private estimate operation.
+	PlannerEstimateMinutes *int `json:"plannerEstimateMinutes,omitempty"`
 }
 
 type Reference struct {
-	AppID          string `json:"appId"`
-	ObjectType     string `json:"objectType"`
-	ObjectID       string `json:"objectId"`
-	OccurrenceKey  string `json:"occurrenceKey,omitempty"`
-	SourceRevision string `json:"sourceRevision"`
-	Sequence       int64  `json:"sequence"`
+	AppID              string `json:"appId"`
+	ObjectType         string `json:"objectType"`
+	ObjectID           string `json:"objectId"`
+	OccurrenceKey      string `json:"occurrenceKey,omitempty"`
+	SourceRevision     string `json:"sourceRevision"`
+	Sequence           int64  `json:"sequence"`
+	SourceItemRevision int64  `json:"sourceItemRevision,omitempty"`
 }
 
 type Effort struct {
@@ -96,6 +108,7 @@ type Remaining struct {
 type Timing struct {
 	Zone            string   `json:"zone,omitempty"`
 	PreferredDate   string   `json:"preferredLocalDate,omitempty"`
+	WantedByDate    string   `json:"wantedByDate,omitempty"`
 	EligibleWindows []Window `json:"eligibleWindows,omitempty"`
 }
 
@@ -129,6 +142,9 @@ func ValidateDelivery(delivery Delivery, now time.Time) error {
 	if !exists || in.SchemaVersion != capability.Version {
 		return Invalid{"choose a registered source and supported schema version"}
 	}
+	if in.PlannerEstimateMinutes != nil {
+		return Invalid{"Planner estimates must be entered through the Planner-owned estimate operation"}
+	}
 	if !slices.Contains(capability.SupportedObjectTypes, src.ObjectType) {
 		return Invalid{"this source does not support that object type"}
 	}
@@ -141,8 +157,11 @@ func ValidateDelivery(delivery Delivery, now time.Time) error {
 		if in.Outcome != "" && (src.AppID != AgentManagerSource || src.ObjectType != "run_review" || in.Outcome != "completed") {
 			return Invalid{"source outcome is unsupported for this tombstone"}
 		}
-		if in.Title != "" || in.Kind != "" || in.Attention != "" || in.Effort != nil || in.Timing != nil || in.Constraints != nil {
+		if in.Title != "" || in.Kind != "" || in.Attention != "" || in.Effort != nil || in.Timing != nil || in.Constraints != nil || in.OwnerRoute != "" || in.ObservedAt != nil || in.CompletionMeaning != "" || in.OwnerStatus != "" {
 			return Invalid{"a source tombstone cannot include scheduling content"}
+		}
+		if src.AppID == ContentDeskSource && (src.SourceItemRevision != src.Sequence || src.SourceItemRevision < 1) {
+			return Invalid{"Content Desk tombstone must preserve its item revision"}
 		}
 		return nil
 	}
@@ -173,6 +192,12 @@ func ValidateDelivery(delivery Delivery, now time.Time) error {
 			return Invalid{"preferred date must be a civil date in the source timezone"}
 		}
 	}
+	if in.Timing.WantedByDate != "" {
+		parsed, err := time.ParseInLocation(dateLayout, in.Timing.WantedByDate, location)
+		if err != nil || parsed.Format(dateLayout) != in.Timing.WantedByDate {
+			return Invalid{"wanted-by must be a civil date in the source timezone"}
+		}
+	}
 	if in.Constraints.ValidatedAt.IsZero() || in.Constraints.ValidatedAt.After(now.Add(2*time.Minute)) ||
 		!in.Constraints.ValidUntil.After(in.Constraints.ValidatedAt) ||
 		in.Constraints.ValidUntil.Sub(in.Constraints.ValidatedAt) > 30*24*time.Hour {
@@ -192,7 +217,7 @@ func ValidateDelivery(delivery Delivery, now time.Time) error {
 			return Invalid{"a passive milestone has no reservation or effort actions"}
 		}
 	case in.Kind == "human_work" && in.Attention == "exclusive" &&
-		(src.ObjectType == "run_review" || src.ObjectType == "meal_prep"):
+		(src.ObjectType == "run_review" || src.ObjectType == "meal_prep" || src.AppID == ContentDeskSource && src.ObjectType == "marketing.work-intent"):
 		action := "reserve_review"
 		if src.ObjectType == "meal_prep" {
 			action = "reserve_prep"
@@ -200,10 +225,21 @@ func ValidateDelivery(delivery Delivery, now time.Time) error {
 				return Invalid{"meal prep requires the saved meal date"}
 			}
 		}
+		if src.AppID == ContentDeskSource {
+			action = "reserve_work"
+			if in.Effort == nil || in.Effort.Basis != "source" || in.Effort.Original != nil || in.Effort.Remaining.Central != nil || in.Effort.Remaining.Low != nil || in.Effort.Remaining.High != nil {
+				return Invalid{"Content Desk source effort must remain explicitly unknown"}
+			}
+			if src.SourceItemRevision != src.Sequence || src.SourceItemRevision < 1 || in.ObservedAt == nil || in.ObservedAt.IsZero() || in.OwnerRoute != "/content?workIntentId="+src.ObjectID || strings.TrimSpace(in.CompletionMeaning) == "" || in.OwnerStatus != "open" {
+				return Invalid{"Content Desk item revision, observation, detail route, and completion meaning must be preserved"}
+			}
+		} else if src.SourceItemRevision != 0 || in.OwnerRoute != "" || in.ObservedAt != nil || in.CompletionMeaning != "" || in.OwnerStatus != "" {
+			return Invalid{"owner metadata fields are only supported for Content Desk work"}
+		}
 		if len(in.Constraints.AllowedActions) != 1 || in.Constraints.AllowedActions[0] != action {
 			return Invalid{"the source action must match the reservation kind"}
 		}
-		if in.Effort == nil || in.Effort.Basis != "source" || !validEffort(*in.Effort) {
+		if src.AppID != ContentDeskSource && (in.Effort == nil || in.Effort.Basis != "source" || !validEffort(*in.Effort)) {
 			return Invalid{"human effort must carry valid source estimates or an unknown remaining value"}
 		}
 	default:
@@ -233,13 +269,14 @@ type Placement struct {
 }
 
 func (in Intent) validatePlacement(at Placement, now time.Time, loc *time.Location) (time.Time, int, error) {
-	if in.Kind != "human_work" || in.Effort.Remaining.Central == nil {
+	duration := in.remainingMinutes()
+	if in.Kind != "human_work" || duration == nil {
 		return time.Time{}, 0, Invalid{"human effort is unknown or the source item is a milestone"}
 	}
 	if !now.Before(in.Constraints.ValidUntil) {
 		return time.Time{}, 0, ErrStale
 	}
-	dur := *in.Effort.Remaining.Central
+	dur := *duration
 	day, err := time.ParseInLocation(dateLayout, at.Date, loc)
 	if err != nil || at.Start < 0 || at.Start >= 1440 || at.Start+dur > 1440 {
 		return time.Time{}, 0, Invalid{"choose a date and start time that fit the source work"}
@@ -263,6 +300,16 @@ func (in Intent) validatePlacement(at Placement, now time.Time, loc *time.Locati
 		return time.Time{}, 0, Invalid{"choose a time within an eligible source window"}
 	}
 	return start, dur, nil
+}
+
+func (in Intent) remainingMinutes() *int {
+	if in.Source.AppID == ContentDeskSource && in.Source.ObjectType == "marketing.work-intent" {
+		return in.PlannerEstimateMinutes
+	}
+	if in.Effort == nil {
+		return nil
+	}
+	return in.Effort.Remaining.Central
 }
 
 func startDSTCompatible(start, end time.Time) bool {

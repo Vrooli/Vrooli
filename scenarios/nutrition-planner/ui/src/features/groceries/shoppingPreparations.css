@@ -19,7 +19,7 @@
   display: inline-flex;
   align-items: center;
   min-block-size: 44px;
-  color: var(--color-link, var(--color-focus));
+  color: var(--color-primary, var(--color-focus));
   font-size: .85rem;
   font-weight: 650;
   text-decoration: underline;

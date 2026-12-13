@@ -13,7 +13,7 @@ import { createGoal, fetchGoals, updateGoalProgress } from "../api/goals";
 import { GoalCard } from "../components/GoalCard";
 import { selectors } from "../consts/selectors";
 import { ObservatoryScene } from "../components/ObservatoryScene";
-import { useBreakpoint } from "../hooks/useBreakpoint";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { fetchGoalDrifts, fetchGoalVariances } from "../api/review";
 import { PlannerDialog as Dialog } from "../components/PlannerDialog";
 import { overlayActions, submitForm } from "../lib/overlayActions";
@@ -28,7 +28,7 @@ export function GoalsPage() {
   const milestoneId = searchParams.get("milestone");
   const hasSelection = goalId !== null || milestoneId !== null;
   const queryClient = useQueryClient();
-  const { isMobile } = useBreakpoint();
+  const isMobile = useMediaQuery("(max-width: 42rem)");
   const goals = useQuery({ queryKey: ["goals"], queryFn: fetchGoals });
   const variances = useQuery({ queryKey: ["goal-variances"], queryFn: fetchGoalVariances });
   const drifts = useQuery({ queryKey: ["goal-drifts"], queryFn: () => fetchGoalDrifts() });

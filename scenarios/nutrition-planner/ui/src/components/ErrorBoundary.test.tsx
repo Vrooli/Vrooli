@@ -7,7 +7,7 @@ import { renderWithProviders } from "../test-utils";
 import { requireInstanceOf, requireValue } from "../test-utils";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
-import { ErrorBoundary } from "./ErrorBoundary";
+import { AppErrorBoundary as ErrorBoundary } from "./AppErrorBoundary";
 import { withExpectedConsoleErrors } from "@vrooli/api-base/testing";
 
 // Throw is the canonical fixture: a component that synchronously throws

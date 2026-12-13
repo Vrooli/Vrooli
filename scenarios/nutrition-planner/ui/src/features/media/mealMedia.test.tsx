@@ -59,7 +59,15 @@ describe("bundled starter artwork", () => {
   });
 
   it.each(starterArtwork)("binds $id to the pinned starter recipe and ships intact WebP renditions", (record) => {
-    if (record.compatibility.starterRecipeKey === "roasted-chickpea-sweet-potato-bowls") {
+    if (record.compatibility.starterRecipeKey === "np2-variety-split-pea-hand-pies") {
+      expect(record.source.generation).toMatchObject({
+        status: "complete",
+        tool: "Image Tools",
+        generatedAt: "2026-12-09",
+        model: "FLUX.2 [klein] 4B",
+        referenceImageHashes: "none",
+      });
+    } else if (record.compatibility.starterRecipeKey === "roasted-chickpea-sweet-potato-bowls") {
       expect(record.source.generation).toMatchObject({
         status: "completed",
         tool: "image-tools",
@@ -89,7 +97,7 @@ describe("bundled starter artwork", () => {
       expect(selectMealMedia(starterArtwork, recipeId, 1, "evening")).toBe(record);
       expect(selectMealMedia(starterArtwork, `nooch-starter-nooch-demo-${starterRecipeKey}`, 1, "light")).toBe(record);
       expect(selectMealMedia(starterArtwork, `nooch-starter-nooch-daily-${starterRecipeKey}`, 1, "evening")).toBe(record);
-      if (record.compatibility.additionalRecipeRevisions?.includes(3)) {
+      if ("additionalRecipeRevisions" in record.compatibility && record.compatibility.additionalRecipeRevisions.includes(3)) {
         expect(selectMealMedia(starterArtwork, recipeId, 3, "light")).toBe(record);
         expect(selectMealMedia(starterArtwork, recipeId, 2, "light")).toBeUndefined();
       }

@@ -12,9 +12,9 @@ Read the scenario's `.vrooli/ui-manifest.json` overlay when present, and
 overrides here only when they need rationale beyond the declaration
 itself.
 
-**Shell archetype (planned).** Personal Planner uses the
-react-component-library **navigated console** archetype — a left rail of
-destinations plus a scrolling main pane — configured, never redrawn. The
+**Shell archetype (implemented).** Personal Planner uses the
+react-component-library **navigated console** archetype — a resizable
+sidebar and menu-backed phone navigation — configured, never redrawn. The
 `ui/manifest.json` shell declaration carries:
 
 - `shell.archetype` = navigated console;
@@ -24,10 +24,11 @@ destinations plus a scrolling main pane — configured, never redrawn. The
   router adapter and does not draw chrome);
 - `shell.export` — the shell export the scenario adopts.
 
-The five destinations (Today, Plan, Goals, Focus, Review), the
-"Planner / Observatory" wordmark, and the Settings/profile entries live in
-`ui/src/layout/navItems.tsx` and `BrandMark.tsx`; the Auto/Day/Night
-control lives in the shell's `utility` slot. See
+Today, Plan, Goals, Focus, Review, Search, and Settings are defined in
+`ui/src/layout/navItems.tsx`; the "Planner / Observatory" wordmark is in
+`BrandMark.tsx`. Today, Plan, Focus, and Review form the phone tab row. The
+Auto/Day/Night control is in the Today header and updates the shared theme.
+See
 [`../concepts/EXPERIENCE.md`](../concepts/EXPERIENCE.md) for the full shell
 configuration.
 
@@ -36,9 +37,9 @@ configuration.
 sits below the working area, expressive editorial serif headings paired
 with a readable UI sans and tabular numerals, restrained radii, and no
 neon/glass/baked-in text. WCAG 2.2 AA is a visual release gate; time
-geometry is truthful (block width is proportional to real duration). If
-the navigated-console archetype cannot host the decorative full-bleed
-scene band or the proportional timeline, record a scoped `shell-ejection`
-in [`component-library-gaps.md`](component-library-gaps.md) naming the
-exact `ui/src/` files — pre-1.0 availability alone does not justify a
-forced or ejected shell.
+geometry is truthful (block width is proportional to real duration). If a
+current shared shell asset cannot host a required behavior through its
+documented configuration or slots, record the reproducible gap in
+[`component-library-gaps.md`](component-library-gaps.md). Planner-owned
+scene art and scheduling geometry do not by themselves require a shell
+ejection.

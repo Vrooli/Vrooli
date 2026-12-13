@@ -5,8 +5,7 @@
   gap: 1.25rem;
 }
 
-.kitchen-ingredients { min-width: 0; padding: 1.375rem; border: 1px solid var(--color-border); border-radius: .875rem; background: var(--color-surface); }
-.kitchen-ingredients-heading > div { display: flex; align-items: baseline; justify-content: space-between; gap: .4rem 1rem; flex-wrap: wrap; }
+.kitchen-ingredients { min-width: 0; padding: 1.375rem; }
 .kitchen-ingredients-heading h2 { margin: 0; font: 500 1.625rem/1.15 var(--font-display); }
 .kitchen-ingredients-heading p { margin: 0; color: var(--color-muted-foreground); font-size: .8rem; }
 .kitchen-batches-jump { display: none; }
@@ -73,7 +72,6 @@
 .kitchen-stock-search { position: relative; }
 .kitchen-stock-search svg { position: absolute; inset-inline-start: .65rem; inset-block-start: 50%; transform: translateY(-50%); color: var(--color-muted-foreground); pointer-events: none; }
 .kitchen-stock-search input { padding-inline-start: 2rem; }
-.kitchen-storage-filters { display: flex; gap: .25rem; flex-wrap: wrap; }
 .kitchen-storage-filters button { min-width: 2.75rem; border-color: transparent; background: var(--color-surface-muted); }
 .kitchen-storage-filters button[aria-pressed="true"] { border-color: var(--color-focus); color: var(--color-primary); }
 
@@ -116,11 +114,11 @@
 
 @media (max-width: 760px) {
   .kitchen-on-hand { grid-template-columns: minmax(0, 1fr); gap: .85rem; }
-  .kitchen-page:has(.kitchen-stock-trigger) .kitchen-heading { align-items: start; flex-direction: column; gap: .75rem; }
+  .kitchen-page:has(.kitchen-stock-trigger) .kitchen-heading-row { align-items: start; flex-direction: column; gap: .75rem; }
   .kitchen-stock-trigger { width: 100%; }
   .kitchen-ingredients { padding: 1rem; }
   .kitchen-ingredients-heading { display: flex; align-items: start; justify-content: space-between; gap: .5rem; }
-  .kitchen-ingredients-heading > div { display: grid; }
+  .kitchen-ingredients-meta { flex-direction: column; align-items: flex-start; }
   .kitchen-batches-jump { display: inline-flex; flex: none; align-items: center; min-block-size: 2.75rem; color: var(--color-primary); font-size: .8rem; font-weight: 650; }
   .kitchen-stock-filters { align-items: stretch; flex-direction: column; }
   .kitchen-stock-filters .kitchen-stock-field { flex-basis: auto; }

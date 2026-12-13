@@ -34,9 +34,11 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "source_intake_list", Method: http.MethodGet, Path: Root + "/intents", Summary: "List private intents and reservations for the selected source", Category: "source-intake", RESTException: sourceDocument},
 	{ID: "source_intake_get", Method: http.MethodGet, Path: Root + "/intents/{id}", Summary: "Open a private source intent and its current reservation by identity", Category: "source-intake", RESTException: sourceDocument},
 	{ID: "source_intake_deliver", Method: http.MethodPost, Path: Root + "/intents", Summary: "Record an observed source intent or tombstone", Category: "source-intake", RESTException: sourceDocument},
+	{ID: "source_intake_content_desk", Method: http.MethodPost, Path: Root + "/content-desk", Summary: "Register approved Content Desk work metadata through shared source intake", Category: "source-intake", RESTException: sourceDocument},
 	{ID: "source_intake_preview", Method: http.MethodPost, Path: Root + "/intents/{id}/preview", Summary: "Preview a private review reservation against current availability", Category: "source-intake", RESTException: sourceDocument},
 	{ID: "source_intake_apply", Method: http.MethodPost, Path: Root + "/intents/{id}/apply", Summary: "Explicitly accept a previewed review reservation", Category: "source-intake", RESTException: sourceDocument},
 	{ID: "source_intake_release", Method: http.MethodPost, Path: Root + "/intents/{id}/release", Summary: "Release an accepted source reservation without completing source work", Category: "source-intake", RESTException: sourceDocument},
+	{ID: "source_intake_planner_estimate", Method: http.MethodPost, Path: Root + "/intents/{id}/planner-estimate", Summary: "Record a human-supplied Planner estimate separately from source effort", Category: "source-intake", RESTException: sourceDocument},
 }
 
 func Schema() string { return d.Schema() }
@@ -62,6 +64,16 @@ func Module(db *database.RoutedDB, clock schedule.Clock) module.Module {
 				resultJSON(w, result, err)
 			}
 		})).Methods(http.MethodPost)
+		r.HandleFunc(Root+"/content-desk", owner(func(w http.ResponseWriter, req *http.Request, _ string) {
+			var input struct {
+				IdempotencyKey string                  `json:"idempotencyKey"`
+				Intent         d.ContentDeskWorkIntent `json:"intent"`
+			}
+			if decode(w, req, &input) {
+				result, err := s.DeliverContentDesk(req.Context(), input.Intent, input.IdempotencyKey)
+				resultJSON(w, result, err)
+			}
+		})).Methods(http.MethodPost)
 		r.HandleFunc(Root+"/intents/{id}/preview", owner(func(w http.ResponseWriter, req *http.Request, key string) {
 			var input d.Placement
 			if decode(w, req, &input) {
@@ -80,6 +92,13 @@ func Module(db *database.RoutedDB, clock schedule.Clock) module.Module {
 			var input d.Release
 			if decode(w, req, &input) {
 				result, err := s.Release(req.Context(), mux.Vars(req)["id"], input)
+				resultJSON(w, result, err)
+			}
+		})).Methods(http.MethodPost)
+		r.HandleFunc(Root+"/intents/{id}/planner-estimate", owner(func(w http.ResponseWriter, req *http.Request, _ string) {
+			var input d.PlannerEstimate
+			if decode(w, req, &input) {
+				result, err := s.SetPlannerEstimate(req.Context(), mux.Vars(req)["id"], input)
 				resultJSON(w, result, err)
 			}
 		})).Methods(http.MethodPost)

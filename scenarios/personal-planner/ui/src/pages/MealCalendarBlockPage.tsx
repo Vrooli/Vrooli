@@ -28,13 +28,13 @@ function accessDenied(error: unknown) {
     : error instanceof ConnectError && (error.code === Code.Unauthenticated || error.code === Code.PermissionDenied);
 }
 
-function BlockEditor({ block, origin, event, refresh }: { block: MealBlock; origin: MealOrigin; event: CalendarEvent | null; refresh: () => Promise<boolean> }) {
+function BlockEditor({ block, origin, event, refresh }: { block: MealBlock; origin?: MealOrigin; event: CalendarEvent | null; refresh: () => Promise<boolean> }) {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   const start = event && !event.all_day ? localParts(new Date(event.start_at), event.timezone) : undefined;
   const [date, setDate] = useState(start?.date ?? event?.start_date ?? block.date);
   const [time, setTime] = useState(start?.time ?? "");
-  const [timezone, setTimezone] = useState(event?.timezone ?? origin.timezone);
+  const [timezone, setTimezone] = useState(event?.timezone ?? origin?.timezone ?? block.timezone);
   const [title, setTitle] = useState(event?.title ?? block.title);
   const [duration, setDuration] = useState(start && event ? String((Date.parse(event.end_at) - Date.parse(event.start_at)) / 60_000) : block.minutes);
   const [fold, setFold] = useState(() => {
@@ -63,12 +63,16 @@ function BlockEditor({ block, origin, event, refresh }: { block: MealBlock; orig
       if (!instant) throw new Error("Choose a local start time.");
       const input = {
         title: title.trim(), subject: event?.subject ?? "Nooch", notes: event?.notes ?? `Nooch planned date ${block.date}, plan revision ${block.revision}`,
+        event_kind: block.nutritionOrigin?.event_kind ?? origin?.purpose ?? "personal",
         availability: event?.availability ?? "busy", timezone,
         all_day: false, start_date: "", end_date_exclusive: "",
         start_at: instant.toISOString(),
         end_at: new Date(instant.getTime() + Number(duration) * 60_000).toISOString(),
       } as const;
-      return event ? updateCalendarEvent(event.id, input, event.revision) : createCalendarEvent(input, block.key, origin);
+      if (event) return updateCalendarEvent(event.id, input, event.revision);
+      return block.nutritionOrigin
+        ? createCalendarEvent(input, block.key, origin, block.nutritionOrigin)
+        : createCalendarEvent(input, block.key, origin);
     },
     onSuccess: (stored) => {
       setError("");
@@ -136,8 +140,10 @@ function BlockEditor({ block, origin, event, refresh }: { block: MealBlock; orig
   return <form className="calendar-event-editor" onSubmit={submit} aria-label={t(copy.scope)}>
     <header><h2>{t(event?.canceled ? copy.unscheduled : event ? copy.scheduled : copy.schedule)}</h2><Link to={calendarURL(event ? eventDate(event) : date)}>{t(copy.fullCalendar)} <ExternalLink size={14} aria-hidden="true" /></Link></header>
     <p>{event ? t(copy.eventRevision, { revision: event.revision }) : t(copy.review)} · {t(copy.plannedDate)} <time dateTime={block.date}>{block.date}</time></p>
-    <p>{t(copy.sourcePin, { slot: origin.slot, recipe: origin.recipe_revision, plan: event?.meal_origin?.plan_revision ?? origin.plan_revision })}</p>
-    {event?.meal_origin && event.meal_origin.plan_revision !== origin.plan_revision && <p role="status">{t(copy.changedPlan, { revision: origin.plan_revision })}</p>}
+    {origin && <p>{t(copy.sourcePin, { slot: origin.slot, recipe: origin.recipe_revision, plan: event?.meal_origin?.plan_revision ?? origin.plan_revision })}</p>}
+    {block.nutritionOrigin && <p>Nutrition Planner source {block.nutritionOrigin.workspace_id}/{block.nutritionOrigin.source_event_id} · plan revision {event?.nutrition_origin?.plan_revision ?? block.nutritionOrigin.plan_revision} · recipe {block.nutritionOrigin.recipe_id} revision {block.nutritionOrigin.recipe_revision}</p>}
+    {event?.meal_origin && origin && event.meal_origin.plan_revision !== origin.plan_revision && <p role="status">{t(copy.changedPlan, { revision: origin.plan_revision })}</p>}
+    {event?.nutrition_origin && block.nutritionOrigin && event.nutrition_origin.plan_revision !== block.nutritionOrigin.plan_revision && <p role="status">{t(copy.changedPlan, { revision: block.nutritionOrigin.plan_revision })}</p>}
     {event && !event.canceled && eventDate(event) !== block.date && <p role="status">{t(copy.moved, { date: eventDate(event) })}</p>}
     <FormField label={t(copy.title)} control={<Input aria-label={t(copy.title)} maxLength={140} required value={title} disabled={disabled} onChange={(e) => setTitle(e.target.value)} />} />
     <div className="calendar-event-dates">
@@ -176,8 +182,15 @@ function MealBlockContent({ block }: { block: MealBlock }) {
     <Button type="button" variant="secondary" onClick={() => void refresh()} disabled={query.isFetching}>{t(copy.check)}</Button>
   </section>;
   const event = query.data ?? null;
-  const sourceMismatch = event && (!event.meal_origin || !block.origin || !matchesMealOrigin(block.origin, event.meal_origin));
-  if (!block.origin || sourceMismatch || event?.all_day) return <section className="calendar-event-editor" aria-label={t(copy.source)}>
+  const sourceMismatch = event && (block.nutritionOrigin
+    ? !event.nutrition_origin || event.nutrition_origin.contract_version !== block.nutritionOrigin.contract_version
+      || event.nutrition_origin.workspace_id !== block.nutritionOrigin.workspace_id
+      || event.nutrition_origin.source_event_id !== block.nutritionOrigin.source_event_id
+      || event.nutrition_origin.event_kind !== block.nutritionOrigin.event_kind
+      || event.nutrition_origin.recipe_id !== block.nutritionOrigin.recipe_id
+      || event.nutrition_origin.recipe_revision !== block.nutritionOrigin.recipe_revision
+    : !event.meal_origin || !block.origin || !matchesMealOrigin(block.origin, event.meal_origin));
+  if ((!block.origin && !block.nutritionOrigin) || sourceMismatch || event?.all_day) return <section className="calendar-event-editor" aria-label={t(copy.source)}>
     <h2>{t(event?.all_day ? copy.allDay : sourceMismatch ? copy.blockConflict : copy.sourceReview)}</h2>
     <p role="status">{t(event?.all_day ? copy.allDayHelp : sourceMismatch ? copy.sourceConflict : copy.reopenMeal)}</p>
     {event && <p>{t(copy.eventDetail, { title: event.title, revision: event.revision, date: eventDate(event) })}</p>}

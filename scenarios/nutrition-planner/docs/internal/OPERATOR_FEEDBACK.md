@@ -23,6 +23,31 @@ The rules and entries below document the historical convergence process.
 
 ## Entries
 
+### OF-010 — 2026-12-09 — Equipment selection and meal fit
+
+> "For the appliances, I understand that some meals are based on appliance and it should assume I have them all if none are configured. But also the page for configuring the equipment is confusig. You're supposed to be able to click in the image to select, but the image only shows a stove, the overlay on the stove doesn't seem selectable, and in general it seems like a nice image but if it doesn't contain all appliances it's not very useful. And it lets me add appliances in one click, but for some reason removing requires an additional confirmation? That whole confirmation copmonent should not be there. There's also no indication from the equipment selection how many meals will be applicable given the selections"
+
+- **Source:** operator correction during the active Nooch maturity goal.
+- **Status:** `resolved` — the live Equipment page has the full direct-toggle catalog and no partial stove illustration. The current saved profile shows `104 meals fit · 0 need review · 3 excluded` (read-only capture `/tmp/nooch-equipment-live.png`). Focused Kitchen interaction checks passed for immediate removal, removing the final appliance back to the assume-all default, and an unconfigured profile; the focused save assertion verifies the exact returned `12 fit · 3 need review · 0 excluded` totals render after removing the last appliance. The live profile was not mutated during capture. This verifies behavior at the component and live-read levels while preserving the single-person data boundary.
+
+### OF-011 — 2026-12-09 — Prioritize usable catalog breadth and reduce debt
+
+> "Not sure how you've been spending your time, but things are not moving nearly as quickly enough. I suspect you are for the most part churning through changes not really making much progress overall.
+
+Here are some messages from other chats which I think applies to you:
+\"\"\"
+I think you need to focus much more on debt reduction to make further progress. Most problems are solved by removing patches and making the topology more pure and idiomatic. And we are trying to make Vrooli’s understanding of its own work operational: something it can query, execute, check, and improve. There's opportunity here for significant upgrades in a way that actually makes things cleaner and more professional and more optimized. I suspect you've been mostly churning through code not really doing much. But if you do spend significant more effort on following our debt reduction strategies, I think you'll be able to not only get the rest of this goal as complete as possible, but also significantly driving down complexity and messiness and bugs and everything else along the way
+\"\"\"
+
+\"\"\"
+It looks like your progress is still very slow and we STILL aren't anywhere closer to having the ux clean and professional and production-ready. In my previous message, I encouraged you to take on a debt reduction minded approach to get further. I think that helped some, but clearly not enough. You are still not being bold and ambitious enough. The ui I'm seeing still looks garbage and not very usable. It fails at very basic things like loading/async behavior and avoiding layout flicker, failing to have a consistent, clean design, hiding/reducing text (way too much text), and much more. Your debt reduction efforts do seem (from the limited time I've watched your changes come through) to be making things slightly better to work with. Like it seems like you are getting rid of some (but not nearly enough) hard-coded strings and values, adopting more rcl assets, and in general deduplicating code and making things easier to work with. But you still aren't going far enough in true debt reduction, as I still see a lot of issues. And you clearly haven't done anything to make the ui more professional and clean - not one iota. So try harder please because this is really frustrating
+\"\"\"
+
+The UI for nutrition-planner does not look garbage, but it DOES still have its issues and too much text and stuff like that. Like it could look cleaner. The bigger thing though is that it looks like you are not adding any more meals, when clearly our target is over 100. I need more meals in here because I need to use this app for real soon, and it needs to be ready. Like I want to use it TOMORROW ideally"
+
+- **Source:** operator direction during the active Nooch maturity goal.
+- **Status:** `open` — prioritize real, usable meal breadth and complete daily planning; reduce complexity while advancing user-visible outcomes. Raw source count alone does not satisfy this request: meals need evidence and must work in a complete plan-to-shop-to-cook journey.
+
 ### OF-001 — 2026-09-22 — The quality bar
 
 > "It should focus on mature, maintainable code, and a ux that's professional, responsive, and as close to the reference images as possible"

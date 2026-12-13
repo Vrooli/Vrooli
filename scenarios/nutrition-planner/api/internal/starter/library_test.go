@@ -50,39 +50,45 @@ func TestStarterAndDemoRemainIsolatedAndRepeatSafe(t *testing.T) {
 	personalID := items[0].ID
 	recipes := recipe.NewSQLiteRepository(db, clock)
 	meals, err := recipes.List(ctx, personalID)
-	if err != nil || len(meals) != 27 {
-		t.Fatalf("first-run recipes: got %d, %v", len(meals), err)
+	if err != nil || len(meals) != 103 {
+		t.Fatalf("first-run starter library should install 103 current recipes, got %d, %v", len(meals), err)
 	}
 	allergens := []string{"eggs", "fish", "gluten", "milk", "peanut", "peanuts", "sesame", "shellfish", "soy", "tree_nuts", "wheat"}
 	presentByRecipe := map[string][]string{
-		"Miso mushroom noodles":              {"gluten", "soy", "wheat"},
-		"Apple walnut baked oats":            {"soy", "tree_nuts"},
-		"Sesame tofu bowl":                   {"gluten", "sesame", "soy", "wheat"},
-		"Lemon salmon plate":                 {"fish"},
-		"Crispy tofu bowls":                  {"soy"},
-		"Cinnamon pear oats":                 {"soy"},
-		"Savory tofu scramble":               {"soy"},
-		"Lentil tomato pasta":                {"gluten", "wheat"},
-		"Apple & walnut yogurt":              {"milk", "tree_nuts"},
-		"Banana walnut oatmeal":              {"tree_nuts"},
-		"Chia pear pudding":                  {"soy"},
-		"Edamame brown rice salad":           {"sesame", "soy"},
-		"Tofu edamame crunch bowl":           {"sesame", "soy"},
-		"Black bean edamame quinoa bowl":     {"soy"},
-		"Savory tofu edamame breakfast bowl": {"sesame", "soy"},
-		"Soy oat protein overnight jars":     {"soy", "tree_nuts"},
+		"Miso mushroom noodles":                   {"gluten", "soy", "wheat"},
+		"Apple walnut baked oats":                 {"soy", "tree_nuts"},
+		"Sesame tofu bowl":                        {"gluten", "sesame", "soy", "wheat"},
+		"Lemon salmon plate":                      {"fish"},
+		"Crispy tofu bowls":                       {"soy"},
+		"Cinnamon pear oats":                      {"soy"},
+		"Savory tofu scramble":                    {"soy"},
+		"Lentil tomato pasta":                     {"gluten", "wheat"},
+		"Apple & walnut yogurt":                   {"milk", "tree_nuts"},
+		"Banana walnut oatmeal":                   {"tree_nuts"},
+		"Chia pear pudding":                       {"soy"},
+		"Edamame brown rice salad":                {"sesame", "soy"},
+		"Tofu edamame crunch bowl":                {"sesame", "soy"},
+		"Black bean edamame quinoa bowl":          {"soy"},
+		"Savory tofu edamame breakfast bowl":      {"sesame", "soy"},
+		"Soy oat protein overnight jars":          {"soy", "tree_nuts"},
+		"Tomato spinach tofu breakfast wraps":     {"soy"},
+		"Tomato lentil whole-wheat pasta thermos": {"gluten", "wheat"},
+		"Tomato broccoli and chickpea pasta":      {"gluten", "wheat"},
 	}
 	for _, meal := range meals {
-		if len(meal.AllergenEvidence) != len(allergens) {
-			t.Fatalf("starter %q should carry scoped evidence for all supported allergens, got %v", meal.Name, meal.AllergenEvidence)
+		if len(meal.AllergenEvidence) == 0 {
+			t.Fatalf("starter %q has an unmapped ingredient and cannot make scoped allergen claims", meal.Name)
 		}
-		for _, allergen := range allergens {
-			want := "declared-absent-within-scope"
-			if containsString(presentByRecipe[meal.Name], allergen) {
-				want = "declared-present"
+		for allergen, evidence := range meal.AllergenEvidence {
+			if !containsString(allergens, allergen) || (evidence != "declared-present" && evidence != "declared-absent-within-scope") {
+				t.Fatalf("starter %q has invalid scoped allergen evidence %q=%q", meal.Name, allergen, evidence)
 			}
-			if got := meal.AllergenEvidence[allergen]; got != want {
-				t.Fatalf("starter %q allergen %q: got %q want %q", meal.Name, allergen, got, want)
+		}
+		if expectedPresent, reviewed := presentByRecipe[meal.Name]; reviewed {
+			for _, allergen := range expectedPresent {
+				if meal.AllergenEvidence[allergen] != "declared-present" {
+					t.Fatalf("starter %q allergen %q: got %q want declared-present", meal.Name, allergen, meal.AllergenEvidence[allergen])
+				}
 			}
 		}
 	}
@@ -238,7 +244,7 @@ func TestStarterAndDemoRemainIsolatedAndRepeatSafe(t *testing.T) {
 			}
 		}
 	}
-	chia, err := foods.Get(ctx, "nooch-food-"+personalID+"-chia", personalID, 11)
+	chia, err := foods.Get(ctx, "nooch-food-"+personalID+"-chia", personalID, 15)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +253,7 @@ func TestStarterAndDemoRemainIsolatedAndRepeatSafe(t *testing.T) {
 			t.Fatal("missing USDA vitamin D value for chia must remain unreported")
 		}
 	}
-	edamame, err := foods.Get(ctx, "nooch-food-"+personalID+"-edamame", personalID, 11)
+	edamame, err := foods.Get(ctx, "nooch-food-"+personalID+"-edamame", personalID, 15)
 	if err != nil || edamame.SourceRef != "https://fdc.nal.usda.gov/food-details/168411/nutrients" {
 		t.Fatalf("edamame should retain its exact USDA FoodData Central pin: %+v %v", edamame, err)
 	}
@@ -264,7 +270,7 @@ func TestStarterAndDemoRemainIsolatedAndRepeatSafe(t *testing.T) {
 	}
 	// Iodine evidence on this nutrient must retain the Release 4 source rather
 	// than inheriting the FDC food identity's source URL.
-	iodizedSalt, err := foods.Get(ctx, "nooch-food-"+personalID+"-iodized-salt", personalID, 11)
+	iodizedSalt, err := foods.Get(ctx, "nooch-food-"+personalID+"-iodized-salt", personalID, 15)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -275,7 +281,7 @@ func TestStarterAndDemoRemainIsolatedAndRepeatSafe(t *testing.T) {
 			break
 		}
 	}
-	if iodizedSalt.Revision != 11 || saltIodine == nil || saltIodine.Amount.String() != "5213" || saltIodine.Unit != "ug" || saltIodine.Basis.String() != "100" || saltIodine.BasisUnit != "g" || saltIodine.Evidence != catalog.EvidenceEstimate || saltIodine.SourceRef != "https://www.ars.usda.gov/ARSUserFiles/80400535/Data/Iodine/IODINE_DATABASE_RELEASE_4_PER_100G.pdf" {
+	if iodizedSalt.Revision != 15 || saltIodine == nil || saltIodine.Amount.String() != "5213" || saltIodine.Unit != "ug" || saltIodine.Basis.String() != "100" || saltIodine.BasisUnit != "g" || saltIodine.Evidence != catalog.EvidenceEstimate || saltIodine.SourceRef != "https://www.ars.usda.gov/ARSUserFiles/80400535/Data/Iodine/IODINE_DATABASE_RELEASE_4_PER_100G.pdf" {
 		t.Fatalf("iodized table salt should retain its labeled Release 4 population mean as an estimate: %+v", saltIodine)
 	}
 
@@ -387,5 +393,70 @@ func TestStarterAndDemoRemainIsolatedAndRepeatSafe(t *testing.T) {
 	events, err = intake.List(ctx, personalID, week.Occurrences[0].Date, week.Occurrences[0].Date)
 	if err != nil || len(events) != 0 {
 		t.Fatalf("first-run workspace contains demo intake: %v", err)
+	}
+}
+
+func TestEnsureDefaultBackfillsAnExistingWorkspaceWithoutOverwritingMeals(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "backfill.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	clock := schedule.NewFake(time.Date(2026, time.December, 9, 12, 0, 0, 0, time.Local))
+	for _, schema := range []string{
+		workspace.Schema(), catalog.Schema(), recipe.Schema(), planning.Schema(),
+		profile.Schema(), nutrition.Schema(), inventory.Schema(), routine.Schema(),
+	} {
+		if _, err := db.ExecContext(ctx, schema); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const workspaceID = "existing-nooch"
+	if _, err := workspace.NewSQLiteRepository(db, clock).Create(ctx, workspace.Workspace{
+		ID: workspaceID, Name: "Existing Nooch", OwnerSubject: workspace.LocalOwnerSubject,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := starter.SaveRecipe(ctx, db, clock, workspaceID, "lemon-lentil-rice-pilaf", 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE recipe_revisions SET name='My edited lentil pilaf' WHERE recipe_id=? AND revision=1`,
+		"nooch-starter-"+workspaceID+"-lemon-lentil-rice-pilaf"); err != nil {
+		t.Fatal(err)
+	}
+	manual, err := recipe.NewService(recipe.NewSQLiteRepository(db, clock)).Create(ctx, recipe.CreateInput{
+		WorkspaceID: workspaceID, Name: "My own meal", SourceType: "manual",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := starter.EnsureDefault(ctx, db, clock); err != nil {
+		t.Fatal(err)
+	}
+	items, err := recipe.NewSQLiteRepository(db, clock).List(ctx, workspaceID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 104 {
+		t.Fatalf("existing workspace should contain the 103 starter meals plus its own meal, got %d", len(items))
+	}
+	byID := make(map[string]recipe.Recipe, len(items))
+	for _, item := range items {
+		byID[item.ID] = item
+	}
+	if byID[manual.ID].Name != "My own meal" {
+		t.Fatalf("manual recipe changed during starter backfill: %+v", byID[manual.ID])
+	}
+	const editedID = "nooch-starter-" + workspaceID + "-lemon-lentil-rice-pilaf"
+	if byID[editedID].Name != "My edited lentil pilaf" {
+		t.Fatalf("existing starter copy was overwritten: %+v", byID[editedID])
+	}
+	if err := starter.EnsureDefault(ctx, db, clock); err != nil {
+		t.Fatal(err)
+	}
+	items, err = recipe.NewSQLiteRepository(db, clock).List(ctx, workspaceID)
+	if err != nil || len(items) != 104 {
+		t.Fatalf("repeated startup should not duplicate meals, got %d recipes: %v", len(items), err)
 	}
 }

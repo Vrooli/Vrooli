@@ -82,30 +82,25 @@ func Generate(in GenerateInput) Draft {
 		var chosen *Candidate
 		var chosenScore float64
 		var slotFit MealSlotAssessment
-		matchedSlot := false
 		for i := range ranked {
 			candidate := &ranked[i].Candidate
 			fit := AssessMealSlot(candidate.MealSlots, slot.SlotName)
-			if !fit.Allowed {
-				continue
-			}
-			matchedSlot = true
 			if candidate.CooldownUntil != "" && slot.Date < candidate.CooldownUntil {
 				continue
 			}
 			score := ranked[i].Score + float64(used[candidate.ID])*weights.RepeatPenalty()
+			if fit.Code == "meal_slot_mismatch" {
+				score += MealSlotMismatchPenalty(candidate.MealSlots, slot.SlotName, in.SlotFrequencies)
+			}
 			if chosen == nil || score < chosenScore || (score == chosenScore && candidate.PreferenceRank < chosen.PreferenceRank) {
 				chosen, slotFit, chosenScore = candidate, fit, score
 			}
 		}
 		if chosen == nil {
 			unresolved := Unresolved{Date: slot.Date, SlotName: slot.SlotName, Code: "no_eligible_meal", Message: "No eligible meal was found without relaxing required rules."}
-			if matchedSlot {
+			if len(eligible) > 0 {
 				unresolved.Code = "meals_in_cooldown"
 				unresolved.Message = "Eligible meals are on a rotation break for this date. Review meal preferences or choose a meal yourself."
-			} else if len(eligible) > 0 {
-				unresolved.Code = "no_meal_slot_match"
-				unresolved.Message = fmt.Sprintf("No eligible saved meals are suggested for %s. Choose a meal yourself or add one to your collection.", slot.SlotName)
 			}
 			result.Unresolved = append(result.Unresolved, unresolved)
 			continue

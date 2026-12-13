@@ -73,7 +73,7 @@ export function FoodSourceCapture({ workspaceId, available, onSave }: {
     }
   }
 
-  async function confirm() {
+  async function saveReviewedFood() {
     if (!review) return;
     const { signal } = start("save");
     try {
@@ -132,7 +132,7 @@ export function FoodSourceCapture({ workspaceId, available, onSave }: {
         </table>
         {review.warnings.map((warning) => <p key={warning}>{warning}</p>)}
         <div className="meals-capture-actions">
-          <button type="button" disabled={Boolean(busy)} onClick={() => void confirm()}>{t(strings.capture.saveFood)}</button>
+          <button type="button" disabled={Boolean(busy)} onClick={() => void saveReviewedFood()}>{t(strings.capture.saveFood)}</button>
           <button type="button" disabled={Boolean(busy)} onClick={() => {
             setError("");
             setReview(undefined);

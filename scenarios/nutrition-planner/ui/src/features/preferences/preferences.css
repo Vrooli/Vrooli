@@ -3,8 +3,8 @@
   gap: 0.9rem;
   padding: clamp(1rem, 2.5vw, 1.4rem);
   background: var(--app-surface);
-  border: 1px solid var(--app-border);
-  border-radius: var(--radius, 0.85rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel, 0.85rem);
   color: var(--app-foreground);
   scroll-margin-top: 1rem;
 }
@@ -43,6 +43,20 @@
   font-weight: 600;
 }
 
+.meal-slot-pairs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.meal-slot-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+}
+
 .meal-feedback-content legend span {
   margin-inline-start: 0.4rem;
   font-weight: 400;
@@ -77,7 +91,7 @@
 .meal-feedback-content button,
 .meal-preference-duration input {
   min-height: 2.75rem;
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--color-border);
   border-radius: 0.5rem;
   padding: 0.4rem 0.75rem;
   background: var(--app-surface-muted);
@@ -88,7 +102,7 @@
 .meal-feedback-card button:hover:not(:disabled),
 .meal-feedback-content button:hover:not(:disabled),
 .meal-feedback-content button[aria-pressed="true"] {
-  border-color: var(--app-accent);
+  border-color: var(--color-primary);
 }
 
 .meal-feedback-card button:disabled,
@@ -117,13 +131,13 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.75rem;
-  border-top: 1px solid var(--app-border);
+  border-top: 1px solid var(--color-border);
   padding: 0.7rem 0;
 }
 
 .meal-feedback-card p[role="alert"],
 .meal-feedback-content p[role="alert"] {
-  color: var(--app-danger);
+  color: var(--color-danger);
 }
 
 .meal-deviation-feedback > summary {

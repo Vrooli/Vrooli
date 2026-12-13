@@ -138,7 +138,7 @@
 .has-calendar-rail .week-calendar {
   padding: var(--space-2xs) var(--space-xs) var(--space-xs);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-panel);
   background: var(--color-surface);
 }
 
@@ -333,7 +333,7 @@
 .week-board-meals {
   overflow: hidden;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-panel);
 }
 
 .week-board-slot + .week-board-slot {

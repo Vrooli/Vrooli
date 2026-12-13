@@ -96,8 +96,7 @@
           ],
           "completion": "required",
           "ownerSkills": [
-            "scenario-work-ladder",
-            "large-effort-orchestration"
+            "scenario-work-ladder"
           ],
           "validation": {
             "requiredHeadings": [
@@ -112,10 +111,6 @@
               "[TODO]"
             ],
             "requiredLinks": [
-              "internal/goal/GOAL.md",
-              "internal/goal/CONTRACT.md",
-              "internal/goal/QUEUE.md",
-              "internal/goal/receipts/source-manifest.json",
               "reference/source-implementation-plan.md"
             ]
           }
@@ -916,6 +911,32 @@
               "[TODO]"
             ]
           }
+        },
+        {
+          "path": "operations/PORTFOLIO.md",
+          "docType": "operations-guide",
+          "title": "Portfolio schedule projection",
+          "aliases": [
+            "portfolio integration",
+            "portfolio refresh",
+            "portfolio scheduling"
+          ],
+          "description": "Configure and operate Planner's read-only Portfolio projection and reviewed schedule-move flow",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "portfolio-read-integration",
+            "portfolio-schedule-review"
+          ],
+          "maturity": "active",
+      "requiredBy": [
+        "implemented",
+        "validated"
+      ],
+          "completion": "required"
         }
       ]
     },
@@ -1595,193 +1616,6 @@
               "[TODO]"
             ]
           }
-        },
-        {
-          "path": "internal/goal/GOAL.md",
-          "docType": "planner-delivery-goal",
-          "title": "Planner I18 Goal",
-          "description": "Accepted outcome, boundaries and existing team/effort ownership.",
-          "audience": [
-            "developers",
-            "agents",
-            "operators"
-          ],
-          "knowledgeStatus": "accepted",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "optional"
-        },
-        {
-          "path": "internal/goal/CONTRACT.md",
-          "docType": "planner-delivery-contract",
-          "title": "Planner I18 Accepted Contract",
-          "description": "Exact retained I18 acceptance scope; do not repin it to live Drive navigation.",
-          "audience": [
-            "developers",
-            "agents",
-            "operators"
-          ],
-          "knowledgeStatus": "accepted",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "optional"
-        },
-        {
-          "path": "internal/goal/AUTHORIZATION.md",
-          "docType": "planner-delivery-authorization",
-          "title": "Planner I18 Owner Authorization",
-          "description": "Owner approval and existing native execution-policy precedence.",
-          "audience": [
-            "developers",
-            "agents",
-            "operators"
-          ],
-          "knowledgeStatus": "accepted",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "optional"
-        },
-        {
-          "path": "internal/goal/QUEUE.md",
-          "docType": "planner-delivery-queue",
-          "title": "Planner I18 Queue",
-          "description": "Existing orchestrator-owned grouped outcomes and epoch progress.",
-          "audience": [
-            "developers",
-            "agents",
-            "operators"
-          ],
-          "knowledgeStatus": "supplemental",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "optional"
-        },
-        {
-          "path": "internal/goal/TARGETS.md",
-          "docType": "planner-delivery-targets",
-          "title": "Planner I18 Validation Targets",
-          "description": "Current validation and isolation targets under the accepted goal.",
-          "audience": [
-            "developers",
-            "agents",
-            "operators"
-          ],
-          "knowledgeStatus": "supplemental",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "optional"
-        },
-        {
-          "path": "internal/goal/ACCEPTANCE.md",
-          "docType": "planner-delivery-acceptance",
-          "title": "Planner I18 Acceptance",
-          "description": "Independent acceptance route and exact product evidence gates.",
-          "audience": [
-            "developers",
-            "agents",
-            "operators"
-          ],
-          "knowledgeStatus": "accepted",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "optional"
-        },
-        {
-          "path": "internal/goal/FEEDBACK.md",
-          "docType": "planner-delivery-feedback",
-          "title": "Planner I18 Feedback",
-          "description": "Owner/supervisor feedback consumed through the existing delivery route; migration does not imply acknowledgement.",
-          "audience": [
-            "developers",
-            "agents",
-            "operators"
-          ],
-          "knowledgeStatus": "supplemental",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "optional"
-        },
-        {
-          "path": "internal/goal/WORKAROUNDS.md",
-          "docType": "planner-delivery-workarounds",
-          "title": "Planner I18 Workarounds",
-          "description": "Existing delivery friction, fallback evidence and original-operation recovery conditions.",
-          "audience": [
-            "developers",
-            "agents",
-            "operators"
-          ],
-          "knowledgeStatus": "supplemental",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "optional"
-        },
-        {
-          "path": "internal/goal/INSTALLS.md",
-          "docType": "planner-delivery-installs",
-          "title": "Planner I18 Install History",
-          "description": "Existing record of governed installation effects.",
-          "audience": [
-            "developers",
-            "agents",
-            "operators"
-          ],
-          "knowledgeStatus": "supplemental",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "optional"
-        },
-        {
-          "path": "internal/goal/COMMISSIONING.md",
-          "docType": "planner-delivery-commissioning",
-          "title": "Planner I18 Commissioning History",
-          "description": "Retained original native commissioning evidence; verify current runtime state separately.",
-          "audience": [
-            "developers",
-            "agents",
-            "operators"
-          ],
-          "knowledgeStatus": "historical",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "optional"
-        },
-        {
-          "path": "internal/goal/receipts/source-manifest.json",
-          "docType": "planner-delivery-source-manifest",
-          "title": "Planner I18 Accepted Source Manifest",
-          "description": "Immutable historical proposal/version hashes, distinct from current Drive authoring/navigation metadata.",
-          "audience": [
-            "developers",
-            "agents",
-            "operators"
-          ],
-          "knowledgeStatus": "accepted",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "optional"
         }
       ]
     }

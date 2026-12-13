@@ -21,13 +21,13 @@
 
 ### 🔴 P0 – Must ship for viability
 
-- [ ] OT-P0-001 | Private persistent workspace | An individual opens an isolated workspace through the existing Vrooli connection without a separate Planner sign-in. Tasks, events, and settings survive service and browser restart. Another identity cannot read them (plan REQ-01/REQ-21, INV-01).
-- [ ] OT-P0-002 | Correct time semantics | Civil dates, instants, named timezones, DST transitions, all-day boundaries, and recurrence identity are stored as distinct concepts and never collapsed into one field (plan REQ-05, INV-03; RFC 5545).
-- [ ] OT-P0-003 | Hybrid planning without double-counting | Fixed events, flexible timed sessions, date-assigned effort, and an unscheduled backlog coexist; splitting or moving an allocation conserves demand rather than cloning it (plan REQ-03/D02, INV-07).
-- [ ] OT-P0-004 | Truthful interval-aware capacity | Capacity is both a budget and a set of intervals: overlapping busy events subtract their union, reserves count once, unknown estimates are listed separately, and no unqualified 'everything fits' claim is made (plan REQ-09, fixtures F01-F03).
+- [x] OT-P0-001 | Private persistent workspace | An individual opens an isolated workspace through the existing Vrooli connection without a separate Planner sign-in. Tasks, events, and settings survive service and browser restart. Another identity cannot read them (plan REQ-01/REQ-21, INV-01).
+- [x] OT-P0-002 | Correct time semantics | Civil dates, instants, named timezones, DST transitions, all-day boundaries, and recurrence identity are stored as distinct concepts and never collapsed into one field (plan REQ-05, INV-03; RFC 5545).
+- [x] OT-P0-003 | Hybrid planning without double-counting | Fixed events, flexible timed sessions, date-assigned effort, and an unscheduled backlog coexist; splitting or moving an allocation conserves demand rather than cloning it (plan REQ-03/D02, INV-07).
+- [x] OT-P0-004 | Truthful interval-aware capacity | Capacity is both a budget and a set of intervals: overlapping busy events subtract their union, reserves count once, unknown estimates are listed separately, and no unqualified 'everything fits' claim is made (plan REQ-09, fixtures F01-F03).
 - [ ] OT-P0-005 | Honest Today experience | A Today view answers 'what can I usefully do now?' with a next-action surface, scoped capacity, and commitment notices — fully usable manually before any automation, provider, or model is configured (plan REQ-01/REQ-23).
 - [ ] OT-P0-006 | Observatory day/night experience | The approved Observatory visual direction ships with coordinated day and night landscapes, Auto/Day/Night controls, truthful time geometry, and WCAG 2.2 AA accessibility as a visual release gate (plan REQ-02/REQ-22/D08, §6).
-- [ ] OT-P0-007 | One authoritative command surface | Every mutation flows through one application-command layer behind HTTP/CLI/tools/adapters with actor+workspace from authenticated context, idempotency keys, expected-revision checks, and atomic local writes (plan REQ-21, §20).
+- [x] OT-P0-007 | One authoritative command surface | Every mutation flows through one application-command layer behind HTTP/CLI/tools/adapters with actor+workspace from authenticated context, idempotency keys, expected-revision checks, and atomic local writes (plan REQ-21, §20).
 
 ### 🟠 P1 – Should have post-launch
 

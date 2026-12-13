@@ -3,6 +3,7 @@ package calendar
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,6 +14,47 @@ import (
 
 	"github.com/gorilla/mux"
 )
+
+func TestCalendarEventErrorBoundaryReturnsSafeCategorizedResponses(t *testing.T) {
+	// Given domain failures with private identifiers or repository details,
+	// when the calendar REST boundary writes the response,
+	// then it returns the expected safe category without those details.
+	cases := []struct {
+		name       string
+		err        error
+		status     int
+		code       string
+		privateBit string
+	}{
+		{name: "invalid input", err: d.ErrInvalidAllocation{Field: "secret-field", Reason: "secret-reason"}, status: http.StatusBadRequest, code: "invalid_request", privateBit: "secret-"},
+		{name: "missing event", err: d.ErrEventNotFound{ID: "secret-event-id"}, status: http.StatusNotFound, code: "not_found", privateBit: "secret-event-id"},
+		{name: "revision conflict", err: d.ErrEventRevisionConflict{Expected: 7, Current: 99}, status: http.StatusConflict, code: "aborted", privateBit: "99"},
+		{name: "idempotency conflict", err: d.ErrEventIdempotencyConflict{Key: "secret-request-key"}, status: http.StatusConflict, code: "already_exists", privateBit: "secret-request-key"},
+		{name: "provider identity conflict", err: d.ErrEventIdentityConflict{Provider: "secret-provider", CalendarID: "secret-calendar", EventID: "secret-event", OccurrenceID: "secret-occurrence"}, status: http.StatusConflict, code: "already_exists", privateBit: "secret-"},
+		{name: "unknown repository failure", err: errors.New("secret database detail"), status: http.StatusInternalServerError, code: "internal", privateBit: "secret database detail"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			response := httptest.NewRecorder()
+			writeEventError(response, tc.err)
+
+			var envelope struct {
+				Code    string `json:"code"`
+				Message string `json:"message"`
+			}
+			if err := json.Unmarshal(response.Body.Bytes(), &envelope); err != nil {
+				t.Fatalf("expected the shared error envelope: %v body=%s", err, response.Body.String())
+			}
+			if response.Code != tc.status || envelope.Code != tc.code {
+				t.Fatalf("status/code=%d/%q, want %d/%q", response.Code, envelope.Code, tc.status, tc.code)
+			}
+			if strings.Contains(response.Body.String(), tc.privateBit) {
+				t.Fatalf("response leaked private error detail %q: %s", tc.privateBit, response.Body.String())
+			}
+		})
+	}
+}
 
 type httpEventRepository struct {
 	events      map[string]d.Event

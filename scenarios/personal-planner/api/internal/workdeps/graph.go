@@ -168,6 +168,7 @@ func read(ctx context.Context, db database.SQLExecutor, from, filter string, arg
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 	items := make(map[string]itemPrerequisites)
 	for rows.Next() {
 		var id, status, predecessorStatus, predecessorCompleted string

@@ -178,7 +178,11 @@ function MethodDiagram({ graph, onOpenStep, focusedStep }: MapProps) {
         </div>;
       })}
       {connections.filter(({ label, width }) => label && width > 24).map(({ key, label, width, x, y }) =>
-        <span key={key} className="recipe-connector-label" aria-hidden="true" style={{ left: x, top: y, maxWidth: width }}>{label}</span>)}
+        <span key={key} className="recipe-connector-label" aria-hidden="true" style={{
+          left: String(x) + "px",
+          top: String(y) + "px",
+          maxWidth: String(width) + "px",
+        }}>{label}</span>)}
     </div>
   </div>;
 }

@@ -24,6 +24,8 @@ import { isOnHand, purchaseQuantityImpact, stillToPickUp } from "./shoppingLine"
 import { useMeasuredPickup } from "./useMeasuredPickup";
 import { useShoppingChecks } from "./useShoppingChecks";
 import { useManualShoppingOutbox } from "./useManualShoppingOutbox";
+import { useMealCalendarTarget } from "../calendar/mealCalendar";
+import { shoppingCalendarURL } from "../../lib/shoppingCalendarLink";
 import {
   clearPendingPurchase, hasPurchaseReceipt, immutablePurchase, purchaseContext, readPendingPurchase,
   readPurchaseDraft, storePendingPurchase, storePurchaseDraft, hasPickupConflict, withCurrentPickups, type PendingPurchase, type PurchaseDraft,
@@ -140,6 +142,10 @@ function ShoppingWorkspace() {
     setLatestReview(preview?.latestPurchaseReview);
   }, []);
   const checks = useShoppingChecks({ workspaceId, fromDate, toDate, applyCheck, applyPreview: applyShoppingPreview });
+  const calendar = useMealCalendarTarget(state === "ready" && Boolean(workspaceId));
+  const shoppingCalendarHref = calendar.isSuccess && calendar.data && lines.length > 0
+    ? shoppingCalendarURL(calendar.data, { workspaceId, planRevision, title: t(strings.groceries.heading), fromDate, toDate })
+    : undefined;
   const needsReconnectRefresh = useRef(false);
 
   useEffect(() => {
@@ -830,6 +836,7 @@ function ShoppingWorkspace() {
           <button data-testid={selectors.groceriesActions.reviewMode} type="button" aria-pressed={shoppingMode === "review"} onClick={() => changeShoppingMode("review")}>{t(strings.groceries.review)}</button>
           <button data-testid={selectors.groceriesActions.shopMode} type="button" aria-pressed={shoppingMode === "shop"} onClick={() => changeShoppingMode("shop")}>{t(strings.groceries.shop)}</button>
         </div>
+        {shoppingCalendarHref && <a className="groceries-text-button" href={shoppingCalendarHref} target="_blank" rel="noreferrer">{t(strings.mealCalendar.scheduleShopping)}</a>}
         <p className="groceries-progress" aria-live="polite">{t(strings.groceries.progress, { remaining, picked })}</p>
       </div>
       {aisles.length > 0 && <ManualGroceries aisles={aisles} online={checks.online} orderDisabled={!checks.online || savingManual} outbox={manualOutbox}

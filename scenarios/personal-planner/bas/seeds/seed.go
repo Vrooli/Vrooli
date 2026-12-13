@@ -67,6 +67,10 @@ func run() error {
 	if apiBase == "" {
 		return fmt.Errorf("Test Genie target API base is required")
 	}
+	routingLeaseID := strings.TrimSpace(os.Getenv("TEST_GENIE_ROUTING_LEASE_ID"))
+	if routingLeaseID == "" || len(routingLeaseID) > 128 || strings.ContainsAny(routingLeaseID, "\r\n\t ") {
+		return fmt.Errorf("Test Genie routed storage lease is required before seed operations")
+	}
 	repoRoot := strings.TrimSpace(os.Getenv("TEST_GENIE_REPO_ROOT"))
 	scenarioDir := strings.TrimSpace(os.Getenv("TEST_GENIE_SCENARIO_DIR"))
 	cliDir := filepath.Join(scenarioDir, "cli")
@@ -203,12 +207,12 @@ func runCLI(directory, apiBase string, args ...string) (string, error) {
 	cmd.Dir = directory
 	env := make([]string, 0, len(os.Environ())+3)
 	for _, entry := range os.Environ() {
-		if strings.HasPrefix(entry, "API_BASE_URL=") || strings.HasPrefix(entry, testModeEnv+"=") {
+		if strings.HasPrefix(entry, "API_BASE_URL=") || strings.HasPrefix(entry, testModeEnv+"=") || strings.HasPrefix(entry, "PERSONAL_PLANNER_TEST_LEASE_ID=") {
 			continue
 		}
 		env = append(env, entry)
 	}
-	env = append(env, "API_BASE_URL="+apiBase, testModeEnv+"=1")
+	env = append(env, "API_BASE_URL="+apiBase, testModeEnv+"=1", "PERSONAL_PLANNER_TEST_LEASE_ID="+strings.TrimSpace(os.Getenv("TEST_GENIE_ROUTING_LEASE_ID")))
 	cmd.Env = envkit.Toolchain(envkit.Env(env), envkit.ToolchainOptions{})
 	output, err := cmd.CombinedOutput()
 	if err != nil {

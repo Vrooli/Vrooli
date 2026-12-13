@@ -46,6 +46,7 @@ export function mealBlockURL(base: string, input: MealBlock): string | undefined
   const url = plannerURL(base, "plan/meal-block");
   if (!url) return;
   const params = new URLSearchParams({
+    contract: "nutrition.v1",
     workspace: input.workspaceId,
     date: input.date,
     slot: input.slot,
@@ -57,10 +58,50 @@ export function mealBlockURL(base: string, input: MealBlock): string | undefined
     timezone: input.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
   });
   if (input.methodId) params.set("method", input.methodId);
+  // Stable across plan revisions so Personal Planner can reopen the same
+  // accepted event and report the source revision that was originally saved.
+  params.set("sourceEvent", `${input.kind}:${input.date}:${input.slot}`);
   if (input.minutes !== undefined && input.minutes > 0 && Number.isFinite(input.minutes)) {
     params.set("minutes", String(Math.min(720, Math.ceil(input.minutes))));
   }
   url.hash = params.toString();
+  return url.toString();
+}
+
+export type NutritionEvent = {
+  workspaceId: string;
+  sourceEventId: string;
+  planRevision: string | number | bigint;
+  eventKind: "meal" | "prep" | "cook" | "shopping" | "fast";
+  title: string;
+  notes?: string;
+  startAt: string;
+  endAt: string;
+  timezone: string;
+  recipeId?: string;
+  recipeRevision?: string | number | bigint;
+};
+
+export function nutritionEventURL(base: string, input: NutritionEvent): string | undefined {
+  const url = plannerURL(base, "plan");
+  if (!url) return;
+  const params = new URLSearchParams({
+    view: "month",
+    nutrition_event_kind: input.eventKind,
+    nutrition_title: input.title,
+    nutrition_notes: input.notes ?? "",
+    nutrition_start_at: input.startAt,
+    nutrition_end_at: input.endAt,
+    nutrition_timezone: input.timezone,
+    nutrition_workspace_id: input.workspaceId,
+    nutrition_source_event_id: input.sourceEventId,
+    nutrition_plan_revision: String(input.planRevision),
+  });
+  if (input.recipeId && input.recipeRevision !== undefined) {
+    params.set("nutrition_recipe_id", input.recipeId);
+    params.set("nutrition_recipe_revision", String(input.recipeRevision));
+  }
+  url.search = params.toString();
   return url.toString();
 }
 

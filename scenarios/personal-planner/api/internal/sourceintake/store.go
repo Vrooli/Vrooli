@@ -54,12 +54,12 @@ type Reservation struct {
 type Entry struct {
 	ID                 string       `json:"id"`
 	Intent             Intent       `json:"intent"`
+	WorkItemID         string       `json:"workItemId"`
 	AllocationID       string       `json:"allocationId,omitempty"`
 	AllocationRevision int64        `json:"allocationRevision,omitempty"`
 	AppliedSequence    int64        `json:"appliedSequence,omitempty"`
 	Reservation        *Reservation `json:"reservation,omitempty"`
 	State              string       `json:"state"`
-	workID             string
 }
 
 const entrySelect = `SELECT i.id,i.intent_json,i.work_item_id,i.allocation_id,COALESCE(p.source_sequence,0),
@@ -103,7 +103,7 @@ func readEntry(row interface{ Scan(...any) error }, now time.Time) (Entry, error
 	var e Entry
 	var payload string
 	var reservation Reservation
-	err := row.Scan(&e.ID, &payload, &e.workID, &e.AllocationID, &e.AppliedSequence, &e.AllocationRevision,
+	err := row.Scan(&e.ID, &payload, &e.WorkItemID, &e.AllocationID, &e.AppliedSequence, &e.AllocationRevision,
 		&reservation.Date, &reservation.Start, &reservation.Duration, &reservation.SourceRevision, &reservation.ConstraintVersion, &reservation.Timezone)
 	if errors.Is(err, sql.ErrNoRows) {
 		return e, ErrNotFound
@@ -128,6 +128,8 @@ func readEntry(row interface{ Scan(...any) error }, now time.Time) (Entry, error
 			e.State = "stale"
 		case e.Intent.Kind == "marker":
 			e.State = "marker"
+		case e.Intent.Source.AppID == ContentDeskSource && e.Intent.PlannerEstimateMinutes != nil:
+			e.State = "ready"
 		default:
 			e.State = "pending"
 		}
@@ -214,7 +216,18 @@ func (s *Store) Deliver(ctx context.Context, delivery Delivery) (Entry, error) {
 	return out, tx.Commit()
 }
 
+func (s *Store) DeliverContentDesk(ctx context.Context, item ContentDeskWorkIntent, commandKey string) (Entry, error) {
+	delivery, err := MapContentDeskIntent(item, commandKey, s.clock.Now())
+	if err != nil {
+		return Entry{}, err
+	}
+	return s.Deliver(ctx, delivery)
+}
+
 func deliveryPayload(intent Intent) ([]byte, error) {
+	// Planner-owned estimates are stored locally but are not part of the
+	// immutable source-observation fingerprint.
+	intent.PlannerEstimateMinutes = nil
 	if intent.usesPlannerTimezone() {
 		timing := *intent.Timing
 		timing.Zone = ""
@@ -249,6 +262,41 @@ type Preview struct {
 	Duration int    `json:"durationMinutes"`
 	Digest   string `json:"digest"`
 	timezone string
+}
+
+type PlannerEstimate struct {
+	Minutes    int    `json:"minutes"`
+	CommandKey string `json:"idempotencyKey"`
+}
+
+// SetPlannerEstimate records a human-supplied Planner estimate independently
+// from the approved Content Desk source facts. It never changes source revision.
+func (s *Store) SetPlannerEstimate(ctx context.Context, id string, request PlannerEstimate) (Entry, error) {
+	if request.Minutes < 1 || request.Minutes > 480 {
+		return Entry{}, Invalid{"Planner estimate must be between 1 and 480 minutes"}
+	}
+	return s.command(ctx, id, "planner_estimate", request.CommandKey, request, func(tx *sql.Tx, e Entry) error {
+		if e.Intent.Source.AppID != ContentDeskSource || e.Intent.Source.ObjectType != "marketing.work-intent" {
+			return ErrUnsupported
+		}
+		if e.Intent.Removed || e.Intent.OwnerStatus != "open" {
+			return ErrWithdrawn
+		}
+		if e.AllocationID != "" {
+			return ErrAccepted
+		}
+		if e.Intent.Effort == nil || e.Intent.Effort.Remaining.Central != nil {
+			return Invalid{"Content Desk effort must remain unknown; enter a separate Planner estimate only when needed"}
+		}
+		e.Intent.PlannerEstimateMinutes = &request.Minutes
+		payload, err := json.Marshal(e.Intent)
+		if err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE scheduling_source_intents SET intent_json=?,updated_at=? WHERE id=?`,
+			string(payload), s.clock.Now().UTC().Format(time.RFC3339Nano), e.ID)
+		return err
+	})
 }
 
 func (s *Store) Preview(ctx context.Context, owner, id string, at Placement) (Preview, error) {
@@ -286,7 +334,7 @@ func (s *Store) preview(ctx context.Context, tx *sql.Tx, owner string, e Entry, 
 		return Preview{}, err
 	}
 	slot, err := calendar.PreviewSourceSlot(ctx, tx, s.clock, calendar.Allocation{
-		WorkItemID: e.workID, LocalDate: at.Date, StartMinutes: at.Start, DurationMinutes: duration,
+		WorkItemID: e.WorkItemID, LocalDate: at.Date, StartMinutes: at.Start, DurationMinutes: duration,
 	})
 	var occupied calendar.ErrAllocationConflict
 	if errors.As(err, &occupied) {
@@ -335,17 +383,17 @@ func (s *Store) Apply(ctx context.Context, owner, id string, request Apply) (Ent
 			return ErrUnsupported
 		}
 		initial := preview.Duration
-		if e.Intent.Effort.Original != nil {
+		if e.Intent.Effort != nil && e.Intent.Effort.Original != nil {
 			initial = *e.Intent.Effort.Original
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO work_items(id,title,remaining_minutes,original_estimate_minutes,status,source_label,created_at,updated_at)
 			VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,remaining_minutes=excluded.remaining_minutes,
-			status=excluded.status,updated_at=excluded.updated_at`, e.workID, e.Intent.Title, preview.Duration, initial,
+			status=excluded.status,updated_at=excluded.updated_at`, e.WorkItemID, e.Intent.Title, preview.Duration, initial,
 			calendar.SourceManagedWorkStatus, capability.DisplayName, now, now); err != nil {
 			return err
 		}
 		accepted, err := calendar.AcceptSourceSlot(ctx, tx, s.clock, calendar.Allocation{
-			WorkItemID: e.workID, LocalDate: preview.Date, StartMinutes: preview.Start, DurationMinutes: preview.Duration,
+			WorkItemID: e.WorkItemID, LocalDate: preview.Date, StartMinutes: preview.Start, DurationMinutes: preview.Duration,
 		})
 		if err != nil {
 			return err
@@ -373,7 +421,7 @@ func (s *Store) Release(ctx context.Context, id string, request Release) (Entry,
 			return err
 		}
 		now := s.clock.Now().UTC().Format(time.RFC3339Nano)
-		if _, err := tx.ExecContext(ctx, `UPDATE work_items SET status=?,updated_at=? WHERE id=?`, calendar.SourceReleasedWorkStatus, now, e.workID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE work_items SET status=?,updated_at=? WHERE id=?`, calendar.SourceReleasedWorkStatus, now, e.WorkItemID); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `UPDATE scheduling_source_intents SET allocation_id='',updated_at=? WHERE id=?`, now, e.ID)

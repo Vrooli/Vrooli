@@ -3,7 +3,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { Command, NotebookPen, Sparkles } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { IconButton } from "@vrooli/react-component-library/IconButton/3.1.8";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { Input } from "@vrooli/react-component-library/Input/1";
 import type { OverlaySecondaryAction } from "@vrooli/react-component-library/OverlayActionBar/1";
 import { createWorkItem, newWorkItemIdempotencyKey } from "../api/work";

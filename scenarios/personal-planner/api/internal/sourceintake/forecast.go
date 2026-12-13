@@ -23,7 +23,7 @@ func CurrentReviewReservations(ctx context.Context, db database.SQLExecutor, now
 			return nil, err
 		}
 		if entry.State == "scheduled" {
-			out[entry.workID] = entry.AllocationID
+			out[entry.WorkItemID] = entry.AllocationID
 		}
 	}
 	return out, rows.Err()

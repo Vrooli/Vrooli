@@ -81,11 +81,19 @@ func (h *connectHandler) UpdateMealPreferences(ctx context.Context, req *connect
 	if err != nil {
 		return nil, err
 	}
-	if in.CooldownDays < 0 || in.CooldownDays > feedback.MaxCooldownDays || (in.CooldownDays == 0 && !in.ResetLearned && in.QuickActiveMinutes == 0) {
+	if in.CooldownDays < 0 || in.CooldownDays > feedback.MaxCooldownDays || (in.CooldownDays == 0 && !in.ResetLearned && in.QuickActiveMinutes == 0 && in.CrossSlotFrequency == 0 && len(in.SlotPairs) == 0) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("choose a cooldown between 1 and 60 days or reset learned preferences"))
 	}
 	if in.QuickActiveMinutes < 0 || in.QuickActiveMinutes > 0 && (in.QuickActiveMinutes < 5 || in.QuickActiveMinutes > 90 || in.QuickActiveMinutes%5 != 0) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("choose a quick meal active-time limit from 5 to 90 minutes in 5-minute steps"))
+	}
+	if in.CrossSlotFrequency < 0 || in.CrossSlotFrequency > 0 && (in.CrossSlotFrequency < feedback.MinSlotFrequency || in.CrossSlotFrequency > feedback.MaxSlotFrequency) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("choose cross-slot meal frequency: rarely, sometimes, or often"))
+	}
+	for _, pair := range in.SlotPairs {
+		if recipe.MealSlotName(pair.SuggestedSlot) != pair.SuggestedSlot || recipe.MealSlotName(pair.TargetSlot) != pair.TargetSlot || pair.SuggestedSlot == pair.TargetSlot || pair.Frequency < feedback.MinSlotFrequency || pair.Frequency > feedback.MaxSlotFrequency {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("choose supported directional meal-slot pairs and a frequency from 1 to 3"))
+		}
 	}
 	if in.CooldownDays > 0 || in.ResetLearned {
 		if err := repository.UpdatePreferences(ctx, in.WorkspaceId, int(in.CooldownDays), in.ResetLearned); err != nil {
@@ -94,6 +102,22 @@ func (h *connectHandler) UpdateMealPreferences(ctx context.Context, req *connect
 	}
 	if in.QuickActiveMinutes > 0 {
 		if err := repository.UpdateQuickMinutes(ctx, in.WorkspaceId, int(in.QuickActiveMinutes)); err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+	}
+	if in.CrossSlotFrequency > 0 {
+		for _, suggested := range []string{"breakfast", "lunch", "dinner", "snack"} {
+			for _, target := range []string{"breakfast", "lunch", "dinner", "snack"} {
+				if suggested != target {
+					if err := repository.UpdateSlotPairFrequency(ctx, in.WorkspaceId, feedback.MealSlotPair{Suggested: suggested, Target: target}, int(in.CrossSlotFrequency)); err != nil {
+						return nil, connect.NewError(connect.CodeInternal, err)
+					}
+				}
+			}
+		}
+	}
+	for _, pair := range in.SlotPairs {
+		if err := repository.UpdateSlotPairFrequency(ctx, in.WorkspaceId, feedback.MealSlotPair{Suggested: pair.SuggestedSlot, Target: pair.TargetSlot}, int(pair.Frequency)); err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
 	}
@@ -112,7 +136,19 @@ func (h *connectHandler) loadMealPreferences(ctx context.Context, repository fee
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	result := &v1.GetMealPreferencesResponse{CooldownDays: int32(preferences.CooldownDays), QuickActiveMinutes: int32(preferences.QuickMinutes)} // #nosec G115 -- settings are bounded to 0..MaxCooldownDays and 5..90 minutes.
+	result := &v1.GetMealPreferencesResponse{CooldownDays: int32(preferences.CooldownDays), QuickActiveMinutes: int32(preferences.QuickMinutes), CrossSlotFrequency: feedback.DefaultSlotFrequency} // #nosec G115 -- settings are bounded to 0..MaxCooldownDays, 5..90 minutes, and 1..3.
+	for _, suggested := range []string{"breakfast", "lunch", "dinner", "snack"} {
+		for _, target := range []string{"breakfast", "lunch", "dinner", "snack"} {
+			if suggested == target {
+				continue
+			}
+			frequency := preferences.SlotPairs[feedback.MealSlotPair{Suggested: suggested, Target: target}]
+			if frequency < feedback.MinSlotFrequency || frequency > feedback.MaxSlotFrequency {
+				return nil, connect.NewError(connect.CodeInternal, errors.New("stored meal-slot pair preference is invalid"))
+			}
+			result.SlotPairs = append(result.SlotPairs, &v1.MealSlotPairPreference{SuggestedSlot: suggested, TargetSlot: target, Frequency: int32(frequency)})
+		}
+	}
 	for _, item := range recipes {
 		value := preferences.Recipes[item.ID]
 		if value.Excluded || value.LearnedSignal != "" || value.EffortReports != 0 {
@@ -143,6 +179,14 @@ func (h *connectHandler) preferenceState(ctx context.Context, workspaceID string
 	return feedback.PreferenceState{}, nil
 }
 
+func internalSlotFrequencies(state feedback.PreferenceState) map[internal.MealSlotPair]int {
+	result := make(map[internal.MealSlotPair]int, len(state.SlotPairs))
+	for pair, frequency := range state.SlotPairs {
+		result[internal.MealSlotPair{SuggestedSlot: pair.Suggested, TargetSlot: pair.Target}] = frequency
+	}
+	return result
+}
+
 func validateNewMealPreferences(current, proposed internal.Draft, state feedback.PreferenceState) error {
 	savedRecipes := make(map[[2]string]string, len(current.Occurrences))
 	for _, occurrence := range current.Occurrences {
@@ -170,7 +214,23 @@ func mealPreferencesReference(state feedback.PreferenceState) (string, error) {
 			active[id] = effect
 		}
 	}
-	return jsonImpactReference("preferences-impact", active)
+	type slotPair struct {
+		Suggested string `json:"suggested_slot"`
+		Target    string `json:"target_slot"`
+		Frequency int    `json:"frequency"`
+	}
+	pairs := make([]slotPair, 0, len(state.SlotPairs))
+	for _, suggested := range []string{"breakfast", "lunch", "dinner", "snack"} {
+		for _, target := range []string{"breakfast", "lunch", "dinner", "snack"} {
+			if suggested != target {
+				pairs = append(pairs, slotPair{Suggested: suggested, Target: target, Frequency: state.SlotPairs[feedback.MealSlotPair{Suggested: suggested, Target: target}]})
+			}
+		}
+	}
+	return jsonImpactReference("preferences-impact", struct {
+		Recipes   map[string]feedback.RecipePreference `json:"recipes"`
+		SlotPairs []slotPair                           `json:"slot_pairs"`
+	}{Recipes: active, SlotPairs: pairs})
 }
 
 func recipePreferenceRank(preference feedback.RecipePreference) int {

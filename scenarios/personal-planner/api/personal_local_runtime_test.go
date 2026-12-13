@@ -122,7 +122,7 @@ func TestPlannerDeclaredLocalModeAndProtectedAlternatives(t *testing.T) {
 		} `json:"authentication"`
 	}
 	require.NoError(t, json.Unmarshal(configBytes, &manifest))
-	require.Equal(t, personalLocalMode, manifest.Authentication.DefaultMode)
+	require.Equal(t, "remote_vrooli", manifest.Authentication.DefaultMode)
 	for _, mode := range []string{"", "remote_vrooli", "local_multi_user"} {
 		selected, config, err := plannerAccessConfiguration(func(key string) string {
 			if key == "VROOLI_AUTH_MODE" {

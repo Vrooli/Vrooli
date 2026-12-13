@@ -72,7 +72,7 @@
     "strings:check": "node scripts/gen-strings.mjs --check",
     "strings:gen": "node scripts/gen-strings.mjs",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
+    "test:coverage": "vitest run --coverage --maxWorkers=4",
     "test:template-library": "node --test scripts/template-library-link.test.mjs scripts/design-tokens-composed.test.mjs",
     "type-check": "pnpm strings:check && tsc --noEmit"
   },

@@ -43,6 +43,7 @@ var noticeCopy = map[string]string{
 	"focus":      "Your focus timer reached a work or break boundary.",
 	"stop":       "It’s time to leave room for your next calendar commitment.",
 	"review":     "It’s time for the Planner review you scheduled.",
+	"portfolio":  "Open Today to review your Portfolio actions.",
 	"connection": "A calendar connection needs your attention.",
 }
 
@@ -142,6 +143,7 @@ type NoticeSender interface {
 }
 
 type Dispatcher struct {
+	Portfolio PortfolioReader
 	Clock     schedule.Clock
 	Hub       NoticeSender
 	Setup     func() DeliverySetup
@@ -341,6 +343,9 @@ func (d Dispatcher) dueNotices(ctx context.Context, db database.SQLExecutor, wor
 				}
 			}
 		}
+	}
+	if enabled["portfolio"] && d.portfolioActionsToday(ctx, db, now) {
+		add("portfolio", date, nextDay)
 	}
 	var session FocusPhase
 	if d.ReadFocus != nil && (enabled["focus"] || enabled["stop"]) {

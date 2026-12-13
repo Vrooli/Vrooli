@@ -239,7 +239,8 @@ func (h *connectHandler) GeneratePlan(ctx context.Context, req *connect.Request[
 	if earliest := earliestTemporaryDate(priorities.Temporary); earliest != "" {
 		inputReferences = append(inputReferences, "temporary-priorities-impact:"+earliest)
 	}
-	draft := internal.Generate(internal.GenerateInput{Slots: slots, Candidates: candidates, Seed: req.Msg.Seed, CostWeight: weights.Cost, EffortWeight: weights.Effort, RepetitionWeight: weights.Variety, TemporaryPriorities: priorities.Temporary, InputReferences: inputReferences})
+	slotFrequencies := internalSlotFrequencies(preferences)
+	draft := internal.Generate(internal.GenerateInput{Slots: slots, Candidates: candidates, Seed: req.Msg.Seed, CostWeight: weights.Cost, EffortWeight: weights.Effort, RepetitionWeight: weights.Variety, SlotFrequencies: slotFrequencies, TemporaryPriorities: priorities.Temporary, InputReferences: inputReferences})
 	for i := range draft.Occurrences {
 		occurrence := &draft.Occurrences[i]
 		occurrence.RecipeRevision = recipeRevisions[occurrence.RecipeID]
@@ -261,7 +262,7 @@ func (h *connectHandler) GeneratePlan(ctx context.Context, req *connect.Request[
 	retainBatchDependencies(saved, &draft)
 	var targetFit []nutrition.PlanDayFit
 	if h.coverage != nil {
-		choices, err := generationTargetChoices(draft, candidates, recipeRevisions, prepRecipes, devices, historical, priorities)
+		choices, err := generationTargetChoices(draft, candidates, recipeRevisions, prepRecipes, devices, historical, priorities, slotFrequencies)
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
@@ -387,6 +388,7 @@ func (h *connectHandler) ExploreRecipes(ctx context.Context, req *connect.Reques
 	}
 	recipeByIDRevision := make(map[string]recipe.Recipe, len(items))
 	blockingReasonSet := make(map[string]bool)
+	slotMismatch := make(map[string]bool)
 	applyTemporary := req.Msg.RecommendationDate != "" && date >= temporary.LocalDate(h.planningNow()) && temporary.Matches(date, req.Msg.RecommendationSlotName)
 	unsaved := starter.Available(req.Msg.WorkspaceId, items)
 	visible := make([]*v1.ExploreRecipeCandidate, 0, len(items)+len(unsaved))
@@ -413,14 +415,8 @@ func (h *connectHandler) ExploreRecipes(ctx context.Context, req *connect.Reques
 			continue
 		}
 		fit := internal.AssessMealSlot(item.MealSlots, req.Msg.RecommendationSlotName)
+		slotMismatch[item.ID] = fit.Code == "meal_slot_mismatch"
 		slotReason := &v1.ExploreFitReason{Code: fit.Code, Rule: "Meal time", Reference: "recipe.meal_slots." + item.ID, Message: fit.Message}
-		if !fit.Allowed {
-			slotReason.Message = item.Name + ": " + slotReason.Message
-			if !isStarter {
-				response.BlockingReasons = append(response.BlockingReasons, slotReason)
-			}
-			continue
-		}
 		preference := preferences.Recipes[item.ID]
 		if preference.Excluded || preference.CoolingOn(date) {
 			code, message := "meal_excluded", item.Name+" is excluded from suggestions."
@@ -478,15 +474,29 @@ func (h *connectHandler) ExploreRecipes(ctx context.Context, req *connect.Reques
 		}
 	}
 	if applyTemporary {
-		err := h.rankTemporarySuggestions(ctx, req.Msg.WorkspaceId, date, savedRaw, temporaryWeights(temporary), append(items, unsaved...), ranking, visible)
+		err := h.rankTemporarySuggestions(ctx, req.Msg.WorkspaceId, date, req.Msg.RecommendationSlotName, internalSlotFrequencies(preferences), savedRaw, temporaryWeights(temporary), append(items, unsaved...), ranking, visible)
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
 	} else {
+		pairFrequencies := internalSlotFrequencies(preferences)
+		penaltyByRecipe := make(map[string]float64, len(recipeByIDRevision))
+		for _, item := range recipeByIDRevision {
+			penaltyByRecipe[item.ID] = internal.MealSlotMismatchPenalty(item.MealSlots, req.Msg.RecommendationSlotName, pairFrequencies)
+		}
 		sort.SliceStable(visible, func(i, j int) bool {
 			a := preferences.Recipes[visible[i].RecipeId]
 			b := preferences.Recipes[visible[j].RecipeId]
-			return recipePreferenceRank(a) < recipePreferenceRank(b)
+			if recipePreferenceRank(a) != recipePreferenceRank(b) {
+				return recipePreferenceRank(a) < recipePreferenceRank(b)
+			}
+			penalty := func(recipeID string) float64 {
+				if !slotMismatch[recipeID] {
+					return 0
+				}
+				return penaltyByRecipe[recipeID]
+			}
+			return penalty(visible[i].RecipeId) < penalty(visible[j].RecipeId)
 		})
 	}
 	for _, item := range visible {

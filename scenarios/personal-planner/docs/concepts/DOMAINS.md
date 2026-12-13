@@ -162,7 +162,10 @@ belong in [`DATA.md`](DATA.md). Dependency contracts belong in
   promised boundary + timezone, optional beneficiary label, assumptions,
   scope exclusions, lifecycle proposed/active/fulfilled/cancelled);
   commitment revisions (original + every renegotiation, accepted-by,
-  reason, optional acknowledgment status).
+  reason, optional acknowledgment status); an independently revisioned
+  association to existing Work item IDs.
+- Work remains authoritative for actionable details, effort/provenance, and
+  prerequisite edges; an empty association leaves a promise unplanned.
 - Invariants enforced: INV-04 (forecasts/proposals cannot alter accepted
   commitment revisions); acknowledgment is unknown until actually recorded.
 - Does not own: risk assessment (derived by `forecasts`); the schedule

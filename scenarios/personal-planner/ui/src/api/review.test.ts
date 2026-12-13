@@ -95,6 +95,12 @@ describe("review API transport", () => {
     await expect(fetchReminders("2026-09-21")).resolves.toEqual([{ id: "upcoming-a", kind: "upcoming", title: "Write", body: "Starts in 20 minutes", startDate: "2026-09-21", startMin: 600 }]);
   });
 
+  it("keeps private Portfolio actions in Today", async () => {
+    const row = { id: "portfolio-demo", kind: "portfolio", title: "Draft review", body: "Choose the cover", start_date: "2026-12-12", start_minutes: 0 };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json([row])));
+    await expect(fetchReminders("2026-12-12")).resolves.toMatchObject([{ kind: "portfolio", body: "Choose the cover" }]);
+  });
+
   it("maps durable reminder preferences", async () => {
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ enabled: true, quiet_start_minutes: 1320, quiet_end_minutes: 420, lead_minutes: 45, updated_at: "now" }), { status: 200 }))

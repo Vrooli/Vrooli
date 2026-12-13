@@ -95,6 +95,7 @@ func redactCreateReceipts(ctx context.Context, tx *sql.Tx, id string) error {
 	if err != nil {
 		return err
 	}
+	defer rows.Close()
 	var hashes []string
 	for rows.Next() {
 		var key string

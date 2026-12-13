@@ -26,7 +26,7 @@ export function getMealPreferences(workspaceId: string) {
   return client.getMealPreferences({ workspaceId });
 }
 
-export function updateMealPreferences(workspaceId: string, input: { cooldownDays?: number; resetLearned?: boolean; quickActiveMinutes?: number }) {
+export function updateMealPreferences(workspaceId: string, input: { cooldownDays?: number; resetLearned?: boolean; quickActiveMinutes?: number; crossSlotFrequency?: number; slotPairs?: { suggestedSlot: string; targetSlot: string; frequency: number }[] }) {
   return client.updateMealPreferences({ workspaceId, ...input });
 }
 

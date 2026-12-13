@@ -22,29 +22,43 @@ type MealOrigin struct {
 	Timezone       string `json:"timezone"`
 }
 
+// NutritionOrigin is the versioned provenance supplied by Nutrition Planner.
+// It remains immutable after event creation so edits cannot rewrite history.
+type NutritionOrigin struct {
+	ContractVersion int    `json:"contract_version"`
+	WorkspaceID     string `json:"workspace_id"`
+	SourceEventID   string `json:"source_event_id"`
+	EventKind       string `json:"event_kind"`
+	PlanRevision    string `json:"plan_revision"`
+	RecipeID        string `json:"recipe_id,omitempty"`
+	RecipeRevision  string `json:"recipe_revision,omitempty"`
+}
+
 // Event is a native calendar entry. All-day dates are civil dates with an
 // exclusive end; timed values are RFC3339 instants interpreted in Timezone.
 type Event struct {
-	ID                 string      `json:"id"`
-	Title              string      `json:"title"`
-	Subject            string      `json:"subject"`
-	Notes              string      `json:"notes"`
-	MealOrigin         *MealOrigin `json:"meal_origin,omitempty"`
-	Availability       string      `json:"availability"`
-	Timezone           string      `json:"timezone"`
-	AllDay             bool        `json:"all_day"`
-	StartDate          string      `json:"start_date"`
-	EndDateExclusive   string      `json:"end_date_exclusive"`
-	StartAt            string      `json:"start_at"`
-	EndAt              string      `json:"end_at"`
-	Provider           string      `json:"provider"`
-	ProviderCalendarID string      `json:"provider_calendar_id"`
-	ProviderEventID    string      `json:"provider_event_id"`
-	OccurrenceID       string      `json:"occurrence_id"`
-	Canceled           bool        `json:"canceled,omitempty"`
-	Revision           int64       `json:"revision"`
-	CreatedAt          time.Time   `json:"created_at"`
-	UpdatedAt          time.Time   `json:"updated_at"`
+	ID                 string           `json:"id"`
+	Title              string           `json:"title"`
+	Subject            string           `json:"subject"`
+	Notes              string           `json:"notes"`
+	EventKind          string           `json:"event_kind,omitempty"`
+	MealOrigin         *MealOrigin      `json:"meal_origin,omitempty"`
+	NutritionOrigin    *NutritionOrigin `json:"nutrition_origin,omitempty"`
+	Availability       string           `json:"availability"`
+	Timezone           string           `json:"timezone"`
+	AllDay             bool             `json:"all_day"`
+	StartDate          string           `json:"start_date"`
+	EndDateExclusive   string           `json:"end_date_exclusive"`
+	StartAt            string           `json:"start_at"`
+	EndAt              string           `json:"end_at"`
+	Provider           string           `json:"provider"`
+	ProviderCalendarID string           `json:"provider_calendar_id"`
+	ProviderEventID    string           `json:"provider_event_id"`
+	OccurrenceID       string           `json:"occurrence_id"`
+	Canceled           bool             `json:"canceled,omitempty"`
+	Revision           int64            `json:"revision"`
+	CreatedAt          time.Time        `json:"created_at"`
+	UpdatedAt          time.Time        `json:"updated_at"`
 }
 
 type CreateEventInput struct {
@@ -112,10 +126,28 @@ func (s *eventService) Create(ctx context.Context, in CreateEventInput) (Event, 
 	if strings.TrimSpace(in.IdempotencyKey) == "" {
 		return Event{}, ErrInvalidAllocation{"idempotency_key", "required"}
 	}
+	normalizeEventKind(&in.Event)
 	if err := validateEvent(in.Event); err != nil {
 		return Event{}, err
 	}
+	if err := validateNutritionOrigin(in.Event); err != nil {
+		return Event{}, err
+	}
 	return s.repo.CreateEvent(ctx, in)
+}
+
+func normalizeEventKind(e *Event) {
+	if e.EventKind != "" {
+		return
+	}
+	switch {
+	case e.NutritionOrigin != nil:
+		e.EventKind = e.NutritionOrigin.EventKind
+	case e.MealOrigin != nil && e.MealOrigin.Purpose != "":
+		e.EventKind = e.MealOrigin.Purpose
+	default:
+		e.EventKind = "personal"
+	}
 }
 
 func (s *eventService) Update(ctx context.Context, in UpdateEventInput) (Event, error) {
@@ -128,6 +160,9 @@ func (s *eventService) Update(ctx context.Context, in UpdateEventInput) (Event, 
 	if err := validateEvent(in.Event); err != nil {
 		return Event{}, err
 	}
+	if in.NutritionOrigin != nil {
+		return Event{}, ErrInvalidAllocation{"nutrition_origin", "is immutable after event creation"}
+	}
 	return s.repo.UpdateEvent(ctx, in)
 }
 
@@ -139,6 +174,9 @@ func (s *eventService) SetCanceled(ctx context.Context, id string, expectedRevis
 }
 
 func validateEvent(e Event) error {
+	if e.EventKind != "" && e.EventKind != "personal" && e.EventKind != "meal" && e.EventKind != "prep" && e.EventKind != "cook" && e.EventKind != "shopping" && e.EventKind != "fast" {
+		return ErrInvalidAllocation{"event_kind", "must be personal, meal, prep, cook, shopping, or fast"}
+	}
 	if strings.TrimSpace(e.Title) == "" {
 		return ErrInvalidAllocation{"title", "required"}
 	}
@@ -164,6 +202,46 @@ func validateEvent(e Event) error {
 	}
 	if e.StartDate != "" || e.EndDateExclusive != "" {
 		return ErrInvalidAllocation{"date_range", "timed events use instants, not all-day dates"}
+	}
+	return nil
+}
+
+func validateNutritionOrigin(e Event) error {
+	if e.NutritionOrigin == nil {
+		if e.EventKind != "" && e.EventKind != "personal" && e.MealOrigin == nil {
+			return ErrInvalidAllocation{"nutrition_origin", "required for typed Nutrition Planner events"}
+		}
+		if e.MealOrigin != nil && e.EventKind != "" && e.EventKind != e.MealOrigin.Purpose {
+			return ErrInvalidAllocation{"event_kind", "must match legacy meal_origin.purpose"}
+		}
+		return nil
+	}
+	if e.MealOrigin != nil {
+		return ErrInvalidAllocation{"nutrition_origin", "cannot be combined with legacy meal_origin"}
+	}
+	o := e.NutritionOrigin
+	if o.ContractVersion != 1 || !mealWorkspacePattern.MatchString(o.WorkspaceID) || strings.TrimSpace(o.SourceEventID) == "" || len(o.SourceEventID) > 240 || !positiveMealRevision(o.PlanRevision) {
+		return ErrInvalidAllocation{"nutrition_origin", "requires contract_version 1, workspace_id, source_event_id, and positive plan_revision"}
+	}
+	if o.EventKind != "meal" && o.EventKind != "prep" && o.EventKind != "cook" && o.EventKind != "shopping" && o.EventKind != "fast" {
+		return ErrInvalidAllocation{"nutrition_origin.event_kind", "must be meal, prep, cook, shopping, or fast"}
+	}
+	if e.EventKind != "" && e.EventKind != o.EventKind {
+		return ErrInvalidAllocation{"event_kind", "must match nutrition_origin.event_kind"}
+	}
+	if o.EventKind == "fast" {
+		if o.RecipeID != "" || o.RecipeRevision != "" {
+			return ErrInvalidAllocation{"nutrition_origin", "fast events cannot have recipe identity"}
+		}
+		if e.AllDay {
+			return ErrInvalidAllocation{"fast", "must be a timed interval"}
+		}
+	} else if o.EventKind == "meal" || o.EventKind == "prep" || o.EventKind == "cook" {
+		if (o.RecipeID == "") != (o.RecipeRevision == "") || len(o.RecipeID) > 240 || o.RecipeID != "" && (strings.TrimSpace(o.RecipeID) == "" || !positiveMealRevision(o.RecipeRevision)) {
+			return ErrInvalidAllocation{"nutrition_origin", "optional recipe identity requires recipe_id and positive recipe_revision together"}
+		}
+	} else if o.RecipeID != "" || o.RecipeRevision != "" {
+		return ErrInvalidAllocation{"nutrition_origin", "shopping events cannot have recipe identity"}
 	}
 	return nil
 }

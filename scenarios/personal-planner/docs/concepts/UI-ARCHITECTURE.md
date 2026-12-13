@@ -16,14 +16,14 @@ experience (decision D08). Its look, feel, motion, color, appearance
 model, and time-geometry rules are governed by the binding design
 contract in [`../../DESIGN.md`](../../DESIGN.md); the surface set and
 information architecture are owned by
-[`EXPERIENCE.md`](EXPERIENCE.md). This file describes how that
-experience maps onto the shared shell: nothing here is built yet — the
-layout below is the *configuration target*, not shipped code.
+[`EXPERIENCE.md`](EXPERIENCE.md). This file describes the implemented
+mapping onto the shared shell and the product behavior that remains owned
+by Planner.
 
 ### Shell archetype and configuration
 
 Personal Planner uses the react-component-library **navigated-console**
-archetype — a left rail of destinations plus a scrolling main pane —
+archetype — a resizable left sidebar and menu-backed phone navigation —
 styled by the Observatory theme. The shell is **configured, not
 redrawn**. The configuration lives in `ui/src/layout/` and
 `ui/manifest.json`, and touches these files:
@@ -31,9 +31,9 @@ redrawn**. The configuration lives in `ui/src/layout/` and
 | File | Role | Observatory setting |
 |---|---|---|
 | `ui/manifest.json` | Declares the shell to the platform. | `shell.archetype` = navigated console; plus `shell.asset`, `shell.entry`, `shell.export`. |
-| `ui/src/layout/AppShell.tsx` | Three shell constants that tune the archetype. | `density` = editorial/comfortable (**not** compact — this is the deliberate departure from the operational-console default); `mobileNav` = bottom navigation; `mainMode` = scrolling. |
-| `ui/src/layout/navItems.tsx` | The primary destinations shown in the rail. | The five destinations below; Settings and profile sit near the rail bottom. |
-| `ui/src/layout/BrandMark.tsx` | The wordmark in the rail. | The "Planner / Observatory" wordmark until a permanent brand is chosen through brand-manager. |
+| `ui/src/layout/AppShell.tsx` | Configures the shared shell and connects React Router. | `density` = `sidebar`; `mobileNav` = `menu-tabs`; `mainMode` = `fill`. The scenario also sets sidebar sizing, route scrolling, and status-bar fill. |
+| `ui/src/layout/navItems.tsx` | Navigation data rendered by the shared shell. | Today, Plan, Goals, Focus, Review, Search, and Settings. Today, Plan, Focus, and Review are the phone tabs; the other destinations remain in the navigation menu. |
+| `ui/src/layout/BrandMark.tsx` | The wordmark shown by the shared shell. | The Planner / Observatory mark. |
 
 Because these are shell *constants and data*, not a bespoke layout, the
 Observatory theme rides on the shared shell plumbing (tokens, spacing
@@ -47,7 +47,7 @@ availability alone does not justify a forced or ejected shell.
 
 ### Destinations
 
-`navItems.tsx` declares exactly five primary destinations, in order:
+`navItems.tsx` declares the following product destinations:
 
 - **Today** — the primary surface; answers "what can I usefully do
   now?" and "what needs my attention?" with a next-action surface,
@@ -65,25 +65,23 @@ availability alone does not justify a forced or ejected shell.
   inspectable insights.
 
 Commitments have a dedicated filter/view inside Plan and contextual
-access from Today; they are promoted to primary navigation only if usage
-demonstrates the need. Global search / quick capture is reachable
-everywhere; **Settings** (in the rail bottom, not the primary five)
-holds availability, appearance, focus preferences, integrations, sharing
-management, notifications, data, and learning controls.
+access from Today. Search is a navigation destination. `GlobalCapture` is
+mounted alongside the shell. Settings holds availability,
+appearance, focus preferences, integrations, sharing management,
+notifications, data, and learning controls.
 
 ### The appearance control
 
-The **Auto / Day / Night** appearance control lives in the shell's
-`utility` slot, rendered as a segmented control with an accessible
-selected state (top-right on desktop). It switches only the palette and
+The **Auto / Day / Night** appearance control is rendered in the Today
+header with an accessible name and state. It switches the shared theme and
 scene — never card order, block placement, capacity values, scroll
 position, the scheduling timezone, the current date, or the plan. Auto
 uses editable transition hours (default 07:00 / 19:00) and **defers an
 automatic transition during a focus session** until the next break or
 session boundary. Settings owns the full appearance model (art-free /
-reduced-scenery / subdued-night options); the utility-slot control is the
-quick access to it. See [`../../DESIGN.md`](../../DESIGN.md) for the
-binding appearance behavior and color roles.
+reduced-scenery / subdued-night options). See
+[`../../DESIGN.md`](../../DESIGN.md) for the binding appearance behavior
+and color roles.
 
 ### The Observatory scene band
 

@@ -4,6 +4,7 @@ import { invalidResponse, isCount, isDigest, isRecord, isTimestamp, readPrivateR
 export const agentWorkSource = "agent-work";
 export const agentManagerSource = "agent-manager";
 export const nutritionPlannerSource = "nutrition-planner";
+export const contentDeskSource = "content-desk";
 
 const root = `${API_BASE}/api/v1/source-intake`;
 
@@ -26,6 +27,7 @@ export type SourceIntent = {
     occurrenceKey?: string;
     sourceRevision: string;
     sequence: number;
+    sourceItemRevision?: number;
   };
   removed?: boolean;
   outcome?: "completed";
@@ -40,6 +42,7 @@ export type SourceIntent = {
   timing?: {
     zone?: string;
     preferredLocalDate?: string;
+    wantedByDate?: string;
     eligibleWindows?: { start: string; end: string }[];
   };
   constraints?: {
@@ -48,20 +51,39 @@ export type SourceIntent = {
     validUntil: string;
     allowedActions?: string[] | null;
   };
+  ownerRoute?: string;
+  observedAt?: string;
+  completionMeaning?: string;
+  ownerStatus?: string;
+  plannerEstimateMinutes?: number;
 };
 
 export type SourceIntentEntry = {
   id: string;
   intent: SourceIntent;
+  workItemId: string;
   allocationId?: string;
   allocationRevision?: number;
   reservation?: SourcePlacement & { durationMinutes: number; sourceRevision: string; constraintVersion: string; timezone?: string };
-  state: "pending" | "stale" | "scheduled" | "needs_review" | "withdrawn" | "marker";
+  state: "pending" | "ready" | "stale" | "scheduled" | "needs_review" | "withdrawn" | "marker";
   appliedSequence?: number;
 };
 
 export type SourcePlacement = { localDate: string; startMinutes: number };
 export type SourcePreview = SourcePlacement & { durationMinutes: number; digest: string };
+
+export type ContentDeskWorkIntent = {
+  id: string;
+  revision: number;
+  source_revision_id: string;
+  semantic_type: string;
+  status: string;
+  wanted_by_date?: string;
+  time_zone: string;
+  observed_at: string;
+  owner_route: string;
+  completion_meaning: string;
+};
 
 
 function isTextList(value: unknown): value is string[] {
@@ -81,6 +103,7 @@ function isWindow(value: unknown): boolean {
 function isTiming(value: unknown, plannerTimezone: boolean): boolean {
   if (!isRecord(value) ||
     (value.preferredLocalDate !== undefined && !isLocalDate(value.preferredLocalDate)) ||
+    (value.wantedByDate !== undefined && !isLocalDate(value.wantedByDate)) ||
     (value.eligibleWindows !== undefined && (!Array.isArray(value.eligibleWindows) || !value.eligibleWindows.every(isWindow)))) return false;
   if (value.zone === undefined) {
     return plannerTimezone && (value.eligibleWindows === undefined || value.eligibleWindows.length === 0);
@@ -110,15 +133,22 @@ function isEffort(value: unknown): boolean {
 function isIntent(value: unknown): value is SourceIntent {
   if (!isRecord(value) || !isCount(value.schemaVersion) || !isRecord(value.source)) return false;
   const { source, title, kind, attention, removed, outcome, effort, timing, constraints } = value;
+  const { plannerEstimateMinutes, ownerRoute, observedAt, completionMeaning, ownerStatus } = value;
   return typeof source.appId === "string" && typeof source.objectType === "string" && typeof source.objectId === "string" &&
     typeof source.sourceRevision === "string" && isCount(source.sequence) &&
+    (source.sourceItemRevision === undefined || isCount(source.sourceItemRevision)) &&
     (source.occurrenceKey === undefined || typeof source.occurrenceKey === "string") &&
     (title === undefined || typeof title === "string") && (kind === undefined || typeof kind === "string") &&
     (attention === undefined || typeof attention === "string") && (removed === undefined || typeof removed === "boolean") &&
     (outcome === undefined || (outcome === "completed" && removed === true && source.appId === agentManagerSource && source.objectType === "run_review")) &&
     (effort === undefined || isEffort(effort)) &&
     (timing === undefined || isTiming(timing, source.appId === nutritionPlannerSource && source.objectType === "meal_prep")) &&
-    (constraints === undefined || isConstraint(constraints));
+    (constraints === undefined || isConstraint(constraints)) &&
+    (plannerEstimateMinutes === undefined || isCount(plannerEstimateMinutes)) &&
+    (ownerRoute === undefined || typeof ownerRoute === "string") &&
+    (observedAt === undefined || isTimestamp(observedAt)) &&
+    (completionMeaning === undefined || typeof completionMeaning === "string") &&
+    (ownerStatus === undefined || typeof ownerStatus === "string");
 }
 
 function isLocalDate(value: unknown): value is string {
@@ -137,7 +167,7 @@ function isReservation(value: unknown): boolean {
 
 function isEntry(value: unknown): value is SourceIntentEntry {
   return isRecord(value) && typeof value.id === "string" && /^[A-Za-z0-9_-]+$/.test(value.id) && isIntent(value.intent) &&
-    (value.state === "pending" || value.state === "stale" || value.state === "scheduled" ||
+    typeof value.workItemId === "string" && (value.state === "pending" || value.state === "ready" || value.state === "stale" || value.state === "scheduled" ||
       value.state === "needs_review" || value.state === "withdrawn" || value.state === "marker") &&
     (value.allocationId === undefined || typeof value.allocationId === "string") &&
     (value.allocationRevision === undefined || isCount(value.allocationRevision)) &&
@@ -177,6 +207,14 @@ export function getSourceIntent(source: string, id: string, signal?: AbortSignal
 
 export function submitSourceIntent(intent: unknown, idempotencyKey: string) {
   return post("/intents", { idempotencyKey, intent }, isEntry);
+}
+
+export function submitContentDeskIntent(intent: unknown, idempotencyKey: string) {
+  return post("/content-desk", { idempotencyKey, intent }, isEntry);
+}
+
+export function setSourcePlannerEstimate(id: string, minutes: number, idempotencyKey: string) {
+  return post(`/intents/${encodeURIComponent(id)}/planner-estimate`, { minutes, idempotencyKey }, isEntry);
 }
 
 export function previewSourcePlacement(id: string, slot: SourcePlacement) {

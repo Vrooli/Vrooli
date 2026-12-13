@@ -139,6 +139,7 @@ func (r *sqliteRepository) resolveActualOverlap(ctx context.Context, tx *sql.Tx,
 	if err != nil {
 		return err
 	}
+	defer rows.Close()
 	var sessions []OverlapCandidate
 	for rows.Next() {
 		var candidate OverlapCandidate

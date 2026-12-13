@@ -16,7 +16,9 @@ const eventColumns = `id,title,subject,notes,availability,timezone,all_day,start
 
 const eventCancellation = `EXISTS(SELECT 1 FROM calendar_event_cancellations x WHERE x.event_id=e.id)`
 const eventSelectColumns = eventColumns + "," + eventCancellation + `,COALESCE(
-  (SELECT origin_json FROM calendar_event_meal_origins source WHERE source.event_id=e.id), '')`
+  (SELECT origin_json FROM calendar_event_meal_origins source WHERE source.event_id=e.id), ''),
+  COALESCE((SELECT event_kind FROM calendar_event_nutrition_origins nutrition WHERE nutrition.event_id=e.id), ''),
+  COALESCE((SELECT origin_json FROM calendar_event_nutrition_origins nutrition WHERE nutrition.event_id=e.id), '')`
 
 type eventScanner interface{ Scan(...any) error }
 
@@ -77,6 +79,7 @@ func (r *sqliteRepository) CreateEvent(ctx context.Context, in CreateEventInput)
 	if owner == "" {
 		return Event{}, ErrEventOwnerRequired{}
 	}
+	normalizeEventKind(&in.Event)
 	if in.MealOrigin != nil {
 		if err := validateMealOrigin(*in.MealOrigin, in.IdempotencyKey, in.AllDay); err != nil {
 			return Event{}, err
@@ -178,6 +181,12 @@ func (r *sqliteRepository) CreateEvent(ctx context.Context, in CreateEventInput)
 			return fail(fmt.Errorf("record meal origin: %w", err))
 		}
 	}
+	if e.NutritionOrigin != nil {
+		origin, _ := json.Marshal(e.NutritionOrigin)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO calendar_event_nutrition_origins(event_id,event_kind,origin_json) VALUES(?,?,?)`, e.ID, e.NutritionOrigin.EventKind, string(origin)); err != nil {
+			return fail(fmt.Errorf("record nutrition origin: %w", err))
+		}
+	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO calendar_event_owners (event_id,owner_subject) VALUES (?,?)`, e.ID, owner); err != nil {
 		return fail(fmt.Errorf("record calendar event owner: %w", err))
 	}
@@ -219,9 +228,13 @@ func (r *sqliteRepository) UpdateEvent(ctx context.Context, in UpdateEventInput)
 	if current.Revision != in.ExpectedRevision {
 		return fail(ErrEventRevisionConflict{Expected: in.ExpectedRevision, Current: current.Revision})
 	}
+	if in.Event.EventKind != "" && in.Event.EventKind != current.EventKind {
+		return fail(ErrInvalidAllocation{"event_kind", "is immutable after event creation"})
+	}
 	e := in.Event
 	e.ID, e.Revision, e.CreatedAt = current.ID, current.Revision+1, current.CreatedAt
-	e.Canceled, e.MealOrigin = current.Canceled, current.MealOrigin
+	e.Canceled, e.MealOrigin, e.NutritionOrigin = current.Canceled, current.MealOrigin, current.NutritionOrigin
+	e.EventKind = current.EventKind
 	// Provider identity is immutable: edits change event content, not which
 	// upstream occurrence this durable local row represents.
 	e.Provider, e.ProviderCalendarID, e.ProviderEventID, e.OccurrenceID = current.Provider, current.ProviderCalendarID, current.ProviderEventID, current.OccurrenceID
@@ -279,11 +292,11 @@ func (r *sqliteRepository) SetEventCanceled(ctx context.Context, id string, expe
 	if err != nil {
 		return Event{}, err
 	}
-	if current.Revision != expectedRevision {
-		return Event{}, ErrEventRevisionConflict{Expected: expectedRevision, Current: current.Revision}
-	}
 	if current.Canceled == canceled {
 		return current, nil
+	}
+	if current.Revision != expectedRevision {
+		return Event{}, ErrEventRevisionConflict{Expected: expectedRevision, Current: current.Revision}
 	}
 	command := `DELETE FROM calendar_event_cancellations WHERE event_id=?`
 	if canceled {
@@ -336,10 +349,10 @@ func eventRange(e Event) (string, string, error) {
 func scanEvent(row eventScanner) (Event, error) {
 	var e Event
 	var allDay, canceled int
-	var created, updated, mealOrigin string
+	var created, updated, mealOrigin, nutritionOrigin string
 	err := row.Scan(&e.ID, &e.Title, &e.Subject, &e.Notes, &e.Availability, &e.Timezone, &allDay,
 		&e.StartDate, &e.EndDateExclusive, &e.StartAt, &e.EndAt, &e.Provider, &e.ProviderCalendarID,
-		&e.ProviderEventID, &e.OccurrenceID, &e.Revision, &created, &updated, &canceled, &mealOrigin)
+		&e.ProviderEventID, &e.OccurrenceID, &e.Revision, &created, &updated, &canceled, &mealOrigin, &e.EventKind, &nutritionOrigin)
 	if err != nil {
 		return Event{}, err
 	}
@@ -349,6 +362,12 @@ func scanEvent(row eventScanner) (Event, error) {
 			return Event{}, fmt.Errorf("decode event meal origin: %w", err)
 		}
 	}
+	if nutritionOrigin != "" {
+		if err := json.Unmarshal([]byte(nutritionOrigin), &e.NutritionOrigin); err != nil {
+			return Event{}, fmt.Errorf("decode nutrition origin: %w", err)
+		}
+	}
+	normalizeEventKind(&e)
 	e.CreatedAt, err = time.Parse(time.RFC3339Nano, created)
 	if err != nil {
 		return Event{}, fmt.Errorf("parse event creation time: %w", err)
@@ -363,7 +382,7 @@ func scanEvent(row eventScanner) (Event, error) {
 // StoredEventCommandKey namespaces a linked source task's command for the
 // verified calendar owner. Native calendar commands retain their on-disk key.
 func StoredEventCommandKey(owner, key string) string {
-	if !strings.HasPrefix(key, "nooch.") && !strings.HasPrefix(key, "nooch-owner.") {
+	if !strings.HasPrefix(key, "nooch.") && !strings.HasPrefix(key, "nooch-owner.") && !strings.HasPrefix(key, "nutrition.v1.") {
 		return key
 	}
 	encoded, _ := json.Marshal([2]string{owner, key})

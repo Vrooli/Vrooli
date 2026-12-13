@@ -23,6 +23,14 @@ const (
 	// CodeUnauthenticated covers requests that lack a verified owner.
 	CodeUnauthenticated = "unauthenticated"
 
+	// CodeAborted covers a request that could not apply because its revision
+	// or other precondition changed. Callers should refresh before retrying.
+	CodeAborted = "aborted"
+
+	// CodeAlreadyExists covers a create or identity request that conflicts
+	// with an existing record.
+	CodeAlreadyExists = "already_exists"
+
 	// CodeInternal is the catch-all 500 code. Pair with a server-side
 	// log line carrying the underlying error; the wire message stays
 	// human-safe.

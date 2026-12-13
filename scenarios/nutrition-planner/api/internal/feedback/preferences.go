@@ -4,14 +4,18 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"time"
 )
 
 const (
-	DefaultCooldownDays = 14
-	MaxCooldownDays     = 60
-	boredCooldownDays   = 3
-	effortWindowDays    = 28
+	DefaultCooldownDays  = 14
+	MaxCooldownDays      = 60
+	DefaultSlotFrequency = 2
+	MinSlotFrequency     = 1
+	MaxSlotFrequency     = 3
+	boredCooldownDays    = 3
+	effortWindowDays     = 28
 
 	Bored            = "bored"
 	TooMuchWork      = "too_much_work"
@@ -59,9 +63,12 @@ func (p RecipePreference) CoolingOn(date string) bool {
 type PreferenceState struct {
 	CooldownDays int
 	QuickMinutes int
+	SlotPairs    map[MealSlotPair]int
 	Today        string
 	Recipes      map[string]RecipePreference
 }
+
+type MealSlotPair struct{ Suggested, Target string }
 
 var ErrPreferenceEventConflict = errors.New("feedback reference was already used for a different choice")
 
@@ -70,6 +77,7 @@ type PreferenceRepository interface {
 	Preferences(context.Context, string) (PreferenceState, error)
 	UpdatePreferences(context.Context, string, int, bool) error
 	UpdateQuickMinutes(context.Context, string, int) error
+	UpdateSlotPairFrequency(context.Context, string, MealSlotPair, int) error
 }
 
 func (r *sqliteRepository) RecordPreference(ctx context.Context, in PreferenceSignal) error {
@@ -98,8 +106,34 @@ func (r *sqliteRepository) RecordPreference(ctx context.Context, in PreferenceSi
 }
 
 func (r *sqliteRepository) Preferences(ctx context.Context, workspaceID string) (PreferenceState, error) {
-	state := PreferenceState{Today: r.clock.Now().UTC().Format(time.DateOnly), QuickMinutes: 15, Recipes: make(map[string]RecipePreference)}
+	state := PreferenceState{Today: r.clock.Now().UTC().Format(time.DateOnly), QuickMinutes: 15, SlotPairs: make(map[MealSlotPair]int), Recipes: make(map[string]RecipePreference)}
 	if err := r.db.QueryRowContext(ctx, `SELECT quick_active_minutes FROM meal_discovery_settings WHERE workspace_id=?`, workspaceID).Scan(&state.QuickMinutes); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return PreferenceState{}, err
+	}
+	for _, suggested := range supportedMealSlots {
+		for _, target := range supportedMealSlots {
+			if suggested != target {
+				state.SlotPairs[MealSlotPair{Suggested: suggested, Target: target}] = DefaultSlotFrequency
+			}
+		}
+	}
+	pairRows, err := r.db.QueryContext(ctx, `SELECT suggested_slot, target_slot, frequency FROM meal_slot_pair_settings WHERE workspace_id=?`, workspaceID)
+	if err != nil {
+		return PreferenceState{}, err
+	}
+	for pairRows.Next() {
+		var pair MealSlotPair
+		var frequency int
+		if err := pairRows.Scan(&pair.Suggested, &pair.Target, &frequency); err != nil {
+			pairRows.Close()
+			return PreferenceState{}, err
+		}
+		state.SlotPairs[pair] = frequency
+	}
+	if err := pairRows.Close(); err != nil {
+		return PreferenceState{}, err
+	}
+	if err := pairRows.Err(); err != nil {
 		return PreferenceState{}, err
 	}
 	// One statement reads the rules, reset boundary and events from the same snapshot.
@@ -167,6 +201,17 @@ func (r *sqliteRepository) UpdateQuickMinutes(ctx context.Context, workspaceID s
 	}
 	_, err := r.db.ExecContext(ctx, `INSERT INTO meal_discovery_settings(workspace_id, quick_active_minutes) VALUES(?, ?)
 		ON CONFLICT(workspace_id) DO UPDATE SET quick_active_minutes=excluded.quick_active_minutes`, workspaceID, minutes)
+	return err
+}
+
+var supportedMealSlots = []string{"breakfast", "lunch", "dinner", "snack"}
+
+func (r *sqliteRepository) UpdateSlotPairFrequency(ctx context.Context, workspaceID string, pair MealSlotPair, frequency int) error {
+	if workspaceID == "" || frequency < MinSlotFrequency || frequency > MaxSlotFrequency || !slices.Contains(supportedMealSlots, pair.Suggested) || !slices.Contains(supportedMealSlots, pair.Target) || pair.Suggested == pair.Target {
+		return errors.New("choose a supported directional meal-slot pair and frequency")
+	}
+	_, err := r.db.ExecContext(ctx, `INSERT INTO meal_slot_pair_settings(workspace_id, suggested_slot, target_slot, frequency) VALUES(?, ?, ?, ?)
+		ON CONFLICT(workspace_id, suggested_slot, target_slot) DO UPDATE SET frequency=excluded.frequency`, workspaceID, pair.Suggested, pair.Target, frequency)
 	return err
 }
 

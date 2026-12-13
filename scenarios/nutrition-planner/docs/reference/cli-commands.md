@@ -142,6 +142,49 @@ resolved internally.
 ```bash
 nutrition-planner recipe create --name "Roast squash"
 nutrition-planner recipe create --name "Roast squash" --notes "Finish with lemon"
+nutrition-planner recipe create --name "Lemon lentils" --ingredients-json '[{"name":"Cooked lentils","amount":"240","unit":"g"}]'
+nutrition-planner food search --query "cooked lentils"
+nutrition-planner food review --source-id 123456
+nutrition-planner food save --review-id '<review-id-from-review>'
+nutrition-planner recipe list
+nutrition-planner recipe get --recipe-id '<recipe-id>'
+nutrition-planner recipe link-food --recipe-id '<recipe-id>' --ingredient-id '<ingredient-id>' --food-id '<food-id>' --food-revision 1
+```
+
+When an ingredient exactly matches one saved food record, the API links the
+latest revision and pins it to the recipe. Ambiguous and unmatched ingredients
+remain unlinked; the create report prints a shell-quoted `food search` command
+for each one. Review a search result by its source ID to see its serving basis,
+nutrient evidence and warnings. Review prints the exact `food save --review-id
+...` command; only running that separate command saves the catalog record.
+Search and review never create a catalog record. After saving a food, use
+`recipe get` to review ingredient IDs and current links, then run `recipe
+link-food` with the saved food ID and revision to explicitly link the reviewed
+record. The link command creates a new immutable recipe revision and reports
+link coverage plus evidence counts; missing nutrient values remain unknown,
+not zero. Repeating the same link is a no-op. Replacing a different existing
+link is refused; review or correct that relationship in Meals first.
+Ingredient input is a JSON array with `name` and optional `amount`, `unit`,
+`discrete`, and `preparation` fields.
+
+### `nutrition-planner recipe get`
+
+Review a recipe's ingredients, saved food links, and the evidence attached to
+each linked food revision. Missing nutrient values are not treated as zero.
+
+```bash
+nutrition-planner recipe get --recipe-id '<recipe-id>'
+nutrition-planner recipe get --recipe-id '<recipe-id>' --json
+```
+
+### `nutrition-planner recipe link-food`
+
+Link a saved food revision to one ingredient selected by its ID from `recipe
+get`. The saved food record must exist in the local catalog. The command
+creates a new recipe revision and reports linkage for every ingredient.
+
+```bash
+nutrition-planner recipe link-food --recipe-id '<recipe-id>' --ingredient-id '<ingredient-id>' --food-id '<food-id>' --food-revision 1
 ```
 
 The scaffold ships one fully worked CRUD command group as a copyable

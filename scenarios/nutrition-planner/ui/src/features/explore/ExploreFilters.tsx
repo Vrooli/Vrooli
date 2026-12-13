@@ -2,7 +2,7 @@ import { SlidersHorizontal, X } from "lucide-react";
 import { useState } from "react";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { SearchInput } from "@vrooli/react-component-library/SearchInput/1.2.4";
+import { SearchInput } from "@vrooli/react-component-library/SearchInput/1";
 
 import { exploreFilterNames, type ExploreFilter } from "./exploreFilters";
 

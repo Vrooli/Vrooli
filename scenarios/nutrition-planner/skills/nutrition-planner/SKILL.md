@@ -25,4 +25,12 @@ Nutrition Planner keeps one local recipe and meal dataset. Its storage identifie
 
 Run `nutrition-planner <group> <command> --help` for flags.
 
-The CLI currently covers recipes. Meal plans and shopping lists are managed in the app.
+`recipe create --ingredients-json '<array>'` accepts ingredient names and
+quantities. The API pins the latest saved food revision only when an exact,
+unambiguous name and preparation match exists. For unresolved ingredients, the
+create report gives a shell-safe `nutrition-planner food search --query ...`
+command and keeps the Meals capture/select fallback. The CLI workflow is
+`food search --query ...` → `food review --source-id ...` → explicitly run the
+printed `food save --review-id ...` command. Search and review do not create
+catalog records; saving occurs only after that separate explicit command. Meal
+plans and shopping lists are managed in the app.

@@ -1,6 +1,7 @@
 package domains
 
 import (
+	"nutrition-planner/cli/domains/food"
 	"nutrition-planner/cli/domains/recipe"
 
 	"github.com/vrooli/cli-core/cliapp"
@@ -36,9 +37,13 @@ func CommandGroups(core *cliapp.ScenarioApp) []cliapp.CommandGroup {
 // templates/scenarios/react-vite/docs/internal/SEAMS.md (manifest ↔
 // handlers bindings seam) for the contract.
 func SubcommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.SubcommandGroup, error) {
+	foodGroup, err := food.Register(core, manifest)
+	if err != nil {
+		return nil, err
+	}
 	recipeGroup, err := recipe.Register(core, manifest)
 	if err != nil {
 		return nil, err
 	}
-	return []cliapp.SubcommandGroup{recipeGroup}, nil
+	return []cliapp.SubcommandGroup{foodGroup, recipeGroup}, nil
 }

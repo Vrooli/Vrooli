@@ -7,7 +7,7 @@ import { installChunkReloadGuard } from "@vrooli/api-base";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
 import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
 import App from "./App";
-import { ErrorBoundary } from "./components/ErrorBoundary";
+import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import { i18n } from "./i18n";
 import { onProfilerRender } from "./lib/profiler";
 import "./styles.css";
@@ -55,11 +55,11 @@ ReactDOM.createRoot(rootEl).render(
     <BaseStyles />
     <React.StrictMode>
       <SpatialNavProvider controller={spatialNav}>
-        <ErrorBoundary>
+        <AppErrorBoundary>
           <React.Profiler id="App" onRender={onProfilerRender}>
             <App />
           </React.Profiler>
-        </ErrorBoundary>
+        </AppErrorBoundary>
       </SpatialNavProvider>
     </React.StrictMode>
   </LibraryStringsProvider>

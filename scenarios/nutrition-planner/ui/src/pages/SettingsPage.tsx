@@ -12,6 +12,7 @@ import { fetchDiagnostics, type DiagnosticsReport } from "../api/diagnostics";
 import { ensureWorkspace } from "../api/workspace";
 import { MealPreferenceSettings } from "../features/preferences/MealPreferenceSettings";
 import { ArtworkSettings } from "../features/media/ArtworkSettings";
+import { FastingSchedules } from "../features/fasting/FastingSchedules";
 
 const THEME_CHOICES: readonly ThemeChoice[] = ["light", "dark", "system"];
 const isThemeChoice = (value: string): value is ThemeChoice => THEME_CHOICES.some((choice) => choice === value);
@@ -95,6 +96,7 @@ export function SettingsPage() {
         </SettingsList.Group>
       </SettingsList>
       {workspaceId && <MealPreferenceSettings key={workspaceId} workspaceId={workspaceId} />}
+      {workspaceId && <FastingSchedules key={`fasting-${workspaceId}`} workspaceId={workspaceId} />}
       {workspaceId && <ArtworkSettings key={`artwork-${workspaceId}`} workspaceId={workspaceId} />}
       <section aria-labelledby="data-health-heading" className="rounded-lg border border-app-border bg-app-surface p-5 shadow-sm">
         <h2 id="data-health-heading" className="text-lg font-semibold text-app-foreground">{t(healthCopy.heading)}</h2>

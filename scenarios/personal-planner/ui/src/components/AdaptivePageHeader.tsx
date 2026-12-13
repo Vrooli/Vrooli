@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
-import { useBreakpoint } from "../hooks/useBreakpoint";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 
 type Props = { headingId: string; eyebrow?: string; title: string; description?: string; leading?: ReactNode; className?: string };
 
@@ -17,7 +17,7 @@ function MobileHeader(props: Props) {
 
 /** Deliberate component divergence for mobile; CSS remains responsible only for polish. */
 export function AdaptivePageHeader(props: Props) {
-  const { isMobile } = useBreakpoint();
+  const isMobile = useMediaQuery("(max-width: 42rem)");
   return isMobile ? <MobileHeader {...props} /> : <DesktopHeader {...props} />;
 }
 

@@ -87,6 +87,27 @@ func mountEventRoutes(r *mux.Router, service d.EventService) {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		}
 	}).Methods(http.MethodGet, http.MethodPut)
+	r.HandleFunc("/api/v1/calendar/events/{eventID}/cancel", func(w http.ResponseWriter, req *http.Request) {
+		if req.Method != http.MethodPost {
+			w.Header().Set("Allow", http.MethodPost)
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		var input struct {
+			ExpectedRevision int64 `json:"expected_revision"`
+			Canceled         bool  `json:"canceled"`
+		}
+		if err := decodeEventRequest(req, &input); err != nil {
+			http.Error(w, "invalid event cancellation", http.StatusBadRequest)
+			return
+		}
+		event, err := service.SetCanceled(req.Context(), mux.Vars(req)["eventID"], input.ExpectedRevision, input.Canceled)
+		if err != nil {
+			writeEventError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, event)
+	}).Methods(http.MethodPost)
 }
 
 func decodeEventRequest(req *http.Request, out any) error {
@@ -112,15 +133,17 @@ func writeEventError(w http.ResponseWriter, err error) {
 	var identityConflict d.ErrEventIdentityConflict
 	switch {
 	case errors.As(err, &invalid):
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		httpx.WriteError(w, http.StatusBadRequest, httpx.CodeInvalidRequest, "Calendar event details are invalid. Review the event fields and dates.")
 	case errors.As(err, &notFound):
-		http.Error(w, err.Error(), http.StatusNotFound)
+		httpx.WriteError(w, http.StatusNotFound, httpx.CodeNotFound, "Calendar event is not available.")
 	case errors.As(err, &ownerRequired):
 		httpx.WriteError(w, http.StatusUnauthorized, httpx.CodeUnauthenticated, ownerRequired.Error())
-	case errors.As(err, &revisionConflict), errors.As(err, &idempotencyConflict), errors.As(err, &identityConflict):
-		http.Error(w, err.Error(), http.StatusConflict)
+	case errors.As(err, &revisionConflict):
+		httpx.WriteError(w, http.StatusConflict, httpx.CodeAborted, "Calendar event state or request changed. Review the current event before trying again.")
+	case errors.As(err, &idempotencyConflict), errors.As(err, &identityConflict):
+		httpx.WriteError(w, http.StatusConflict, httpx.CodeAlreadyExists, "A calendar event or request key already exists. Refresh the calendar and review it before trying again.")
 	default:
-		http.Error(w, "calendar event operation failed", http.StatusInternalServerError)
+		httpx.WriteError(w, http.StatusInternalServerError, httpx.CodeInternal, "Planner could not complete this calendar event request. Refresh before continuing.")
 	}
 }
 

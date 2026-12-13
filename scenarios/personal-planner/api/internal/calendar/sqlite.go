@@ -255,6 +255,7 @@ func (r *sqliteRepository) listRoutineOccurrencesOn(ctx context.Context, db data
 	if err != nil {
 		return nil, err
 	}
+	defer skippedRows.Close()
 	skipped := map[string]bool{}
 	for skippedRows.Next() {
 		var routineID, localDate string
@@ -270,6 +271,7 @@ func (r *sqliteRepository) listRoutineOccurrencesOn(ctx context.Context, db data
 	if err != nil {
 		return nil, err
 	}
+	defer rescheduledRows.Close()
 	rescheduled := map[string]int64{}
 	for rescheduledRows.Next() {
 		var routineID, localDate string

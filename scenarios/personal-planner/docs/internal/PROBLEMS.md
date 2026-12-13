@@ -315,7 +315,7 @@ accepted. The full API suite and focused Focus page suite pass.
 `api/internal/focus/service_test.go`; PT2 evidence
 `evidence/PT2-PERSONAL-PLANNER-COUNTDOWN-START.md`.
 
-**Remaining:** PP-UX-04 and PP-UX-07 through PP-UX-08 remain open;
+**Remaining:** PP-UX-04 remains open;
 PP-UX-02, PP-UX-05, and PP-UX-06 are separately verified below. Scenario
 maturity gates remain separate; resolving these journeys does not certify the
 full Focus workflow.
@@ -334,11 +334,10 @@ after the routine is disabled. Focused regression passes. Evidence:
 No explicit More to do or date-level allocation→child session split control
 was found. FLOWS.md describes these as target semantics; absence in this bounded
 inspection is a design/implementation coverage gap, not a demonstrated broken
-existing control. Empty mobile Today puts the large empty timeline before the
-capture card, while enabled Start focus is visible without work; evaluate
-whether first-use guidance communicates spontaneous focus versus capture well.
-Review floors55active seconds to0min; honest accounting persists, but presentation
-of sub-minute activity may merit design review. No changes made.
+existing control. The empty-mobile ordering observation is superseded by the
+responsive next-step bar, which appears before the day chart. Review floors 55
+active seconds to 0 min; honest accounting persists, but presentation of
+sub-minute activity may merit design review.
 
 ## 2026-10-02 — second-sweep runtime findings
 
@@ -383,7 +382,7 @@ checks both response contracts; focused regression passes. Evidence:
 
 ### Wider rendered/design gaps, not newly proven implementation failures
 
-Long title wraps through most of desktop NextActionCard and truncates on phone;
+Long title wraps through most of desktop NextActionCard; the mobile next-step bar wraps it across lines;
 mobile Today puts its empty timeline before the useful next action. Global
 capture tomorrow30m retains tomorrow in the title,shows30min but no interpreted
 date; cancelled without applying. Outlook shows known45min but omits the three
@@ -393,7 +392,7 @@ setup,what-if,search,learning-controls,data-portability and share/guest surfaces
 were absent/not reachable in this bounded six-route inspection. Domain code is
 not proof that these user journeys exist. Use catalogue dispositions in TESTING.
 
-### PP-UX-07: Duplicate Pause conserves state but gives ambiguous failure feedback
+### PP-UX-07: Duplicate Pause conserves state but gives ambiguous failure feedback — resolved 2026-12-07
 
 Original BAS c4b066df-6b32-40c2-b9d4-367e89368f75 trace, recovered without new
 mutations: both PauseFocus requests used expectedRevision "1" and the same
@@ -402,21 +401,30 @@ At04:44:48.225Z the second returned409 aborted: focus session changed; refresh
 before retrying. Exactly one interrupted pause event persisted. focus-paused.jpg
 shows State paused / Evidence Server saved together with "That transition did
 not save. Nothing was assumed." Reopening retained paused and cleared the alert.
-Conservation passes this duplicate-command case; medium UX feedback defect:
-the message does not identify the rejected repeated Pause and obscures the
-successful transition. This is not evidence of a failed original save or lost time.
-Exact requests/responses and original trace hash: first-double-pause-exact-responses.json.
+Conservation passes this duplicate-command case. The original feedback did not
+identify the rejected repeated Pause and obscured the successful transition.
+This is not evidence of a failed original save or lost time. Exact
+requests/responses and original trace hash:
+first-double-pause-exact-responses.json.
 
-### PP-UX-08: Fixed Open timer guidance conflicts with selected Countdown draft
+The stale `Aborted` transition now announces that Planner is refreshing the
+session and keeps Focus controls disabled until the read finishes. The settled
+alert states that the rejected action was not applied and directs the user to
+the current state. If refresh fails, Focus remains locked and exposes Retry. A
+regression replays the stale Pause response with a deferred current-session read
+and proves the control remains disabled until the paused revision is visible.
+Focus page and guidance tests pass (25 tests); type-check and production UI
+build pass.
 
-Actual focus-ended.jpg and focus-note-saved.jpg show Countdown selected while
-the guidance above says Open timer / Stop when the work stops. Source
-ui/src/components/FocusStartGuidance.tsx hardcodes those words; FocusPage.tsx
-initializes the new timer draft as countdown after reload. The ended server
-session remained mode open, revision4. This is low-severity misleading start
-mode guidance, not an executed backend mode change or a completed-session
-summary. Note-save acknowledgment persists; Review display remains PP-UX-06.
-No extra focus session, product repair or mutation was needed to establish this.
+### PP-UX-08: Fixed Open timer guidance conflicts with selected Countdown draft — resolved 2026-12-07
+
+The current `FocusStartGuidance` renders the detail associated with the selected
+timer draft; it does not infer the new-session guidance from an ended server
+session. Regression coverage now checks all four modes on desktop and verifies
+the mobile guidance changes from Countdown to Open timer when the selected mode
+changes. Focus page and guidance tests pass (24 tests). The historical screenshot
+remains evidence of the earlier mismatch, not of current behavior. Review's
+separate persisted-note display issue remains PP-UX-06.
 
 ### Capability prerequisite and product correctness are separate results
 
@@ -450,4 +458,20 @@ no verified workspace identity for live private data. The live workspace,
 connected gamepad, physical voice and repeatable cold-start latency gates
 remain open.
 
-[Mission and current evidence](/home/matthalloran8/.vrooli/research/topics/personal-planner-maturity/runs/20261202-planner-maturity/CHECKPOINT.md)
+Mission and current evidence (`~/.vrooli/research/topics/personal-planner-maturity/runs/20261202-planner-maturity/CHECKPOINT.md`)
+
+
+## 2026-12-08 — empty Today guidance and mobile density
+
+The mobile Today composition already presents the next-step controls before the
+day chart and hides the empty chart grid. The remaining empty-state text implied
+that capture alone would put work on the chart, although the owner must still
+choose a time in Plan. The empty state now uses compact density, explains the
+capture-then-place sequence, and offers an Open Plan action. The no-start-time
+state now explains that accepted work appears below and can be placed from Plan.
+All new copy is localized in English, Arabic, and Japanese.
+
+`pnpm exec vitest run src/pages/DashboardPage.test.tsx` passes 31 tests;
+the first-use mobile state also passes axe and verifies the CTA navigates to
+`/plan`. `pnpm type-check` passes. This resolves the copy and empty-state density
+finding; it does not certify the full responsive, zoom, or disrupted-state matrix.

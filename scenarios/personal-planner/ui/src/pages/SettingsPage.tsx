@@ -24,7 +24,7 @@ import { DEFAULT_TRANSITION_HOURS, OBSERVATORY_DAY_START_KEY, OBSERVATORY_NIGHT_
 import { HealthCard } from "../components/HealthCard";
 import { Settings2 } from "lucide-react";
 import { ObservatoryScene } from "../components/ObservatoryScene";
-import { useBreakpoint } from "../hooks/useBreakpoint";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { NotificationDelivery } from "../features/notifications/NotificationDelivery";
 import { SharingSettings } from "../features/sharing/SharingSettings";
 import { WorkspaceBackup } from "../features/portability/WorkspaceBackup";
@@ -56,7 +56,7 @@ const WEEKDAY_LABELS = [
  */
 export function SettingsPage() {
   const queryClient = useQueryClient();
-  const { isMobile } = useBreakpoint();
+  const isMobile = useMediaQuery("(max-width: 42rem)");
   const { t } = useTranslation();
   const currentLocale = getCurrentLocale();
   const { choice, setTheme } = useTheme();

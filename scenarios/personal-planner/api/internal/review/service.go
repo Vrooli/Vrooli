@@ -518,7 +518,11 @@ func (s *service) Reminders(ctx context.Context, localDate string) ([]Reminder, 
 	if !prefs.Enabled || inQuietHours(localMinute(now), prefs.QuietStartMinutes, prefs.QuietEndMinutes) {
 		return []Reminder{}, nil
 	}
-	return remindersAt(ctx, s.db, localDate, now, prefs.LeadMinutes)
+	rows, err := remindersAt(ctx, s.db, localDate, now, prefs.LeadMinutes)
+	if err == nil && localDate == now.Format(time.DateOnly) {
+		rows = append(rows, (Dispatcher{}).portfolioReminders(ctx, s.db, now)...)
+	}
+	return rows, err
 }
 
 func remindersAt(ctx context.Context, db SQLExecutor, localDate string, now time.Time, lead int64) ([]Reminder, error) {

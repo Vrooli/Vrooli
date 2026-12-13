@@ -16,7 +16,17 @@ export type MealBlock = {
   title: string;
   revision: string;
   minutes: string;
+  timezone: string;
   origin?: MealOrigin;
+  nutritionOrigin?: {
+    contract_version: 1;
+    workspace_id: string;
+    source_event_id: string;
+    event_kind: "prep" | "cook";
+    plan_revision: string;
+    recipe_id: string;
+    recipe_revision: string;
+  };
 };
 
 export function validMealBlockDate(value: string) {
@@ -40,8 +50,11 @@ export function readMealBlock(hash: string): MealBlock | undefined {
   const recipeRevision = params.get("recipeRevision") ?? "";
   const methodId = params.get("method") ?? undefined;
   const timezone = params.get("timezone") ?? "";
+  const contract = params.get("contract") ?? "";
+  const sourceEventId = params.get("sourceEvent") ?? "";
   const sourcePresent = recipeId || recipeRevision || timezone || methodId;
   let origin: MealOrigin | undefined;
+  let nutritionOrigin: MealBlock["nutritionOrigin"];
   if (sourcePresent) {
     if (!positiveRevision(revision) || !positiveRevision(recipeRevision) || !recipeId.trim() ||
         new TextEncoder().encode(recipeId).length > 240 || (methodId && new TextEncoder().encode(methodId).length > 240) ||
@@ -50,12 +63,28 @@ export function readMealBlock(hash: string): MealBlock | undefined {
       workspace_id: workspace, planned_date: date, slot, purpose: kind,
       plan_revision: revision, recipe_id: recipeId, recipe_revision: recipeRevision, method_id: methodId, timezone,
     };
+    if (contract === "nutrition.v1") {
+      if (!sourceEventId || new TextEncoder().encode(sourceEventId).length > 240) return;
+      nutritionOrigin = {
+        contract_version: 1, workspace_id: workspace, source_event_id: sourceEventId,
+        event_kind: kind, plan_revision: revision, recipe_id: recipeId, recipe_revision: recipeRevision,
+      };
+      origin = undefined;
+    } else if (contract) return;
+  } else if (contract || sourceEventId) {
+    return;
   }
+  const key = nutritionOrigin
+    ? `nutrition.v1.${encodeKeyPart(workspace)}.${encodeKeyPart(sourceEventId)}`
+    : "nooch." + [workspace, date, slot.toLowerCase(), kind].map((value) => encodeURIComponent(value)).join("~");
   return {
-    key: "nooch." + [workspace, date, slot.toLowerCase(), kind].map((value) => encodeURIComponent(value)).join("~"),
-    date, title: title || (kind === "cook" ? "Cook meal" : "Meal prep"), revision, origin,
-    minutes: Number.isInteger(minutes) && minutes > 0 && minutes <= 720 ? String(minutes) : "",
+    key,
+    date, title: title || (kind === "cook" ? "Cook meal" : "Meal prep"), revision, minutes: Number.isInteger(minutes) && minutes > 0 && minutes <= 720 ? String(minutes) : "", timezone, origin, nutritionOrigin,
   };
+}
+
+function encodeKeyPart(value: string) {
+  return Array.from(value, (character) => (character.codePointAt(0) ?? 0).toString(16).padStart(6, "0")).join("");
 }
 
 function positiveRevision(value: string) {

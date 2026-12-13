@@ -189,9 +189,33 @@
       "testId": "page-settings",
       "selector": "[data-testid=\"page-settings\"]"
     },
+    "todayCapture.trigger": {
+      "testId": "today-capture-trigger",
+      "selector": "[data-testid=\"today-capture-trigger\"]"
+    },
+    "todayCapture.title": {
+      "testId": "today-capture-title",
+      "selector": "[data-testid=\"today-capture-title\"]"
+    },
+    "todayCapture.minutes": {
+      "testId": "today-capture-minutes",
+      "selector": "[data-testid=\"today-capture-minutes\"]"
+    },
+    "todayCapture.submit": {
+      "testId": "today-capture-submit",
+      "selector": "[data-testid=\"today-capture-submit\"]"
+    },
     "planPage.openPlacement": {
       "testId": "plan-placement-open",
       "selector": "[data-testid=\"plan-placement-open\"]"
+    },
+    "planPage.previewPlacement": {
+      "testId": "plan-preview-placement",
+      "selector": "[data-testid=\"plan-preview-placement\"]"
+    },
+    "planPage.startTime": {
+      "testId": "plan-start-time-control",
+      "selector": "[data-testid=\"plan-start-time-control\"]"
     },
     "planPage.placementProposal": {
       "testId": "plan-placement-proposal",
@@ -295,6 +319,6 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "5415b9a9e81df05658f9050c658af2473bb26eb55ad8983df1e1f075db157dc7",
-    "ui/src/consts/selectors.ts": "a073427e1d6e27a59f25d23c46880dc1b77eb7b11e85d817777f548eb7eafbc9"
+    "ui/src/consts/selectors.ts": "236071a6a83a3f7fdeae802eb7accbf10baebe24513b77ffd98fa692ca4b3585"
   }
 }

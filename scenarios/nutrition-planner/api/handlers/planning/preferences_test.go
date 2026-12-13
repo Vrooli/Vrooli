@@ -81,6 +81,23 @@ func TestMealPreferencesAcrossSuggestionsAndReset(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, initial.Msg.Meals)
 	require.EqualValues(t, 15, initial.Msg.QuickActiveMinutes)
+	require.Len(t, initial.Msg.SlotPairs, 12)
+	configuredPair, err := client.UpdateMealPreferences(ctx, connect.NewRequest(&v1.UpdateMealPreferencesRequest{
+		WorkspaceId: ws.ID,
+		SlotPairs:   []*v1.MealSlotPairPreference{{SuggestedSlot: "breakfast", TargetSlot: "dinner", Frequency: 1}},
+	}))
+	require.NoError(t, err)
+	frequencies := make(map[string]int32, len(configuredPair.Msg.SlotPairs))
+	for _, pair := range configuredPair.Msg.SlotPairs {
+		frequencies[pair.SuggestedSlot+"/"+pair.TargetSlot] = pair.Frequency
+	}
+	require.EqualValues(t, 1, frequencies["breakfast/dinner"])
+	require.EqualValues(t, feedback.DefaultSlotFrequency, frequencies["dinner/breakfast"], "reverse direction keeps its own setting")
+	_, err = client.UpdateMealPreferences(ctx, connect.NewRequest(&v1.UpdateMealPreferencesRequest{
+		WorkspaceId: ws.ID,
+		SlotPairs:   []*v1.MealSlotPairPreference{{SuggestedSlot: "breakfast", TargetSlot: "breakfast", Frequency: 1}},
+	}))
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 	quickUpdated, err := client.UpdateMealPreferences(ctx, connect.NewRequest(&v1.UpdateMealPreferencesRequest{WorkspaceId: ws.ID, QuickActiveMinutes: 25}))
 	require.NoError(t, err)
 	require.EqualValues(t, 25, quickUpdated.Msg.QuickActiveMinutes)

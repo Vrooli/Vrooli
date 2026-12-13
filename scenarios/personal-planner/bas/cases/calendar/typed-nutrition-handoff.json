@@ -1,0 +1,189 @@
+{
+  "metadata": {
+    "name": "typed-nutrition-handoff",
+    "description": "Review a synthetic typed Nutrition Planner event prefill, save once, reconcile by its event source, then update and cancel the accepted event in routed Planner storage.",
+    "requirement": "PLAN-P0-002",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "safety": "fixture-only",
+      "requires_confirmation": "true",
+      "routed_isolation": "true"
+    },
+    "execution_mode": "mutating"
+  },
+  "settings": { "viewport_width": 1280, "viewport_height": 800 },
+  "nodes": [
+    {
+      "id": "open-typed-prefill",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "personal-planner",
+          "scenario_path": "/plan?view=month&nutrition_event_kind=cook&nutrition_title=E1+synthetic+tofu+cook&nutrition_notes=Fixture+only&nutrition_start_at=2026-12-11T18%3A00%3A00-05%3A00&nutrition_end_at=2026-12-11T18%3A30%3A00-05%3A00&nutrition_timezone=America%2FNew_York&nutrition_workspace_id=bas-fixture&nutrition_source_event_id=bas-cook-2026-12-11-dinner&nutrition_plan_revision=4&nutrition_recipe_id=tofu&nutrition_recipe_revision=2",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": { "label": "Open only the synthetic Nutrition Planner prefill" }
+      }
+    },
+    {
+      "id": "wait-for-review-editor",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": { "selector": "@selector/calendarMonth.editor", "state": "WAIT_STATE_VISIBLE", "timeout_ms": 15000 },
+        "metadata": { "label": "Wait for the owner review editor" }
+      }
+    },
+    {
+      "id": "confirm-provenance",
+      "action": {
+        "type": "ACTION_TYPE_EVALUATE",
+        "evaluate": {
+          "expression": "(() => { const text = document.querySelector('[data-testid=\"calendar-event-nutrition-origin\"]')?.textContent || ''; if (!text.includes('bas-fixture/bas-cook-2026-12-11-dinner') || !text.includes('plan revision 4')) throw new Error('typed Nutrition provenance was not shown for review: ' + text); return text; })()"
+        },
+        "metadata": { "label": "Confirm the editor shows immutable source provenance" }
+      }
+    },
+    {
+      "id": "save-once",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": { "selector": "@selector/calendarMonth.createButton" },
+        "metadata": { "label": "Accept the proposed event with one owner save" }
+      }
+    },
+    {
+      "id": "verify-idempotent-source",
+      "action": {
+        "type": "ACTION_TYPE_EVALUATE",
+        "evaluate": {
+          "expression": "(async () => { const p = new URLSearchParams({start_local_date:'2026-12-11',end_local_date:'2026-12-11'}); const r = await fetch('/api/v1/calendar/events?' + p); if (!r.ok) throw new Error('event list readback failed'); const d = await r.json(); const matches = (d.events || []).filter(e => e.nutrition_origin?.source_event_id === 'bas-cook-2026-12-11-dinner'); if (matches.length !== 1 || matches[0].revision !== 1 || matches[0].event_kind !== 'cook') throw new Error('expected exactly one typed revision-1 cook event'); const q = new URLSearchParams(location.search); if (q.get('event') !== matches[0].id) throw new Error('save did not reopen by the accepted event id'); return JSON.stringify({id:matches[0].id,revision:matches[0].revision,origin:matches[0].nutrition_origin}); })()"
+        },
+        "metadata": { "label": "Reconcile the accepted source and event identity" }
+      }
+    },
+    {
+      "id": "wait-for-linked-event",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": { "selector": "@selector/calendarMonth.event", "state": "WAIT_STATE_VISIBLE", "timeout_ms": 15000 },
+        "metadata": { "label": "Wait for the accepted event in the month grid" }
+      }
+    },
+    {
+      "id": "open-accepted-event",
+      "action": {
+        "type": "ACTION_TYPE_EVALUATE",
+        "evaluate": { "expression": "(() => { const button = [...document.querySelectorAll('.calendar-linked-event button')].find(node => node.textContent?.includes('Edit event')); if (!button) throw new Error('accepted event reopen control missing'); button.click(); return 'opened accepted event'; })()" },
+        "metadata": { "label": "Reopen the same accepted event by its id" }
+      }
+    },
+    {
+      "id": "wait-for-accepted-editor",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": { "selector": "@selector/calendarMonth.editor", "state": "WAIT_STATE_VISIBLE", "timeout_ms": 15000 },
+        "metadata": { "label": "Wait for the event revision to load" }
+      }
+    },
+    {
+      "id": "confirm-reopened-source",
+      "action": {
+        "type": "ACTION_TYPE_EVALUATE",
+        "evaluate": { "expression": "(() => { const text = document.querySelector('[data-testid=\"calendar-event-nutrition-origin\"]')?.textContent || ''; if (!text.includes('bas-cook-2026-12-11-dinner')) throw new Error('reopened event lost its source'); return text; })()" },
+        "metadata": { "label": "Confirm source remains visible after reopening" }
+      }
+    },
+    {
+      "id": "edit-title",
+      "action": {
+        "type": "ACTION_TYPE_INPUT",
+        "input": { "selector": "@selector/calendarMonth.eventTitle", "value": "E1 synthetic tofu cook revised", "clear_first": true },
+        "metadata": { "label": "Revise editable calendar content" }
+      }
+    },
+    {
+      "id": "save-revision",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": { "selector": "@selector/calendarMonth.saveButton" },
+        "metadata": { "label": "Save the owner-reviewed revision" }
+      }
+    },
+    {
+      "id": "assert-revision",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/calendarMonth.message",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": { "stringValue": "Updated E1 synthetic tofu cook revised to revision 2" },
+          "timeout_ms": 15000
+        },
+        "metadata": { "label": "Verify revisioned update" }
+      }
+    },
+    {
+      "id": "wait-for-revised-event",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": { "selector": "@selector/calendarMonth.event", "state": "WAIT_STATE_VISIBLE", "timeout_ms": 15000 },
+        "metadata": { "label": "Wait for the updated event summary" }
+      }
+    },
+    {
+      "id": "open-accepted-event-again",
+      "action": {
+        "type": "ACTION_TYPE_EVALUATE",
+        "evaluate": { "expression": "(() => { const button = [...document.querySelectorAll('.calendar-linked-event button')].find(node => node.textContent?.includes('Edit event')); if (!button) throw new Error('updated event reopen control missing'); button.click(); return 'reopened updated event'; })()" },
+        "metadata": { "label": "Reload current revision before cancellation" }
+      }
+    },
+    {
+      "id": "wait-for-current-editor",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": { "selector": "@selector/calendarMonth.editor", "state": "WAIT_STATE_VISIBLE", "timeout_ms": 15000 },
+        "metadata": { "label": "Wait for the updated revision to load" }
+      }
+    },
+    {
+      "id": "cancel-event",
+      "action": {
+        "type": "ACTION_TYPE_EVALUATE",
+        "evaluate": { "expression": "(() => { const button = document.querySelector('[data-testid=\"calendar-event-cancel\"]'); if (!button) throw new Error('event cancel control missing'); button.click(); return 'canceled accepted event'; })()" },
+        "metadata": { "label": "Cancel the accepted event at its current revision" }
+      }
+    },
+    {
+      "id": "assert-canceled-source-retained",
+      "action": {
+        "type": "ACTION_TYPE_EVALUATE",
+        "evaluate": {
+          "expression": "(async () => { const id = new URLSearchParams(location.search).get('event'); const r = await fetch('/api/v1/calendar/events/' + encodeURIComponent(id)); if (!r.ok) throw new Error('canceled event lookup failed'); const e = await r.json(); if (!e.canceled || e.revision !== 3 || e.nutrition_origin?.source_event_id !== 'bas-cook-2026-12-11-dinner') throw new Error('cancellation lost current status or immutable source'); return JSON.stringify({id:e.id,revision:e.revision,canceled:e.canceled,origin:e.nutrition_origin}); })()"
+        },
+        "metadata": { "label": "Verify canceled status and original provenance by event id" }
+      }
+    }
+  ],
+  "edges": [
+    { "id": "e1", "source": "open-typed-prefill", "target": "wait-for-review-editor" },
+    { "id": "e2", "source": "wait-for-review-editor", "target": "confirm-provenance" },
+    { "id": "e3", "source": "confirm-provenance", "target": "save-once" },
+    { "id": "e4", "source": "save-once", "target": "verify-idempotent-source" },
+    { "id": "e6", "source": "verify-idempotent-source", "target": "wait-for-linked-event" },
+    { "id": "e6a", "source": "wait-for-linked-event", "target": "open-accepted-event" },
+    { "id": "e7", "source": "open-accepted-event", "target": "wait-for-accepted-editor" },
+    { "id": "e7a", "source": "wait-for-accepted-editor", "target": "confirm-reopened-source" },
+    { "id": "e8", "source": "confirm-reopened-source", "target": "edit-title" },
+    { "id": "e9", "source": "edit-title", "target": "save-revision" },
+    { "id": "e10", "source": "save-revision", "target": "assert-revision" },
+    { "id": "e11", "source": "assert-revision", "target": "wait-for-revised-event" },
+    { "id": "e11a", "source": "wait-for-revised-event", "target": "open-accepted-event-again" },
+    { "id": "e12", "source": "open-accepted-event-again", "target": "wait-for-current-editor" },
+    { "id": "e12a", "source": "wait-for-current-editor", "target": "cancel-event" },
+    { "id": "e13", "source": "cancel-event", "target": "assert-canceled-source-retained" }
+  ]
+}

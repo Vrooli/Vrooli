@@ -12,12 +12,68 @@ type Service interface {
 	Create(context.Context, CreateInput) (Commitment, error)
 	UpdateState(context.Context, string, string, int64) (Commitment, error)
 	Revise(context.Context, ReviseInput) (Commitment, Revision, error)
+	GetWorkLinks(context.Context, string) (WorkLinks, error)
+	ReplaceWorkLinks(context.Context, ReplaceWorkLinksInput) (WorkLinks, error)
 }
 
-type service struct{ repo Repository }
+type service struct {
+	repo Repository
+	work WorkItemReader
+}
 
-func NewService(repo Repository) Service                        { return &service{repo: repo} }
+const MaxWorkLinksPerCommitment = 1000
+
+func NewService(repo Repository, work WorkItemReader) Service {
+	return &service{repo: repo, work: work}
+}
 func (s *service) List(c context.Context) ([]Commitment, error) { return s.repo.List(c) }
+
+func (s *service) GetWorkLinks(ctx context.Context, id string) (WorkLinks, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return WorkLinks{}, ErrInvalidCommitment{"commitment_id", "required"}
+	}
+	return s.repo.GetWorkLinks(ctx, id)
+}
+func (s *service) ReplaceWorkLinks(ctx context.Context, in ReplaceWorkLinksInput) (WorkLinks, error) {
+	in.CommitmentID = strings.TrimSpace(in.CommitmentID)
+	if in.CommitmentID == "" {
+		return WorkLinks{}, ErrInvalidCommitment{"commitment_id", "required"}
+	}
+	seen := map[string]bool{}
+	for i, id := range in.WorkItemIDs {
+		id = strings.TrimSpace(id)
+		if id == "" {
+			return WorkLinks{}, ErrInvalidCommitment{"work_item_ids", "must not contain empty IDs"}
+		}
+		if seen[id] {
+			return WorkLinks{}, ErrInvalidCommitment{"work_item_ids", "duplicate IDs are not allowed"}
+		}
+		seen[id] = true
+		in.WorkItemIDs[i] = id
+	}
+	if in.ExpectedRevision < 0 {
+		return WorkLinks{}, ErrInvalidCommitment{"expected_revision", "must be nonnegative"}
+	}
+	if len(in.WorkItemIDs) > MaxWorkLinksPerCommitment {
+		return WorkLinks{}, ErrInvalidCommitment{"work_item_ids", "exceeds the maximum number of linked work items"}
+	}
+	if len(in.WorkItemIDs) > 0 {
+		if s.work == nil {
+			return WorkLinks{}, ErrWorkItemLookupUnavailable{}
+		}
+		exists, err := s.work.ExistingWorkItemIDs(ctx, in.WorkItemIDs)
+		if err != nil {
+			return WorkLinks{}, err
+		}
+		for _, id := range in.WorkItemIDs {
+			if !exists[id] {
+				return WorkLinks{}, ErrWorkItemNotFound{id}
+			}
+		}
+	}
+	return s.repo.ReplaceWorkLinks(ctx, in)
+}
 
 func (s *service) ListRevisions(ctx context.Context, id string) ([]Revision, error) {
 	id = strings.TrimSpace(id)

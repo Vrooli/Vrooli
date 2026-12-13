@@ -7,7 +7,8 @@ import { FormField } from "@vrooli/react-component-library/FormField/1";
 import { Input } from "@vrooli/react-component-library/Input/1";
 import { Select } from "@vrooli/react-component-library/Select/1";
 import { Textarea } from "@vrooli/react-component-library/Textarea/1";
-import { createCommitment, fetchCommitmentRevisions, reviseCommitment, updateCommitmentState, type Commitment } from "../../api/commitments";
+import { createCommitment, fetchCommitmentRevisions, fetchCommitmentWorkLinks, replaceCommitmentWorkLinks, reviseCommitment, updateCommitmentState, type Commitment } from "../../api/commitments";
+import { fetchWorkItemsForLinking, fetchWorkPrerequisites, type WorkItem } from "../../api/work";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 
@@ -59,7 +60,107 @@ function CommitmentHistory({ commitmentId }: { commitmentId: string }) {
   </ol>;
 }
 
-function CommitmentCard({ commitment }: { commitment: Commitment }) {
+function CommitmentWorkLinksEditor({ commitmentId }: { commitmentId: string }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const links = useQuery({
+    queryKey: ["commitment-work-links", commitmentId],
+    queryFn: ({ signal }) => fetchCommitmentWorkLinks(commitmentId, signal),
+  });
+  const workItems = useQuery({ queryKey: ["work-items-for-linking"], queryFn: fetchWorkItemsForLinking });
+  const [selected, setSelected] = useState<string[] | null>(null);
+  const [message, setMessage] = useState("");
+  const save = useMutation({
+    mutationFn: (value: { workItemIds: string[]; expectedRevision: bigint }) => replaceCommitmentWorkLinks({ commitmentId, ...value }),
+    onSuccess: (next) => {
+      queryClient.setQueryData(["commitment-work-links", commitmentId], next);
+      setSelected(null);
+      setMessage(t(copy.linksSaved));
+    },
+    onError: async (error) => {
+      const code = ConnectError.from(error).code;
+      if (code === Code.Aborted || code === Code.FailedPrecondition) {
+        await queryClient.invalidateQueries({ queryKey: ["commitment-work-links", commitmentId] });
+        setSelected(null);
+        setMessage(t(copy.linksStale));
+      } else {
+        setMessage(t(copy.linksUncertain));
+      }
+    },
+  });
+  const current = links.data?.workItemIds ?? [];
+  const chosen = selected ?? current;
+  const availableWorkIds = new Set(workItems.data?.map(({ id }) => id) ?? []);
+  const unavailableLinkedIds = chosen.filter((id) => !availableWorkIds.has(id));
+  return <section aria-label={t(copy.workLinks)} className="commitment-work-links">
+    <h4>{t(copy.workLinks)}</h4>
+    {links.isPending && <p role="status">{t(copy.linksLoading)}</p>}
+    {links.isError && <p role="alert">{t(copy.linksUnavailable)} <button type="button" onClick={() => { void links.refetch(); }}>{t(copy.retry)}</button></p>}
+    {workItems.isPending && <p role="status">{t(copy.workChoicesLoading)}</p>}
+    {workItems.isError && <p role="alert">{t(copy.workChoicesUnavailable)} <button type="button" onClick={() => { void workItems.refetch(); }}>{t(copy.retry)}</button></p>}
+    {links.data && workItems.data && <>
+      {chosen.length === 0 && <p>{t(copy.noWorkLinks)}</p>}
+      {workItems.data.filter((item) => chosen.includes(item.id)).map((item) => <WorkLinkSummary key={item.id} item={item} workItems={workItems.data} />)}
+      <fieldset disabled={save.isPending}>
+        <legend>{t(copy.chooseWork)}</legend>
+        {workItems.data.map((item) => <label key={item.id} className="commitment-work-choice">
+          <input type="checkbox" checked={chosen.includes(item.id)} onChange={(event) => {
+            const base = selected ?? current;
+            setSelected(event.target.checked ? [...base, item.id] : base.filter((id) => id !== item.id));
+            setMessage("");
+          }} /> {item.title}
+        </label>)}
+        {unavailableLinkedIds.map((id) => <label key={id} className="commitment-work-choice commitment-work-choice-unavailable">
+          <input type="checkbox" checked onChange={() => {
+            const base = selected ?? current;
+            setSelected(base.filter((linkedId) => linkedId !== id));
+            setMessage("");
+          }} /> {t(copy.unavailableLinkedWork, { id })}
+        </label>)}
+        {workItems.data.length === 0 && <p>{t(copy.noWorkChoices)}</p>}
+      </fieldset>
+      <Button type="button" variant="secondary" pending={save.isPending} pendingLabel={t(copy.linksSaving)} disabled={save.isPending || links.isFetching || selected === null || sameIds(chosen, current)} onClick={() => save.mutate({ workItemIds: chosen, expectedRevision: links.data.revision })}>{t(copy.saveWorkLinks)}</Button>
+    </>}
+    {message && <p role="status">{message}</p>}
+  </section>;
+}
+
+function sameIds(a: string[], b: string[]) { return a.length === b.length && a.every((id) => b.includes(id)); }
+
+function WorkLinkSummary({ item, workItems }: { item: WorkItem; workItems: WorkItem[] }) {
+  const { t } = useTranslation();
+  const prerequisites = useQuery({
+    queryKey: ["work-prerequisites", item.id],
+    queryFn: ({ signal }) => fetchWorkPrerequisites(item.id, signal),
+  });
+  return <div className="commitment-work-summary">
+    <h5>{item.title}</h5>
+    {item.description && <p>{item.description}</p>}
+    <p>{item.remainingMinutes > 0 ? t(copy.workEffort, { minutes: item.remainingMinutes }) : t(copy.workEffortUnknown)}</p>
+    {prerequisites.isPending && <p role="status">{t(copy.prerequisitesLoading)}</p>}
+    {prerequisites.isError && <p role="alert">{t(copy.prerequisitesUnavailable)}</p>}
+    {prerequisites.data && <>
+      <strong>{t(copy.prerequisites)}</strong>
+      {prerequisites.data.prerequisites.length === 0 && <p>{t(copy.noPrerequisites)}</p>}
+      <ul>{prerequisites.data.prerequisites.map((resolved, index) => {
+        const dependency = resolved.dependency;
+        let title = t(copy.prerequisiteUnknown);
+        let timing = "";
+        if (dependency?.prerequisite.case === "workItemId") {
+          title = workItems.find(({ id }) => id === dependency.prerequisite.value)?.title ?? t(copy.prerequisiteUnavailable);
+          if (dependency.lagMinutes > 0) timing = t(copy.prerequisiteLag, { minutes: dependency.lagMinutes });
+        } else if (dependency?.prerequisite.case === "passiveWait") {
+          title = dependency.prerequisite.value.label || t(copy.prerequisiteUnknown);
+          const release = dependency.prerequisite.value.releaseLatest || dependency.prerequisite.value.releaseEarliest;
+          timing = release ? t(copy.prerequisiteRelease, { release }) : t(copy.prerequisiteReleaseUnknown);
+        }
+        return <li key={`${item.id}-prerequisite-${index}`}>{title} · {t(copy.prerequisiteState, { state: resolved.state })}{timing && ` · ${timing}`}</li>;
+      })}</ul>
+    </>}
+  </div>;
+}
+
+export function CommitmentCard({ commitment }: { commitment: Commitment }) {
   const { t } = useTranslation();
   const refresh = useRefreshCommitments();
   const historyId = useId();
@@ -159,6 +260,7 @@ function CommitmentCard({ commitment }: { commitment: Commitment }) {
       </div>
     </form>}
     {message && <p role="status">{message}</p>}
+    <CommitmentWorkLinksEditor commitmentId={commitment.id} />
     <div id={historyId} hidden={!showHistory}>
       {showHistory && <CommitmentHistory commitmentId={commitment.id} />}
     </div>

@@ -6,7 +6,7 @@ import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { Input } from "@vrooli/react-component-library/Input/1";
 import { AdaptivePageHeader } from "../components/AdaptivePageHeader";
 import { Textarea } from "@vrooli/react-component-library/Textarea/1";
-import { DataTable } from "@vrooli/react-component-library/DataTable/1.4.8";
+import { DataTable } from "@vrooli/react-component-library/DataTable/1";
 import { FormField } from "@vrooli/react-component-library/FormField/1";
 import { Select } from "@vrooli/react-component-library/Select/1";
 import { LibraryStringsProvider } from "@vrooli/react-component-library/useLocale/1";
@@ -20,7 +20,7 @@ import { EvidenceInsight } from "../components/EvidenceInsight";
 import { CalibrationCard } from "../components/CalibrationCard";
 import { ReviewLearning } from "../components/ReviewLearning";
 import { ObservatoryScene } from "../components/ObservatoryScene";
-import { useBreakpoint } from "../hooks/useBreakpoint";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { formatDate, formatNumber } from "../i18n/format";
@@ -41,7 +41,7 @@ type CarryAttempt = { sourceDate: string; input: Parameters<typeof carryForwardA
 export function ReviewPage() {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
-  const { isMobile } = useBreakpoint();
+  const isMobile = useMediaQuery("(max-width: 42rem)");
   const [view, setView] = useState<"day" | "week">("day");
   const [selectedDate, setSelectedDate] = useState("");
   const [carryTargetOverride, setCarryTargetOverride] = useState<string | null>(null);

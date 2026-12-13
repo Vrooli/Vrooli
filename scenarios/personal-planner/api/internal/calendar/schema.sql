@@ -64,6 +64,14 @@ CREATE TABLE IF NOT EXISTS calendar_event_meal_origins (
   origin_json TEXT NOT NULL
 );
 
+-- Nutrition Planner's v1 contract is separate from the legacy meal-block
+-- payload so new event kinds do not change the existing caller's shape.
+CREATE TABLE IF NOT EXISTS calendar_event_nutrition_origins (
+  event_id TEXT PRIMARY KEY REFERENCES calendar_events(id),
+  event_kind TEXT NOT NULL CHECK(event_kind IN ('meal','prep','cook','shopping','fast')),
+  origin_json TEXT NOT NULL
+);
+
 -- A canceled event keeps its command and source identity for safe reconciliation.
 CREATE TABLE IF NOT EXISTS calendar_event_cancellations (
   event_id TEXT PRIMARY KEY REFERENCES calendar_events(id)
@@ -198,6 +206,20 @@ CREATE INDEX IF NOT EXISTS idx_calendar_allocations_work ON calendar_allocations
 CREATE TABLE IF NOT EXISTS calendar_proposal_undos (
   proposal_id TEXT PRIMARY KEY,
   idempotency_key TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS calendar_allocation_move_proposals (
+  id TEXT PRIMARY KEY,
+  allocation_id TEXT NOT NULL,
+  source_revision INTEGER NOT NULL,
+  base_schedule_revision INTEGER NOT NULL,
+  before_date TEXT NOT NULL,
+  before_start_minutes INTEGER NOT NULL,
+  after_date TEXT NOT NULL,
+  after_start_minutes INTEGER NOT NULL,
+  state TEXT NOT NULL CHECK(state IN ('feasible','blocked','applied','undone')),
+  reason TEXT NOT NULL DEFAULT '',
+  applied_revision INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS calendar_proposal_inputs (

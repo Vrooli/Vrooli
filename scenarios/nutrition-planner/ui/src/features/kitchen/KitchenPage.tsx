@@ -3,6 +3,12 @@ import { currentPageFragment } from "../../lib/currentPageFragment";
 import { ChevronDown, Plus, Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { Cluster } from "@vrooli/react-component-library/Cluster/1";
+import { Inline } from "@vrooli/react-component-library/Inline/1";
+import { Separator } from "@vrooli/react-component-library/Separator/1";
+import { Stack } from "@vrooli/react-component-library/Stack/1";
+import { Surface } from "@vrooli/react-component-library/Surface/1";
+import { Text } from "@vrooli/react-component-library/Text/1";
 import type { Recipe } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
 import type { Profile } from "@vrooli/proto-types/nutrition-planner/v1/profile/profile_pb";
 
@@ -295,13 +301,15 @@ export function KitchenPage() {
   }
 
   const stockReview = <ActualDraftReview title={t(strings.actualDrafts.stockTitle)} {...stockDrafts}
-    summarize={summarizeStockDraft} validate={(draft) => validateStockDraft(draft, setEvents)} confirm={confirmStock} />;
-  return <section className={tab === "equipment" ? "kitchen-page kitchen-equipment-page" : "kitchen-page"} aria-labelledby="kitchen-heading">
+    summarize={summarizeStockDraft} validate={(draft) => validateStockDraft(draft, setEvents)} commit={confirmStock} />;
+  return <section className={tab === "equipment" ? "kitchen-equipment-page" : undefined} aria-labelledby="kitchen-heading">
+    <Stack className="kitchen-page" gap="lg">
     <header className={tab === "preferences" ? "kitchen-heading kitchen-preferences-heading" : "kitchen-heading"}>
-      <div>
-        <h1 id="kitchen-heading">{t(tab === "on-hand" ? strings.kitchen.title : tab === "equipment" ? strings.kitchen.methodsTitle : strings.kitchenPreferences.heading)}</h1>
-        {tab !== "equipment" && <span>{t(tab === "on-hand" ? strings.kitchen.stockLead : strings.kitchenPreferences.lead)}</span>}
-      </div>
+      <Inline className="kitchen-heading-row" align="end" justify="between" gap="lg">
+        <div>
+          <h1 id="kitchen-heading">{t(tab === "on-hand" ? strings.kitchen.title : tab === "equipment" ? strings.kitchen.methodsTitle : strings.kitchenPreferences.heading)}</h1>
+          {tab !== "equipment" && <Text as="span" tone="muted">{t(tab === "on-hand" ? strings.kitchen.stockLead : strings.kitchenPreferences.lead)}</Text>}
+        </div>
       {tab === "on-hand" && state === "ready" && <button
         type="button" className={`kitchen-stock-trigger ${stockFormOpen ? "kitchen-stock-secondary" : "kitchen-stock-primary"}`} ref={addStockButton}
         aria-controls="kitchen-stock-editor" aria-expanded={stockFormOpen} disabled={savingStock}
@@ -314,6 +322,8 @@ export function KitchenPage() {
           }
         }}
       >{!stockFormOpen && <Plus aria-hidden="true" />}{t(stockFormOpen ? strings.kitchen.closeEditor : strings.kitchen.addIngredient)}</button>}
+      </Inline>
+      <Separator />
     </header>
     {state === "loading" && <p role="status" className="kitchen-state">{t(strings.kitchen.loading)}</p>}
     {state === "error" && <p role="alert" className="kitchen-state">{error}</p>}
@@ -326,11 +336,13 @@ export function KitchenPage() {
       <div id="kitchen-panel" role="tabpanel" aria-labelledby={`kitchen-tab-${tab}`} className="kitchen-panel">
         {tab === "on-hand" && <div className="kitchen-on-hand">
           <KitchenAcquisitions workspaceId={workspaceId} names={ingredientNames} stockVersion={events.length} />
-          <section className="kitchen-ingredients" aria-labelledby="kitchen-ingredients-heading">
-            <div className="kitchen-ingredients-heading">
-              <div><h2 id="kitchen-ingredients-heading" tabIndex={-1}>{t(strings.kitchen.ingredients)}</h2>
+          <Surface className="kitchen-ingredients" elevation="flat">
+          <section aria-labelledby="kitchen-ingredients-heading">
+          <div className="kitchen-ingredients-heading">
+              <Inline className="kitchen-ingredients-meta" gap="sm" justify="between">
+                <h2 id="kitchen-ingredients-heading" tabIndex={-1}>{t(strings.kitchen.ingredients)}</h2>
                 <p>{t(strings.kitchen.lastChecked, { date: latestCheck ? new Date(latestCheck).toLocaleString(locale) : t(strings.kitchen.noCheck) })}</p>
-              </div>
+              </Inline>
               <a className="kitchen-batches-jump" href={currentPageFragment("kitchen-batches-heading")}>{t(strings.kitchen.batchJump, { count: batches.length })}</a>
             </div>
             <div id="kitchen-stock-editor" hidden={!stockFormOpen}>
@@ -363,7 +375,7 @@ export function KitchenPage() {
             </section>}
             <div className="kitchen-stock-filters">
               <label className="kitchen-stock-field">{t(strings.kitchen.searchIngredients)}<span className="kitchen-stock-search"><Search aria-hidden="true" /><input type="search" value={inventorySearch} onChange={(event) => setInventorySearch(event.target.value)} placeholder={t(strings.kitchen.searchHint)} /></span></label>
-              <div className="kitchen-storage-filters" aria-label={t(strings.kitchen.storageFilters)} role="group">{(["all", ...storageChoices] as const).map((filter) => <button key={filter} type="button" aria-pressed={storageFilter === filter} onClick={() => setStorageFilter(filter)}>{t(filter === "all" ? strings.kitchen.all : storageLabels[filter])}</button>)}</div>
+              <Cluster className="kitchen-storage-filters" gap="3xs" aria-label={t(strings.kitchen.storageFilters)} role="group">{(["all", ...storageChoices] as const).map((filter) => <button key={filter} type="button" aria-pressed={storageFilter === filter} onClick={() => setStorageFilter(filter)}>{t(filter === "all" ? strings.kitchen.all : storageLabels[filter])}</button>)}</Cluster>
             </div>
             {inventoryEvents.length ? <div className="kitchen-stock-groups" role="group" aria-label={t(strings.kitchen.stockGroups)}>{([...storageChoices, ""] as const).filter((storage) => inventoryEvents.some((event) => event.storage === storage)).map((storage) => <section key={storage || "unrecorded"}><h3>{t(storageLabels[storage])}</h3><ul>{inventoryEvents.filter((event) => event.storage === storage).map(inventoryEventRow)}</ul></section>)}</div> : <p className="kitchen-empty-copy">{t(strings.kitchen.stockEmpty)}</p>}
             <footer className="kitchen-stock-footer">
@@ -371,6 +383,7 @@ export function KitchenPage() {
               <Link to="/groceries">{t(strings.kitchen.manageShopping)}</Link>
             </footer>
           </section>
+          </Surface>
           <section className="kitchen-card kitchen-stock" aria-labelledby="kitchen-batches-heading">
             <div className="kitchen-card-heading"><h2 id="kitchen-batches-heading" tabIndex={-1}>{t(strings.kitchen.batches)}</h2><span>{t(strings.kitchen.batchCount, { count: batches.length })}</span></div>
             {batches.length ? <ul aria-label={t(strings.kitchen.preparedPortions)}>{batches.map((batch) => {
@@ -386,5 +399,6 @@ export function KitchenPage() {
         {tab === "preferences" && <KitchenPreferences profile={profile} recipes={recipes} meal={priorityMeal} onSaved={setProfile} />}
       </div>
     </>}
+    </Stack>
   </section>;
 }

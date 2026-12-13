@@ -1,15 +1,12 @@
-.schedule-range-controls {
-  display: grid;
-  gap: .65rem;
+.rcl-workspace-region[data-rcl-region="schedule-range"] {
   margin-block-start: .75rem;
 }
 
-.schedule-range-controls > button,
 .schedule-composer > button {
   justify-self: start;
 }
 
-.schedule-range-controls .schedule-proposal {
+.rcl-workspace-region[data-rcl-region="schedule-range"] .schedule-proposal {
   margin-block-start: 0;
 }
 
@@ -32,25 +29,25 @@
   accent-color: var(--color-accent);
 }
 
-.schedule-range-controls .schedule-proposal ul {
+.rcl-workspace-region[data-rcl-region="schedule-range"] .schedule-proposal ul {
   max-block-size: 22rem;
   padding-inline-end: .25rem;
   overflow: auto;
 }
 
-.schedule-range-controls .schedule-proposal li {
+.rcl-workspace-region[data-rcl-region="schedule-range"] .schedule-proposal li {
   flex-wrap: wrap;
   gap: .45rem .85rem;
 }
 
-.schedule-range-controls .schedule-proposal li > span:first-child {
+.rcl-workspace-region[data-rcl-region="schedule-range"] .schedule-proposal li > span:first-child {
   display: flex;
   align-items: center;
   gap: .45rem;
   overflow-wrap: anywhere;
 }
 
-.schedule-range-controls .schedule-proposal li small {
+.rcl-workspace-region[data-rcl-region="schedule-range"] .schedule-proposal li small {
   display: block;
 }
 

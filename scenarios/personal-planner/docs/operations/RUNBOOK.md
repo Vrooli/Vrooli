@@ -7,10 +7,10 @@ the computer and through Portal on the home network. Find current acceptance and
 
 Current access and evidence navigation:
 
-- **Local access** uses `personal_local` by default. Opening Planner on
-  the computer or through Portal's Home LAN connection opens the saved plan
-  without a sign-in. Deployments explicitly configured for remote or
-  multi-user use continue to use their verified Vrooli connections.
+- **Secure tunnel access** uses `remote_vrooli` by default and resolves the
+  private workspace from the verified Vrooli session. Use `personal_local`
+  only when Planner is restricted to the same OS user on the local machine.
+  Do not expose `personal_local` through a tunnel or shared network.
 - **Writable shadow** uses `personal-planner@shadow`. Resolve its ports with
   the lifecycle and verify the actual upstream and fixture workspace before
   writing. The reference-scale browser suite uses an isolated routed Test
@@ -40,6 +40,37 @@ Use this document to answer:
 - How do I back up state and restore it safely into a clean workspace?
 - What routine maintenance keeps jobs and storage healthy?
 - Where do operational defects get filed?
+
+## Portfolio schedule outage and recovery
+
+For Portfolio schedule reader setup and its projection contract, use the
+[Planner Portfolio operations guide](PORTFOLIO.md). During a Portfolio or
+reader-transport outage, keep using Planner for personal work and treat the
+displayed Portfolio rows only as last-known context:
+
+1. Open Plan → Commitments and note the displayed Portfolio source state,
+   freshness, revision, and observation time. A stale or unavailable source
+   does not mean the schedule is empty or that the time is free.
+2. If Planner was restarted, read the saved observation through the same
+   authorized Planner workspace before judging whether its local last-good
+   copy survived. The read-only `GET /api/v1/portfolio-read/schedule` route
+   exposes the saved observation and last-good copy; do not edit Planner's
+   cache or read Portfolio feed files directly.
+3. After Portfolio or the configured transport is available again, use Plan's
+   read-only retry/refresh. Confirm that the source is available and fresh and
+   inspect its revision and observation time. A corrected revision should be
+   visible as the refreshed projection; an unchanged stale revision is not
+   recovery evidence. If it remains unavailable, stale, partial, or
+   incompatible, keep the warning visible and route the reader/producer fault
+   to its owner.
+4. Recheck personal accepted allocations after refresh. Projection replay is
+   a read of source-owned schedule facts; it does not accept, move, complete,
+   or withdraw Planner allocations or Portfolio work.
+
+This sequence relies on the saved-observation and last-good behavior described
+in [PORTFOLIO.md](PORTFOLIO.md). It does not establish a live transport,
+cross-host reader, or source-owner recovery path; those require their existing
+operator and owner authority.
 
 ## Start / Stop / Status
 

@@ -151,7 +151,7 @@ export function PreparedEatingReview({
     }
   }
 
-  function confirm() {
+  function submitReview() {
     if (!target || pending) return;
     const operationId = crypto.randomUUID();
     if (target.kind === "undo") {
@@ -227,7 +227,7 @@ export function PreparedEatingReview({
         { id: "cancel", label: t(strings.actions.cancel), onSelect: () => setTarget(undefined), disabled: busy },
         { id: "confirm", label: t(target?.kind === "undo" ? copy.confirmUndo : copy.confirmRecord), onSelect: () => formRef.current?.requestSubmit(), disabled: locked || (target?.kind === "record" && !validAmount), primary: true },
       ]} />}>
-      <form ref={formRef} className="prepared-eating-dialog-body" id={formId} onSubmit={(event) => { event.preventDefault(); confirm(); }}>
+        <form ref={formRef} className="prepared-eating-dialog-body" id={formId} onSubmit={(event) => { event.preventDefault(); submitReview(); }}>
         <strong>{recipeName}</strong>
         <p>{formatShortDate(date)} · {mealSlotLabel(slotName)}</p>
         {target?.kind === "undo"

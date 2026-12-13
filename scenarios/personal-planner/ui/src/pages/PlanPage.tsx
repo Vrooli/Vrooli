@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { getProxyInfo } from "@vrooli/api-base";
+import { emitScenarioNavigationIntent } from "@vrooli/iframe-bridge";
 import { useTranslation } from "../i18n";
 import type { ListTodayAllocationsResponse_CapacityTotals } from "@vrooli/proto-types/personal-planner/v1/calendar/calendar_pb";
 
@@ -11,6 +13,7 @@ import { fetchWorkItems, updateWorkEstimate } from "../api/work";
 import { RangeView } from "../components/RangeView";
 import { ScheduleComposer } from "../components/ScheduleComposer";
 import { ScheduleJobStatus } from "../components/ScheduleJobStatus";
+import { ScheduleRangeRegion, ScheduleRangeRegionSource } from "../components/ScheduleRangeRegion";
 import { SchedulePreview } from "../components/SchedulePreview";
 import { DatedAllocations } from "../components/DatedAllocations";
 import { TimelineDetailClose } from "../components/TimelineDetailClose";
@@ -23,6 +26,8 @@ import type { Allocation, PlacementProposal, SchedulePreviewInput, SchedulePrevi
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { Link, useSearchParams } from "react-router-dom";
+import { rclWorkspaceHandoffPath } from "../components/rclWorkspaceHandoff";
+import { parseNutritionCalendarHandoff } from "../lib/nutritionCalendarHandoff";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
@@ -36,11 +41,15 @@ import { Popover, PopoverParts } from "@vrooli/react-component-library/Popover/1
 import { Select } from "@vrooli/react-component-library/Select/1";
 import { FormField } from "@vrooli/react-component-library/FormField/1";
 import { ObservatoryScene } from "../components/ObservatoryScene";
-import { useBreakpoint } from "../hooks/useBreakpoint";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { PlannerDialog as Dialog } from "../components/PlannerDialog";
 import { CalendarMonth } from "../components/CalendarMonth";
 import { overlayActions, submitForm } from "../lib/overlayActions";
 import { projectDayAllocations } from "../lib/dayAllocations";
+import { PortfolioSchedule } from "../features/portfolio/PortfolioSchedule";
+import { PortfolioPlanning } from "../features/portfolio/PortfolioPlanning";
+import { PortfolioDayDeadlines, PortfolioRangeDeadlines } from "../features/portfolio/PortfolioDeadlineMarker";
+import { CommitmentDeadlineList } from "../features/commitments/CommitmentCalendarMarkers";
 import { requiresSchedulePreviewJob, scheduleEndDate } from "../lib/scheduleRange";
 import { useSchedulePreviewJob } from "../hooks/useSchedulePreviewJob";
 import "./source-intents.css";
@@ -74,11 +83,39 @@ function applyStateAfterError(error: unknown): ApplyState {
   return error instanceof ConnectError && error.code === Code.Aborted ? "stale" : "uncertain";
 }
 
+function ScheduleRangeRclHandoff() {
+  const [error, setError] = useState<string | null>(null);
+  const hostProxyPath = getProxyInfo()?.primary?.path;
+  if (!hostProxyPath) return null;
+
+  return (
+    <>
+      <Button
+        type="button"
+        className="source-intent-link"
+        variant="secondary"
+        data-testid="schedule-range-rcl-handoff"
+        onClick={() => {
+          const sent = emitScenarioNavigationIntent({
+            scenarioId: "react-component-library",
+            path: rclWorkspaceHandoffPath(ScheduleRangeRegionSource),
+          });
+          setError(sent ? null : "Open Planner through App Monitor to edit this RCL layout.");
+        }}
+      >
+        Edit schedule layout in RCL
+      </Button>
+      {error && <span role="alert">{error}</span>}
+    </>
+  );
+}
+
 export function PlanPage() {
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
-  const { isMobile, isShortLandscape } = useBreakpoint();
+  const isMobile = useMediaQuery("(max-width: 42rem)");
+  const isShortLandscape = useMediaQuery("(max-width: 60rem) and (max-height: 42rem)");
   const compactViewControls = isMobile || isShortLandscape;
   const plan = useQuery({ queryKey: ["today-allocations"], queryFn: () => fetchTodayAllocations(), refetchInterval: 60_000 });
   const workspaceDate = scheduleEndDate(plan.data?.localDate ?? "", 1);
@@ -99,12 +136,17 @@ export function PlanPage() {
   const selectedCommitment = searchParams.get("commitment");
   const selectedCalendarEvent = searchParams.get("event");
   const linkedCalendarDate = scheduleEndDate(searchParams.get("date") ?? "", 1);
-  const viewFromURL = requestedView === "month" || requestedView === "capacity" || requestedView === "commitments" ? requestedView : "day";
+  const search = searchParams.toString();
+  const nutritionHandoffResult = useMemo(() => parseNutritionCalendarHandoff(new URLSearchParams(search)), [search]);
+  const nutritionHandoff = selectedCalendarEvent ? null : nutritionHandoffResult.handoff;
+  const nutritionHandoffError = selectedCalendarEvent ? "" : nutritionHandoffResult.error;
+  const calendarInitialDate = linkedCalendarDate || nutritionHandoff?.localDate || "";
+  const viewFromURL = requestedView === "day" || requestedView === "week" || requestedView === "agenda" || requestedView === "timeline" || requestedView === "month" || requestedView === "capacity" || requestedView === "commitments" || requestedView === "forecast" ? requestedView : "month";
   const [view, setView] = useState<"day" | "week" | "agenda" | "month" | "timeline" | "capacity" | "commitments" | "forecast">(
     viewFromURL,
   );
   useEffect(() => setView(viewFromURL), [viewFromURL, selectedCommitment, selectedCalendarEvent]);
-  const commitments = useQuery({ queryKey: ["commitments"], queryFn: fetchCommitments, enabled: view === "commitments" || view === "forecast" });
+  const commitments = useQuery({ queryKey: ["commitments"], queryFn: fetchCommitments });
   const forecast = useQuery({
     queryKey: ["forecast", workspaceDate, workspaceTimezone],
     queryFn: ({ signal }) => fetchForecast({ localDate: workspaceDate, timezone: workspaceTimezone, horizonDays: 28 }, signal),
@@ -179,6 +221,7 @@ export function PlanPage() {
   const [selectedAllocation, setSelectedAllocation] = useState<{ id: string; title: string; start: string; duration: number; source: string } | null>(null);
   const [editingAllocation, setEditingAllocation] = useState<Allocation | null>(null);
   const placementRef = useRef<HTMLDivElement>(null);
+  const [placementFocusRequested, setPlacementFocusRequested] = useState(false);
   const previewButtonRef = useRef<HTMLButtonElement>(null);
   const acceptButtonRef = useRef<HTMLButtonElement>(null);
   const moveFocusAfterPreview = useRef(false);
@@ -382,6 +425,12 @@ export function PlanPage() {
   const refreshSchedulePreview = () => {
     if (scheduleResult) void runSchedulePreview(scheduleResult.input, true);
   };
+  const previewDueWork = (workItemIds: string[]) => {
+    if (!workspaceDayReady || workItemIds.length === 0) return;
+    const [hours = 9, minutes = 0] = (startTime || "09:00").split(":").map(Number);
+    const horizonDays = view === "month" || view === "timeline" ? 28 : 7;
+    void runSchedulePreview({ localDate: workspaceDate, startMinutes: hours * 60 + minutes, horizonDays, workItemIds });
+  };
   const previewBacklog = () => {
     if (scheduleApplyState === "stale" && scheduleResult && scheduleResult.input.horizonDays === undefined) {
       refreshSchedulePreview();
@@ -433,7 +482,8 @@ export function PlanPage() {
       setMobilePlacementOpen(true);
       return;
     }
-    placementRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setPlacementFocusRequested(true);
+    if (!canComposeSchedule) setView("day");
   };
   const finishAllocationEdit = (feedback?: string) => {
     setEditingAllocation(null);
@@ -476,6 +526,14 @@ export function PlanPage() {
   const placementPreviewDisabled = !workspaceDayReady || placing || savingSessionPolicy || work.isLoading || !duration || !startTime || proposalApplyState === "uncertain" || scheduleApplyState === "uncertain";
   const placementApplyDisabled = placing || savingSessionPolicy || (proposalApplyState !== "uncertain" && (!workspaceDayReady || scheduleApplyState === "uncertain"));
   const canComposeSchedule = view === "day" || view === "week" || view === "month";
+  const showsRangeView = view === "week" || view === "agenda" || view === "timeline";
+  useEffect(() => {
+    if (!placementFocusRequested || !canComposeSchedule) return;
+    const workItemControl = placementRef.current?.querySelector<HTMLElement>("[data-rcl-select-trigger]");
+    if (!workItemControl) return;
+    workItemControl.focus();
+    setPlacementFocusRequested(false);
+  }, [placementFocusRequested, canComposeSchedule]);
   const firstScheduleDate = view === "month" && linkedCalendarDate && linkedCalendarDate >= workspaceDate
     ? linkedCalendarDate : workspaceDate;
   const schedulePreviewLocked = !canUseSchedulePreview;
@@ -498,7 +556,7 @@ export function PlanPage() {
       disabled={placementDraftLocked || scheduleApplyState === "uncertain"}
       onSaved={discardWorkPreviews}
     />}
-    {!assignWithoutStart && <FormField required label="Start" control={<Input required id={mobile ? "plan-start-time-mobile" : "plan-start-time"} aria-label="Start" type="time" disabled={placementDraftLocked} value={startTime} onChange={(event) => changePlacementStart(event.target.value)} />} />}
+    {!assignWithoutStart && <FormField required label="Start" control={<Input required data-testid={selectors.planPage.startTime} id={mobile ? "plan-start-time-mobile" : "plan-start-time"} aria-label="Start" type="time" disabled={placementDraftLocked} value={startTime} onChange={(event) => changePlacementStart(event.target.value)} />} />}
     <FormField required label="Minutes" control={<Input required id={mobile ? "plan-duration-mobile" : "plan-duration"} aria-label="Minutes" type="number" min="1" max="720" step="1" disabled={placementDraftLocked} value={duration} onChange={(event) => changePlacementDuration(event.target.value)} />} />
     {selectedPlacementItem && canUseDurationEstimate && (
       <div className="plan-estimate-from-duration">
@@ -511,7 +569,7 @@ export function PlanPage() {
       </div>
     )}
     {energyHint && !assignWithoutStart && <div className="energy-suggestion" aria-label="Morning energy suggestion"><div><span className="card-kicker">MORNING WINDOW</span><strong>This looks like deep work.</strong><p>The planner heuristic protects higher-focus work earlier in the day, when the morning window is still open.</p></div><Button type="button" variant="secondary" size="sm" disabled={placementDraftLocked} onClick={() => changePlacementStart("09:00")}>Use 09:00</Button></div>}
-    {!mobile && !assignWithoutStart && <Button ref={previewButtonRef} type="button" className="secondary-action" variant="secondary" onClick={() => void previewNext()} disabled={placementPreviewDisabled} pending={placing} pendingLabel="Checking…">{proposalApplyState === "stale" ? t(strings.pages.plan.applyRecovery.refreshProposal) : t(strings.pages.plan.applyRecovery.previewPlacement)}</Button>}
+    {!mobile && !assignWithoutStart && <Button ref={previewButtonRef} data-testid={selectors.planPage.previewPlacement} type="button" className="secondary-action" variant="secondary" onClick={() => void previewNext()} disabled={placementPreviewDisabled} pending={placing} pendingLabel="Checking…">{proposalApplyState === "stale" ? t(strings.pages.plan.applyRecovery.refreshProposal) : t(strings.pages.plan.applyRecovery.previewPlacement)}</Button>}
     {!mobile && assignWithoutStart && <Button type="button" className="primary-action" onClick={() => void assignToDay()} disabled={dateAssignmentDisabled}>{datedActionLabel}</Button>}
     <div className="plan-placement-timing">
       <Checkbox id={mobile ? "plan-date-only-mobile" : "plan-date-only"} checked={assignWithoutStart} disabled={placementDraftLocked} onCheckedChange={(checked) => { setAssignWithoutStart(checked === true); discardPlacementPreview(); }} />
@@ -576,7 +634,7 @@ export function PlanPage() {
       ...(hasBacklog ? [{ id: "preview-backlog", label: placing ? t(strings.overlay.checking) : legacyBacklogStale ? t(strings.overlay.refreshBacklog) : t(strings.overlay.previewBacklog), onSelect: previewBacklog, disabled: backlogPreviewDisabled, testId: selectors.planPage.backlogPreview }] as const : [] as const),
     )
     : overlayActions(
-      { id: "preview-placement", label: placing ? t(strings.overlay.checking) : proposalApplyState === "stale" ? t(strings.overlay.refresh) : t(strings.overlay.preview), onSelect: () => void previewNext(), disabled: placementPreviewDisabled, primary: true, testId: "plan-preview-placement" },
+      { id: "preview-placement", label: placing ? t(strings.overlay.checking) : proposalApplyState === "stale" ? t(strings.overlay.refresh) : t(strings.overlay.preview), onSelect: () => void previewNext(), disabled: placementPreviewDisabled, primary: true, testId: selectors.planPage.previewPlacement },
       ...(hasBacklog ? [{ id: "preview-backlog", label: placing ? t(strings.overlay.checking) : legacyBacklogStale ? t(strings.overlay.refreshBacklog) : t(strings.overlay.previewBacklog), onSelect: previewBacklog, disabled: backlogPreviewDisabled, testId: selectors.planPage.backlogPreview }] as const : [] as const),
     );
   const mobileEstimateActions = overlayActions({ id: "save-estimate", label: estimateMutation.isPending ? t(strings.overlay.remembering) : t(strings.overlay.saveEstimate), onSelect: submitForm("plan-estimate-form"), disabled: estimateMutation.isPending || estimateMinutes === "", primary: true, testId: "plan-save-estimate" });
@@ -587,7 +645,9 @@ export function PlanPage() {
     <div className="source-intent-entry source-intent-actions">
       <Link className="source-intent-link" to="/plan/source-intents?source=agent-manager">{t(strings.sourceIntake.agentManager)}</Link>
       <Link className="source-intent-link" to="/plan/source-intents?source=nutrition-planner">{t(strings.sourceIntake.nooch)}</Link>
+      <Link className="source-intent-link" to="/plan/source-intents?source=content-desk">{t(strings.sourceIntake.contentDesk)}</Link>
       <Link className="source-intent-link" to="/plan/source-intents?source=agent-work">{t(strings.sourceIntake.fixture)}</Link>
+      <ScheduleRangeRclHandoff />
     </div>
     {plan.isLoading && <p role="status">Calculating today’s plan…</p>}
     {(plan.isError || (plan.isSuccess && !workspaceDayReady)) && <p role="alert">Today’s plan is unavailable right now.</p>}
@@ -608,32 +668,36 @@ export function PlanPage() {
         </div>
         {!isMobile && work.data && firstWorkItem && <Button type="button" className="plan-desktop-place-action primary-action" onClick={revealPlacement}>+ Place work</Button>}
       </div>
-      {(canComposeSchedule || scheduleResult || scheduleFeedback || scheduleBackground.job || scheduleBackground.busy || scheduleBackground.commandError) && <div className="schedule-range-controls">
-        {canComposeSchedule && <>
-          <Button ref={scheduleComposerTrigger} type="button" variant="secondary" aria-expanded={scheduleComposerOpen} aria-controls={scheduleComposerOpen ? "schedule-composer" : undefined}
-            disabled={schedulePreviewLocked || !workspaceDayReady} onClick={() => {
-              setScheduleComposerOpen(!scheduleComposerOpen);
-              setScheduleFeedback("");
-            }}>
-            {t(scheduleComposerOpen ? strings.scheduleRange.close : strings.scheduleRange.heading)}
-          </Button>
-          {scheduleComposerOpen && <ScheduleComposer today={workspaceDate} initialDate={firstScheduleDate}
-            initialDays={view === "month" ? 28 : view === "week" ? 7 : 1}
-            initialTime={startTime || "09:00"} disabled={schedulePreviewLocked || !workspaceDayReady} pending={placing}
-            onPreview={(input) => workspaceDayReady && void runSchedulePreview(input)} />}
-        </>}
-        <ScheduleJobStatus background={scheduleBackground} reviewDisabled={schedulePreviewLocked}
-          reviewed={Boolean(scheduleProposal && scheduleBackground.job?.proposal?.id === scheduleProposal.id)} onReview={reviewScheduleJob} />
-        {scheduleFeedback && <p role="alert" className="plan-message">{scheduleFeedback}</p>}
-        {scheduleResult && <SchedulePreview proposal={scheduleResult.proposal} start={scheduleResult.input.localDate}
-          expanded={scheduleResult.input.horizonDays !== undefined} selected={selectedBacklogItems}
-          pending={placing} disabled={savingSessionPolicy || datedSaveUncertain || proposalApplyState === "uncertain" || undoMutation.isPending || scheduleBackground.busy
-            || (canComposeSchedule && scheduleComposerOpen)} state={scheduleApplyState} focusRef={schedulePreviewRef}
-          onSelect={(id, include) => setSelectedBacklogItems((items) => include ? [...items, id] : items.filter((item) => id !== item))}
-          onSelectAll={setSelectedBacklogItems}
-          onApply={() => void applyBacklog()} onRefresh={refreshSchedulePreview}
-          onDiscard={scheduleResult.jobId ? discardScheduleJob : undefined} discarding={scheduleBackground.canceling} />}
-      </div>}
+      {/* rcl-region:v1 scenario=personal-planner page=plan id=schedule-range */}
+      <ScheduleRangeRegion
+        visible={Boolean(canComposeSchedule || scheduleResult || scheduleFeedback || scheduleBackground.job || scheduleBackground.busy || scheduleBackground.commandError)}
+        slots={{
+          composer: canComposeSchedule && <>
+            <Button ref={scheduleComposerTrigger} type="button" variant="secondary" aria-expanded={scheduleComposerOpen} aria-controls={scheduleComposerOpen ? "schedule-composer" : undefined}
+              disabled={schedulePreviewLocked || !workspaceDayReady} onClick={() => {
+                setScheduleComposerOpen(!scheduleComposerOpen);
+                setScheduleFeedback("");
+              }}>
+              {t(scheduleComposerOpen ? strings.scheduleRange.close : strings.scheduleRange.heading)}
+            </Button>
+            {scheduleComposerOpen && <ScheduleComposer today={workspaceDate} initialDate={firstScheduleDate}
+              initialDays={view === "month" ? 28 : view === "week" ? 7 : 1}
+              initialTime={startTime || "09:00"} disabled={schedulePreviewLocked || !workspaceDayReady} pending={placing}
+              onPreview={(input) => workspaceDayReady && void runSchedulePreview(input)} />}
+          </>,
+          "job-status": <ScheduleJobStatus background={scheduleBackground} reviewDisabled={schedulePreviewLocked}
+            reviewed={Boolean(scheduleProposal && scheduleBackground.job?.proposal?.id === scheduleProposal.id)} onReview={reviewScheduleJob} />,
+          feedback: scheduleFeedback && <p role="alert" className="plan-message">{scheduleFeedback}</p>,
+          proposal: scheduleResult && <SchedulePreview proposal={scheduleResult.proposal} start={scheduleResult.input.localDate}
+            expanded={scheduleResult.input.horizonDays !== undefined} selected={selectedBacklogItems}
+            pending={placing} disabled={savingSessionPolicy || datedSaveUncertain || proposalApplyState === "uncertain" || undoMutation.isPending || scheduleBackground.busy
+              || (canComposeSchedule && scheduleComposerOpen)} state={scheduleApplyState} focusRef={schedulePreviewRef}
+            onSelect={(id, include) => setSelectedBacklogItems((items) => include ? [...items, id] : items.filter((item) => item !== id))}
+            onSelectAll={setSelectedBacklogItems}
+            onApply={() => void applyBacklog()} onRefresh={refreshSchedulePreview}
+            onDiscard={scheduleResult.jobId ? discardScheduleJob : undefined} discarding={scheduleBackground.canceling} />,
+        }}
+      />
       {view === "day" && (isMobile ? (
         <div className="plan-mobile-capacity" aria-label={capacityLabel}>
           <div><span className="card-kicker">{capacityScope}</span><strong>{t(capacityCopy.minutes, { minutes: spareMinutes })} <small>{t(capacityCopy.safeSpare)}</small></strong></div>
@@ -646,6 +710,7 @@ export function PlanPage() {
           <div><span className="card-kicker">{t(capacityCopy.safeSpare)}</span><strong>{t(capacityCopy.minutes, { minutes: spareMinutes })}</strong></div>
         </div>
       ))}
+      {view === "day" && workspaceDate && <PortfolioDayDeadlines workspaceDate={workspaceDate} timezone={workspaceTimezone} />}
       {isMobile && view === "day" && work.data && firstWorkItem && typeof document !== "undefined" && createPortal(<div className="plan-mobile-action-bar" aria-label="Plan actions"><Button data-testid={selectors.planPage.openPlacement} type="button" className="primary-action" onClick={revealPlacement}>+ Place work</Button><Button type="button" variant="secondary" aria-label="More planning views" onClick={() => setMobileMoreOpen(true)}>⋯</Button></div>, document.body)}
       {isMobile && firstWorkItem && <Dialog open={mobilePlacementOpen} title="Plot work on today’s chart" description="Preview the route first. Nothing is accepted until you confirm the proposed time." onClose={() => setMobilePlacementOpen(false)} closeLabel="Close placement" contentClassName="plan-placement-dialog" actions={mobilePlacementActions}>{placementForm(true)}</Dialog>}
       {compactViewControls && <Dialog open={mobileMoreOpen} title="More planning views" description="Open one supporting view without crowding the day plan." onClose={() => setMobileMoreOpen(false)} closeLabel="Close planning views" contentClassName="plan-more-dialog"><div className="plan-more-grid">{mobilePlanViews.map(({ view: nextView, label, Icon }) => <Button key={nextView} type="button" variant={view === nextView ? "primary" : "secondary"} data-testid={nextView === "month" ? "calendar-month-view" : undefined} icon={<Icon size={18} aria-hidden="true" />} onClick={() => selectMobileView(nextView)}>{label}</Button>)}{isMobile && <><Button type="button" variant="secondary" icon={<Repeat2 size={18} aria-hidden="true" />} onClick={() => { setMobileMoreOpen(false); setMobileRoutinesOpen(true); }}>Routines</Button><Button type="button" variant="secondary" icon={<TimerReset size={18} aria-hidden="true" />} onClick={() => { setMobileMoreOpen(false); setMobileEstimateOpen(true); }}>Update estimate</Button></>}</div></Dialog>}
@@ -676,7 +741,7 @@ export function PlanPage() {
         </div>
       </section>}
       {view === "forecast" && <section className="plan-capacity-view plan-forecast-view" aria-labelledby="plan-forecast-heading"><div className="plan-capacity-intro"><span className="card-kicker">OUTLOOK, NOT PROMISE</span><h2 id="plan-forecast-heading">See what the shared resource can carry.</h2><p>These are deterministic central and cautious scenarios over known remaining work. They are not probabilities, and they never rewrite an accepted schedule or commitment.</p></div>{forecast.isFetching && <p role="status">{forecast.data ? "Updating outlook. Showing the previous result." : "Calculating outlook…"}</p>}{forecast.isError && <p role="alert">{forecast.data ? "Could not refresh the outlook. Showing the previous result." : "The outlook is unavailable right now."}</p>}{forecast.data && <><div className="plan-forecast-summary"><article><span className="card-kicker">CENTRAL SCENARIO</span><strong>{forecast.data.centralFinish || (forecast.data.resultState === "blocked_unknown_release" ? t(strings.workPrerequisites.blockedFinish) : "Not enough known effort")}</strong><p>{forecast.data.resultState === "blocked_unknown_release" ? t(strings.workPrerequisites.blockedFinish) : forecast.data.resultState.replace(/_/g, " ")}</p></article><article><span className="card-kicker">CAUTIOUS SCENARIO</span><strong>{forecast.data.cautiousFinish || "Not available"}</strong><p>{forecast.data.riskState.replace(/_/g, " ")}</p></article></div><div className="plan-forecast-explanation"><span className="card-kicker">WHY THIS OUTLOOK</span><p>{forecast.data.explanation}</p>{forecast.data.blockedWorkCount > 0n && <p>{t(strings.workPrerequisites.blockedCount, { count: Number(forecast.data.blockedWorkCount) })}</p>}<small>Horizon {forecast.data.horizonStart} → {forecast.data.horizonEnd} · {Number(forecast.data.knownWorkMinutes)} min known work · {Number(forecast.data.reserveMinutes)} min protected reserve · Provider freshness: {forecast.data.freshness}</small></div><InitiativeOutlook forecast={forecast.data} />{forecast.data.changeExplanation && <div className="plan-forecast-change" role="status"><span className="card-kicker">WHAT CHANGED</span><p>{forecast.data.changeExplanation}</p></div>}{forecast.data.commitmentOutlooks.length > 0 && <div className="plan-forecast-commitments"><span className="card-kicker">PROMISE CHECK</span><strong>Promise and outlook, side by side</strong><ul>{forecast.data.commitmentOutlooks.map((commitment) => <li key={commitment.id}><div><b>{commitment.result}</b><small>Promised {commitment.promisedBoundary} · forecast {commitment.forecastFinish || "unknown"}</small></div><span data-risk={commitment.riskState}>{commitment.riskState.replace(/_/g, " ")}</span><p>{commitment.explanation}</p></li>)}</ul></div>}{forecastHistory.isLoading && <p role="status">Loading recent outlooks…</p>}{forecastHistory.isError && <p role="alert">Recent outlook history is unavailable.</p>}{!forecastHistory.isLoading && !forecastHistory.isError && <div className="plan-forecast-history"><span className="card-kicker">RECENT OUTLOOKS</span>{forecastHistory.data?.length ? <ul>{forecastHistory.data.map((snapshot) => <li key={snapshot.id}><div><b>{snapshot.generatedAt ? new Date(snapshot.generatedAt).toLocaleString() : "Snapshot"}</b><small>{snapshot.horizonStart} → {snapshot.horizonEnd} · {snapshot.resultState.replace(/_/g, " ")}</small></div><span data-risk={snapshot.riskState}>{snapshot.riskState.replace(/_/g, " ")}</span><p>Central {snapshot.centralFinish || "not available"} · cautious {snapshot.cautiousFinish || "not available"}</p>{snapshot.changeExplanation && <small>{snapshot.changeExplanation}</small>}</li>)}</ul> : <p>No forecast snapshots yet. Generate an outlook to start the history.</p>}</div>}</>}</section>}
-      {view === "commitments" && <CommitmentsView commitments={commitments} selectedId={selectedCommitment} timezone={workspaceDayReady ? workspaceTimezone : ""} />}
+      {view === "commitments" && <><CommitmentsView commitments={commitments} selectedId={selectedCommitment} timezone={workspaceDayReady ? workspaceTimezone : ""} /><PortfolioPlanning /></>}
       {view !== "month" && view !== "capacity" && view !== "commitments" && view !== "forecast" && plan.data.allocations.length === 0 && <EmptyState className="planner-empty-state" title="No accepted allocations yet. Place the next work item when you are ready." />}
       {!isMobile && view !== "capacity" && view !== "commitments" && view !== "forecast" && work.data && firstWorkItem && placementForm()}
       {!isMobile && view === "day" && work.data && firstWorkItem && estimateEditor()}
@@ -718,9 +783,13 @@ export function PlanPage() {
         />
       )}
       {editingAllocation && <AllocationEditor key={editingAllocation.id} allocation={editingAllocation} onClose={() => setEditingAllocation(null)} onSaved={finishAllocationEdit} onRefresh={finishAllocationEdit} />}
-      {view === "month" && workspaceDate && <CalendarMonth key={JSON.stringify([selectedCalendarEvent, linkedCalendarDate])}
-        workspaceDate={workspaceDate} timezone={workspaceDayReady ? workspaceTimezone : ""} initialDate={linkedCalendarDate} eventId={selectedCalendarEvent} />}
-      {view !== "day" && view !== "month" && view !== "capacity" && view !== "commitments" && view !== "forecast" && <RangeView view={view} query={rangeQuery.data?.allocations ?? []} loading={rangeQuery.isLoading} error={rangeQuery.isError || !workspaceDayReady} />}
+      {view === "month" && workspaceDate && <CalendarMonth key={JSON.stringify([selectedCalendarEvent, calendarInitialDate, nutritionHandoff?.origin.workspace_id, nutritionHandoff?.origin.source_event_id, nutritionHandoffError])}
+        workspaceDate={workspaceDate} timezone={workspaceDayReady ? workspaceTimezone : ""} initialDate={calendarInitialDate} eventId={selectedCalendarEvent} nutritionHandoff={nutritionHandoff} nutritionHandoffError={nutritionHandoffError} onEditAllocation={setEditingAllocation} commitments={commitments.data ?? []} commitmentsLoading={commitments.isLoading} commitmentsUnavailable={commitments.isError} onPreviewWork={previewDueWork} previewDisabled={!canUseSchedulePreview || !workspaceDayReady} />}
+      {view === "month" && <PortfolioSchedule />}
+      {view === "day" && workspaceDate && <CommitmentDeadlineList commitments={commitments.data ?? []} workspaceDate={workspaceDate} calendarTimezone={workspaceTimezone} loading={commitments.isLoading} unavailable={commitments.isError} onPreviewWork={previewDueWork} previewDisabled={!canUseSchedulePreview || !workspaceDayReady} />}
+      {showsRangeView && <CommitmentDeadlineList commitments={commitments.data ?? []} workspaceDate={workspaceDate} calendarTimezone={workspaceTimezone} startDate={range.start} endDateExclusive={range.end} loading={commitments.isLoading} unavailable={commitments.isError} onPreviewWork={previewDueWork} previewDisabled={!canUseSchedulePreview || !workspaceDayReady} />}
+      {showsRangeView && <PortfolioRangeDeadlines workspaceDate={workspaceDate} timezone={workspaceTimezone} startDate={range.start} endDateExclusive={range.end} />}
+      {showsRangeView && <RangeView view={view} query={rangeQuery.data?.allocations ?? []} loading={rangeQuery.isLoading} error={rangeQuery.isError || !workspaceDayReady} />}
       {!isMobile && routinePanel()}
       {message && <p role="status" className="plan-message">{message}</p>}
       {lastAppliedProposal && (

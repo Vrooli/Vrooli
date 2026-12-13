@@ -185,6 +185,30 @@
       "testId": "week-plan-tools",
       "selector": "[data-testid=\"week-plan-tools\"]"
     },
+    "weekActions.preparedShortfall": {
+      "testId": "prepared-shortfall",
+      "selector": "[data-testid=\"prepared-shortfall\"]"
+    },
+    "weekActions.preparedRepairButton": {
+      "testId": "prepared-repair-review",
+      "selector": "[data-testid=\"prepared-repair-review\"]"
+    },
+    "weekActions.preparedRepairChoiceUnresolved": {
+      "testId": "prepared-repair-choice-unresolved",
+      "selector": "[data-testid=\"prepared-repair-choice-unresolved\"]"
+    },
+    "weekActions.preparedRepairPreview": {
+      "testId": "prepared-repair-preview",
+      "selector": "[data-testid=\"prepared-repair-preview\"]"
+    },
+    "weekActions.preparedRepairDialog": {
+      "testId": "prepared-repair-dialog",
+      "selector": "[data-testid=\"prepared-repair-dialog\"]"
+    },
+    "weekActions.preparedRepairError": {
+      "testId": "prepared-repair-error",
+      "selector": "[data-testid=\"prepared-repair-error\"]"
+    },
     "weekActions.reviewGroceries": {
       "testId": "week-review-groceries",
       "selector": "[data-testid=\"week-review-groceries\"]"
@@ -355,6 +379,6 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "97c46e3c7ad5ac83de413e1efdf26d26c26308f398e82e8dc4d360a05f4b3238",
-    "ui/src/consts/selectors.ts": "dacbffdb1c4e08a049cf73b9f8d0ad88d3cb2e5b1328396f923d7dfc2e5152a5"
+    "ui/src/consts/selectors.ts": "164b6628bfc0f50f957b9f138b6f1d556ba0b007fc0e64462740fbb27598edf9"
   }
 }

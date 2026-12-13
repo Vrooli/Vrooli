@@ -11,6 +11,7 @@ import (
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/recipe"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	foodcatalog "nutrition-planner/internal/catalog"
 	internal "nutrition-planner/internal/recipe"
 	workspace "nutrition-planner/internal/workspace"
 )
@@ -18,8 +19,34 @@ import (
 type connectHandler struct {
 	s           internal.CollectionService
 	ws          workspace.Service
+	foods       foodcatalog.Repository
 	logger      *log.Logger
 	saveStarter saveStarterRecipe
+}
+
+func (h *connectHandler) withCatalog(repo foodcatalog.Repository) *connectHandler {
+	h.foods = repo
+	return h
+}
+
+func (h *connectHandler) resolveIngredients(ctx context.Context, workspaceID string, ingredients []internal.Ingredient) ([]internal.Ingredient, error) {
+	if h.foods == nil || len(ingredients) == 0 {
+		return ingredients, nil
+	}
+	revisions, err := h.foods.List(ctx, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range ingredients {
+		if ingredients[i].CatalogRevisionID != "" || ingredients[i].CatalogRevision > 0 {
+			continue
+		}
+		if match, ok := foodcatalog.MatchIngredient(ingredients[i].Name, ingredients[i].Preparation, revisions); ok {
+			ingredients[i].CatalogRevisionID = match.ID
+			ingredients[i].CatalogRevision = match.Revision
+		}
+	}
+	return ingredients, nil
 }
 
 func NewConnectHandler(s internal.CollectionService, ws workspace.Service, l *log.Logger) *connectHandler {
@@ -78,7 +105,11 @@ func (h *connectHandler) CreateRecipe(ctx context.Context, q *connect.Request[v1
 	if e != nil {
 		return nil, e
 	}
-	r, e := h.s.Create(ctx, internal.CreateInput{WorkspaceID: w, Name: q.Msg.Name, Notes: q.Msg.Notes, SourceURL: q.Msg.SourceUrl, SourceType: q.Msg.SourceType, OriginalText: q.Msg.OriginalText, IdempotencyKey: q.Msg.IdempotencyKey, Methods: fromProtoMethods(q.Msg.Methods), Groups: q.Msg.Groups, RequiredAppliances: q.Msg.RequiredAppliances, AllergenEvidence: q.Msg.AllergenEvidence, CanonicalYield: q.Msg.CanonicalYield, ServingUnit: q.Msg.ServingUnit, Ingredients: fromProtoIngredients(q.Msg.Ingredients), MealSlots: q.Msg.MealSlots, SaveDraft: q.Msg.SaveDraft, Composition: fromProtoComposition(q.Msg.Composition)})
+	ingredients, e := h.resolveIngredients(ctx, w, fromProtoIngredients(q.Msg.Ingredients))
+	if e != nil {
+		return nil, connect.NewError(connect.CodeInternal, e)
+	}
+	r, e := h.s.Create(ctx, internal.CreateInput{WorkspaceID: w, Name: q.Msg.Name, Notes: q.Msg.Notes, SourceURL: q.Msg.SourceUrl, SourceType: q.Msg.SourceType, OriginalText: q.Msg.OriginalText, IdempotencyKey: q.Msg.IdempotencyKey, Methods: fromProtoMethods(q.Msg.Methods), Groups: q.Msg.Groups, RequiredAppliances: q.Msg.RequiredAppliances, AllergenEvidence: q.Msg.AllergenEvidence, CanonicalYield: q.Msg.CanonicalYield, ServingUnit: q.Msg.ServingUnit, Ingredients: ingredients, MealSlots: q.Msg.MealSlots, SaveDraft: q.Msg.SaveDraft, Composition: fromProtoComposition(q.Msg.Composition)})
 	if e != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, e)
 	}
@@ -145,7 +176,11 @@ func (h *connectHandler) UpdateRecipe(ctx context.Context, q *connect.Request[v1
 		value := q.Msg.DraftUpdatedAt.AsTime()
 		draftUpdatedAt = &value
 	}
-	r, e := h.s.Update(ctx, internal.UpdateInput{WorkspaceID: w, ID: q.Msg.Id, ExpectedRevision: q.Msg.ExpectedRevision, Name: q.Msg.Name, Notes: q.Msg.Notes, SourceURL: q.Msg.SourceUrl, SourceType: q.Msg.SourceType, OriginalText: q.Msg.OriginalText, IdempotencyKey: q.Msg.IdempotencyKey, Methods: fromProtoMethods(q.Msg.Methods), Groups: q.Msg.Groups, RequiredAppliances: q.Msg.RequiredAppliances, AllergenEvidence: q.Msg.AllergenEvidence, CanonicalYield: q.Msg.CanonicalYield, ServingUnit: q.Msg.ServingUnit, Ingredients: fromProtoIngredients(q.Msg.Ingredients), MealSlots: mealSlots, DraftUpdatedAt: draftUpdatedAt, PublishDraft: q.Msg.PublishDraft})
+	ingredients, e := h.resolveIngredients(ctx, w, fromProtoIngredients(q.Msg.Ingredients))
+	if e != nil {
+		return nil, connect.NewError(connect.CodeInternal, e)
+	}
+	r, e := h.s.Update(ctx, internal.UpdateInput{WorkspaceID: w, ID: q.Msg.Id, ExpectedRevision: q.Msg.ExpectedRevision, Name: q.Msg.Name, Notes: q.Msg.Notes, SourceURL: q.Msg.SourceUrl, SourceType: q.Msg.SourceType, OriginalText: q.Msg.OriginalText, IdempotencyKey: q.Msg.IdempotencyKey, Methods: fromProtoMethods(q.Msg.Methods), Groups: q.Msg.Groups, RequiredAppliances: q.Msg.RequiredAppliances, AllergenEvidence: q.Msg.AllergenEvidence, CanonicalYield: q.Msg.CanonicalYield, ServingUnit: q.Msg.ServingUnit, Ingredients: ingredients, MealSlots: mealSlots, DraftUpdatedAt: draftUpdatedAt, PublishDraft: q.Msg.PublishDraft})
 	if e != nil {
 		var c internal.ErrConflict
 		var draftConflict internal.ErrDraftConflict

@@ -6,6 +6,7 @@ import { WorkItemStatus, type WorkReadiness } from "@vrooli/proto-types/personal
 import { selectors } from "../consts/selectors";
 import { fetchRoutineOccurrences, fetchTodayAllocations } from "../api/calendar";
 import { fetchCurrentFocus, pauseFocus, resumeFocus, startFocus } from "../api/focus";
+import { refreshPortfolioSchedule } from "../api/portfolioRead";
 import { fetchReminders, fetchTodaySignals } from "../api/review";
 import { completeWorkItem, createWorkItem, fetchWorkItems, newWorkItemIdempotencyKey, snoozeWorkItem } from "../api/work";
 import { useTheme } from "../theme/ThemeProvider";
@@ -20,7 +21,7 @@ import { isPendingWorkCapture, readCaptureStorage, writeCaptureStorage, type Pen
 import { overlayActions, submitForm } from "../lib/overlayActions";
 import { placeTimelineLanes, projectDayAllocations } from "../lib/dayAllocations";
 import { scheduleDateLabel, scheduleEndDate } from "../lib/scheduleRange";
-import { useBreakpoint } from "../hooks/useBreakpoint";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { ProceduralSky } from "../components/ProceduralSky";
 import { DatedAllocations } from "../components/DatedAllocations";
 import { useTranslation } from "../i18n";
@@ -41,7 +42,7 @@ export function DashboardPage() {
   const { choice, setTheme } = useTheme();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { isMobile } = useBreakpoint();
+  const isMobile = useMediaQuery("(max-width: 42rem)");
   const workspace = useWorkspaceSession()?.workspace;
   const captureRecoveryKey = workspace ? `personal-planner.today-capture.v1:${workspace}` : null;
   const tv = document.documentElement.hasAttribute("data-planner-tv");
@@ -94,6 +95,13 @@ export function DashboardPage() {
   const todayLocalDate = planDate || localDate(now);
   const hasPlanDate = Boolean(planDate);
   const todaySignals = useQuery({ queryKey: ["today-signals", todayLocalDate], queryFn: () => fetchTodaySignals(todayLocalDate), enabled: hasPlanDate });
+  // Keep local reminders available even if the optional Portfolio read stalls.
+  const portfolio = useQuery({ queryKey: ["portfolio-schedule"], queryFn: refreshPortfolioSchedule, enabled: hasPlanDate, retry: false, refetchInterval: 60_000 });
+  useEffect(() => {
+    if (hasPlanDate && portfolio.dataUpdatedAt) {
+      void queryClient.invalidateQueries({ queryKey: ["reminders", todayLocalDate], exact: true });
+    }
+  }, [hasPlanDate, portfolio.dataUpdatedAt, queryClient, todayLocalDate]);
   const reminders = useQuery({ queryKey: ["reminders", todayLocalDate], queryFn: () => fetchReminders(todayLocalDate), enabled: hasPlanDate, refetchInterval: 60_000 });
   const { data: routineOccurrences } = useQuery({ queryKey: ["routine-occurrences", todayLocalDate], queryFn: () => fetchRoutineOccurrences(todayLocalDate, todayLocalDate), enabled: hasPlanDate });
   const focus = useQuery({ queryKey: ["focus-current"], queryFn: fetchCurrentFocus, refetchInterval: 30_000 });
@@ -210,6 +218,7 @@ export function DashboardPage() {
       onFocus={onFocus}
       onOpenDraft={() => setDraftOpen(true)}
       onCapture={openCapture}
+      captureTestId={isMobile ? selectors.todayCapture.trigger : undefined}
       onDefer={visibleWorkActions && nextWork && !nextAllocation && hasPlanDate ? () => {
         snoozeMutation.mutate({ id: nextWork.id, until: scheduleEndDate(todayLocalDate, 2), reason: "not_now" });
       } : undefined}
@@ -295,9 +304,9 @@ export function DashboardPage() {
     ...(sceneColors.night ? { "--scene-sky-seam-night": sceneColors.night } : {}),
     ...(sceneColors.aspect ? { "--scene-band-aspect": String(sceneColors.aspect) } : {}),
   };
-  const timelineStyle: CSSProperties & { "--timeline-step": string } = {
+  const timelineStyle: CSSProperties & { "--plan-timeline-step": string } = {
     minHeight: `${Math.max(9.5, 2 + timelineLanes * 6.2)}rem`,
-    "--timeline-step": `${100 / timelineSpan}%`,
+    "--plan-timeline-step": `${100 / timelineSpan}%`,
   };
   const openTimelineItem = (item: TimelineItem) => setSelectedTimelineItem(item);
   const signalPrimary = todaySignals.data?.overdueCount
@@ -319,7 +328,7 @@ export function DashboardPage() {
       <div className="observatory-content">
         {isMobile ? <header className="observatory-header observatory-header-mobile"><div><h1>Today</h1><p className="date-line">{today}</p></div><div className="appearance-wrap"><TodayAppearanceControl choice={appearanceChoice} onChange={setTheme} /></div></header> : <header className="observatory-header observatory-header-desktop"><div><h1>Today</h1><p className="date-line">{today}</p></div><div className="appearance-wrap"><TodayAppearanceControl choice={appearanceChoice} onChange={setTheme} /><TodayCaptureLink onClick={openCapture} label={captureUncertain ? captureRetryLabel : undefined} /></div></header>}
         {isMobile && captureUncertain && <div><TodayCaptureLink onClick={openCapture} label={captureRetryLabel} /></div>}
-        <section className="today-grid" aria-label="Current plan"><article className="next-card"><div className="card-kicker">{cardStatus}{!visibleFocus && <span>{taskMinutes ? `${taskMinutes} MIN` : "NO TIME SET"}</span>}</div><h2>{cardTitle}</h2><p className="task-source"><span className="source-dot violet" />{cardSource}</p><p className="task-description">{cardDescription}</p>{taskActions}{focusMutation.isError && <p role="alert" className="task-error">That focus transition did not save. Nothing was assumed.</p>}{nextWorkId && <Dialog open={draftOpen} title="Work item details" onClose={() => setDraftOpen(false)} closeLabel="Close draft" contentClassName="today-dialog-copy"><p>{taskDescription}</p><small>{taskMinutes || "No"} minutes remaining · {taskSource}</small></Dialog>}</article><div className="capacity-card"><p className="card-kicker">{capacityScope}</p><div className="capacity-stats"><div><strong>{planLoading ? "…" : plannedHours}</strong><span>{t(capacityCopy.occupied)}</span></div><div><strong>{planLoading ? "…" : budgetHours}</strong><span>{t(capacityCopy.budget)}</span></div><div><strong>{planLoading ? "…" : spareHours}</strong><span>{t(capacityCopy.safeSpare)}</span></div></div>{capacity && <p className="today-capacity-detail">{t(capacityCopy.reserveSummary, { reserve: formatCapacity(capacity.reserveMinutes), unallocated: formatCapacity(capacity.unallocatedRoomMinutes) })} · <Link to="/plan?view=capacity">{t(capacityCopy.details)}</Link></p>}{(todayPlan?.externalEventCount ?? 0) > 0 && <p className="external-event-note" aria-label={t(capacityCopy.providerLabel, { count: todayPlan?.externalEventCount, minutes: todayPlan?.externalBusyMinutes })}>{Number(todayPlan?.externalEventCount)} calendar holds · {Number(todayPlan?.externalBusyMinutes)} min reserved</p>}{routineMinutes > 0 && <p className="external-event-note routine-demand-note" aria-label={`${routineOccurrences?.length ?? 0} routine commitments occupy ${routineMinutes} minutes.`}>{routineOccurrences?.length ?? 0} routine commitments · {routineMinutes} min reserved</p>}<div className="commitment"><p className="card-kicker">PLAN STATUS</p><div><span>{planError ? "Plan data unavailable" : todayPlan?.allocations.length ? `${todayPlan.allocations.length} work items placed` : "No accepted work placed yet"}</span><b aria-hidden="true">→</b><Link to="/plan">{t(planningCopy.openPlan)} <span aria-hidden="true">→</span></Link></div></div></div></section>
+        <section className="today-grid" aria-label="Current plan"><article className="next-card"><div className="card-kicker">{cardStatus}{!visibleFocus && <span>{taskMinutes ? `${taskMinutes} MIN` : "NO TIME SET"}</span>}</div><h2>{cardTitle}</h2><p className="task-source"><span className="source-dot violet" />{cardSource}</p><p className="task-description">{cardDescription}</p>{!isMobile && taskActions}{focusMutation.isError && <p role="alert" className="task-error">That focus transition did not save. Nothing was assumed.</p>}{nextWorkId && <Dialog open={draftOpen} title="Work item details" onClose={() => setDraftOpen(false)} closeLabel="Close draft" contentClassName="today-dialog-copy"><p>{taskDescription}</p><small>{taskMinutes || "No"} minutes remaining · {taskSource}</small></Dialog>}</article><div className="capacity-card"><p className="card-kicker">{capacityScope}</p><div className="capacity-stats"><div><strong>{planLoading ? "…" : plannedHours}</strong><span>{t(capacityCopy.occupied)}</span></div><div><strong>{planLoading ? "…" : budgetHours}</strong><span>{t(capacityCopy.budget)}</span></div><div><strong>{planLoading ? "…" : spareHours}</strong><span>{t(capacityCopy.safeSpare)}</span></div></div>{capacity && <p className="today-capacity-detail">{t(capacityCopy.reserveSummary, { reserve: formatCapacity(capacity.reserveMinutes), unallocated: formatCapacity(capacity.unallocatedRoomMinutes) })} · <Link to="/plan?view=capacity">{t(capacityCopy.details)}</Link></p>}{(todayPlan?.externalEventCount ?? 0) > 0 && <p className="external-event-note" aria-label={t(capacityCopy.providerLabel, { count: todayPlan?.externalEventCount, minutes: todayPlan?.externalBusyMinutes })}>{Number(todayPlan?.externalEventCount)} calendar holds · {Number(todayPlan?.externalBusyMinutes)} min reserved</p>}{routineMinutes > 0 && <p className="external-event-note routine-demand-note" aria-label={`${routineOccurrences?.length ?? 0} routine commitments occupy ${routineMinutes} minutes.`}>{routineOccurrences?.length ?? 0} routine commitments · {routineMinutes} min reserved</p>}<div className="commitment"><p className="card-kicker">PLAN STATUS</p><div><span>{planError ? "Plan data unavailable" : todayPlan?.allocations.length ? `${todayPlan.allocations.length} work items placed` : "No accepted work placed yet"}</span><b aria-hidden="true">→</b><Link to="/plan">{t(planningCopy.openPlan)} <span aria-hidden="true">→</span></Link></div></div></div></section>
         <Dialog
           open={captureOpen}
           initialFocusRef={captureUncertain ? undefined : captureTitleInput}
@@ -338,7 +347,7 @@ export function DashboardPage() {
             onSelect: submitForm("today-capture-form"),
             primary: true,
             disabled: captureMutation.isPending || !captureTitle.trim(),
-            testId: "today-capture-submit",
+            testId: selectors.todayCapture.submit,
           })}
         >
           <TodayCaptureForm
@@ -374,7 +383,13 @@ export function DashboardPage() {
               {`${timelineStartHour + index}:00`}
             </span>
           ))}
-        </div><div className="timeline" role="list" aria-label={`Timeline from ${formatClock(timelineStartHour * 60)} to ${formatClock(timelineEndHour * 60)}`} style={timelineStyle}>{nowIsVisible && <div className="now-line" aria-hidden="true" style={{ left: `${timeSinceWindowStart / timelineSpan * 100}%` }}><span /></div>}{visibleTimeline.map((item) => <div key={item.id} role="listitem"><TodayTimelineBlock item={item} startHour={timelineStartHour} span={timelineSpan} open={selectedTimelineItem?.id === item.id} onOpen={() => openTimelineItem(item)} onClose={() => setSelectedTimelineItem(null)} /></div>)}</div>{!planLoading && !planError && timeline.length === 0 && allDayHolds.length === 0 && <EmptyState className="timeline-empty-state" title={day.dated.length ? t(planningCopy.noTimedWork) : "Nothing placed yet. Capture work to see a truthful day plan."} />}</section>
+        </div><div className="timeline" role="list" aria-label={`Timeline from ${formatClock(timelineStartHour * 60)} to ${formatClock(timelineEndHour * 60)}`} style={timelineStyle}>{nowIsVisible && <div className="now-line" aria-hidden="true" style={{ left: `${timeSinceWindowStart / timelineSpan * 100}%` }}><span /></div>}{visibleTimeline.map((item) => <div key={item.id} role="listitem"><TodayTimelineBlock item={item} startHour={timelineStartHour} span={timelineSpan} open={selectedTimelineItem?.id === item.id} onOpen={() => openTimelineItem(item)} onClose={() => setSelectedTimelineItem(null)} /></div>)}</div>{!planLoading && !planError && timeline.length === 0 && allDayHolds.length === 0 && <EmptyState
+          className="timeline-empty-state"
+          density="compact"
+          title={day.dated.length ? t(planningCopy.noTimedWork) : t(planningCopy.emptyDayPlan)}
+          description={day.dated.length ? t(planningCopy.noTimedWorkDescription) : t(planningCopy.emptyDayPlanDescription)}
+          action={<Button type="button" variant="secondary" onClick={() => navigate("/plan")}>{t(planningCopy.openPlan)}</Button>}
+        />}</section>
         <DatedAllocations allocations={day.dated} />
       </div>
     </div>

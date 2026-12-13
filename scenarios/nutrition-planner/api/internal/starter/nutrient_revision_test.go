@@ -85,12 +85,12 @@ func TestNutrientEvidenceReconcileKeepsSavedPlanOnPinnedRecipeRevision(t *testin
 	}
 
 	foods := catalog.NewSQLiteRepository(db, clock)
-	currentFood, err := foods.Get(ctx, "nooch-food-"+workspaceID+"-iodized-salt", workspaceID, 11)
+	currentFood, err := foods.Get(ctx, "nooch-food-"+workspaceID+"-iodized-salt", workspaceID, 15)
 	if err != nil {
 		t.Fatal(err)
 	}
 	priorFood := currentFood
-	priorFood.Revision = 10
+	priorFood.Revision = 14
 	for i := range priorFood.Nutrients {
 		if priorFood.Nutrients[i].NutrientID == "iodine" {
 			priorFood.Nutrients[i].Evidence = catalog.EvidenceSource
@@ -103,7 +103,7 @@ func TestNutrientEvidenceReconcileKeepsSavedPlanOnPinnedRecipeRevision(t *testin
 	ingredients := append([]recipe.Ingredient(nil), chili.Ingredients...)
 	for i := range ingredients {
 		if ingredients[i].ID == "iodized-salt" {
-			ingredients[i].CatalogRevision = 10
+			ingredients[i].CatalogRevision = 14
 		}
 	}
 	if _, err := recipeRepo.Update(ctx, recipe.UpdateInput{
@@ -129,11 +129,11 @@ func TestNutrientEvidenceReconcileKeepsSavedPlanOnPinnedRecipeRevision(t *testin
 	currentPinFound := false
 	for _, ingredient := range latest.Ingredients {
 		if ingredient.ID == "iodized-salt" {
-			currentPinFound = ingredient.CatalogRevision == 11
+			currentPinFound = ingredient.CatalogRevision == 15
 		}
 	}
 	if !currentPinFound {
-		t.Fatalf("reconciled chili does not pin food evidence revision 11: %+v", latest.Ingredients)
+		t.Fatalf("reconciled chili does not pin current food evidence revision 15: %+v", latest.Ingredients)
 	}
 	oldRevision, err := recipeRepo.GetRevision(ctx, chili.ID, workspaceID, oldRecipeRevision)
 	if err != nil {
@@ -142,11 +142,11 @@ func TestNutrientEvidenceReconcileKeepsSavedPlanOnPinnedRecipeRevision(t *testin
 	oldPinFound := false
 	for _, ingredient := range oldRevision.Ingredients {
 		if ingredient.ID == "iodized-salt" {
-			oldPinFound = ingredient.CatalogRevision == 10
+			oldPinFound = ingredient.CatalogRevision == 14
 		}
 	}
 	if !oldPinFound {
-		t.Fatalf("prior immutable chili revision should retain food revision 10: %+v", oldRevision.Ingredients)
+		t.Fatalf("prior immutable chili revision should retain food revision 14: %+v", oldRevision.Ingredients)
 	}
 
 	finalPlanRevision, finalRawPlan, err := plans.Get(ctx, workspaceID)

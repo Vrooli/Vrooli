@@ -38,18 +38,47 @@ func TestAvailableSurfacesNewStarterToExistingWorkspace(t *testing.T) {
 		saved = append(saved, item)
 	}
 	available := starter.Available(workspaceID, saved)
-	if len(available) != 24 {
-		t.Fatalf("existing workspace should discover new pinned starters: %+v", available)
+	if len(available) != 97 {
+		t.Fatalf("existing workspace should discover every unsaved starter revision: got %d candidates", len(available))
 	}
 	want := map[string]string{"Apple walnut baked oats": "apple-walnut-baked-oats", "Banana walnut oatmeal": "banana-walnut-oatmeal", "Black bean sweet potato hash": "black-bean-sweet-potato-hash", "Black bean tacos": "black-bean-tacos", "Chia pear pudding": "chia-pear-pudding", "Edamame brown rice salad": "edamame-brown-rice-salad", "Lemon lentil quinoa salad": "lemon-lentil-quinoa-salad", "Lentil quinoa spinach pilaf": "lentil-quinoa-spinach-pilaf", "Lentil tomato pasta": "lentil-tomato-pasta", "Lemon lentil rice pilaf": "lemon-lentil-rice-pilaf", "Tomato carrot lentil stew": "tomato-carrot-lentil-stew", "Miso mushroom noodles": "miso-mushroom-noodles", "Roasted chickpea and sweet potato bowls": "roasted-chickpea-sweet-potato-bowls", "Sesame tofu bowl": "sesame-tofu-bowl", "Tomato chickpea curry": "tomato-chickpea-curry", "Tomato spinach chickpeas over quinoa": "tomato-spinach-chickpeas-over-quinoa", "Savory tofu scramble": "savory-tofu-scramble", "Tofu edamame crunch bowl": "tofu-edamame-crunch-bowl", "Black bean edamame quinoa bowl": "black-bean-edamame-quinoa-bowl", "Savory tofu edamame breakfast bowl": "savory-tofu-edamame-breakfast", "Soy oat protein overnight jars": "soy-oat-protein-overnight", "Potato and red pepper kidney bean skillet": "potato-red-pepper-kidney-bean-skillet", "Eggplant and walnut tomato rice bowls": "eggplant-red-pepper-rice-bowl", "Red cabbage apple and lentil crunch salad": "red-cabbage-apple-lentil-slaw"}
+	seen := make(map[string]bool, len(available))
 	for _, item := range available {
-		if item.CuratedSource == nil || item.CuratedSource.Key != want[item.Name] || item.CuratedSource.Revision != 1 || !containsString(item.Groups, "plant") {
-			t.Fatalf("existing workspace discovered an unpinned or non-vegan starter: %+v", item)
+		if item.CuratedSource == nil || item.CuratedSource.Key == "" || item.CuratedSource.Revision != 1 || !containsString(item.Groups, "plant") {
+			t.Fatalf("existing workspace discovered an unpinned or non-vegan starter: %s", item.Name)
 		}
-		delete(want, item.Name)
+		if seen[item.CuratedSource.Key] {
+			t.Fatalf("starter candidate %s appeared more than once", item.CuratedSource.Key)
+		}
+		seen[item.CuratedSource.Key] = true
+		if expected, tracked := want[item.Name]; tracked {
+			if item.CuratedSource.Key != expected {
+				t.Fatalf("starter %s resolved to %s, want %s", item.Name, item.CuratedSource.Key, expected)
+			}
+			delete(want, item.Name)
+		}
 	}
 	if len(want) != 0 {
 		t.Fatalf("existing workspace did not discover each new starter: %+v", want)
+	}
+}
+
+func TestUSDAAuthoredVegetableChiliHasScopedFederalWorkRights(t *testing.T) {
+	item, err := starter.PreviewRecipe("rights-review", "np2-usda-vegetable-chili", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if item.CuratedSource == nil || item.CuratedSource.Rights != "public_domain_us_federal_work" || item.CuratedSource.Attribution != "Adapted from USDA Center for Nutrition Policy and Promotion; federal-work public-domain evidence recorded for U.S. use" {
+		t.Fatalf("vegetable chili should carry its recipe-specific rights determination: %+v", item.CuratedSource)
+	}
+	for _, key := range []string{"np2-usda-3-can-chili", "np2-usda-caribbean-bean-salad", "np2-usda-beets-beans-greens", "np2-usda-white-bean-bruschetta"} {
+		other, err := starter.PreviewRecipe("rights-review", key, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if other.CuratedSource == nil || other.CuratedSource.Rights != "source_rights_review_required" {
+			t.Fatalf("partner-authored candidate %s must retain pending rights review: %+v", key, other.CuratedSource)
+		}
 	}
 }
 

@@ -54,6 +54,35 @@ func TestOwnerKeyRefusesAgentsAndStaleAuthentication(t *testing.T) {
 	require.ErrorIs(t, err, ErrUnauthenticated)
 }
 
+func TestPersonalWorkspaceRejectsPublicTunnelIngress(t *testing.T) {
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/access/status", nil)
+	request.Host = "planner.example.test"
+	request.RemoteAddr = "127.0.0.1:43210"
+	request.Header.Set("X-Forwarded-Host", "planner.example.test")
+	request.Header.Set("X-Forwarded-For", "203.0.113.10")
+	request.Header.Set("Cf-Connecting-Ip", "203.0.113.10")
+	request.Header.Set("Cf-Ray", "fixture-ray")
+
+	handler := PersonalWorkspace(nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Fatal("public tunnel ingress must not reach the personal workspace")
+	}))
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+
+	require.Equal(t, http.StatusForbidden, response.Code)
+}
+
+func TestPersonalWorkspaceRejectsNonLoopbackPeer(t *testing.T) {
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/access/status", nil)
+	request.Host = "planner.example.test"
+	request.RemoteAddr = "203.0.113.10:43210"
+	response := httptest.NewRecorder()
+	PersonalWorkspace(nil, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Fatal("non-loopback peer must not reach the personal workspace")
+	})).ServeHTTP(response, request)
+	require.Equal(t, http.StatusForbidden, response.Code)
+}
+
 func TestBrowserBoundaryKeepsAmbientAccessOffSharedAppRelay(t *testing.T) {
 	for _, source := range []identity.AuthSource{identity.SourceCloudflareAccess, identity.SourceScenarioAuthenticator} {
 		for _, test := range []struct {

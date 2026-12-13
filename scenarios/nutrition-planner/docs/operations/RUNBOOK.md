@@ -25,6 +25,7 @@ and recovery.
 # From the scenario directory
 make setup        # build/install; wraps `vrooli scenario setup`
 make start        # start API + UI; wraps `vrooli scenario start`
+vrooli scenario wait nutrition-planner  # once after start/restart
 make status       # lifecycle status and health
 make logs         # tail lifecycle-managed API/UI logs
 make stop         # stop the scenario
@@ -32,14 +33,15 @@ make test         # run the scenario test suite
 
 # Equivalent control-plane surface
 vrooli scenario start nutrition-planner
+vrooli scenario wait nutrition-planner
 vrooli scenario status nutrition-planner
 vrooli scenario logs nutrition-planner
 vrooli scenario stop nutrition-planner
 ```
 
 Health endpoints: API `/health` and UI `/health`, as declared in
-`.vrooli/service.json`. Ports come from the lifecycle (read them from
-`vrooli scenario status nutrition-planner`); never hard-code them. The CLI
+`.vrooli/service.json`. Ports come from the lifecycle (read them from a
+one-time `vrooli scenario status nutrition-planner` snapshot); never hard-code them. Run the wait command once after each start or restart; status is a point-in-time snapshot, not a readiness polling loop. The CLI
 (`nutrition-planner status`) is a typed interface to the same local dataset.
 A health check proves process and database availability, not that expected
 personal records are present.
@@ -48,7 +50,7 @@ personal records are present.
 
 | Symptom | Checks | Fix | Escalation |
 |---|---|---|---|
-| Scenario does not start | `make status`, `make logs` | `make restart`, then inspect lifecycle logs | Record recurring failures in [`../internal/PROBLEMS.md`](../internal/PROBLEMS.md). |
+| Scenario does not start | `make status`, `make logs` | `make restart`, then run `vrooli scenario wait nutrition-planner` once and inspect lifecycle logs | Record recurring failures in [`../internal/PROBLEMS.md`](../internal/PROBLEMS.md). |
 | A sign-in prompt or access error appears | Check that the local UI and API are from the same build and inspect safe API errors | Nooch has no sign-in. Keep its listener on a trusted local host/network; do not expose it publicly. | See [deployment trust boundary](DEPLOYMENT.md). |
 | Settings data health shows a parse error | Check the diagnostics response in the browser network panel | Compare the UI and API responses using the [diagnostics troubleshooting steps](../guides/troubleshooting.md#settings-data-health-shows-a-parse-error) | Check the API logs if the direct request fails. |
 | A meal image is missing or looks wrong | Asset manifest entry (approval, appearance, recipe revision compatibility); the safe fallback diagnostic in the logs | Expected fallback to editorial or minimal is not an incident. For a wrong or rejected curated asset, regenerate it through the asset procedure below; never hot-swap an unreviewed image. | Record the asset id and reason in `docs/internal/REDESIGN_LEDGER.md`. |

@@ -149,7 +149,7 @@ func (h *connectHandler) planningNow() time.Time {
 	return time.Now()
 }
 
-func (h *connectHandler) rankTemporarySuggestions(ctx context.Context, workspaceID, date, savedRaw string, weights internal.ObjectiveWeights, items []recipe.Recipe, candidates []internal.Candidate, response []*v1.ExploreRecipeCandidate) error {
+func (h *connectHandler) rankTemporarySuggestions(ctx context.Context, workspaceID, date, slotName string, slotFrequencies map[internal.MealSlotPair]int, savedRaw string, weights internal.ObjectiveWeights, items []recipe.Recipe, candidates []internal.Candidate, response []*v1.ExploreRecipeCandidate) error {
 	var saved internal.Draft
 	if savedRaw != "" {
 		if err := json.Unmarshal([]byte(savedRaw), &saved); err != nil {
@@ -181,6 +181,17 @@ func (h *connectHandler) rankTemporarySuggestions(ctx context.Context, workspace
 	if err != nil {
 		return err
 	}
+	for i := range ranked {
+		if internal.AssessMealSlot(ranked[i].Candidate.MealSlots, slotName).Code == "meal_slot_mismatch" {
+			ranked[i].Score += internal.MealSlotMismatchPenalty(ranked[i].Candidate.MealSlots, slotName, slotFrequencies)
+		}
+	}
+	sort.SliceStable(ranked, func(i, j int) bool {
+		if ranked[i].Score == ranked[j].Score {
+			return ranked[i].Candidate.PreferenceRank < ranked[j].Candidate.PreferenceRank
+		}
+		return ranked[i].Score < ranked[j].Score
+	})
 	order := make(map[string]int, len(ranked))
 	for i, item := range ranked {
 		order[item.Candidate.ID] = i

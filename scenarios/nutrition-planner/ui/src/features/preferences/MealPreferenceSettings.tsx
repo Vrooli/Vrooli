@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { getMealPreferences, newMealPreferenceEventKey, recordMealPreference, updateMealPreferences } from "../../api/preferences";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
+import { mealSlotLabel } from "../meals/mealSlot";
 import "./preferences.css";
 
 type PreferenceCopy = typeof strings.mealPreferences;
@@ -43,7 +44,7 @@ export function MealPreferenceSettings({ workspaceId }: { workspaceId: string })
     return () => { mounted = false; };
   }, [workspaceId, t]);
 
-  async function change(action: { days: number } | { reset: true } | { allow: string }) {
+  async function change(action: { days: number } | { reset: true } | { allow: string } | { slotPair: { suggestedSlot: string; targetSlot: string; frequency: number } }) {
     setBusy(true);
     setError("");
     setNotice("");
@@ -60,6 +61,9 @@ export function MealPreferenceSettings({ workspaceId }: { workspaceId: string })
         latest = await updateMealPreferences(workspaceId, { resetLearned: true });
         setConfirmReset(false);
         setNotice(t(strings.mealPreferences.resetSaved));
+      } else if ("slotPair" in action) {
+        latest = await updateMealPreferences(workspaceId, { slotPairs: [action.slotPair] });
+        setNotice(t(strings.mealPreferences.slotFrequencySaved));
       } else {
         latest = await updateMealPreferences(workspaceId, { cooldownDays: action.days });
         setNotice(t(strings.mealPreferences.daysSaved));
@@ -89,6 +93,26 @@ export function MealPreferenceSettings({ workspaceId }: { workspaceId: string })
           </div>
           <p>{t(strings.mealPreferences.breakExplanation)}</p>
         </form>
+        <div className="meal-preference-duration">
+          <h3>{t(strings.mealPreferences.slotFrequency)}</h3>
+          <p>{t(strings.mealPreferences.slotFrequencyDescription)}</p>
+          <div className="meal-slot-pairs">
+            {["breakfast", "lunch", "dinner", "snack"].flatMap((suggestedSlot) => ["breakfast", "lunch", "dinner", "snack"]
+              .filter((targetSlot) => targetSlot !== suggestedSlot).map((targetSlot) => {
+                const pair = preferences.slotPairs?.find((entry) => entry.suggestedSlot === suggestedSlot && entry.targetSlot === targetSlot);
+                const id = `slot-pair-${suggestedSlot}-${targetSlot}`;
+                return <div className="meal-slot-pair" key={`${suggestedSlot}-${targetSlot}`}>
+                  <label htmlFor={id}>{t(strings.mealPreferences.slotPair, { suggested: mealSlotLabel(t, suggestedSlot), target: mealSlotLabel(t, targetSlot) })}</label>
+                  <select id={id} value={pair?.frequency ?? 2} disabled={busy}
+                    onChange={(event) => void change({ slotPair: { suggestedSlot, targetSlot, frequency: Number(event.target.value) } })}>
+                    <option value={1}>{t(strings.mealPreferences.slotRarely)}</option>
+                    <option value={2}>{t(strings.mealPreferences.slotSometimes)}</option>
+                    <option value={3}>{t(strings.mealPreferences.slotOften)}</option>
+                  </select>
+                </div>;
+              }))}
+          </div>
+        </div>
         <p>{t(strings.mealPreferences.effortHelp)}</p>
         {preferences.meals.length === 0 ? <p>{t(strings.mealPreferences.empty)}</p> :
           <ul className="meal-preference-list">

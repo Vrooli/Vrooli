@@ -350,7 +350,7 @@
   padding-inline: 8px;
   border: 1px solid var(--color-border);
   border-radius: 6px;
-  background: var(--color-card);
+  background: var(--color-surface);
   color: var(--color-foreground);
   font-size: 16px;
 }

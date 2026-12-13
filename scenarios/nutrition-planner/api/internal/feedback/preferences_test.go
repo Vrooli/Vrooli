@@ -35,6 +35,14 @@ func TestPreferenceResetAndRetriesSurviveRepositoryReopen(t *testing.T) {
 	}
 	require.Equal(t, DefaultCooldownDays, read("home").CooldownDays)
 	require.Equal(t, 15, read("home").QuickMinutes)
+	pair := MealSlotPair{Suggested: "breakfast", Target: "dinner"}
+	require.Equal(t, DefaultSlotFrequency, read("home").SlotPairs[pair])
+	require.NoError(t, repository.UpdateSlotPairFrequency(ctx, "home", pair, 1))
+	require.NoError(t, repository.UpdateSlotPairFrequency(ctx, "home", MealSlotPair{Suggested: "dinner", Target: "breakfast"}, 3))
+	require.Equal(t, 1, read("home").SlotPairs[pair])
+	require.Equal(t, 3, read("home").SlotPairs[MealSlotPair{Suggested: "dinner", Target: "breakfast"}])
+	require.Equal(t, DefaultSlotFrequency, read("home").SlotPairs[MealSlotPair{Suggested: "lunch", Target: "dinner"}])
+	require.Error(t, repository.UpdateSlotPairFrequency(ctx, "home", MealSlotPair{Suggested: "breakfast", Target: "breakfast"}, 1))
 	record := func(in PreferenceSignal) {
 		t.Helper()
 		require.NoError(t, repository.RecordPreference(ctx, in))
