@@ -20,6 +20,7 @@ import (
 
 type semanticArchiveSearchRequest struct {
 	Query     string
+	Role      string
 	Harnesses []string
 	Limit     int32
 }
@@ -86,8 +87,6 @@ func (value *uint64String) UnmarshalJSON(raw []byte) error {
 
 const optionalSemanticSearchTimeout = 1200 * time.Millisecond
 
-var defaultSemanticArchiveHarnesses = []string{"claude", "codex", "grok", "opencode", "gemini-cli", "qwen-code", "antigravity", "cursor"}
-
 type semanticSearchClient interface {
 	SearchConversations(context.Context, semanticArchiveSearchRequest) (*semanticArchiveSearchResult, error)
 }
@@ -105,14 +104,20 @@ func (a *conversationAdapter) SearchSemantic(ctx context.Context, request *conve
 	if err != nil {
 		return nil, err
 	}
+	// An omitted filter also admits local shell sessions.
+	var localHarnesses []string
+	if len(request.GetHarnesses()) > 0 {
+		localHarnesses = harnesses
+	}
 	local, err := a.SearchArchived(ctx, conversationH.ArchivedSearchFilter{
-		SearchQuery: conversationH.SearchQuery{Query: query, Limit: int(limit)},
+		Harnesses:   localHarnesses,
+		SearchQuery: conversationH.SearchQuery{Query: query, Role: request.GetRole(), Limit: int(limit)},
 	})
 	if err != nil {
 		return nil, err
 	}
 	result := &conversationv1.SearchSemanticResponse{
-		Local:         archivedSearchResultToProto(local),
+		Local:         conversationH.ArchivedSearchResultToProto(local),
 		SemanticError: "Agent Manager semantic search is unavailable; local archive results are intact",
 	}
 	client, err := a.semanticSearchClient(ctx)
@@ -121,7 +126,7 @@ func (a *conversationAdapter) SearchSemantic(ctx context.Context, request *conve
 	}
 	semanticCtx, cancel := context.WithTimeout(ctx, optionalSemanticSearchTimeout)
 	defer cancel()
-	semantic, err := runOptionalSemanticSearch(semanticCtx, client, semanticArchiveSearchRequest{Query: query, Harnesses: harnesses, Limit: limit})
+	semantic, err := runOptionalSemanticSearch(semanticCtx, client, semanticArchiveSearchRequest{Query: query, Role: request.GetRole(), Harnesses: harnesses, Limit: limit})
 	if err != nil {
 		result.SemanticError = "Agent Manager semantic search failed; local archive results are intact"
 		return result, nil
@@ -147,7 +152,7 @@ func (a *conversationAdapter) SearchSemantic(ctx context.Context, request *conve
 	}
 	seenStableIDs := make(map[string]struct{}, len(semantic.Hits))
 	for _, hit := range semantic.Hits {
-		if hit == nil {
+		if hit == nil || (request.GetRole() != "" && hit.Role != request.GetRole()) {
 			continue
 		}
 		harness, sessionID := hit.Harness, hit.SourceSession
@@ -210,24 +215,9 @@ func (a *conversationAdapter) semanticSearchClient(ctx context.Context) (semanti
 	return &connectJSONSemanticSearchClient{http: http.DefaultClient, baseURL: base}, nil
 }
 
-func archivedSearchResultToProto(result conversationH.ArchivedSearchResult) *conversationv1.SearchArchivedResponse {
-	out := &conversationv1.SearchArchivedResponse{Truncated: result.Truncated, TotalMatches: result.TotalMatches, DistinctSessions: result.DistinctSessions, Error: result.Error}
-	for _, match := range result.Matches {
-		ranges := make([]*conversationv1.TextRange, 0, len(match.Ranges))
-		for _, textRange := range match.Ranges {
-			ranges = append(ranges, &conversationv1.TextRange{Start: int32(textRange.Start), End: int32(textRange.End)})
-		}
-		out.Matches = append(out.Matches, &conversationv1.ArchivedSearchMatch{
-			EventId: match.EventID, SessionId: match.SessionID, Sequence: match.Sequence, Role: match.Role,
-			CreatedAt: match.CreatedAt, Excerpt: match.Excerpt, Ranges: ranges,
-		})
-	}
-	return out
-}
-
 func normalizeSemanticHarnesses(harnesses []string) ([]string, error) {
 	if len(harnesses) == 0 {
-		return append([]string(nil), defaultSemanticArchiveHarnesses...), nil
+		return continuity.NativeArchiveHarnesses(), nil
 	}
 	out := make([]string, 0, len(harnesses))
 	seen := make(map[string]bool, len(harnesses))
@@ -272,16 +262,20 @@ type connectJSONSemanticSearchClient struct {
 }
 
 func (client *connectJSONSemanticSearchClient) SearchConversations(ctx context.Context, request semanticArchiveSearchRequest) (*semanticArchiveSearchResult, error) {
-	body, err := json.Marshal(struct {
-		Query   string `json:"query"`
-		Mode    string `json:"mode"`
-		Filters struct {
-			Harnesses []string `json:"harnesses"`
-		} `json:"filters"`
-		PageSize int32 `json:"pageSize"`
-	}{Query: request.Query, Mode: "CONVERSATION_SEARCH_MODE_SEMANTIC", Filters: struct {
+	type filters struct {
 		Harnesses []string `json:"harnesses"`
-	}{Harnesses: request.Harnesses}, PageSize: request.Limit})
+		Roles     []string `json:"roles,omitempty"`
+	}
+	selected := filters{Harnesses: request.Harnesses}
+	if request.Role != "" {
+		selected.Roles = []string{request.Role}
+	}
+	body, err := json.Marshal(struct {
+		Query    string  `json:"query"`
+		Mode     string  `json:"mode"`
+		Filters  filters `json:"filters"`
+		PageSize int32   `json:"pageSize"`
+	}{Query: request.Query, Mode: "CONVERSATION_SEARCH_MODE_SEMANTIC", Filters: selected, PageSize: request.Limit})
 	if err != nil {
 		return nil, fmt.Errorf("encode semantic request: %w", err)
 	}

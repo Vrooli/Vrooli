@@ -34,7 +34,7 @@ export function SidebarHeader({
         <button
           type="button"
           onClick={onGoHome}
-          className="relative rounded p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200"
+          className="relative rounded p-1.5 text-app-muted-foreground transition-colors hover:bg-app-surface-muted hover:text-slate-200"
           aria-label={
             activeAgentCount > 0
               ? `Go to graph view (${activeAgentCount} ${activeAgentCount === 1 ? "agent" : "agents"} running)`
@@ -64,7 +64,7 @@ export function SidebarHeader({
         <button
           type="button"
           onClick={onSettingsOpen}
-          className="rounded p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200"
+          className="rounded p-1.5 text-app-muted-foreground transition-colors hover:bg-app-surface-muted hover:text-slate-200"
           aria-label="Settings"
           data-testid="sidebar-settings"
         >
@@ -73,7 +73,7 @@ export function SidebarHeader({
         <button
           type="button"
           onClick={onCollapse}
-          className="rounded p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200"
+          className="rounded p-1.5 text-app-muted-foreground transition-colors hover:bg-app-surface-muted hover:text-slate-200"
           aria-label="Collapse sidebar"
           data-testid="sidebar-toggle-close"
         >

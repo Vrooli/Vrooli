@@ -22,7 +22,7 @@ import { Button } from "@vrooli/react-component-library/Button/2";
 import { ErrorState } from "../../../components/ui/error-state";
 import { errorMessageOf } from "../../../lib/error-utils";
 import { Drawer } from "../../../components/ui/drawer";
-import { Input } from "../../../components/ui/input";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { Popover, PopoverContent, PopoverTrigger } from "@vrooli/react-component-library/Popover/1";
 import { aggregateCrossItemQuestions } from "../../../lib/command-post-utils";
 import { backlogService, goalsService, integrationStatusService, transitionService } from "../../../services";
@@ -310,7 +310,7 @@ function QueueHeader({ position, entries, entry, variantLabel, onJump, onOpen }:
         <PopoverTrigger asChild>
         <button
           type="button"
-          className="flex items-center gap-1.5 rounded px-1.5 py-0.5 text-xs tabular-nums text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200"
+          className="flex items-center gap-1.5 rounded px-1.5 py-0.5 text-xs tabular-nums text-app-muted-foreground transition-colors hover:bg-app-surface-muted hover:text-slate-200"
           title="Jump to another decision"
           aria-label={`Decision ${position + 1} of ${entries.length}. Jump to another decision.`}
           data-testid="decision-queue-counter"
@@ -376,7 +376,7 @@ function QueueNavigatorPopover({ isOpen, entries, position, onJump }: {
       data-testid="decision-queue-navigator"
     >
       <Input
-        size="sm"
+
         value={filter}
         onChange={(event) => setFilter(event.target.value)}
         placeholder="Filter decisions"
@@ -388,7 +388,7 @@ function QueueNavigatorPopover({ isOpen, entries, position, onJump }: {
             key={`${entry.entity_kind}:${entry.entity_ref}:${entry.action.id}`}
             type="button"
             onClick={() => onJump(index)}
-            className={`flex w-full items-start gap-2 rounded px-2 py-1.5 text-left text-xs hover:bg-slate-800 ${index === position ? "bg-slate-800 text-slate-100" : "text-slate-300"}`}
+            className={`flex w-full items-start gap-2 rounded px-2 py-1.5 text-left text-xs hover:bg-app-surface-muted ${index === position ? "bg-app-surface-muted text-slate-100" : "text-slate-300"}`}
             data-testid="decision-queue-navigator-row"
           >
             <span className="mt-0.5 shrink-0 tabular-nums text-slate-500">{index + 1}</span>
@@ -422,7 +422,7 @@ function QueueNavBar({ position, total, onPrevious, onSkip, onSnooze }: {
   onSkip: () => void;
   onSnooze: () => void;
 }) {
-  const navButton = "flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-sm text-slate-300 transition-colors hover:bg-slate-800 disabled:opacity-40";
+  const navButton = "flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-sm text-slate-300 transition-colors hover:bg-app-surface-muted disabled:opacity-40";
   return (
     <div className="flex items-center justify-between gap-2" data-testid="decision-queue-nav">
       <button
@@ -542,7 +542,7 @@ function EntryBody({ entry, variant, questions, proposals, onSnooze, onOpen, onC
           // operator to the place that owns the next step.
           onSendBack={onOpen}
         />
-        <button type="button" onClick={onOpen} className="rounded border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800">
+        <button type="button" onClick={onOpen} className="rounded border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-app-surface-muted">
           Open
         </button>
       </section>
@@ -733,7 +733,7 @@ function ActionCard({ entry, backlogRef, closeOutMilestones, reviewMilestone, on
             <code className="text-xs text-cyan-200">{goalMilestone}</code>
             {reviewMilestone ? (
               <>
-                <p className="mt-3 text-xs font-medium uppercase tracking-wide text-slate-400">
+                <p className="mt-3 text-xs font-medium uppercase tracking-wide text-app-muted-foreground">
                   Will be graded against {reviewMilestone.acceptanceCriteria.length} criteri{reviewMilestone.acceptanceCriteria.length === 1 ? "on" : "a"}
                 </p>
                 <ol className="mt-1 flex flex-col gap-1">
@@ -750,12 +750,12 @@ function ActionCard({ entry, backlogRef, closeOutMilestones, reviewMilestone, on
                     confirm the work is finished — not that it is correct. Sharpen them first for a review worth having.
                   </p>
                 ) : null}
-                <p className="mt-3 text-xs font-medium uppercase tracking-wide text-slate-400">
+                <p className="mt-3 text-xs font-medium uppercase tracking-wide text-app-muted-foreground">
                   Covering {reviewMilestone.items.length} completed item{reviewMilestone.items.length === 1 ? "" : "s"}
                 </p>
                 <ul className="mt-1 flex flex-col gap-0.5">
                   {reviewMilestone.items.map((ref) => (
-                    <li key={ref}><code className="break-all text-xs text-slate-400">{ref}</code></li>
+                    <li key={ref}><code className="break-all text-xs text-app-muted-foreground">{ref}</code></li>
                   ))}
                 </ul>
               </>
@@ -768,7 +768,7 @@ function ActionCard({ entry, backlogRef, closeOutMilestones, reviewMilestone, on
         {entry.action.id === "close_out" && closeOutMilestones ? (
           <div className="mt-3 border-t border-slate-800 pt-3 text-sm text-slate-300">
             <p className="font-medium text-slate-100">Milestone evidence</p>
-            <ul className="mt-2 space-y-1 text-xs text-slate-400">
+            <ul className="mt-2 space-y-1 text-xs text-app-muted-foreground">
               {closeOutMilestones.filter((milestone) => !milestone.archivedAt).map((milestone) => (
                 <li key={milestone.name}>
                   ✓ {milestone.title} — verified {milestone.verifiedDeliveredAt ? new Date(milestone.verifiedDeliveredAt).toLocaleDateString() : "delivered"}
@@ -788,12 +788,12 @@ function ActionCard({ entry, backlogRef, closeOutMilestones, reviewMilestone, on
         <button
           type="button"
           onClick={() => void runAction(onFeedback, { errorMessage: "Unable to start feedback." })}
-          className="flex items-center gap-1.5 rounded border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800"
+          className="flex items-center gap-1.5 rounded border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-app-surface-muted"
         >
           <MessageSquarePlus className="h-4 w-4" aria-hidden />
           Feedback
         </button>
-        <button type="button" onClick={onOpen} className="flex items-center gap-1.5 rounded border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800">
+        <button type="button" onClick={onOpen} className="flex items-center gap-1.5 rounded border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-app-surface-muted">
           <ExternalLink className="h-4 w-4" aria-hidden />
           Open
         </button>
@@ -876,7 +876,7 @@ function AuthorFollowUpCard({ kind, name, onChanged, onOpen }: { kind: BacklogKi
         </div>
       ) : null}
       <div className="flex gap-2">
-        <button type="button" onClick={onOpen} className="rounded border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800">Open</button>
+        <button type="button" onClick={onOpen} className="rounded border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-app-surface-muted">Open</button>
         <button type="button" disabled={pending || !canSubmit} onClick={() => void submit()} className="rounded bg-cyan-500 px-3 py-1.5 text-sm font-medium text-slate-950 disabled:opacity-50">
           {pending ? "Saving…" : "Save follow-up"}
         </button>
@@ -905,9 +905,9 @@ function RankedActionList({ entries, isLoading, onOpen }: { entries: NextActionF
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-slate-100">{entry.entity_title || entry.entity_ref}</p>
               <p className="mt-1 text-xs font-medium uppercase tracking-wide text-cyan-300">{entry.action.expanded_label}</p>
-              {entry.action.reason && <p className="mt-1 text-sm text-slate-400">{entry.action.reason}</p>}
+              {entry.action.reason && <p className="mt-1 text-sm text-app-muted-foreground">{entry.action.reason}</p>}
             </div>
-            <button type="button" onClick={() => onOpen(entry)} className="rounded border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:bg-slate-800">Open</button>
+            <button type="button" onClick={() => onOpen(entry)} className="rounded border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:bg-app-surface-muted">Open</button>
           </div>
         </article>
       ))}

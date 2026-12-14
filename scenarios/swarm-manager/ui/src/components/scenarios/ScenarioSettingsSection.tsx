@@ -33,7 +33,7 @@ export function ScenarioSettingsSection({
                 <XCircle className="h-4 w-4 text-slate-500" />
               )}
             </div>
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-app-muted-foreground">
               Treat this scenario as a new project without existing code base
             </p>
           </div>

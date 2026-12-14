@@ -58,7 +58,7 @@ function SectionShell({
 function StaticHeading({ icon: Icon, title }: { icon?: LucideIcon; title: string }) {
   return (
     <>
-      {Icon && <Icon className="h-4 w-4 text-slate-400" />}
+      {Icon && <Icon className="h-4 w-4 text-app-muted-foreground" />}
       <h2 className="text-base font-semibold text-slate-100">{title}</h2>
     </>
   );

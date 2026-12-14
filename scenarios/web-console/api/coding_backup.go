@@ -30,7 +30,6 @@ type codingBackupGrant struct {
 type codingBackupContextKey struct{}
 type codingBackupLaunch struct {
 	Grant        *codingBackupGrant
-	Summary      string
 	Subscription bool
 }
 
@@ -423,8 +422,8 @@ func (s *Server) codingBackupRestart(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	launch.Summary = s.codingRestartSummary(r.Context(), row)
 	in := sessionsH.CreateInput{AgentLaunch: &sessionsH.AgentLaunch{AgentID: harness}, Shell: row.Shell, Cols: int(row.Cols), Rows: int(row.Rows), Backend: string(row.Backend), LaunchCommand: harness, ExecuteLaunchCommand: true, AgentType: harness, Origin: "ui", Owner: row.Owner, TargetID: "local", WorkingDir: row.CWD, DisplayLabel: harness}
+	in.RestartSummary = s.codingRestartSummary(r.Context(), row)
 	in.IdempotencyKey = "coding-backup:" + row.ID + ":" + req.Source
 	if launch.Grant != nil {
 		in = backupCreateInput(in, launch.Grant)

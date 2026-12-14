@@ -114,30 +114,55 @@ func (r sessionHomeRetentionResult) protectedSummary() string {
 	return strings.Join(parts, ",")
 }
 
-// homeUsage is one lstat walk of a session home. Symlinks are counted but
-// never followed, so the shared agent home is never measured or traversed.
-type homeUsage struct {
-	bytes int64
-	files int
-}
+// Keep the files grouped by top-level entry. Successful removals drop that
+// entry from the after snapshot, without a second walk of the install tree.
+type homeUsage map[string][]fs.FileInfo
 
-func measureSessionHome(path string) homeUsage {
-	var usage homeUsage
-	_ = filepath.WalkDir(path, func(_ string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.Type()&fs.ModeSymlink != 0 {
-			return nil
+func measureSessionHome(home string) (homeUsage, error) {
+	usage := homeUsage{}
+	err := filepath.WalkDir(home, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || entry.Type()&fs.ModeSymlink != 0 {
+			return err
 		}
-		info, infoErr := entry.Info()
-		if infoErr != nil {
-			return nil
+		info, err := entry.Info()
+		if err != nil {
+			return err
 		}
-		if !entry.IsDir() {
-			usage.files++
-			usage.bytes += info.Size()
+		rel, err := filepath.Rel(home, path)
+		if err != nil {
+			return err
 		}
+		top, _, _ := strings.Cut(rel, string(filepath.Separator))
+		usage[top] = append(usage[top], info)
 		return nil
 	})
-	return usage
+	return usage, err
+}
+
+// Versioned daemon binaries can be hard-linked across homes. Count each
+// file once per snapshot, independent of whether the first home is stripped
+// or protected. Size and mtime only narrow the candidates for SameFile.
+type homeFileSet map[[2]int64][]fs.FileInfo
+
+func (seen homeFileSet) add(usage homeUsage) int64 {
+	var total int64
+	for _, entries := range usage {
+	files:
+		for _, info := range entries {
+			if info.Size() == 0 {
+				continue
+			}
+			key := [2]int64{info.Size(), info.ModTime().UnixNano()}
+			for _, prior := range seen[key] {
+				if os.SameFile(prior, info) {
+					continue files
+				}
+			}
+			seen[key] = append(seen[key], info)
+			total += info.Size()
+		}
+	}
+	return total
 }
 
 // regenerableEntries lists the top-level runtime entries of one home. A
@@ -189,6 +214,7 @@ func (r *sessionHomeRetention) Run(ctx context.Context) (sessionHomeRetentionRes
 		}
 	}
 	r.stopRetiredDaemons(ctx, rows, &result, fail)
+	before, after := homeFileSet{}, homeFileSet{}
 	for _, agent := range []string{"codex", "grok"} {
 		agentRoot := filepath.Join(r.root, agent)
 		entries, readErr := os.ReadDir(agentRoot)
@@ -204,12 +230,21 @@ func (r *sessionHomeRetention) Run(ctx context.Context) (sessionHomeRetentionRes
 				continue
 			}
 			home := filepath.Join(agentRoot, id)
-			usage := measureSessionHome(home)
+			usage, err := measureSessionHome(home)
+			if err != nil {
+				fail(home, err)
+				continue
+			}
 			result.ScannedHomes++
-			result.UsedBytesBefore += usage.bytes
-			freed := r.enforceHome(ctx, agent, agentRoot, home, id, usage, byID, cutoff, &actions, &result, fail)
-			result.FreedBytes += freed
-			result.UsedBytesAfter += usage.bytes - freed
+			result.UsedBytesBefore += before.add(usage)
+			retained := r.enforceHome(ctx, agent, agentRoot, home, id, usage, byID, cutoff, &actions, &result, fail)
+			bytes := after.add(usage)
+			result.UsedBytesAfter += bytes
+			result.FreedBytes = result.UsedBytesBefore - result.UsedBytesAfter
+			if retained && bytes > 0 {
+				result.TranscriptBytes += bytes
+				result.Protected[homeProtectedTranscript]++
+			}
 		}
 	}
 	result.FinishedAt = now().UTC()
@@ -268,21 +303,23 @@ func newestTranscriptWrite(agent, home string) (time.Time, bool, error) {
 	}
 }
 
-func (r *sessionHomeRetention) stopDaemon(ctx context.Context, id string, result *sessionHomeRetentionResult, fail func(string, error)) {
+func (r *sessionHomeRetention) stopDaemon(ctx context.Context, id string, result *sessionHomeRetentionResult, fail func(string, error)) bool {
 	if r.daemons == nil {
-		return
+		return true
 	}
 	usage, err := r.daemons.Stop(ctx, id)
 	if err != nil {
 		fail("agent daemon "+id, err)
-		return
+		return false
 	}
 	if usage.Processes > 0 {
 		result.StoppedDaemons++
 		result.DaemonBytesFreed += usage.MemoryBytes
 	}
+	return true
 }
 
+// enforceHome reports whether this home reached runtime cleanup.
 func (r *sessionHomeRetention) enforceHome(
 	ctx context.Context,
 	agent, agentRoot, home, id string,
@@ -292,15 +329,15 @@ func (r *sessionHomeRetention) enforceHome(
 	actions *int,
 	result *sessionHomeRetentionResult,
 	fail func(string, error),
-) int64 {
+) bool {
 	row, hasRow := rows[id]
 	if r.isLive != nil && r.isLive(id) {
 		result.Protected[homeProtectedLiveSession]++
-		return 0
+		return false
 	}
 	if hasRow && row.ArchivedAt.IsZero() && row.Status == sessionstore.StatusLive {
 		result.Protected[homeProtectedOpenSessionRow]++
-		return 0
+		return false
 	}
 	worked, workErr := homeWorkedAfter(agent, home, cutoff)
 	if workErr != nil {
@@ -309,40 +346,38 @@ func (r *sessionHomeRetention) enforceHome(
 		// evidence.
 		fail("transcript age "+id, workErr)
 		result.Protected[homeProtectedTranscript]++
-		return 0
+		return false
 	}
 	if worked {
 		result.Protected[homeProtectedRecentActivity]++
-		return 0
+		return false
 	}
-	if usage.files == 0 {
+	if len(usage) == 0 {
 		// An empty scaffold holds no transcript. A row-backed scaffold still
 		// signals "this session had an agent home" to the reopen path, so only
 		// scaffolds no session row claims are removed.
 		if hasRow {
 			result.Protected[homeProtectedScaffoldWithRow]++
-			return 0
+			return false
 		}
 		if *actions >= r.maxActions {
 			result.Protected[homeProtectedActionBudget]++
 			result.ActionBudgetSpent = true
-			return 0
+			return false
 		}
 		*actions++
 		if err := coreRetention.DeleteContained(ctx, agentRoot, home, nil); err != nil {
 			fail(home, err)
-			return 0
+			return false
 		}
 		result.RemovedScaffolds++
-		return usage.bytes
-	}
-	if agent == "codex" {
-		// The install under packages/ is about to be removed; its daemon must
-		// not keep running from a deleted tree.
-		r.stopDaemon(ctx, id, result, fail)
+		return false
 	}
 	targets := regenerableEntries(agent, home)
-	var freed int64
+	// Leave the entire runtime intact if its daemon could still be using it.
+	if agent == "codex" && len(targets) > 0 && !r.stopDaemon(ctx, id, result, fail) {
+		return false
+	}
 	removed := 0
 	for _, target := range targets {
 		if *actions >= r.maxActions {
@@ -351,26 +386,18 @@ func (r *sessionHomeRetention) enforceHome(
 			break
 		}
 		*actions++
-		bytes := measureSessionHome(target).bytes
-		if info, err := os.Lstat(target); err == nil && info.Mode().IsRegular() {
-			bytes = info.Size()
-		}
 		if err := coreRetention.DeleteContained(ctx, home, target, nil); err != nil {
 			fail(target, err)
 			continue
 		}
-		freed += bytes
+		delete(usage, filepath.Base(target))
 		removed++
 	}
 	if removed > 0 {
 		result.StrippedHomes++
 		result.RemovedEntries += removed
 	}
-	if usage.bytes-freed > 0 {
-		result.TranscriptBytes += usage.bytes - freed
-		result.Protected[homeProtectedTranscript]++
-	}
-	return freed
+	return true
 }
 
 // sessionHomeReceiptError makes the shared enforcement receipt honest: deletion

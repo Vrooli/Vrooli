@@ -65,7 +65,7 @@ var codexCapacityMarkers = []string{
 var codexSelectedOption = regexp.MustCompile(`^\s*[›❯>▌]\s*1\.\s+\S`)
 var codexGoalStalledFooter = regexp.MustCompile(`(?i)^.+\bgoal stalled \(\s*/goal resume\s*\)$`)
 var codexShortcutFooter = regexp.MustCompile(`(?i)^\?\s*for shortcuts\b`)
-var codexKilledShellPrompt = regexp.MustCompile(`^[^\s].*[@:].*[$#%]\s*$`)
+var codexShellPrompt = regexp.MustCompile(`^[^\s].*[@:].*[$#%]\s*$`)
 
 func (promptDetector) Analyze(view backend.ScreenView) backend.PromptAnalysis {
 	if view == nil {
@@ -75,6 +75,11 @@ func (promptDetector) Analyze(view backend.ScreenView) backend.PromptAnalysis {
 	if text == "" {
 		return backend.PromptAnalysis{}
 	}
+	lines := strings.Split(text, "\n")
+	// An exit at the cursor supersedes older capacity warnings in scrollback.
+	if stopped := codexShellExit(view, lines); stopped != nil {
+		return backend.PromptAnalysis{Interruption: stopped, Confidence: 0.95}
+	}
 	lower := strings.ToLower(text)
 	for _, marker := range codexCapacityMarkers {
 		if strings.Contains(lower, marker) {
@@ -82,12 +87,6 @@ func (promptDetector) Analyze(view backend.ScreenView) backend.PromptAnalysis {
 				Kind: "model_capacity", Message: marker,
 			}, Confidence: 0.95}
 		}
-	}
-	lines := strings.Split(text, "\n")
-	if codexKilledAgentVisible(view, lines) {
-		return backend.PromptAnalysis{Interruption: &backend.ResumableInterruption{
-			Kind: "agent_process_killed", Message: "The terminal reported 'Killed'. The cause is unknown; inspect the terminal before restarting the agent.",
-		}, Confidence: 0.95}
 	}
 	if codexGoalStalledVisibleFooter(view, lines) {
 		return backend.PromptAnalysis{Interruption: &backend.ResumableInterruption{
@@ -113,24 +112,40 @@ func (promptDetector) Analyze(view backend.ScreenView) backend.PromptAnalysis {
 	return backend.PromptAnalysis{}
 }
 
-// codexKilledAgentVisible recognizes the shell's standalone SIGKILL diagnostic
-// only when the cursor is back at a shell prompt. This avoids treating quoted
-// transcript text or Codex's own prompt as a process exit.
-func codexKilledAgentVisible(view backend.ScreenView, lines []string) bool {
+// Match a complete native diagnostic immediately above a returned shell
+// prompt. A narrow PTY can wrap both the thread ID and the suggested command.
+var missingResume = regexp.MustCompile(strings.ReplaceAll(
+	"^(?:Error: )?No saved session found with ID [0-9a-fA-F-]{36}[.] "+
+		"Run `codex resume` without an ID to choose from existing sessions[.]$", " ", ""))
+
+func codexShellExit(view backend.ScreenView, lines []string) *backend.ResumableInterruption {
 	cursor := view.CursorRow()
-	if cursor < 0 || cursor >= len(lines) || strings.HasPrefix(strings.TrimSpace(codexMainPaneText(lines[cursor])), codexPromptGlyph) {
-		return false
+	if cursor <= 0 || cursor >= len(lines) {
+		return nil
 	}
-	if !codexKilledShellPrompt.MatchString(strings.TrimSpace(codexMainPaneText(lines[cursor]))) {
-		return false
+	prompt := codexMainPaneText(lines[cursor])
+	if strings.HasPrefix(prompt, codexPromptGlyph) || !codexShellPrompt.MatchString(prompt) {
+		return nil
 	}
-	start := max(0, cursor-8)
-	for _, line := range lines[start:cursor] {
-		if strings.EqualFold(strings.TrimSpace(codexMainPaneText(line)), "Killed") {
-			return true
+	var diagnostic string
+	for i := cursor - 1; i >= max(0, cursor-8); i-- {
+		line := codexMainPaneText(lines[i])
+		if line == "" {
+			continue
+		}
+		if diagnostic == "" && strings.EqualFold(line, "Killed") {
+			return &backend.ResumableInterruption{Kind: "agent_process_killed", Message: "The terminal reported 'Killed'. The cause is unknown; inspect the terminal before restarting the agent."}
+		}
+		// The emulator trims trailing spaces, including spaces at a wrap.
+		if diagnostic == "" && !strings.HasSuffix(line, ".") {
+			return nil
+		}
+		diagnostic = strings.ReplaceAll(line, " ", "") + diagnostic
+		if missingResume.MatchString(diagnostic) {
+			return &backend.ResumableInterruption{Kind: "agent_resume_failed", Message: "Codex could not find the saved conversation. Check the active Codex profile and session history in the terminal."}
 		}
 	}
-	return false
+	return nil
 }
 
 // codexGoalStalledVisibleFooter recognizes the current Codex footer, not text

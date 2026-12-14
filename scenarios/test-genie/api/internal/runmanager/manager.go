@@ -54,7 +54,7 @@ type RunClaimReleaser interface {
 type SuiteEnvelopeProvider func(context.Context) ([]execution.SuiteEnvelopeEstimate, error)
 
 type SuiteCapacityBroker interface {
-	Acquire(context.Context, string, int64, int64) (sharedcapacity.Lease, sharedcapacity.Verdict, error)
+	Admit(context.Context, sharedcapacity.Work) (sharedcapacity.RenewableLease, sharedcapacity.Verdict, error)
 }
 
 // SuiteHostObserver is an optional read-only seam for shadow evidence.
@@ -63,7 +63,7 @@ type SuiteHostObserver interface {
 }
 
 type suiteAdmissionProbe struct {
-	lease    sharedcapacity.Lease
+	lease    sharedcapacity.RenewableLease
 	estimate execution.SuiteEnvelopeEstimate
 	known    bool
 }
@@ -137,14 +137,17 @@ func HeartbeatInterval() time.Duration {
 
 // Manager owns durable run execution decoupled from any client request.
 type Manager struct {
-	base                    context.Context
-	cancelBase              context.CancelFunc
-	exec                    Executor
-	scenariosRoot           string
-	artifactRoot            func(string) (string, error)
-	claimReleaser           RunClaimReleaser
-	suiteEnvelopes          SuiteEnvelopeProvider
-	suiteCapacity           SuiteCapacityBroker
+	base           context.Context
+	cancelBase     context.CancelFunc
+	exec           Executor
+	scenariosRoot  string
+	artifactRoot   func(string) (string, error)
+	claimReleaser  RunClaimReleaser
+	suiteEnvelopes SuiteEnvelopeProvider
+	suiteCapacity  SuiteCapacityBroker
+	// suiteRenewEvery overrides the suite lease's renewal cadence; zero renews at
+	// the shared recommended cadence. Tests shorten it.
+	suiteRenewEvery         time.Duration
 	heartbeat               time.Duration
 	abortWait               time.Duration
 	maxRunsPerScenario      int
@@ -213,7 +216,7 @@ type activeRun struct {
 	runCtx             context.Context
 	input              execution.SuiteExecutionInput
 	shadowSwapPeak     float64
-	suiteLease         sharedcapacity.Lease
+	suiteLease         sharedcapacity.RenewableLease
 	suiteEstimate      execution.SuiteEnvelopeEstimate
 	suiteEstimateKnown bool
 
@@ -766,7 +769,7 @@ func (m *Manager) evaluateSuiteAdmission(ctx context.Context, req orchestrator.S
 		return suiteAdmissionProbe{estimate: estimate}
 	}
 	owner := sharedcapacity.OwnerIDFor("test-genie", strings.TrimSpace(runID), "suite")
-	lease, verdict, err := m.suiteCapacity.Acquire(ctx, owner, estimate.RAMBytes, estimate.CPUMilli)
+	lease, verdict, err := m.suiteCapacity.Admit(ctx, sharedcapacity.Work{OwnerID: owner, Demand: sharedcapacity.Demand{RAMBytes: estimate.RAMBytes, CPUMilli: estimate.CPUMilli}})
 	if err != nil {
 		atomic.AddUint64(&m.shadowErrors, 1)
 		m.applyShadowVerdict("error")
@@ -1354,7 +1357,7 @@ func suiteIntentDigest(req orchestrator.SuiteExecutionRequest) string {
 	return fmt.Sprintf("sha256:%x", digest)
 }
 
-func (m *Manager) releaseSuiteLease(lease sharedcapacity.Lease) {
+func (m *Manager) releaseSuiteLease(lease sharedcapacity.RenewableLease) {
 	if lease == nil {
 		return
 	}
@@ -1510,7 +1513,7 @@ func (m *Manager) acquireQueuedSuiteLease(ar *activeRun) {
 	if !known || !estimate.Reliable {
 		return
 	}
-	lease, verdict, err := broker.Acquire(ar.runCtx, sharedcapacity.OwnerIDFor("test-genie", ar.runID, "suite"), estimate.RAMBytes, estimate.CPUMilli)
+	lease, verdict, err := broker.Admit(ar.runCtx, sharedcapacity.Work{OwnerID: sharedcapacity.OwnerIDFor("test-genie", ar.runID, "suite"), Demand: sharedcapacity.Demand{RAMBytes: estimate.RAMBytes, CPUMilli: estimate.CPUMilli}})
 	if err != nil {
 		log.Printf("queued suite capacity reacquisition failed for %s: %v", ar.runID, err)
 		return
@@ -1625,10 +1628,20 @@ func (m *Manager) drive(ctx context.Context, ar *activeRun, input execution.Suit
 	stopHB := make(chan struct{})
 	go m.heartbeatLoop(ar, stopHB)
 
-	result, err := m.exec.ExecuteWithEvents(ctx, input, func(ev orchestrator.ExecutionEvent) {
+	// The suite lease is renewed for exactly as long as the suite executes. A
+	// lease that cannot be renewed cancels the suite and fails the run with the
+	// reason; it is never a user abort.
+	execCtx, suiteScope := m.maintainSuiteLease(ctx, ar)
+	result, err := m.exec.ExecuteWithEvents(execCtx, input, func(ev orchestrator.ExecutionEvent) {
 		m.onOrchestratorEvent(ar, ev)
 	})
 	close(stopHB)
+	if suiteScope != nil {
+		suiteScope.StopRenew()
+		if lost := suiteScope.Lost(); lost != nil {
+			err = errors.Join(err, fmt.Errorf("suite capacity lease lost: %w", lost))
+		}
+	}
 	if result != nil {
 		// Executor output is borrowed immutable data. Failure/abort settlement
 		// must not mutate a result reused by another concurrent execution.
@@ -1683,11 +1696,11 @@ func (m *Manager) drive(ctx context.Context, ar *activeRun, input execution.Suit
 			RecordedAt: time.Now().UTC(),
 		})
 	}
-	ar.mu.Lock()
-	suiteLease := ar.suiteLease
-	ar.suiteLease = nil
-	ar.mu.Unlock()
-	m.releaseSuiteLease(suiteLease)
+	if suiteScope != nil {
+		if releaseErr := suiteScope.Release(context.Background()); releaseErr != nil {
+			log.Printf("suite capacity lease cleanup failed: %v", releaseErr)
+		}
+	}
 
 	if aborted {
 		// The orchestrator's finalize wrote passed/failed from partial results;
@@ -1743,6 +1756,27 @@ func (m *Manager) drive(ctx context.Context, ar *activeRun, input execution.Suit
 	m.retire(ar)
 	// This run released its concurrency slot; promote any waiters.
 	m.dispatch()
+}
+
+// maintainSuiteLease starts renewing the suite lease the run was admitted with
+// and returns the context the suite executes under. A run with no lease (the
+// adaptive controller is off, or no reliable envelope exists) executes under
+// ctx and has no scope.
+func (m *Manager) maintainSuiteLease(ctx context.Context, ar *activeRun) (context.Context, *sharedcapacity.Scope) {
+	ar.mu.Lock()
+	lease := ar.suiteLease
+	ar.suiteLease = nil
+	ar.mu.Unlock()
+	if lease == nil {
+		return ctx, nil
+	}
+	var scope *sharedcapacity.Scope
+	if m.suiteRenewEvery > 0 {
+		scope = sharedcapacity.MaintainWithInterval(ctx, lease, m.suiteRenewEvery)
+	} else {
+		scope = sharedcapacity.Maintain(ctx, lease)
+	}
+	return scope.Context(), scope
 }
 
 func warningCount(result *orchestrator.SuiteExecutionResult) int {

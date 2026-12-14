@@ -1,3 +1,4 @@
+import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1";
 import { BrowserRouter, Routes, Route, useNavigate } from "react-router-dom";
 import { getProxyInfo } from "@vrooli/api-base";
 import { AppShell } from "./components/layout/AppShell";
@@ -23,6 +24,7 @@ function AppContent() {
 
   return (
     <>
+      <BaseStyles />
       <AppShell>
         <div aria-label="Tidiness Manager Application">
           <Routes>

@@ -3,6 +3,7 @@ package continuity
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -22,6 +23,7 @@ type SearchMatch struct {
 // missing.
 type SearchOptions struct {
 	Query          string
+	Role           string
 	State          string
 	AgentType      string
 	CWD            string
@@ -33,17 +35,58 @@ type SearchOptions struct {
 	TopicSummary   string
 }
 
+// NativeArchiveHarnesses lists admitted Web Console archive adapters. Archive
+// support alone does not imply that a provider can launch or resume sessions.
+func NativeArchiveHarnesses() []string {
+	return []string{"claude", "codex", "grok", "opencode", "gemini-cli", "qwen-code", "antigravity", "cursor"}
+}
+
 // NativeArchiveSourceForAgentType returns the stable own-store source label
 // used by WC4's admitted archive adapters. Native projections can survive
 // without a matching sessions/catalog row, so text retrieval uses this source
 // label as its harness identity fallback.
 func NativeArchiveSourceForAgentType(agentType string) string {
-	switch agentType {
-	case "claude", "codex", "grok", "opencode", "gemini-cli", "qwen-code", "antigravity", "cursor":
+	if slices.Contains(NativeArchiveHarnesses(), agentType) {
 		return agentType + "_archive"
-	default:
-		return ""
 	}
+	return ""
+}
+
+// EventAgentFilter uses session identity first, then catalog or orphan native evidence.
+// The caller joins sessions as s, events as e and (when available) catalog as c.
+func EventAgentFilter(agents []string, catalog, source bool) (string, []any) {
+	identity := "s.agent_type"
+	if catalog {
+		identity = "COALESCE(NULLIF(s.agent_type, ''), c.agent_type)"
+	}
+	var clauses []string
+	var args []any
+	for _, agent := range agents {
+		clauses = append(clauses, identity+" = ?")
+		args = append(args, agent)
+		if label := NativeArchiveSourceForAgentType(agent); source && label != "" {
+			clauses = append(clauses, "(s.id IS NULL AND e.source = ?)")
+			args = append(args, label)
+		}
+	}
+	return "(" + strings.Join(clauses, " OR ") + ")", args
+}
+
+// EventTimeFilter applies an inclusive lower bound to conversation_events AS e.
+// Native occurrence times are fixed-width UTC and indexable. An unknown
+// occurrence must never fall back to import time. Legacy creation times have
+// variable fractional precision and require SQLite's time parser.
+func EventTimeFilter(after time.Time) (string, []any) {
+	harnesses := NativeArchiveHarnesses()
+	sources := make([]any, len(harnesses))
+	for i, h := range harnesses {
+		sources[i] = NativeArchiveSourceForAgentType(h)
+	}
+	placeholders := strings.Repeat("?,", len(sources)-1) + "?"
+	predicate := fmt.Sprintf(`((e.source IN (%[1]s) AND e.occurred_at >= ?) OR (e.source NOT IN (%[1]s) AND julianday(e.created_at) >= julianday(?)))`, placeholders)
+	args := append(sources, after.UTC().Format("2006-01-02T15:04:05.000000000Z"))
+	args = append(args, sources...)
+	return predicate, append(args, after.UTC().Format(time.RFC3339Nano))
 }
 
 // SearchLocal is exact-text FTS over all retained Web Console events. It has
@@ -99,18 +142,14 @@ func SearchLocalWithOptions(ctx context.Context, db dbx.Handle, options SearchOp
 		}
 		where = append(where, "e.rowid IN ("+strings.Join(candidates, " UNION ")+")")
 	}
+	if options.Role != "" {
+		where = append(where, "e.role = ?")
+		args = append(args, options.Role)
+	}
 	if options.AgentType != "" {
-		agentTypeMatch := "s.agent_type = ?"
-		if catalogTitlesAvailable {
-			agentTypeMatch = "COALESCE(NULLIF(s.agent_type, ''), c.agent_type) = ?"
-		}
-		if source := NativeArchiveSourceForAgentType(options.AgentType); source != "" && tableHasColumns(ctx, db, "conversation_events", "source") {
-			where = append(where, "("+agentTypeMatch+" OR (s.id IS NULL AND e.source = ?))")
-			args = append(args, options.AgentType, source)
-		} else {
-			where = append(where, agentTypeMatch)
-			args = append(args, options.AgentType)
-		}
+		predicate, params := EventAgentFilter([]string{options.AgentType}, catalogTitlesAvailable, tableHasColumns(ctx, db, "conversation_events", "source"))
+		where = append(where, predicate)
+		args = append(args, params...)
 	}
 	if options.CWD != "" {
 		if !catalogTitlesAvailable {
@@ -149,13 +188,9 @@ func SearchLocalWithOptions(ctx context.Context, db dbx.Handle, options SearchOp
 		args = append(args, "%"+escapeLike(options.TopicSummary)+"%")
 	}
 	if !options.CreatedAfter.IsZero() {
-		// Native occurrence timestamps have a fixed-width UTC representation, so
-		// their range check stays indexable. Legacy created_at is variable-width
-		// RFC3339Nano and must be parsed to compare fractional seconds correctly.
-		where = append(where, `((e.source IN ('claude_archive','codex_archive','grok_archive','opencode_archive','gemini-cli_archive','qwen-code_archive','antigravity_archive','cursor_archive') AND e.occurred_at >= ?) OR (e.source NOT IN ('claude_archive','codex_archive','grok_archive','opencode_archive','gemini-cli_archive','qwen-code_archive','antigravity_archive','cursor_archive') AND julianday(e.created_at) >= julianday(?)))`)
-		afterNative := options.CreatedAfter.UTC().Format("2006-01-02T15:04:05.000000000Z")
-		afterIngested := options.CreatedAfter.UTC().Format(time.RFC3339Nano)
-		args = append(args, afterNative, afterIngested)
+		predicate, times := EventTimeFilter(options.CreatedAfter)
+		where = append(where, predicate)
+		args = append(args, times...)
 	}
 	catalogStates := catalogLifecycleStates(ctx, db)
 	switch options.State {

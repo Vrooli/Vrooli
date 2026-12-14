@@ -89,7 +89,7 @@ export function ReviewStatusHeader({
             {execution.operation.replace("_", " ")}
           </span>
         )}
-        <span className="text-xs text-slate-400">
+        <span className="text-xs text-app-muted-foreground">
           {formatRelativeTime(execution.createdAt)}
         </span>
 

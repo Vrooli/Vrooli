@@ -37,6 +37,8 @@ func OperationID(ctx context.Context) string {
 type Service interface {
 	Create(ctx context.Context, in CreateInput) (Session, error)
 	List(ctx context.Context) ([]Session, error)
+	CountArchived(ctx context.Context) (int, error)
+	CountRecoverable(ctx context.Context) (int, error)
 	ListArchived(ctx context.Context) ([]ArchivedSession, error)
 	RecoveryStatus(ctx context.Context) RecoveryStatus
 	Get(ctx context.Context, id string) (Session, error)
@@ -192,6 +194,7 @@ type ArchivePruneResult struct {
 
 // ArchivedSession is the archive projection for one collapsed reopen lineage.
 type ArchivedSession struct {
+	LiveSessionID      string
 	ID                 string
 	ArchivedAt         string
 	CreatedAt          string
@@ -204,6 +207,7 @@ type ArchivedSession struct {
 	MessageCount       int64
 	RestoreState       RestoreState
 	RestoreStateReason string
+	AgentMissing       bool
 	AwaitingRecovery   bool
 	// ArchiveNote is why a policy archived the session; empty when manual.
 	ArchiveNote string
@@ -235,6 +239,9 @@ type CreateInput struct {
 	Policy             Policy
 	HasPolicy          bool
 	LaunchCommand      string
+	// RestartSummary is local, server-generated context for an explicit source
+	// switch. Keep transcript data out of launch metadata and terminal input.
+	RestartSummary string `json:"-"`
 	// ExecuteLaunchCommand, when true, types LaunchCommand into the new
 	// pane's PTY server-side so the command runs exactly once without the
 	// client typing it after the WebSocket connects.
@@ -296,6 +303,7 @@ type RecoverResult struct {
 
 // RecoverableSession mirrors the legacy RecoverableSessionResponse.
 type RecoverableSession struct {
+	LiveSessionID           string
 	ID                      string
 	Backend                 string
 	Shell                   string

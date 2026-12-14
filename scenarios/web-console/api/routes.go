@@ -36,6 +36,7 @@ import (
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/health"
 	"github.com/vrooli/api-core/nodereach"
+	"github.com/vrooli/cli-core/cliutil"
 	capreg "github.com/vrooli/vrooli/packages/capability-registry-go"
 	monetization "github.com/vrooli/vrooli/packages/monetization-go"
 )
@@ -113,6 +114,7 @@ func (s *Server) setupRoutes() {
 			w.WriteHeader(http.StatusNoContent)
 		}).Methods(http.MethodDelete)
 		s.router.HandleFunc("/api/v1/auth/subscription/summary", s.subscriptionSummaryHandler).Methods(http.MethodGet)
+		s.router.HandleFunc("/api/v1/auth/subscription/plans", s.subscriptionPlansHandler).Methods(http.MethodGet)
 		s.router.HandleFunc("/api/v1/business-accounts", s.businessAccountsHandler).Methods(http.MethodGet)
 		s.router.HandleFunc("/api/v1/business-account-usage", s.businessAccountUsageHandler).Methods(http.MethodGet)
 	}
@@ -122,7 +124,11 @@ func (s *Server) setupRoutes() {
 	s.router.HandleFunc("/api/v1/credentials/provision", s.credentialDeleteHandler).Methods(http.MethodDelete)
 	s.router.HandleFunc("/api/v1/credentials/test", s.credentialTestHandler).Methods(http.MethodPost)
 	s.router.HandleFunc("/api/v1/activation/status", s.activationStatusHandler).Methods(http.MethodGet)
+	s.router.HandleFunc("/api/v1/phone-access", s.phoneAccessHandler).Methods(http.MethodGet, http.MethodPost)
 	s.router.HandleFunc("/api/v1/integrations/connections", s.connectionsHandler).Methods(http.MethodGet)
+	s.router.HandleFunc("/api/v1/integrations/mcp-checks", s.mcpChecksHandler).Methods(http.MethodGet, http.MethodPost)
+	s.router.HandleFunc("/api/v1/integrations/provider-checks", s.providerCheckHandler).Methods(http.MethodPost)
+	s.router.HandleFunc("/api/v1/integrations/keys", s.keyActionHandler).Methods(http.MethodPost)
 	s.router.HandleFunc("/api/v1/integrations/google/client-profile", s.googleProfileProxy).Methods(http.MethodGet, http.MethodPut)
 	s.router.HandleFunc("/api/v1/integrations/google/oauth/start", s.googleStartProxy).Methods(http.MethodPost)
 	s.router.HandleFunc("/api/v1/integrations/google/oauth/candidates", s.googleCandidatesProxy).Methods(http.MethodGet)
@@ -149,23 +155,30 @@ func (s *Server) setupRoutes() {
 	}}.Handler()).Methods(http.MethodGet)
 	s.router.HandleFunc("/api/v1/internal/desktop-journey/terminal", s.desktopTerminalFixture).Methods(http.MethodGet)
 	sessionAdapter := &sessionsH.Adapter{
-		NativeUsage:         s.readSessionNativeUsage,
-		NativeThreadState:   s.readSessionNativeThreadState,
-		Manager:             s.sessions,
-		ManagedCodex:        s.managedCodex,
-		Store:               s.sessionStore,
-		Idempotency:         s.idempotency,
-		Events:              s.events,
-		Metrics:             s.metrics,
-		Conversations:       s.conversations,
-		CodexCheckpoints:    s.agentCheckpointStore,
-		AgentCheckpoints:    s.agentCheckpointStore,
-		Workspace:           s.workspace,
-		CopyCodexHome:       copyCodexHome,
-		CodexRootThread:     codexRootThread,
-		RemoveAgentHomes:    removeSessionAgentHomes,
-		AgentDaemons:        newSessionDaemons(resolveSessionStateRoot),
-		AgentHistoryPresent: archivedAgentHistoryPresent,
+		NativeUsage:              s.readSessionNativeUsage,
+		NativeThreadState:        s.readSessionNativeThreadState,
+		Manager:                  s.sessions,
+		ManagedCodex:             s.managedCodex,
+		Store:                    s.sessionStore,
+		Idempotency:              s.idempotency,
+		Events:                   s.events,
+		Metrics:                  s.metrics,
+		Conversations:            s.conversations,
+		CodexCheckpoints:         s.agentCheckpointStore,
+		AgentCheckpoints:         s.agentCheckpointStore,
+		Workspace:                s.workspace,
+		ReleaseTranscriptReaders: s.releaseTranscriptReaders,
+		DirectAgentHome:          desktopAgentHome,
+		PrepareOpenCode:          s.prepareDesktopOpenCode,
+		PlanAgentRecovery:        s.planAgentRecovery,
+		RecoveryCommandAvailable: recoveryCommandAvailable,
+		RemoveAgentHomes:         removeSessionAgentHomes,
+		AgentDaemons:             newSessionDaemons(resolveSessionStateRoot),
+		AgentHistoryPresent:      archivedAgentHistoryPresent,
+		ClaudeTrackingDelayed:    claudeTrackingDelayed,
+		InterruptedCodexHistory:  interruptedCodexHistory,
+		InstalledOpenCodeMajors:  s.installedOpenCodeMajors,
+		OpenCodeHistory:          openCodeHistory,
 		RetentionPolicy: func() sessionsH.ArchiveRetentionPolicy {
 			cfg := s.sessions.GetConfig()
 			return sessionsH.ArchiveRetentionPolicy{
@@ -354,4 +367,16 @@ func (s *Server) setupRoutes() {
 
 func installMonetizationRequestContext(router *mux.Router) {
 	router.Use(monetization.InjectEntitlement)
+}
+
+// Bare commands inherit the terminal parent's PATH. Desktop OpenCode instead
+// resolves a version-compatible binary in prepareDesktopOpenCode before spawn.
+func recoveryCommandAvailable(binary string) bool {
+	if binary == "opencode" && os.Getenv("VROOLI_DESKTOP_MODE") == "true" {
+		return true
+	}
+	// A launcher alias can survive uninstall. Check its backing executable
+	// without invoking the agent or bypassing the launcher during recovery.
+	_, err := cliutil.ResolveAgentBinary(binary)
+	return err == nil
 }

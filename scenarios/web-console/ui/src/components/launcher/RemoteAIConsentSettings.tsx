@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { createAIPrivacyConsent, listAIPrivacyConsent, revokeAIPrivacyConsent, AI_PRIVACY_CONSENT_SESSION_KEY, AI_PRIVACY_CONSENT_SOURCE_SESSION_KEY, type AIPrivacyConsentGrant } from "../../api/ai";
 import { strings } from "../../consts/strings";
 import { errorReference, logActionFailure } from "../../lib/errors";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 type RemoteSource = AIPrivacyConsentGrant["source"];
 

@@ -6,6 +6,7 @@ import (
 	"test-genie/cli/eligibility"
 	"test-genie/cli/frozenreplay"
 	"test-genie/cli/internal/deps"
+	"test-genie/cli/policy"
 	"test-genie/cli/remediate"
 	"test-genie/cli/runs"
 	"test-genie/cli/validation"
@@ -50,5 +51,9 @@ func SubcommandGroups(manifest []byte, runtime deps.Runtime) ([]cliapp.Subcomman
 	if err != nil {
 		return nil, err
 	}
-	return []cliapp.SubcommandGroup{runsGroup, validationGroup, frozenReplayGroup, eligibilityGroup, remediate.Register(runtime.Remediate)}, nil
+	policyGroup, err := policy.Register(manifest, runtime.APIClient)
+	if err != nil {
+		return nil, err
+	}
+	return []cliapp.SubcommandGroup{runsGroup, validationGroup, frozenReplayGroup, eligibilityGroup, policyGroup, remediate.Register(runtime.Remediate)}, nil
 }

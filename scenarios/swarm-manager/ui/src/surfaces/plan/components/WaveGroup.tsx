@@ -47,7 +47,7 @@ export function WaveGroup({
       <button
         type="button"
         onClick={() => setCollapsed((prev) => !prev)}
-        className="flex w-full items-center gap-1.5 rounded px-1 py-1 text-left text-xs font-medium text-slate-400 transition-colors hover:text-slate-200"
+        className="flex w-full items-center gap-1.5 rounded px-1 py-1 text-left text-xs font-medium text-app-muted-foreground transition-colors hover:text-slate-200"
         data-testid="plan-group-toggle"
         aria-expanded={!collapsed}
       >

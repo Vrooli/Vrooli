@@ -18,8 +18,8 @@ export function ExecutionPromptTab({ trace, isLoading }: ExecutionPromptTabProps
     return (
       <DetailSection title="Prompt Trace" hideDivider>
         <div className="flex items-center gap-2 py-6 justify-center">
-          <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
-          <span className="text-sm text-slate-400">Loading prompt trace...</span>
+          <Loader2 className="h-4 w-4 animate-spin text-app-muted-foreground" />
+          <span className="text-sm text-app-muted-foreground">Loading prompt trace...</span>
         </div>
       </DetailSection>
     );
@@ -30,7 +30,7 @@ export function ExecutionPromptTab({ trace, isLoading }: ExecutionPromptTabProps
       <DetailSection title="Prompt Trace" hideDivider>
         <div className="py-6 text-center" data-testid={selectors.executionDetails.promptEmpty}>
           <Sparkles className="mx-auto mb-2 h-8 w-8 text-slate-600" />
-          <p className="text-sm text-slate-400">No prompt trace available for this execution.</p>
+          <p className="text-sm text-app-muted-foreground">No prompt trace available for this execution.</p>
         </div>
       </DetailSection>
     );
@@ -45,19 +45,19 @@ export function ExecutionPromptTab({ trace, isLoading }: ExecutionPromptTabProps
         </div>
         <div>
           <p className="text-xs text-slate-500 uppercase tracking-wider">Prompt</p>
-          <pre className="mt-1 max-h-96 overflow-auto rounded-lg bg-slate-800/60 p-3 text-xs text-slate-300 whitespace-pre-wrap">
+          <pre className="mt-1 max-h-96 overflow-auto rounded-lg bg-app-surface-muted/60 p-3 text-xs text-slate-300 whitespace-pre-wrap">
             {trace.prompt}
           </pre>
         </div>
         {trace.prompt_revision && (
           <div>
             <p className="text-xs text-slate-500 uppercase tracking-wider">Revision</p>
-            <pre className="mt-1 max-h-96 overflow-auto rounded-lg bg-slate-800/60 p-3 text-xs text-slate-300 whitespace-pre-wrap">
+            <pre className="mt-1 max-h-96 overflow-auto rounded-lg bg-app-surface-muted/60 p-3 text-xs text-slate-300 whitespace-pre-wrap">
               {trace.prompt_revision}
             </pre>
           </div>
         )}
-        <div className="flex items-center gap-4 text-xs text-slate-400">
+        <div className="flex items-center gap-4 text-xs text-app-muted-foreground">
           <span>Captured: {trace.captured_at}</span>
           {trace.used_fallback && (
             <span className="rounded bg-amber-500/20 px-2 py-0.5 text-amber-300">Fallback used</span>

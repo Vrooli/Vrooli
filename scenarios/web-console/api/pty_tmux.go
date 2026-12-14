@@ -21,7 +21,6 @@ import (
 	"time"
 
 	"github.com/vrooli/cli-core/cliutil"
-	"web-console/backends/claude"
 	"web-console/internal/backend"
 	"web-console/internal/config"
 	"web-console/internal/pty"
@@ -505,30 +504,12 @@ func buildTmuxNewSessionArgsWithEnvironment(sessionName, workingDir string, spec
 		args = append(args, "-e", k+"="+sessionEnv[k])
 	}
 	args = append(args, spec.Shell)
-	return args
-}
-
-// buildSessionEnv constructs the filtered environment for a new session.
-// Used by both defaultPTYFactory and tmuxPTYFactory.
-func buildSessionEnv(spec pty.LaunchSpec) []string {
-	base := buildBaseSessionEnv(spec)
-	prepared, _, err := prepareSessionEnvironment(base, resolveLaunchDir(spec))
-	if err != nil {
-		log.Printf("web-console: resolve tmux launch context: %v", err)
-		return base
+	// Only the initial shell needs restart context. Drop the tmux copy in
+	// the same command queue before attaching or opening another window.
+	if _, exists := spec.Env["WC_RESTART_SUMMARY"]; exists {
+		args = append(args, ";", "set-environment", "-u", "-t", "="+sessionName, "WC_RESTART_SUMMARY")
 	}
-	return prepared
-}
-
-func buildBaseSessionEnv(spec pty.LaunchSpec) []string {
-	return applySessionEnv(
-		ensureTermEnv(
-			filterServiceEnv(
-				claude.FilterEnv(os.Environ()),
-			),
-		),
-		spec.Env,
-	)
+	return args
 }
 
 func init() {
@@ -642,9 +623,8 @@ func tmuxPTYFactory(spec pty.LaunchSpec) (pty.PTY, error) {
 	// instead of inheriting the parent's cgroup (e.g., vrooli-autoheal.service).
 	// This is critical: without it, a service restart kills the tmux server.
 	//
-	// On subsequent calls the tmux server is already running (in its own
-	// scope); the new-session client just asks it to create a session, and
-	// the scope only wraps the short-lived client — which is harmless.
+	// Subsequent calls reuse the running server. A second systemd-run with
+	// the same scope name would fail and slow down each recovered pane.
 	//
 	// Setpgid isolates the child from the API's process group so that
 	// lifecycle SIGTERM (kill -TERM -$pgid) doesn't kill tmux processes.
@@ -658,10 +638,23 @@ func tmuxPTYFactory(spec pty.LaunchSpec) (pty.PTY, error) {
 	// tmux server would inherit the first session's attribution and break
 	// conversation tracking.
 	sessionArgs := buildTmuxNewSessionArgsWithEnvironment(sessionName, workingDir, spec, environment)
+	// The first client also starts the server. Its process environment
+	// becomes the default for every future session on this socket. Supply
+	// pane-specific settings only through new-session, never to the server.
+	serverEnv := buildBaseSessionEnv(pty.LaunchSpec{})
 	socketName := resolveTmuxSocket()
 	if systemdRunUsable() {
+		// -N forbids starting a server outside the scope if the socket is
+		// stale or the last session exits between the check and the call.
+		if info, err := os.Stat(socketName); err == nil && info.Mode()&os.ModeSocket != 0 {
+			client := tmuxCmd(append([]string{"-N"}, sessionArgs...)...)
+			client.Env = serverEnv
+			if client.Run() == nil {
+				goto configureTmuxSession
+			}
+		}
 		var output bytes.Buffer
-		contained, err := platform.ContainedCommand(tmuxContainedSpec(socketName, sessionArgs, environment, &output))
+		contained, err := platform.ContainedCommand(tmuxContainedSpec(socketName, sessionArgs, serverEnv, &output))
 		if err == nil {
 			_ = platform.ConfigureCommand(contained.Cmd, platform.ProcessOptions{Detached: true})
 			if err = contained.Start(); err == nil {
@@ -680,7 +673,7 @@ func tmuxPTYFactory(spec pty.LaunchSpec) (pty.PTY, error) {
 	{
 		fallbackCmd := tmuxCmd(sessionArgs...)
 		_ = platform.ConfigureCommand(fallbackCmd, platform.ProcessOptions{Detached: true})
-		fallbackCmd.Env = environment
+		fallbackCmd.Env = serverEnv
 		if output, err := fallbackCmd.CombinedOutput(); err != nil {
 			return nil, fmt.Errorf("tmux new-session: %w (%s)", err, strings.TrimSpace(string(output)))
 		}
@@ -721,15 +714,16 @@ func applyTmuxOptions(sessionName string, mouseMode bool) {
 // recovery. Mouse mode is deliberately omitted so existing persistent
 // sessions retain the choice made when they were created.
 func refreshTmuxOptions(sessionName string) {
-	for _, opt := range [][2]string{
-		{"remain-on-exit", "on"},
-		{"history-limit", strconv.Itoa(config.DefaultTerminalScrollbackLines)},
-		{"set-titles", "on"},
-		{"set-titles-string", "#{pane_title}"},
-	} {
-		if err := tmuxCmd("set-option", "-t", sessionName, opt[0], opt[1]).Run(); err != nil {
-			log.Printf("tmux: set-option %s=%s on %s failed: %v", opt[0], opt[1], sessionName, err)
-		}
+	ctx, cancel := context.WithTimeout(context.Background(), tmuxCommandTimeout)
+	defer cancel()
+	target := sessionName
+	if err := tmuxCmdContext(ctx,
+		"set-option", "-t", target, "remain-on-exit", "on", ";",
+		"set-option", "-t", target, "history-limit", strconv.Itoa(config.DefaultTerminalScrollbackLines), ";",
+		"set-option", "-t", target, "set-titles", "on", ";",
+		"set-option", "-t", target, "set-titles-string", "#{pane_title}",
+	).Run(); err != nil {
+		log.Printf("tmux: refresh options on %s failed: %v", sessionName, err)
 	}
 }
 
@@ -1028,10 +1022,12 @@ func tmuxAttach(sessionName string) (*tmuxPTY, error) {
 	// This fails fast if the tmux server is hung or the session was killed.
 	ctx, cancel := context.WithTimeout(context.Background(), tmuxAttachTimeout)
 	defer cancel()
-	hasCmd := tmuxCmdContext(ctx, "has-session", "-t", sessionName)
-	_ = platform.ConfigureCommand(hasCmd, platform.ProcessOptions{Detached: true})
-	if err := hasCmd.Run(); err != nil {
-		return nil, fmt.Errorf("tmux has-session %s: %w", sessionName, err)
+	live, err := liveTmuxSessions(ctx, "-s", "-t", "="+sessionName)
+	if err != nil {
+		return nil, err
+	}
+	if !live[sessionName] {
+		return nil, fmt.Errorf("tmux session %s has no live pane", sessionName)
 	}
 
 	attachCmd := tmuxCmd("attach-session", "-t", sessionName)
@@ -1089,10 +1085,11 @@ func reconcileTmuxGlobalEnvironment() {
 	if err != nil {
 		return
 	}
-	for _, line := range strings.Split(string(out), "\n") {
-		name, _, ok := strings.Cut(line, "=")
+	entries := strings.Split(string(out), "\n")
+	for _, line := range entries {
+		name, value, ok := strings.Cut(line, "=")
 		// tmux prints a variable already marked for removal as "-NAME".
-		if !ok || name == "" || strings.HasPrefix(name, "-") || terminalInheritsEnv(name) {
+		if !ok || name == "" || strings.HasPrefix(name, "-") || (terminalInheritsEnv(name) && !inheritedPaneHome(name, value, entries)) {
 			continue
 		}
 		unset, cancelUnset := tmuxCmdWithTimeout("set-environment", "-g", "-u", name)
@@ -1104,12 +1101,53 @@ func reconcileTmuxGlobalEnvironment() {
 // DiscoverTmuxSessions finds surviving web console tmux sessions.
 // Returns session IDs (without the "wc-" prefix).
 func DiscoverTmuxSessions() ([]string, error) {
-	out, err := tmuxCmd("list-sessions", "-F", "#{session_name}").Output()
-	if err != nil {
-		// tmux not running or no sessions — not an error
+	// An attach or inventory request can fail while every pane is alive.
+	// A stopped server may leave its socket behind.
+	ctx, cancel := context.WithTimeout(context.Background(), tmuxAttachTimeout)
+	defer cancel()
+	if _, err := os.Lstat(resolveTmuxSocket()); errors.Is(err, os.ErrNotExist) {
 		return nil, nil
+	} else if err != nil {
+		return nil, err
 	}
-	return parseTmuxSessionNames(out), nil
+	live, err := liveTmuxSessions(ctx, "-a")
+	if err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 1 && strings.TrimSpace(string(exit.Stderr)) == "no server running on "+resolveTmuxSocket() {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var ids []string
+	for name := range live {
+		if id, ok := strings.CutPrefix(name, tmuxSessionPrefix); ok {
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
+}
+
+// remain-on-exit retains scrollback after the process exits. A session
+// survives if any of its windows still has a running pane.
+func liveTmuxSessions(ctx context.Context, scope ...string) (map[string]bool, error) {
+	args := append([]string{"list-panes"}, scope...)
+	cmd := tmuxCmdContext(ctx, append(args, "-F", "#{pane_dead} #{session_name}")...)
+	_ = platform.ConfigureCommand(cmd, platform.ProcessOptions{Detached: true})
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("inspect Web Console tmux panes: %w", err)
+	}
+	live := make(map[string]bool)
+	for _, line := range strings.Split(strings.TrimSuffix(string(out), "\n"), "\n") {
+		dead, name, ok := strings.Cut(line, " ")
+		if !ok || name == "" || (dead != "0" && dead != "1") {
+			return nil, errors.New("invalid tmux pane inventory")
+		}
+		if dead == "0" {
+			live[name] = true
+		}
+	}
+	return live, nil
 }
 
 // discoverHostTmuxSessions distinguishes absent tmux from an unreadable
@@ -1122,7 +1160,7 @@ func discoverHostTmuxSessions(ctx context.Context) ([]string, error) {
 	}
 	out, err := tmuxCmdContext(ctx, "list-sessions", "-F", "#{session_name}").Output()
 	if err != nil {
-		return nil, fmt.Errorf("inspect Web Console tmux for host drain: %w", err)
+		return nil, fmt.Errorf("inspect Web Console tmux sessions: %w", err)
 	}
 	return parseTmuxSessionNames(out), nil
 }

@@ -8,6 +8,7 @@ import (
 	sharedruns "test-genie/internal/shared/runs"
 
 	architecturev1 "github.com/vrooli/vrooli/packages/proto/gen/go/architecture/v1"
+	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 )
 
 // EvidenceFromExecution converts the persisted execution result and its
@@ -52,11 +53,33 @@ func EvidenceFromExecution(executionID string, result *orchestrator.SuiteExecuti
 			p.FindingsSummary = FindingSummary{Total: int(summary.GetTotal()), Blockers: int(summary.GetBlockers()), Errors: int(summary.GetErrors()), Warnings: int(summary.GetWarnings()), Infos: int(summary.GetInfos())}
 		}
 		evidence.Phases = append(evidence.Phases, p)
+		triageByCode := make(map[string]*TriageDeclaration)
+		if phase.Assessment != nil {
+			for _, assessed := range phase.Assessment.GetFindings() {
+				if assessed == nil {
+					continue
+				}
+				triageByCode[assessed.GetCode()] = triageDeclarationFromProto(assessed.GetMaturity().GetTriageBinding())
+			}
+		}
 		for _, finding := range phase.Findings {
-			evidence.Findings = append(evidence.Findings, findingFromProto(phase.Name, finding))
+			normalized := findingFromProto(phase.Name, finding)
+			normalized.Triage = ResolveTriage(triageByCode[normalized.Code], phase.Name, normalized.Code, nil)
+			evidence.Findings = append(evidence.Findings, normalized)
 		}
 	}
 	return evidence
+}
+
+func triageDeclarationFromProto(binding *commonv1.FindingTriageBinding) *TriageDeclaration {
+	if binding == nil {
+		return nil
+	}
+	declaration := &TriageDeclaration{SchemaVersion: binding.GetSchemaVersion()}
+	if owner := binding.GetOwner(); owner != nil {
+		declaration.Owner = &TriageOwner{SkillID: owner.GetSkillId(), MemberRef: owner.GetMemberRef(), ProfileKey: owner.GetProfileKey(), RoleRef: owner.GetRoleRef()}
+	}
+	return declaration
 }
 
 func findingFromProto(phase string, finding *architecturev1.ArchitectureFinding) Finding {

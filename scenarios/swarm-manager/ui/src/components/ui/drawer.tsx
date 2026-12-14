@@ -44,7 +44,7 @@ export function Drawer({
       open={isOpen}
       onClose={onClose}
       title={title}
-      subheader={description ? <p className="px-4 py-3 text-xs text-slate-400">{description}</p> : undefined}
+      subheader={description ? <p className="px-4 py-3 text-xs text-app-muted-foreground">{description}</p> : undefined}
       footer={footer}
       closeLabel="Close drawer"
       grabberLabel="Close drawer"

@@ -59,7 +59,7 @@ export function SupersedeChainView({ rootId }: SupersedeChainViewProps) {
   }
 
   if (chain.length === 0) {
-    return <div className="text-sm text-slate-400">Loading chain…</div>;
+    return <div className="text-sm text-app-muted-foreground">Loading chain…</div>;
   }
 
   return (

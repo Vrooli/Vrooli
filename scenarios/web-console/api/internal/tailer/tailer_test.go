@@ -455,3 +455,322 @@ func TestDefaultDiscoveryRetainsUndiscoveredReaders(t *testing.T) {
 	default:
 	}
 }
+
+type unavailableCheckpointStore struct {
+	*testCheckpointStore
+	unavailable bool
+}
+
+func (s *unavailableCheckpointStore) Get(ctx context.Context, source, key string) (Checkpoint, bool, error) {
+	if s.unavailable {
+		return Checkpoint{}, false, errors.New("storage unavailable")
+	}
+	return s.testCheckpointStore.Get(ctx, source, key)
+}
+
+func TestCheckpointReadOutageRetriesWithoutReplay(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "history.jsonl")
+	if err := os.WriteFile(path, []byte("old\nnew\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	store := &unavailableCheckpointStore{&testCheckpointStore{cp: make(map[string]Checkpoint)}, true}
+	if err := store.Save(ctx, Checkpoint{Source: "test", SourceKey: path, SessionID: "s", Cursor: "4"}); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	e := New(Config{Name: "test", Source: singleFileSource{ref: FileRef{Path: path, SessionID: "s"}}, Checkpoints: store, OneShotPerFile: true, Dispatch: func(event Event, _ string) bool { got = append(got, event.Text); return true }})
+	defer e.Stop()
+	e.Scan(ctx)
+	if len(got) != 0 {
+		t.Fatalf("replayed without cursor: %v", got)
+	}
+	store.unavailable = false
+	e.Scan(ctx)
+	if len(got) != 1 || got[0] != "new" {
+		t.Fatalf("expected only unread tail: %v", got)
+	}
+}
+
+func TestReaderChangesOwnerWithoutAnEmptyScan(t *testing.T) {
+	for _, authoritative := range []bool{false, true} {
+		t.Run(strconv.FormatBool(authoritative), func(t *testing.T) {
+			ctx := context.Background()
+			path := filepath.Join(t.TempDir(), "shared.jsonl")
+			old := FileRef{Path: path, SessionID: "old"}
+			next := FileRef{Path: path, SessionID: "new"}
+			source := &snapshotSource{files: []FileRef{old}}
+			store := &testCheckpointStore{cp: make(map[string]Checkpoint)}
+			var got []string
+			e := New(Config{Name: "handoff", Source: source, Checkpoints: store, StopUndiscovered: authoritative, TailInterval: time.Hour,
+				Dispatch: func(ev Event, id string) bool { got = append(got, id+":"+ev.Text); return true }})
+			defer e.Stop()
+			scan := func(content string, refs ...FileRef) {
+				if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+					t.Fatal(err)
+				}
+				source.files = refs
+				e.Scan(ctx)
+			}
+			scan("first\n", old)
+			scan("first\nsecond\n", next)
+			scan("first\nsecond\nthird\n", old, next)
+			if len(got) != 2 || got[0] != "old:first" || got[1] != "new:second" {
+				t.Fatalf("misrouted transcript: %v", got)
+			}
+			scan("first\nsecond\nthird\n", next, next)
+			e.Stop()
+			if len(got) != 3 || got[2] != "new:third" {
+				t.Fatalf("failed to drain pending reply exactly once: %v", got)
+			}
+			cp, ok, _ := store.Get(ctx, "handoff", path)
+			if !ok || cp.SessionID != "new" || cp.Cursor != "19" {
+				t.Fatalf("checkpoint=%+v", cp)
+			}
+		})
+	}
+}
+
+type turnBoundarySource struct {
+	singleFileSource
+	decoded int
+}
+
+func (s *turnBoundarySource) DecodeLine(string, []byte) ([]Event, error) {
+	s.decoded++
+	if s.decoded != 1 {
+		return nil, nil
+	}
+	return []Event{{Text: "question"}, {Text: "tool"}, {Text: "answer", Commit: true}}, nil
+}
+
+type retryCheckpointStore struct {
+	testCheckpointStore
+	failed bool
+}
+
+func (s *retryCheckpointStore) Save(ctx context.Context, cp Checkpoint) error {
+	if !s.failed {
+		s.failed = true
+		return errors.New("busy")
+	}
+	return s.testCheckpointStore.Save(ctx, cp)
+}
+
+func TestEngineRetriesTurnSuffixThenCheckpoint(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "updates.jsonl")
+	if err := os.WriteFile(path, []byte("turn\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	store := &retryCheckpointStore{testCheckpointStore: testCheckpointStore{cp: make(map[string]Checkpoint)}}
+	source := &turnBoundarySource{singleFileSource: singleFileSource{ref: FileRef{Path: path, SessionID: "s"}}}
+	var got []string
+	failed := false
+	engine := New(Config{Name: "turns", Source: source, Checkpoints: store, TailInterval: time.Hour, Dispatch: func(ev Event, _ string) bool {
+		if ev.Text == "tool" && !failed {
+			failed = true
+			return false
+		}
+		got = append(got, ev.Text)
+		return true
+	}})
+	defer engine.Stop()
+	ctx := context.Background()
+	for range 2 {
+		engine.Scan(ctx)
+		if _, ok, _ := store.Get(ctx, "turns", path); ok {
+			t.Fatal("committed before successful dispatch and checkpoint save")
+		}
+	}
+	engine.Scan(ctx)
+	cp, ok, err := store.Get(ctx, "turns", path)
+	if err != nil || !ok || cp.Cursor != "5" || source.decoded != 1 || len(got) != 3 || got[0] != "question" || got[1] != "tool" || got[2] != "answer" {
+		t.Fatalf("events=%v decoded=%d checkpoint=%+v err=%v", got, source.decoded, cp, err)
+	}
+}
+
+type countingCheckpoints struct {
+	*testCheckpointStore
+	offsets []string
+}
+
+func (s *countingCheckpoints) Save(ctx context.Context, cp Checkpoint) error {
+	s.offsets = append(s.offsets, cp.Cursor)
+	return s.testCheckpointStore.Save(ctx, cp)
+}
+
+func TestArchiveCheckpointBatchStopsBeforeRejectedRecord(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "history.jsonl")
+	if err := os.WriteFile(path, []byte("a\nb\nc\nd\ne\nf\ng\npartial"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	store := &countingCheckpoints{testCheckpointStore: &testCheckpointStore{cp: map[string]Checkpoint{}}}
+	var delivered string
+	reject := true
+	e := New(Config{Name: "archive", Source: singleFileSource{ref: FileRef{Path: path, SessionID: "pane"}}, Checkpoints: store, OneShotPerFile: true, CheckpointBatchSize: 3, Dispatch: func(event Event, _ string) bool {
+		if reject && event.Text == "e" {
+			return false
+		}
+		delivered += event.Text
+		return true
+	}})
+	defer e.Stop()
+	e.Scan(context.Background())
+	if delivered != "abcd" || len(store.offsets) != 2 || store.offsets[0] != "6" || store.offsets[1] != "8" {
+		t.Fatalf("first pass %q, offsets %v", delivered, store.offsets)
+	}
+	reject = false
+	e.Scan(context.Background())
+	e.Scan(context.Background())
+	if delivered != "abcdefg" || len(store.offsets) != 3 || store.offsets[2] != "14" {
+		t.Fatalf("retry %q, offsets %v", delivered, store.offsets)
+	}
+}
+
+func TestStopArchiveDuringImportFinishesOnlyInFlightBatch(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "archive.jsonl")
+	if err := os.WriteFile(path, []byte("a\nb\nc\nd\ne\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cp := &testCheckpointStore{cp: map[string]Checkpoint{}}
+	var delivered string
+	entered, release := make(chan struct{}), make(chan struct{})
+	cfg := Config{Name: "archive", Source: singleFileSource{ref: FileRef{Path: path, SessionID: "pane"}}, Checkpoints: cp, OneShotPerFile: true, CheckpointBatchSize: 2,
+		DispatchBatch: func(batch []Event, _ string) bool {
+			if delivered == "" {
+				close(entered)
+				<-release
+			}
+			for _, event := range batch {
+				delivered += event.Text
+			}
+			return true
+		}}
+	engine := New(cfg)
+	engine.Start()
+	select {
+	case <-entered:
+	case <-time.After(3 * time.Second):
+		close(release)
+		engine.Stop()
+		t.Fatal("first batch not reached")
+	}
+	done := make(chan struct{})
+	go func() { engine.Stop(); close(done) }()
+	<-engine.stopCh
+	close(release)
+	<-done
+	if delivered != "ab" {
+		t.Fatalf("shutdown drained remaining history: %q", delivered)
+	}
+	replacement := New(cfg)
+	replacement.Scan(context.Background())
+	replacement.Stop()
+	if delivered != "abcde" {
+		t.Fatalf("resume skipped or repeated events: %q", delivered)
+	}
+}
+
+type fileGroupSource struct {
+	testSource
+	files []FileRef
+}
+
+func (s fileGroupSource) DiscoverFiles(context.Context) ([]FileRef, error) { return s.files, nil }
+
+func TestSingleRecordFilesBatchWithinOwnerAndReplayRejectedGroup(t *testing.T) {
+	dir := t.TempDir()
+	source := fileGroupSource{}
+	for n, owner := range []string{"one", "one", "one", "two", "two"} {
+		name := string(rune('a' + n))
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(name+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		source.files = append(source.files, FileRef{Path: path, SourceKey: name, SessionID: owner})
+	}
+	cp := &testCheckpointStore{cp: map[string]Checkpoint{}}
+	var attempts string
+	engine := New(Config{Name: "archive", Source: source, Checkpoints: cp, OneShotPerFile: true, CheckpointBatchSize: 2,
+		DispatchBatch: func(events []Event, owner string) bool {
+			attempts += owner + "/"
+			for _, event := range events {
+				attempts += event.Text
+			}
+			return attempts != "one/ab"
+		}})
+	defer engine.Stop()
+	engine.Scan(context.Background())
+	if attempts != "one/abtwo/de" || len(cp.cp) != 2 {
+		t.Fatalf("dispatch %q checkpoints %v", attempts, cp.cp)
+	}
+	engine.Scan(context.Background())
+	engine.Scan(context.Background())
+	if attempts != "one/abtwo/deone/abone/c" || len(cp.cp) != 5 {
+		t.Fatalf("replay %q checkpoints %v", attempts, cp.cp)
+	}
+	for _, ref := range source.files {
+		cursor := cp.cp["archive\x00"+ref.SourceKey]
+		if cursor.Cursor != "2" || cursor.SessionID != ref.SessionID {
+			t.Fatalf("wrong owner or offset %+v", cursor)
+		}
+	}
+}
+
+type retryFileGroup struct{ fileGroupSource }
+
+func (retryFileGroup) DecodeLine(path string, line []byte) ([]Event, error) {
+	return (decodeFailureSource{}).DecodeLine(path, line)
+}
+
+func TestArchiveReadGapPreservesOrderAcrossFiles(t *testing.T) {
+	for _, gap := range []string{"missing", "decode", "partial"} {
+		t.Run(gap, func(t *testing.T) {
+			dir := t.TempDir()
+			source := retryFileGroup{}
+			for _, name := range []string{"a", "b", "c", "d"} {
+				path := filepath.Join(dir, name)
+				owner := "one"
+				if name == "d" {
+					owner = "two"
+				}
+				source.files = append(source.files, FileRef{Path: path, SourceKey: name, SessionID: owner})
+				content := name + "\n"
+				if name == "b" {
+					switch gap {
+					case "missing":
+						continue
+					case "decode":
+						content = "broken\n"
+					case "partial":
+						content = "b"
+					}
+				}
+				if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cp := &testCheckpointStore{cp: map[string]Checkpoint{}}
+			got := map[string]string{}
+			e := New(Config{Name: "archive", Source: source, Checkpoints: cp, OneShotPerFile: true, CheckpointBatchSize: 64, DispatchBatch: func(events []Event, id string) bool {
+				for _, event := range events {
+					got[id] += event.Text
+				}
+				return true
+			}})
+			defer e.Stop()
+			e.Scan(context.Background())
+			if got["one"] != "a" || got["two"] != "d" || len(cp.cp) != 2 {
+				t.Fatalf("gap advanced history %v, %d cursors", got, len(cp.cp))
+			}
+			if err := os.WriteFile(filepath.Join(dir, "b"), []byte("b\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			e.Scan(context.Background())
+			e.Scan(context.Background())
+			if got["one"] != "abc" || got["two"] != "d" || len(cp.cp) != 4 {
+				t.Fatalf("replay %v, %d cursors", got, len(cp.cp))
+			}
+		})
+	}
+}

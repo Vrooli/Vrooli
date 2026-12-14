@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { BacklogCard } from "../components/backlog/backlog-card";
+import { ProgressFill } from "../components/ui/progress-fill";
 import { EntityFileWorkspace } from "../components/files/entity-file-workspace";
 import type { FileActionType } from "../components/files/entity-file-browser";
 import { DetailPageHeader } from "../components/detail/DetailPageHeader";
@@ -37,7 +38,7 @@ import { FileServiceProvider } from "../contexts/FileServiceContext";
 import { GOAL_LENSES } from "../components/detail/lens-options";
 import { ConfirmDialog } from "../components/ui/confirm-dialog";
 import { Drawer } from "../components/ui/drawer";
-import { Input } from "../components/ui/input";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { MarkdownRenderer } from "@vrooli/react-component-library/markdown-renderer/0";
 import type { ActionMenuItem } from "../components/ui/action-menu";
 import { ErrorState } from "../components/ui/error-state";
@@ -47,7 +48,7 @@ import { actionTargetSuffix } from "../lib/next-action-target";
 import { ActionButton } from "../components/ui/action-button";
 import { useTransitionKind } from "../hooks/useTransitionCatalog";
 import { useActionMutation } from "../hooks/useActionMutation";
-import { useToast } from "../hooks/useToast";
+import { useNotification } from "../hooks/useNotification";
 import { goalsService } from "../services/goals-service";
 import { transitionService } from "../services/transition-service";
 import { nextActionService, type NextActionEffect } from "../services/next-action-service";
@@ -157,7 +158,7 @@ function ScopeEntityCard({ refId, entities }: { refId: string; entities?: GoalSc
       <button
         type="button"
         onClick={() => navigate(backlogDetailPath(item.kind, item.name))}
-        className="w-full rounded-lg border border-slate-800/80 bg-slate-900/50 p-2.5 text-left transition-colors hover:border-slate-700/80 hover:bg-slate-800/60"
+        className="w-full rounded-lg border border-slate-800/80 bg-slate-900/50 p-2.5 text-left transition-colors hover:border-slate-700/80 hover:bg-app-surface-muted/60"
         data-testid={`goal-ref-card-${refId}`}
       >
         <BacklogCard item={item} />
@@ -202,8 +203,8 @@ function ScopeProgress({ scope }: { scope: GoalScope }) {
           </span>
         )}
       </div>
-      <div className="h-2.5 overflow-hidden rounded-full bg-slate-800" aria-label={`Goal progress ${pct}%`}>
-        <div className="h-full bg-emerald-500" style={{ width: `${pct}%` }} />
+      <div className="h-2.5 overflow-hidden rounded-full bg-app-surface-muted" aria-label={`Goal progress ${pct}%`}>
+        <ProgressFill value={pct} fillClassName="text-emerald-500" />
       </div>
       <div className="grid gap-2 text-sm sm:grid-cols-4">
         <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
@@ -246,9 +247,9 @@ function ScopeHistory({ goal }: { goal: GoalWithScope["goal"] }) {
           className="grid grid-cols-[1.4fr_0.8fr_0.8fr_0.8fr] border-b border-slate-900 px-3 py-2 text-sm last:border-b-0"
         >
           <span className="text-slate-300">{snapshot.at ? formatRelativeTime(snapshot.at) : "Unknown"}</span>
-          <span className="text-slate-400">{snapshot.targetCount}</span>
-          <span className="text-slate-400">{snapshot.closureSize}</span>
-          <span className="text-slate-400">{snapshot.completed}</span>
+          <span className="text-app-muted-foreground">{snapshot.targetCount}</span>
+          <span className="text-app-muted-foreground">{snapshot.closureSize}</span>
+          <span className="text-app-muted-foreground">{snapshot.completed}</span>
         </div>
       ))}
     </div>
@@ -286,13 +287,13 @@ function MilestoneGroups({ milestones, entities, highlightMilestone, onEdit, onA
         >
         <DetailSection
           title={milestone.title || milestone.name}
-          action={<div className="flex gap-1"><button type="button" onClick={() => onManageItems(milestone)} className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white" aria-label={`Manage ${milestone.title || milestone.name} items`}><Target className="h-3.5 w-3.5" /></button><button type="button" onClick={() => onEdit(milestone)} className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white" aria-label={`Edit ${milestone.title || milestone.name}`}><Edit className="h-3.5 w-3.5" /></button><button type="button" onClick={() => onArchive(milestone)} className="rounded p-1 text-slate-400 hover:bg-red-500/10 hover:text-red-300" aria-label={`Archive ${milestone.title || milestone.name}`}><Archive className="h-3.5 w-3.5" /></button></div>}
+          action={<div className="flex gap-1"><button type="button" onClick={() => onManageItems(milestone)} className="rounded p-1 text-app-muted-foreground hover:bg-white/10 hover:text-white" aria-label={`Manage ${milestone.title || milestone.name} items`}><Target className="h-3.5 w-3.5" /></button><button type="button" onClick={() => onEdit(milestone)} className="rounded p-1 text-app-muted-foreground hover:bg-white/10 hover:text-white" aria-label={`Edit ${milestone.title || milestone.name}`}><Edit className="h-3.5 w-3.5" /></button><button type="button" onClick={() => onArchive(milestone)} className="rounded p-1 text-app-muted-foreground hover:bg-red-500/10 hover:text-red-300" aria-label={`Archive ${milestone.title || milestone.name}`}><Archive className="h-3.5 w-3.5" /></button></div>}
           storageKey={`goal.milestone.${milestone.name}`}
           className="first:mt-0"
           data-testid={`goal-milestone-${milestone.name}`}
         >
           <div className="space-y-3">
-            {milestone.description && <p className="text-sm text-slate-400">{milestone.description}</p>}
+            {milestone.description && <p className="text-sm text-app-muted-foreground">{milestone.description}</p>}
             <p className="text-xs font-medium uppercase tracking-wider text-slate-500">{milestone.items.length} assigned</p>
             <RefList refs={milestone.items} emptyText="No work assigned to this milestone yet." entities={entities} />
           </div>
@@ -308,7 +309,7 @@ export function GoalDetailsPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
-  const { notify } = useToast();
+  const { notify } = useNotification();
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [activeTab, setActiveTab] = useState<GoalTab>(() => isGoalTab(searchParams.get("tab")) ? searchParams.get("tab") as GoalTab : "overview");
@@ -660,7 +661,7 @@ export function GoalDetailsPage() {
       <div className={activeTab === "files" ? "flex h-full min-h-0 min-w-0 flex-col" : "min-w-0 space-y-4"} data-testid={selectors.goalDetails.page}>
         {activeTab === "overview" && <DetailSection title="Overview" icon={ENTITY_TYPE_ICONS.goal} hideDivider data-testid="goal-overview">
           <div className="space-y-4">
-            <DetailSection title="Description" action={<button type="button" onClick={() => { setGoalDraft({ title: goal.title, description: goal.description ?? "", priority: goal.priority }); setGoalEditorOpen(true); }} className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white" aria-label="Edit goal description"><Edit className="h-3.5 w-3.5" /></button>}>
+            <DetailSection title="Description" action={<button type="button" onClick={() => { setGoalDraft({ title: goal.title, description: goal.description ?? "", priority: goal.priority }); setGoalEditorOpen(true); }} className="rounded p-1 text-app-muted-foreground hover:bg-white/10 hover:text-white" aria-label="Edit goal description"><Edit className="h-3.5 w-3.5" /></button>}>
               <MarkdownRenderer content={goal.description || "No description provided."} className="prose-sm-slate text-sm leading-relaxed text-slate-300" />
             </DetailSection>
             <div className="grid grid-cols-2 gap-2">
@@ -702,7 +703,7 @@ export function GoalDetailsPage() {
                       type="button"
                       onClick={() => changePriority(1)}
                       disabled={busy || goal.priority >= MAX_PRIORITY}
-                      className="rounded p-0.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200 disabled:opacity-40"
+                      className="rounded p-0.5 text-app-muted-foreground hover:bg-app-surface-muted hover:text-slate-200 disabled:opacity-40"
                       aria-label="Raise goal priority"
                       data-testid="goal-priority-up"
                     >
@@ -712,7 +713,7 @@ export function GoalDetailsPage() {
                       type="button"
                       onClick={() => changePriority(-1)}
                       disabled={busy || goal.priority <= MIN_PRIORITY}
-                      className="rounded p-0.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200 disabled:opacity-40"
+                      className="rounded p-0.5 text-app-muted-foreground hover:bg-app-surface-muted hover:text-slate-200 disabled:opacity-40"
                       aria-label="Lower goal priority"
                       data-testid="goal-priority-down"
                     >
@@ -741,22 +742,22 @@ export function GoalDetailsPage() {
             <div className="flex flex-wrap gap-6 text-xs text-slate-500">
               <div>
                 <span className="uppercase tracking-wider">Name</span>{" "}
-                <span className="text-slate-400">{goal.name}</span>
+                <span className="text-app-muted-foreground">{goal.name}</span>
               </div>
               <div>
                 <span className="uppercase tracking-wider">Created</span>{" "}
-                <span className="text-slate-400">{goal.created ? formatRelativeTime(goal.created) : "unknown"}</span>
+                <span className="text-app-muted-foreground">{goal.created ? formatRelativeTime(goal.created) : "unknown"}</span>
               </div>
               <div>
                 <span className="uppercase tracking-wider">Updated</span>{" "}
-                <span className="text-slate-400">{goal.updated ? formatRelativeTime(goal.updated) : "never"}</span>
+                <span className="text-app-muted-foreground">{goal.updated ? formatRelativeTime(goal.updated) : "never"}</span>
               </div>
             </div>
           </div>
         </DetailSection>}
 
         {activeTab === "overview" && <DetailSection title="Targets" icon={Target} storageKey="goal.targets" data-testid="goal-targets" action={<button type="button" onClick={() => { if (backlogItems.length === 0) void fetchBacklog(); setTargetEditorOpen(true); }} className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-cyan-300 hover:bg-cyan-500/10"><Plus className="h-3.5 w-3.5" />Add</button>}>
-          {goal.targets.length === 0 ? <p className="text-sm text-slate-500">This goal does not have explicit targets yet.</p> : <div className="flex flex-wrap gap-2">{goal.targets.map((target) => <span key={target} className="inline-flex items-center gap-1 rounded-full border border-slate-800 bg-slate-900 pr-1"><RefChip refId={target} /><button type="button" onClick={() => removeGoalTargetMutation.mutate(target)} disabled={removeGoalTargetMutation.isPending} className="rounded-full p-1 text-slate-400 hover:bg-red-500/15 hover:text-red-300" aria-label={`Remove ${target} from goal`}><X className="h-3.5 w-3.5" /></button></span>)}</div>}
+          {goal.targets.length === 0 ? <p className="text-sm text-slate-500">This goal does not have explicit targets yet.</p> : <div className="flex flex-wrap gap-2">{goal.targets.map((target) => <span key={target} className="inline-flex items-center gap-1 rounded-full border border-slate-800 bg-slate-900 pr-1"><RefChip refId={target} /><button type="button" onClick={() => removeGoalTargetMutation.mutate(target)} disabled={removeGoalTargetMutation.isPending} className="rounded-full p-1 text-app-muted-foreground hover:bg-red-500/15 hover:text-red-300" aria-label={`Remove ${target} from goal`}><X className="h-3.5 w-3.5" /></button></span>)}</div>}
         </DetailSection>}
 
         {activeTab === "overview" && <DetailSection title="Scope Progress" icon={Workflow} storageKey="goal.scope-progress" data-testid="goal-scope">
@@ -782,7 +783,7 @@ export function GoalDetailsPage() {
         {activeTab === "decide" && (
           <section className="space-y-4" data-testid="goal-decide">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div><h2 className="text-lg font-semibold text-slate-100">Goal decisions</h2><p className="text-sm text-slate-400">Plan the goal or discover bounded work, then approve typed proposals here.</p></div>
+              <div><h2 className="text-lg font-semibold text-slate-100">Goal decisions</h2><p className="text-sm text-app-muted-foreground">Plan the goal or discover bounded work, then approve typed proposals here.</p></div>
               <div className="flex gap-2">
                 <ActionButton
                   actionId="plan_goal"
@@ -853,13 +854,13 @@ export function GoalDetailsPage() {
         description="Milestones group goal work without changing the goal's target scope."
         footer={<div className="flex justify-end gap-3"><Button variant="ghost" data-swarm-outline="true" onClick={() => { setMilestoneEditor(null); setMilestoneDraft(null); }} disabled={saveMilestoneMutation.isPending}>Cancel</Button><Button onClick={() => milestoneDraft && saveMilestoneMutation.mutate(milestoneDraft)} disabled={saveMilestoneMutation.isPending || !milestoneDraft?.name.trim() || !milestoneDraft?.title.trim()}>{saveMilestoneMutation.isPending ? "Saving..." : "Save milestone"}</Button></div>}
       >
-        {milestoneDraft && <div className="space-y-4 p-4"><div><label htmlFor="milestone-name" className="text-sm text-slate-200">Name</label><Input id="milestone-name" value={milestoneDraft.name} disabled={Boolean(milestoneEditor)} onChange={(event) => setMilestoneDraft({ ...milestoneDraft, name: event.target.value })} className="mt-2" /></div><div><label htmlFor="milestone-title" className="text-sm text-slate-200">Title</label><Input id="milestone-title" value={milestoneDraft.title} onChange={(event) => setMilestoneDraft({ ...milestoneDraft, title: event.target.value })} className="mt-2" /></div><div><label htmlFor="milestone-description" className="text-sm text-slate-200">Description</label><textarea id="milestone-description" value={milestoneDraft.description ?? ""} onChange={(event) => setMilestoneDraft({ ...milestoneDraft, description: event.target.value })} className="mt-2 w-full rounded-lg border border-white/10 bg-slate-800/50 px-3 py-2 text-sm text-slate-100" rows={5} /></div>{saveMilestoneMutation.errorDescription && <p role="alert" className="text-sm text-red-300">{saveMilestoneMutation.errorDescription.message}</p>}</div>}
+        {milestoneDraft && <div className="space-y-4 p-4"><div><label htmlFor="milestone-name" className="text-sm text-slate-200">Name</label><Input id="milestone-name" value={milestoneDraft.name} disabled={Boolean(milestoneEditor)} onChange={(event) => setMilestoneDraft({ ...milestoneDraft, name: event.target.value })} className="mt-2" /></div><div><label htmlFor="milestone-title" className="text-sm text-slate-200">Title</label><Input id="milestone-title" value={milestoneDraft.title} onChange={(event) => setMilestoneDraft({ ...milestoneDraft, title: event.target.value })} className="mt-2" /></div><div><label htmlFor="milestone-description" className="text-sm text-slate-200">Description</label><textarea id="milestone-description" value={milestoneDraft.description ?? ""} onChange={(event) => setMilestoneDraft({ ...milestoneDraft, description: event.target.value })} className="mt-2 w-full rounded-lg border border-white/10 bg-app-surface-muted/50 px-3 py-2 text-sm text-slate-100" rows={5} /></div>{saveMilestoneMutation.errorDescription && <p role="alert" className="text-sm text-red-300">{saveMilestoneMutation.errorDescription.message}</p>}</div>}
       </Drawer>
       <Drawer isOpen={goalEditorOpen} onClose={() => !updateGoalMutation.isPending && setGoalEditorOpen(false)} title="Edit goal" description="Update the goal's outcome, description, and priority." footer={<div className="flex justify-end gap-3"><Button variant="ghost" data-swarm-outline="true" onClick={() => setGoalEditorOpen(false)} disabled={updateGoalMutation.isPending}>Cancel</Button><Button onClick={() => updateGoalMutation.mutate(goalDraft)} disabled={updateGoalMutation.isPending || !goalDraft.title.trim()}>{updateGoalMutation.isPending ? "Saving..." : "Save goal"}</Button></div>}>
-        <div className="space-y-4 p-4"><div><label htmlFor="goal-title" className="text-sm text-slate-200">Title</label><Input id="goal-title" value={goalDraft.title} onChange={(event) => setGoalDraft({ ...goalDraft, title: event.target.value })} className="mt-2" /></div><div><label htmlFor="goal-description" className="text-sm text-slate-200">Description</label><textarea id="goal-description" value={goalDraft.description} onChange={(event) => setGoalDraft({ ...goalDraft, description: event.target.value })} rows={8} className="mt-2 w-full rounded-lg border border-white/10 bg-slate-800/50 px-3 py-2 text-sm text-slate-100" /></div><div><label htmlFor="goal-priority" className="text-sm text-slate-200">Priority</label><Input id="goal-priority" type="number" min={MIN_PRIORITY} max={MAX_PRIORITY} value={goalDraft.priority} onChange={(event) => setGoalDraft({ ...goalDraft, priority: Number(event.target.value) })} className="mt-2" /></div>{updateGoalMutation.errorDescription && <p role="alert" className="text-sm text-red-300">{updateGoalMutation.errorDescription.message}</p>}</div>
+        <div className="space-y-4 p-4"><div><label htmlFor="goal-title" className="text-sm text-slate-200">Title</label><Input id="goal-title" value={goalDraft.title} onChange={(event) => setGoalDraft({ ...goalDraft, title: event.target.value })} className="mt-2" /></div><div><label htmlFor="goal-description" className="text-sm text-slate-200">Description</label><textarea id="goal-description" value={goalDraft.description} onChange={(event) => setGoalDraft({ ...goalDraft, description: event.target.value })} rows={8} className="mt-2 w-full rounded-lg border border-white/10 bg-app-surface-muted/50 px-3 py-2 text-sm text-slate-100" /></div><div><label htmlFor="goal-priority" className="text-sm text-slate-200">Priority</label><Input id="goal-priority" type="number" min={MIN_PRIORITY} max={MAX_PRIORITY} value={goalDraft.priority} onChange={(event) => setGoalDraft({ ...goalDraft, priority: Number(event.target.value) })} className="mt-2" /></div>{updateGoalMutation.errorDescription && <p role="alert" className="text-sm text-red-300">{updateGoalMutation.errorDescription.message}</p>}</div>
       </Drawer>
       <Drawer isOpen={targetEditorOpen} onClose={() => setTargetEditorOpen(false)} title="Add target" description="Choose an explicit backlog item for this goal.">
-        <div className="space-y-2 p-4">{backlogItems.filter((item) => !item.archivedAt && !goal.targets.includes(`${item.kind}/${item.name}`)).map((item) => <button key={`${item.kind}/${item.name}`} type="button" onClick={() => addGoalTargetMutation.mutate(`${item.kind}/${item.name}`, { onSuccess: () => setTargetEditorOpen(false) })} disabled={addGoalTargetMutation.isPending} className="flex w-full items-center justify-between rounded-lg border border-white/10 px-3 py-2 text-left text-sm text-slate-200 hover:border-cyan-500/40 hover:bg-slate-800"><span className="truncate">{item.title || item.name}</span><span className="ml-3 text-xs text-slate-500">{item.kind}/{item.name}</span></button>)}{backlogItems.length === 0 && <p className="text-sm text-slate-500">Loading backlog items…</p>}{addGoalTargetMutation.errorDescription && <p role="alert" className="text-sm text-red-300">{addGoalTargetMutation.errorDescription.message}</p>}</div>
+        <div className="space-y-2 p-4">{backlogItems.filter((item) => !item.archivedAt && !goal.targets.includes(`${item.kind}/${item.name}`)).map((item) => <button key={`${item.kind}/${item.name}`} type="button" onClick={() => addGoalTargetMutation.mutate(`${item.kind}/${item.name}`, { onSuccess: () => setTargetEditorOpen(false) })} disabled={addGoalTargetMutation.isPending} className="flex w-full items-center justify-between rounded-lg border border-white/10 px-3 py-2 text-left text-sm text-slate-200 hover:border-cyan-500/40 hover:bg-app-surface-muted"><span className="truncate">{item.title || item.name}</span><span className="ml-3 text-xs text-slate-500">{item.kind}/{item.name}</span></button>)}{backlogItems.length === 0 && <p className="text-sm text-slate-500">Loading backlog items…</p>}{addGoalTargetMutation.errorDescription && <p role="alert" className="text-sm text-red-300">{addGoalTargetMutation.errorDescription.message}</p>}</div>
       </Drawer>
       <Drawer isOpen={Boolean(milestoneItemEditor)} onClose={() => !updateMilestoneItemsMutation.isPending && setMilestoneItemEditor(null)} title="Manage milestone items" description="Assign goal-scope items to this milestone.">
         <div className="space-y-2 p-4">{scope.closure.map((ref) => <label key={ref} className="flex cursor-pointer items-center gap-3 rounded-lg border border-white/10 px-3 py-2 text-sm text-slate-200"><input type="checkbox" checked={milestoneItemDraft.includes(ref)} onChange={() => setMilestoneItemDraft((current) => current.includes(ref) ? current.filter((item) => item !== ref) : [...current, ref])} /><span>{ref}</span></label>)}{updateMilestoneItemsMutation.errorDescription && <p role="alert" className="text-sm text-red-300">{updateMilestoneItemsMutation.errorDescription.message}</p>}</div>

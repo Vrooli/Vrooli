@@ -26,7 +26,7 @@ export function EnableAudioBanner({ onEnable, onDismiss }: EnableAudioBannerProp
         {enabling ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />}
         <span>{enabling ? "Enabling…" : "Enable voice"}</span>
       </button>
-      <button type="button" onClick={onDismiss} disabled={enabling} className="shrink-0 rounded border border-slate-600 bg-slate-800 p-1 text-slate-300 disabled:opacity-60" aria-label="Dismiss audio notice">
+      <button type="button" onClick={onDismiss} disabled={enabling} className="shrink-0 rounded border border-slate-600 bg-app-surface-muted p-1 text-slate-300 disabled:opacity-60" aria-label="Dismiss audio notice">
         <X className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
     </div>

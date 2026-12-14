@@ -66,7 +66,11 @@ async function reacquireWebAccessToken(): Promise<string | null> {
   if (current) return current.accessToken;
   if (accessTokenRequest) return accessTokenRequest;
   const generation = authGeneration;
-  const request = authClient.request<{ access_token?: string; expires_at?: string }>("/api/v1/auth/subscription/access-token", { method: "GET" })
+  // Shared by unrelated requests. A caller cancelling must not cancel this
+  // refresh, but a stalled refresh must not poison every subsequent retry.
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), 20_000);
+  const request = authClient.request<{ access_token?: string; expires_at?: string }>("/api/v1/auth/subscription/access-token", { method: "GET", signal: controller.signal })
     .then((result) => generation === authGeneration
       ? cacheWebAccessToken(result.access_token ?? "", result.expires_at ?? "")
       : null)
@@ -77,7 +81,10 @@ async function reacquireWebAccessToken(): Promise<string | null> {
       if (cause instanceof APIError && cause.code === "subscription_sign_in_required") return null;
       throw cause;
     })
-    .finally(() => { if (accessTokenRequest === request) accessTokenRequest = null; });
+    .finally(() => {
+      clearTimeout(deadline);
+      if (accessTokenRequest === request) accessTokenRequest = null;
+    });
   accessTokenRequest = request;
   return request;
 }

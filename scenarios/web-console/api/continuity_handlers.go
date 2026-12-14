@@ -97,16 +97,8 @@ func (s *Server) Publish(ctx context.Context, limit int) (continuity.Publication
 	return report, err
 }
 
-func (s *Server) Search(ctx context.Context, query, state, agent, cwd, createdAfter, sessionID, agentSessionID, title, topicSummary string, limit int) ([]continuity.SearchMatch, bool, int64, int64, error) {
-	var after time.Time
-	var err error
-	if strings.TrimSpace(createdAfter) != "" {
-		after, err = time.Parse(time.RFC3339, createdAfter)
-		if err != nil {
-			return nil, false, 0, 0, fmt.Errorf("created_after must be RFC3339: %w", err)
-		}
-	}
-	return continuity.SearchLocalWithOptions(ctx, s.reads(), continuity.SearchOptions{Query: query, State: state, AgentType: agent, CWD: cwd, CreatedAfter: after, Limit: limit, SessionID: sessionID, AgentSessionID: agentSessionID, Title: title, TopicSummary: topicSummary})
+func (s *Server) Search(ctx context.Context, options continuity.SearchOptions) ([]continuity.SearchMatch, bool, int64, int64, error) {
+	return continuity.SearchLocalWithOptions(ctx, s.reads(), options)
 }
 
 func (s *Server) Receipt(ctx context.Context, operationID string) (continuity.Receipt, error) {

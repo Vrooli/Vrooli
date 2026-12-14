@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Minus, Plus, Scan } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
-import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { useTranslation } from "react-i18next";
 import type { SurfaceSize } from "./remoteSurface";
 

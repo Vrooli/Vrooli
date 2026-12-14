@@ -341,10 +341,13 @@ func (c *OllamaChecker) Check(ctx context.Context) (Status, string) {
 // ScenarioChecker probes the selected peer's health endpoint. Discovery is
 // shared with feature calls, so bundled dependencies need no control-plane CLI.
 type ScenarioChecker struct {
-	Slug       string
-	ResolveURL func(context.Context, string) (string, error)
-	Client     *http.Client
-	Timeout    time.Duration
+	Slug            string
+	ActionKind      ActionKind
+	ActionLabel     string
+	OperatorCommand string
+	ResolveURL      func(context.Context, string) (string, error)
+	Client          *http.Client
+	Timeout         time.Duration
 }
 
 func (c *ScenarioChecker) Check(ctx context.Context) (Status, string) {
@@ -353,8 +356,16 @@ func (c *ScenarioChecker) Check(ctx context.Context) (Status, string) {
 }
 
 func (c *ScenarioChecker) CheckResult(ctx context.Context) CheckResult {
+	withRecovery := func(result CheckResult) CheckResult {
+		if result.Status == StatusUnavailable {
+			result.ActionKind = c.ActionKind
+			result.ActionLabel = c.ActionLabel
+			result.OperatorCommand = c.OperatorCommand
+		}
+		return result
+	}
 	if c.Slug == "" {
-		return CheckResult{Status: StatusUnavailable, Message: "scenario slug not configured", ReasonCode: "scenario_slug_missing"}
+		return withRecovery(CheckResult{Status: StatusUnavailable, Message: "scenario slug not configured", ReasonCode: "scenario_slug_missing"})
 	}
 	timeout := c.Timeout
 	if timeout <= 0 {
@@ -369,11 +380,11 @@ func (c *ScenarioChecker) CheckResult(ctx context.Context) CheckResult {
 	}
 	base, err := resolve(probeCtx, c.Slug)
 	if err != nil {
-		return CheckResult{Status: StatusUnavailable, Message: "scenario is not available: " + c.Slug, ReasonCode: "scenario_not_reachable"}
+		return withRecovery(CheckResult{Status: StatusUnavailable, Message: "scenario is not available: " + c.Slug, ReasonCode: "scenario_not_reachable"})
 	}
 	req, err := http.NewRequestWithContext(probeCtx, http.MethodGet, strings.TrimRight(base, "/")+"/health", nil)
 	if err != nil {
-		return CheckResult{Status: StatusUnknown, Message: "scenario health address is invalid", ReasonCode: "scenario_health_address_invalid"}
+		return withRecovery(CheckResult{Status: StatusUnknown, Message: "scenario health address is invalid", ReasonCode: "scenario_health_address_invalid"})
 	}
 	client := c.Client
 	if client == nil {
@@ -381,7 +392,7 @@ func (c *ScenarioChecker) CheckResult(ctx context.Context) CheckResult {
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return CheckResult{Status: StatusUnavailable, Message: "scenario health is not reachable", ReasonCode: "scenario_not_reachable"}
+		return withRecovery(CheckResult{Status: StatusUnavailable, Message: "scenario health is not reachable", ReasonCode: "scenario_not_reachable"})
 	}
 	defer resp.Body.Close()
 	var health struct {
@@ -389,18 +400,18 @@ func (c *ScenarioChecker) CheckResult(ctx context.Context) CheckResult {
 		Message string `json:"message"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&health); err != nil {
-		return CheckResult{Status: StatusUnknown, Message: "scenario health response was not valid JSON", ReasonCode: "scenario_health_malformed_json"}
+		return withRecovery(CheckResult{Status: StatusUnknown, Message: "scenario health response was not valid JSON", ReasonCode: "scenario_health_malformed_json"})
 	}
 	if health.Status == "degraded" {
 		if health.Message == "" {
 			health.Message = "scenario reported degraded without a reason"
 		}
-		return CheckResult{Status: StatusUnavailable, Message: joinStatusMessage("scenario is degraded", health.Message), ReasonCode: "scenario_degraded"}
+		return withRecovery(CheckResult{Status: StatusUnavailable, Message: joinStatusMessage("scenario is degraded", health.Message), ReasonCode: "scenario_degraded"})
 	}
 	if resp.StatusCode == http.StatusOK && (health.Status == "healthy" || health.Status == "ok") {
 		return CheckResult{Status: StatusAvailable, Message: "scenario is healthy"}
 	}
-	return CheckResult{Status: StatusUnavailable, Message: "scenario health is not ready", ReasonCode: "scenario_health_not_ready"}
+	return withRecovery(CheckResult{Status: StatusUnavailable, Message: "scenario health is not ready", ReasonCode: "scenario_health_not_ready"})
 }
 
 func joinStatusMessage(prefix, detail string) string {

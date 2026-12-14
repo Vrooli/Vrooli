@@ -41,7 +41,7 @@ export function SkillsPanel({ skills, selectedSkillId, onSelectSkill, onClose }:
             <p className="mt-1 text-[11px] uppercase tracking-wide text-slate-500">
               {formatUsageLabel(skill.usage_type)} {"\u2022"} {joinParts(skill.groups)}
             </p>
-            <p className="mt-1 text-xs text-slate-400">{skill.impact_summary}</p>
+            <p className="mt-1 text-xs text-app-muted-foreground">{skill.impact_summary}</p>
           </button>
         ))}
       </div>

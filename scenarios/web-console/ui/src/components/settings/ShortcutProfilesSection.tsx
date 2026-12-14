@@ -24,9 +24,11 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, GripVertical, Info, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { GripVertical, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { Stack } from "@vrooli/react-component-library/Stack/1";
+import { Text } from "@vrooli/react-component-library/Text/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 import type { Profile as ShortcutProfile } from "@vrooli/proto-types/web-console/v1/shortcuts/shortcuts_pb";
 import { shortcutsClient } from "../../api/shortcuts";
@@ -67,10 +69,12 @@ const LABEL_CLASS = "mb-1 block text-[9.5px] font-semibold uppercase tracking-[0
 
 /** A short note under a command saying whether it will be captured. */
 function CaptureNote({
+  id,
   command,
   agentId,
   onUseGoverned,
 }: {
+  id: string;
   command: string;
   agentId: string;
   onUseGoverned: (rewritten: string) => void;
@@ -79,40 +83,24 @@ function CaptureNote({
   const assessment = assessCapture(command, agentId || undefined);
   const section = strings.settings.shortcutsSection;
 
-  if (assessment.verdict === "governed") {
-    return (
-      <p data-testid="capture-note-governed" className="flex items-start gap-2 rounded-lg border border-wc-success/30 bg-wc-success/[0.07] px-2.5 py-2 text-[11px] text-wc-success">
-        <Check className="mt-px h-3 w-3 shrink-0" aria-hidden />
-        <span>{t(section.captureGoverned, { via: assessment.via ?? "" })}</span>
-      </p>
-    );
-  }
-  if (assessment.verdict === "independent") {
-    return (
-      <p data-testid="capture-note-independent" className="flex items-start gap-2 text-[11px] text-wc-text-muted">
-        <Info className="mt-px h-3 w-3 shrink-0" aria-hidden />
-        <span>{t(section.captureIndependent)}</span>
-      </p>
-    );
-  }
-  if (assessment.verdict !== "path-dependent") return null;
-
+  if (assessment.verdict === "empty" || assessment.verdict === "not-an-agent") return null;
   const rewritten = governedRewrite(command, agentId);
+  const note = assessment.verdict === "governed"
+    ? t(section.captureGoverned, { via: assessment.via ?? "" })
+    : assessment.verdict === "independent" ? t(section.captureIndependent) : t(section.capturePathDependent);
+  const kind = assessment.verdict === "path-dependent" ? "warning" : assessment.verdict;
   return (
-    <p data-testid="capture-note-warning" className="flex flex-wrap items-start gap-2 rounded-lg border border-wc-warning/35 bg-wc-warning/[0.07] px-2.5 py-2 text-[11px] text-wc-warning">
-      <TriangleAlert className="mt-px h-3 w-3 shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1">{t(section.capturePathDependent)}</span>
+    <Stack gap="xs" align="start">
+      <Text as="p" textStyle="body" tone="muted" id={id} data-testid={`capture-note-${kind}`}>
+        {note}
+      </Text>
       {rewritten && (
-        <button
-          type="button"
-          data-testid="capture-use-governed"
-          className="shrink-0 rounded-md border border-wc-warning/50 px-2 py-0.5 font-semibold"
-          onClick={() => { onUseGoverned(rewritten); }}
-        >
+        <Button type="button" size="sm" variant="outline" data-testid="capture-use-governed"
+          onClick={() => { onUseGoverned(rewritten); }}>
           {t(section.useGovernedLaunch)}
-        </button>
+        </Button>
       )}
-    </p>
+    </Stack>
   );
 }
 
@@ -317,6 +305,7 @@ function ShortcutEditor({
               <label htmlFor={`entry-command-${entry.uid}`} className={LABEL_CLASS}>{t(section.commandLabel)}</label>
               <textarea
                 id={`entry-command-${entry.uid}`}
+                aria-describedby={entry.agentId && entry.command.trim() ? `capture-${entry.uid}` : undefined}
                 data-testid={`entry-command-${entry.uid}`}
                 rows={2}
                 placeholder={t(section.commandPlaceholder)}
@@ -325,6 +314,16 @@ function ShortcutEditor({
                 onChange={(event) => { updateEntry(entry.uid, "command", event.target.value); }}
               />
             </div>
+            <CaptureNote
+              id={`capture-${entry.uid}`}
+              command={entry.command}
+              agentId={entry.agentId}
+              onUseGoverned={(rewritten) => {
+                updateEntry(entry.uid, "command", rewritten);
+                // The action disappears once the command is routed.
+                document.getElementById(`entry-command-${entry.uid}`)?.focus();
+              }}
+            />
 
             <div>
               <label htmlFor={`entry-description-${entry.uid}`} className={LABEL_CLASS}>{t(section.descriptionLabel)}</label>
@@ -337,12 +336,6 @@ function ShortcutEditor({
                 onChange={(event) => { updateEntry(entry.uid, "description", event.target.value); }}
               />
             </div>
-
-            <CaptureNote
-              command={entry.command}
-              agentId={entry.agentId}
-              onUseGoverned={(rewritten) => { updateEntry(entry.uid, "command", rewritten); }}
-            />
           </div>
         ))}
       </div>

@@ -14,7 +14,7 @@ import {
 } from "@vrooli/proto-types/search-hub/v1/routing/routing_pb";
 
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { runQuery } from "../../api/search";
 
 const scenarioSlug = /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/;

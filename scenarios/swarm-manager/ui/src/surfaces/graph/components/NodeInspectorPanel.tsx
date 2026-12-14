@@ -18,8 +18,9 @@ import { FocusActionsSection } from "./FocusActionsSection";
 import { SetAsGoalDialog } from "../../../components/goals/SetAsGoalDialog";
 import { backlogGoalTarget, type GoalTarget } from "../../../components/goals/goal-target";
 import { cn } from "../../../lib/utils";
+import { ProgressFill } from "../../../components/ui/progress-fill";
 import { useNodeGoalBadges } from "../hooks/useGoalMembership";
-import { StatusBadge } from "../../../components/detail/StatusBadge";
+import { BacklogStatusControl } from "../../../components/detail/BacklogStatusControl";
 import { API_ENDPOINTS } from "../../../lib/api-endpoints";
 import { defaultApiClient } from "../../../lib/api-client";
 import { backlogService } from "../../../services";
@@ -69,8 +70,8 @@ function EntityMeta({ data }: { data: GraphNodeData }) {
     case "backlog": {
       const d = data as BacklogGraphNodeData;
       return (
-        <div className="flex items-center gap-2 text-xs text-slate-400">
-          <span className="rounded bg-slate-800 px-1.5 py-0.5 font-medium capitalize">{d.kind}</span>
+        <div className="flex items-center gap-2 text-xs text-app-muted-foreground">
+          <span className="rounded bg-app-surface-muted px-1.5 py-0.5 font-medium capitalize">{d.kind}</span>
           {d.priority > 0 && <span>P{d.priority}</span>}
           {d.activeExecutionStatus && (
             <span className="text-amber-400">Running</span>
@@ -85,26 +86,26 @@ function EntityMeta({ data }: { data: GraphNodeData }) {
       const pct = Math.round((rollup.completed / rollup.total) * 100);
       return (
         <div className="flex flex-col gap-1">
-          <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+          <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-app-surface-muted">
             {rollup.completed > 0 && (
-              <div className="bg-emerald-500" style={{ width: `${(rollup.completed / rollup.total) * 100}%` }} />
+              <ProgressFill value={(rollup.completed / rollup.total) * 100} fillClassName="text-emerald-500" />
             )}
             {rollup.in_progress > 0 && (
-              <div className="bg-cyan-500" style={{ width: `${(rollup.in_progress / rollup.total) * 100}%` }} />
+              <ProgressFill value={(rollup.in_progress / rollup.total) * 100} fillClassName="text-cyan-500" />
             )}
             {rollup.failed > 0 && (
-              <div className="bg-red-500" style={{ width: `${(rollup.failed / rollup.total) * 100}%` }} />
+              <ProgressFill value={(rollup.failed / rollup.total) * 100} fillClassName="text-red-500" />
             )}
           </div>
-          <span className="text-xs text-slate-400">{pct}% complete ({rollup.completed}/{rollup.total})</span>
+          <span className="text-xs text-app-muted-foreground">{pct}% complete ({rollup.completed}/{rollup.total})</span>
         </div>
       );
     }
     case "execution": {
       const d = data;
       return (
-        <div className="flex items-center gap-2 text-xs text-slate-400">
-          <span className="rounded bg-slate-800 px-1.5 py-0.5 font-medium capitalize">{d.mode}</span>
+        <div className="flex items-center gap-2 text-xs text-app-muted-foreground">
+          <span className="rounded bg-app-surface-muted px-1.5 py-0.5 font-medium capitalize">{d.mode}</span>
           <span className="truncate">{d.backlogName}</span>
         </div>
       );
@@ -112,7 +113,7 @@ function EntityMeta({ data }: { data: GraphNodeData }) {
     case "scenario": {
       const d = data;
       return (
-        <div className="text-xs text-slate-400">
+        <div className="text-xs text-app-muted-foreground">
           <span className="capitalize">{d.name}</span>
         </div>
       );
@@ -120,13 +121,13 @@ function EntityMeta({ data }: { data: GraphNodeData }) {
     case "capture": {
       const d = data;
       return (
-        <p className="line-clamp-2 text-xs text-slate-400">{d.text}</p>
+        <p className="line-clamp-2 text-xs text-app-muted-foreground">{d.text}</p>
       );
     }
     case "agent-activity": {
       const d = data;
       return (
-        <div className="flex items-center gap-2 text-xs text-slate-400">
+        <div className="flex items-center gap-2 text-xs text-app-muted-foreground">
           <span className="capitalize">{d.purpose}</span>
           <span className="truncate text-slate-500">{d.ownerName}</span>
         </div>
@@ -135,7 +136,7 @@ function EntityMeta({ data }: { data: GraphNodeData }) {
     case "agent-run": {
       const d = data;
       return (
-        <div className="text-xs text-slate-400 font-mono">
+        <div className="text-xs text-app-muted-foreground font-mono">
           {d.runId}
         </div>
       );
@@ -269,12 +270,12 @@ export function NodeInspectorPanel() {
       <div className="flex flex-col gap-3">
         {/* Entity type + status */}
         <div className="flex items-center gap-2">
-          <span className="rounded-full bg-slate-700/60 px-2 py-0.5 text-xs font-medium uppercase tracking-wider text-slate-400">
+          <span className="rounded-full bg-slate-700/60 px-2 py-0.5 text-xs font-medium uppercase tracking-wider text-app-muted-foreground">
             {entityType === "agent-activity" ? "activity" : entityType === "agent-run" ? "run" : entityType}
           </span>
           {nodeData.status && (
             entityType === "backlog" && !LOCKED_STATUSES.has(nodeData.status as BacklogStatus) ? (
-              <StatusBadge
+              <BacklogStatusControl
                 status={nodeData.status}
                 onStatusChange={(newStatus) => {
                   const d = nodeData as BacklogGraphNodeData;

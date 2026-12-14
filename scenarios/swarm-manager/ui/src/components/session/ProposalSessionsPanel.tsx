@@ -150,7 +150,7 @@ export function ProposalSessionsPanel({ target }: ProposalSessionsPanelProps) {
         <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-100">
           Proposals
           {proposals.length > 0 && (
-            <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs font-normal text-slate-400">{proposals.length}</span>
+            <span className="rounded-full bg-app-surface-muted px-2 py-0.5 text-xs font-normal text-app-muted-foreground">{proposals.length}</span>
           )}
         </h2>
         <div className="flex flex-wrap gap-2">
@@ -173,7 +173,7 @@ export function ProposalSessionsPanel({ target }: ProposalSessionsPanelProps) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-sm font-medium text-slate-100">{selectedCards.size} proposal{selectedCards.size === 1 ? "" : "s"} selected</p>
-              <p className="text-xs text-slate-400">Apply the same decision and note to every selected proposal.</p>
+              <p className="text-xs text-app-muted-foreground">Apply the same decision and note to every selected proposal.</p>
             </div>
           </div>
           <input value={batchNote} disabled={batchPending} onChange={(event) => setBatchNote(event.target.value)} placeholder="Shared decision note (optional)" className="mt-3 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
@@ -190,7 +190,7 @@ export function ProposalSessionsPanel({ target }: ProposalSessionsPanelProps) {
       {error && <p className="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{error instanceof Error ? error.message : "Unable to load proposals."}</p>}
       {isLoading ? <p className="py-8 text-sm text-slate-500">Loading proposals…</p> : proposals.length === 0 ? (
         <div className="rounded-lg border border-dashed border-slate-700 p-6 text-center">
-          <p className="text-sm text-slate-400">No proposals yet.</p>
+          <p className="text-sm text-app-muted-foreground">No proposals yet.</p>
           <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500">Proposals carry an agent&apos;s recommended changes, or a documented conclusion that no changes are needed, for you to accept or reject.</p>
         </div>
       ) : proposals.map(({ session, proposal }) => {
@@ -220,9 +220,9 @@ export function ProposalSessionsPanel({ target }: ProposalSessionsPanelProps) {
               )}
               <GitPullRequestArrow className={`mt-1 h-4 w-4 shrink-0 ${noChangeRecommendation ? "text-emerald-300" : "text-violet-300"}`} aria-hidden />
               <h3 className="min-w-0 flex-1 text-base font-medium text-slate-100">{noChangeRecommendation ? proposal.status === "applied" ? "Keep recommendation accepted" : "No changes recommended" : proposal.summary || "Mutation list"}</h3>
-              <span className="shrink-0 rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300">{formatDisplayText(proposal.status)}</span>
+              <span className="shrink-0 rounded-full bg-app-surface-muted px-2 py-0.5 text-xs text-slate-300">{formatDisplayText(proposal.status)}</span>
             </div>
-            <button type="button" onClick={() => navigate(sessionDetailPath(session.id))} className="mt-0.5 block truncate text-xs text-slate-400 hover:text-cyan-300">From session: {session.title}</button>
+            <button type="button" onClick={() => navigate(sessionDetailPath(session.id))} className="mt-0.5 block truncate text-xs text-app-muted-foreground hover:text-cyan-300">From session: {session.title}</button>
             {noChangeRecommendation ? <NoChangeRecommendation proposal={proposal} /> : <ProposalReview mutations={mutations} proposal={proposal} defaultOpen={proposals.length === 1} />}
             {(proposal.parse_warnings?.length || proposal.validation_errors?.length) ? <div className="mt-3 space-y-1 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-100">{[...(proposal.parse_warnings ?? []), ...(proposal.validation_errors ?? [])].map((message) => <p key={message}>{message}</p>)}</div> : null}
             {isRevisable(proposal.status) && !selectionMode && <input value={note} onChange={(event) => setNotes((current) => ({ ...current, [proposal.id]: event.target.value }))} placeholder={proposal.status === "needs_revision" ? "Revision guidance" : "Decision note (optional)"} className="mt-3 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />}
@@ -273,7 +273,7 @@ export function ProposalReview({ mutations, proposal, base, defaultOpen = true }
         <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-slate-500" />
       </summary>
       <div className="border-t border-slate-800 px-3 py-2">
-        {mutations.length === 0 ? <p className="text-xs text-slate-400">This proposal has no individually reviewable mutations.</p> : (
+        {mutations.length === 0 ? <p className="text-xs text-app-muted-foreground">This proposal has no individually reviewable mutations.</p> : (
           <ul className="divide-y divide-slate-800/70">
             {mutations.map((mutation) => (
               <li key={mutation.id} className="py-2.5 first:pt-0 last:pb-0">

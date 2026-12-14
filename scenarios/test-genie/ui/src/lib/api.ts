@@ -176,6 +176,7 @@ export interface PhaseSettingsResponse {
 
 export interface ExecutionPlanPhase {
   name: string;
+  displayName?: string;
   description?: string;
   optional: boolean;
   estimatedDurationSeconds: number;
@@ -183,10 +184,16 @@ export interface ExecutionPlanPhase {
   estimateSource: string;
   estimateConfidence: string;
   estimateSampleSize: number;
+  selectionReasons?: string[];
+  omissionReasons?: string[];
+  policy?: { resultGating?: string };
 }
 
 export interface ExecutionPlanSummary {
   phaseCount: number;
+  budgetSeconds?: number;
+  requiredEstimatedDurationSeconds?: number;
+  budgetExceededByRequired?: boolean;
   estimatedDurationSeconds: number;
   timeoutSeconds: number;
 }
@@ -197,6 +204,8 @@ export interface ExecutionPlanPreview {
   targetId?: string;
   presetUsed?: string;
   phases: ExecutionPlanPhase[];
+  omittedPhases?: ExecutionPlanPhase[];
+  notApplicablePhases?: ExecutionPlanPhase[];
   summary: ExecutionPlanSummary;
   warnings?: string[];
 }
@@ -208,6 +217,8 @@ export interface SuiteExecutionResult {
   startedAt: string;
   completedAt: string;
   success: boolean;
+  /** Authoritative multi-state suite outcome (PASS, PARTIAL, FAIL, NOT_EVALUATED). */
+  verdict?: string;
   preset?: string;
   phases: PhaseExecutionResult[];
   phaseSummary: PhaseSummary;
@@ -866,41 +877,4 @@ export function parseAgentStructuredOutput(output: string): AgentStructuredOutpu
 export function hasStructuredOutput(output: string): boolean {
   if (!output) return false;
   return /```json\s*\{[\s\S]*\}\s*```/.test(output);
-}
-
-// PlaybooksClaim mirrors the API's claimDTO (playbooks_claims_handlers.go):
-// the concurrency-guard state for a scenario's playbooks run.
-export interface PlaybooksClaim {
-  scenario_name: string;
-  run_id: string;
-  mode: string;
-  started_by: string;
-  acquired_at: string;
-  heartbeat_at: string;
-  expires_at: string;
-  alive: boolean;
-}
-
-// fetchPlaybooksClaim returns the active playbooks claim for a scenario, or
-// null when none is held. GET /playbooks/claims/{scenario} → { claim }.
-export async function fetchPlaybooksClaim(scenario: string): Promise<PlaybooksClaim | null> {
-  const url = buildTestGenieApiUrl(`/playbooks/claims/${encodeURIComponent(scenario)}`);
-  const res = await fetch(url, {
-    headers: { "Content-Type": "application/json" },
-    cache: "no-store"
-  });
-  const payload = await parseResponse<{ claim: PlaybooksClaim | null }>(res);
-  return payload.claim ?? null;
-}
-
-// releasePlaybooksClaim force-breaks the active claim for a scenario and
-// returns the released claim. POST /playbooks/claims/{scenario}/release → { released }.
-export async function releasePlaybooksClaim(scenario: string): Promise<PlaybooksClaim> {
-  const url = buildTestGenieApiUrl(`/playbooks/claims/${encodeURIComponent(scenario)}/release`);
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" }
-  });
-  const payload = await parseResponse<{ released: PlaybooksClaim }>(res);
-  return payload.released;
 }

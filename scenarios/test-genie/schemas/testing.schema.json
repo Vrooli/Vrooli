@@ -490,12 +490,31 @@
     },
     "unit": {
       "type": "object",
-      "description": "Unit Health policy profile configuration.",
+      "description": "Test Genie unit-phase execution admission and Unit Health policy configuration.",
       "additionalProperties": false,
-      "required": [
-        "policy_profile"
-      ],
+      "required": ["policy_profile"],
       "properties": {
+        "admission": {
+          "type": "object",
+          "description": "An argv-only safety check that Test Genie runs from the scenario root before it delegates the unit phase to Unit Health.",
+          "additionalProperties": false,
+          "required": ["command", "timeout_seconds"],
+          "properties": {
+            "command": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 32,
+              "items": {"type": "string", "minLength": 1, "maxLength": 4096},
+              "description": "Executable and arguments. Each item is passed as a distinct argv value; no shell is inserted."
+            },
+            "timeout_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 120,
+              "description": "Hard upper bound for the admission command."
+            }
+          }
+        },
         "options": {
           "type": "object",
           "description": "Global unit test options",
@@ -1010,6 +1029,34 @@
         }
       }
     },
+    "external_input": {
+      "type": "object",
+      "description": "A repository-local source root outside the target directory that can affect a phase result and must be included in provider evidence identity.",
+      "additionalProperties": false,
+      "required": ["name", "path", "inputs"],
+      "properties": {
+        "name": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"},
+        "path": {"type": "string", "minLength": 1, "description": "Repository-relative directory; must resolve inside the repository."},
+        "inputs": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1},
+          "description": "Required globs rooted at path. A missing root or unmatched glob prevents evidence identity from being established."
+        },
+        "go_module": {
+          "type": "boolean",
+          "default": false,
+          "description": "Resolve ./... with go list -deps -test and include exact local module source, embed files, and go.mod/go.sum inputs."
+        },
+        "tags": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[a-zA-Z0-9_]+$"},
+          "description": "Go build tags used for module input discovery when go_module is true."
+        }
+      }
+    },
     "phase_options": {
       "type": "object",
       "description": "Phase-level preferences",
@@ -1033,6 +1080,11 @@
           "type": "string",
           "const": "http://127.0.0.1:1",
           "description": "Experience-phase test only: direct BAS discovery to an isolated loopback port that cannot reach the live BAS. Test Genie rejects this setting on every other phase."
+        },
+        "external_inputs": {
+          "type": "array",
+          "items": {"$ref": "#/definitions/external_input"},
+          "description": "Repository-local roots outside the target scenario that affect this phase. Test Genie and the validation provider include them in their evidence identities."
         },
         "budgets": {
           "type": "object",

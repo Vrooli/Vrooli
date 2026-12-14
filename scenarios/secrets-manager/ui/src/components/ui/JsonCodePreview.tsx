@@ -13,12 +13,12 @@ interface Token {
 }
 
 const TOKEN_COLORS: Record<TokenType, string> = {
-  key: "text-sky-300",
-  string: "text-emerald-300",
-  number: "text-amber-300",
-  boolean: "text-violet-300",
-  null: "text-rose-300",
-  punctuation: "text-white/50",
+  key: "text-app-info",
+  string: "text-app-success",
+  number: "text-app-warning",
+  boolean: "text-app-accent",
+  null: "text-app-danger",
+  punctuation: "text-app-foreground/50",
 };
 
 function tokenizeJson(json: string): Token[][] {
@@ -135,7 +135,7 @@ export function JsonCodePreview({ data, className = "" }: JsonCodePreviewProps) 
       <div className="flex">
         {/* Line number gutter */}
         <div
-          className="flex-shrink-0 select-none border-r border-white/10 bg-black/30 text-right text-white/30"
+          className="flex-shrink-0 select-none border-r border-app-foreground/10 bg-app-background/30 text-right text-app-foreground/30"
           style={{ width: `${gutterWidth}rem` }}
         >
           {lines.map((_, idx) => (
@@ -146,7 +146,7 @@ export function JsonCodePreview({ data, className = "" }: JsonCodePreviewProps) 
         </div>
 
         {/* Code content */}
-        <div className="flex-1 overflow-x-auto bg-black/20 pl-3 pr-4">
+        <div className="flex-1 overflow-x-auto bg-app-background/20 pl-3 pr-4">
           {lines.map((tokens, lineIdx) => (
             <div key={lineIdx} className="whitespace-pre">
               {tokens.length === 0 ? (

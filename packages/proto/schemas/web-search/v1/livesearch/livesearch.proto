@@ -19,6 +19,20 @@ service LiveSearchService {
   // exhaustion the response is returned degraded (degraded=true) without
   // hitting SearXNG.
   rpc Search(SearchRequest) returns (SearchResponse);
+
+  // SearchBound uses one explicitly selected owner connection. It shares the
+  // live search budget and never reads or writes the shared query cache.
+  rpc SearchBound(SearchBoundRequest) returns (SearchResponse);
+}
+
+message SearchBoundRequest {
+  string query = 1;
+  // Omit for ten results. Explicit limits must be between one and twenty.
+  int32 limit = 2;
+  bool synthesize = 3;
+  // The signed owner selects an exact connection and expected provider.
+  string connection = 4;
+  string provider = 5;
 }
 
 message SearchRequest {

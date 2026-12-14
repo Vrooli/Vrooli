@@ -1,18 +1,17 @@
 // DOC: docs/concepts/ARCHITECTURE.md#system-layers
 // DOC: docs/internal/SEAMS.md#1-entry-presentation
 import { lazy, Profiler, Suspense, useState, useCallback, useEffect, useMemo, useRef } from "react";
-import type { ComponentProps, PointerEvent as ReactPointerEvent } from "react";
+import type { ComponentProps } from "react";
 import { Globe, Loader2, Menu, MessageSquareText, Plus, Settings, TerminalSquare } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { strings } from "../consts/strings";
-import { SPLITTER_SIZE_PX, MIN_COLUMN_PX, MIN_ROW_PX, TERMINAL_THEMES, DEFAULT_THEME_ID } from "../consts/config";
+import { TERMINAL_THEMES, DEFAULT_THEME_ID } from "../consts/config";
 import { chromeTheme } from "../lib/chromeTheme";
 import { onProfilerRender } from "../lib/profiler";
 import { ARCHIVE_UNDO_WINDOW_MS, useSessionManager } from "../hooks/useSessionManager";
 import { useGlobalEventStream } from "../hooks/useGlobalEventStream";
-import { useConversationHydration } from "../hooks/useConversationHydration";
 import { useRoutedVoiceInput as useVoiceInput } from "../hooks/useRoutedVoiceInput";
 import { VOICE_COMMANDS } from "../hooks/voice/commands";
 import LaunchScreen from "./LaunchScreen";
@@ -23,16 +22,9 @@ import { usePressGesture } from "../hooks/usePressGesture";
 import { useWakeLockStatus } from "../stores/useWakeLockStatus";
 import { useHandoffRequestStore } from "../stores/useHandoffRequestStore";
 import { useWorkspaceStore, type PaneMetadata } from "../stores/useWorkspaceStore";
-import {
-  resolveWorkspaceLayout,
-  reconcileTrackFractions,
-  buildGridTrackTemplate,
-  updateAdjacentFractions,
-  fractionsMatch,
-} from "../lib/gridLayout";
 import { cn } from "../lib/classnames";
 import { ACTION_FAILURE_NOTICE_EVENT, errorReference, logActionFailure, type ActionFailureNotice, type ErrorInfo } from "../lib/errors";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import type { GateResult, InputIntent } from "./terminal/inputGate";
 import { uploadFile } from "../api/uploads";
 import { fetchCapabilities, installStatusOf, runCapabilityAction } from "../api/capabilities";
@@ -43,8 +35,8 @@ import { listTargetCatalog, type TargetCatalog, type TerminalTarget } from "../a
 import type { LaunchOptions } from "./TerminalLauncher";
 import ErrorBanner from "./ErrorBanner";
 import ActivationSetupCard from "./ActivationSetupCard";
-import GridSplitter from "./GridSplitter";
 import TerminalLauncher from "./TerminalLauncher";
+import { useArchiveRepair } from "./launcher/useArchiveRepair";
 import MobileToolbar from "./MobileToolbar";
 import type { MobileToolbarHandle } from "./MobileToolbar";
 import AiInput from "./AiInput";
@@ -83,7 +75,6 @@ import {
   useCrashRecoveryBanner,
   useSessionRecoveryBanner,
 } from "./banners/useRecoveryBanners";
-import WorkspaceMinimap from "./WorkspaceMinimap";
 import DeferredSurface from "./DeferredSurface";
 import ManageGroupsDrawer from "./ManageGroupsDrawer";
 import CloseGroupDialog from "./CloseGroupDialog";
@@ -98,11 +89,10 @@ import { PendingHandoffQueue } from "../hooks/pendingHandoffQueue";
 import type { GroupCreationRequest } from "./launcher/GroupModePanel";
 import { upsertGroupTemplate, type GroupTemplateDTO } from "../api/grouptemplates";
 import { GROUP_TEMPLATES_QUERY, GROUP_TEMPLATES_QUERY_KEY } from "../hooks/useGroupTemplates";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
-import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2.0.14";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { Input } from "@vrooli/react-component-library/Input/1";
 import WorkspacePaneShell from "./WorkspacePaneShell";
-import TabBar from "./TabBar";
 import { WorkspaceSessionSidebar, WorkspaceUnreadBadge } from "./SessionSidebar";
 import type { BrowserWorkspaceDestination } from "../features/desktop/ManagedBrowserWorkspace";
 import { PlaybackPill, type PillState } from "./tts/PlaybackPill";
@@ -119,7 +109,6 @@ import { ARTIFACT_VIEWER_MIN_WIDTH, ARTIFACT_WORKSPACE_MIN_WIDTH } from "@vrooli
 import { getTransport, usePlaybackPaused } from "../domains/tts-playback/transport";
 import { useTtsPlaybackController } from "../domains/tts-playback/useTtsPlaybackController";
 import { setupMediaSession } from "../domains/tts-playback/mediaSession";
-import { isTabLikeDisplayMode } from "../lib/workspaceDisplayMode";
 import { useTabLikeNavigationShortcuts } from "../hooks/useTabLikeNavigationShortcuts";
 import { AttentionInboxButton } from "./AttentionInboxButton";
 
@@ -146,16 +135,6 @@ function DeferredFilePreview(props: ComponentProps<typeof WorkspaceFilePreview>)
     </div>
   </section>}><WorkspaceFilePreview {...props} /></Suspense>;
 }
-
-type ActiveResize = {
-  axis: "column" | "row";
-  index: number;
-  startPointer: number;
-  containerSize: number;
-  startValues: number[];
-};
-
-type ActiveArrangeDrag = { paneId: string; dropIndex: number };
 
 const SIDEBAR_HEADER_LONG_PRESS_MS = 500;
 const SIDEBAR_HEADER_PRESS_MOVE_THRESHOLD = 8;
@@ -192,11 +171,15 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     targets: [],
   });
   const [targetsLoading, setTargetsLoading] = useState(true);
+  const catalogRequest = useRef(0);
   const refreshTargetCatalog = useCallback(async () => {
+    const request = ++catalogRequest.current;
     setTargetsLoading(true);
     try {
-      setTargetCatalog(await listTargetCatalog());
+      const catalog = await listTargetCatalog();
+      if (catalogRequest.current === request) setTargetCatalog(catalog);
     } catch (error) {
+      if (catalogRequest.current !== request) return;
       logActionFailure("targets.catalog.load", error);
       setTargetCatalog({
         status: "registry-error",
@@ -205,11 +188,15 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
         recovery_action: "Check Aquila and Bridge health, then try again.",
       });
     } finally {
-      setTargetsLoading(false);
+      if (catalogRequest.current === request) setTargetsLoading(false);
     }
   }, []);
   useEffect(() => {
     void refreshTargetCatalog();
+  }, [refreshTargetCatalog]);
+  const agentChanged = useCallback(async (target: string) => {
+    if (target === "local") window.dispatchEvent(new CustomEvent("web-console:archive-changed"));
+    await refreshTargetCatalog();
   }, [refreshTargetCatalog]);
   const availableTargets: TerminalTarget[] = targetCatalog.targets;
   // Installing a capability reports the machine's verdict, not the installer's.
@@ -225,15 +212,15 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     const result = await runCapabilityAction(capabilityID, "operator_command", target.id).catch((cause: unknown) => {
       logActionFailure("capabilities.install", cause, { target_id: target.id, agent_id: capabilityID });
       throw cause;
-    });
-    await refreshTargetCatalog();
+    }).finally(() => agentChanged(target.id));
     const outcome: InstallOutcome = { status: installStatusOf(result.status, result.success) };
     if (result.message) outcome.message = result.message;
     return outcome;
-  }, [refreshTargetCatalog]);
+  }, [agentChanged]);
   const {
     panes: sessionPanes,
     isHydrated,
+    hasSessionBaseline,
     isCreating,
     createError,
     hydrationError,
@@ -279,12 +266,8 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
 
   const workspace = useWorkspaceStore(useShallow((state) => ({
     panes: state.panes,
-    columnFractions: state.columnFractions,
-    rowFractions: state.rowFractions,
     activePane: state.activePane,
     appearanceModalPane: state.appearanceModalPane,
-    isMinimapVisible: state.isMinimapVisible,
-    displayMode: state.displayMode,
     settingsModalOpen: state.settingsModalOpen,
     aiModalOpen: state.aiModalOpen,
     aiSuggestActive: state.aiSuggestActive,
@@ -306,9 +289,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     setPaneGroup: state.setPaneGroup,
     removePane: state.removePane,
     setActivePane: state.setActivePane,
-    movePaneToIndex: state.movePaneToIndex,
-    setColumnFractions: state.setColumnFractions,
-    setRowFractions: state.setRowFractions,
     setSettingsModalOpen: state.setSettingsModalOpen,
     setAiModalOpen: state.setAiModalOpen,
     setAiSuggestActive: state.setAiSuggestActive,
@@ -317,14 +297,18 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   const workspacePanes = workspace.panes;
   const workspaceGroups = workspace.groups;
   const activeWorkspacePane = workspace.activePane;
-  const activeSessionTrackingDegraded = sessionPanes.find((pane) => pane.session.id === workspace.activePane)?.session.tracking_degraded;
+  const activeSession = sessionPanes.find((pane) => pane.session.id === workspace.activePane)?.session;
   const addWorkspacePane = workspace.addPane;
   const setWorkspacePaneEphemeral = workspace.setPaneEphemeral;
   const setWorkspacePaneGroup = workspace.setPaneGroup;
   const removeWorkspacePane = workspace.removePane;
   const setActiveWorkspacePane = workspace.setActivePane;
   const vadAutoStop = workspace.vadAutoStop;
-  const { syncActivePane, syncPaneUpdate, syncPaneOrder, syncPaneMove } = useWorkspaceSync();
+  const { syncActivePane, syncPaneUpdate, syncPaneOrder } = useWorkspaceSync();
+  const promoteScratchRun = useCallback((sessionId: string) => {
+    try { sessionStorage.removeItem(`web-console:scratch:${sessionId}`); } catch { /* storage is optional */ }
+    setWorkspacePaneEphemeral(sessionId, false);
+  }, [setWorkspacePaneEphemeral]);
   const { createNamedGroup, closeGroup, closeGroupIfFinished, restoreClosedGroup, dismissClosedGroupUndo } = useGroupActions();
   const { createRole, updateRole, removeRole, setRoleSession, failure: roleActionFailure, clearFailure: clearRoleActionFailure } = useRoleActions();
   const updateWorkspaceGroup = useWorkspaceStore((s) => s.updateGroup);
@@ -372,10 +356,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   }, []);
   useEffect(() => () => chromeObserver.current?.disconnect(), []);
 
-  const gridRef = useRef<HTMLDivElement>(null);
   const sidebarLayoutRef = useRef<HTMLDivElement>(null);
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const activeResizeRef = useRef<ActiveResize | null>(null);
   /**
    * Latched by every entry point that reaches for audio. It is what
    * lets the audio-unavailable notice stay quiet until the reader
@@ -413,11 +394,13 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     setArchivePreferOrphans(true);
     setArchiveDrawerOpen(true);
   }, []);
+  const { manageArchivedAgent, resetRepair, repair } = useArchiveRepair();
   const closeArchiveDrawer = useCallback(() => {
+    resetRepair();
     setArchiveDrawerOpen(false);
     setArchivePreferOrphans(false);
     setArchiveInitialSessionId(null);
-  }, []);
+  }, [resetRepair]);
   // Approvals inbox. A light always-on poll keeps the pending count (the badge
   // and mobile banner source) honest even while the drawer is closed. A deep
   // link recorded at boot opens the drawer and selects its decision.
@@ -453,8 +436,9 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
 
   const sendArchivedMessageToComposer = useCallback((text: string) => {
     stageMessageInComposer(text);
+    resetRepair();
     setArchiveDrawerOpen(false);
-  }, [stageMessageInComposer]);
+  }, [resetRepair, stageMessageInComposer]);
 
   /**
    * Re-runs the reconciliation when a launch intent is registered.
@@ -510,7 +494,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     setMobileSidebarOpen(false);
     setBrowserWorkspaceEntry({ sessionID });
   }, [mobileSidebarOpen]);
-  const openBrowserWorkspace = useCallback(() => { openConversationBrowser(); }, [openConversationBrowser]);
   const closeBrowserWorkspace = useCallback(() => { setBrowserWorkspaceEntry(undefined); }, []);
   useEffect(() => {
     if (browserWorkspaceActive) return;
@@ -621,7 +604,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     activatePane(sessionId);
   }, [activatePane, openAttentionSession, workspacePanes]);
 
-  const isTabLikeMode = isTabLikeDisplayMode(workspace.displayMode);
 
   const [filePreviewFocus, setFilePreviewFocus] = useState(false);
   const filePreviewRequest = useFilePreviewStore((state) => state.request);
@@ -645,7 +627,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     openFilePreview(sessionId, path, "message_link");
   }, [openFilePreview]);
   const filePreviewDeepLink = useFilePreviewDeepLink({
-    hydrated: isHydrated,
+    hydrated: hasSessionBaseline,
     activeSessionId: workspace.activePane,
     hasActiveSession: Boolean(workspace.activePane && workspacePanes.some((pane) => pane.sessionId === workspace.activePane)),
     open: openDeepLinkedFile,
@@ -702,10 +684,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       markPendingIntents();
     }
   }, [launchSession, markPendingIntents, runCommandRequest]);
-  const promoteScratchRun = useCallback((sessionId: string) => {
-    try { sessionStorage.removeItem(`web-console:scratch:${sessionId}`); } catch { /* storage is optional */ }
-    setWorkspacePaneEphemeral(sessionId, false);
-  }, [setWorkspacePaneEphemeral]);
   // Adaptive app-chrome: tell the imperative chrome controller which pane owns
   // the chrome (the focused pane in single-focus modes), whether tinting is
   // active, and the owner's configured theme background (the detection
@@ -716,7 +694,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     (p) => p.sessionId === workspace.activePane,
   )?.themeId;
   useEffect(() => {
-    const enabled = workspace.adaptiveChrome && isTabLikeMode && !!workspace.activePane;
+    const enabled = workspace.adaptiveChrome && !!workspace.activePane;
     const fallbackColor = enabled
       ? (TERMINAL_THEMES[activeChromeThemeId ?? DEFAULT_THEME_ID]?.colors.background
         ?? TERMINAL_THEMES[DEFAULT_THEME_ID]?.colors.background
@@ -727,7 +705,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       ownerSessionId: enabled ? workspace.activePane : null,
       fallbackColor,
     });
-  }, [workspace.adaptiveChrome, isTabLikeMode, workspace.activePane, activeChromeThemeId]);
+  }, [workspace.adaptiveChrome, workspace.activePane, activeChromeThemeId]);
 
   // --- Mobile single-column layout ---
   const [isMobile, setIsMobile] = useState(
@@ -751,7 +729,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     const observer = new ResizeObserver(update);
     observer.observe(element);
     return () => { observer.disconnect(); };
-  }, [isTabLikeMode, workspace.displayMode]);
+  }, []);
   const availableFilePreviewWidth = filePreviewAreaWidth > 0 ? filePreviewAreaWidth : viewportWidth;
   const effectiveFilePreviewWidth = fitFilePreviewWidth(filePreviewWidth, availableFilePreviewWidth);
   const maxFilePreviewWidth = Math.min(
@@ -759,61 +737,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     Math.max(ARTIFACT_VIEWER_MIN_WIDTH, availableFilePreviewWidth - ARTIFACT_WORKSPACE_MIN_WIDTH),
   );
 
-
-  // --- Pane drag-and-drop reordering ---
-  const [activeArrangeDrag, setActiveArrangeDrag] =
-    useState<ActiveArrangeDrag | null>(null);
-
-  const startArrangeDrag = useCallback(
-    (paneId: string, e: ReactPointerEvent) => {
-      const idx = workspacePanes.findIndex((p) => p.sessionId === paneId);
-      if (idx === -1) return;
-      e.preventDefault();
-      e.stopPropagation();
-      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-      setActiveArrangeDrag({ paneId, dropIndex: idx });
-    },
-    [workspacePanes],
-  );
-
-  useEffect(() => {
-    if (activeArrangeDrag === null) return;
-
-    const handleMove = (e: PointerEvent) => {
-      const el = document.elementFromPoint(e.clientX, e.clientY);
-      const paneEl = el?.closest("[data-pane-index]");
-      if (paneEl) {
-        const idx = Number(paneEl.getAttribute("data-pane-index"));
-        if (Number.isFinite(idx)) {
-          setActiveArrangeDrag((prev) =>
-            prev ? { ...prev, dropIndex: idx } : null,
-          );
-        }
-      }
-    };
-
-    const handleUp = () => {
-      setActiveArrangeDrag((prev) => {
-        if (prev) {
-          workspace.movePaneToIndex(prev.paneId, prev.dropIndex);
-          // Grid arrange-drag used to mutate the local order and never persist
-          // it, so a rearranged grid reverted on reload while every other
-          // reorder surface stuck.
-          syncPaneMove(prev.paneId);
-        }
-        return null;
-      });
-    };
-
-    window.addEventListener("pointermove", handleMove);
-    window.addEventListener("pointerup", handleUp);
-    window.addEventListener("pointercancel", handleUp);
-    return () => {
-      window.removeEventListener("pointermove", handleMove);
-      window.removeEventListener("pointerup", handleUp);
-      window.removeEventListener("pointercancel", handleUp);
-    };
-  }, [activeArrangeDrag, syncPaneMove, workspace]);
 
   // Reconcile session manager panes with workspace store.
   // Only remove stale store panes after session hydration completes —
@@ -900,8 +823,8 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
         );
       }
     }
-    // Remove deleted sessions from store (only after hydration)
-    if (isHydrated) {
+    // Dismissing a startup error does not establish which panes were deleted.
+    if (hasSessionBaseline) {
       for (const sid of storeIds) {
         if (!sessionIds.has(sid)) {
           pendingHandoffBySessionRef.current.removeSession(sid);
@@ -924,7 +847,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     activatePane,
     addWorkspacePane,
     setWorkspacePaneGroup,
-    isHydrated,
+    hasSessionBaseline,
     pendingIntentTick,
     removeWorkspacePane,
     sessionPanes,
@@ -1227,8 +1150,8 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     if (pending) void handleLaunch(pending.options, pending.idempotencyKey);
   }, [clearError, handleLaunch]);
 
-  // Stable callback for the (memoized) TabBar so a conversation event landing
-  // in the store doesn't re-render the whole tab strip via an inline arrow.
+  // Stable callback so a conversation event landing in the store doesn't
+  // re-render the whole sidebar via an inline arrow.
   const handleNewTerminal = useCallback(() => { void handleLaunch(); }, [handleLaunch]);
 
   const releaseWorkspacePane = useCallback(
@@ -1327,7 +1250,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   }, []);
 
   useTabLikeNavigationShortcuts({
-    enabled: isTabLikeMode,
+    enabled: true,
     panes: workspacePanes,
     activePane: workspace.activePane,
     onActivatePane: activatePane,
@@ -1866,7 +1789,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
           ? { id: browserReturnPane.sessionId, name: browserReturnPane.name }
           : undefined}
         conversationViews={browserReturnPane && { terminal: true, messages: browserReturnPane.supportsMessagesView }}
-        sidebarToggle={workspace.displayMode === "sidebar" && !isMobile ? {
+        sidebarToggle={!isMobile ? {
           open: !browserSidebarCollapsed,
           onToggle: () => { setBrowserSidebarCollapsed((collapsed) => !collapsed); },
         } : undefined}
@@ -1942,64 +1865,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     return resolveStagedAttachmentPaths(composerAttachments.attachments, (file) => uploadFile(pane, file), composerAttachments.setStatus);
   }, [workspace.activePane, composerAttachments]);
 
-  // --- Resize logic ---
-  const startResize = useCallback(
-    (axis: "column" | "row", index: number) =>
-      (e: ReactPointerEvent) => {
-        const container = gridRef.current;
-        if (!container) return;
-        const rect = container.getBoundingClientRect();
-        activeResizeRef.current = {
-          axis,
-          index,
-          startPointer: axis === "column" ? e.clientX : e.clientY,
-          containerSize: axis === "column" ? rect.width : rect.height,
-          startValues:
-            axis === "column"
-              ? workspace.columnFractions
-              : workspace.rowFractions,
-        };
-      },
-    [workspace.columnFractions, workspace.rowFractions],
-  );
-
-  useEffect(() => {
-    const handleMove = (e: PointerEvent) => {
-      const resize = activeResizeRef.current;
-      if (!resize) return;
-      e.preventDefault();
-      const delta =
-        (resize.axis === "column" ? e.clientX : e.clientY) -
-        resize.startPointer;
-      const splitterCount = resize.startValues.length - 1;
-      const updated = updateAdjacentFractions({
-        startValues: resize.startValues,
-        index: resize.index,
-        delta,
-        containerSize: resize.containerSize,
-        splitterCount,
-        minTrackPx: resize.axis === "column" ? MIN_COLUMN_PX : MIN_ROW_PX,
-        splitterSize: SPLITTER_SIZE_PX,
-      });
-      if (resize.axis === "column") {
-        workspace.setColumnFractions(updated);
-      } else {
-        workspace.setRowFractions(updated);
-      }
-    };
-
-    const handleUp = () => {
-      activeResizeRef.current = null;
-    };
-
-    window.addEventListener("pointermove", handleMove, { passive: false });
-    window.addEventListener("pointerup", handleUp);
-    return () => {
-      window.removeEventListener("pointermove", handleMove);
-      window.removeEventListener("pointerup", handleUp);
-    };
-  }, [workspace]);
-
   // Compute layout
   const orderedPanes = workspacePanes;
 
@@ -2021,6 +1886,8 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   // into / drop from the pane list live; the store-reconciliation effect above
   // propagates those to the sidebar without a re-hydration.
   useGlobalEventStream({
+    sessionIds: useMemo(() => orderedPanes.map(pane => pane.sessionId), [orderedPanes]),
+    activeSessionId: workspace.activePane,
     onSummarizeError: handlePaneSummarizeError,
     onSessionCreated: (session, supportsMessagesView) => {
       mergeExternalSession(session, supportsMessagesView);
@@ -2036,17 +1903,12 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       void queryClient.invalidateQueries({ queryKey: ["devices", "roster"] });
     },
   });
-  // Keep every session's conversation hydrated for badges even when its
-  // terminal pane is unmounted (offscreen panes no longer hydrate themselves).
-  useConversationHydration(orderedPanes.map((pane) => pane.sessionId), workspace.activePane);
-
-  // --- Warm set: which sessions stay MOUNTED in tab-like modes ---
+  // --- Warm set: which sessions stay mounted ---
   // The core scaling fix: instead of mounting all N panes (and paying for N
   // xterms / WebSockets / observers) and hiding the inactive ones with
   // visibility:hidden, we mount only a small LRU warm set. Cost is flat in N.
   // K=2 (active + most-recent-previous) keeps the common back-and-forth toggle
-  // instant while still bounding live terminals to a constant. Grid mode is
-  // unchanged (it intentionally shows every visible cell).
+  // instant while bounding live terminals to a constant.
   const WARM_SET_SIZE = 2;
   const [recentSessions, setRecentSessions] = useState<string[]>([]);
   useEffect(() => {
@@ -2068,58 +1930,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     return ids;
   }, [orderedPanes, recentSessions, workspace.activePane]);
 
-  const maxColumns = isMobile ? 1 : 2;
-  const layout = resolveWorkspaceLayout(orderedPanes.length, maxColumns);
-  const colFractions = reconcileTrackFractions(
-    workspace.columnFractions,
-    layout.columns,
-  );
-  const rowFractions = reconcileTrackFractions(
-    workspace.rowFractions,
-    layout.rows,
-  );
-
-  // Persist reconciled fractions if they differ.
-  //
-  // IMPORTANT — fractionsMatch uses an epsilon tolerance instead of strict
-  // equality (===).  normalizeFractions divides each value by the sum of all
-  // values.  For certain track counts (6, 7, 9, …) the sum is not exactly
-  // 1.0 in IEEE 754 floating-point, so re-normalizing already-normalized
-  // values produces slightly different results on each pass.  With strict
-  // equality the effect detects a "difference", writes the new values to the
-  // store (which triggers a re-render), re-normalizes (producing yet another
-  // slightly different result), and loops — exceeding React's maximum update
-  // depth (error #185).  An epsilon of 1e-12 is far below any user-visible
-  // precision while absorbing the ~1 ULP drift that normalization introduces.
-  //
-  // Additionally, in tab-like display modes the grid is never rendered, so
-  // fraction reconciliation is skipped entirely to avoid unnecessary store
-  // writes.
-  useEffect(() => {
-    if (isTabLikeMode) return;
-    if (!fractionsMatch(colFractions, workspace.columnFractions)) {
-      workspace.setColumnFractions(colFractions);
-    }
-  }, [colFractions, isTabLikeMode, workspace]);
-
-  useEffect(() => {
-    if (isTabLikeMode) return;
-    if (!fractionsMatch(rowFractions, workspace.rowFractions)) {
-      workspace.setRowFractions(rowFractions);
-    }
-  }, [isTabLikeMode, rowFractions, workspace]);
-
-  const colTemplate = buildGridTrackTemplate(colFractions, SPLITTER_SIZE_PX);
-  const rowTemplate = buildGridTrackTemplate(rowFractions, SPLITTER_SIZE_PX);
-
-  // Scale grid min-height by row count so each row can grow up to viewport height.
-  // Without this, fr tracks share a single-viewport container and panes shrink
-  // as rows are added instead of extending the scrollable surface.
-  const viewportPaneHeight = typeof window === "undefined"
-    ? MIN_ROW_PX
-    : Math.max(MIN_ROW_PX, window.innerHeight);
-  const rowSplittersHeight = Math.max(0, layout.rows - 1) * SPLITTER_SIZE_PX;
-  const minimumGridHeightPx = (viewportPaneHeight * layout.rows) + rowSplittersHeight;
   const sidebarHeaderPressGesture = usePressGesture<string>({
     longPressMs: SIDEBAR_HEADER_LONG_PRESS_MS,
     moveThresholdPx: SIDEBAR_HEADER_PRESS_MOVE_THRESHOLD,
@@ -2200,7 +2010,8 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       } : undefined,
     }),
     roleActionFailure && roleActionFailureBanner(t, roleActionFailure, clearRoleActionFailure),
-    activeSessionTrackingDegraded && activeViewMode === "messages" && trackingDegradedBanner(t),
+    activeSession?.tracking_degraded && (activeSession.origin === "remote" || activeViewMode === "messages") &&
+      trackingDegradedBanner(t, activeSession.origin === "remote"),
   ];
 
   const filePreview = filePreviewRequest && (
@@ -2232,7 +2043,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   // Empty state
   if (sessionPanes.length === 0) {
     return (
-      <div className="flex h-wc-app flex-col bg-wc-surface-base text-wc-text-primary" data-testid="workspace-root" data-display-mode={workspace.displayMode}>
+      <div className="flex h-wc-app flex-col bg-wc-surface-base text-wc-text-primary" data-testid="workspace-root" data-display-mode="sidebar">
         <TopSafeArea testId="workspace-top-edge" containerRef={measureTopChrome}>
           <BannerRegion banners={banners} />
         </TopSafeArea>
@@ -2295,6 +2106,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
         /></DeferredSurface>
         <TerminalLauncher
           open={launcherOpen}
+          repair={repair}
           onClose={closeLauncher}
           onLaunch={requestLaunch}
           isCreating={isCreating}
@@ -2307,6 +2119,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
           availableTargets={availableTargets}
           targetCatalog={targetCatalog}
           targetsLoading={targetsLoading}
+          onAgentChange={agentChanged}
           onRefreshTargets={refreshTargetCatalog}
           onOpenMachines={openMachines}
           onInstallCapability={installCapability}
@@ -2324,9 +2137,12 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
           open={archiveDrawerOpen}
           initialSessionId={archiveInitialSessionId}
           onClose={closeArchiveDrawer}
+          onManageAgent={manageArchivedAgent}
           activeSessionId={workspace.activePane}
           onSendToComposer={sendArchivedMessageToComposer}
           onReopened={handleArchiveReopened}
+          livePanes={workspacePanes}
+          onActivateSession={activateSidebarPane}
           preferOrphans={archivePreferOrphans}
         /></DeferredSurface>
         <DeferredSurface active={approvalsOpen}><ApprovalsDrawer open={approvalsOpen} onClose={closeApprovals} onActivateSession={openAttentionSession} /></DeferredSurface>
@@ -2345,105 +2161,11 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     );
   }
 
-  // Build splitter elements
-  const columnSplitters: React.ReactNode[] = [];
-  for (let i = 0; i < colFractions.length - 1; i++) {
-    const gridCol = String(2 + i * 2);
-    columnSplitters.push(
-      <GridSplitter
-        key={`col-${String(i)}`}
-        axis="column"
-        gridColumn={gridCol}
-        gridRow={`1 / -1`}
-        onPointerDown={startResize("column", i)}
-        label={`Resize column ${String(i + 1)}`}
-      />,
-    );
-  }
-
-  const rowSplitters: React.ReactNode[] = [];
-  for (let i = 0; i < rowFractions.length - 1; i++) {
-    const gridRow = String(2 + i * 2);
-    rowSplitters.push(
-      <GridSplitter
-        key={`row-${String(i)}`}
-        axis="row"
-        gridColumn={`1 / -1`}
-        gridRow={gridRow}
-        onPointerDown={startResize("row", i)}
-        label={`Resize row ${String(i + 1)}`}
-      />,
-    );
-  }
-
-  // Map panes into grid cells
-  const isDragging = activeArrangeDrag !== null;
-  const paneCells = orderedPanes.map((paneMeta, idx) => {
-    const col = idx % layout.columns;
-    const row = Math.floor(idx / layout.columns);
-    // Grid positions account for splitter tracks: content is at odd positions (1, 3, 5, ...)
-    const gridColumn = String(1 + col * 2);
-    const gridRow = String(1 + row * 2);
-
-    const isBeingDragged = activeArrangeDrag?.paneId === paneMeta.sessionId;
-    const isDropTarget =
-      isDragging &&
-      !isBeingDragged &&
-      activeArrangeDrag.dropIndex === idx;
-
-    return (
-      <WorkspacePaneShell
-        onRestarted={handleCreatedSession}
-        key={paneMeta.sessionId}
-        paneMeta={paneMeta}
-        layoutMode="grid"
-        gridColumn={gridColumn}
-        gridRow={gridRow}
-        paneIndex={idx}
-        isActive={workspace.activePane === paneMeta.sessionId}
-        isBeingDragged={isBeingDragged}
-        isDropTarget={isDropTarget}
-        isTtsSpeaking={isTtsSpeaking && workspace.activePane === paneMeta.sessionId}
-        activeSpeakingEventId={workspace.activePane === paneMeta.sessionId ? ttsPlaybackController.activeEventId : null}
-        loadingEventId={workspace.activePane === paneMeta.sessionId ? ttsPlaybackController.loadingEventId : null}
-        summarizeLevel={ttsPlaybackController.summarizeLevel}
-        summarizingEventId={ttsPlaybackController.summarizingEventId}
-        getSummarizeError={getPlaybackSummarizeError}
-        onClearSummarizeError={clearPlaybackSummarizeError}
-        onToggleSummarized={togglePanePlaybackVersion}
-        onChangeLevel={changePaneSummarizeLevel}
-        selectedVersionForEvent={getSelectedPlaybackVersion}
-        playbackFocusRequest={workspace.activePane === paneMeta.sessionId ? playbackFocusRequest : null}
-        onActivate={activatePane}
-        onOpenBrowserWorkspace={openConversationBrowser}
-        onRequestClose={requestClosePane}
-        onHandoff={openHandoff}
-        onPromoteScratchRun={promoteScratchRun}
-        onSendToComposer={stageMessageInComposer}
-        onToggleView={handlePaneToggleView}
-        onViewSwitchPendingChange={handleViewSwitchPendingChange}
-        onStartArrangeDrag={startArrangeDrag}
-        onTerminalExit={handleExit}
-        onTerminalRef={registerTerminalRef}
-        onVoiceStart={startVoiceOnPane}
-        onVoiceStop={voiceInput.stopRecording}
-        onTtsSpeakingChange={handleTtsSpeakingChange}
-        onTtsBackendReasonChange={handleTtsBackendReasonChange}
-        onSpeakingEventChange={handlePaneTransportSpeakingEvent}
-        onConversationEventReceived={handleConversationEventReceived}
-        onNeedsUnlock={handleNeedsUnlock}
-        onPlayFromHere={playPaneFromHere}
-        onPlayEvent={playPaneEvent}
-        onOpenFilePreview={openFilePreview}
-        onRunCommand={openRunCommand}
-      />
-    );
-  });
-
   // With the mobile sidebar closed, this button is the only signal there is —
   // so a manually flagged session has to reach it too, as a dot (it has no
   // count of its own, and a real unread count outranks it).
-  const sidebarHasFlagged = orderedPanes.some((pane) => pane.manuallyUnread);
+  const otherPanes = orderedPanes.filter(pane => browserWorkspace || pane.sessionId !== activeSidebarPane?.sessionId);
+  const sidebarHasFlagged = otherPanes.some((pane) => pane.manuallyUnread);
   // h-wc-app maps to var(--wc-app-height, 100dvh) — the actual visible
   // viewport height set by useAppViewport(). This is the root layout
   // container; all descendants use flex to fill this height.
@@ -2463,11 +2185,10 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
         }
       }}
       data-testid="workspace-root"
-      data-display-mode={workspace.displayMode}
+      data-display-mode="sidebar"
       data-wc-view-mode={activeViewMode}
     >
-      {/* Floating toolbar — hidden on mobile tab mode where TabBar
-       * already provides the plus button and we move settings there. */}
+      {/* The floating toolbar yields on phones to the sidebar's mobile bar. */}
       <FloatingToolbar
         topInset={toolbarTopInset}
         reservedInlineEnd={filePreviewRequest && !isMobile ? effectiveFilePreviewWidth : 0}
@@ -2476,19 +2197,16 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
         // held lives in the sidebar header (new / machines / profile) or the
         // bar itself (AI / expand / voice) — leaving nothing unique to show.
         hidden={
-          Boolean(browserWorkspace) || filePreviewFocus || (isMobile && isTabLikeMode)
-          || (workspace.displayMode === "sidebar" && composerBarVisible)
+          Boolean(browserWorkspace) || filePreviewFocus || isMobile
+          || composerBarVisible
         }
-        // Tab-like layouts carry their own new-session control (tab strip,
-        // sidebar header), and the bottom composer bar owns AI / expand /
-        // voice whenever it is on screen. Trimming both keeps the floating
-        // bar to what only it can offer, instead of repeating them.
-        showNewAction={!isTabLikeMode}
+        // The sidebar top bar and composer bar already own these actions.
+        showNewAction={false}
         showComposerActions={!composerBarVisible}
         onOpenSettings={() => { workspace.setSettingsModalOpen(true); }}
         onOpenApprovals={openApprovals}
         approvalsPendingCount={approvalsPendingCount}
-        showApprovals={workspace.displayMode !== "sidebar"}
+        showApprovals={false}
         onOpenAi={() => { workspace.setAiModalOpen(true); }}
         onNewTerminal={handleNewTerminal}
         onOpenLauncher={openLauncher}
@@ -2516,46 +2234,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
 
       <TopSafeArea testId="workspace-top-edge" containerRef={measureTopChrome}>
         <BannerRegion banners={banners} />
-        {workspace.displayMode !== "sidebar" && (
-          <div className="wc-chrome-surface wc-chrome-fg flex justify-end border-b border-wc-default px-2">
-            <Button data-testid="workspace-browser-targets" variant="ghost" size="sm"
-              onClick={(event) => { openConversationBrowser(undefined, event.currentTarget); }}>
-              <Globe className="h-4 w-4" aria-hidden="true" /> Browser &amp; devices
-            </Button>
-          </div>
-        )}
-
-        {/* Tab bar (only in tabs mode) */}
-        {workspace.displayMode === "tabs" && (
-          <Profiler id="TabBar" onRender={onProfilerRender}>
-          <TabBar
-            panes={orderedPanes}
-            activePane={workspace.activePane}
-            onNewTerminal={handleNewTerminal}
-            onOpenLauncher={openLauncher}
-            onClosePane={requestClosePane}
-            onDeletePanePermanently={requestPermanentDelete}
-            isCreating={isCreating}
-            onStartRole={startRoleFromSurface}
-            onOpenRoleMenu={openRoleMenu}
-            trailingActions={isMobile ? (
-              <Button
-                data-testid="tabbar-settings"
-                variant="ghost"
-                size="icon"
-                shape="square"
-                className="h-11 w-11 shrink-0 mx-1 self-center md:h-7 md:w-7"
-                onClick={() => { workspace.setSettingsModalOpen(true); }}
-                title={t(strings.workspace.settingsTitle)}
-              >
-                <Settings className="h-4 w-4" />
-              </Button>
-            ) : undefined}
-          />
-          </Profiler>
-        )}
-
-        {workspace.displayMode === "sidebar" && (
+        {
           <div
             data-testid="workspace-sidebar-topbar"
             className="wc-chrome-surface wc-chrome-fg flex h-11 shrink-0 items-center gap-2 border-b border-wc-default ps-[max(0.5rem,var(--wc-safe-left,0px))] pe-[max(0.5rem,var(--wc-safe-right,0px))] md:hidden"
@@ -2573,7 +2252,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
               >
                 <Menu className="h-4 w-4" />
               </Button>
-              <WorkspaceUnreadBadge panes={orderedPanes} flagged={sidebarHasFlagged} />
+              <WorkspaceUnreadBadge panes={otherPanes} flagged={sidebarHasFlagged} />
             </div>
             <div
               data-testid="workspace-sidebar-active-title"
@@ -2586,7 +2265,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
             >
               {browserWorkspace ? t(strings.workspaceTargetPicker.title.targets) : activeSidebarPane?.name ?? t(strings.sessionSidebar.title)}
             </div>
-            {!browserWorkspace && activeSidebarPane && <WorkspaceUnreadBadge panes={[activeSidebarPane]} activeSessionId={activeSidebarPane.sessionId} />}
             <Button
               variant="ghost"
               size="icon"
@@ -2626,16 +2304,14 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
               shape="square"
             />
           </div>
-        )}
+        }
       </TopSafeArea>
 
       {/* Main content area */}
-      {isTabLikeMode ? (
-        <div
-          ref={workspace.displayMode === "sidebar" ? sidebarLayoutRef : undefined}
+      <div
+          ref={sidebarLayoutRef}
           className="flex flex-1 min-w-0 min-h-0 overflow-hidden"
         >
-          {workspace.displayMode === "sidebar" && (
             <div id="workspace-sessions-sidebar" className={browserWorkspaceActive && !isMobile && browserSidebarCollapsed ? "hidden" : "contents"}>
             <Profiler id="SessionSidebar" onRender={onProfilerRender}>
             <WorkspaceSessionSidebar
@@ -2647,12 +2323,13 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
               mobileOpen={mobileSidebarOpen}
               isCreating={isCreating}
               onCloseMobile={() => { setMobileSidebarOpen(false); }}
-              onOpenBrowserWorkspace={openBrowserWorkspace}
+              onOpenBrowserWorkspace={openConversationBrowser}
               browserWorkspaceActive={Boolean(browserWorkspace)}
               onOpenApprovals={openApprovals}
               approvalsPendingCount={approvalsPendingCount}
               onOpenMobile={() => { setMobileSidebarOpen(true); }}
               onActivatePane={activateSidebarPane}
+              onPromoteScratchRun={promoteScratchRun}
               onClosePane={requestClosePane}
               onDeletePanePermanently={requestPermanentDelete}
               onNewTerminal={handleNewTerminal}
@@ -2669,8 +2346,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
             />
             </Profiler>
             </div>
-          )}
-          {/* Tab-like modes: stacked panes with hidden inactive panes */}
           <div ref={filePreviewAreaRef} className="relative flex min-w-0 flex-1 min-h-0 overflow-hidden">
           <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
           {/* These view actions occupy chrome above the pane. Keeping them in
@@ -2696,7 +2371,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
         onRestarted={handleCreatedSession}
                   key={paneMeta.sessionId}
                   paneMeta={paneMeta}
-                  layoutMode="tabs"
                   isActive={paneMeta.sessionId === workspace.activePane}
                   isVisible={paneMeta.sessionId === workspace.activePane}
                   isTtsSpeaking={isTtsSpeaking && workspace.activePane === paneMeta.sessionId}
@@ -2710,10 +2384,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
                   onChangeLevel={changePaneSummarizeLevel}
                   selectedVersionForEvent={getSelectedPlaybackVersion}
                   playbackFocusRequest={workspace.activePane === paneMeta.sessionId ? playbackFocusRequest : null}
-                  onActivate={activatePane}
-                  onRequestClose={requestClosePane}
                   onHandoff={openHandoff}
-                  onPromoteScratchRun={promoteScratchRun}
                   onSendToComposer={stageMessageInComposer}
                   onToggleView={handlePaneToggleView}
                   onViewSwitchPendingChange={handleViewSwitchPendingChange}
@@ -2740,44 +2411,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
           {!isMobile && filePreview}
           </div>
         </div>
-      ) : (
-        /* Grid mode: original grid layout with minimap */
-        <div ref={filePreviewAreaRef} className="relative flex flex-1 min-w-0 min-h-0 overflow-hidden">
-          <div className="relative min-w-0 flex-1 overflow-hidden">
-          <div ref={maskBrowserUnderlay} aria-hidden={browserWorkspaceActive || undefined} style={browserUnderlayStyle}
-            className={cn("absolute inset-0 overflow-hidden", filePreviewFocus && "invisible")}>
-          <div
-            ref={scrollContainerRef}
-            className={cn("absolute inset-0 overflow-auto wc-hide-scrollbar", workspace.isMinimapVisible && "right-[34px]")}
-          >
-            <div
-              ref={gridRef}
-              data-testid="pane-grid"
-              className={cn(
-                "grid gap-0 p-1",
-                isDragging && "select-none cursor-grabbing [&_.xterm]:pointer-events-none",
-              )}
-              style={{
-                gridTemplateColumns: colTemplate,
-                gridTemplateRows: rowTemplate,
-                height: `${String(minimumGridHeightPx)}px`,
-                minHeight: `${String(minimumGridHeightPx)}px`,
-              }}
-            >
-              {paneCells}
-              {columnSplitters}
-              {rowSplitters}
-            </div>
-          </div>
-
-          {/* Minimap (only in grid mode) */}
-          <WorkspaceMinimap scrollRef={scrollContainerRef} rowCount={layout.rows} />
-          </div>
-          {browserWorkspace && <div className="absolute inset-0">{browserWorkspace}</div>}
-          </div>
-          {!isMobile && filePreview}
-        </div>
-      )}
 
       {isMobile && filePreview}
 
@@ -2989,6 +2622,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       {/* Terminal Launcher */}
       <TerminalLauncher
         open={launcherOpen}
+        repair={repair}
         onClose={closeLauncher}
         onLaunch={requestLaunch}
         isCreating={isCreating}
@@ -3001,6 +2635,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
         availableTargets={availableTargets}
         targetCatalog={targetCatalog}
         targetsLoading={targetsLoading}
+        onAgentChange={agentChanged}
         onRefreshTargets={refreshTargetCatalog}
         onOpenMachines={openMachines}
         onInstallCapability={installCapability}
@@ -3028,11 +2663,11 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       {/* Appearance Modal */}
       <DeferredSurface active={workspace.appearanceModalPane !== null}><AppearanceModal /></DeferredSurface>
 
-      {/* Manage Groups drawer (opened from TabBar / SessionSidebar menus) */}
+      {/* Manage Groups drawer (opened from SessionSidebar menus) */}
       <ManageGroupsDrawer />
 
-      {/* Rendered once, here: both the sidebar and the tab strip open the
-          group menu, and a dialog owned by whichever one was clicked would
+      {/* Rendered once, here: the sidebar opens the group menu, and a dialog
+          owned by whichever one was clicked would
           be two implementations of the same consequences. Closing a session
           goes through the SAME handler the tab menu's Close uses, so it
           archives rather than destroys and the archive drawer can reopen it. */}
@@ -3089,9 +2724,12 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
         open={archiveDrawerOpen}
         initialSessionId={archiveInitialSessionId}
         onClose={closeArchiveDrawer}
+        onManageAgent={manageArchivedAgent}
         activeSessionId={workspace.activePane}
         onSendToComposer={sendArchivedMessageToComposer}
         onReopened={handleArchiveReopened}
+        livePanes={workspacePanes}
+        onActivateSession={activateSidebarPane}
         preferOrphans={archivePreferOrphans}
       /></DeferredSurface>
       <DeferredSurface active={approvalsOpen}><ApprovalsDrawer open={approvalsOpen} onClose={closeApprovals} onActivateSession={openAttentionSession} /></DeferredSurface>

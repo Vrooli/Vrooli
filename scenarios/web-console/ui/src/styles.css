@@ -39,6 +39,12 @@
   flex: 1 1 auto;
 }
 
+.wc-horizontal-rail-edge-fade {
+  --edge-fade-width: 2.5rem;
+  --edge-fade: linear-gradient(to left, rgb(var(--wc-surface-raised)) 35%, rgb(var(--wc-surface-raised) / 0) 100%);
+  inset-block-end: 0.5rem;
+}
+
 /* The terminal grid must be measured against the same face on every host.
  * The font is bundled by @fontsource and emitted by Vite from this origin;
  * `block` prevents xterm's first fit from observing a fallback face. */
@@ -67,18 +73,18 @@
   /* design-tokens.css owns the dark identity values. The generated channel
    * tokens below preserve Tailwind's alpha-capable RGB contract. */
   /* aquila:brand-rgb-projection:start */
-  --wc-brand-background: 2 6 23;
-  --wc-brand-surface: 15 23 42;
-  --wc-brand-surface-input: 30 41 59;
-  --wc-brand-foreground: 248 250 252;
-  --wc-brand-text-secondary: 226 232 240;
-  --wc-brand-text-faint: 148 163 184;
-  --wc-brand-primary: 34 211 238;
-  --wc-brand-primary-foreground: 15 23 42;
-  --wc-brand-border-default: 255 255 255 / 0.1;
-  --wc-brand-border-hover: 255 255 255 / 0.3;
-  --wc-brand-accent-border: 6 182 210 / 0.4;
-  --wc-brand-accent-active: 14 116 144 / 0.4;
+  --wc-brand-background: 11 26 46;
+  --wc-brand-surface: 16 32 57;
+  --wc-brand-surface-input: 26 48 76;
+  --wc-brand-foreground: 237 243 253;
+  --wc-brand-text-secondary: 203 217 236;
+  --wc-brand-text-faint: 180 198 222;
+  --wc-brand-primary: 217 255 86;
+  --wc-brand-primary-foreground: 23 33 4;
+  --wc-brand-border-default: 53 72 97 / 1;
+  --wc-brand-border-hover: 96 120 149 / 1;
+  --wc-brand-accent-border: 217 255 86 / 0.4;
+  --wc-brand-accent-active: 57 80 49 / 0.4;
   /* aquila:brand-rgb-projection:end */
   /* aquila:brand-aliases:start */
   --wc-surface-base: var(--wc-brand-background);
@@ -116,7 +122,7 @@
   --wc-surface-header: var(--wc-surface-raised);
 
   /* Splitter hover */
-  --wc-splitter-hover: 34 211 238 / 0.2;
+  --wc-splitter-hover: var(--wc-accent-active);
 
   /* Overlay */
   --wc-backdrop: 0 0 0 / 0.4;
@@ -190,7 +196,7 @@ html {
 body {
   /* Backs the iOS notch / status-bar region (which has no element of its own).
    * --wc-chrome-color is set imperatively by lib/chromeTheme.ts when adaptive
-   * chrome is active; otherwise it falls back to the slate header surface. */
+   * chrome is active; otherwise it falls back to the brand header surface. */
   background: var(--wc-chrome-color, rgb(var(--wc-surface-header)));
   transition: background-color 200ms ease;
   font-family: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
@@ -204,9 +210,9 @@ body {
 
 /* ── Adaptive app chrome ──
  * Surfaces that tint to the focused terminal background (status bar, top bar,
- * bottom toolbar, desktop sidebar) in single-focus display modes. Each falls
- * back to its normal slate design token when --wc-chrome-color is unset (grid
- * mode or adaptive chrome disabled), so the default appearance is unchanged.
+ * bottom toolbar, desktop sidebar) for the active pane. Each falls back to its
+ * normal slate design token when --wc-chrome-color is unset or adaptive chrome
+ * is disabled, so the default appearance is unchanged.
  * The color is applied imperatively (see lib/chromeTheme.ts) — never through
  * React state — so a busy TUI repaint never re-renders the terminal subtree. */
 .wc-chrome-surface {
@@ -221,6 +227,26 @@ body {
  * with their own explicit text-* token keep it; this only adapts inheritors. */
 .wc-chrome-fg {
   color: var(--wc-chrome-fg, inherit);
+}
+
+/* WebKit samples above sheets and ignores pointer-events. An empty text
+ * clip supplies the colour without painting over controls. The sampling
+ * threshold is strictly greater than 10 CSS pixels. */
+.wc-ios-status-sample { display: none; }
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) and (-webkit-background-clip: text) {
+    .wc-ios-status-sample {
+      display: block;
+      position: fixed;
+      inset: 0 0 auto;
+      height: 11px;
+      z-index: 2147483647;
+      pointer-events: none;
+      background-color: var(--wc-chrome-color, rgb(var(--wc-surface-header)));
+      -webkit-background-clip: text;
+      background-clip: text;
+    }
+  }
 }
 
 .wc-ios-tint-edge {
@@ -269,14 +295,14 @@ html[data-wc-adaptive-chrome="true"] .wc-ios-tint-edge {
 }
 
 /* Messages is a reading surface, not a terminal chrome. Pin its semantic
- * palette to the app's stable slate identity so a terminal theme's detected
+ * palette to the app's stable marine-blue identity so a terminal theme's detected
  * background cannot wash the transcript, sidebar, composer or top bar in a
  * different hue. The Terminal view keeps adaptive chrome. */
 [data-wc-view-mode="messages"] {
-  --wc-chrome-color: #0f172a;
+  --wc-chrome-color: rgb(var(--wc-brand-surface));
   --wc-chrome-fg: rgb(var(--wc-text-secondary));
   --color-background: rgb(var(--wc-surface-base));
-  --color-foreground: rgb(var(--wc-text-secondary));
+  --color-foreground: rgb(var(--wc-text-primary));
   --color-surface: rgb(var(--wc-surface-input));
   --color-surface-raised: rgb(var(--wc-surface-raised));
   --color-surface-muted: rgb(var(--wc-surface-base));
@@ -296,191 +322,12 @@ html[data-wc-adaptive-chrome="true"] .wc-ios-tint-edge {
  * `.wc-stable-theme` below is still ours: it is the token pin the region is
  * rendered under, not banner styling. */
 
-/* ── Tab bar: prevent text selection ──
- * On mobile, long-pressing a tab triggers the context menu (rename,
- * customize, etc.).  Without this rule the browser's native long-press
- * behaviour also begins a text selection, causing an unwanted blue
- * highlight over the tab label or even the whole page.  Disabling
- * user-select on every element inside the tab bar prevents that while
- * still allowing selection in other parts of the UI (e.g. the terminal,
- * rename inputs – the <input> elements reset this via Tailwind's
- * `select-text` / browser defaults).
- * -webkit-user-select is required for Safari / older WebKit browsers.
- */
-[data-testid="tab-bar"] {
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-/* Drag-and-drop pane reorder: dashed border on the drop target */
-[data-drop-target]::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 2px dashed rgba(122, 160, 255, 0.94);
-  pointer-events: none;
-  z-index: 8;
-}
-
-/* RCL controls consume the library's semantic --color-* contract while
- * web-console's adaptive chrome publishes the live terminal palette as
- * --wc-* RGB triples. Keep the adapter at the app boundary so the library
- * stays host-agnostic and every adopted control (including arrows and voice)
- * follows the same terminal-derived theme. */
-[data-testid="mobile-toolbar"],
-.wc-rcl-theme,
-[data-wc-rcl-theme] {
-  --color-background: rgb(var(--wc-surface-base));
-  --color-foreground: rgb(var(--wc-text-secondary));
-  --color-primary: rgb(var(--wc-accent));
-  --color-primary-foreground: rgb(var(--wc-accent-fg));
-  --color-surface: rgb(var(--wc-surface-input));
-  --color-surface-raised: rgb(var(--wc-surface-raised));
-  --color-surface-muted: rgb(var(--wc-surface-base));
-  --color-border: rgb(var(--wc-border-default));
-  --color-border-strong: rgb(var(--wc-border-hover));
-  --color-muted-foreground: rgb(var(--wc-text-muted));
-  --color-accent: rgb(var(--wc-accent));
-  --color-focus: rgb(var(--wc-accent));
-  --color-danger: rgb(var(--wc-error-detail));
-  --color-info: rgb(var(--wc-accent));
-  --color-success: rgb(var(--wc-success));
-  --color-warning: rgb(var(--wc-warning));
-  --color-on-primary: rgb(var(--wc-accent-fg));
-}
-
-/* The launch drawer's shared controls, tuned through the library's own tokens. */
-.wc-launcher-panel {
-  /* Muted surfaces are quiet tints of the raised sheet, in either palette. */
-  --color-surface-muted: rgb(var(--wc-text-primary) / 0.06);
-}
-.wc-launcher-panel [data-testid="launcher-no-agents"] {
-  border-style: solid;
-  border-color: rgb(var(--wc-border-default));
-  background: linear-gradient(145deg, rgb(var(--wc-accent) / 0.045), transparent 72%), rgb(var(--wc-surface-base) / 0.35);
-}
-.wc-launcher-panel > header {
-  align-items: center;
-  padding-block: 1.25rem 0.75rem;
-}
-@media (min-width: 48rem) {
-  .wc-launcher-panel > header { padding-block: 0.75rem; }
-}
-/* The header carries controls on a phone, so the grabber keeps to the strip above
-   them. At its default height it sits on the machine picker and swallows its taps. */
-.wc-launcher-panel > .rcl-responsive-dialog__grabber { min-block-size: 1.25rem; }
-.wc-launcher-panel > footer {
-  /* The home indicator is the footer's margin, not an addition to it. */
-  padding-block-end: max(0.75rem, var(--wc-safe-bottom, 0px));
-}
-@media (min-width: 48rem) {
-  .wc-launcher-panel > header { padding-block: 0.75rem; }
-}
-
-/* Subtle progress tracks stay distinct from the accent in both palettes. */
-[data-wc-rcl-theme] {
-  --color-border-subtle: rgb(var(--wc-surface-base));
-}
-
-/* Keep the first mobile paint single-column even if the browser applies its
- * emulated viewport after React's initial width read. The JS layout state will
- * converge as soon as the resize listener runs; this CSS guard prevents an
- * intrinsic xterm width from escaping horizontally during that handoff. */
+/* Keep the terminal's real mobile keyboard surface comfortable. */
 @media (max-width: 767px) {
-  [data-testid="pane-grid"] {
-    grid-template-columns: minmax(0, 1fr) !important;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-  }
-
-  [data-testid="pane-grid"] > [data-testid="terminal-pane-container"] {
-    grid-column: 1 !important;
-    grid-row: auto !important;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-  }
-
-  [data-testid="pane-grid"] [data-testid="terminal-pane"] {
-    max-width: 100%;
-    min-width: 0;
-  }
-
-  /* xterm's helper textarea is the real mobile keyboard surface. It is
-   * visually hidden, but remains focusable and therefore appears in the
-   * accessibility tree; keep its hit box comfortable without changing the
-   * desktop cursor/input geometry. */
-  [data-testid="pane-grid"] .xterm-helper-textarea {
+  [data-testid="terminal-pane"] .xterm-helper-textarea {
     min-width: 44px !important;
     min-height: 44px !important;
   }
-
-  [data-testid="pane-grid"] > [data-testid^="grid-splitter-"] {
-    display: none;
-  }
-}
-
-/* Hide native scrollbar when minimap is active */
-.wc-hide-scrollbar {
-  scrollbar-width: none;          /* Firefox */
-  -ms-overflow-style: none;       /* IE/Edge */
-}
-.wc-hide-scrollbar::-webkit-scrollbar {
-  display: none;                  /* Chrome/Safari/Opera */
-}
-
-/* ── Minimap ── */
-.wc-minimap {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 26px;
-  border: 1px solid rgb(var(--wc-accent-border));
-  background: rgb(var(--wc-surface-base) / 0.94);
-  z-index: 20;
-}
-
-.wc-minimap-rail {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  cursor: pointer;
-  outline: none;
-}
-
-.wc-minimap-rail:focus-visible {
-  outline: 2px solid rgb(var(--wc-accent));
-  outline-offset: -2px;
-}
-
-.wc-minimap-markers {
-  position: absolute;
-  inset: 0;
-}
-
-.wc-minimap-marker {
-  position: absolute;
-  left: 0;
-  right: 0;
-  border-top: 1px solid rgb(var(--wc-accent) / 0.32);
-  background: transparent;
-}
-
-.wc-minimap-marker--active {
-  background: rgb(var(--wc-accent) / 0.26);
-  border-top-color: rgb(var(--wc-text-secondary) / 0.82);
-  box-shadow: inset 0 0 0 1px rgb(var(--wc-text-secondary) / 0.54);
-}
-
-.wc-minimap-viewport {
-  position: absolute;
-  left: 0;
-  right: 0;
-  border: 1px solid rgb(var(--wc-text-secondary) / 0.9);
-  background: rgb(var(--wc-accent) / 0.08);
-  pointer-events: none;
 }
 
 /* ── Passive wake word breathing animation ── */
@@ -556,14 +403,20 @@ html[data-wc-adaptive-chrome="true"] .wc-ios-tint-edge {
  * the timestamp stays in the row header. The node is the event type.
  * The virtual item is absolutely positioned, so the pseudo-elements ride
  * with each measured row and the line stays continuous between them. */
+.wc-message-scroll {
+  container: messages / inline-size;
+}
 .wc-timeline-row {
+  --rail-center: 9.5px;
+  --node-size: 9px;
+  --node-top: 0.85rem;
   padding-inline-start: 22px;
 }
 .wc-timeline-row::before {
   content: "";
   position: absolute;
   inset-block: 0;
-  inset-inline-start: 9px;
+  inset-inline-start: calc(var(--rail-center) - 0.5px);
   width: 1px;
   background: rgb(var(--wc-text-faint) / 0.55);
   pointer-events: none;
@@ -571,10 +424,10 @@ html[data-wc-adaptive-chrome="true"] .wc-ios-tint-edge {
 .wc-timeline-row::after {
   content: "";
   position: absolute;
-  inset-inline-start: 4.5px;
-  top: 0.85rem;
-  width: 9px;
-  height: 9px;
+  inset-inline-start: calc(var(--rail-center) - var(--node-size) / 2);
+  top: var(--node-top);
+  width: var(--node-size);
+  height: var(--node-size);
   border: 2px solid rgb(var(--wc-text-faint));
   border-radius: 999px;
   background: rgb(var(--wc-surface-base));
@@ -582,13 +435,7 @@ html[data-wc-adaptive-chrome="true"] .wc-ios-tint-edge {
   pointer-events: none;
 }
 .wc-timeline-row[data-timeline-first]::before {
-  top: calc(0.85rem + 4.5px);
-}
-.wc-timeline-row[data-timeline-first][data-timeline-kind="work"]::before {
-  top: calc(0.8rem + 3px);
-}
-.wc-timeline-row[data-timeline-first][data-timeline-kind="notice"]::before {
-  top: calc(0.7rem + 3.5px);
+  top: calc(var(--node-top) + var(--node-size) / 2);
 }
 .wc-timeline-row[data-timeline-kind="user"]::before {
   background: rgb(var(--wc-accent));
@@ -601,17 +448,19 @@ html[data-wc-adaptive-chrome="true"] .wc-ios-tint-edge {
   border-color: rgb(var(--wc-text-secondary));
   background: rgb(var(--wc-surface-base));
 }
+.wc-timeline-row[data-timeline-kind="work"] {
+  --node-top: 0.8rem;
+  --node-size: 6px;
+}
 .wc-timeline-row[data-timeline-kind="work"]::after {
-  top: 0.8rem;
-  width: 6px;
-  height: 6px;
   border: 0;
   background: rgb(var(--wc-text-faint) / 0.85);
 }
+.wc-timeline-row[data-timeline-kind="notice"] {
+  --node-top: 0.7rem;
+  --node-size: 7px;
+}
 .wc-timeline-row[data-timeline-kind="notice"]::after {
-  top: 0.7rem;
-  width: 7px;
-  height: 7px;
   border: 1px solid rgb(var(--wc-text-faint));
   border-radius: 2px;
   background: rgb(var(--wc-surface-base));
@@ -620,10 +469,11 @@ html[data-wc-adaptive-chrome="true"] .wc-ios-tint-edge {
   border-color: rgb(var(--wc-accent));
   background: rgb(var(--wc-surface-base));
 }
-@media (min-width: 768px) {
-  .wc-timeline-row { padding-inline-start: 28px; }
-  .wc-timeline-row::before { inset-inline-start: 12px; }
-  .wc-timeline-row::after { inset-inline-start: 7.5px; }
+@container messages (min-width: 768px) {
+  .wc-timeline-row {
+    --rail-center: 12.5px;
+    padding-inline-start: 28px;
+  }
 }
 
 /* ── Reduced motion ──

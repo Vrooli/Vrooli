@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders as render } from "../../test-utils";
 import { ExecutionForm } from "./ExecutionForm";
@@ -36,7 +36,15 @@ describe("ExecutionForm", () => {
     });
   });
 
-  it("shows execution plan estimates and timeout budgets", async () => {
+  it("announces the Run tests idle status through the form's accessible status region", () => {
+    renderExecutionForm();
+
+    const form = screen.getByRole("form", { name: "Run Test Genie execution" });
+    expect(within(form).getByRole("status")).toHaveTextContent(/^Ready to run$/);
+  });
+
+  it("shows required overflow up front and keeps phase evidence one disclosure away", async () => {
+    const user = userEvent.setup();
     fetchMock.mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -51,7 +59,8 @@ describe("ExecutionForm", () => {
               timeoutSeconds: 900,
               estimateSource: "scenario_history",
               estimateConfidence: "medium",
-              estimateSampleSize: 6
+              estimateSampleSize: 6,
+              policy: { resultGating: "gating" }
             },
             {
               name: "playbooks",
@@ -61,16 +70,21 @@ describe("ExecutionForm", () => {
               timeoutSeconds: 900,
               estimateSource: "timeout_fallback",
               estimateConfidence: "low",
-              estimateSampleSize: 0
+              estimateSampleSize: 0,
+              selectionReasons: ["selected_after_required_overflow"]
             }
           ],
+          omittedPhases: [{ name: "architecture", omissionReasons: ["omitted_budget_exceeded"] }],
           summary: {
             phaseCount: 2,
+            budgetSeconds: 30,
+            requiredEstimatedDurationSeconds: 42,
+            budgetExceededByRequired: true,
             estimatedDurationSeconds: 942,
             timeoutSeconds: 1800
           },
           warnings: [
-            "Phase 'playbooks' is globally disabled and was skipped by default."
+            "Phase 'browser' is globally disabled and was skipped by default."
           ]
         }),
         {
@@ -90,10 +104,16 @@ describe("ExecutionForm", () => {
     expect(screen.getAllByText("Estimate:").length).toBeGreaterThan(0);
     expect(screen.getByText("Timeout budget:")).toBeInTheDocument();
     expect(screen.getByText("30m 0s")).toBeInTheDocument();
-    expect(screen.getByText("Runs unit tests")).toBeInTheDocument();
+    expect(screen.getByText("Required phases alone are estimated at 42s against the 30s profile target.")).toBeVisible();
+    expect(screen.getByText("Runs unit tests")).not.toBeVisible();
+    await user.click(screen.getByText("2 selected · 1 omitted · 0 not applicable"));
+    expect(screen.getByText("Runs unit tests")).toBeVisible();
+    expect(screen.getByText(/Can block the run/)).toBeVisible();
+    expect(screen.getByText("Would exceed the profile budget")).toBeVisible();
+    expect(screen.getByText("Kept because this phase fits the target on its own")).toBeVisible();
     expect(screen.getByText("Timeout fallback")).toBeInTheDocument();
-    expect(screen.getByText("medium confidence from 6 runs")).toBeInTheDocument();
-    expect(screen.getByText("Phase 'playbooks' is globally disabled and was skipped by default.")).toBeInTheDocument();
+    expect(screen.getByText(/medium confidence from 6 runs/)).toBeInTheDocument();
+    expect(screen.getByText("Phase 'browser' is globally disabled and was skipped by default.")).toBeInTheDocument();
   });
 
   it("submits the selected scenario, preset, and fail-fast option to the execution stream", async () => {
@@ -113,6 +133,7 @@ describe("ExecutionForm", () => {
         return new Response(
           `event: complete\ndata: ${JSON.stringify({
             success: true,
+            verdict: "PARTIAL",
             presetUsed: "smoke",
             phases: [],
             phaseSummary: { total: 0, passed: 0, failed: 0, durationSeconds: 60, observationCount: 0 },
@@ -138,7 +159,8 @@ describe("ExecutionForm", () => {
         body: JSON.stringify({ scenarioName: "demo", preset: "smoke", failFast: false }),
       }),
     ));
-    await waitFor(() => expect(screen.getByText("Tests completed in 1.0 min")).toBeInTheDocument());
+    const feedback = await screen.findByText("Tests partially completed in 1.0 min");
+    expect(feedback).toHaveClass("text-emerald-300");
   });
 
   it("refreshes the descriptor-backed preview for the selected target and passes it to the run", async () => {

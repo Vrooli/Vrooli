@@ -92,6 +92,9 @@ vrooli scenario test test-genie --phases unit
 
 # Inspect the live descriptor-backed phase plan
 test-genie phases list --json
+
+# Replay a proposed fleet policy against an existing run and its artifacts (shadow only)
+test-genie policy replay --scenario web-console --run-id <run-id> --proposal policy-proposal.json --json
 ```
 
 ## REST API
@@ -189,6 +192,7 @@ Comprehensive docs are in `docs/`:
 
 - [QUICKSTART.md](docs/QUICKSTART.md) - Get started in 5 minutes
 - [Phased Testing Guide](docs/guides/phased-testing.md) - 11-phase architecture
+- [Fleet Policy Shadow Replay](docs/guides/fleet-policy-shadow-replay.md) - inspect and replay phase/rule dispositions
 - [Requirements Sync](docs/phases/business/requirements-sync.md) - Auto-tracking from tests
 - [API Reference](docs/reference/api-endpoints.md) - REST API documentation
 - [CLI Reference](docs/reference/cli-commands.md) - CLI command reference

@@ -93,6 +93,20 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(staticRoot, 'index.html'));
 });
 
+// The owner detail shell selects a stable SEO work ID and the exact current
+// snapshot revision. The browser uses the same protected, read-only API proxy
+// as every other UI caller; this route does not add a service identity.
+app.get('/work/:id', (req, res) => {
+    const id = req.params.id;
+    const snapshotRevision = req.query.snapshot_revision;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/.test(id) ||
+        typeof snapshotRevision !== 'string' || !/^[1-9][0-9]*$/.test(snapshotRevision)) {
+        return res.status(400).type('text/plain').send('A stable work ID and positive snapshot_revision are required.');
+    }
+    res.set('Cache-Control', 'no-store');
+    res.sendFile(path.join(staticRoot, 'due-work.html'));
+});
+
 app.listen(PORT, () => {
     console.log(`
 ╔════════════════════════════════════════════════════════════════════════════╗

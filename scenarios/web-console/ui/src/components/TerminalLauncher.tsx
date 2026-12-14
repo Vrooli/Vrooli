@@ -9,9 +9,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Loader2, MoreHorizontal, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Alert } from "@vrooli/react-component-library/Alert";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@vrooli/react-component-library/Menu";
+import { Alert } from "@vrooli/react-component-library/Alert/1";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@vrooli/react-component-library/Menu/2";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { strings } from "../consts/strings";
 import type { ErrorInfo } from "../lib/errors";
@@ -26,7 +26,7 @@ import type { TargetCatalog, TerminalTarget } from "../api/targets";
 import { useContextCompactionStore } from "../stores/useContextCompactionStore";
 import type { TabGroupMeta } from "../stores/useWorkspaceStore";
 import { AgentRail, AgentRailHeader } from "./launcher/AgentRail";
-import { buildAgentGrid, cardLaunches, cardSelectable, defaultAgentID, mergeAgentOrder, orderAgents } from "./launcher/agentGrid";
+import { buildAgentGrid, cardLaunches, cardSelectable, defaultAgentID, mergeAgentOrder, orderAgents, readyAgentKey } from "./launcher/agentGrid";
 import { handleRadioKeys } from "./launcher/radioKeys";
 import { harnessAction, harnessNeedsAction, harnessState } from "./launcher/agentStatus";
 import GroupModePanel, { type GroupCreationRequest } from "./launcher/GroupModePanel";
@@ -36,6 +36,7 @@ import { LaunchExtras } from "./launcher/LaunchExtras";
 import { LaunchFooter } from "./launcher/LaunchFooter";
 import MachinePicker from "./launcher/MachinePicker";
 import { ManageAgents, type ManagePage } from "./launcher/ManageAgents";
+import type { ArchiveRepair } from "./launcher/useArchiveRepair";
 import { ShellPanel } from "./launcher/ShellPanel";
 import { useAgentInstalls } from "./launcher/useAgentInstalls";
 import { useAgentPreferences } from "./launcher/useAgentPreferences";
@@ -44,7 +45,7 @@ import { useAgentUsage } from "./launcher/useAgentUsage";
 import { useBillingAccount } from "./launcher/useBillingAccount";
 import { useEffectiveShortcuts } from "./launcher/useEffectiveShortcuts";
 import { declaredWindowsFor, useHarnesses } from "./launcher/useHarnesses";
-import { choiceBlocked, hasOwnerEnforcedLimit, limitOptions, modelLabel, useModelPolicy } from "./launcher/useModelPolicy";
+import { choiceBlocked, hasOwnerEnforcedLimit, limitOptions, modelLabel, usageModelChoice, useModelPolicy } from "./launcher/useModelPolicy";
 import { RouteKind } from "@vrooli/proto-types/web-console/v1/modelselection/model_selection_pb";
 import UsageModeSheet from "./launcher/UsageModeSheet";
 import ErrorBanner from "./ErrorBanner";
@@ -70,6 +71,7 @@ export interface LaunchOptions {
 }
 
 interface TerminalLauncherProps {
+  repair?: ArchiveRepair | null;
   open: boolean;
   onClose: () => void;
   onLaunch: (options: LaunchOptions) => void;
@@ -112,6 +114,7 @@ interface TerminalLauncherProps {
   availableTargets?: TerminalTarget[];
   targetCatalog?: TargetCatalog;
   targetsLoading?: boolean;
+  onAgentChange?: (target: string) => Promise<void>;
   onRefreshTargets?: () => void | Promise<void>;
   /** Opens the machines surface, which owns linking and permissions. */
   onOpenMachines?: () => void;
@@ -139,6 +142,7 @@ const EMPTY_IDS: readonly string[] = [];
 export default function TerminalLauncher({
   open,
   onClose,
+  repair,
   onLaunch,
   shortcuts: shortcutsProp,
   isCreating = false,
@@ -152,6 +156,7 @@ export default function TerminalLauncher({
   targetCatalog,
   targetsLoading = false,
   onRefreshTargets,
+  onAgentChange,
   onOpenMachines,
   onInstallCapability,
   onEditShortcuts,
@@ -176,6 +181,7 @@ export default function TerminalLauncher({
   // Seeding rather than mirroring is deliberate: once the operator changes it
   // here, a re-render from the caller must not silently move it back.
   const [destinationGroupId, setDestinationGroupId] = useState<string | null>(pendingGroupId);
+  const [pickedShortcut, setPickedShortcut] = useState<{ target: string; agent: string; command: string } | null>(null);
   const [pickedAgentId, setPickedAgentId] = useState<string | null>(null);
   // Per launch only: never stored, so neither can be left on for the next session.
   const [modelSettings, setModelSettings] = useState<{ identity: string; contextLimit: number | null; fullPower: boolean } | null>(null);
@@ -192,6 +198,7 @@ export default function TerminalLauncher({
   useEffect(() => {
     if (!open) {
       setPickedAgentId(null);
+      setPickedShortcut(null);
       setModelSettings(null);
       setSessionType("agent");
       setManagePage(null);
@@ -208,7 +215,8 @@ export default function TerminalLauncher({
   }, [defaultPolicy]);
 
   const agentModeOpen = open && sessionType === "agent";
-  const { shortcuts, profileId } = useEffectiveShortcuts(agentModeOpen, shortcutsProp);
+  // Agent and Shell share the same profile throughout a drawer visit.
+  const { shortcuts, profileId, loading: shortcutsLoading } = useEffectiveShortcuts(open, shortcutsProp);
   const agentPreferences = useAgentPreferences(agentModeOpen && !shortcutsProp && profileId !== null, profileId);
   const prefs = agentPreferences.preferences;
   const hiddenAgentIds = prefs?.hiddenAgentIds ?? EMPTY_IDS;
@@ -229,7 +237,7 @@ export default function TerminalLauncher({
     };
     return [local, ...catalogWithInitial.filter((target) => target.id !== "local")] as [TerminalTarget, ...TerminalTarget[]];
   }, [catalogTargets, initialTarget, t]);
-  const selected = targets.find((target) => target.id === selectedTarget) ?? targets[0];
+  const selected = repair ? targets[0] : targets.find((target) => target.id === selectedTarget) ?? targets[0];
 
   useEffect(() => {
     if (!targets.some((target) => target.id === selectedTarget)) setSelectedTarget(targets[0].id);
@@ -246,26 +254,31 @@ export default function TerminalLauncher({
     if (!onInstallCapability) return { status: "unconfirmed" };
     return onInstallCapability(agentID, selected);
   }, [onInstallCapability, selected]);
-  const readyAgentKey = useMemo(() => buildAgentGrid({ readiness: selected.readiness, shortcuts }).agents.filter((card) => card.state === "ready").map((card) => card.agentID).join(","), [selected.readiness, shortcuts]);
-  const installs = useAgentInstalls(selected.id, onInstallCapability ? installAgent : undefined, readyAgentKey);
+  const installs = useAgentInstalls(selected.id, onInstallCapability ? installAgent : undefined, readyAgentKey(selected.readiness));
   const grid = useMemo(() => buildAgentGrid({ readiness: selected.readiness, shortcuts, installing: installs.installing }), [installs.installing, selected.readiness, shortcuts]);
   const agents = useMemo(() => orderAgents(grid.agents, { orderMode: prefs?.orderMode, orderedAgentIds: prefs?.orderedAgentIds, lastLaunchedAt: prefs?.lastLaunchedAt }), [grid.agents, prefs?.lastLaunchedAt, prefs?.orderMode, prefs?.orderedAgentIds]);
-  const railCards = useMemo(() => agents.filter((card) => cardLaunches(card) && !hiddenAgentIds.includes(card.agentID)), [agents, hiddenAgentIds]);
+  const railCards = useMemo(() => shortcutsLoading ? [] : agents.filter((card) => cardLaunches(card) && !hiddenAgentIds.includes(card.agentID)), [agents, hiddenAgentIds, shortcutsLoading]);
   const offered = useMemo(() => railCards.filter((card) => cardSelectable(card, selected.kind)), [railCards, selected.kind]);
 
   // A harness is always selected. Nothing is stored for the default, so a hidden
   // pick falls back on its own, and last-launched applies once preferences arrive.
-  const selectedCard = offered.find((card) => card.agentID === pickedAgentId)
+  const primaryCard = offered.find((card) => card.agentID === pickedAgentId)
     ?? offered.find((card) => card.agentID === defaultAgentID(offered, prefs?.lastLaunchedAt))
     ?? null;
-  const selectedAgentId = selectedCard?.agentID ?? null;
+  const selectedAgentId = primaryCard?.agentID ?? null;
+  const shortcut = pickedShortcut?.target === selected.id && pickedShortcut.agent === selectedAgentId
+    ? primaryCard?.shortcuts?.find((entry) => entry.command === pickedShortcut.command)
+    : undefined;
+  const selectedCard = primaryCard && shortcut
+    ? { ...primaryCard, command: shortcut.command, description: shortcut.description }
+    : primaryCard;
 
   const harnesses = useHarnesses(agentModeOpen, selected.id);
   const harness = selectedAgentId ? harnesses.harnesses[selectedAgentId] : undefined;
   const declaredWindows = useCallback((agentId: string) => declaredWindowsFor(harnesses, agentId), [harnesses]);
 
   const usageState = useAgentUsage(agentModeOpen && selected.available, selected.id, railCards.map((card) => card.agentID).join(","));
-  const updateState = useAgentUpdates(agentModeOpen && selected.available, selected.id, agents.filter((card) => card.state !== "not-applicable").map((card) => card.agentID).join(","));
+  const updateState = useAgentUpdates((agentModeOpen || Boolean(repair)) && selected.available, selected.id, agents.filter((card) => card.state !== "not-applicable").map((card) => card.agentID).join(","), onAgentChange);
 
   const reportedSlots = reservedUsageRows(railCards.map((card) => declaredWindows(card.agentID)), railCards.map((card) => usageState.usages[card.agentID]));
   // Resolving descriptors or hiding a card must not shrink the rail under a
@@ -317,11 +330,10 @@ export default function TerminalLauncher({
 
   // A usage mode reports the launch name; the list knows what to call it.
   const modeModel = model.loading || model.failed ? undefined : fullPower ? saveAgent?.usualModel : saveAgent?.model;
-  const modeChoice = model.choices.find((choice) => choice.model === modeModel && !choice.metered)
-    ?? model.choices.find((choice) => choice.model === modeModel);
+  const modeChoice = usageModelChoice(model, modeModel);
   const effectiveChoice = model.explicitChoice ?? (modeModel ? modeChoice : model.selectedChoice);
   const modelBlocked = !model.literal && Boolean(effectiveChoice && choiceBlocked(effectiveChoice, model.stale));
-  const effectiveModelName = model.explicitChoice?.displayName ?? modelLabel(model, modeModel) ?? model.defaultChoice?.displayName;
+  const effectiveModelName = effectiveChoice?.displayName ?? modeModel;
   // A limit is offered per model, so one chosen for another model no longer applies.
   const appliedLimit = contextLimit !== null && !model.literal && limitOptions(effectiveChoice).includes(contextLimit) ? contextLimit : null;
   // A dead button must say what is missing. Conditions are ordered by what the
@@ -331,6 +343,7 @@ export default function TerminalLauncher({
     if (!selected.available) return selected.recovery_action ? `${t(strings.terminalLauncher.targetUnavailable)} ${selected.recovery_action}` : t(strings.terminalLauncher.targetUnavailable);
     if (noBackendAvailable) return backendUnavailableReason;
     if (sessionType !== "agent") return undefined;
+    if (shortcutsLoading) return t(strings.app.loading);
     if (!selectedCard) return t(strings.terminalLauncher.launchChooseAgent);
     if (model.loading) return t(strings.terminalLauncher.launchModelLoading);
     if (model.usesVrooliCredits && billing.blocked) return t(strings.terminalLauncher.launchBillingBlocked);
@@ -376,7 +389,7 @@ export default function TerminalLauncher({
     onLaunch(buildLaunchOptions(selectedCard.command, hasSettings ? {
       agent_id: selectedCard.agentID,
       model: chosenModel,
-      provider: model.explicitChoice?.source ?? replacement?.source,
+      provider: fullPower ? modeChoice?.source : model.explicitChoice?.source ?? replacement?.source,
       max_credits: model.usesVrooliCredits ? billing.maxCredits : undefined,
       context_limit_tokens: appliedLimit ?? undefined,
     } : undefined));
@@ -408,6 +421,9 @@ export default function TerminalLauncher({
   if (sessionType === "shell") summaryParts.push(t(strings.terminalLauncher.summaryNoAgent));
   else {
     summaryParts.push(model.literal ? t(strings.terminalLauncher.modelSetByCommand) : effectiveModelName ?? t(strings.terminalLauncher.summaryDefaultModel));
+    if (!model.literal && effectiveChoice?.sourceLabel && (model.savedRouteUnavailable || model.sources.length > 1)) {
+      summaryParts.push(effectiveChoice.sourceLabel);
+    }
     if (appliedLimit !== null) summaryParts.push(t(strings.launcher.summaryCompacts, { limit: formatTokens(appliedLimit, locale) }));
     if (saveAgent?.model && !model.literal && !fullPower && !model.explicitChoice) summaryParts.push(t(strings.launcher.summarySaving));
   }
@@ -482,7 +498,7 @@ export default function TerminalLauncher({
     </div>
   );
 
-  const agentChoice = (
+  const agentChoice = shortcutsLoading ? <p role="status">{t(strings.app.loading)}</p> : (
     <section aria-labelledby="launcher-agents-heading">
       <AgentRailHeader actionCount={actionCount} onManage={() => { setManagePage("list"); }} manageRef={manageButton} />
       {railCards.length > 0
@@ -492,7 +508,7 @@ export default function TerminalLauncher({
   );
 
   const settings = selectedCard ? (
-    <HarnessSettings card={selectedCard} harness={harness} harnessKnown={harnesses.known} model={model} effectiveChoice={effectiveChoice} effectiveModelName={effectiveModelName}
+    <HarnessSettings onShortcut={(command) => setPickedShortcut({ target: selected.id, agent: selectedCard.agentID, command })} card={selectedCard} harness={harness} harnessKnown={harnesses.known} model={model} effectiveChoice={effectiveChoice} effectiveModelName={effectiveModelName}
       limit={appliedLimit} onLimit={setContextLimit} saveAgent={saveAgent} saveMode={saveMode} canControlUsage={usageMode.state.canControl} usageBusy={usageMode.busy} usageError={usageMode.error}
       onStartSave={() => { if (selectedAgentId) setUsageSheet({ agentId: selectedAgentId }); }} onEndSave={(id) => { void usageMode.end(id); }}
       fullPower={fullPower} onFullPower={setFullPower} billing={billing} onOpenDetail={() => { if (selectedAgentId) setManagePage({ agentId: selectedAgentId }); }}
@@ -527,6 +543,22 @@ export default function TerminalLauncher({
       <ErrorBanner error={createError} onDismiss={onDismissCreateError} onRetry={onRetryCreateError} />
     </div>
   );
+
+  const manager = (
+      <ManageAgents page={repair ? { agentId: repair.agentId } : managePage}
+        onPage={repair ? repair.onClose : setManagePage}
+        returnLabel={repair ? t(strings.archiveDrawer.title) : undefined}
+        returnFocusRef={repair?.trigger ?? manageButton} target={selected} cards={agents}
+        preferences={shortcutsProp ? null : agentPreferences}
+        onOrder={(ids) => { if (prefs) void agentPreferences.update({ orderedAgentIds: mergeAgentOrder(prefs.orderedAgentIds, ids) }); }}
+        onVisibility={(id, hide) => {
+          if (!prefs) return;
+          const others = prefs.hiddenAgentIds.filter((item) => item !== id);
+          void agentPreferences.update({ hiddenAgentIds: hide ? [...others, id] : others });
+        }}
+        updates={updateState} usages={usageState.usages} usageLoading={usageState.loading} declaredWindows={declaredWindows} installs={installs} canInstall={Boolean(onInstallCapability)} onEditShortcuts={onEditShortcuts} />
+  );
+  if (repair) return manager;
 
   return (
     <ResponsiveDialog
@@ -580,15 +612,7 @@ export default function TerminalLauncher({
         </div>
       )}
       <UsageModeSheet open={usageSheet !== null} initialAgentId={usageSheet?.agentId} modelName={(id) => modelLabel(model, id) ?? id} onClose={() => { setUsageSheet(null); }} usageMode={usageMode} />
-      <ManageAgents page={managePage} onPage={setManagePage} returnFocusRef={manageButton} target={selected} cards={agents}
-        preferences={shortcutsProp ? null : agentPreferences}
-        onOrder={(ids) => { if (prefs) void agentPreferences.update({ orderedAgentIds: mergeAgentOrder(prefs.orderedAgentIds, ids) }); }}
-        onVisibility={(id, hide) => {
-          if (!prefs) return;
-          const others = prefs.hiddenAgentIds.filter((item) => item !== id);
-          void agentPreferences.update({ hiddenAgentIds: hide ? [...others, id] : others });
-        }}
-        updates={updateState} usages={usageState.usages} usageLoading={usageState.loading} declaredWindows={declaredWindows} installs={installs} canInstall={Boolean(onInstallCapability)} onEditShortcuts={onEditShortcuts} />
+      {manager}
     </ResponsiveDialog>
   );
 }

@@ -380,10 +380,11 @@ exemption.
 | [CODE: ui/src/api/ai.ts] | `POST /api/v1/ai/generate` | `RESTReasonBrowserSurface` | The browser-facing JSON endpoint preserves the typed `credits_required` 402 response used by the AI composer. The endpoint descriptor explicitly records this exception; the Connect service remains available for typed callers. |
 | [CODE: ui/src/api/conversation.ts] | `POST /sessions/{id}/conversation/control/{preflight,execute}` | `RESTReasonBrowserSurface` | Existing browser conversation controls use a small JSON command/result contract while the surrounding session APIs remain Connect-RPC. |
 | [CODE: ui/src/api/approvals.ts] | `GET /api/v1/approvals[/{id}]`; `POST /api/v1/approvals/answer` | `RESTReasonBrowserSurface` | The browser uses the same-origin Web Console approvals facade. It forwards to notification-hub over Connect and carries the verified operator credentials and Access assertion on the outbound call; the browser never calls producers or the hub directly. |
+| [CODE: ui/src/api/clientFailures.ts] | `POST /api/v1/client-failures` | `RESTReasonBrowserSurface` | The failure outbox posts the same protobuf JSON via foreground fetch and the browser page-hide beacon. Delivery remains independent of auth and action reporting to avoid recursive failures. |
 | [CODE: ui/src/api/monetization.ts] | `GET\|POST\|DELETE /api/v1/coding-backup`; `POST /api/v1/coding-backup/restart` | `RESTReasonBrowserSurface` | Same-origin verified-owner consent and restart facade. LPBS alone issues and enforces parent/child caps; credential authority holds parent keys. Browser responses contain consent/status/session identity, never credentials. Agent Manager consumes the shared owner-scoped credential record through cli-core, not this browser endpoint. |
 | [CODE: ui/src/api/usageMode.ts] | `GET /api/v1/usage-mode`; `POST /api/v1/usage-mode/start`; `POST /api/v1/usage-mode/end` | `RESTReasonBrowserSurface` | The launcher reads and changes the machine-local usage-mode file through Web Console's own same-origin API (`api/usage_mode.go`). Start and end require a verified human; agents may read. No other scenario is called, so the launcher keeps working without Agent Manager. |
 | [CODE: ui/src/api/notifications.ts] | `GET\|PUT /api/v1/notifications/{catalog,preferences}` | `RESTReasonBrowserSurface` | The browser calls web-console's same-origin facade, which forwards (with the operator's owner Bearer token) to notification-hub's REST notification-preference API. Kept REST to mirror notification-hub's existing operator-config surface and avoid a proto coupling for an opaque-JSON passthrough; the Connect services remain for typed callers. |
-| [CODE: ui/src/api/monetization.ts] | `GET\|POST\|DELETE /api/v1/{auth/subscription/*,credentials/*,integrations/connections,commercial-context}` | `RESTReasonThirdPartyShape` | Commercial-session, credential, and context endpoints bridge LPBS/third-party JSON contracts that are intentionally kept stable for browser and desktop clients. |
+| [CODE: ui/src/api/monetization.ts] | `GET\|POST\|DELETE /api/v1/{auth/subscription/*,credentials/*,integrations/connections,integrations/keys,integrations/provider-checks,integrations/mcp-checks,integrations/google/*,commercial-context}` | `RESTReasonThirdPartyShape` | Commercial-session, credential, and context endpoints bridge LPBS/third-party JSON contracts that are intentionally kept stable for browser and desktop clients. |
 | [CODE: ui/src/lib/auth.ts] | `GET /api/v1/auth/subscription/authorization`; `POST /api/v1/auth/subscription/session/exchange` | `RESTReasonThirdPartyShape` | The same-origin API supplies the configured LPBS login URL and redeems the loopback PKCE code against that same issuer through `ConsumerSessionResolver`. The refresh credential stays in credential authority; only the short-lived access token returns to the initiating browser. |
 
 **Transport regression guard**: [CODE: ui/src/api/__tests__/no-rest-exceptions.test.ts]
@@ -540,6 +541,8 @@ HTTP hooks, conversation reads, search, ranges and cursor writes retain the requ
 ### Conversation Hub Seam (API)
 **Files**: `api/conversation_hub.go`, `api/events_stream.go`
 **Purpose**: Process-wide conversation event channel. Every conversation event (assistant/user append, async summarize update) is published once to `ConversationHub` and fanned out to all Server-Sent Events subscribers over `GET /api/v1/events/stream`, decoupled from any single session's terminal WebSocket. The browser opens ONE stream for ALL sessions, so unread badges and conversation deltas no longer depend on a per-session terminal WS being open. This replaced the per-session conversation fan-out entirely — there is exactly one conversation-event channel.
+
+Web Console requests `?heartbeat=event` to detect a stalled stream even when the browser reports it as open. The server sends an initial named heartbeat and another every 15 seconds. Neither heartbeats nor repair notices set the SSE event ID. After 45 seconds without traffic, the visible client replaces the connection, requests replay from its last real event ID and refreshes tracked conversation history. A suspended tab checks on return. Clients without this parameter receive the original comment heartbeat.
 
 | Component | Surface |
 |-----------|---------|
@@ -1698,8 +1701,15 @@ grep -rlE "<(ResponsiveDialog|FullPageDrawer|BottomSheet|DrawerShell)\b" ui/src/
 
 `IntegrationsPanel` composes three independent domains. `useCapabilities` and
 the capability action endpoint own runtime dependency health and lifecycle
-actions. `/api/v1/integrations/connections` projects only declared,
-metadata-only credential connections. `/api/v1/commercial-context` is an
+actions. `/api/v1/integrations/connections` projects owner-scoped Hub metadata
+and the managed key catalog. When Hub is absent, only the legacy local
+OpenRouter credential is projected. `POST /api/v1/integrations/keys` uses the
+generated Hub client to create, replace, probe or delete an explicit
+connector and connection ID. A duplicate create returns 409. The separate
+Account form owns only `web-console-openrouter`. Provider verification uses
+`POST /api/v1/integrations/provider-checks` and a fixed Hub HTTP endpoint.
+Hub verifies the human and chooses the destination. No discovery record can
+supply an endpoint or add a key type. `/api/v1/commercial-context` is an
 optional authenticated projection from Landing Page Business Suite and never
 participates in capability authorization.
 

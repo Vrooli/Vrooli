@@ -15,13 +15,36 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/protectedbrowser"
 	gossh "golang.org/x/crypto/ssh"
 )
+
+// Grant operations are normalized to lowercase. Never normalize an arbitrary
+// path or accept a query, fragment, authority, escaped separator or traversal.
+var recordCountPermission = regexp.MustCompile(`^count_records:(/[a-z0-9_-]+)+$`)
+
+func recordCountPath(operations []string) string {
+	var path string
+	for _, operation := range operations {
+		if !recordCountPermission.MatchString(operation) {
+			continue
+		}
+		if path != "" {
+			return ""
+		}
+		path = strings.TrimPrefix(operation, "count_records:")
+	}
+	if len(path) > 160 {
+		return ""
+	}
+	return path
+}
 
 type browserExposureClass string
 
@@ -32,22 +55,32 @@ const (
 
 type browserSession struct {
 	ID, Workspace, Actor, RunID, GrantID, ItemID, Origin, Account, DocumentID, Status string
+	SubmitSelector, SuccessSelector                                                   string
 	Exposure                                                                          browserExposureClass
 	RecoveryEpoch                                                                     uint64
 	Expires                                                                           time.Time
 	Filled                                                                            []string
+	GrantChain                                                                        []string
+	Submission                                                                        protectedbrowser.Submission
+	Confirmed                                                                         bool
+	SubmitAllowed                                                                     bool
+	VaultID                                                                           string
 }
 
 type browserUseInput struct {
-	GrantID         string   `json:"grant_id"`
-	ItemID          string   `json:"item_id"`
-	RunID           string   `json:"run_id,omitempty"`
-	Origin          string   `json:"origin"`
-	Account         string   `json:"account"`
-	DocumentID      string   `json:"document_id"`
-	Exposure        string   `json:"exposure_class"`
-	Allowed         []string `json:"allowed_operations"`
-	DurationSeconds int      `json:"duration_seconds"`
+	GrantID         string            `json:"grant_id"`
+	ItemID          string            `json:"item_id"`
+	RunID           string            `json:"run_id,omitempty"`
+	Origin          string            `json:"origin"`
+	Account         string            `json:"account"`
+	DocumentID      string            `json:"document_id"`
+	TargetURL       string            `json:"target_url"`
+	Selectors       map[string]string `json:"selectors"`
+	SubmitSelector  string            `json:"submit_selector"`
+	SuccessSelector string            `json:"success_selector"`
+	Exposure        string            `json:"exposure_class"`
+	Allowed         []string          `json:"allowed_operations"`
+	DurationSeconds int               `json:"duration_seconds"`
 }
 
 type browserActionInput struct {
@@ -65,6 +98,7 @@ type browserActionResult struct {
 	DocumentID     string               `json:"document_id"`
 	Exposure       browserExposureClass `json:"exposure_class"`
 	ClearedFields  []string             `json:"cleared_fields,omitempty"`
+	RecordCount    *int                 `json:"record_count,omitempty"`
 	OperationClass string               `json:"operation_class"`
 }
 
@@ -72,8 +106,11 @@ type browserActionResult struct {
 // boundary. Its methods return metadata, never field values, DOM, cookies, or
 // evaluation results. A nil executor is an explicit unsupported state.
 type trustedBrowserExecutor interface {
+	Prepare(context.Context, browserSession, browserUseInput) (string, error)
 	Fill(context.Context, browserSession, map[string]string) ([]string, error)
 	Clear(context.Context, browserSession, []string) error
+	Submit(context.Context, browserSession) protectedbrowser.Submission
+	Confirm(context.Context, browserSession) protectedbrowser.Confirmation
 	Close(context.Context, browserSession) error
 }
 
@@ -91,9 +128,43 @@ func normalizeCredentialOrigin(raw string) (string, error) {
 	return strings.ToLower(parsed.Scheme) + "://" + strings.ToLower(parsed.Host), nil
 }
 
+// Login pages can have a path, query and fragment. Compare only their
+// origin to the grant, keeping the grant itself strictly origin-only.
+func browserTargetOrigin(raw string) (string, error) {
+	target, err := url.Parse(raw)
+	if err != nil || target.Host == "" || target.User != nil {
+		return "", errBrowserAuthorizationRequired
+	}
+	return normalizeCredentialOrigin(target.Scheme + "://" + target.Host)
+}
+
+func (p *PasswordManager) browserGrantChain(ctx context.Context, grant grantRecord, actor, item string) ([]string, error) {
+	var chain []string
+	for {
+		if contains(chain, grant.ID) || !p.grantAllows(ctx, grant, actor, item, "inject", time.Now().UTC()) {
+			return nil, errAccessDenied
+		}
+		chain = append(chain, grant.ID)
+		if grant.ParentGrantID == "" {
+			return chain, nil
+		}
+		parent, err := p.getGrant(ctx, grant.WorkspaceID, grant.ParentGrantID)
+		if err != nil || !grantIsSubset(grant, parent) {
+			return nil, errAccessDenied
+		}
+		grant = parent
+	}
+}
+
 func (p *PasswordManager) createBrowserSession(ctx context.Context, workspace, actor string, input browserUseInput) (browserSession, error) {
+	p.credentialUseMu.Lock()
+	defer p.credentialUseMu.Unlock()
 	grant, err := p.getGrant(ctx, workspace, input.GrantID)
-	if err != nil || !p.grantAllows(ctx, grant, actor, input.ItemID, "inject", time.Now().UTC()) {
+	if err != nil {
+		return browserSession{}, errAccessDenied
+	}
+	chain, err := p.browserGrantChain(ctx, grant, actor, input.ItemID)
+	if err != nil {
 		return browserSession{}, errAccessDenied
 	}
 	origin, err := normalizeCredentialOrigin(input.Origin)
@@ -104,8 +175,8 @@ func (p *PasswordManager) createBrowserSession(ctx context.Context, workspace, a
 	if err != nil || grantOrigin != origin {
 		return browserSession{}, errAccessDenied
 	}
-	if strings.TrimSpace(input.Account) == "" || strings.TrimSpace(input.DocumentID) == "" {
-		return browserSession{}, errors.New("browser account and document_id are required")
+	if strings.TrimSpace(input.Account) == "" {
+		return browserSession{}, errors.New("browser account is required")
 	}
 	exposure := browserExposureClass(strings.TrimSpace(input.Exposure))
 	if exposure == "" {
@@ -135,9 +206,33 @@ func (p *PasswordManager) createBrowserSession(ctx context.Context, workspace, a
 		return browserSession{}, err
 	}
 	session := browserSession{
+		GrantChain: chain, VaultID: grant.VaultID, SubmitAllowed: contains(input.Allowed, "submit"),
 		ID: uuid.NewString(), Workspace: workspace, Actor: actor, RunID: strings.TrimSpace(input.RunID), GrantID: grant.ID,
 		ItemID: input.ItemID, Origin: origin, Account: input.Account, DocumentID: input.DocumentID,
+		SubmitSelector: input.SubmitSelector, SuccessSelector: input.SuccessSelector,
 		Exposure: exposure, Status: "active", RecoveryEpoch: recoveryEpoch, Expires: time.Now().UTC().Add(time.Duration(input.DurationSeconds) * time.Second),
+	}
+	if grant.ExpiresAt.Before(session.Expires) {
+		session.Expires = grant.ExpiresAt
+	}
+	p.mu.RLock()
+	executor := p.browserExec
+	p.mu.RUnlock()
+	if executor == nil {
+		return browserSession{}, errCredentialExecutorUnsupported
+	}
+	if strings.TrimSpace(input.TargetURL) != "" {
+		targetOrigin, targetErr := browserTargetOrigin(input.TargetURL)
+		if targetErr != nil || targetOrigin != origin || len(input.Selectors) == 0 {
+			return browserSession{}, errBrowserAuthorizationRequired
+		}
+		documentID, prepareErr := executor.Prepare(ctx, session, input)
+		if prepareErr != nil || strings.TrimSpace(documentID) == "" {
+			return browserSession{}, errBrowserExecutorFailed
+		}
+		session.DocumentID = documentID
+	} else if strings.TrimSpace(input.DocumentID) == "" {
+		return browserSession{}, errors.New("browser target_url or document_id is required")
 	}
 	p.mu.Lock()
 	p.browsers[session.ID] = session
@@ -189,9 +284,27 @@ func (p *PasswordManager) browserActionLocked(ctx context.Context, workspace, ac
 	if err != nil {
 		return browserActionResult{}, err
 	}
+	if input.Action != "complete" && input.Action != "clear" {
+		grant, err := p.getGrant(ctx, workspace, session.GrantID)
+		if err != nil {
+			return browserActionResult{}, errAccessDenied
+		}
+		if _, err := p.browserGrantChain(ctx, grant, actor, session.ItemID); err != nil {
+			return browserActionResult{}, errAccessDenied
+		}
+	}
+	if session.Submission != "" && (input.Action == "submit" || input.Action == "fill") {
+		return browserActionResult{}, errAccessDenied
+	}
 	switch input.Action {
 	case "cookies", "evaluate", "secret_field", "dom":
 		return browserActionResult{}, fmt.Errorf("unsupported browser operation %q: protected executor denies cookies, DOM, and secret-field evaluation", input.Action)
+	}
+	if strings.TrimSpace(input.Origin) == "" {
+		input.Origin = session.Origin
+	}
+	if strings.TrimSpace(input.DocumentID) == "" {
+		input.DocumentID = session.DocumentID
 	}
 	currentOrigin, err := normalizeCredentialOrigin(input.Origin)
 	if err != nil || currentOrigin != session.Origin {
@@ -209,7 +322,7 @@ func (p *PasswordManager) browserActionLocked(ctx context.Context, workspace, ac
 
 	switch input.Action {
 	case "navigate":
-		navigationOrigin, navErr := normalizeCredentialOrigin(input.NavigationURL)
+		navigationOrigin, navErr := browserTargetOrigin(input.NavigationURL)
 		if navErr != nil || navigationOrigin != session.Origin {
 			return browserActionResult{}, errBrowserAuthorizationRequired
 		}
@@ -232,20 +345,83 @@ func (p *PasswordManager) browserActionLocked(ctx context.Context, workspace, ac
 		p.browsers[session.ID] = current
 		p.mu.Unlock()
 		return p.browserMetadata(session, "trusted_fill", nil), nil
-	case "submit":
-		if input.Success {
-			return p.browserMetadata(session, "login_submitted", nil), nil
-		}
+	case "clear":
 		p.mu.Lock()
 		current := p.browsers[session.ID]
 		filled := append([]string(nil), current.Filled...)
 		current.Filled = nil
 		p.browsers[session.ID] = current
 		p.mu.Unlock()
+		if len(filled) == 0 {
+			return p.browserMetadata(session, "fields_cleared", nil), nil
+		}
+		if clearErr := executor.Clear(ctx, session, filled); clearErr != nil {
+			return browserActionResult{}, clearErr
+		}
+		return p.browserMetadata(session, "fields_cleared", filled), nil
+	case "submit":
+		p.mu.RLock()
+		filledCount := len(p.browsers[session.ID].Filled)
+		p.mu.RUnlock()
+		if filledCount == 0 || !session.SubmitAllowed {
+			return browserActionResult{}, errAccessDenied
+		}
+		submission := executor.Submit(ctx, session)
+		p.mu.Lock()
+		updated := p.browsers[session.ID]
+		updated.Submission = submission
+		updated.Filled = nil
+		p.browsers[session.ID] = updated
+		p.mu.Unlock()
+		if submission == protectedbrowser.SubmissionUncertain {
+			return p.browserMetadata(session, "protected_submit_uncertain", nil), nil
+		}
+		if submission == protectedbrowser.SubmissionDispatched {
+			return p.browserMetadata(session, "protected_submit_dispatched", nil), nil
+		}
+		filled := session.Filled
 		if clearErr := executor.Clear(ctx, session, filled); clearErr != nil {
 			return browserActionResult{}, clearErr
 		}
 		return p.browserMetadata(session, "login_failed_fields_cleared", filled), nil
+	case "confirm":
+		if session.Submission != protectedbrowser.SubmissionDispatched && session.Submission != protectedbrowser.SubmissionUncertain {
+			return browserActionResult{}, errAccessDenied
+		}
+		if executor.Confirm(ctx, session) == protectedbrowser.ConfirmationMatched {
+			p.mu.Lock()
+			current := p.browsers[id]
+			current.Confirmed = true
+			p.browsers[id] = current
+			p.mu.Unlock()
+			return p.browserMetadata(session, "protected_confirm_matched", nil), nil
+		}
+		return p.browserMetadata(session, "protected_confirm_uncertain", nil), nil
+	case "count-records":
+		if !session.Confirmed {
+			return browserActionResult{}, errAccessDenied
+		}
+		grant, err := p.getGrant(ctx, workspace, session.GrantID)
+		path := recordCountPath(grant.Operations)
+		if err != nil || path == "" || !p.grantAllows(ctx, grant, actor, session.ItemID, "count_records:"+path, time.Now().UTC()) {
+			return browserActionResult{}, errAccessDenied
+		}
+		reader, ok := executor.(interface {
+			CountRecords(context.Context, browserSession, string) (int, error)
+		})
+		if !ok {
+			return browserActionResult{}, errCredentialExecutorUnsupported
+		}
+		count, err := reader.CountRecords(ctx, session, path)
+		if err != nil {
+			return browserActionResult{}, err
+		}
+		if _, err := p.browserSessionFor(workspace, actor, id); err != nil {
+			return browserActionResult{}, err
+		}
+		result := p.browserMetadata(session, "protected_record_count", nil)
+		result.RecordCount = &count
+		return result, nil
 	case "complete":
 		return p.closeBrowserSessionLocked(ctx, workspace, actor, id, "run_complete")
 	default:
@@ -273,11 +449,9 @@ func (p *PasswordManager) browserSecretFields(ctx context.Context, session brows
 	if err != nil {
 		return nil, err
 	}
-	result := map[string]string{}
-	for _, name := range []string{"username", "password"} {
-		if value := fields[name]; value != "" {
-			result[name] = value
-		}
+	result := map[string]string{"username": item.Meta.Username}
+	if value := fields["password"]; value != "" {
+		result["password"] = value
 	}
 	if value := fields["totp"]; value != "" {
 		code, codeErr := generateTOTPCode(value, time.Now().UTC(), 30, 6, "SHA1")
@@ -322,6 +496,31 @@ func (p *PasswordManager) closeBrowserSession(ctx context.Context, workspace, ac
 	return p.closeBrowserSessionLocked(ctx, workspace, actor, id, reason)
 }
 
+// revokeGrant revokes a grant and immediately invalidates every capability
+// derived from it, including protected browser sessions.
+func (p *PasswordManager) revokeGrant(ctx context.Context, workspace, id string) error {
+	if p.memory {
+		p.mu.Lock()
+		grant, ok := p.grants[id]
+		if !ok || grant.WorkspaceID != workspace {
+			p.mu.Unlock()
+			return sql.ErrNoRows
+		}
+		grant.Status = "revoked"
+		p.grants[id] = grant
+		p.mu.Unlock()
+	} else {
+		if _, err := p.getGrant(ctx, workspace, id); err != nil {
+			return err
+		}
+		if _, err := p.db.ExecContext(ctx, `UPDATE pm_grants SET status='revoked' WHERE id=$1 AND workspace_id=$2`, id, workspace); err != nil {
+			return err
+		}
+	}
+	p.terminateCredentialUse(ctx, workspace, id, "", "grant_revoked")
+	return nil
+}
+
 func (p *PasswordManager) closeBrowserSessionLocked(ctx context.Context, workspace, actor, id, reason string) (browserActionResult, error) {
 	session, err := p.browserSessionFor(workspace, actor, id)
 	if err != nil {
@@ -353,13 +552,8 @@ func (p *PasswordManager) terminateCredentialUse(ctx context.Context, workspace,
 	executor := p.browserExec
 	toClose := make([]browserSession, 0)
 	for id, session := range p.browsers {
-		matchesGrant := grantID != "" && session.GrantID == grantID
-		matchesVault := false
-		if vaultID != "" {
-			if grant, ok := p.grants[session.GrantID]; ok {
-				matchesVault = grant.VaultID == vaultID
-			}
-		}
+		matchesGrant := grantID != "" && (session.GrantID == grantID || contains(session.GrantChain, grantID))
+		matchesVault := vaultID != "" && session.VaultID == vaultID
 		if session.Workspace == workspace && session.Status == "active" && (matchesGrant || matchesVault) {
 			session.Status = reason
 			session.Filled = nil
@@ -578,6 +772,44 @@ func (h *passwordManagerHandlers) revokeRunCredentialUse(w http.ResponseWriter, 
 	writeJSON(w, http.StatusOK, map[string]any{"run_id": auth.RunID, "status": "revoked"})
 }
 
+// resolveRunLogin supports phone approvals without exchanging item or grant IDs.
+// Require a unique direct owner grant for the verified run and exact origin.
+// The normal session admission checks still apply after resolution.
+func (p *PasswordManager) resolveRunLogin(ctx context.Context, workspace, actor string, input *browserUseInput) error {
+	if input.RunID == "" || actor != "agent-run:"+input.RunID {
+		return errAccessDenied
+	}
+	origin, err := normalizeCredentialOrigin(input.Origin)
+	if err != nil {
+		return errAccessDenied
+	}
+	grants, err := p.listGrants(ctx, workspace)
+	// The workspace listing is capped at 200 rows. Never infer uniqueness from a partial result.
+	if err != nil || len(grants) >= 200 {
+		return errAccessDenied
+	}
+	var selected *grantRecord
+	for i := range grants {
+		grant := &grants[i]
+		if grant.Target != origin || grant.PrincipalID != actor || grant.PrincipalType != "agent" || grant.SelectorMode != "current_snapshot" || grant.ParentGrantID != "" || grant.ItemID == "" || !grantAllows(*grant, actor, grant.ItemID, "inject", time.Now().UTC()) {
+			continue
+		}
+		if selected != nil {
+			return errAccessDenied
+		}
+		selected = grant
+	}
+	if selected == nil {
+		return errAccessDenied
+	}
+	item, err := p.loadItemRecord(ctx, workspace, selected.VaultID, selected.ItemID)
+	if err != nil || item.Meta.Trashed || item.Meta.Type != "login" {
+		return errAccessDenied
+	}
+	input.GrantID, input.ItemID, input.Account = selected.ID, selected.ItemID, item.Meta.Username
+	return nil
+}
+
 func (h *passwordManagerHandlers) createBrowserSession(w http.ResponseWriter, r *http.Request) {
 	if err := h.authorize(r); err != nil {
 		writeVaultError(w, err)
@@ -591,6 +823,12 @@ func (h *passwordManagerHandlers) createBrowserSession(w http.ResponseWriter, r 
 	workspace, actor := requestIdentity(r)
 	if auth, ok := r.Context().Value(ownerAuthContextKey{}).(ownerAuthContext); ok && auth.Role == "agent" {
 		input.RunID = auth.RunID
+		if input.GrantID == "" && input.ItemID == "" && input.Account == "" {
+			if err := h.manager.resolveRunLogin(r.Context(), workspace, actor, &input); err != nil {
+				writeVaultError(w, err)
+				return
+			}
+		}
 	}
 	session, err := h.manager.createBrowserSession(r.Context(), workspace, actor, input)
 	if err != nil {

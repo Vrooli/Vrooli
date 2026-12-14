@@ -61,7 +61,7 @@ func (f *fakeSumm) Summarize(_ context.Context, in audioports.SummarizeInput) (a
 }
 
 func TestTranscribe_HappyPath(t *testing.T) {
-	stt := &fakeSTT{result: audioports.STTResult{Text: "hello world"}}
+	stt := &fakeSTT{result: audioports.STTResult{Text: "hello world", ProviderTier: int32(audiocommonv1.ProviderTier_PROVIDER_TIER_LOCAL), ProviderID: "whisper-stt", ModelID: "whisper-small", LatencyMS: 12.5}}
 	h := NewConnectHandler(Deps{STT: stt})
 	request := connect.NewRequest(&audioruntimev1.TranscribeRequest{
 		Audio:                   []byte{0x01},
@@ -79,6 +79,9 @@ func TestTranscribe_HappyPath(t *testing.T) {
 	if resp.Msg.Text != "hello world" {
 		t.Errorf("text: got %q, want %q", resp.Msg.Text, "hello world")
 	}
+	if resp.Msg.ProviderTier != audiocommonv1.ProviderTier_PROVIDER_TIER_LOCAL || resp.Msg.ProviderId != "whisper-stt" || resp.Msg.ModelId != "whisper-small" || resp.Msg.LatencyMs != 12.5 {
+		t.Errorf("transcription route metadata not preserved: %+v", resp.Msg)
+	}
 	if !stt.lastOpts.SkipSpeakerVerification || stt.lastOpts.Language != "en" {
 		t.Errorf("opts forwarded incorrectly: %+v", stt.lastOpts)
 	}
@@ -87,6 +90,9 @@ func TestTranscribe_HappyPath(t *testing.T) {
 	}
 	if stt.lastOpts.ProviderTier != "local" || stt.lastOpts.ProviderID != "whisper-stt" {
 		t.Errorf("provider route not preserved: tier=%q id=%q", stt.lastOpts.ProviderTier, stt.lastOpts.ProviderID)
+	}
+	if stt.lastOpts.AudioFormat != int32(audiocommonv1.AudioFormat_AUDIO_FORMAT_WEBM) {
+		t.Errorf("audio format = %d; want WEBM", stt.lastOpts.AudioFormat)
 	}
 }
 

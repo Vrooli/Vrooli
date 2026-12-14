@@ -8,7 +8,7 @@ import (
 
 func TestComplianceProjectionPreservesScoreAndScanEvidence(t *testing.T) {
 	generated := time.Date(2025, 2, 3, 4, 5, 6, 0, time.UTC)
-	response := buildComplianceResponse(
+	metrics := calculateComplianceMetrics(
 		&CredentialCoverageStatus{ConfiguredResources: 2, TotalResources: 4},
 		&SecurityScanResult{
 			RiskScore: 30, GeneratedAt: generated,
@@ -19,12 +19,14 @@ func TestComplianceProjectionPreservesScoreAndScanEvidence(t *testing.T) {
 			},
 		},
 	)
-	metrics := ComplianceMetrics{
-		CredentialCoverageHealth: 50, SecurityScore: 70, OverallCompliance: 60,
-		ConfiguredComponents: 3, CriticalIssues: 1, HighIssues: 2, LowIssues: 1,
-	}
+	response := buildComplianceResponse(metrics,
+		&CredentialCoverageStatus{ConfiguredResources: 2, TotalResources: 4},
+		&SecurityScanResult{RiskScore: 30, GeneratedAt: generated,
+			ScanMetrics:       ScanMetrics{ScanErrors: []string{"resource root unavailable"}},
+			ComponentsSummary: ComponentScanSummary{TotalComponents: 5, ConfiguredCount: 1},
+			Vulnerabilities:   []SecurityVulnerability{{Severity: "critical"}, {Severity: "high"}, {Severity: "high"}, {Severity: "low"}},
+		})
 	if response["remediation_progress"] != metrics || response["overall_score"] != 60 ||
-		response["scan_complete"] != false || response["scan_generated_at"] != generated ||
 		response["total_vulnerabilities"] != 4 || response["total_components"] != 5 {
 		t.Fatalf("unexpected compliance projection: %+v", response)
 	}

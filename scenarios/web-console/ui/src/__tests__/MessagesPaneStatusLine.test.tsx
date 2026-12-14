@@ -18,6 +18,15 @@ describe("resolveMessagesPaneStatus", () => {
     expect(resolveMessagesPaneStatus(base)).toBeNull();
   });
 
+  it("keeps a pending provider resume visible over a successful history refresh", () => {
+    const pending = "Waiting for Codex to open the saved conversation.";
+    const status = resolveMessagesPaneStatus({ ...base, pending, transient: "Up to date" });
+    render(<MessagesPaneStatusLine status={status} />);
+    expect(screen.getByRole("status")).toHaveTextContent(pending);
+    expect(screen.getByRole("status")).toHaveAttribute("data-status-kind", "pending");
+    expect(resolveMessagesPaneStatus({ ...base, pending, captureError: "Unconfirmed" })?.kind).toBe("error");
+  });
+
   it("never reassures while the stream is interrupted", () => {
     const status = resolveMessagesPaneStatus({ ...base, liveInterrupted: true, transient: "Up to date" });
     expect(status).toEqual({ kind: "disconnected", text: "Live updates disconnected" });

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "git-control-tower",
-  "input_digest": "sha256:71ad03e57399832a91dfd6816bbe5ac9649b5ef96a72c6d3f18d14430267bda5",
+  "input_digest": "sha256:375b40af2e9150d003c27e43fefc891a651b2ab0aaf25ced154f469e7c9716ff",
   "input_files": [
     "schemas/common/v1/maturity.proto",
     "schemas/common/v1/operations.proto",

@@ -474,7 +474,7 @@ func (h *machineRPC) readFleet(ctx context.Context) fleet {
 	view.reachable = client != nil
 
 	local := &machinesv1.Machine{
-		Target: targetToProto(targetConnection{Target: localTerminalTarget()}),
+		Target: catalogTarget(ctx, targetConnection{Target: localTerminalTarget()}),
 		Grant: &machinesv1.Grant{
 			Summary:       "Full control on this computer",
 			Effects:       []string{"read", "write", "destructive"},

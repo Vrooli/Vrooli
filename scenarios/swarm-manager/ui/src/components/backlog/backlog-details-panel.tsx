@@ -124,7 +124,7 @@ export function BacklogDetailsPanel({
           <button
             type="button"
             onClick={() => setDescriptionEditorOpen(true)}
-            className="rounded p-1 text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+            className="rounded p-1 text-app-muted-foreground transition-colors hover:bg-white/10 hover:text-white"
             aria-label="Edit description"
             data-testid="edit-backlog-description"
           >
@@ -164,7 +164,7 @@ export function BacklogDetailsPanel({
               <Target className="h-3.5 w-3.5" />
               Milestone
             </div>
-			<span className="rounded bg-slate-800 px-2 py-1 text-xs text-slate-200" data-testid={selectors.backlogDetails.milestoneChip}>{item.milestone}</span>
+			<span className="rounded bg-app-surface-muted px-2 py-1 text-xs text-slate-200" data-testid={selectors.backlogDetails.milestoneChip}>{item.milestone}</span>
           </div>
         )}
         <div className="space-y-2">
@@ -271,7 +271,7 @@ export function BacklogDetailsPanel({
           {item.acceptanceCriteria && item.acceptanceCriteria.length > 0 ? (
             <ol className="space-y-1.5">
               {item.acceptanceCriteria.map((criterion) => (
-                <li key={criterion.id} className="rounded bg-slate-800/70 px-2 py-1.5 text-xs text-slate-200">
+                <li key={criterion.id} className="rounded bg-app-surface-muted/70 px-2 py-1.5 text-xs text-slate-200">
                   <span className="mr-2 font-mono text-[10px] text-slate-500">{criterion.id}</span>
                   {criterion.gherkin}
                 </li>
@@ -291,7 +291,7 @@ export function BacklogDetailsPanel({
               <button
                 type="button"
                 onClick={onEditGlobs}
-                className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white transition-colors"
+                className="rounded p-1 text-app-muted-foreground hover:bg-white/10 hover:text-white transition-colors"
                 aria-label="Edit acceptance globs"
                 data-testid="edit-acceptance-globs-btn"
               >
@@ -319,7 +319,7 @@ export function BacklogDetailsPanel({
                     {(allowExpanded ? item.acceptanceAllow : item.acceptanceAllow.slice(0, 3)).map((glob) => (
                       <code
                         key={glob}
-                        className="inline-block rounded bg-slate-800 px-2 py-0.5 text-xs text-slate-300 font-mono"
+                        className="inline-block rounded bg-app-surface-muted px-2 py-0.5 text-xs text-slate-300 font-mono"
                       >
                         {glob}
                       </code>
@@ -343,7 +343,7 @@ export function BacklogDetailsPanel({
                     {(denyExpanded ? item.acceptanceDeny : item.acceptanceDeny.slice(0, 3)).map((glob) => (
                       <code
                         key={glob}
-                        className="inline-block rounded bg-slate-800 px-2 py-0.5 text-xs text-slate-300 font-mono"
+                        className="inline-block rounded bg-app-surface-muted px-2 py-0.5 text-xs text-slate-300 font-mono"
                       >
                         {glob}
                       </code>
@@ -414,7 +414,7 @@ export function BacklogDetailsPanel({
             onChange={(event) => setDraftDescription(event.target.value)}
             rows={12}
             disabled={isSavingDescription}
-            className="w-full resize-y rounded-lg border border-white/10 bg-slate-800/50 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+            className="w-full resize-y rounded-lg border border-white/10 bg-app-surface-muted/50 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
           />
           {descriptionSaveError && <p role="alert" className="text-sm text-red-300">{descriptionSaveError}</p>}
         </div>

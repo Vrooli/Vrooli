@@ -55,6 +55,7 @@ export interface AgentCard {
   label: string;
   /** The command this card launches. */
   command: string;
+  shortcuts?: readonly ShortcutEntry[];
   /** The operator's own words for the entry, when they wrote any. */
   description?: string;
   state: AgentCardState;
@@ -113,6 +114,12 @@ export function shortcutAgentID(entry: ShortcutEntry): string {
   return entry.agentId?.trim() ?? "";
 }
 
+/** Installation verdicts follow the probe even while a card shows progress. */
+export function readyAgentKey(readiness: readonly TargetReadinessFact[] = []): string {
+  return readiness.filter((fact) => fact.key.startsWith(CAPABILITY_PREFIX) && cardStateFor(fact) === "ready")
+    .map((fact) => fact.key.slice(CAPABILITY_PREFIX.length)).join(",");
+}
+
 export interface BuildAgentGridInput {
   /** The selected target's readiness facts. */
   readiness?: TargetReadinessFact[];
@@ -150,7 +157,7 @@ export function buildAgentGrid({ readiness, shortcuts, installing = [] }: BuildA
   const catalogueSilent = factByID.size === 0;
   const claimsAgent = (agentID: string) => (catalogueSilent ? true : factByID.has(agentID));
 
-  const shortcutByAgent = new Map<string, ShortcutEntry>();
+  const shortcutByAgent = new Map<string, ShortcutEntry[]>();
   const order: string[] = [];
   const commands: AgentCard[] = [];
 
@@ -171,9 +178,13 @@ export function buildAgentGrid({ readiness, shortcuts, installing = [] }: BuildA
       });
       continue;
     }
-    if (shortcutByAgent.has(agentID)) continue;
-    shortcutByAgent.set(agentID, entry);
-    order.push(agentID);
+    const entries = shortcutByAgent.get(agentID);
+    if (entries) {
+      if (!entries.some((saved) => saved.command === entry.command)) entries.push(entry);
+    } else {
+      shortcutByAgent.set(agentID, [entry]);
+      order.push(agentID);
+    }
   }
 
   // Membership is the probe's. An agent the profile has never mentioned still
@@ -185,13 +196,15 @@ export function buildAgentGrid({ readiness, shortcuts, installing = [] }: BuildA
 
   const agents = order.map((agentID) => {
     const fact = factByID.get(agentID);
-    const shortcut = shortcutByAgent.get(agentID);
+    const entries = shortcutByAgent.get(agentID);
+    const shortcut = entries?.[0];
     const state = installingSet.has(agentID) ? "installing" : fact ? cardStateFor(fact) : "unknown";
     return {
       agentID,
       key: agentID,
       label: fact?.label || shortcut?.label || FALLBACK_LABELS[agentID] || agentID,
       command: shortcut?.command || FALLBACK_COMMANDS[agentID] || agentID,
+      shortcuts: entries,
       description: shortcut?.description,
       state,
       version: fact?.version || undefined,

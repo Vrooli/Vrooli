@@ -81,7 +81,8 @@ unavailable, capacity evicts oldest entries, `sendBeacon` has no acknowledgement
 and a browser that never returns cannot deliver its queue. This path improves
 correlation for failures without a server request reference; it does not
 replace server logs or an auditable event store. The implementation is in
-[`ui/src/lib/errors.ts`](../../ui/src/lib/errors.ts) and
+[`ui/src/lib/errors.ts`](../../ui/src/lib/errors.ts),
+[`ui/src/api/clientFailures.ts`](../../ui/src/api/clientFailures.ts) and
 [`api/client_failures.go`](../../api/client_failures.go).
 
 ## Sync Warning Data Loss Notification

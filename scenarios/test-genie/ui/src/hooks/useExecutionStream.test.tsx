@@ -74,6 +74,7 @@ function StreamProbe({
 
 const completeEvent = {
   success: true,
+  verdict: "PASS",
   presetUsed: "smoke",
   phases: [{ name: "unit", status: "passed", durationSeconds: 2, logPath: "unit.log" }],
   phaseSummary: { total: 1, passed: 1, failed: 0, durationSeconds: 2, observationCount: 0 },
@@ -123,6 +124,7 @@ describe("useExecutionStream", () => {
       scenarioName: "demo",
       executionId: "execution-1",
       success: true,
+      verdict: "PASS",
       phaseSummary: { total: 1, passed: 1 },
     });
     expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({ executionId: "execution-1", success: true }));

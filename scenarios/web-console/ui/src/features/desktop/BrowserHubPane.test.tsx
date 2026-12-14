@@ -13,7 +13,7 @@ class FakeWebSocket extends EventTarget {
   readyState = FakeWebSocket.CONNECTING;
   sent: string[] = [];
   url: string;
-  constructor(url: string) { super(); this.url = url; FakeWebSocket.created.push(this); }
+  constructor(url: string | URL) { super(); this.url = String(url); FakeWebSocket.created.push(this); }
   static created: FakeWebSocket[] = [];
   send(data: string) { this.sent.push(data); }
   close() { this.readyState = FakeWebSocket.CLOSED; this.dispatchEvent(new Event("close")); }
@@ -179,6 +179,7 @@ describe("BrowserHubPane", () => {
     render(<BrowserHubPane session={{ ...session, state: "viewer", controller: false, controlReceipt: undefined, sessionEpoch: undefined }} onControlReturned={returnRun} />);
     await waitFor(() => expect(FakeWebSocket.created).toHaveLength(1));
     const observer = FakeWebSocket.created[0]!;
+    expect(new URL(observer.url).searchParams.get("request_id")).toBeTruthy();
     expect(observer.url).toContain("/api/v1/browser/stream");
     expect(observer.url).not.toContain("bas-session-17");
     expect(observer.url).not.toContain("receipt");

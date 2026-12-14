@@ -9,7 +9,7 @@ import { ChatMessageBubble } from "./ChatMessageBubble";
 const waitingAccentClasses: Record<ChatAccent, string> = {
   cyan: "border-cyan-500/20 bg-cyan-500/5 text-cyan-400",
   violet: "border-violet-500/20 bg-violet-500/5 text-violet-400",
-  slate: "border-white/10 bg-slate-900/70 text-slate-400",
+  slate: "border-white/10 bg-slate-900/70 text-app-muted-foreground",
 };
 
 /**
@@ -155,7 +155,7 @@ export function ChatThread({
 
         {isWaiting && (
           <div className={cn("flex justify-start", isCompact ? "px-3 py-3" : "mx-auto w-full max-w-5xl")}>
-            <div className={cn("flex items-center gap-2 rounded-lg border px-3 py-2 text-sm text-slate-400", waitingAccentClasses[accent])}>
+            <div className={cn("flex items-center gap-2 rounded-lg border px-3 py-2 text-sm text-app-muted-foreground", waitingAccentClasses[accent])}>
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               Thinking...
             </div>

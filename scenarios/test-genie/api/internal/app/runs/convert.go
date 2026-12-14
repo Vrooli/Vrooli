@@ -56,8 +56,8 @@ func withLeasePins(run *runspb.RunInfo, leases []sharedruns.PinLease) *runspb.Ru
 }
 
 // toTerminalRunInfo is the single terminal RunInfo projector used by GetRun
-// and WaitRun. The compact snapshot record owns identity/status/duration while
-// the heavy result enriches each phase with its provider-computed standing.
+// and WaitRun. The snapshot owns identity and status. The full result adds
+// precise timing and provider-computed standing when retained.
 func toTerminalRunInfo(r sharedruns.RunRecord, result *orchestrator.SuiteExecutionResult, descriptors *sharedruns.DescriptorSnapshot) *runspb.RunInfo {
 	descriptorSchemaVersion := r.DescriptorSnapshotSchemaVersion
 	descriptorDigest := r.DescriptorSnapshotDigest
@@ -87,6 +87,9 @@ func toTerminalRunInfo(r sharedruns.RunRecord, result *orchestrator.SuiteExecuti
 			NonComparable:   p.NonComparable,
 		}
 		if phase, ok := resultPhases[p.Name]; ok {
+			if phase.DurationMilliseconds > 0 {
+				info.DurationSeconds = float64(phase.DurationMilliseconds) / 1000
+			}
 			info.PhasePresentation = phase.PhasePresentation
 			info.FindingsSummary = phase.FindingsSummary
 			if phase.ObservationCount != nil {

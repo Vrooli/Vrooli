@@ -1,6 +1,6 @@
 import { renderWithProviders as render } from "../test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import MessagesPane from "../components/MessagesPane";
 import { strings } from "../consts/strings";
 import { useConversationStore, createConversationSessionState } from "../stores/useConversationStore";
@@ -146,6 +146,54 @@ describe("Messages view projection", () => {
     expect(screen.getByTestId("msg-speaker-p2").textContent).toBe(strings.messagesPane.speaker.peerNamed);
     expect(screen.getByTestId("msg-speaker-l3").textContent).toBe(strings.messagesPane.speaker.automationNamed);
     expect(screen.getByTestId("msg-speaker-h4").textContent).toBe(strings.messagesPane.speaker.you);
+  });
+
+  it("keeps the open thread connected through a burst and drains every forward page", async () => {
+    const threadId = "worker";
+    seed([work("work::1", 1, 1)], [{
+      threadId, kind: "subagent", label: "Worker", description: "", parentThreadId: "",
+      firstSequence: 1, lastSequence: 1, messageCount: 1, workCount: 0,
+    }]);
+    const message = (sequence: number) => row({ id: "reply" + String(sequence), sequence, threadId });
+    const page = (sequence: number, hasMore = false) => ({ events: [message(sequence)], oldestSequence: sequence, hasMore });
+    let finish!: (value: ReturnType<typeof page>) => void;
+    mockGetConversationSession.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
+      .mockResolvedValueOnce(page(2, true)).mockResolvedValueOnce(page(3));
+    render(<MessagesPane {...props} />);
+    fireEvent.click(screen.getByTestId("thread-group-worker"));
+    for (const sequence of [2, 3]) {
+      act(() => { useConversationStore.getState().appendEvent(message(sequence)); });
+    }
+    expect(mockGetConversationSession).toHaveBeenCalledTimes(1);
+    finish(page(1));
+    await screen.findByTestId("thread-msg-reply3");
+    expect(screen.getByTestId("thread-msg-reply1")).toBeInTheDocument();
+    expect(screen.getByTestId("thread-msg-reply2")).toBeInTheDocument();
+    expect(mockGetConversationSession.mock.calls.map(call => call[1].sinceSequence)).toEqual([undefined, 1, 2]);
+    expect(screen.queryByTestId("thread-load-older")).toBeNull();
+  });
+
+  it("keeps the thread readable and retries from the last delivered page when a delta stalls", async () => {
+    const threadId = "worker";
+    seed([work("work::1", 1, 1)], [{
+      threadId, kind: "subagent", label: "Worker", description: "", parentThreadId: "",
+      firstSequence: 1, lastSequence: 1, messageCount: 1, workCount: 0,
+    }]);
+    const message = (sequence: number) => row({ id: "reply" + String(sequence), sequence, threadId });
+    mockGetConversationSession.mockResolvedValueOnce({ events: [message(1)] })
+      .mockResolvedValueOnce({ events: [message(2)], hasMore: true })
+      .mockResolvedValueOnce({ events: [], hasMore: true })
+      .mockResolvedValueOnce({ events: [message(3)] });
+    render(<MessagesPane {...props} />);
+    fireEvent.click(screen.getByTestId("thread-group-worker"));
+    await screen.findByTestId("thread-msg-reply1");
+    act(() => { useConversationStore.getState().appendEvent(message(3)); });
+    const retry = await screen.findByTestId("error-retry-button");
+    expect(screen.getByTestId("thread-msg-reply2")).toBeInTheDocument();
+    fireEvent.click(retry);
+    await screen.findByTestId("thread-msg-reply3");
+    expect(mockGetConversationSession.mock.calls.map(call => call[1].sinceSequence)).toEqual([undefined, 1, 2, 2]);
+    expect(screen.queryByTestId("error-retry-button")).toBeNull();
   });
 
   it("groups a subagent's conversation at the point it began and opens it in place of the list", async () => {

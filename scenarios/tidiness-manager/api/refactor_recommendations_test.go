@@ -19,6 +19,31 @@ type reductionSourceFunc func(context.Context, *connect.Request[facts.DescribeCo
 
 type auditorFindingsFunc func(context.Context, string) ([]debt.AuditorFinding, error)
 
+func TestCurrentCodeFactsRequestsGraphWithoutNormalizedFamilies(t *testing.T) {
+	called := false
+	client := reductionSourceFunc(func(_ context.Context, request *connect.Request[facts.DescribeCodeFactsRequest]) (*connect.Response[facts.CodeFactsReport], error) {
+		called = true
+		if got := request.Header().Get("X-Request-ID"); got == "" {
+			t.Fatal("Code Facts request is missing its correlation ID")
+		}
+		if got := request.Msg.GetInclude(); len(got) != 1 || got[0] != facts.FactFamily_FACT_FAMILY_UNSPECIFIED {
+			t.Fatalf("requested families = %v, want only the unspecified sentinel", got)
+		}
+		if !request.Msg.GetIncludeGraphs() || !request.Msg.GetUseCache() {
+			t.Fatalf("graph/cache options = graphs:%t cache:%t, want both enabled", request.Msg.GetIncludeGraphs(), request.Msg.GetUseCache())
+		}
+		return connect.NewResponse(&facts.CodeFactsReport{Graphs: []*facts.LanguageGraph{{GraphHash: "graph"}}}), nil
+	})
+	target := &facts.CodeTarget{Kind: facts.TargetKind_TARGET_KIND_SCENARIO, Scenario: "demo"}
+	report, err := currentCodeFacts(context.Background(), client, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !called || len(report.GetGraphs()) != 1 || report.GetGraphs()[0].GetGraphHash() != "graph" {
+		t.Fatalf("graph-only response = called:%t report:%+v", called, report)
+	}
+}
+
 func (f auditorFindingsFunc) ListStandardsFindings(ctx context.Context, scenario string) ([]debt.AuditorFinding, error) {
 	return f(ctx, scenario)
 }
@@ -34,7 +59,7 @@ func TestReductionRecommendationsRequireCurrentSharedEvidence(t *testing.T) {
 	calls := 0
 	srv.reductionFacts = reductionSourceFunc(func(received context.Context, request *connect.Request[facts.DescribeCodeFactsRequest]) (*connect.Response[facts.CodeFactsReport], error) {
 		calls++
-		if received != ctx || !request.Msg.GetIncludeGraphs() || !request.Msg.GetUseCache() || request.Msg.GetTarget().GetScenario() != "demo" {
+		if received != ctx || len(request.Msg.GetInclude()) != 1 || request.Msg.GetInclude()[0] != facts.FactFamily_FACT_FAMILY_UNSPECIFIED || !request.Msg.GetIncludeGraphs() || !request.Msg.GetUseCache() || request.Msg.GetTarget().GetScenario() != "demo" {
 			t.Fatalf("shared source scope lost: %v", request.Msg)
 		}
 		return nil, errors.New("source unavailable")

@@ -28,6 +28,7 @@ import (
 // it, and operators grep logs for it.
 const (
 	captureReasonNoAgent            = "no_agent"
+	captureReasonCodexDisconnected  = "codex_owner_unavailable"
 	captureReasonSessionUnknown     = "session_unknown"
 	captureReasonAgentUnidentified  = "agent_unidentified"
 	captureReasonWorkingDirUnknown  = "working_dir_unknown"
@@ -40,7 +41,7 @@ const (
 )
 
 // CaptureStatus diagnoses one session's message capture. It is deliberately
-// read-only and cheap: a metadata lookup, at most one os.Stat, and — for Claude
+// read-only and cheap: a metadata lookup, a file check and bounded resume evidence, and — for Claude
 // sessions that are not yet identified — the already-cached hook status. It is
 // called on every conversation Get, so it must never block on the network.
 func (a *conversationAdapter) CaptureStatus(ctx context.Context, sessionID string) conversationH.CaptureStatus {
@@ -65,20 +66,26 @@ func (a *conversationAdapter) CaptureStatus(ctx context.Context, sessionID strin
 
 	status := a.diagnose(meta)
 	status.LastCapturedAt = a.lastCapturedAt(ctx, sessionID)
-	// A session that has captured messages before is demonstrably wired up.
-	// Reporting UNAVAILABLE over a transcript we already read would tell the
-	// operator to repair something that is working; the honest reading is that
-	// capture succeeded and has since gone quiet.
-	if status.State == conversationH.CaptureUnavailable && status.LastCapturedAt != "" {
-		status.State = conversationH.CapturePending
-		status.Remediation = ""
-	}
+	// Copied history is evidence of past activity. It cannot establish
+	// that the replacement process still has a readable transcript.
 	return status
 }
 
-// diagnose resolves the capture state from session metadata alone. Split out
+// diagnose resolves the capture state from session metadata and cached reader evidence. Split out
 // from CaptureStatus so the decision table is testable without a store.
 func (a *conversationAdapter) diagnose(meta sessionstore.Metadata) conversationH.CaptureStatus {
+	// App-server sessions stream from the registered native owner. A rollout
+	// path or an earlier turn cannot prove that this generation is connected.
+	if meta.AgentType == sessionstore.AgentCodex && meta.LaunchMode == sessionstore.LaunchModeCodexAppServer {
+		if a.srv != nil && a.srv.managedCodex.capturesThread(meta) {
+			return conversationH.CaptureStatus{State: conversationH.CaptureCapturing, Summary: "Messages are being captured."}
+		}
+		return conversationH.CaptureStatus{
+			State: conversationH.CaptureUnavailable, ReasonCode: captureReasonCodexDisconnected,
+			Summary:     "This Codex thread is disconnected.",
+			Remediation: "Check session recovery before sending another message.",
+		}
+	}
 	switch meta.AgentType {
 	case sessionstore.AgentNone, "":
 		return conversationH.CaptureStatus{
@@ -89,7 +96,12 @@ func (a *conversationAdapter) diagnose(meta sessionstore.Metadata) conversationH
 		}
 	case sessionstore.AgentClaude:
 		return a.diagnoseClaude(meta)
-	case sessionstore.AgentCodex, sessionstore.AgentGrok, sessionstore.AgentOpenCode:
+	case sessionstore.AgentOpenCode:
+		if meta.AgentSessionID != "" {
+			return a.openCodeStatus(meta)
+		}
+		fallthrough
+	case sessionstore.AgentCodex, sessionstore.AgentGrok:
 		return diagnoseSelfIdentifyingAgent(meta)
 	default:
 		return conversationH.CaptureStatus{
@@ -111,13 +123,13 @@ func (a *conversationAdapter) diagnoseClaude(meta sessionstore.Metadata) convers
 		// Not yet identified. Whether this resolves on its own depends entirely
 		// on whether the hook that performs identification is actually wired
 		// up, so ask before choosing between "wait" and "fix something".
-		hookRegistered, hookCode, hookReason, settingsPath := a.srv.getClaudeHookStatus()
+		hookRegistered, _, hookReason, _ := a.srv.checkClaudeHooks(true)
 		if !hookRegistered {
 			return conversationH.CaptureStatus{
 				State:       conversationH.CaptureUnavailable,
 				ReasonCode:  captureReasonHookNotRegistered,
-				Summary:     "Messages aren't being captured — Web Console isn't connected to Claude Code in this project.",
-				Detail:      fmt.Sprintf("%s (%s). Settings file: %s", hookReason, hookCode, settingsPath),
+				Summary:     "Web Console can’t identify this Claude session yet.",
+				Detail:      hookReason,
 				Remediation: captureRemediationRegisterHooks,
 			}
 		}
@@ -156,7 +168,8 @@ func (a *conversationAdapter) diagnoseClaude(meta sessionstore.Metadata) convers
 			Detail:     fmt.Sprintf("Home directory unavailable: %v", err),
 		}
 	}
-	return transcriptFileStatus(claudeTranscriptPath(home, meta.CWD, meta.AgentSessionID))
+	path := claudeTranscriptPath(home, meta.CWD, meta.AgentSessionID)
+	return claudeResumeStatus(meta.ID, path, meta.AgentSessionID, transcriptFileStatus(path))
 }
 
 // diagnoseSelfIdentifyingAgent covers Codex, Grok and OpenCode. Their tailers
@@ -178,7 +191,17 @@ func diagnoseSelfIdentifyingAgent(meta sessionstore.Metadata) conversationH.Capt
 			Summary:    "Messages are being captured.",
 		}
 	}
-	return transcriptFileStatus(meta.LastRolloutPath)
+	status := transcriptFileStatus(meta.LastRolloutPath)
+	if status.State != conversationH.CaptureCapturing {
+		return status
+	}
+	switch meta.AgentType {
+	case sessionstore.AgentGrok:
+		return grokResumeStatus(meta.LastRolloutPath, meta.AgentSessionID, status)
+	case sessionstore.AgentCodex:
+		return codexResumeStatus(meta.ID, meta.LastRolloutPath, meta.AgentSessionID, status)
+	}
+	return status
 }
 
 // transcriptFileStatus turns the presence and readability of a transcript file
@@ -235,9 +258,7 @@ func (a *conversationAdapter) sessionMetadata(ctx context.Context, sessionID str
 	return sessionstore.Metadata{}, false
 }
 
-// lastCapturedAt reports when this session last produced a stored message. It
-// is the one piece of evidence that outranks every static precondition: a
-// session we have already read from is, by construction, one we could read.
+// lastCapturedAt reports when this session last produced a stored message.
 func (a *conversationAdapter) lastCapturedAt(ctx context.Context, sessionID string) string {
 	if a.srv.conversations == nil {
 		return ""
@@ -249,4 +270,44 @@ func (a *conversationAdapter) lastCapturedAt(ctx context.Context, sessionID stri
 		return ""
 	}
 	return createdAt.UTC().Format(time.RFC3339)
+}
+
+func (a *conversationAdapter) openCodeStatus(meta sessionstore.Metadata) conversationH.CaptureStatus {
+	created := meta.Created
+	if a.srv != nil {
+		if a.srv.sessions != nil {
+			if pane, ok := a.srv.sessions.Get(meta.ID); ok && pane != nil && pane.CreatedAt.After(created) {
+				created = pane.CreatedAt
+			}
+		}
+		major := providerMajor(meta.ProviderVersion)
+		for _, w := range a.srv.opencodeWatcher.snapshot() {
+			if major != 0 && major != w.major {
+				continue
+			}
+			w.mu.Lock()
+			obs := w.observations[meta.AgentSessionID]
+			connected := w.client != nil && w.claimed[meta.AgentSessionID] == meta.ID
+			w.mu.Unlock()
+			if !connected || obs.pane != meta.ID || !obs.ok || time.Since(obs.started) > 2*opencodeReconcileInterval {
+				continue
+			}
+			if obs.latest == 0 || obs.latest < created.UnixMilli() {
+				return conversationH.CaptureStatus{State: conversationH.CapturePending, ReasonCode: "opencode_resume_pending", Summary: "Waiting for a new OpenCode turn. Check the terminal if you expected a reply."}
+			}
+			return conversationH.CaptureStatus{State: conversationH.CaptureCapturing, Summary: "Messages are being captured."}
+		}
+	}
+	if time.Since(created) < 2*opencodeReconcileInterval {
+		return conversationH.CaptureStatus{State: conversationH.CapturePending, ReasonCode: "opencode_capture_pending", Summary: "Connecting to the OpenCode conversation."}
+	}
+	return conversationH.CaptureStatus{State: conversationH.CaptureUnavailable, ReasonCode: "opencode_capture_unavailable", Summary: "Can’t read new OpenCode messages. Check the terminal and refresh."}
+}
+
+// Invalidate cached diagnoses only on transitions. Clients re-read the
+// current state, so replayed notifications cannot restore stale diagnoses.
+func (s *Server) captureChanged(pane string) {
+	if s != nil && s.hub != nil && pane != "" {
+		s.hub.Publish(HubEnvelope{Kind: HubKindConversationCaptureChanged, SessionID: pane, Payload: struct{}{}})
+	}
 }

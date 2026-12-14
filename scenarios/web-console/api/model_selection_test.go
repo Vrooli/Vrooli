@@ -345,6 +345,20 @@ func TestCodexChoicesReadWindowsThroughTheSharedPackage(t *testing.T) {
 	}
 }
 
+func TestProviderPoliciesExposeEconomicsWithoutConflatingAllowanceAndPrice(t *testing.T) {
+	useRepoPolicy(t, "codex", nil)
+	got := choiceNamed(t, (&Server{}).GetRoleModelChoices(t.Context(), "codex", "local", ""), "gpt-6.3-astra")
+	if got.Economics == nil || got.Economics.SubscriptionAllowanceFactor == nil || *got.Economics.SubscriptionAllowanceFactor != 3 || got.Economics.InputPricePerMillionUSD != nil || got.Economics.OutputPricePerMillionUSD != nil {
+		t.Fatalf("Codex allowance was conflated with API price: %+v", got.Economics)
+	}
+
+	useRepoPolicy(t, "opencode", nil)
+	flash := choiceNamed(t, (&Server{}).GetRoleModelChoices(t.Context(), "opencode", "local", ""), "openrouter/deepseek/deepseek-v4.1-flash-1214")
+	if flash.Economics == nil || flash.Economics.InputPricePerMillionUSD == nil || *flash.Economics.InputPricePerMillionUSD != 0.018 || flash.Economics.OutputPricePerMillionUSD == nil || *flash.Economics.OutputPricePerMillionUSD != 0.45 || flash.Economics.SubscriptionAllowanceFactor != nil {
+		t.Fatalf("OpenRouter price facts were not preserved as metered economics: %+v", flash.Economics)
+	}
+}
+
 func TestHarnessWithoutContextLimitGetsNoLimitsAndMeteredChoicesAreMarked(t *testing.T) {
 	useRepoPolicy(t, "opencode", nil)
 	result := paidCodingAuthorityFixture(t).GetAccountRoleModelChoices(t.Context(), "opencode", "local", "", "account")

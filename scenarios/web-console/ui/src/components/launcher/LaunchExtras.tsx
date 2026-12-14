@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 import { ChevronDown, ChevronRight, Info } from "lucide-react";
-import { Input } from "@vrooli/react-component-library/Input";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { Select } from "@vrooli/react-component-library/Select/2";
 import { useTranslation } from "react-i18next";
 

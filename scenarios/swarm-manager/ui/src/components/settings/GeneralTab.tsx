@@ -3,7 +3,7 @@
  */
 
 import { Card } from "../ui/card-adapter";
-import { Input } from "../ui/input";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { selectors } from "../../consts/selectors";
 import { DEFAULT_SETTINGS } from "../../services/settings-service";
 import { DELETABLE_ENTITIES } from "../../lib/deletable-entities";
@@ -24,27 +24,27 @@ export function GeneralTab({ form, patch, onThemeChange }: GeneralTabProps) {
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-lg font-medium text-slate-200">Theme</h3>
-            <p className="mt-1 text-sm text-slate-400">Choose your preferred color theme</p>
+            <p className="mt-1 text-sm text-app-muted-foreground">Choose your preferred color theme</p>
           </div>
           <button className="text-xs text-slate-500 hover:text-slate-300" onClick={() => patch({ theme: DEFAULT_SETTINGS.theme })}>Reset</button>
         </div>
         <div className="mt-4 flex gap-2">
           <button
-            className={`flex-1 rounded-lg border py-3 text-sm font-medium ${form.theme === "dark" ? "border-cyan-500 bg-slate-900 text-cyan-400" : "border-white/10 bg-slate-800/50 text-slate-400 hover:border-white/20"}`}
+            className={`flex-1 rounded-lg border py-3 text-sm font-medium ${form.theme === "dark" ? "border-cyan-500 bg-slate-900 text-cyan-400" : "border-white/10 bg-app-surface-muted/50 text-app-muted-foreground hover:border-white/20"}`}
             data-testid={selectors.settings.themeDark}
             onClick={() => onThemeChange("dark")}
           >
             Dark
           </button>
           <button
-            className={`flex-1 rounded-lg border py-3 text-sm font-medium ${form.theme === "light" ? "border-cyan-500 bg-slate-900 text-cyan-400" : "border-white/10 bg-slate-800/50 text-slate-400 hover:border-white/20"}`}
+            className={`flex-1 rounded-lg border py-3 text-sm font-medium ${form.theme === "light" ? "border-cyan-500 bg-slate-900 text-cyan-400" : "border-white/10 bg-app-surface-muted/50 text-app-muted-foreground hover:border-white/20"}`}
             data-testid={selectors.settings.themeLight}
             onClick={() => onThemeChange("light")}
           >
             Light
           </button>
           <button
-            className={`flex-1 rounded-lg border py-3 text-sm font-medium ${form.theme === "system" ? "border-cyan-500 bg-slate-900 text-cyan-400" : "border-white/10 bg-slate-800/50 text-slate-400 hover:border-white/20"}`}
+            className={`flex-1 rounded-lg border py-3 text-sm font-medium ${form.theme === "system" ? "border-cyan-500 bg-slate-900 text-cyan-400" : "border-white/10 bg-app-surface-muted/50 text-app-muted-foreground hover:border-white/20"}`}
             data-testid={selectors.settings.themeSystem}
             onClick={() => onThemeChange("system")}
           >
@@ -58,7 +58,7 @@ export function GeneralTab({ form, patch, onThemeChange }: GeneralTabProps) {
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-lg font-medium text-slate-200">UI Preferences</h3>
-            <p className="mt-1 text-sm text-slate-400">Customize the interface behavior.</p>
+            <p className="mt-1 text-sm text-app-muted-foreground">Customize the interface behavior.</p>
           </div>
           <button className="text-xs text-slate-500 hover:text-slate-300" onClick={() => patch({
             searchDebounceMs: DEFAULT_SETTINGS.searchDebounceMs,
@@ -68,7 +68,7 @@ export function GeneralTab({ form, patch, onThemeChange }: GeneralTabProps) {
         <div className="mt-4 space-y-4">
           <div>
             <label className="block text-sm font-medium text-slate-300">Search Debounce (ms)</label>
-            <p className="mt-1 text-xs text-slate-400">Delay before search requests fire while typing (100-2000).</p>
+            <p className="mt-1 text-xs text-app-muted-foreground">Delay before search requests fire while typing (100-2000).</p>
             <Input
               type="number"
               min={100}
@@ -80,7 +80,7 @@ export function GeneralTab({ form, patch, onThemeChange }: GeneralTabProps) {
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-300">Toast Duration (seconds)</label>
-            <p className="mt-1 text-xs text-slate-400">How long notification messages remain visible (1-30).</p>
+            <p className="mt-1 text-xs text-app-muted-foreground">How long notification messages remain visible (1-30).</p>
             <Input
               type="number"
               min={1}
@@ -98,7 +98,7 @@ export function GeneralTab({ form, patch, onThemeChange }: GeneralTabProps) {
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-lg font-medium text-slate-200">Delete Confirmation</h3>
-            <p className="mt-1 text-sm text-slate-400">Choose the confirmation level when deleting each entity type.</p>
+            <p className="mt-1 text-sm text-app-muted-foreground">Choose the confirmation level when deleting each entity type.</p>
           </div>
           <button className="text-xs text-slate-500 hover:text-slate-300" onClick={() => patch({
             deleteConfirmation: DEFAULT_SETTINGS.deleteConfirmation,
@@ -108,7 +108,7 @@ export function GeneralTab({ form, patch, onThemeChange }: GeneralTabProps) {
           {DELETABLE_ENTITIES.map(({ type, label, description }) => (
             <div key={type} className="border-t border-white/5 pt-4 first:border-t-0 first:pt-0">
               <label className="block text-sm font-medium text-slate-300">{label}</label>
-              <p className="mt-1 text-xs text-slate-400">{description}</p>
+              <p className="mt-1 text-xs text-app-muted-foreground">{description}</p>
               <ToggleButtons
                 value={form.deleteConfirmation[type]}
                 options={[

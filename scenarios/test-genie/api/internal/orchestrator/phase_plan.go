@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 
@@ -18,6 +19,7 @@ import (
 )
 
 type phasePlan struct {
+	ScenarioDisabled      []phases.Definition
 	Definitions           []phases.Definition
 	Applicable            []phases.Definition
 	Applicability         map[string]phaseApplicabilityNotice
@@ -38,11 +40,30 @@ func (o *SuiteOrchestrator) buildPhasePlan(env workspacepkg.Environment, cfg *wo
 	if err := validateTestingConfigPhases(defs, cfg); err != nil {
 		return nil, err
 	}
-	defs = o.applyTestingConfig(defs, cfg)
-	if len(defs) == 0 {
-		return nil, fmt.Errorf("scenario '%s' has no enabled phase definitions", env.ScenarioName)
+	if cfg != nil {
+		for _, phase := range req.Phases {
+			if settings, ok := cfg.Phases[phases.NormalizeKey(phase)]; ok && settings.Enabled != nil && !*settings.Enabled {
+				return nil, shared.NewValidationError(fmt.Sprintf("phase '%s' is disabled in .vrooli/testing.json", phase))
+			}
+		}
 	}
-	applicabilityDecisions, err := o.evaluatePhaseApplicability(defs, env, cfg)
+	defs, scenarioDisabled := o.applyTestingConfig(defs, cfg)
+	if len(defs) == 0 {
+		return nil, shared.NewValidationError(fmt.Sprintf("scenario '%s' has no enabled phase definitions", env.ScenarioName))
+	}
+	preset := phases.NormalizeKey(req.Preset)
+	comprehensiveGate := req.RequireGateQuality && len(req.Phases) == 0 &&
+		(preset == "" || preset == phases.PresetComprehensive.String())
+	coverageCandidates := defs
+	if comprehensiveGate && len(scenarioDisabled) > 0 {
+		coverageCandidates = slices.Clone(defs)
+		for _, def := range scenarioDisabled {
+			if def.Policy.RequiredByDefault() {
+				coverageCandidates = append(coverageCandidates, def)
+			}
+		}
+	}
+	applicabilityDecisions, err := o.evaluatePhaseApplicability(coverageCandidates, env, cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -83,18 +104,40 @@ func (o *SuiteOrchestrator) buildPhasePlan(env workspacepkg.Environment, cfg *wo
 		}
 		return nil, err
 	}
+	if comprehensiveGate {
+		selectedKeys := make(map[string]bool, len(selected))
+		for _, def := range selected {
+			selectedKeys[def.Name.Key()] = true
+		}
+		var missing []string
+		requiredCandidates, _ := splitApplicableDefinitions(coverageCandidates, applicabilityDecisions)
+		for _, def := range requiredCandidates {
+			if def.Policy.RequiredByDefault() && !selectedKeys[def.Name.Key()] {
+				missing = append(missing, def.Name.String())
+			}
+		}
+		if len(missing) > 0 {
+			sort.Strings(missing)
+			return nil, shared.NewValidationError("comprehensive gate-quality plan omits required phases: " + strings.Join(missing, ", "))
+		}
+	}
 	explicitNotApplicable := requestedNotApplicable(req.Phases, notApplicable)
 	if len(selected) == 0 {
 		if len(explicitNotApplicable) > 0 {
 			return nil, shared.NewValidationError("requested phase is not applicable to this scenario")
 		}
 		if len(notices.Skipped) > 0 {
-			return nil, shared.NewValidationError("no phases selected for execution; requested phases are disabled or skipped")
+			reasons := make([]string, 0, len(notices.Skipped))
+			for _, notice := range notices.Skipped {
+				reasons = append(reasons, formatSkipWarning(notice))
+			}
+			return nil, shared.NewValidationError("no phases selected for execution. " + strings.Join(reasons, " "))
 		}
 		return nil, shared.NewValidationError("no phases selected for execution")
 	}
 
 	return &phasePlan{
+		ScenarioDisabled:      scenarioDisabled,
 		Definitions:           defs,
 		Applicable:            applicableDefs,
 		Applicability:         applicabilityDecisions,

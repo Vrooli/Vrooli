@@ -11,13 +11,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/vrooli/api-core/targetmodel"
 	"github.com/vrooli/cli-core/cliutil"
 	"github.com/vrooli/cli-core/upstreamcheck"
 	"github.com/vrooli/repo-contract-go/cliinvoke"
@@ -201,10 +199,9 @@ type agentUpdateFlight struct {
 	err   error
 }
 type agentUpdateCache struct {
-	mu         sync.Mutex
-	items      map[string]agentUpdateEntry
-	pending    map[string]*agentUpdateFlight
-	generation uint64
+	mu      sync.Mutex
+	items   map[string]agentUpdateEntry
+	pending map[string]*agentUpdateFlight
 }
 
 // read coalesces simultaneous requests for one target/agent and bounds cache
@@ -230,16 +227,16 @@ func (c *agentUpdateCache) read(ctx context.Context, key string, load func(conte
 		c.pending = make(map[string]*agentUpdateFlight)
 	}
 	c.pending[key] = flight
-	generation := c.generation
 	c.mu.Unlock()
 	value, err := load(ctx)
 	c.mu.Lock()
 	flight.value, flight.err = value, err
-	if c.pending[key] == flight {
+	current := c.pending[key] == flight
+	if current {
 		delete(c.pending, key)
 	}
 	// A check that started before an action finished describes the old install.
-	if err == nil && generation == c.generation {
+	if err == nil && current {
 		if c.items == nil {
 			c.items = make(map[string]agentUpdateEntry)
 		}
@@ -270,7 +267,6 @@ func (c *agentUpdateCache) invalidate(targetID, agentID string) {
 	prefix := targetID + "\x00" + agentID + "\x00"
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.generation++
 	for key := range c.items {
 		if strings.HasPrefix(key, prefix) {
 			delete(c.items, key)
@@ -299,9 +295,6 @@ func failedAgentUpdate(targetID, agentID, resource, reason string) agentUpdate {
 // agentUpdateTarget resolves one selected machine. The current catalog must
 // still contain it even if a previous observation is cached.
 func (s *Server) agentUpdateTarget(targetID string) (targetConnection, error) {
-	if targetID == "local" {
-		return targetConnection{Target: targetmodel.Target{ID: "local", Available: true, OS: runtime.GOOS, Architecture: runtime.GOARCH}}, nil
-	}
 	target, ok := s.targetByID(targetID)
 	if !ok {
 		return targetConnection{}, fmt.Errorf("%w: %s", capsH.ErrTargetNotFound, targetID)

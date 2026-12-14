@@ -52,12 +52,7 @@ export function HorizontalRail({
           running under the edge rather than as a grey wash over it. */}
       <EdgeFade
         side="inline-end"
-        style={{
-          ["--edge-fade-width" as string]: "2.5rem",
-          ["--edge-fade" as string]:
-            "linear-gradient(to left, rgb(var(--wc-surface-raised)) 35%, rgb(var(--wc-surface-raised) / 0) 100%)",
-          insetBlockEnd: "0.5rem",
-        }}
+        className="wc-horizontal-rail-edge-fade"
       />
     </div>
   );

@@ -175,8 +175,14 @@ describe("ShortcutProfilesSection", () => {
     render(<ShortcutProfilesSection />);
     await waitFor(() => { expect(screen.getByTestId("shortcut-profile-prof-1")).toBeTruthy(); });
 
-    expect(screen.getByTestId("capture-note-warning")).toBeInTheDocument();
+    const command = screen.getByTestId(`entry-command-${entryUID()}`);
+    expect(command).toHaveAccessibleDescription(screen.getByTestId("capture-note-warning").textContent ?? "");
+    fireEvent.change(command, { target: { value: "codex resume original-thread" } });
+    expect(screen.queryByTestId("capture-use-governed")).not.toBeInTheDocument();
+    fireEvent.change(command, { target: { value: "codex --yolo" } });
     fireEvent.click(screen.getByTestId("capture-use-governed"));
+    expect(command).toHaveFocus();
+    expect(command).toHaveAccessibleDescription(screen.getByTestId("capture-note-governed").textContent ?? "");
 
     expect(screen.getByTestId(`entry-command-${entryUID()}`)).toHaveValue("vrooli agent launch --runner codex --arg=--yolo");
     expect(screen.getByTestId("capture-note-governed")).toBeInTheDocument();

@@ -100,6 +100,18 @@ func (c *Client) GetRolePolicyCatalog(ctx context.Context) (*apipb.GetRolePolicy
 	return result, nil
 }
 
+func (c *Client) ListProfiles(ctx context.Context) (*apipb.ListProfilesResponse, error) {
+	s, err := c.connectClient(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result, err := s.ListProfiles(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("agent-manager list profiles: %w", err)
+	}
+	return result, nil
+}
+
 func (c *Client) CreateTask(ctx context.Context, task *domainpb.Task) (*domainpb.Task, error) {
 	s, err := c.connectClient(ctx)
 	if err != nil {

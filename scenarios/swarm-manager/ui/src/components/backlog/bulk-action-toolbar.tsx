@@ -34,7 +34,7 @@ export function BulkActionToolbar({
           <button
             type="button"
             onClick={onClearSelection}
-            className="rounded-full p-0.5 text-slate-500 transition-colors hover:bg-slate-800 hover:text-slate-300"
+            className="rounded-full p-0.5 text-slate-500 transition-colors hover:bg-app-surface-muted hover:text-slate-300"
             title="Clear selection"
           >
             <X className="h-3.5 w-3.5" />

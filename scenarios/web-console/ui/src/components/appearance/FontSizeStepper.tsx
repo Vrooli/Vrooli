@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { NumberField } from "@vrooli/react-component-library/NumberField";
+import { NumberField } from "@vrooli/react-component-library/NumberField/1";
 import { FONT_SIZE_MIN, FONT_SIZE_MAX, FONT_SIZE_STEP } from "../../lib/fontSizeUtils";
 import { strings } from "../../consts/strings";
 

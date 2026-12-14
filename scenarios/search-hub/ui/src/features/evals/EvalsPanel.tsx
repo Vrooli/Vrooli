@@ -8,6 +8,10 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { Trend } from "./Trend";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Table } from "@vrooli/react-component-library/Table/1";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 /**
  * EvalsPanel is the search-quality baseline surface: pick a registered suite on
@@ -90,7 +94,7 @@ function SuiteList({
         suites.map((s) => {
           const active = s.suiteId === selected;
           return (
-            <button
+            <RclButton
               key={s.suiteId}
               type="button"
               data-testid={selectors.evals.suiteItem({ suiteId: s.suiteId })}
@@ -107,7 +111,7 @@ function SuiteList({
               <span className="block text-xs opacity-80">
                 {t(strings.evals.suiteMeta, { provider: s.providerId, cases: s.cases.length })}
               </span>
-            </button>
+            </RclButton>
           );
         })
       )}
@@ -214,13 +218,7 @@ function RunRow({
       className="rounded-control border border-app-border bg-app-surface p-3"
     >
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <input
-          type="checkbox"
-          aria-label={tag}
-          data-testid={selectors.evals.runSelect({ runId: run.runId })}
-          checked={checked}
-          onChange={onToggle}
-        />
+        <RclCheckbox aria-label={tag} data-testid={selectors.evals.runSelect({ runId: run.runId })} checked={checked} onChange={onToggle} />
         <span className="rounded-full border border-app-border px-2 py-0.5 text-xs">
           {t(strings.evals.tagLabel, { tag })}
         </span>
@@ -237,13 +235,13 @@ function RunRow({
             {t(strings.evals.runConfig, { reranker: run.config.rerankerLeg || "none" })}
           </span>
         ) : null}
-        <button
+        <RclButton
           type="button"
           onClick={onExpand}
           className="ms-auto text-xs text-app-primary underline"
         >
           {expanded ? t(strings.evals.hideRun) : t(strings.evals.viewRun)}
-        </button>
+        </RclButton>
       </div>
       {expanded ? <CaseTable run={run} /> : null}
     </li>
@@ -253,7 +251,7 @@ function RunRow({
 function CaseTable({ run }: { run: EvalRun }) {
   const { t } = useTranslation();
   return (
-    <table className="mt-3 w-full text-start text-sm">
+    <Table mode="semantic" className="mt-3 w-full text-start text-sm">
       <caption className="sr-only">{t(strings.evals.casesHeading)}</caption>
       <thead className="text-xs uppercase text-app-muted-foreground">
         <tr>
@@ -275,7 +273,7 @@ function CaseTable({ run }: { run: EvalRun }) {
           </tr>
         ))}
       </tbody>
-    </table>
+    </Table>
   );
 }
 
@@ -302,7 +300,7 @@ function CompareResult({ data }: { data: CompareRunsResponse }) {
       <p className="text-xs text-app-muted-foreground">
         {t(strings.evals.compareLegend, { a: tagA, b: tagB })}
       </p>
-      <table className="w-full text-start text-sm">
+      <Table mode="semantic" className="w-full text-start text-sm">
         <thead className="text-xs uppercase text-app-muted-foreground">
           <tr>
             <th className="py-1 text-start">{t(strings.evals.colCase)}</th>
@@ -337,7 +335,7 @@ function CompareResult({ data }: { data: CompareRunsResponse }) {
             );
           })}
         </tbody>
-      </table>
+      </Table>
     </section>
   );
 }

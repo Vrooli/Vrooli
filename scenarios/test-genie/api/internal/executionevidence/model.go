@@ -34,20 +34,22 @@ type ArtifactRef struct {
 }
 
 // PhaseSummary is the only phase projection allowed outside durable evidence.
-// It intentionally contains counts and references, never observations,
+// It intentionally contains counts and bounded evidence references, never observations,
 // findings, logs, screenshots, or provider response bodies.
 type PhaseSummary struct {
-	Name              string                       `json:"name"`
-	Status            string                       `json:"status"`
-	DurationSeconds   int                          `json:"durationSeconds"`
-	FindingCount      int                          `json:"findingCount"`
-	ObservationCount  *int                         `json:"observationCount,omitempty"`
-	Findings          *ArtifactRef                 `json:"findings,omitempty"`
-	FindingSource     string                       `json:"findingSource,omitempty"`
-	PhasePresentation *commonv1.PhasePresentation  `json:"phasePresentation,omitempty"`
-	FindingsSummary   *runspb.PhaseFindingsSummary `json:"findingsSummary,omitempty"`
-	CacheHit          bool                         `json:"cacheHit,omitempty"`
-	CacheSourceRunID  string                       `json:"cacheSourceRunId,omitempty"`
+	Name                     string                              `json:"name"`
+	Status                   string                              `json:"status"`
+	DurationSeconds          int                                 `json:"durationSeconds"`
+	FindingCount             int                                 `json:"findingCount"`
+	ObservationCount         *int                                `json:"observationCount,omitempty"`
+	Findings                 *ArtifactRef                        `json:"findings,omitempty"`
+	FindingSource            string                              `json:"findingSource,omitempty"`
+	PhasePresentation        *commonv1.PhasePresentation         `json:"phasePresentation,omitempty"`
+	FindingsSummary          *runspb.PhaseFindingsSummary        `json:"findingsSummary,omitempty"`
+	CacheHit                 bool                                `json:"cacheHit,omitempty"`
+	CacheSourceRunID         string                              `json:"cacheSourceRunId,omitempty"`
+	RuntimeCaptures          []*runspb.RuntimeCaptureObservation `json:"runtimeCaptures,omitempty"`
+	RuntimeCapturesTruncated bool                                `json:"runtimeCapturesTruncated,omitempty"`
 }
 
 // Manifest is the canonical durable run-evidence index. Detailed structured

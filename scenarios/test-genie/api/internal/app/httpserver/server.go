@@ -25,7 +25,6 @@ import (
 	"test-genie/internal/frozenreplay"
 	"test-genie/internal/orchestrator"
 	"test-genie/internal/orchestrator/phases"
-	"test-genie/internal/playbooksclaims"
 	"test-genie/internal/remediation"
 	"test-genie/internal/runmanager"
 	"test-genie/internal/scenarios"
@@ -40,7 +39,6 @@ import (
 	"github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/eligibility/eligibility_v1connect"
 	frozenreplayconnect "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/frozen_replay/frozen_replay_v1connect"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/runs/runs_v1connect"
-	seedsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/seeds/seeds_v1connect"
 	validationconnect "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/validation/validation_v1connect"
 )
 
@@ -70,7 +68,6 @@ type Dependencies struct {
 	RemediationService  remediationService
 	RemediationLauncher remediation.Launcher
 	RequirementsSyncer  requirementsSyncer
-	PlaybooksClaims     *playbooksclaims.Service
 	EligibilityService  *appelig.Service
 	RunsService         *apprun.Service
 	ValidationService   *appvalidation.Service
@@ -140,7 +137,6 @@ type Server struct {
 	remediationService     remediationService
 	remediationLauncher    remediation.Launcher
 	requirementsSyncer     requirementsSyncer
-	playbooksClaims        *playbooksclaims.Service
 	eligibilityService     *appelig.Service
 	runsService            *apprun.Service
 	validationService      *appvalidation.Service
@@ -149,12 +145,6 @@ type Server struct {
 	startBackground        func(context.Context)
 	sweepStatus            *selfhealthsnapshots.StatusStore
 	repoRoot               string
-	seedSessions           map[string]*seedSession
-	seedSessionsByScenario map[string]string
-	seedSessionsMu         sync.Mutex
-	seedStore              *seedSessionStore
-	seedOwnerErr           error
-	seedMaintenance        sync.WaitGroup
 	cleanupMu              sync.Mutex
 	cleanupResults         map[string]ownerCleanupApplyResponse
 	removalLedger          *artifactledger.Ledger
@@ -207,7 +197,6 @@ func New(config Config, deps Dependencies) (*Server, error) {
 		remediationService:     deps.RemediationService,
 		remediationLauncher:    deps.RemediationLauncher,
 		requirementsSyncer:     deps.RequirementsSyncer,
-		playbooksClaims:        deps.PlaybooksClaims,
 		eligibilityService:     deps.EligibilityService,
 		runsService:            deps.RunsService,
 		validationService:      deps.ValidationService,
@@ -216,26 +205,13 @@ func New(config Config, deps Dependencies) (*Server, error) {
 		startBackground:        deps.StartBackground,
 		sweepStatus:            deps.SweepStatus,
 		repoRoot:               deps.RepoRoot,
-		seedSessions:           make(map[string]*seedSession),
-		seedSessionsByScenario: make(map[string]string),
 		cleanupResults:         make(map[string]ownerCleanupApplyResponse),
-	}
-
-	seedDir, seedErr := defaultSeedOwnerDir()
-	if seedErr == nil {
-		seedErr = srv.initializeSeedOwner(seedDir)
-	}
-	if seedErr != nil {
-		srv.seedOwnerErr = seedErr
-		srv.log("seed ownership unavailable", map[string]interface{}{"error": seedErr.Error()})
 	}
 	srv.setupRoutes()
 	return srv, nil
 }
 
 func (s *Server) setupRoutes() {
-	seedPath, seedHandler := seedsconnect.NewSeedServiceHandler(&seedConnectService{server: s})
-	s.router.PathPrefix(seedPath).Handler(seedHandler)
 	s.router.Use(s.securityHeadersMiddleware)
 	s.router.Use(s.loggingMiddleware)
 	// Health endpoint at root for infrastructure agents
@@ -265,9 +241,6 @@ func (s *Server) setupRoutes() {
 	apiRouter.HandleFunc("/targets", s.handleListTargets).Methods("GET")
 	apiRouter.HandleFunc("/scenarios/{name}", s.handleGetScenario).Methods("GET")
 	apiRouter.HandleFunc("/scenarios/{name}/run-tests", s.handleRunScenarioTests).Methods("POST")
-	apiRouter.HandleFunc("/scenarios/{name}/playbooks/seed/apply", s.handlePlaybooksSeedApply).Methods("POST")
-	apiRouter.HandleFunc("/scenarios/{name}/playbooks/seed/cleanup", s.handlePlaybooksSeedCleanup).Methods("POST")
-	apiRouter.HandleFunc("/scenarios/{name}/playbooks/seed/cleanup-force", s.handlePlaybooksSeedCleanupForce).Methods("POST")
 	apiRouter.HandleFunc("/scenarios/{name}/files", s.handleListScenarioFiles).Methods("GET")
 	apiRouter.HandleFunc("/scenarios/{name}/remediation/plans/{executionID}", s.handleGetRemediationPlan).Methods("GET")
 	apiRouter.HandleFunc("/scenarios/{name}/remediation/jobs", s.handleCreateRemediationJob).Methods("POST")
@@ -292,10 +265,6 @@ func (s *Server) setupRoutes() {
 	apiRouter.HandleFunc("/search/scenario-requirements", s.handleSearchScenarioRequirements).Methods("POST")
 	apiRouter.HandleFunc("/scenarios/{name}/requirements/sync", s.handleSyncScenarioRequirements).Methods("POST")
 
-	// Workflow seed claim routes (legacy playbooks URL retained for clients)
-	apiRouter.HandleFunc("/playbooks/claims", s.handleListPlaybooksClaims).Methods("GET")
-	apiRouter.HandleFunc("/playbooks/claims/{scenario}", s.handleGetPlaybooksClaim).Methods("GET")
-	apiRouter.HandleFunc("/playbooks/claims/{scenario}/release", s.handleReleasePlaybooksClaim).Methods("POST")
 	if s.frozenReplayService != nil {
 		path, handler := frozenreplayconnect.NewFrozenReplayServiceHandler(frozenreplayhandler.New(s.frozenReplayService))
 		s.router.PathPrefix(path).Handler(handler)
@@ -354,8 +323,7 @@ func (s *Server) Handler() http.Handler {
 	return handlers.RecoveryHandler()(apihttp.TestModeMiddleware(rootMux))
 }
 
-// Suite execution is process-owned and must finish before replacement. Seed
-// sessions have a distinct durable cleanup owner and recover after replacement.
+// Suite execution is process-owned and must finish before replacement.
 func (s *Server) lifecycleHooks() apilifecycle.Hooks {
 	return apilifecycle.Hooks{
 		Snapshot: func(ctx context.Context) (apilifecycle.Inventory, error) {
@@ -380,7 +348,6 @@ func (s *Server) Start() error {
 
 	backgroundCtx, cancelBackground := context.WithCancel(context.Background())
 	defer cancelBackground()
-	s.startSeedMaintenance(backgroundCtx)
 	if s.startBackground != nil {
 		s.startBackground(backgroundCtx)
 	}
@@ -393,10 +360,6 @@ func (s *Server) Start() error {
 		IdleTimeout:    120 * time.Second,
 		Cleanup: func(context.Context) error {
 			cancelBackground()
-			s.seedMaintenance.Wait()
-			// The seed journal lock is process-lifetime ownership. HTTP drain
-			// may time out while an admitted handler still runs; only OS process
-			// exit may release it for a replacement owner.
 			if s.runManager != nil {
 				s.runManager.Shutdown()
 			}

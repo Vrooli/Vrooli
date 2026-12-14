@@ -73,6 +73,14 @@ test-genie runs findings --scenario <scenario>
 
 ## How It Works
 
+When `unit.admission` is present in `.vrooli/testing.json`, Test Genie runs its
+argv command from the scenario root with the configured deadline before it
+calls Unit Health. A non-zero exit fails the unit phase and prevents package
+tests from starting. This is the admission boundary for direct Test Genie and
+`vrooli scenario test` callers; a Make prerequisite alone cannot protect those
+entrypoints. Unit Health continues to own discovery, package selection, and
+test execution.
+
 ```mermaid
 graph LR
     UNIT[Test Genie<br/>unit phase] -->|ScenarioValidationService<br/>include_execution=true| UH[unit-health]

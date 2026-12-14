@@ -6,6 +6,7 @@ import {
   AI_PRIVACY_CONSENT_SOURCE_SESSION_KEY,
   generateAICommand,
 } from "../api/ai";
+import { API_BASE } from "../api/client";
 import AiInput from "../components/AiInput";
 import { strings } from "../consts/strings";
 import { renderWithProviders as render } from "../test-utils";
@@ -35,11 +36,20 @@ function restFailure(status: number, code: string, message: string, upgradePath 
   }, { status });
 }
 
+// Failure telemetry must never consume a queued command response.
+function stubCommandTransport(send: typeof fetch) {
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), API_BASE);
+    if (url.pathname === "/api/v1/client-failures") return Promise.resolve(new Response(null, { status: 204 }));
+    return send(input, init);
+  });
+}
+
 function headersAt(fetchMock: ReturnType<typeof vi.fn<typeof fetch>>, index: number): Headers {
   const call = fetchMock.mock.calls[index];
   if (!call) throw new Error(`Expected fetch call ${index}`);
   const [path, request] = call;
-  expect(path).toBe("/api/v1/ai/generate");
+  expect(path).toBe(new URL("/api/v1/ai/generate", API_BASE).href);
   expect(request?.method).toBe("POST");
   return new Headers(request?.headers);
 }
@@ -61,7 +71,7 @@ describe("paid command generation", () => {
         new Headers(request?.headers).get("X-Idempotency-Key"),
       ))
       .mockResolvedValueOnce(restFailure(402, "credits_required", "The credit balance or spending limit blocked this command.", "/credits"));
-    vi.stubGlobal("fetch", fetchMock);
+    stubCommandTransport(fetchMock);
     render(<AiInput onExecute={vi.fn()} />);
     fireEvent.change(screen.getByTestId("ai-input-prompt"), { target: { value: prompt } });
     fireEvent.click(screen.getByRole("button", { name: strings.aiInput.generatePaidTitle }));
@@ -98,7 +108,7 @@ describe("paid command generation", () => {
     const fetchMock = vi.fn<typeof fetch>()
       .mockRejectedValueOnce(new TypeError("response lost"))
       .mockResolvedValueOnce(restFailure(409, "outcome_uncertain", "Credit usage is unresolved."));
-    vi.stubGlobal("fetch", fetchMock);
+    stubCommandTransport(fetchMock);
     const originalDialog = render(<AiInput onExecute={vi.fn()} />);
     fireEvent.change(screen.getByTestId("ai-input-prompt"), { target: { value: prompt } });
     fireEvent.click(screen.getByRole("button", { name: strings.aiInput.generatePaidTitle }));
@@ -116,7 +126,7 @@ describe("paid command generation", () => {
 
   it("keeps the reference visible without retrying under a replacement sign-in", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockRejectedValueOnce(new TypeError("response lost"));
-    vi.stubGlobal("fetch", fetchMock);
+    stubCommandTransport(fetchMock);
     render(<AiInput onExecute={vi.fn()} />);
     fireEvent.change(screen.getByTestId("ai-input-prompt"), { target: { value: prompt } });
     fireEvent.click(screen.getByRole("button", { name: strings.aiInput.generatePaidTitle }));
@@ -133,7 +143,7 @@ describe("paid command generation", () => {
     const fetchMock = vi.fn<typeof fetch>(async () => {
       throw new TypeError("response lost");
     });
-    vi.stubGlobal("fetch", fetchMock);
+    stubCommandTransport(fetchMock);
     const requests = Promise.allSettled([generateAICommand(prompt, "one"), generateAICommand(prompt, "one")]);
     await requests;
     const calls = fetchMock.mock.calls.length;
@@ -152,7 +162,7 @@ describe("paid command generation", () => {
     sessionStorage.clear();
     getAccessToken.mockResolvedValue(null);
     const fetchMock = vi.fn<typeof fetch>(async () => Response.json({ command: "ls", provider: "ollama" }));
-    vi.stubGlobal("fetch", fetchMock);
+    stubCommandTransport(fetchMock);
     await expect(generateAICommand(prompt)).resolves.toEqual({ command: "ls", provider: "ollama" });
     expect(headersAt(fetchMock, 0).has("X-Vrooli-AI-Source")).toBe(false);
   });
@@ -161,7 +171,7 @@ describe("paid command generation", () => {
     const fetchMock = vi.fn<typeof fetch>()
       .mockRejectedValueOnce(new TypeError("response lost"))
       .mockResolvedValueOnce(restFailure(503, "ai_provider_unavailable", "AI provider unavailable"));
-    vi.stubGlobal("fetch", fetchMock);
+    stubCommandTransport(fetchMock);
     await expect(generateAICommand(prompt)).rejects.toMatchObject({ code: "outcome_uncertain" });
     sessionStorage.setItem(AI_PRIVACY_CONSENT_SOURCE_SESSION_KEY, "own-key");
     sessionStorage.setItem(AI_PRIVACY_CONSENT_SESSION_KEY, "own-key-consent");

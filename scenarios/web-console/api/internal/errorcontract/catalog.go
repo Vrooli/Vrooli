@@ -395,6 +395,12 @@ var catalog = map[string]Definition{
 		Message:  "Decision not found",
 		Recovery: "Refresh the approvals list; the decision may have been removed",
 	},
+	"approval_changed": {
+		Status:   http.StatusConflict,
+		Category: apihttp.FailureCategoryValidation,
+		Message:  "The requester updated this decision",
+		Recovery: "Review the updated decision before answering",
+	},
 	"approval_already_resolved": {
 		Status:   http.StatusConflict,
 		Category: apihttp.FailureCategoryValidation,

@@ -256,10 +256,10 @@ export function EntityFileBrowser({
           )}
 
           {isLoadingFiles ? (
-            <div className="rounded-lg border border-white/10 bg-slate-800/30 p-6 text-center">
+            <div className="rounded-lg border border-white/10 bg-app-surface-muted/30 p-6 text-center">
               <InlineLoadingIndicator
                 label="Loading files..."
-                className="border-transparent bg-transparent px-0 text-slate-400"
+                className="border-transparent bg-transparent px-0 text-app-muted-foreground"
                 testId="backlog-files-loading"
               />
             </div>

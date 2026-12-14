@@ -11,7 +11,7 @@ import { useRef, type ReactNode, type RefObject } from "react";
 import { HelpCircle, X } from "lucide-react";
 import { Popover } from "./popover";
 import { cn } from "../../lib/utils";
-import { useIsMobile } from "../../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { useSpatialScope, useGamepad } from "@vrooli/iframe-bridge/react";
 
 interface HelpPanelProps {
@@ -26,7 +26,7 @@ interface HelpPanelProps {
 }
 
 export function HelpPanel({ isOpen, onClose, title, triggerRef, testId, children }: HelpPanelProps) {
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 768px)");
 
   // Push a spatial nav modal scope so D-pad navigation is trapped inside.
   // (BottomSheet's Dialog pushes its own scope in sheet mode.)
@@ -53,13 +53,13 @@ export function HelpPanel({ isOpen, onClose, title, triggerRef, testId, children
         {!isMobile && (
           <div className="flex shrink-0 items-center justify-between border-b border-slate-700/60 px-3 py-2">
             <div className="flex items-center gap-2">
-              <HelpCircle className="h-4 w-4 text-slate-400" />
+              <HelpCircle className="h-4 w-4 text-app-muted-foreground" />
               <span className="text-sm font-semibold text-slate-100">{title}</span>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+              className="rounded p-1 text-app-muted-foreground hover:bg-app-surface-muted hover:text-slate-200"
               aria-label="Close help"
             >
               <X className="h-4 w-4" />

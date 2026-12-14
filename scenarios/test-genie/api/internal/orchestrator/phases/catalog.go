@@ -202,38 +202,42 @@ func (c *Catalog) Descriptors() []Descriptor {
 	}
 	descriptors := make([]Descriptor, 0, len(specs))
 	for _, spec := range specs {
-		timeout := int(spec.DefaultTimeout.Seconds())
-		provider := ""
-		if spec.Delegated != nil {
-			provider = spec.Delegated.ProviderScenario
-		}
-		descriptors = append(descriptors, Descriptor{
-			Name:                  spec.Name.String(),
-			DisplayName:           spec.DisplayName,
-			Optional:              spec.Optional,
-			Description:           spec.Description,
-			Source:                spec.Source,
-			Provider:              provider,
-			DefaultTimeoutSeconds: timeout,
-			DocPath:               spec.Doc,
-			SkipEnvVar:            spec.SkipEnvVar,
-			Comparable:            spec.Comparable(),
-			Advisory:              spec.Advisory,
-			ArtifactBacked:        spec.ArtifactBacked,
-			NonComparable:         spec.NonComparable,
-			Policy:                spec.Policy,
-			Runnability:           spec.Capabilities,
-			FindingSource:         findingid.SourceToken(spec.FindingSource),
-			ProfileMembership:     append([]string(nil), spec.ProfileMembership...),
-			FreshnessRequirement:  spec.FreshnessRequirement,
-			PhaseClass:            spec.PhaseClass,
-			RuntimeClass:          spec.RuntimeClass,
-			Concurrency:           spec.Concurrency,
-			Determinism:           spec.Determinism,
-			Dimensions:            append([]string(nil), spec.Dimensions...),
-		})
+		descriptors = append(descriptors, spec.Descriptor())
 	}
 	return descriptors
+}
+
+// Descriptor projects a phase specification to its public metadata.
+func (spec Spec) Descriptor() Descriptor {
+	provider := ""
+	if spec.Delegated != nil {
+		provider = spec.Delegated.ProviderScenario
+	}
+	return Descriptor{
+		Name:                  spec.Name.String(),
+		DisplayName:           spec.DisplayName,
+		Optional:              spec.Optional,
+		Description:           spec.Description,
+		Source:                spec.Source,
+		Provider:              provider,
+		DefaultTimeoutSeconds: int(spec.DefaultTimeout.Seconds()),
+		DocPath:               spec.Doc,
+		SkipEnvVar:            spec.SkipEnvVar,
+		Comparable:            spec.Comparable(),
+		Advisory:              spec.Advisory,
+		ArtifactBacked:        spec.ArtifactBacked,
+		NonComparable:         spec.NonComparable,
+		Policy:                spec.Policy,
+		Runnability:           spec.Capabilities,
+		FindingSource:         findingid.SourceToken(spec.FindingSource),
+		ProfileMembership:     append([]string(nil), spec.ProfileMembership...),
+		FreshnessRequirement:  spec.FreshnessRequirement,
+		PhaseClass:            spec.PhaseClass,
+		RuntimeClass:          spec.RuntimeClass,
+		Concurrency:           spec.Concurrency,
+		Determinism:           spec.Determinism,
+		Dimensions:            append([]string(nil), spec.Dimensions...),
+	}
 }
 
 // Lookup resolves the spec for a user-provided name (case-insensitive).

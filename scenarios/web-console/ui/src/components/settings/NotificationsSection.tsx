@@ -1,11 +1,10 @@
 import { useMemo } from "react";
-import { useActionQuery } from "../../lib/actionQueries";
+import { useNotificationHubLink } from "../../hooks/useNotificationHubLink";
 import { useTranslation } from "react-i18next";
 import { Bell, BellOff, ExternalLink, RefreshCw } from "lucide-react";
 import { strings } from "../../consts/strings";
 import { toErrorInfo, toQueryErrorInfo } from "../../lib/errors";
 import {
-  fetchScenarioLink,
   notificationPreferenceControlGroups,
   notificationPreferencesClient,
   WEB_CONSOLE_SOURCE,
@@ -18,7 +17,6 @@ import ErrorBanner from "../ErrorBanner";
 import { AppNotificationSettings, type AppNotificationStrings } from "@vrooli/react-component-library/AppNotificationSettings/1";
 import { NotificationPreferencesPanel } from "@vrooli/react-component-library/AppNotificationSettings/1";
 
-const HUB_LINK_QUERY_KEY = ["scenario-link", "notification-hub"] as const;
 
 /** A loading skeleton shaped like the populated list, so the section never flashes blank. */
 function NotificationsSkeleton({ label }: { label: string }) {
@@ -116,19 +114,7 @@ export default function NotificationsSection({ open }: { open: boolean }) {
   const { t } = useTranslation();
   const { catalog, save } = useNotificationPreferences(notificationPreferencesClient, [WEB_CONSOLE_SOURCE], { enabled: open });
 
-  // The link to Notification Hub is resolved server-side so it carries the
-  // right shape for the operator's current origin (tunnel subdomain on mobile,
-  // localhost on the same machine). A sibling subdomain is also a distinct
-  // origin, which is what lets an installed Notification Hub PWA open instead of
-  // a bare browser tab.
-  const hubLink = useActionQuery({
-    queryKey: HUB_LINK_QUERY_KEY,
-    queryFn: () => fetchScenarioLink("notification-hub"),
-    enabled: open,
-    staleTime: 5 * 60_000,
-    retry: false,
-    meta: { operation: "notifications.hub_link.get" },
-  });
+  const hubLink = useNotificationHubLink(open);
 
   const preferences = useMemo(() => catalog.data?.preferences ?? [], [catalog.data]);
   const sources = catalog.data?.sources ?? [];

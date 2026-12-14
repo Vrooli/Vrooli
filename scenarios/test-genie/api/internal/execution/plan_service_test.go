@@ -80,6 +80,9 @@ func TestExecutionPlanServicePreviewUsesScenarioHistoryFirst(t *testing.T) {
 			preview: &orchestrator.ExecutionPlanPreview{
 				ScenarioName: "demo",
 				PresetUsed:   "quick",
+				OmittedPhases: []orchestrator.PlannedPhase{
+					{Name: "experience", SelectionStatus: "omitted", OmissionReasons: []string{"environment_disabled"}},
+				},
 				Phases: []orchestrator.PlannedPhase{
 					{Name: "unit", DisplayName: "Unit", Description: "Runs unit tests", TimeoutSeconds: 900},
 				},
@@ -116,6 +119,11 @@ func TestExecutionPlanServicePreviewUsesScenarioHistoryFirst(t *testing.T) {
 	if got := preview.Phases[0].DisplayName; got != "Unit" {
 		t.Fatalf("displayName = %q, want Unit", got)
 	}
+	if got := preview.OmittedPhases; len(got) != 1 || got[0].Name != "experience" ||
+		len(got[0].OmissionReasons) != 1 || got[0].OmissionReasons[0] != "environment_disabled" {
+		t.Fatalf("expected the static omission to survive adaptive planning, got %#v", got)
+	}
+
 }
 
 func TestExecutionPlanServicePreviewPreservesGeneralizedTargetIdentity(t *testing.T) {
@@ -323,32 +331,36 @@ func TestExecutionPlanServicePreviewPlansQuickFromComprehensiveCandidates(t *tes
 			PresetUsed:   "comprehensive",
 			Phases: []orchestrator.PlannedPhase{
 				{
-					Name:            "structure",
-					DisplayName:     "Structure",
-					TimeoutSeconds:  20,
-					SelectionStatus: "selected",
-					Policy:          phasepolicy.RequiredProviderPolicy(),
+					Name:             "structure",
+					DisplayName:      "Structure",
+					TimeoutSeconds:   20,
+					SelectionStatus:  "selected",
+					SelectionReasons: []string{"preset_selection"},
+					Policy:           phasepolicy.RequiredProviderPolicy(),
 				},
 				{
-					Name:            "unit",
-					DisplayName:     "Unit",
-					TimeoutSeconds:  120,
-					SelectionStatus: "selected",
-					Policy:          phasepolicy.BestEffortProviderPolicy(),
+					Name:             "unit",
+					DisplayName:      "Unit",
+					TimeoutSeconds:   120,
+					SelectionStatus:  "selected",
+					SelectionReasons: []string{"preset_selection"},
+					Policy:           phasepolicy.BestEffortProviderPolicy(),
 				},
 				{
-					Name:            "performance",
-					DisplayName:     "Performance",
-					TimeoutSeconds:  900,
-					SelectionStatus: "selected",
-					Policy:          phasepolicy.BestEffortProviderPolicy(),
+					Name:             "performance",
+					DisplayName:      "Performance",
+					TimeoutSeconds:   900,
+					SelectionStatus:  "selected",
+					SelectionReasons: []string{"preset_selection"},
+					Policy:           phasepolicy.BestEffortProviderPolicy(),
 				},
 				{
-					Name:            "security",
-					DisplayName:     "Security",
-					TimeoutSeconds:  300,
-					SelectionStatus: "selected",
-					Policy:          phasepolicy.BestEffortProviderPolicy(),
+					Name:             "security",
+					DisplayName:      "Security",
+					TimeoutSeconds:   300,
+					SelectionStatus:  "selected",
+					SelectionReasons: []string{"preset_selection"},
+					Policy:           phasepolicy.BestEffortProviderPolicy(),
 				},
 			},
 		},
@@ -394,6 +406,10 @@ func TestExecutionPlanServicePreviewPlansQuickFromComprehensiveCandidates(t *tes
 	if got := omissionReason(preview.OmittedPhases, "performance"); got != profileplanner.ReasonOmittedBudget {
 		t.Fatalf("performance omission reason = %q, want budget", got)
 	}
+	if reasons := preview.OmittedPhases[0].SelectionReasons; len(reasons) != 0 {
+		t.Fatalf("omitted performance retained candidate selection reasons: %v", reasons)
+	}
+
 	quickProfile, _ := phases.AdaptiveProfile("quick")
 	if preview.Summary.BudgetSeconds != quickProfile.BudgetSeconds {
 		t.Fatalf("budget = %d, want %d", preview.Summary.BudgetSeconds, quickProfile.BudgetSeconds)

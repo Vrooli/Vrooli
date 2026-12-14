@@ -2,10 +2,10 @@
 // DOC: docs/internal/SEAMS.md#axis-2-toolbar-keys-key-combos-p0-007
 import { useCallback, useDeferredValue, useMemo, useRef, useState, useEffect, forwardRef, useImperativeHandle } from "react";
 import { CornerDownLeft, Loader2, Maximize2, SendHorizontal, Square } from "lucide-react";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { ContextMenu } from "@vrooli/react-component-library/ContextMenu/1";
 import { usePressGesture } from "../hooks/usePressGesture";
-import { InputGroup } from "@vrooli/react-component-library/InputGroup";
+import { InputGroup } from "@vrooli/react-component-library/InputGroup/1";
 import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 import { useTranslation } from "react-i18next";
 import { ENTER_KEY, type ToolbarKey, applyModifiers } from "../consts/toolbar-keys";
@@ -830,11 +830,7 @@ export default forwardRef<MobileToolbarHandle, MobileToolbarProps>(function Mobi
                 liveAgent={liveAgent}
                 connecting={voicePreparing}
                 textareaRef={textareaRef}
-                className="box-border text-base leading-5 text-wc-text-primary"
-                style={{
-                  paddingInline: "var(--rcl-group-pad)",
-                  paddingBlock: "var(--space-2xs)",
-                }}
+                className="box-border px-[var(--rcl-group-pad)] py-[var(--space-2xs)] text-base leading-5 text-wc-text-primary"
                 testId="mobile-interim-overlay"
               />
               <Textarea
@@ -844,6 +840,7 @@ export default forwardRef<MobileToolbarHandle, MobileToolbarProps>(function Mobi
                 onChange={handleTextareaChange}
                 onSelect={(e) => draft.trackSelection(e.currentTarget)}
                 onBlur={(e) => draft.trackSelection(e.currentTarget)}
+                inputMode="text"
                 autoComplete="off"
                 autoCorrect="on"
                 spellCheck={false}

@@ -22,7 +22,7 @@ if (args.size && !(args.size === 1 && check)) {
 
 const source = fs.readFileSync(sourcePath, "utf8");
 const style = fs.readFileSync(projectionPath, "utf8");
-const darkRoot = source.match(/:root\s*\{([^}]*)\}/)?.[1];
+const darkRoot = source.match(/:root(?:,\n[^{}]*)?\s*\{([^}]*)\}/)?.[1];
 if (!darkRoot) throw new Error("design-tokens.css is missing its base :root token block");
 const mappings = [
   ["--wc-brand-background", "--color-background"],

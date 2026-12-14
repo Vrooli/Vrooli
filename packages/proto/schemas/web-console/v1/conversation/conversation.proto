@@ -143,6 +143,8 @@ message SearchSemanticRequest {
   string query = 1;
   repeated string harnesses = 2;
   int32 limit = 3;
+  // Applies to both local and semantic matches.
+  string role = 4;
 }
 
 message SemanticSearchHit {

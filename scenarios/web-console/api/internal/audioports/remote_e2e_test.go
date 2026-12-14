@@ -232,7 +232,7 @@ func TestRemoteSTT_RoundTrip(t *testing.T) {
 	}
 	adapter := &audioports.RemoteSpeechToText{Client: client}
 
-	res, err := adapter.Transcribe(context.Background(), []byte("audio-bytes"), audioports.STTOptions{Language: "en"})
+	res, err := adapter.Transcribe(context.Background(), []byte("audio-bytes"), audioports.STTOptions{Language: "en", AudioFormat: 5})
 	if err != nil {
 		t.Fatalf("Transcribe: %v", err)
 	}
@@ -241,6 +241,12 @@ func TestRemoteSTT_RoundTrip(t *testing.T) {
 	}
 	if stt.lastReq == nil || stt.lastReq.Language != "en" {
 		t.Errorf("language not propagated: %+v", stt.lastReq)
+	}
+	if stt.lastReq == nil || int32(stt.lastReq.Format) != 5 {
+		t.Errorf("format not propagated: %+v", stt.lastReq)
+	}
+	if res.ProviderID != "fake" || res.ModelID != "fake-model" || res.ProviderTier != 1 {
+		t.Errorf("route metadata not propagated: %+v", res)
 	}
 }
 

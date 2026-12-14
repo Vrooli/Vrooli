@@ -1,8 +1,8 @@
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { AlertCircle } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../test-utils/renderWithProviders";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { HelpDialog } from "./HelpDialog";
 import { SecretsRow } from "./SecretsRow";
 import { SeverityBadge } from "./SeverityBadge";
@@ -12,30 +12,31 @@ import { VulnerabilityItem } from "./VulnerabilityItem";
 describe("operator-facing UI primitives", () => {
   afterEach(cleanup);
 
-  it("keeps destructive confirmation hidden until requested and sends only explicit actions", () => {
+  it("keeps destructive confirmation hidden until requested and exposes explicit alert dialog actions", async () => {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();
     const { rerender } = renderWithProviders(
-      <ConfirmDialog open={false} title="Delete strategy" message="This cannot be undone." onConfirm={onConfirm} onCancel={onCancel} />
+      <AlertDialog open={false} title="Delete strategy" description="This cannot be undone." onConfirm={onConfirm} onCancel={onCancel} />
     );
     expect(screen.queryByText("Delete strategy")).not.toBeInTheDocument();
 
     rerender(
-      <ConfirmDialog
+      <AlertDialog
         open
         title="Delete strategy"
-        message="This cannot be undone."
+        description="This cannot be undone."
         confirmLabel="Delete"
-        variant="danger"
+        destructive
         onConfirm={onConfirm}
         onCancel={onCancel}
       />
     );
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(screen.getByRole("alertdialog", { name: "Delete strategy" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-
-    expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(onCancel).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
   });
 
   it("opens help content and lets the operator dismiss it without triggering the dialog body", () => {

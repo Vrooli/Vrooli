@@ -12,12 +12,25 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/vrooli/api-core/protectedbrowser"
 )
 
 type recordingBrowserExecutor struct {
-	filled  map[string]string
-	cleared []string
-	closed  int
+	filled     map[string]string
+	cleared    []string
+	closed     int
+	submission protectedbrowser.Submission
+}
+
+func (e *recordingBrowserExecutor) Prepare(_ context.Context, session browserSession, _ browserUseInput) (string, error) {
+	return session.DocumentID, nil
+}
+func (e *recordingBrowserExecutor) Submit(context.Context, browserSession) protectedbrowser.Submission {
+	return e.submission
+}
+func (e *recordingBrowserExecutor) Confirm(context.Context, browserSession) protectedbrowser.Confirmation {
+	return protectedbrowser.ConfirmationMatched
 }
 
 func (e *recordingBrowserExecutor) Fill(_ context.Context, _ browserSession, fields map[string]string) ([]string, error) {
@@ -65,12 +78,12 @@ func credentialUseFixture(t *testing.T) (*PasswordManager, VaultItem, grantRecor
 
 func TestBrowserCredentialUseBindsOriginAndDocumentAndClearsFailedFields(t *testing.T) {
 	manager, item, grant := credentialUseFixture(t)
-	executor := &recordingBrowserExecutor{}
+	executor := &recordingBrowserExecutor{submission: protectedbrowser.SubmissionRefused}
 	manager.SetTrustedBrowserExecutor(executor)
 	ctx := context.Background()
 	session, err := manager.createBrowserSession(ctx, "workspace-a", "agent-a", browserUseInput{
 		GrantID: grant.ID, ItemID: item.ID, Origin: "https://login.example.test/", Account: item.Username,
-		DocumentID: "document-1", Allowed: []string{"login"},
+		DocumentID: "document-1", Allowed: []string{"login", "submit"},
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -529,6 +529,9 @@ message GetAuthenticationBindingRequest {
   string scenario = 1;
   // Optional exact hostname disambiguator for scenarios with multiple routes.
   string hostname = 2;
+  // Operator preview only. Verify a unique managed leased route before enabling it.
+  // This never activates the route or changes runtime authentication.
+  bool preview_lease = 3;
 }
 
 message AuthenticationBinding {

@@ -48,7 +48,7 @@ export function RecordsList(props: RecordsListProps) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3 rounded border border-slate-800 bg-slate-900/40 p-3">
-        <label className="text-xs text-slate-400">
+        <label className="text-xs text-app-muted-foreground">
           Kind{" "}
           <select
             className="ml-1 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-sm text-slate-200"
@@ -64,7 +64,7 @@ export function RecordsList(props: RecordsListProps) {
             ))}
           </select>
         </label>
-        <label className="text-xs text-slate-400">
+        <label className="text-xs text-app-muted-foreground">
           Scenario{" "}
           <select
             className="ml-1 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-sm text-slate-200"
@@ -80,7 +80,7 @@ export function RecordsList(props: RecordsListProps) {
             ))}
           </select>
         </label>
-        <label className="flex items-center gap-2 text-xs text-slate-400">
+        <label className="flex items-center gap-2 text-xs text-app-muted-foreground">
           <input
             type="checkbox"
             checked={includeStubs}
@@ -93,7 +93,7 @@ export function RecordsList(props: RecordsListProps) {
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded border border-dashed border-slate-700 bg-slate-900/30 p-6 text-center text-sm text-slate-400">
+        <div className="rounded border border-dashed border-slate-700 bg-slate-900/30 p-6 text-center text-sm text-app-muted-foreground">
           No records match the current filters.
         </div>
       ) : (

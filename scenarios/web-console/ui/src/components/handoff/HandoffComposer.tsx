@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { SearchField } from "../SearchField";
 import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 
@@ -175,8 +175,7 @@ export default function HandoffComposer({
 
   const subheader = (
     <div
-      className="flex flex-col gap-2"
-      style={{ paddingInline: "var(--space-md)", paddingBlock: "var(--space-sm)" }}
+      className="flex flex-col gap-2 px-[var(--space-md)] py-[var(--space-sm)]"
     >
       {/* The source used to be interpolated into the dialog title, where a
           real session name wrapped it onto two lines and pushed the list

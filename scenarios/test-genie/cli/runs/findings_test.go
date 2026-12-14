@@ -37,3 +37,26 @@ func TestGetRunFindingsLinksRetainedEvidenceWithoutRerunningValidation(t *testin
 		t.Fatal("summary must retain evidence limits")
 	}
 }
+
+func TestRunFindingsShowsRuntimeEvidenceAndItsLimits(t *testing.T) {
+	const execution = "78fffc0f-a6c4-4f46-9f0e-1a1c3a630ac1"
+	report := getRunFindingsReport(nil, &runspb.GetRunFindingsResponse{
+		Target: "demo", RunId: "current",
+		Phases: []*runspb.RunFindingsPhase{{
+			Name: "experience", CacheSourceRunId: "prior", RuntimeCapturesTruncated: true,
+			RuntimeCaptures: []*runspb.RuntimeCaptureObservation{
+				{ExecutionId: execution, ViewportProfile: "desktop", RequestedWidth: 1440, RequestedHeight: 900, ObservedWidth: 1366, ObservedHeight: 768, FindingCodes: []string{"visual_pixel_blank"}, FindingCodesTruncated: true},
+				{ViewportProfile: "mobile", RequestedWidth: 390, RequestedHeight: 844},
+			},
+		}},
+	})
+	if !strings.Contains(strings.Join(report.RetrievalHints, "\n"), `browser-automation-studio executions timeline "`+execution+`"`) {
+		t.Fatalf("the retained execution read is missing: %v", report.RetrievalHints)
+	}
+	text := strings.Join(report.Results, "\n")
+	for _, want := range []string{"reused from prior", "requested 1440 × 900, observed 1366 × 768", execution, "observed viewport unavailable", "BAS execution unavailable", "Findings: visual_pixel_blank (more in the findings artifact)", "Additional capture evidence"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("report omitted %q: %s", want, text)
+		}
+	}
+}

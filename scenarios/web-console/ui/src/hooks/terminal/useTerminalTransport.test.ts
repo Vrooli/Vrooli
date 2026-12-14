@@ -31,6 +31,27 @@ describe("useTerminalTransport", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
+  it("opens and reconnects on HTTP origins without randomUUID", async () => {
+    const ids: (string | null)[] = [];
+    const socket = new FakeWebSocket();
+    const createSocket = (url: string) => {
+      ids.push(new URL(url).searchParams.get("request_id"));
+      return socket as unknown as WebSocket;
+    };
+    vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
+    const { unmount } = renderHook(() => useTerminalTransport({ sessionId: "session-1", url: "ws://example.test/terminal", createSocket }));
+    try {
+      act(() => socket.closeWithFailure());
+      await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+      expect(ids).toHaveLength(2);
+      expect(ids[0]).not.toBe(ids[1]);
+      for (const id of ids) expect(id).toMatch(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
+    } finally {
+      unmount();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it.each([1000, 1001])("reconnects a mounted terminal after server close %i", async (code) => {
     const sockets: FakeWebSocket[] = [];
     const createSocket = () => {

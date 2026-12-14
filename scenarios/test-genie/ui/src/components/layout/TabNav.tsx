@@ -3,6 +3,7 @@ import { DASHBOARD_TABS } from "../../lib/constants";
 import type { DashboardTabKey } from "../../types";
 import { selectors } from "../../consts/selectors";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 interface TabNavProps {
   activeTab: DashboardTabKey;
   onTabChange: (tab: DashboardTabKey) => void;
@@ -12,7 +13,7 @@ export function TabNav({ activeTab, onTabChange }: TabNavProps) {
   return (
     <nav aria-label="Test Genie sections" className="flex flex-wrap gap-2" data-testid={selectors.tabs.nav}>
       {DASHBOARD_TABS.map((tab) => (
-        <button
+        <Button
           key={tab.key}
           type="button"
           onClick={() => onTabChange(tab.key)}
@@ -25,7 +26,7 @@ export function TabNav({ activeTab, onTabChange }: TabNavProps) {
           data-testid={selectors.tabs[tab.key]}
         >
           {tab.label}
-        </button>
+        </Button>
       ))}
     </nav>
   );

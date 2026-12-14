@@ -1,3 +1,4 @@
+import { UNKNOWN_CAPTURE } from "../api/messageCapture";
 import { renderWithProviders as render } from "../test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, screen, fireEvent, waitFor } from "@testing-library/react";
@@ -18,6 +19,7 @@ const { mockLoadOlderConversationPage, mockLoadConversationPageContaining, mockR
 
 vi.mock("../hooks/useConversationSession", () => ({
   refreshConversationSession: mockRefreshConversationSession,
+  repairConversationSession: mockRefreshConversationSession,
   loadOlderConversationPage: mockLoadOlderConversationPage,
   loadConversationPageContaining: mockLoadConversationPageContaining,
 }));
@@ -221,6 +223,17 @@ describe("MessagesPane", () => {
     render(<MessagesPane {...defaultProps} readOnly focusEventId="target" focusSequence={42} />);
 
     await waitFor(() => expect(mockLoadConversationPageContaining).toHaveBeenCalledWith("sess-1", 42));
+    expect(mockRefreshConversationSession).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the latest history only after an archive target is missing", async () => {
+    let finish!: (found: boolean) => void;
+    mockLoadConversationPageContaining.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    render(<MessagesPane {...defaultProps} readOnly focusEventId="missing" focusSequence={42} />);
+    expect(mockRefreshConversationSession).not.toHaveBeenCalled();
+    await act(async () => finish(false));
+    expect(mockRefreshConversationSession).toHaveBeenCalledTimes(1);
+    expect(mockRefreshConversationSession).toHaveBeenCalledWith("sess-1");
   });
 
   it("reveals the requested unread reply once without changing another session's position", async () => {
@@ -258,38 +271,20 @@ describe("MessagesPane", () => {
     }
   });
 
-  it("only advances the read cursor when the next reply settles in the active Messages viewport", async () => {
-    const observations = new Map<Element, IntersectionObserverCallback>();
-    vi.stubGlobal("IntersectionObserver", class {
-      constructor(private callback: IntersectionObserverCallback) {}
-      observe(node: Element) { observations.set(node, this.callback); }
-      disconnect() {}
-    });
+  it("acknowledges the backlog on entry and new replies only in the active conversation", async () => {
     const previous = useWorkspaceStore.getState().activePane;
-    useWorkspaceStore.setState({ activePane: "sess-1" });
+    useWorkspaceStore.setState({ activePane: "another" });
     try {
-      seedEvents([
-        makeEvent({ id: "first", sequence: 1 }),
-        makeEvent({ id: "second", sequence: 2 }),
-      ]);
+      seedEvents([makeEvent({ id: "first", sequence: 1 }), makeEvent({ id: "second", sequence: 1090 })]);
       render(<MessagesPane {...defaultProps} />);
-
-      const first = screen.getByTestId("msg-card-first").closest("[data-event-id]")!.querySelector("[data-next-unread-reply]")!;
-      expect(observations.has(first)).toBe(true);
       expect(updateConversationCursor).not.toHaveBeenCalled();
-      act(() => {
-        observations.get(first)!([{ target: first, isIntersecting: false } as IntersectionObserverEntry], {} as IntersectionObserver);
-      });
-      expect(updateConversationCursor).not.toHaveBeenCalled();
-
-      act(() => {
-        observations.get(first)!([{ target: first, isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
-      });
-      await waitFor(() => expect(updateConversationCursor).toHaveBeenCalledTimes(1));
-      expect(updateConversationCursor).toHaveBeenCalledWith("sess-1", { lastSeenSequence: 1 });
-      expect(useConversationStore.getState().sessions["sess-1"]?.unreadCount).toBe(1);
+      act(() => useWorkspaceStore.setState({ activePane: "sess-1" }));
+      await waitFor(() => expect(updateConversationCursor).toHaveBeenCalledWith("sess-1", { lastSeenSequence: 1090 }));
+      expect(useConversationStore.getState().sessions["sess-1"]?.unreadCount).toBe(0);
+      act(() => seedEvents([makeEvent({ id: "third", sequence: 1091 })]));
+      await waitFor(() => expect(updateConversationCursor).toHaveBeenLastCalledWith("sess-1", { lastSeenSequence: 1091 }));
     } finally {
-      useWorkspaceStore.setState({ activePane: previous });
+      act(() => useWorkspaceStore.setState({ activePane: previous }));
     }
   });
 
@@ -307,6 +302,31 @@ describe("MessagesPane", () => {
 
     expect(inlineAction("e1", "msg-speak-from-e1")).toBeDisabled();
     expect(screen.getByTestId("msg-audio-loading-e1")).toBeInTheDocument();
+  });
+
+  it.each(["claude", "grok", "opencode"])("shows saved %s history and rechecks the original session on a live append", (agent) => {
+    seedEvents([makeEvent({ id: "saved", sequence: 1 })]);
+    useConversationStore.getState().setCapture("sess-1", {
+      ...UNKNOWN_CAPTURE, state: "pending", reasonCode: `${agent}_resume_pending`, summary: "Waiting for a new turn",
+    });
+    render(<MessagesPane {...defaultProps} />);
+    expect(screen.getByTestId("msg-card-saved")).toBeInTheDocument();
+    expect(screen.getByTestId("messages-status-line")).toHaveTextContent("Waiting for a new turn");
+    mockRefreshConversationSession.mockClear();
+    act(() => useConversationStore.getState().appendEvent(makeEvent({ id: "live", sequence: 2 })));
+    expect(mockRefreshConversationSession).toHaveBeenCalledWith("sess-1");
+  });
+
+  it("keeps saved replies readable while reporting a broken live capture", () => {
+    seedEvents([makeEvent({ id: "saved", sequence: 1 })]);
+    useConversationStore.getState().setCapture("sess-1", {
+      ...UNKNOWN_CAPTURE, state: "unavailable", reasonCode: "transcript_missing", summary: "Transcript missing",
+    });
+    const { rerender } = render(<MessagesPane {...defaultProps} />);
+    expect(screen.getByTestId("msg-card-saved")).toBeInTheDocument();
+    expect(screen.getByTestId("messages-status-line")).toHaveTextContent("Transcript missing");
+    rerender(<MessagesPane {...defaultProps} readOnly />);
+    expect(screen.queryByText("Transcript missing")).toBeNull();
   });
 
   it("active speaking event shows TTS accent border", () => {

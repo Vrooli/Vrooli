@@ -1,6 +1,7 @@
 package opencode
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -66,7 +67,7 @@ func TestNormalize_SkipsIncompleteAssistantAndEmptyText(t *testing.T) {
 	if len(emissions) != 0 {
 		t.Fatalf("expected no emissions, got %+v", emissions)
 	}
-	if cur != (Cursor{}) {
+	if !reflect.DeepEqual(cur, Cursor{}) {
 		t.Fatalf("cursor should not advance on skipped messages: %+v", cur)
 	}
 }
@@ -85,7 +86,7 @@ func TestNormalize_IdempotentAcrossReconciliation(t *testing.T) {
 	if len(second) != 0 {
 		t.Fatalf("second pass should emit 0, got %d: %+v", len(second), second)
 	}
-	if cur2 != cur {
+	if !reflect.DeepEqual(cur2, cur) {
 		t.Fatalf("cursor changed on idempotent re-run: %+v -> %+v", cur, cur2)
 	}
 
@@ -97,5 +98,27 @@ func TestNormalize_IdempotentAcrossReconciliation(t *testing.T) {
 	third, _ := Normalize(msgs, cur)
 	if len(third) != 2 || third[0].Text != "again" || third[1].Text != "sure" {
 		t.Fatalf("third pass should emit only the new turn, got %+v", third)
+	}
+}
+
+func TestNormalizeCollisionsAndLateParts(t *testing.T) {
+	messages := []MessageWithParts{
+		userMsg("a", 10, "first"), userMsg("b", 10, "second"),
+		assistantMsg("c", 11, 20), assistantMsg("d", 12, 30, Part{Type: "text", Text: "ready"}),
+	}
+	first, checkpoint := Normalize(messages, Cursor{LastUserCreated: 10})
+	if len(first) != 3 {
+		t.Fatalf("migration dropped messages: %+v", first)
+	}
+	messages[2].Parts = []Part{{Type: "text", Text: "late"}}
+	messages = append(messages, userMsg("e", 10, "same time"))
+	for range 2 {
+		next, saved := Normalize(messages, checkpoint)
+		if len(next) != 2 || next[0].MessageID != "c" || next[1].MessageID != "e" {
+			t.Fatalf("retry: %+v", next)
+		}
+		if again, _ := Normalize(messages, saved); len(again) != 0 {
+			t.Fatalf("duplicates: %+v", again)
+		}
 	}
 }

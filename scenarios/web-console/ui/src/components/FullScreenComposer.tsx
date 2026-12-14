@@ -399,6 +399,7 @@ export default function FullScreenComposer({
             onChange={handleChange}
             onSelect={(e) => draft.trackSelection(e.currentTarget)}
             onBlur={(e) => draft.trackSelection(e.currentTarget)}
+            inputMode="text"
             autoComplete="off"
             autoCorrect="on"
             spellCheck

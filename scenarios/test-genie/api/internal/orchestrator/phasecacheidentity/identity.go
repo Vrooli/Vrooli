@@ -11,6 +11,9 @@
 package phasecacheidentity
 
 import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -33,7 +36,7 @@ func Identity(env workspacepkg.Environment, phase phases.Definition, readiness m
 	if strings.ToLower(strings.TrimSpace(phase.Determinism.Default)) != "file-determined" || len(phase.Determinism.Inputs) == 0 {
 		return phasecache.Identity{}, false
 	}
-	digest, err := phasecache.ScopedDigest(env.ScenarioDir, phase.Determinism.Inputs)
+	digest, err := phaseInputDigest(env, phase)
 	if err != nil {
 		return phasecache.Identity{}, false
 	}
@@ -145,8 +148,26 @@ func InputsMatch(env workspacepkg.Environment, phase phases.Definition, lookup L
 	if !lookup.IdentityValid {
 		return false
 	}
-	after, err := phasecache.ScopedDigest(env.ScenarioDir, phase.Determinism.Inputs)
+	after, err := phaseInputDigest(env, phase)
 	return err == nil && after == lookup.Identity.ScopedInputDigest
+}
+
+func phaseInputDigest(env workspacepkg.Environment, phase phases.Definition) (string, error) {
+	dependencies, configuration, err := configuredExternalInputs(env, phase.Name.Key())
+	if err != nil {
+		return "", err
+	}
+	if len(dependencies) == 0 {
+		return phasecache.ScopedDigest(env.ScenarioDir, phase.Determinism.Inputs)
+	}
+	digest, err := inputManifestIdentity(context.Background(), env.ScenarioDir, phase.Determinism.Inputs, dependencies, configuration)
+	if err != nil {
+		return "", err
+	}
+	// Namespaced composition keeps the richer input-manifest identity distinct
+	// from the legacy scenario-only scoped digest.
+	sum := sha256.Sum256([]byte("test-genie-phase-inputs:v1\x00" + digest))
+	return "td:" + hex.EncodeToString(sum[:]), nil
 }
 
 // Save stores a reusable result under the exact identity captured before the

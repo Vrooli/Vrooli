@@ -22,12 +22,6 @@ This document tracks the intentional seams that let Test Genie evolve without fo
 - Surface: `Manager.EnsureRunning()`, `RestartWithEnv()`, `Restore()`, and `Cleanup()`
 - Why it exists: runtime-backed phases need one path-aware lifecycle boundary for starting and discovering the scenario under test. Existing surfaces are resolved through `api-core/discovery`, which reads canonical runtime registration and port bindings; legacy process records remain a compatibility fallback only. This avoids phase-local port fallbacks and keeps temporary generated scenarios isolated from Test Genie's own runtime environment.
 
-### Workflow seed DB detection
-
-- Package: `api/internal/orchestrator/phases/dbdetect`
-- Surface: `Collector`, `Filesystem`, `Manifest` interfaces; `Resolver` + declarative `Profile` table; `DetectionReport`
-- Why it exists: legacy workflow seed helpers need to decide which databases a target scenario actually uses (Postgres, Redis, SQLite, or any combination) before they provision temp resources. Putting the decision behind a resolver with explicit evidence sources keeps the rules in one declarative place: collectors emit raw observations, profiles pick which observations count for each DB, the resolver records the highest-priority decision plus corroboration and conflicts, and the result is printed as a `db-detect:` block in compatibility logs so every decision is traceable.
-
 ### Playbooks registry normalization
 
 - Package: `cli/internal/playbookregistry`
@@ -38,13 +32,13 @@ This document tracks the intentional seams that let Test Genie evolve without fo
 
 - Package: `api/internal/basprobe/types`
 - Surface: `Registry.Metadata.ExecutionMode`, `Registry.UsesObserverMode()`
-- Why it exists: observer-mode vs mutating workflow metadata is a configuration decision that should be expressed in data. The active workflow phase delegates that safety decision to workflow-health; Test Genie keeps this type for compatibility with legacy seed/artifact paths.
+- Why it exists: observer-mode vs mutating workflow metadata is a configuration decision that should be expressed in data. The active workflow phase delegates that safety decision to workflow-health; Test Genie keeps this type for compatibility with legacy artifact paths.
 
 ### CLI API-response parsing
 
 - Package: `cli/internal/apijson`
 - Surface: `Parse[T]`
-- Why it exists: empty-body and malformed-response diagnostics are transport concerns shared across CLI commands. Centralizing them prevents drift between `status`, `generate`, `runlocal`, `execute`, and playbooks seed commands.
+- Why it exists: empty-body and malformed-response diagnostics are transport concerns shared across CLI commands. Centralizing them prevents drift between `status`, `generate`, `runlocal`, and `execute`.
 
 ### Requirements view loading
 
@@ -62,7 +56,7 @@ This document tracks the intentional seams that let Test Genie evolve without fo
 
 - Package: `packages/freshness-go/treedigest` (shared module; extracted from `api/internal/shared/treedigest` so cached status readers compute the same identity)
 - Surface: `Compute()` / `ComputeWithRunner()` (injectable command runner), `CollectGitContext()`
-- Why it exists: "has this scenario's current change-set been tested?" needs a byte-exact identity for the working tree a run executed against. The digest spec (sha256 over sorted relpath+content hashes of git-enumerable files, generated/state dirs excluded) is frozen here so the run-start stamper, `RunsService.CheckFreshness`, and every consumer compare the same value. The change-set fan-out lives in the CLI (`test-genie runs freshness --changed`, `cli/runs/freshness_changed.go`): it maps the git change-set to scenarios and checks each concurrently, degrading to `{checked:false}` instead of erroring. `vrooli hygiene` consumes that JSON as its advisory `test_freshness` check (warning findings, non-blocking), which is how the pre-commit flow sees staleness — git-control-tower deliberately knows nothing about freshness. Documented v1 limitation: scope is the scenario dir only — shared `packages/*` edits do not invalidate freshness. The required-phase set the freshness check defaults to is `phases.FreshnessRequired()`, a stable code-level evidence profile that is deliberately independent from adaptive quick/smoke planning and deliberately NOT per-scenario configurable.
+- Why it exists: "has this scenario's current change-set been tested?" needs a byte-exact identity for the working tree a run executed against. The digest spec (sha256 over sorted relpath+content hashes of git-enumerable files, generated/state dirs excluded) is frozen here so the run-start stamper, `RunsService.CheckFreshness`, and every consumer compare the same value. The per-scenario command `test-genie runs freshness` is a typed Connect wrapper over `RunsService.CheckFreshness`. The change-set fan-out is a separate CLI operation (`test-genie runs freshness-changed`, `cli/runs/freshness_changed.go`): it maps the git change-set to scenarios and checks each concurrently, degrading to `{checked:false}` instead of erroring. `vrooli hygiene` consumes that JSON as its advisory `test_freshness` check (warning findings, non-blocking), which is how the pre-commit flow sees staleness — git-control-tower deliberately knows nothing about freshness. Documented v1 limitation: scope is the scenario dir only — shared `packages/*` edits do not invalidate freshness. The required-phase set the freshness check defaults to is `phases.FreshnessRequired()`, a stable code-level evidence profile that is deliberately independent from adaptive quick/smoke planning and deliberately NOT per-scenario configurable.
 
 - Source and evidence are distinct roots. Run-start identity, freshness, and
   current-source reuse hash the physical target source; history and immutable

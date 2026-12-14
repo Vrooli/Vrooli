@@ -2,6 +2,7 @@ package sessions
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"testing"
 
@@ -79,5 +80,13 @@ func TestAccountBoundOpenCodeCreatePersistsAccountAndInjectsSessionCredentialBef
 	}
 	if metadata.BusinessAccountID != "acct-selected" || metadata.AgentType != sessionstore.AgentOpenCode {
 		t.Fatalf("persisted paid session metadata = %+v", metadata)
+	}
+
+	metadata.AgentSessionID = "ses_123456"
+	if ok, reason := adapter.recoveryEligibility(metadata, nil); ok || !strings.Contains(reason, "credits") {
+		t.Fatalf("account-bound session could resume with local defaults: %v %q", ok, reason)
+	}
+	if state, _ := adapter.restoreStateWithHistory(metadata, 2, nil); state != RestoreStateReadOnly {
+		t.Fatal("expected readable history without a reusable credit authorization")
 	}
 }

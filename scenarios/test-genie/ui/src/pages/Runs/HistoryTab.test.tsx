@@ -6,6 +6,13 @@ import { renderWithProviders as render } from "../../test-utils";
 import type { SuiteExecutionResult } from "../../lib/api";
 import { initialExecutionForm, useUIStore } from "../../stores/uiStore";
 import { HistoryTab } from "./HistoryTab";
+import { ExecutionTimeline } from "../../components/history/ExecutionTimeline";
+
+const { getRunFindings } = vi.hoisted(() => ({ getRunFindings: vi.fn() }));
+vi.mock("../../api/runs", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../api/runs")>(),
+  getRunFindings,
+}));
 
 const fetchMock = vi.fn();
 
@@ -36,6 +43,7 @@ function renderHistoryTab() {
 describe("HistoryTab", () => {
   beforeEach(() => {
     fetchMock.mockReset();
+    getRunFindings.mockReset();
     vi.stubGlobal("fetch", fetchMock);
     window.history.replaceState(null, "", "/");
     useUIStore.setState({
@@ -48,6 +56,40 @@ describe("HistoryTab", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("loads the named run's evidence only on demand and shows the missing phase", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ items: [execution({ runId: "retained-1", phases: [] })] }), {
+      headers: { "Content-Type": "application/json" },
+    }));
+    getRunFindings.mockResolvedValue({ runId: "retained-1", verdict: "PARTIAL", phases: [{ name: "unit", status: "missing" }] });
+    renderHistoryTab();
+
+    const disclosure = await screen.findByText("Phase evidence");
+    expect(getRunFindings).not.toHaveBeenCalled();
+    await user.click(disclosure);
+    expect(await screen.findByText("missing result")).toBeVisible();
+    expect(screen.getByText("unit")).toBeVisible();
+    expect(screen.getByText("partial")).toBeVisible();
+    expect(getRunFindings).toHaveBeenCalledTimes(1);
+    expect(getRunFindings).toHaveBeenCalledWith("scenario:api-health", "retained-1", expect.any(AbortSignal));
+  });
+
+  it("shows the same retained evidence and rerun action in a scenario timeline", async () => {
+    const user = userEvent.setup();
+    const onRerun = vi.fn();
+    const run = execution({ runId: "timeline-run", phases: [], phaseSummary: { total: 0, passed: 0, failed: 0, durationSeconds: 0, observationCount: 0 } });
+    getRunFindings.mockResolvedValue({ runId: "timeline-run", verdict: "PARTIAL", phases: [{ name: "unit", status: "missing" }] });
+    const queryClient = new QueryClient();
+    render(<QueryClientProvider client={queryClient}><ExecutionTimeline executions={[run]} onRerun={onRerun} /></QueryClientProvider>);
+
+    expect(getRunFindings).not.toHaveBeenCalled();
+    expect(screen.queryByText("0/0 phases passed")).not.toBeInTheDocument();
+    await user.click(screen.getByText("Phase evidence"));
+    expect(await screen.findByText("missing result")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Rerun tests" }));
+    expect(onRerun).toHaveBeenCalledWith(run);
   });
 
   it("loads, filters, and reruns a failed scenario from shared history", async () => {

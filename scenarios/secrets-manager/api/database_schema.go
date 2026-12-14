@@ -50,8 +50,8 @@ func initializeVaultStorage(ctx context.Context, db interface {
 			return fmt.Errorf("initialize desktop schema: %w", err)
 		}
 	}
-	if err := vault.EnsureSchema(ctx, tx, driver); err != nil {
-		return err
+	if _, err := tx.ExecContext(ctx, vault.Schema()); err != nil {
+		return fmt.Errorf("initialize password-manager vault schema: %w", err)
 	}
 	return tx.Commit()
 }

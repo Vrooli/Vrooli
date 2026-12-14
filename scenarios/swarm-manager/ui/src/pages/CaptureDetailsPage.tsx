@@ -257,7 +257,7 @@ export function CaptureDetailsPage() {
         >
           <button
             type="button"
-            className="absolute right-4 top-4 rounded-full bg-slate-800/80 p-2 text-slate-300 transition-colors hover:bg-slate-700 hover:text-white"
+            className="absolute right-4 top-4 rounded-full bg-app-surface-muted/80 p-2 text-slate-300 transition-colors hover:bg-slate-700 hover:text-white"
             onClick={() => setLightboxSrc(null)}
             aria-label="Close lightbox"
           >

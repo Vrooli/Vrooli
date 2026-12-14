@@ -15,8 +15,10 @@ import (
 	"github.com/vrooli/vrooli/packages/proto/architecture/findingid"
 )
 
-// PlannedPhase describes a selected phase before execution starts.
+// PlannedPhase describes a phase before execution starts.
 type PlannedPhase struct {
+	SelectionReasons     []string               `json:"selectionReasons,omitempty"`
+	OmissionReasons      []string               `json:"omissionReasons,omitempty"`
 	Name                 string                 `json:"name"`
 	DisplayName          string                 `json:"displayName,omitempty"`
 	Description          string                 `json:"description,omitempty"`
@@ -60,6 +62,7 @@ type ExecutionPlanPreview struct {
 	DescriptorSnapshotDigest string         `json:"descriptorSnapshotDigest,omitempty"`
 	ConfigurationFingerprint string         `json:"configurationFingerprint,omitempty"`
 	Phases                   []PlannedPhase `json:"phases"`
+	OmittedPhases            []PlannedPhase `json:"omittedPhases,omitempty"`
 	NotApplicablePhases      []PlannedPhase `json:"notApplicablePhases,omitempty"`
 	Warnings                 []string       `json:"warnings,omitempty"`
 }
@@ -131,6 +134,7 @@ func (o *SuiteOrchestrator) loadExecutionPlanContext(req SuiteExecutionRequest) 
 		if experience, ok := config.Phases["experience"]; ok {
 			env.ExperienceBASUnavailableEndpoint = experience.BASUnavailableEndpoint
 		}
+		env.UnitAdmission = config.Unit.Admission
 	}
 
 	plan, err := o.buildPhasePlan(env, config, req)
@@ -169,8 +173,64 @@ func (o *SuiteOrchestrator) PreviewExecution(req SuiteExecutionRequest) (*Execut
 	preview.DescriptorSnapshotDigest = descriptorSnapshot.Digest
 	preview.ConfigurationFingerprint = ExecutionConfigurationFingerprint(req, descriptorSnapshot.Digest)
 
+	reason := "default_selection"
+	switch {
+	case len(req.Phases) > 0:
+		reason = "explicit_request"
+	case len(req.ResolvedPhases) > 0:
+		reason = "resolved_profile_selection"
+	case req.Preset != "":
+		reason = "preset_selection"
+	}
+	overrides := make(map[string]bool, len(ctx.plan.ExplicitDisabled))
+	for _, notice := range ctx.plan.ExplicitDisabled {
+		overrides[phases.NormalizeKey(notice.Name)] = true
+	}
+	selectedKeys := make(map[string]bool, len(selected))
 	for _, def := range ctx.plan.Selected {
-		preview.Phases = append(preview.Phases, o.plannedPhasePreview(def, ctx.plan, "selected"))
+		key := def.Name.Key()
+		selectedKeys[key] = true
+		phase := o.plannedPhasePreview(def, ctx.plan, "selected")
+		phase.SelectionReasons = []string{reason}
+		if overrides[key] {
+			phase.SelectionReasons = append(phase.SelectionReasons, "explicit_fleet_default_override")
+		}
+		preview.Phases = append(preview.Phases, phase)
+	}
+	omissionReasons := make(map[string]string, len(ctx.plan.DisabledByDefault))
+	for _, notice := range ctx.plan.DisabledByDefault {
+		reason := "fleet_default_disabled"
+		switch {
+		case notice.EnvVar != "":
+			reason = "environment_disabled"
+		case notice.Requested:
+			reason = "request_skip"
+		}
+		omissionReasons[phases.NormalizeKey(notice.Name)] = reason
+	}
+	otherwise := "not_requested"
+	switch {
+	case len(req.Phases) == 0 && len(req.ResolvedPhases) > 0:
+		otherwise = "resolved_profile_excluded"
+	case ctx.plan.PresetUsed != "":
+		otherwise = "preset_excluded"
+	}
+	for _, def := range ctx.plan.Applicable {
+		if selectedKeys[def.Name.Key()] {
+			continue
+		}
+		reason := omissionReasons[def.Name.Key()]
+		if reason == "" {
+			reason = otherwise
+		}
+		phase := o.plannedPhasePreview(def, ctx.plan, "omitted")
+		phase.OmissionReasons = []string{reason}
+		preview.OmittedPhases = append(preview.OmittedPhases, phase)
+	}
+	for _, def := range ctx.plan.ScenarioDisabled {
+		phase := o.plannedPhasePreview(def, ctx.plan, "omitted")
+		phase.OmissionReasons = []string{"scenario_config_disabled"}
+		preview.OmittedPhases = append(preview.OmittedPhases, phase)
 	}
 	for _, notice := range ctx.plan.NotApplicable {
 		preview.NotApplicablePhases = append(preview.NotApplicablePhases, o.notApplicablePhasePreview(notice))

@@ -4,6 +4,7 @@ import (
 	"secrets-manager/cli/domains/admin"
 	"secrets-manager/cli/domains/backup"
 	"secrets-manager/cli/domains/broker"
+	"secrets-manager/cli/domains/browser"
 	"secrets-manager/cli/domains/campaigns"
 	"secrets-manager/cli/domains/credentials"
 	"secrets-manager/cli/domains/deployment"
@@ -41,6 +42,7 @@ func SubcommandGroups(core *cliapp.ScenarioApp, manifest []byte) []cliapp.Subcom
 		descriptors.Register(core),
 		backup.Register(core),
 		broker.Register(core, manifest),
+		browser.Register(core, manifest),
 		keyring.Register(core),
 		tiers.Register(core),
 		vault.Register(core),

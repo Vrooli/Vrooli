@@ -49,7 +49,7 @@ export function MutationView({ mutation, base }: MutationViewProps) {
       <MutationBody mutation={mutation} base={base} />
 
       {mutation.rationale && (
-        <p className="text-xs leading-5 text-slate-400">
+        <p className="text-xs leading-5 text-app-muted-foreground">
           <span className="font-medium text-slate-300">Why: </span>{mutation.rationale}
         </p>
       )}
@@ -110,7 +110,7 @@ function Tags({ tags }: { tags?: string[] }) {
   if (!tags?.length) return null;
   return (
     <div className="flex flex-wrap gap-1">
-      {tags.map((tag) => <span key={tag} className="rounded bg-slate-800 px-1.5 py-px text-[10px] text-slate-300">{tag}</span>)}
+      {tags.map((tag) => <span key={tag} className="rounded bg-app-surface-muted px-1.5 py-px text-[10px] text-slate-300">{tag}</span>)}
     </div>
   );
 }
@@ -140,7 +140,7 @@ function CriteriaList({ title, entries }: { title: string; entries?: string[] })
       <p className="text-[11px] font-medium text-slate-300">{title} ({entries.length})</p>
       <ol className="mt-1 flex flex-col gap-1">
         {head.map((entry, index) => (
-          <li key={entry} className="flex gap-1.5 text-[11px] leading-5 text-slate-400">
+          <li key={entry} className="flex gap-1.5 text-[11px] leading-5 text-app-muted-foreground">
             <span className="shrink-0 tabular-nums text-slate-600">{index + 1}</span><span className="min-w-0">{entry}</span>
           </li>
         ))}
@@ -150,7 +150,7 @@ function CriteriaList({ title, entries }: { title: string; entries?: string[] })
           <summary className="cursor-pointer list-none text-[11px] text-cyan-300">Show {rest.length} more</summary>
           <ol className="mt-1 flex flex-col gap-1">
             {rest.map((entry, index) => (
-              <li key={entry} className="flex gap-1.5 text-[11px] leading-5 text-slate-400">
+              <li key={entry} className="flex gap-1.5 text-[11px] leading-5 text-app-muted-foreground">
                 <span className="shrink-0 tabular-nums text-slate-600">{CRITERIA_PREVIEW + index + 1}</span><span className="min-w-0">{entry}</span>
               </li>
             ))}
@@ -193,10 +193,10 @@ function ItemSpecCard({ spec, suppressRef = false }: { spec: ProposalItemSpec; s
         <MetaRow entries={[["priority", spec.priority], ["effort", spec.effort], ["milestone", spec.milestone]]} />
         <Tags tags={spec.tags} />
         {spec.description && <div className="border-t border-slate-800 pt-2"><ExpandableText text={spec.description} /></div>}
-        {spec.note && <p className="text-[11px] italic text-slate-400">Note: {spec.note}</p>}
+        {spec.note && <p className="text-[11px] italic text-app-muted-foreground">Note: {spec.note}</p>}
         <CriteriaList title="Acceptance criteria" entries={spec.acceptance_allow} />
         <CriteriaList title="Must not" entries={spec.acceptance_deny} />
-        {spec.depends_on?.length ? <p className="text-[11px] text-slate-400">Depends on: {spec.depends_on.join(", ")}</p> : null}
+        {spec.depends_on?.length ? <p className="text-[11px] text-app-muted-foreground">Depends on: {spec.depends_on.join(", ")}</p> : null}
       </div>
     </Panel>
   );
@@ -210,8 +210,8 @@ function MilestoneCard({ milestone }: { milestone: ProposalGoalMilestone }) {
         <code className="break-all text-xs text-cyan-200">{milestone.name}</code>
         {milestone.description && <ExpandableText text={milestone.description} />}
         <CriteriaList title="Acceptance criteria" entries={milestone.acceptance_criteria} />
-        {milestone.items?.length ? <p className="text-[11px] text-slate-400">{milestone.items.length} member item(s): {milestone.items.join(", ")}</p> : null}
-        {milestone.depends_on?.length ? <p className="text-[11px] text-slate-400">Depends on: {milestone.depends_on.join(", ")}</p> : null}
+        {milestone.items?.length ? <p className="text-[11px] text-app-muted-foreground">{milestone.items.length} member item(s): {milestone.items.join(", ")}</p> : null}
+        {milestone.depends_on?.length ? <p className="text-[11px] text-app-muted-foreground">Depends on: {milestone.depends_on.join(", ")}</p> : null}
       </div>
     </Panel>
   );
@@ -225,7 +225,7 @@ function GoalCard({ goal }: { goal: ProposalGoalSpec }) {
         <code className="break-all text-xs text-cyan-200">{goal.name}</code>
         <MetaRow entries={[["priority", goal.priority], ["milestones", goal.milestones?.length]]} />
         {goal.description && <ExpandableText text={goal.description} />}
-        {goal.targets?.length ? <p className="text-[11px] text-slate-400">Targets: {goal.targets.join(", ")}</p> : null}
+        {goal.targets?.length ? <p className="text-[11px] text-app-muted-foreground">Targets: {goal.targets.join(", ")}</p> : null}
         {goal.milestones?.length ? (
           <div className="flex flex-col gap-1.5 border-t border-slate-800 pt-2">
             {goal.milestones.map((milestone) => <MilestoneCard key={milestone.name} milestone={milestone} />)}
@@ -326,7 +326,7 @@ function FieldDiff({ mutation, base }: MutationViewProps) {
   return (
     <Panel>
       <div className="flex flex-col gap-3">
-        <p className="text-[11px] text-slate-400">
+        <p className="text-[11px] text-app-muted-foreground">
           {summary.changed.length} field{summary.changed.length === 1 ? "" : "s"} change
           {base?.patch ? "" : " · current values unavailable, showing incoming only"}
         </p>
@@ -370,7 +370,7 @@ function EdgeDelta({ mutation }: { mutation: ProposalMutation }) {
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
         <GitBranch className={`h-3.5 w-3.5 shrink-0 ${removing ? "text-rose-300" : "text-emerald-300"}`} aria-hidden />
         <code className="break-all text-cyan-200">{from || "(unset)"}</code>
-        <span className={removing ? "text-rose-300 line-through" : "text-slate-400"}>depends on</span>
+        <span className={removing ? "text-rose-300 line-through" : "text-app-muted-foreground"}>depends on</span>
         <code className="break-all text-cyan-200">{to || "(unset)"}</code>
       </div>
       {(!from || !to) && <p className="mt-1.5 text-[11px] text-amber-200">One endpoint is missing; this edge may not apply.</p>}
@@ -389,7 +389,7 @@ function ListDelta({ mutation }: { mutation: ProposalMutation }) {
   const Icon = removing ? Minus : Plus;
   return (
     <Panel>
-      <p className="text-[11px] text-slate-400">{removing ? "Removing" : "Adding"} {entries.length} entr{entries.length === 1 ? "y" : "ies"}</p>
+      <p className="text-[11px] text-app-muted-foreground">{removing ? "Removing" : "Adding"} {entries.length} entr{entries.length === 1 ? "y" : "ies"}</p>
       <ul className="mt-1 flex flex-col gap-0.5">
         {entries.map((entry) => (
           <li key={entry} className="flex items-baseline gap-1.5 text-xs">
@@ -423,7 +423,7 @@ function FanOut({ mutation }: { mutation: ProposalMutation }) {
         </ul>
         {!splitting && <p className="mt-1 text-[11px] text-rose-200/80">External edges are retargeted to the merged item; edges between sources are dropped.</p>}
       </div>
-      <p className="flex items-center gap-1.5 text-[11px] text-slate-400">
+      <p className="flex items-center gap-1.5 text-[11px] text-app-muted-foreground">
         <FilePlus2 className="h-3 w-3 shrink-0 text-emerald-300" aria-hidden />
         {children.length} item{children.length === 1 ? "" : "s"} created
       </p>
@@ -464,7 +464,7 @@ function Destructive({ mutation, base }: MutationViewProps) {
       {mutation.op === "archive_milestone" && !mutation.detach_open && (
         <p className="mt-1.5 text-[11px] text-amber-200">Archiving fails if the milestone still has active member items.</p>
       )}
-      <p className="mt-1.5 text-[11px] text-slate-400">{REVERSAL_HINT[mutation.op] ?? "Review carefully — this removes state."}</p>
+      <p className="mt-1.5 text-[11px] text-app-muted-foreground">{REVERSAL_HINT[mutation.op] ?? "Review carefully — this removes state."}</p>
     </div>
   );
 }
@@ -484,7 +484,7 @@ function ScopeChecklist({ mutation }: { mutation: ProposalMutation }) {
   if (scopes.length === 0) return <EmptyPayload op={mutation.op} />;
   return (
     <Panel>
-      <p className="text-[11px] text-slate-400">Removes {scopes.length} derived artifact group{scopes.length === 1 ? "" : "s"}. The item specification is kept.</p>
+      <p className="text-[11px] text-app-muted-foreground">Removes {scopes.length} derived artifact group{scopes.length === 1 ? "" : "s"}. The item specification is kept.</p>
       <ul className="mt-1 flex flex-col gap-0.5">
         {scopes.map((scope) => (
           <li key={scope} className="flex items-baseline gap-1.5 text-xs text-slate-200">

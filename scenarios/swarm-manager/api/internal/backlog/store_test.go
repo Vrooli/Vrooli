@@ -516,6 +516,43 @@ func TestStore_LoadAll(t *testing.T) {
 			t.Errorf("expected item name has-spec, got %s", items[0].Name)
 		}
 	})
+
+	t.Run("malformed item makes the inventory unavailable", func(t *testing.T) {
+		store, rootDir := setupTestStore(t)
+		writeSpecJSON(t, rootDir, KindIdea, "valid-item", map[string]any{
+			"title": "Valid", "status": "backlog", "priority": 5,
+		})
+		badDir := filepath.Join(rootDir, "ideas", "malformed-item")
+		testutil.MakeDir(t, badDir)
+		if err := os.WriteFile(filepath.Join(badDir, "spec.json"), []byte(`{"status":`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		items, err := store.LoadAll([]BacklogKind{KindIdea})
+		if err == nil {
+			t.Fatal("expected malformed backlog item to fail the complete inventory read")
+		}
+		if items != nil {
+			t.Fatalf("partial rows escaped failed inventory read: %+v", items)
+		}
+	})
+
+	t.Run("dangling spec symlink makes the inventory unavailable", func(t *testing.T) {
+		store, rootDir := setupTestStore(t)
+		itemDir := filepath.Join(rootDir, "ideas", "dangling-spec")
+		testutil.MakeDir(t, itemDir)
+		if err := os.Symlink(filepath.Join(itemDir, "missing-target.json"), filepath.Join(itemDir, "spec.json")); err != nil {
+			t.Fatal(err)
+		}
+
+		items, err := store.LoadAll([]BacklogKind{KindIdea})
+		if err == nil {
+			t.Fatal("expected dangling spec symlink to fail the complete inventory read")
+		}
+		if items != nil {
+			t.Fatalf("partial rows escaped failed inventory read: %+v", items)
+		}
+	})
 }
 
 func TestStore_SaveItem(t *testing.T) {

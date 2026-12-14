@@ -131,14 +131,14 @@ export function ConfirmDialog({
           {/* Description */}
           <p
             id="confirm-dialog-description"
-            className="mb-4 text-slate-400"
+            className="mb-4 text-app-muted-foreground"
           >
             {description}
           </p>
 
           {/* Optional checkbox */}
           {checkboxContent && (
-            <label className="mb-4 flex cursor-pointer items-center gap-3 rounded-lg bg-slate-800/50 p-3">
+            <label className="mb-4 flex cursor-pointer items-center gap-3 rounded-lg bg-app-surface-muted/50 p-3">
               <input
                 type="checkbox"
                 checked={checkboxContent.checked}
@@ -153,9 +153,9 @@ export function ConfirmDialog({
           {/* Confirmation input */}
           {confirmationText && (
             <div className="mb-4">
-              <div className="mb-2 flex items-center gap-2 text-sm text-slate-400">
+              <div className="mb-2 flex items-center gap-2 text-sm text-app-muted-foreground">
                 <span>
-                  Type <code className="rounded bg-slate-800 px-1 py-0.5 text-red-400">{confirmationText}</code> to confirm:
+                  Type <code className="rounded bg-app-surface-muted px-1 py-0.5 text-red-400">{confirmationText}</code> to confirm:
                 </span>
                 <button
                   type="button"
@@ -175,7 +175,7 @@ export function ConfirmDialog({
                 type="text"
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-slate-100 placeholder-slate-500 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
+                className="w-full rounded-lg border border-slate-700 bg-app-surface-muted px-3 py-2 text-slate-100 placeholder-slate-500 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
                 placeholder={confirmationText}
                 disabled={isLoading}
               />

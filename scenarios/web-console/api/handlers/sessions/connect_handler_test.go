@@ -438,3 +438,18 @@ func TestSessionArchiveFailsOpenAndPermanentDeleteKeepsGuards(t *testing.T) {
 		})
 	}
 }
+
+func (fakeSessionsService) CountArchived(context.Context) (int, error)    { return 3, nil }
+func (fakeSessionsService) CountRecoverable(context.Context) (int, error) { return 1, nil }
+
+func TestCountOnlyInventory(t *testing.T) {
+	h := &connectHandler{deps: Deps{Service: fakeSessionsService{}}}
+	a, err := h.ListArchived(context.Background(), connect.NewRequest(&sessionsv1.ListArchivedRequest{CountOnly: true}))
+	if err != nil || a.Msg.Total != 3 || len(a.Msg.Sessions) != 0 {
+		t.Fatalf("archive: %+v %v", a, err)
+	}
+	r, err := h.ListRecoverable(context.Background(), connect.NewRequest(&sessionsv1.ListRecoverableRequest{CountOnly: true}))
+	if err != nil || r.Msg.Total != 1 || len(r.Msg.Sessions) != 0 {
+		t.Fatalf("interrupted: %+v %v", r, err)
+	}
+}

@@ -1,3 +1,4 @@
+import { newRequestId } from "../../lib/requestId";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { BrowserPane, type BrowserInputFrame, type BrowserPaneProps, type BrowserPaneSession } from "./BrowserPane";
 import { encodeBASHubInput, type BASHubInputSocket } from "./browserHubInput";
@@ -328,7 +329,7 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
     if (!canObserve || !sessionID || !streamURL || !current) return;
     setStreamError("");
     telemetry.beginAttach(performance.now());
-    const connectionRequestID = globalThis.crypto.randomUUID();
+    const connectionRequestID = newRequestId();
     const connectionURL = new URL(streamURL);
     connectionURL.searchParams.set("request_id", connectionRequestID);
     const socket = new WebSocket(connectionURL);

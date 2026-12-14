@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { ConversationEvent } from "../api/conversation";
 import { buildWorkspaceNavigationItems, buildOriginBucketedNavigation, countWorkspaceUnreadMessages, groupIdForDropPosition, orderPanesByGroupBlocks, originBucket, sortPanesForView, type PaneSortMetrics } from "../lib/workspaceNavigation";
 import type { SessionOriginName } from "../api/sessions";
-import { isTabLikeDisplayMode } from "../lib/workspaceDisplayMode";
 import type { PaneMetadata, TabGroupMeta } from "../stores/useWorkspaceStore";
 
 const pane = (sessionId: string, groupId: string | null = null): PaneMetadata => ({
@@ -29,14 +28,6 @@ const event = (sequence: number, createdAt: string, role: "assistant" | "user" =
   deliveryState: "delivered",
   ttsState: "idle",
   consumptionState: "new",
-});
-
-describe("workspace display mode helpers", () => {
-  it("treats tabs and sidebar as tab-like modes", () => {
-    expect(isTabLikeDisplayMode("grid")).toBe(false);
-    expect(isTabLikeDisplayMode("tabs")).toBe(true);
-    expect(isTabLikeDisplayMode("sidebar")).toBe(true);
-  });
 });
 
 describe("orderPanesByGroupBlocks", () => {

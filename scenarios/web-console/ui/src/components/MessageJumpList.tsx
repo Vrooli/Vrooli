@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { BottomSheet } from "@vrooli/react-component-library/BottomSheet/1";
 import { Input } from "@vrooli/react-component-library/Input/1";
-import { InputGroup } from "@vrooli/react-component-library/InputGroup";
+import { InputGroup } from "@vrooli/react-component-library/InputGroup/1";
 import { AlignLeft, CheckSquare, Code, FileText, Search, Share, SlidersHorizontal, Square, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ConversationEvent, ConversationSearchMatch, ConversationSearchModeName } from "../api/conversation";

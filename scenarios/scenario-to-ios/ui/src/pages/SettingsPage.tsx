@@ -74,7 +74,7 @@ export function SettingsPage() {
 
       <p role="note" data-testid={selectors.settingsPage.signingIdentity}>{t(strings.settingsDetails.signingIdentity)}: {t(danglingSigningReference ? strings.settingsDetails.unresolvedSecretReference : strings.settingsDetails.defaultSigningIdentity)}</p>
       <p role="note" data-testid={selectors.settingsPage.defaultTransport}>{t(strings.settingsDetails.defaultTransport)}</p>
-      <button type="button" className="min-h-11" data-testid={selectors.settingsPage.localeControl}>{t(strings.settingsDetails.localeControl)}</button>
+      <Button type="button" data-testid={selectors.settingsPage.localeControl}>{t(strings.settingsDetails.localeControl)}</Button>
       </div>
     </section>
   );

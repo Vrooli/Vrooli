@@ -15,6 +15,7 @@ import (
 	"github.com/vrooli/cli-core/cliutil"
 	"github.com/vrooli/cli-core/usagemode"
 	"web-console/handlers/modelselection"
+	intsessions "web-console/internal/sessions"
 )
 
 const codingRoleName = "code.default"
@@ -23,7 +24,7 @@ const codingRoleName = "code.default"
 // model's window and the harness's minimum narrow them.
 var contextLimitCandidates = []int64{1000000, 300000, 150000}
 
-var safeNativeModelArg = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}$`)
+var safeNativeModelArg = intsessions.SafeNativeModelArg
 
 // GetRoleModelChoices returns only resource-declared choices whose source can
 // be expressed through the runner's native launch model argument. It does not
@@ -97,6 +98,7 @@ func (s *Server) GetRoleModelChoices(_ context.Context, agentID, targetID, launc
 			SourceLabel: modelSourceLabel(catalog.Billing, choice.Source), IsDefault: choice.Model == catalog.Roles[codingRoleName].Model,
 			ContextWindowTokens: window, ContextWindowSource: windowSource, ContextLimitTokens: descriptor.ContextLimitOptions(window, contextLimitCandidates),
 			Metered: modelSourceMetered(catalog.Billing, choice.Source), RouteKind: routeKind, ApplicableLimit: applicableLimit,
+			Economics: choice.Economics,
 		}
 		if choice.Effort != nil {
 			item.Effort = *choice.Effort

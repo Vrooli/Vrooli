@@ -2,6 +2,9 @@ package main
 
 import (
 	"bytes"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -15,6 +18,43 @@ import (
 type seamTreeFile struct {
 	path string // treeRoot-joined path for reading
 	rel  string // slash-separated path relative to the scanned tree
+}
+
+// seamSourceCache keeps one read of each source path available to all seam
+// analyzers. The declaration, shape, and main AST checks share the same
+// content snapshot instead of reopening the same Go files in separate passes.
+type seamSourceCache struct {
+	cacheRoot string
+	contents  map[string][]byte
+}
+
+func (c *seamSourceCache) readFile(path string) ([]byte, error) {
+	if c.shouldCache(path) {
+		if contents, ok := c.contents[path]; ok {
+			return contents, nil
+		}
+	}
+	contents, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	if c.shouldCache(path) {
+		c.contents[path] = contents
+	}
+	return contents, nil
+}
+
+func (c *seamSourceCache) shouldCache(path string) bool {
+	relative, err := filepath.Rel(c.cacheRoot, path)
+	return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) && !filepath.IsAbs(relative)
+}
+
+func (c *seamSourceCache) parseFile(fset *token.FileSet, path string, mode parser.Mode) (*ast.File, error) {
+	contents, err := c.readFile(path)
+	if err != nil {
+		return nil, err
+	}
+	return parser.ParseFile(fset, path, contents, mode)
 }
 
 // gitSourceListing returns Git's NUL-separated view of the source tree:

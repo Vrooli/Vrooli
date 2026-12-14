@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, Globe, Loader2, RotateCw } from "lucide-react";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { strings } from "../../consts/strings";

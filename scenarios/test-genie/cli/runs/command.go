@@ -64,6 +64,8 @@ func Run(apiClient *cliutil.APIClient, args []string) error {
 		return runCost(apiClient, args[1:], os.Stdout)
 	case "freshness":
 		return runFreshness(apiClient, args[1:], os.Stdout)
+	case "freshness-changed":
+		return runFreshnessChangedCommand(apiClient, args[1:], os.Stdout)
 	case "experience-age":
 		return runExperienceAge(apiClient, args[1:], os.Stdout)
 	case "wait":
@@ -120,12 +122,10 @@ Commands:
                                                                  shared packages/* edits don't count)
   experience-age --scenario <s> [--json]                         Read the stored experience verdict age
                                                                  against the latest UI source change
-  freshness --changed                                            Same check for every scenario the
-                                                                 current git change-set touches
-                                                                 (advisory fan-out used by vrooli
-                                                                 hygiene; degrades to checked=false
-                                                                 instead of erroring; exit 1 only
-                                                                 when stale scenarios are found)
+  freshness-changed [--json]                                    Check every scenario touched by the
+                                                                 current git change-set (advisory;
+                                                                 degrades to checked=false instead
+                                                                 of erroring)
 
 Add --json to any command for machine-readable output.`)
 	return nil
@@ -308,12 +308,16 @@ func Register(manifest []byte, apiClient *cliutil.APIClient) (cliapp.SubcommandG
 		"RunsService.UnpinRun":         cliapp.ProtoMutation(unpinRunCall(apiClient), unpinRunReport),
 		"RunsService.CompareRuns":      cliapp.ProtoListOutcome(compareRunsCall(apiClient), compareRunsReport, compareExitFromResponse),
 		"RunsService.GetCostReport":    cliapp.ProtoList(costReportCall(apiClient), costReportReport),
-		"RunsService.CheckFreshness":   cliapp.ProtoListOutcome(checkFreshnessCall(apiClient), checkFreshnessReport, freshnessExit),
-		"RunsService.GetRunFindings":   cliapp.ProtoList(getRunFindingsCall(apiClient), getRunFindingsReport),
-		"RunsService.GetSelfHealth":    cliapp.ProtoOperational(selfHealthCall(apiClient), selfHealthReport),
-		"RunsService.GetFleetHealth":   cliapp.ProtoOperational(fleetHealthCall(apiClient), fleetHealthReport),
-		"RunsService.AbortRun":         cliapp.ProtoMutation(abortRunCall(apiClient), abortRunReport),
-		"RunsService.GetRunStatus":     cliapp.ProtoOperational(runStatusCall(apiClient), runStatusReport),
+		"RunsService.CheckFreshness": cliapp.ProtoListOutcome(checkFreshnessCall(apiClient), checkFreshnessReport, freshnessExit),
+		"freshness-changed": cliapp.ContentAction(func(ctx cliapp.RunContext) error {
+			return runFreshnessChanged(apiClient, ctx.JSON(), ctx.Stdout())
+		}),
+		"experience-age":             experienceAgeAction(apiClient),
+		"RunsService.GetRunFindings": cliapp.ProtoList(getRunFindingsCall(apiClient), getRunFindingsReport),
+		"RunsService.GetSelfHealth":  cliapp.ProtoOperational(selfHealthCall(apiClient), selfHealthReport),
+		"RunsService.GetFleetHealth": cliapp.ProtoOperational(fleetHealthCall(apiClient), fleetHealthReport),
+		"RunsService.AbortRun":       cliapp.ProtoMutation(abortRunCall(apiClient), abortRunReport),
+		"RunsService.GetRunStatus":   cliapp.ProtoOperational(runStatusCall(apiClient), runStatusReport),
 	})
 	if err != nil {
 		return cliapp.SubcommandGroup{}, err
@@ -1032,19 +1036,9 @@ func runFreshness(apiClient *cliutil.APIClient, args []string, w io.Writer) erro
 	fs.SetOutput(w)
 	scenario := fs.String("scenario", "", "Scenario slug")
 	phasesCSV := fs.String("phases", "", "Comma-separated phases to check (default: required freshness profile)")
-	changed := fs.Bool("changed", false, "Check every scenario touched by the current git change-set (advisory: degrades to checked=false, never errors)")
 	jsonOut := fs.Bool("json", false, "Emit JSON")
 	if err := fs.Parse(args); err != nil {
 		return err
-	}
-	if *changed {
-		if strings.TrimSpace(*scenario) != "" || len(fs.Args()) > 0 {
-			return errors.New("--changed checks the whole change-set; it cannot be combined with a scenario")
-		}
-		if strings.TrimSpace(*phasesCSV) != "" {
-			return errors.New("--changed always checks the required phase set; it cannot be combined with --phases")
-		}
-		return runFreshnessChanged(apiClient, *jsonOut, w)
 	}
 	scen := strings.TrimSpace(*scenario)
 	if scen == "" && len(fs.Args()) == 1 {
@@ -1096,6 +1090,19 @@ func runFreshness(apiClient *cliutil.APIClient, args []string, w io.Writer) erro
 	}
 	fmt.Fprintf(w, "\n%d phase(s) have not run against the current tree.\nRun: %s\n", stale, resp.Msg.GetSuggestedCommand())
 	return freshnessExit(resp.Msg)
+}
+
+func runFreshnessChangedCommand(apiClient *cliutil.APIClient, args []string, w io.Writer) error {
+	fs := flag.NewFlagSet("runs freshness-changed", flag.ContinueOnError)
+	fs.SetOutput(w)
+	jsonOut := fs.Bool("json", false, "Emit JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if len(fs.Args()) > 0 {
+		return errors.New("freshness-changed does not accept positional arguments")
+	}
+	return runFreshnessChanged(apiClient, *jsonOut, w)
 }
 
 func freshnessExit(msg *runspb.CheckFreshnessResponse) error {

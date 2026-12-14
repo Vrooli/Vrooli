@@ -15,7 +15,7 @@ interface AppearancePreviewProps {
 
 /**
  * Live composite preview of a pane's appearance: the fake header renders the
- * chosen color/gradient exactly like TerminalHeader (via paneColorStyle) and
+ * chosen color/gradient through paneColorStyle and
  * the body renders theme colors at the chosen font size, so the user sees the
  * combination they are building rather than three isolated pickers.
  */

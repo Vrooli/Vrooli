@@ -28,7 +28,6 @@ const session = vi.hoisted(() => ({
 
 const workspaceState = vi.hoisted(() => ({
   paneStatuses: {} as Record<string, { kind: string; detail?: string }>,
-  panes: [], wheelScrollSensitivity: 1, activePane: "s1", displayMode: "grid",
   adaptiveChrome: false, keyboardOpen: false, voiceShortcut: "", renamePaneById: vi.fn(),
   setPaneStatus: vi.fn(), setDeviceFontSize: vi.fn(), setPendingInputBuffer: vi.fn(),
   consumePendingInputBuffer: vi.fn(() => []),

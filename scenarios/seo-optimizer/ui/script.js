@@ -99,11 +99,11 @@ function displayAuditResults(results) {
     if (score === null) {
         scoreFill.style.stroke = '#94a3b8';
     } else if (score >= 90) {
-        scoreFill.style.stroke = 'var(--success)';
+        scoreFill.style.stroke = 'var(--color-success)';
     } else if (score >= 70) {
-        scoreFill.style.stroke = 'var(--warning)';
+        scoreFill.style.stroke = 'var(--color-warning)';
     } else {
-        scoreFill.style.stroke = 'var(--error)';
+        scoreFill.style.stroke = 'var(--color-danger)';
     }
     
     const scoreBasis = document.getElementById('audit-score-basis');

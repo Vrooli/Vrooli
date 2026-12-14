@@ -181,6 +181,44 @@ func TestLoadTestingConfigExperienceBASOverrideIsStrictlyLoopback(t *testing.T) 
 	}
 }
 
+func TestLoadTestingConfigParsesAndBoundsUnitAdmission(t *testing.T) {
+	writeConfig := func(t *testing.T, admission string) string {
+		t.Helper()
+		root := t.TempDir()
+		configDir := filepath.Join(root, ".vrooli")
+		if err := os.MkdirAll(configDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		payload := `{"unit":{"policy_profile":{},"admission":` + admission + `}}`
+		if err := os.WriteFile(filepath.Join(configDir, "testing.json"), []byte(payload), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return root
+	}
+
+	cfg, err := LoadTestingConfig(writeConfig(t, `{"command":["make","safety-admission"],"timeout_seconds":60}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Unit.Admission == nil || !reflect.DeepEqual(cfg.Unit.Admission.Command, []string{"make", "safety-admission"}) || cfg.Unit.Admission.TimeoutSeconds != 60 {
+		t.Fatalf("unit admission = %#v", cfg.Unit.Admission)
+	}
+
+	for name, admission := range map[string]string{
+		"empty command":     `{"command":[],"timeout_seconds":30}`,
+		"blank argument":    `{"command":["make"," "],"timeout_seconds":30}`,
+		"missing timeout":   `{"command":["make"]}`,
+		"zero timeout":      `{"command":["make"],"timeout_seconds":0}`,
+		"excessive timeout": `{"command":["make"],"timeout_seconds":121}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := LoadTestingConfig(writeConfig(t, admission)); err == nil {
+				t.Fatal("invalid unit admission must be rejected")
+			}
+		})
+	}
+}
+
 func TestParsePhaseTimeoutValidation(t *testing.T) {
 	t.Run("[REQ:TESTGENIE-ORCH-P0] timeout parser enforces format", func(t *testing.T) {
 		if _, err := parsePhaseTimeout("abc"); err == nil {

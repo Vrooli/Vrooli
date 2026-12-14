@@ -14,6 +14,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/targetmodel"
 	"github.com/vrooli/binaryfetch"
+	"github.com/vrooli/vrooli/packages/capabilityprobe"
 	relayv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/relay"
 	relayconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/relay/relayv1connect"
 	capsH "web-console/handlers/capabilities"
@@ -116,9 +117,10 @@ const (
 func (s *Server) confirmCapabilityInstall(ctx context.Context, targetID, capabilityID string) (string, string) {
 	targetID = strings.TrimSpace(targetID)
 	if targetID == "" || targetID == "local" {
-		for _, fact := range localCapabilityFacts() {
-			if fact.Identity == targetmodel.ReadinessCapabilityPrefix+capabilityID {
-				return string(fact.State), fact.Version
+		for _, tool := range capabilityprobe.AITools {
+			if tool.ID == capabilityID {
+				report := capabilityprobe.Probe(ctx, []capabilityprobe.Definition{tool})[0]
+				return string(report.State), report.Version
 			}
 		}
 		return "", ""

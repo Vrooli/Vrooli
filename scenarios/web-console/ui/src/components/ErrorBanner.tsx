@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { errorReference, type ErrorInfo } from "../lib/errors";
 import { cn } from "../lib/classnames";
 import { strings } from "../consts/strings";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 
 // Re-export so existing importers of ErrorInfo from this file continue to work.
 export type { ErrorInfo } from "../lib/errors";
@@ -36,6 +36,7 @@ export default function ErrorBanner({
   const reference = errorReference(error);
   return (
     <div
+      role="alert"
       data-testid="create-error-banner"
       className={cn("wc-stable-theme rounded-md border border-wc-error bg-wc-error-surface py-2 ps-[max(1rem,var(--wc-safe-left,0px))] pe-[max(1rem,var(--wc-safe-right,0px))] text-sm text-wc-error-text", className)}
     >

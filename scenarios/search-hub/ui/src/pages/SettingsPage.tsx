@@ -3,6 +3,7 @@ import { strings } from "../consts/strings";
 import { SUPPORTED_LOCALES, getCurrentLocale, getLocaleConfig, setLocale, useTranslation } from "../i18n";
 import { useTheme } from "../theme/ThemeProvider";
 import { THEME_CHOICES } from "../theme/themeChoices";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 /**
  * Settings page. Surfaces the locale and theme selectors as a real page (in
@@ -30,7 +31,7 @@ export function SettingsPage() {
         </h3>
         <div role="radiogroup" aria-label={t(strings.theme.switcherLabel)} className="flex gap-2">
           {THEME_CHOICES.map(({ value, labelKey }) => (
-            <button
+            <RclButton
               key={value}
               type="button"
               role="radio"
@@ -44,7 +45,7 @@ export function SettingsPage() {
               }
             >
               {t(labelKey)}
-            </button>
+            </RclButton>
           ))}
         </div>
       </div>
@@ -55,7 +56,7 @@ export function SettingsPage() {
         </h3>
         <div role="radiogroup" aria-label={t(strings.locale.switcherLabel)} className="flex gap-2">
           {SUPPORTED_LOCALES.map((lng) => (
-            <button
+            <RclButton
               key={lng}
               type="button"
               role="radio"
@@ -69,7 +70,7 @@ export function SettingsPage() {
               }
             >
               {getLocaleConfig(lng).nativeLabel}
-            </button>
+            </RclButton>
           ))}
         </div>
       </div>

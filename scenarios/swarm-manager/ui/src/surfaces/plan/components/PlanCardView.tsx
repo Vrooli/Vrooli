@@ -139,7 +139,7 @@ export function PlanCardView({ card, showWave = false, dimmed = false, highlight
             "rounded px-1.5 py-0.5 text-[10px] font-medium",
             card.wave === CYCLE_WAVE
               ? "bg-rose-500/15 text-rose-300"
-              : "bg-slate-700/60 text-slate-400",
+              : "bg-slate-700/60 text-app-muted-foreground",
           )}
           data-testid="plan-card-wave-badge"
         >

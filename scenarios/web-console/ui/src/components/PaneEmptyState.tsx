@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { EmptyState } from "@vrooli/react-component-library/EmptyState";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { cn } from "../lib/classnames";
 
 export interface PaneEmptyStateProps {
@@ -63,11 +63,8 @@ export function PaneEmptyState({
           "w-full max-w-md overflow-hidden rounded-2xl border shadow-sm",
           tone === "alert"
             ? "border-red-500/25 bg-red-500/[0.04]"
-            : "bg-wc-surface-raised/60",
+            : "border-[color-mix(in_srgb,var(--color-border)_45%,transparent)] bg-wc-surface-raised/60",
         )}
-        style={tone === "alert"
-          ? undefined
-          : { borderColor: "color-mix(in srgb, var(--color-border) 45%, transparent)" }}
       >
         {live && (
           <p role="status" className="sr-only">
@@ -85,8 +82,7 @@ export function PaneEmptyState({
         {footnote && (
           <p
             data-testid={footnoteTestId}
-            className="mx-4 mb-4 rounded-lg border bg-wc-surface-input/30 px-3 py-2 text-center text-[11px] leading-relaxed text-wc-text-faint"
-            style={{ borderColor: "color-mix(in srgb, var(--color-border) 35%, transparent)" }}
+            className="mx-4 mb-4 rounded-lg border border-[color-mix(in_srgb,var(--color-border)_35%,transparent)] bg-wc-surface-input/30 px-3 py-2 text-center text-[11px] leading-relaxed text-wc-text-faint"
           >
             {footnote}
           </p>

@@ -181,7 +181,7 @@ vi.mock("../hooks/useTextToSpeech", () => ({
     browserAudioReady: false,
     lastSuccessfulBackend: "none",
     lastSuccessfulAt: null,
-    refresh: vi.fn(),
+    refresh: vi.fn().mockResolvedValue(undefined),
     testSpeak: vi.fn(),
   }),
 }));
@@ -266,30 +266,36 @@ describe("TtsSettingsSection", () => {
 
   it("renders summarize model catalog status", async () => {
     await renderSection();
-    const select = screen.getByTestId("summarize-model-select") as HTMLSelectElement;
-    expect(select.value).toBe("llama3.2:3b");
+    const select = screen.getByTestId("summarize-model-select");
+    expect(select).toHaveValue("llama3.2:3b");
     expect(screen.getByText("Installed, recommended")).toBeTruthy();
   });
 
   it("shows a pull command for missing recommended summarize models", async () => {
     await renderSection();
     fireEvent.change(screen.getByTestId("summarize-model-select"), { target: { value: "gemma3:4b" } });
-    await waitFor(() => expect(mockUpdateSummarizeConfig).toHaveBeenCalledWith({ model: "gemma3:4b" }));
+    await waitFor(() => { expect(mockUpdateSummarizeConfig).toHaveBeenCalledWith({ model: "gemma3:4b" }); });
     expect(screen.getByTestId("summarize-model-pull-command").textContent).toContain("ollama pull gemma3:4b");
   });
 
   it("warns when a reasoning summarize model is selected", async () => {
     await renderSection();
     fireEvent.change(screen.getByTestId("summarize-model-select"), { target: { value: "qwen3:4b" } });
-    await waitFor(() => expect(mockUpdateSummarizeConfig).toHaveBeenCalledWith({ model: "qwen3:4b" }));
+    await waitFor(() => { expect(mockUpdateSummarizeConfig).toHaveBeenCalledWith({ model: "qwen3:4b" }); });
     expect(screen.getByTestId("summarize-model-reasoning-warning").textContent).toContain("Reasoning models are slower");
   });
 
   it("exercises browser playback controls, refresh, test, and summarize sliders", async () => {
     await renderSection();
+    const { getTTSHookStatus } = await import("../api/ttsHook");
+    const beforeSave = vi.mocked(getTTSHookStatus).mock.calls.length;
     fireEvent.click(screen.getByTestId("start-muted-toggle"));
+    await waitFor(() => { expect(getTTSHookStatus).toHaveBeenCalledTimes(beforeSave + 1); });
+    const beforeRefresh = vi.mocked(getTTSHookStatus).mock.calls.length;
     fireEvent.click(screen.getByTestId("tts-refresh"));
+    await waitFor(() => { expect(getTTSHookStatus).toHaveBeenCalledTimes(beforeRefresh + 1); });
     fireEvent.click(screen.getByTestId("tts-test-button"));
+    expect(await screen.findByText(strings.settings.voiceOutputSection.testSucceeded)).toBeVisible();
     fireEvent.change(screen.getByTestId("tts-voice-select"), { target: { value: "af_heart" } });
     const rate = screen.getByTestId("tts-rate-slider");
     fireEvent.change(rate, { target: { value: "1.4" } });
@@ -309,8 +315,8 @@ describe("TtsSettingsSection", () => {
     expect(mockStoreState.setTtsVoice).toHaveBeenCalledWith("af_heart");
     expect(mockStoreState.setTtsRate).toHaveBeenCalledWith(1.4);
     expect(mockStoreState.setTtsPitch).toHaveBeenCalledWith(0.8);
-    await waitFor(() => expect(mockUpdateSummarizeConfig).toHaveBeenCalledWith({ charThreshold: 800 }));
-    await waitFor(() => expect(mockUpdateSummarizeConfig).toHaveBeenCalledWith({ timeoutSeconds: 90 }));
+    await waitFor(() => { expect(mockUpdateSummarizeConfig).toHaveBeenCalledWith({ charThreshold: 800 }); });
+    await waitFor(() => { expect(mockUpdateSummarizeConfig).toHaveBeenCalledWith({ timeoutSeconds: 90 }); });
   });
 
   it("clamps a summarize threshold typed above its declared ceiling", async () => {
@@ -319,7 +325,7 @@ describe("TtsSettingsSection", () => {
     // a 10000 maximum it never enforced, so 99999 persisted verbatim.
     fireEvent.change(screen.getByTestId("summarize-threshold-value"), { target: { value: "99999" } });
     fireEvent.blur(screen.getByTestId("summarize-threshold-value"));
-    await waitFor(() => expect(mockUpdateSummarizeConfig).toHaveBeenCalledWith({ charThreshold: 10000 }));
+    await waitFor(() => { expect(mockUpdateSummarizeConfig).toHaveBeenCalledWith({ charThreshold: 10000 }); });
   });
 
   it("reverts an emptied summarize timeout instead of committing zero", async () => {
@@ -328,7 +334,7 @@ describe("TtsSettingsSection", () => {
     // and the floor clamp would have swallowed on the other.
     fireEvent.change(screen.getByTestId("summarize-timeout-value"), { target: { value: "" } });
     fireEvent.blur(screen.getByTestId("summarize-timeout-value"));
-    expect((screen.getByTestId("summarize-timeout-value") as HTMLInputElement).value).toBe("120");
+    expect(screen.getByTestId("summarize-timeout-value")).toHaveProperty("value", "120");
     expect(mockUpdateSummarizeConfig).not.toHaveBeenCalledWith({ timeoutSeconds: 0 });
     expect(mockUpdateSummarizeConfig).not.toHaveBeenCalledWith({ timeoutSeconds: 15 });
   });

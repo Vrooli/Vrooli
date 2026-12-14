@@ -1,5 +1,5 @@
 import { Activity, Home, Settings } from "lucide-react";
-import { NavLink, useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { AppShell as LibraryAppShell } from "@vrooli/react-component-library/AppShell/2";
 
 interface AppShellProps {
@@ -14,6 +14,7 @@ const navigation = [
 
 export function AppShell({ children }: AppShellProps) {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
 
   return (
     <LibraryAppShell
@@ -31,17 +32,7 @@ export function AppShell({ children }: AppShellProps) {
           ? pathname === "/" || pathname === "/dashboard"
           : pathname.startsWith(href),
       }))}
-      renderLink={(item, props) => (
-        <NavLink
-          to={props.href}
-          end={item.id === "dashboard"}
-          aria-current={props["aria-current"]}
-          aria-disabled={props["aria-disabled"]}
-          data-testid={props["data-testid"]}
-        >
-          {props.children}
-        </NavLink>
-      )}
+      onNavigate={(item) => void navigate(item.href)}
       menuLabel="Toggle navigation menu"
       closeLabel="Close navigation menu"
       navigationLabel="Application navigation"

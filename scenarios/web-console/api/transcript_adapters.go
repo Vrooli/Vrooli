@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
@@ -155,11 +154,6 @@ func (gt *GrokTailer) Stop()   { gt.engine.Stop() }
 // deterministic discovery pass without waiting for the engine ticker.
 func (ct *ClaudeTailer) scan() { ct.engine.Scan(context.Background()) }
 
-func claudeTranscriptPath(home, cwd, agentSessionID string) string {
-	key := strings.ReplaceAll(filepath.Clean(cwd), string(filepath.Separator), "-")
-	return filepath.Join(home, ".claude", "projects", key, agentSessionID+".jsonl")
-}
-
 func (ct *CodexTailer) scanForNewFiles() {
 	if ct.engine == nil {
 		return
@@ -205,23 +199,14 @@ func (gt *GrokTailer) captureAgentInfo(updatesPath, sessionID string) {
 	if gt.server == nil || gt.server.sessionStore == nil {
 		return
 	}
-	data, err := os.ReadFile(filepath.Join(filepath.Dir(updatesPath), "summary.json"))
-	if err != nil {
-		return
-	}
-	var summary struct {
-		Info struct {
-			ID  string `json:"id"`
-			CWD string `json:"cwd"`
-		} `json:"info"`
-	}
-	if err := json.Unmarshal(data, &summary); err != nil || summary.Info.ID == "" {
+	id, cwd := grokSummary(updatesPath)
+	if id == "" || id != filepath.Base(filepath.Dir(updatesPath)) {
 		return
 	}
 	info := sessionstore.AgentInfo{
 		AgentType:       sessionstore.AgentGrok,
-		AgentSessionID:  summary.Info.ID,
-		CWD:             summary.Info.CWD,
+		AgentSessionID:  id,
+		CWD:             cwd,
 		LastRolloutPath: updatesPath,
 		LastActivityAt:  time.Now(),
 	}
@@ -236,4 +221,30 @@ func logGrokAppend(role, sessionID string, result ConversationAppendResult) {
 		return
 	}
 	log.Printf("grok-tailer: DROPPED %s message for session %s: code=%s reason=%q", role, sessionID, result.Code, result.Reason)
+}
+
+func (s *Server) releaseTranscriptReaders(id string) {
+	if s.codexTailer != nil {
+		s.codexTailer.engine.ReleaseSession(id)
+	}
+	if s.claudeTailer != nil {
+		s.claudeTailer.engine.ReleaseSession(id)
+	}
+}
+
+func grokSummary(updatesPath string) (string, string) {
+	data, err := os.ReadFile(filepath.Join(filepath.Dir(updatesPath), "summary.json"))
+	if err != nil {
+		return "", ""
+	}
+	var summary struct {
+		Info struct {
+			ID  string `json:"id"`
+			CWD string `json:"cwd"`
+		} `json:"info"`
+	}
+	if err := json.Unmarshal(data, &summary); err != nil || summary.Info.ID == "" {
+		return "", ""
+	}
+	return summary.Info.ID, summary.Info.CWD
 }

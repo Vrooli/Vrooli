@@ -13,7 +13,7 @@ These are normally provided by the Vrooli lifecycle system:
 | `SCENARIO_DATA_DIR` | API runtime | lifecycle | Default root for embedded persistent state |
 | `SCENARIOS_ROOT` | API runtime | inferred from cwd | Root directory for scenario discovery |
 | `VROOLI_ROOT` | API + CLI | environment | Repo root for docs, scenario lookup, and path resolution |
-| `TEST_GENIE_DEPLOYMENT_MANAGER_READINESS_TOKEN` | API runtime | unset | Optional server-side bearer credential for the verified `test-genie` service subject with `deployment-manager:readiness-evidence`; without it, release readiness evidence remains unavailable. A `StartRun` request must also provide the exact `release_predecessor_run_id` to produce regression evidence. |
+| `TEST_GENIE_DEPLOYMENT_MANAGER_READINESS_TOKEN` | API runtime | unset | Optional server-side bearer credential for the verified `test-genie` service subject with `deployment-manager:write`; without it, release readiness evidence remains unavailable. A `StartRun` request must also provide the exact `release_predecessor_run_id` to produce regression evidence. |
 
 ## High-value Test Genie levers
 
@@ -38,8 +38,6 @@ These are normally provided by the Vrooli lifecycle system:
 | `TEST_GENIE_SELFHEALTH_SWEEP_START_DELAY` | API runtime | `30s` | Minimum delay after the HTTP listener is live before the first advisory sweep. |
 | `TEST_GENIE_SELFHEALTH_SWEEP_START_JITTER` | API runtime | `30s` | Randomized extra startup delay that prevents synchronized analytical work after restarts. |
 | `TEST_GENIE_SELFHEALTH_SWEEP_TIMEOUT` | API runtime | `20s` | Per-sweep deadline. A timed-out advisory sweep is deferred and must not hold the runtime SQLite pool indefinitely. |
-| `TEST_GENIE_PLAYBOOKS_RETAIN` | Workflow compatibility | `0` | Keep temporary isolated Postgres/Redis/SQLite resources alive after legacy seed/debug paths |
-| `TEST_GENIE_SKIP_PLAYBOOKS` | Workflow compatibility | unset | Hard-disable workflow execution through the legacy playbooks alias |
 | `TEST_GENIE_DOCS_DIR` | Docs handlers | scenario default | Override docs directory served by the API |
 
 ## Admission diagnosis
@@ -124,29 +122,6 @@ returns a heap profile; `kind=cpu&seconds=1..30` captures a bounded CPU profile.
 Send `X-Test-Genie-Run-ID` to correlate the download with a run; it is echoed
 only in the response header. Keep profiling disabled normally and never expose
 the token through client-side configuration.
-
-## Workflow Compatibility
-
-These levers are retained for legacy playbooks seed/debug compatibility. New
-phase selection should use `workflow`.
-
-### Debug retained isolation
-
-```bash
-TEST_GENIE_PLAYBOOKS_RETAIN=1 test-genie execute my-scenario --phases workflow
-```
-
-When retention is enabled, legacy seed compatibility leaves temporary isolated
-resources alive and prints inspection commands in the observations.
-
-### Skip workflow entirely
-
-```bash
-TEST_GENIE_SKIP_PLAYBOOKS=1 test-genie execute my-scenario --phases workflow
-```
-
-This is intended for debugging and constrained environments. It is not a
-substitute for fixing broken workflow assets or provider availability.
 
 ## CLI timeout tuning
 

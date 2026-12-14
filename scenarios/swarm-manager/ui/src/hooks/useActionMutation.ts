@@ -27,7 +27,7 @@ import {
   useQueryClient,
   type UseMutationResult,
 } from "@tanstack/react-query";
-import { useToast, type ToastKind } from "./useToast";
+import { useNotification, type NotificationKind } from "./useNotification";
 import { describeError, logError, type ErrorDescription } from "../lib/error-utils";
 
 export interface ActionMutationOptions<TData, TVariables> {
@@ -52,7 +52,7 @@ export interface ActionMutationOptions<TData, TVariables> {
    * *start* work — dispatching a workflow returns when the run is queued, and
    * claiming "done" would be a lie.
    */
-  successKind?: Extract<ToastKind, "success" | "info" | "progress">;
+  successKind?: Extract<NotificationKind, "success" | "info" | "progress">;
 
   /** Optional second line on the success toast. */
   successDescription?: string | ((data: TData, variables: TVariables) => string | undefined);
@@ -133,7 +133,7 @@ export function useActionMutation<TData = unknown, TVariables = void>(
   } = options;
 
   const queryClient = useQueryClient();
-  const { notify } = useToast();
+  const { notify } = useNotification();
 
   // Retry re-runs the original variables. Reached through a ref because the
   // toast's callback outlives the render that created it.

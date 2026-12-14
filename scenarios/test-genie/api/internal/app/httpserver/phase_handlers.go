@@ -3,6 +3,8 @@ package httpserver
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"strings"
 
@@ -76,19 +78,15 @@ func (s *Server) handlePreviewPhaseApplicability(w http.ResponseWriter, r *http.
 	}
 	phase := phases.NormalizeKey(r.URL.Query().Get("phase"))
 	if phase != "" {
-		if selected, ok := findPlannedPhase(preview.Phases, phase); ok {
+		for _, group := range [][]execution.PlannedPhase{preview.Phases, preview.OmittedPhases, preview.NotApplicablePhases} {
+			match, ok := findPlannedPhase(group, phase)
+			if !ok {
+				continue
+			}
 			s.writeJSON(w, http.StatusOK, map[string]interface{}{
 				"scenarioName": target,
-				"phase":        selected,
-				"status":       selected.ApplicabilityStatus,
-			})
-			return
-		}
-		if notApplicable, ok := findPlannedPhase(preview.NotApplicablePhases, phase); ok {
-			s.writeJSON(w, http.StatusOK, map[string]interface{}{
-				"scenarioName": target,
-				"phase":        notApplicable,
-				"status":       notApplicable.ApplicabilityStatus,
+				"phase":        match,
+				"status":       match.ApplicabilityStatus,
 			})
 			return
 		}
@@ -98,6 +96,7 @@ func (s *Server) handlePreviewPhaseApplicability(w http.ResponseWriter, r *http.
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"scenarioName":        target,
 		"phases":              preview.Phases,
+		"omittedPhases":       preview.OmittedPhases,
 		"notApplicablePhases": preview.NotApplicablePhases,
 		"warnings":            preview.Warnings,
 	})
@@ -108,29 +107,47 @@ func (s *Server) handleUpdatePhaseSettings(w http.ResponseWriter, r *http.Reques
 		s.writeError(w, http.StatusInternalServerError, "phase catalog unavailable")
 		return
 	}
-	var payload struct {
-		Phases map[string]orchestrator.PhaseToggle `json:"phases"`
+	type toggleInput struct {
+		orchestrator.PhaseToggle
+		Disabled *bool `json:"disabled"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		s.writeError(w, http.StatusBadRequest, "invalid payload")
+	var payload struct {
+		Phases map[string]*toggleInput `json:"phases"`
+	}
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&payload); err != nil {
+		s.writeError(w, http.StatusBadRequest, fmt.Sprintf("invalid phase settings: %v", err))
+		return
+	}
+	if payload.Phases == nil || decoder.Decode(new(json.RawMessage)) != io.EOF {
+		s.writeError(w, http.StatusBadRequest, "phase settings require a single object with a phases map")
 		return
 	}
 
+	descriptors := s.phaseCatalog.DescribePhases()
 	known := make(map[string]struct{})
-	for _, descriptor := range s.phaseCatalog.DescribePhases() {
+	for _, descriptor := range descriptors {
 		known[phases.NormalizeKey(descriptor.Name)] = struct{}{}
 	}
 
 	filtered := orchestrator.PhaseToggleConfig{Phases: map[string]orchestrator.PhaseToggle{}}
 	for name, toggle := range payload.Phases {
 		key := phases.NormalizeKey(name)
-		if key == "" {
-			continue
-		}
 		if _, ok := known[key]; !ok {
-			continue
+			s.writeError(w, http.StatusBadRequest, fmt.Sprintf("unknown phase %q", name))
+			return
 		}
-		filtered.Phases[key] = toggle
+		if _, duplicate := filtered.Phases[key]; duplicate || toggle == nil {
+			s.writeError(w, http.StatusBadRequest, fmt.Sprintf("phase %q requires exactly one settings object", key))
+			return
+		}
+		if toggle.Disabled == nil {
+			s.writeError(w, http.StatusBadRequest, fmt.Sprintf("phase %q requires an explicit disabled value", key))
+			return
+		}
+		toggle.PhaseToggle.Disabled = *toggle.Disabled
+		filtered.Phases[key] = toggle.PhaseToggle
 	}
 
 	saved, err := s.phaseCatalog.SaveGlobalPhaseToggles(filtered)
@@ -139,7 +156,6 @@ func (s *Server) handleUpdatePhaseSettings(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	descriptors := s.phaseCatalog.DescribePhases()
 	s.writeJSON(w, http.StatusOK, s.phaseSettingsPayload(descriptors, saved))
 }
 

@@ -336,7 +336,8 @@ func main() {
 		// A control-plane validation includes the Code Facts symbol scan and can
 		// legitimately exceed the 30s default write budget. Cutting it off makes
 		// the caller see a 500/EOF for a validation that actually completed.
-		WriteTimeout: 5 * time.Minute,
+		// Match the ten-minute control-plane validation deadline.
+		WriteTimeout: 10 * time.Minute,
 		Cleanup: func(ctx context.Context) error {
 			return srv.Cleanup()
 		},

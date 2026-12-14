@@ -257,3 +257,24 @@ func TestSQLStore_ReservedFingerprintSurvivesRuntimeAdoption(t *testing.T) {
 		t.Fatalf("rows=%+v err=%v", rows, err)
 	}
 }
+
+func TestLiveCodexRollouts(t *testing.T) {
+	ctx := context.Background()
+	for _, store := range []Store{newSQLStore(t), NewInMemory()} {
+		for _, row := range []Metadata{
+			{ID: "active", AgentType: AgentCodex, LastRolloutPath: "active.jsonl"},
+			{ID: "empty", AgentType: AgentCodex},
+			{ID: "other", AgentType: AgentClaude, LastRolloutPath: "other.jsonl"},
+			{ID: "archived", AgentType: AgentCodex, LastRolloutPath: "archive.jsonl", ArchivedAt: time.Now()},
+			{ID: "crashed", AgentType: AgentCodex, LastRolloutPath: "crash.jsonl", Status: StatusAwaitingRecovery},
+		} {
+			if err := store.Save(ctx, row); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got, err := store.LiveCodexRollouts(ctx)
+		if err != nil || len(got) != 1 || got["active"] != "active.jsonl" {
+			t.Fatalf("%T: %v, %v", store, got, err)
+		}
+	}
+}

@@ -83,16 +83,30 @@ func newEventStreamServer() *Server {
 	return &Server{hub: NewConversationHub()}
 }
 
-func TestEventStream_SetsHeaders(t *testing.T) {
+func TestEventStream_OpensBeforeFirstEventOrHeartbeat(t *testing.T) {
 	srv := newEventStreamServer()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/events/stream", nil)
-	_, cancel, done := startStream(t, srv, req)
-	defer func() { cancel(); <-done }()
+	server := httptest.NewServer(http.HandlerFunc(srv.handleEventStream))
+	defer server.Close()
 
-	// Headers are written before the first flush; give the goroutine a moment.
-	time.Sleep(20 * time.Millisecond)
-	cancel()
-	<-done
+	// EventSource starts conversation repair on open. An idle subscription
+	// must therefore deliver headers well before the 15 second heartbeat.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/api/v1/events/stream", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := server.Client().Do(req)
+	if err != nil {
+		t.Fatalf("opening idle stream: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "text/event-stream" {
+		t.Fatalf("unexpected stream response: %d %v", resp.StatusCode, resp.Header)
+	}
+	if resp.Header.Get("X-Accel-Buffering") != "no" || resp.Header.Get("Cache-Control") != "no-cache" {
+		t.Fatalf("stream may be buffered: %v", resp.Header)
+	}
 }
 
 func TestEventStream_QuiesceClosesActiveStream(t *testing.T) {
@@ -171,6 +185,25 @@ func TestEventStream_EmitsWellFormedFrames(t *testing.T) {
 	}
 }
 
+func TestEventStream_ObservableHeartbeatPreservesCursor(t *testing.T) {
+	previous := hubHeartbeatInterval
+	hubHeartbeatInterval = 50 * time.Millisecond
+	defer func() { hubHeartbeatInterval = previous }()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/events/stream?heartbeat=event", nil)
+	r, cancel, done := startStream(t, newEventStreamServer(), req)
+	defer func() { cancel(); <-done }()
+
+	// The initial capability signal and the periodic event must both be
+	// dispatchable by EventSource and neither can set an SSE id.
+	for i := 0; i < 2; i++ {
+		for _, want := range []string{"event:heartbeat\n", "data:{}\n", "\n"} {
+			if got, err := r.ReadString('\n'); err != nil || got != want {
+				t.Fatalf("heartbeat %d: got %q, want %q, err=%v", i, got, want, err)
+			}
+		}
+	}
+}
+
 func TestEventStream_Heartbeat(t *testing.T) {
 	old := hubHeartbeatInterval
 	hubHeartbeatInterval = 10 * time.Millisecond
@@ -221,10 +254,14 @@ func TestEventStream_ReplaysFromQueryParam(t *testing.T) {
 		srv.hub.Publish(HubEnvelope{SessionID: "s1", Kind: HubKindConversationEvent, Payload: conversationEventPayload{}})
 	}
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/events/stream?last_event_id=2", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/events/stream?heartbeat=event&last_event_id=2", nil)
 	r, cancel, done := startStream(t, srv, req)
 	defer func() { cancel(); <-done }()
 
+	pulse := readSSEFrames(t, r, 1)
+	if len(pulse) != 1 || pulse[0].event != "heartbeat" || pulse[0].id != "" {
+		t.Fatalf("missing initial heartbeat before replay: %+v", pulse)
+	}
 	frames := readSSEFrames(t, r, 2)
 	if len(frames) != 2 {
 		t.Fatalf("expected 2 replayed frames (3,4), got %d", len(frames))
@@ -256,6 +293,8 @@ func TestEventStream_HeaderWinsOverQuery(t *testing.T) {
 
 func TestEventStream_GapYieldsOutOfSync(t *testing.T) {
 	srv := newEventStreamServer()
+	srv.hub.Publish(testEnvelope("initial"))
+	srv.hub.Publish(testEnvelope("quiet"))
 	total := hubRingSize + 50
 	for i := 0; i < total; i++ {
 		srv.hub.Publish(HubEnvelope{SessionID: "s1", Kind: HubKindConversationEvent, Payload: conversationEventPayload{}})
@@ -269,6 +308,13 @@ func TestEventStream_GapYieldsOutOfSync(t *testing.T) {
 	frames := readSSEFrames(t, r, 1)
 	if len(frames) != 1 {
 		t.Fatalf("expected at least 1 frame, got %d", len(frames))
+	}
+	if frames[0].id != "" {
+		t.Fatalf("repair notice overwrote the last real SSE id with %q", frames[0].id)
+	}
+	var repair HubEnvelope
+	if err := json.Unmarshal([]byte(frames[0].data), &repair); err != nil || repair.SessionID != "" {
+		t.Fatalf("evicted session needs global repair: %s", frames[0].data)
 	}
 	if frames[0].event != HubKindConversationOutOfSync {
 		t.Fatalf("expected first frame to be conversation_out_of_sync, got %q", frames[0].event)

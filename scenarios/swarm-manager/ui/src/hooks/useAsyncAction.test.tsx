@@ -2,7 +2,8 @@ import { screen, waitFor } from "@testing-library/react";
 import { renderWithProviders as renderWithCanonicalProviders } from "../test-utils/renderWithProviders";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { ToastProvider } from "../components/ui/toast-provider";
+import { ToastManagerProvider } from "@vrooli/react-component-library/ToastManager/1";
+import { Toast } from "@vrooli/react-component-library/Toast/1";
 import { ApiError } from "../lib/api-client";
 import { useAsyncAction, type AsyncActionOptions } from "./useAsyncAction";
 
@@ -32,7 +33,7 @@ function Harness({
 }
 
 function renderAction(props: Parameters<typeof Harness>[0]) {
-  return renderWithCanonicalProviders(<ToastProvider><Harness {...props} /></ToastProvider>);
+  return renderWithCanonicalProviders(<ToastManagerProvider><Harness {...props} /><Toast /></ToastManagerProvider>);
 }
 
 describe("useAsyncAction", () => {

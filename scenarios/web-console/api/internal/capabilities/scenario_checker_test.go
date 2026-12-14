@@ -66,6 +66,26 @@ func TestScenarioChecker_UnavailableHasNoDeadAction(t *testing.T) {
 	}
 }
 
+func TestScenarioCheckerUsesDeclaredRecoveryOnlyWhileUnavailable(t *testing.T) {
+	checker := scenarioHealthChecker(t, 503, `{"status":"unhealthy"}`)
+	checker.ActionKind = ActionKindScenarioStart
+	checker.ActionLabel = "Start Integration Hub"
+	checker.OperatorCommand = "vrooli scenario start integration-hub --json"
+	got := checker.CheckResult(t.Context())
+	if got.Status != StatusUnavailable || got.ActionKind != ActionKindScenarioStart || got.ActionLabel != "Start Integration Hub" || got.OperatorCommand != "vrooli scenario start integration-hub --json" {
+		t.Fatalf("unavailable result = %+v", got)
+	}
+
+	checker = scenarioHealthChecker(t, 200, `{"status":"healthy"}`)
+	checker.ActionKind = ActionKindScenarioStart
+	checker.ActionLabel = "Start Integration Hub"
+	checker.OperatorCommand = "vrooli scenario start integration-hub --json"
+	got = checker.CheckResult(t.Context())
+	if got.Status != StatusAvailable || got.ActionKind != "" || got.OperatorCommand != "" {
+		t.Fatalf("healthy result retained recovery action: %+v", got)
+	}
+}
+
 func TestScenarioChecker_NoSlug(t *testing.T) {
 	got := (&ScenarioChecker{}).CheckResult(t.Context())
 	if got.Status != StatusUnavailable || got.ReasonCode != "scenario_slug_missing" {

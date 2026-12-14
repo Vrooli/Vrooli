@@ -27,13 +27,9 @@ const {
     mockStopActiveTts: vi.fn(),
     mockStoreState: {
       panes: [] as Array<{ sessionId: string; name: string; headerColor: string }>,
-      columnFractions: [] as number[],
-      rowFractions: [] as number[],
       activePane: null as string | null,
       autoTtsEnabled: false,
       appearanceModalPane: null,
-      isMinimapVisible: false,
-      displayMode: "tabs",
       settingsModalOpen: false,
       aiModalOpen: false,
       aiSuggestActive: false,
@@ -74,14 +70,11 @@ const {
       setRowFractions: vi.fn(),
       setActivePane: vi.fn(),
       setAppearanceModalPane: vi.fn(),
-      setMinimapVisible: vi.fn(),
-      setDisplayMode: vi.fn(),
       setSettingsModalOpen: vi.fn(),
       setAiModalOpen: vi.fn(),
       setAiSuggestActive: vi.fn(),
-      resetLayout: vi.fn(),
     } as Record<string, unknown>,
-    mockConversationSessions: {} as Record<string, { events: ConversationEvent[] }>,
+    mockConversationSessions: {} as Record<string, { events: ConversationEvent[]; cursor: { lastSeenSequence: number; lastListenedSequence: number }; unreadCount: number }>,
     captured: {
       onSpeakingEventChange: undefined as ((eventId: string | null) => void) | undefined,
       onTtsSpeakingChange: undefined as ((speaking: boolean) => void) | undefined,
@@ -99,6 +92,7 @@ vi.mock("../hooks/useSessionManager", () => ({
   useSessionManager: () => ({
     panes: hookState.panes,
     isHydrated: true,
+    hasSessionBaseline: true,
     isCreating: false,
     createError: null,
     clearError: vi.fn(),
@@ -174,16 +168,7 @@ vi.mock("../components/TerminalPane", () => ({
   }),
 }));
 
-vi.mock("../components/TerminalHeader", () => ({
-  default: vi.fn(({ sessionId }: { sessionId: string }) => (
-    <div data-testid={`mock-header-${sessionId}`}>Header</div>
-  )),
-}));
-
-vi.mock("../components/TabBar", () => ({ default: vi.fn(() => null) }));
-vi.mock("../components/GridSplitter", () => ({ default: vi.fn(() => null) }));
 vi.mock("../components/SettingsModal", () => ({ default: vi.fn(() => null) }));
-vi.mock("../components/WorkspaceMinimap", () => ({ default: vi.fn(() => null) }));
 vi.mock("../components/TerminalLauncher", () => ({ default: vi.fn(() => null) }));
 vi.mock("../components/MobileToolbar", () => ({
   default: forwardRef(function MockMobileToolbar(props: { ttsDismissed?: boolean; onTtsRestore?: () => void }, _ref) {
@@ -255,7 +240,11 @@ const testEvent: ConversationEvent = {
 function setupPaneState(events: ConversationEvent[] = [testEvent]) {
   mockStoreState.panes = [{ sessionId: SESSION_ID, name: "/bin/bash", headerColor: "transparent" }];
   mockStoreState.activePane = SESSION_ID;
-  mockConversationSessions[SESSION_ID] = { events };
+  mockConversationSessions[SESSION_ID] = {
+    events,
+    cursor: { lastSeenSequence: 0, lastListenedSequence: 0 },
+    unreadCount: 0,
+  };
 }
 
 async function renderWorkspace() {

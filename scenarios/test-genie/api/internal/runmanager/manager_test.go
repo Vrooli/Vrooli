@@ -291,7 +291,19 @@ func newFakeExecutor(scenarioDir string) *fakeExecutor {
 	}
 }
 
-type shadowTestLease struct{ released atomic.Int32 }
+type shadowTestLease struct {
+	released   atomic.Int32
+	heartbeats atomic.Int32
+	// failAfter makes every heartbeat past this many fail; zero never fails.
+	failAfter int32
+}
+
+func (l *shadowTestLease) Heartbeat(context.Context) error {
+	if n := l.heartbeats.Add(1); l.failAfter > 0 && n > l.failAfter {
+		return errors.New("ledger refused the renewal")
+	}
+	return nil
+}
 
 func (l *shadowTestLease) Release(context.Context) error {
 	l.released.Add(1)
@@ -305,8 +317,11 @@ type shadowTestBroker struct {
 	acquires atomic.Int32
 }
 
-func (b *shadowTestBroker) Acquire(context.Context, string, int64, int64) (sharedcapacity.Lease, sharedcapacity.Verdict, error) {
+func (b *shadowTestBroker) Admit(context.Context, sharedcapacity.Work) (sharedcapacity.RenewableLease, sharedcapacity.Verdict, error) {
 	b.acquires.Add(1)
+	if b.lease == nil {
+		return nil, b.verdict, b.err
+	}
 	return b.lease, b.verdict, b.err
 }
 
@@ -936,6 +951,89 @@ func TestAdaptiveSuiteLeaseReleasesOnTerminalRun(t *testing.T) {
 	}
 	close(exec.release)
 	m.Shutdown()
+	if got := lease.released.Load(); got != 1 {
+		t.Fatalf("suite lease releases = %d, want 1", got)
+	}
+}
+
+func adaptiveSuiteManager(t *testing.T, exec Executor, lease *shadowTestLease) *Manager {
+	t.Helper()
+	m := managedManagerAt(t, exec, t.TempDir())
+	m.suiteRenewEvery = 5 * time.Millisecond
+	m.SetCapacityBroker(&shadowTestBroker{lease: lease, verdict: sharedcapacity.Verdict{Kind: "grant"}})
+	m.WithSuiteEnvelopeProvider(func(context.Context) ([]execution.SuiteEnvelopeEstimate, error) {
+		return []execution.SuiteEnvelopeEstimate{{Scenario: "demo", Preset: "comprehensive", RAMBytes: 1, CPUMilli: 1, Reliable: true}}, nil
+	})
+	m.EnableAdaptiveConcurrency()
+	return m
+}
+
+// The suite lease is renewed for exactly as long as the suite runs: without
+// renewal a long suite outlives the lease's TTL and the ledger reaps its claim
+// while the suite is still consuming the capacity it reserved.
+func TestAdaptiveSuiteLeaseIsRenewedWhileTheRunExecutesAndNotAfter(t *testing.T) {
+	exec := newFakeExecutor("")
+	lease := &shadowTestLease{}
+	m := adaptiveSuiteManager(t, exec, lease)
+	defer func() {
+		select {
+		case <-exec.release:
+		default:
+			close(exec.release)
+		}
+	}()
+	started, err := m.Start(StartOptions{Input: inputWith("demo", "comprehensive")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for lease.heartbeats.Load() < 3 {
+		if time.Now().After(deadline) {
+			t.Fatalf("a running suite's lease was renewed %d times, want it renewed continuously", lease.heartbeats.Load())
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+	if lease.released.Load() != 0 {
+		t.Fatal("the lease was released while the suite was still running")
+	}
+	close(exec.release)
+	final, err := m.Wait(context.Background(), "demo", started.RunID)
+	if err != nil || final.Status != sharedruns.StatusPassed {
+		t.Fatalf("run = %+v, %v; want passed", final, err)
+	}
+	if got := lease.released.Load(); got != 1 {
+		t.Fatalf("suite lease releases = %d, want 1", got)
+	}
+	settled := lease.heartbeats.Load()
+	time.Sleep(60 * time.Millisecond)
+	if after := lease.heartbeats.Load(); after != settled {
+		t.Fatalf("lease renewed %d more times after the run ended", after-settled)
+	}
+}
+
+// A lease the ledger refuses to renew cancels the suite and fails the run with
+// the reason in its result; it is not an abort and is not silently ignored.
+func TestAdaptiveSuiteLeaseLossFailsTheRunAndSaysWhy(t *testing.T) {
+	exec := newFakeExecutor("")
+	exec.blockOnCtx = true
+	lease := &shadowTestLease{failAfter: 2}
+	m := adaptiveSuiteManager(t, exec, lease)
+	started, err := m.Start(StartOptions{Input: inputWith("demo", "comprehensive")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	final, err := m.Wait(ctx, "demo", started.RunID)
+	if err != nil {
+		t.Fatalf("wait: %v", err)
+	}
+	if final.Status != sharedruns.StatusFailed {
+		t.Fatalf("run status = %q, want failed (not aborted) after losing the suite lease", final.Status)
+	}
+	if !strings.Contains(final.Error, "suite capacity lease lost") || !strings.Contains(final.Error, "ledger refused the renewal") {
+		t.Fatalf("run error = %q, want the lost-lease reason", final.Error)
+	}
 	if got := lease.released.Load(); got != 1 {
 		t.Fatalf("suite lease releases = %d, want 1", got)
 	}

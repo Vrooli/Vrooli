@@ -43,6 +43,22 @@ func TestDiscoveredHTTPHandlesGatewayOutageAndAddressChange(t *testing.T) {
 	require.Equal(t, GatewayPlaceholder+"/connect.Service/Method?mode=test", req.URL.String())
 }
 
+func TestDiscoveredHTTPUsesAbsoluteConnectRequestPathWithoutGatewayPrefix(t *testing.T) {
+	requestTarget := make(chan string, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requestTarget <- r.RequestURI
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	client := DiscoveredHTTP{Client: server.Client(), Resolve: func(context.Context) (string, error) { return server.URL, nil }}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, GatewayPlaceholder+"/connect.Service/Method?mode=test", nil)
+	require.NoError(t, err)
+	response, err := client.Do(req)
+	require.NoError(t, err)
+	require.NoError(t, response.Body.Close())
+	require.Equal(t, "/connect.Service/Method?mode=test", <-requestTarget)
+}
+
 func TestDiscoveredHTTPLeavesInferenceOfflineForLeasedRequests(t *testing.T) {
 	client := DiscoveredHTTP{
 		Resolve: func(context.Context) (string, error) {

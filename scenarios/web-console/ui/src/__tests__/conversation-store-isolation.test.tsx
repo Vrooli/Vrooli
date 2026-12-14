@@ -32,7 +32,7 @@ function EventsProbe({ sessionId, onRender }: { sessionId: string; onRender: () 
   return <div data-testid={`probe-${sessionId}`}>{events.length}</div>;
 }
 
-/** Subscribes to one session's unread count the way TabUnreadBadge does. */
+/** Subscribes to one session's unread count the way the sidebar badge does. */
 function BadgeProbe({ sessionId, onRender }: { sessionId: string; onRender: () => void }) {
   const unread = useConversationStore((s) => getSessionUnreadCount(s, sessionId));
   onRender();

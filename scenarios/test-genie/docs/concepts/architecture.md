@@ -1,6 +1,6 @@
 # Test Genie Architecture
 
-Test Genie is a Go-native test orchestration scenario. The codebase follows screaming architecture at the package boundary: execution, findings-first remediation, provider-backed phases, workflow seed compatibility, scenarios, requirements, and transport all live in packages named after the domain capability they own.
+Test Genie is a Go-native test orchestration scenario. The codebase follows screaming architecture at the package boundary: execution, findings-first remediation, provider-backed phases, scenarios, requirements, and transport all live in packages named after the domain capability they own.
 
 ## Runtime Shape
 
@@ -37,8 +37,7 @@ flowchart TB
 | `internal/execution` | Execution records and persisted execution history | Server-owned runs are the verification authority |
 | `internal/orchestrator` | Phase planning, execution, artifacts, presets | Central coordinator for phased runs |
 | `internal/orchestrator/phases` | Phase-specific orchestration adapters | Structure, quality, workflow, business, performance, etc. |
-| `internal/playbooks` | Legacy BAS registry, seed, and artifact compatibility | Workflow validation/execution is delegated to workflow-health |
-| `internal/orchestrator/phases/dbdetect` | Evidence-based DB detection (postgres/redis/sqlite) for workflow seed isolation | Declarative profile table + collectors + resolver; no silent fallback, no `service.json` schema changes |
+| `internal/playbooks` | Legacy BAS registry and artifact compatibility | Workflow validation/execution and seed lifecycle are delegated to workflow-health |
 | `internal/scenarios` | Scenario summaries and local test-run adapters | Bridges scenario metadata into API/CLI surfaces |
 | `internal/requirements` | Requirement parsing, reporting, sync, evidence | Independent of any single phase |
 | `internal/app/httpserver` requirements handlers | Requirement view projection | Loads cached requirement snapshots, enriches them from source modules, and attaches sync metadata |
@@ -71,7 +70,7 @@ target startup, and other work the phase scheduler cannot overlap.
 
 ### Workflow assets vs delegated workflow phase
 
-`workflow-health` owns BAS catalog scanning, maturity, safe execution, and findings. Test Genie keeps legacy registry and seed helpers for compatibility, but the catalog phase is `workflow` and it consumes provider output through `ScenarioValidationService` rather than running BAS workflows natively.
+`workflow-health` owns BAS catalog scanning, maturity, safe execution, findings, and seed lifecycle. Test Genie keeps the legacy registry for compatibility, but the catalog phase is `workflow` and it consumes provider output through `ScenarioValidationService` rather than running BAS workflows natively.
 
 ### CLI clients vs response parsing
 
@@ -141,7 +140,6 @@ The CLI mirrors the domain packages:
 cli/
 ├── execute/
 ├── generate/
-├── playbooksseed/
 ├── runlocal/
 ├── status/
 └── internal/
@@ -161,7 +159,5 @@ The most important operator-facing levers are:
 | Lever | Scope | Purpose |
 |------|-------|---------|
 | `TEST_GENIE_EXECUTION_TIMEOUT` | CLI | Extend blocking execution timeout for long suites |
-| `TEST_GENIE_PLAYBOOKS_RETAIN` | Playbooks phase | Keep temporary isolated Postgres/Redis/SQLite resources alive for debugging |
-| `TEST_GENIE_SKIP_PLAYBOOKS` | Playbooks phase | Hard-disable the phase for debugging or constrained environments |
 
 See [Tunable Levers](../configuration/tunable-levers.md) for the full reference.

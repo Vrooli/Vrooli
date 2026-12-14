@@ -3,6 +3,7 @@ package recall
 import (
 	"context"
 	"sync"
+	"time"
 )
 
 // Oversized corpora keep the same streaming read.
@@ -12,6 +13,26 @@ const maxCachedScopes = 2
 type vectorSnapshotVersion struct {
 	scope                                 string
 	pointer, generation, sources, vectors int64
+}
+
+// VectorSnapshotStats reports bounded cache and revision metadata for one
+// stored-vector read. It never contains vector values, entry IDs, or query text.
+type VectorSnapshotStats struct {
+	Cache            string
+	EntryCount       int
+	Bytes            int64
+	LoadTime         time.Duration
+	VersionReadTime  time.Duration
+	PointerVersion   int64
+	Generation       int64
+	SourceRevision   int64
+	VectorRevision   int64
+	AfterPointer     int64
+	AfterGeneration  int64
+	AfterSources     int64
+	AfterVectors     int64
+	VersionStable    bool
+	VersionAfterRead bool
 }
 
 // scopedSnapshot coalesces reads of the same scope. It retains two scopes
@@ -29,25 +50,46 @@ type scopeSnapshotEntry[K comparable, V any] struct {
 	bytes   int64
 }
 
+type scopedSnapshotObservation[K comparable] struct {
+	cache            string
+	versionBefore    K
+	versionAfter     K
+	versionStable    bool
+	versionAfterRead bool
+	bytes            int64
+	loadTime         time.Duration
+	versionReadTime  time.Duration
+}
+
 func readVectorSnapshotVersion(ctx context.Context, scope string, db sqliteReader) (vectorSnapshotVersion, error) {
 	version := vectorSnapshotVersion{scope: scope}
 	err := db.QueryRowContext(ctx, `
-SELECT active.version, COALESCE(g.version,0), sources.version, vectors.version
+SELECT active.version, COALESCE(g.version,0), COALESCE(revisions.source_version,0), COALESCE(revisions.vector_version,0)
 FROM vector_generation_active active
 LEFT JOIN vector_generations g ON g.generation_id=active.generation_id
-JOIN vector_generation_mutex sources ON sources.singleton=1
-JOIN vector_read_version vectors ON vectors.singleton=1
-WHERE active.singleton=1`).Scan(&version.pointer, &version.generation, &version.sources, &version.vectors)
+LEFT JOIN vector_scope_read_version revisions ON revisions.scope=?
+WHERE active.singleton=1`, scope).Scan(&version.pointer, &version.generation, &version.sources, &version.vectors)
 	return version, err
 }
 
 func (s *scopedSnapshot[K, V]) get(ctx context.Context, scope string, readVersion func() (K, error), load func() (V, error), size func(V) int64, budget int64) (V, error) {
+	value, _, err := s.getObserved(ctx, scope, readVersion, load, size, budget)
+	return value, err
+}
+
+func (s *scopedSnapshot[K, V]) getObserved(ctx context.Context, scope string, readVersion func() (K, error), load func() (V, error), size func(V) int64, budget int64) (V, scopedSnapshotObservation[K], error) {
 	var zero V
+	var observation scopedSnapshotObservation[K]
+	waited := false
 	for {
+		versionStart := time.Now()
 		version, err := readVersion()
+		observation.versionReadTime += time.Since(versionStart)
 		if err != nil {
-			return zero, err
+			observation.cache = "version_error"
+			return zero, observation, err
 		}
+		observation.versionBefore = version
 		s.mu.Lock()
 		for i, item := range s.recent {
 			if item.scope != scope {
@@ -59,17 +101,27 @@ func (s *scopedSnapshot[K, V]) get(ctx context.Context, scope string, readVersio
 			if item.version == version {
 				s.recent = append(s.recent, item)
 				s.mu.Unlock()
-				return item.value, nil
+				observation.cache = "hit"
+				if waited {
+					observation.cache = "coalesced_hit"
+				}
+				observation.versionAfter = version
+				observation.versionStable = true
+				observation.versionAfterRead = true
+				observation.bytes = item.bytes
+				return item.value, observation, nil
 			}
 			break
 		}
 		if waiting := s.loading[scope]; waiting != nil {
 			s.mu.Unlock()
+			waited = true
 			select {
 			case <-waiting:
 				continue
 			case <-ctx.Done():
-				return zero, ctx.Err()
+				observation.cache = "wait_cancelled"
+				return zero, observation, ctx.Err()
 			}
 		}
 		if s.loading == nil {
@@ -79,13 +131,21 @@ func (s *scopedSnapshot[K, V]) get(ctx context.Context, scope string, readVersio
 		s.loading[scope] = done
 		s.mu.Unlock()
 
+		loadStart := time.Now()
 		value, err := load()
+		observation.loadTime += time.Since(loadStart)
 		item := scopeSnapshotEntry[K, V]{scope: scope, version: version, value: value}
 		cacheable := false
 		if err == nil {
 			item.bytes = size(value)
+			observation.bytes = item.bytes
 			if item.bytes <= budget {
+				versionStart = time.Now()
 				after, versionErr := readVersion()
+				observation.versionReadTime += time.Since(versionStart)
+				observation.versionAfter = after
+				observation.versionAfterRead = versionErr == nil
+				observation.versionStable = versionErr == nil && after == version
 				cacheable = versionErr == nil && after == version
 			}
 		}
@@ -105,7 +165,19 @@ func (s *scopedSnapshot[K, V]) get(ctx context.Context, scope string, readVersio
 		delete(s.loading, scope)
 		close(done)
 		s.mu.Unlock()
-		return value, err
+		switch {
+		case err != nil:
+			observation.cache = "load_error"
+		case cacheable:
+			observation.cache = "miss_cached"
+		case item.bytes > budget:
+			observation.cache = "miss_over_budget"
+		case !observation.versionAfterRead:
+			observation.cache = "miss_version_error"
+		default:
+			observation.cache = "miss_version_changed"
+		}
+		return value, observation, err
 	}
 }
 

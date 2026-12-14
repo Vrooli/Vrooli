@@ -1,3 +1,4 @@
+import { newCorrelationId } from "../../lib/requestId";
 // TTS API client for audio-integration.
 //
 // Calls web-console's own AudioAdminService + AudioRuntimeService via
@@ -129,13 +130,6 @@ export interface TTSSynthesisMetrics {
   providerId?: string;
 }
 
-function newTtsRequestId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return "rid-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
-}
-
 function emitTtsTiming(payload: Record<string, unknown>): void {
   // Fire-and-forget: telemetry must never throw into the synth path.
   void reportTTSEvent({
@@ -170,7 +164,7 @@ export async function synthesizeTTSWithMetrics(
   signal?: AbortSignal,
   cache?: TTSCacheControl,
 ): Promise<{ blob: Blob; metrics: TTSSynthesisMetrics }> {
-  const requestId = newTtsRequestId();
+  const requestId = newCorrelationId();
   const synthStartMs = performance.now();
   const totalChars = input.length;
   const timeout = AbortSignal.timeout(TTS_SYNTHESIS_TIMEOUT_MS);

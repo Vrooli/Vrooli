@@ -3,10 +3,6 @@ import { selectors, selectorsManifest } from "../consts/selectors";
 
 // [REQ:P0-001a] Responsive Pane Grid Layout - selector registry
 describe("selectors registry", () => {
-  it("exposes workspace paneGrid selector", () => {
-    expect(selectors.workspace.paneGrid).toBe("pane-grid");
-  });
-
   it("exposes workspace paneContainer selector", () => {
     expect(selectors.workspace.paneContainer).toBe("terminal-pane-container");
   });
@@ -26,16 +22,9 @@ describe("selectors registry", () => {
 
   it("manifest contains all literal selectors", () => {
     const keys = Object.keys(selectorsManifest.selectors);
-    expect(keys).toContain("workspace.paneGrid");
     expect(keys).toContain("workspace.paneContainer");
     expect(keys).toContain("workspace.newTerminalButton");
     expect(keys).toContain("terminal.pane");
-  });
-
-  it("manifest selectors have testId and selector properties", () => {
-    const entry = selectorsManifest.selectors["workspace.paneGrid"];
-    expect(entry?.testId).toBe("pane-grid");
-    expect(entry?.selector).toBe('[data-testid="pane-grid"]');
   });
 
   // [REQ:P0-006a] Terminal Launch Flow UI - selector registry

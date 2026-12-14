@@ -91,7 +91,7 @@ func (s *Session) readLoop() {
 			// the underlying tmux session survives. Retry re-attach with
 			// exponential backoff before declaring the session dead. A single
 			// transient failure should not permanently destroy a session.
-			if s.Backend == backend.Persistent {
+			if s.Backend == backend.Persistent && s.reattachFunc != nil {
 				s.emuMu.Lock()
 				isClosing := s.closing
 				s.emuMu.Unlock()
@@ -112,31 +112,48 @@ func (s *Session) readLoop() {
 						if s.metrics != nil {
 							s.metrics.ReattachAttempts.Add(1)
 						}
-						newPTY, reattachErr := s.reattachFunc(sessionName)
+						newPTY, reattachErr := s.reattachFunc.open(sessionName)
+						// Shutdown, Archive and Delete can all win while attach blocks.
+						s.emuMu.Lock()
+						if s.closing {
+							s.emuMu.Unlock()
+							if newPTY != nil {
+								_ = newPTY.Close()
+							}
+							break
+						}
 						if reattachErr == nil {
+							oldPTY := s.replacePTY(newPTY)
+							cols, rows := s.Cols, s.Rows
+							s.emuMu.Unlock()
 							log.Printf("session %s: tmux attach process died, re-attached successfully (attempt %d)", s.ID, attempt+1)
 							if s.metrics != nil {
 								s.metrics.ReattachSuccesses.Add(1)
 							}
-							oldPTY := s.replacePTY(newPTY)
 							// Close the old PTY fd to prevent file descriptor leaks.
 							// The old attach process has already exited (that's why
 							// we're here), but its PTY master fd is still open.
 							_ = oldPTY.Close()
-							_ = newPTY.SetSize(s.Cols, s.Rows)
+							_ = newPTY.SetSize(cols, rows)
 							reattached = true
 							break
 						}
+						s.emuMu.Unlock()
 						log.Printf("session %s: tmux re-attach attempt %d/%d failed (read err: %v, attach err: %v)",
 							s.ID, attempt+1, tmuxReattachMaxRetries, err, reattachErr)
 					}
 					if reattached {
 						continue
 					}
-					if s.metrics != nil {
-						s.metrics.ReattachFailures.Add(1)
+					s.emuMu.Lock()
+					isClosing = s.closing
+					s.emuMu.Unlock()
+					if !isClosing {
+						if s.metrics != nil {
+							s.metrics.ReattachFailures.Add(1)
+						}
+						log.Printf("session %s: all re-attach attempts exhausted, declaring session dead", s.ID)
 					}
-					log.Printf("session %s: all re-attach attempts exhausted, declaring session dead", s.ID)
 				}
 			}
 

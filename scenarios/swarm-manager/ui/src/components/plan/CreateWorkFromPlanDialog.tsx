@@ -10,7 +10,8 @@ import {
 import { cn } from "../../lib/utils";
 import { BottomSheet } from "../ui/bottom-sheet";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "../ui/input";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { InputGroup, InputGroupAdornment, InputGroupField } from "@vrooli/react-component-library/InputGroup/1";
 
 export interface CreateWorkFromPlanDialogProps {
   isOpen: boolean;
@@ -120,7 +121,7 @@ export function CreateWorkFromPlanDialog({ isOpen, onClose, onImported }: Create
       data-testid="create-work-from-plan-dialog"
       footer={
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="min-h-5 text-xs text-slate-400">
+          <p className="min-h-5 text-xs text-app-muted-foreground">
             {error ? <span className="text-red-300" data-testid="create-work-from-plan-error">{error}</span> : result ? (
               <span className="text-emerald-300" data-testid="create-work-from-plan-success">
                 {result.created} created, {result.updated} updated, {result.linked} linked.
@@ -152,17 +153,15 @@ export function CreateWorkFromPlanDialog({ isOpen, onClose, onImported }: Create
           <SegmentedSource value={sourceMode} onChange={setSourceMode} />
           {sourceMode === "existing" ? (
             <div className="space-y-3">
-              <Input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search title, slug, or id"
-                leftIcon={<Search className="h-4 w-4" aria-hidden />}
-                size="sm"
-                data-testid="create-work-plan-search"
-              />
+              <InputGroup>
+                <InputGroupAdornment side="leading"><Search aria-hidden className="h-4 w-4" /></InputGroupAdornment>
+                <InputGroupField>
+                  <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search title, slug, or id" data-testid="create-work-plan-search" />
+                </InputGroupField>
+              </InputGroup>
               <div className="max-h-80 space-y-1 overflow-y-auto pr-1" data-testid="create-work-plan-list">
                 {loadingPlans ? (
-                  <div className="flex items-center gap-2 rounded border border-slate-800 px-3 py-2 text-sm text-slate-400">
+                  <div className="flex items-center gap-2 rounded border border-slate-800 px-3 py-2 text-sm text-app-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                     Loading plans
                   </div>
@@ -203,19 +202,19 @@ export function CreateWorkFromPlanDialog({ isOpen, onClose, onImported }: Create
                 value={sourcePath}
                 onChange={(event) => setSourcePath(event.target.value)}
                 placeholder="/absolute/path/to/external-plan.markdown"
-                size="sm"
+
                 data-testid="create-work-source-path"
               />
               <textarea
                 value={markdown}
                 onChange={(event) => setMarkdown(event.target.value)}
                 placeholder="# Plan markdown"
-                className="min-h-36 w-full resize-y rounded-lg border border-white/10 bg-slate-800/50 px-3 py-2 text-base text-slate-50 placeholder:text-slate-400 focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500 md:text-sm"
+                className="min-h-36 w-full resize-y rounded-lg border border-white/10 bg-app-surface-muted/50 px-3 py-2 text-base text-app-foreground placeholder:text-app-muted-foreground focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500 md:text-sm"
                 data-testid="create-work-markdown"
               />
               <div className="grid gap-2 sm:grid-cols-2">
-                <Input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Plan title" size="sm" />
-                <Input value={slug} onChange={(event) => setSlug(event.target.value)} placeholder="stable-slug" size="sm" />
+                <Input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Plan title" />
+                <Input value={slug} onChange={(event) => setSlug(event.target.value)} placeholder="stable-slug" />
               </div>
             </div>
           )}
@@ -241,14 +240,14 @@ export function CreateWorkFromPlanDialog({ isOpen, onClose, onImported }: Create
           {containerType === "milestone" && (
             <div className="space-y-3">
               <div className="grid gap-2 sm:grid-cols-2">
-                <Input value={milestoneName} onChange={(event) => setMilestoneName(event.target.value)} placeholder="milestone-name" size="sm" />
-                <Input value={milestoneTitle} onChange={(event) => setMilestoneTitle(event.target.value)} placeholder="Milestone title" size="sm" />
+                <Input value={milestoneName} onChange={(event) => setMilestoneName(event.target.value)} placeholder="milestone-name" />
+                <Input value={milestoneTitle} onChange={(event) => setMilestoneTitle(event.target.value)} placeholder="Milestone title" />
               </div>
               <textarea
                 value={milestoneDescription}
                 onChange={(event) => setMilestoneDescription(event.target.value)}
                 placeholder="Milestone description"
-                className="min-h-20 w-full resize-y rounded-lg border border-white/10 bg-slate-800/50 px-3 py-2 text-base text-slate-50 placeholder:text-slate-400 focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500 md:text-sm"
+                className="min-h-20 w-full resize-y rounded-lg border border-white/10 bg-app-surface-muted/50 px-3 py-2 text-base text-app-foreground placeholder:text-app-muted-foreground focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500 md:text-sm"
               />
             </div>
           )}
@@ -272,7 +271,7 @@ function SegmentedSource({ value, onChange }: { value: SourceMode; onChange: (va
           onClick={() => onChange(mode)}
           className={cn(
             "inline-flex h-8 items-center justify-center gap-1.5 rounded-md text-sm transition-colors",
-            value === mode ? "bg-slate-800 text-slate-100" : "text-slate-400 hover:text-slate-200",
+            value === mode ? "bg-app-surface-muted text-slate-100" : "text-app-muted-foreground hover:text-slate-200",
           )}
         >
           <Icon className="h-4 w-4" aria-hidden />
@@ -320,7 +319,7 @@ function ImportResultLinks({ result }: { result: PlanImportResult }) {
             {item.kind}/{item.name}
           </Link>
         ))}
-        {result.items.length > 5 && <span className="text-slate-400">+{result.items.length - 5} more</span>}
+        {result.items.length > 5 && <span className="text-app-muted-foreground">+{result.items.length - 5} more</span>}
       </div>
     </div>
   );

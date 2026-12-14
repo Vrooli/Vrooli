@@ -171,7 +171,7 @@ func defaultEffortPolicyRoot() string {
 	if root, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyPlanArtifacts); err == nil && strings.TrimSpace(root) != "" {
 		return filepath.Join(root, "efforts")
 	}
-	return filepath.Join(home, ".vrooli", "plan-artifacts", "efforts")
+	return ""
 }
 
 // SetDevelopmentLookup reads the retained work shape by indexed item key.

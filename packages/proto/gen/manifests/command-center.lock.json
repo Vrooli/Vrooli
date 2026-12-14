@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "command-center",
-  "input_digest": "sha256:5f4a6060f0037c4769a44f6bcf87f056354d756304593fa3b5c134809b0767db",
+  "input_digest": "sha256:a39391676269615615da04eedfda688bfc94171a74c3673221669399b7ec5ed4",
   "input_files": [
     "schemas/command-center/v1/integrations/integrations.proto",
     "schemas/command-center/v1/walk/walk.proto",

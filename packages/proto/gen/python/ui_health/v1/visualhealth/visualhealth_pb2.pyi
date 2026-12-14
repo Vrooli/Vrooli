@@ -218,28 +218,32 @@ class StepVerdict(_message.Message):
     def __init__(self, step_id: _Optional[str] = ..., status: _Optional[str] = ..., findings: _Optional[_Iterable[_Union[VisualFinding, _Mapping]]] = ..., metrics: _Optional[_Iterable[_Union[VisualMetric, _Mapping]]] = ...) -> None: ...
 
 class AnalyzeArtifactsRequest(_message.Message):
-    __slots__ = ("scenario", "run_id", "steps")
+    __slots__ = ("scenario", "run_id", "steps", "geometry_only")
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     RUN_ID_FIELD_NUMBER: _ClassVar[int]
     STEPS_FIELD_NUMBER: _ClassVar[int]
+    GEOMETRY_ONLY_FIELD_NUMBER: _ClassVar[int]
     scenario: str
     run_id: str
     steps: _containers.RepeatedCompositeFieldContainer[VisualStepArtifact]
-    def __init__(self, scenario: _Optional[str] = ..., run_id: _Optional[str] = ..., steps: _Optional[_Iterable[_Union[VisualStepArtifact, _Mapping]]] = ...) -> None: ...
+    geometry_only: bool
+    def __init__(self, scenario: _Optional[str] = ..., run_id: _Optional[str] = ..., steps: _Optional[_Iterable[_Union[VisualStepArtifact, _Mapping]]] = ..., geometry_only: _Optional[bool] = ...) -> None: ...
 
 class AnalyzeArtifactsResponse(_message.Message):
-    __slots__ = ("scenario", "run_id", "verdict", "steps", "findings")
+    __slots__ = ("scenario", "run_id", "verdict", "steps", "findings", "geometry_only")
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     RUN_ID_FIELD_NUMBER: _ClassVar[int]
     VERDICT_FIELD_NUMBER: _ClassVar[int]
     STEPS_FIELD_NUMBER: _ClassVar[int]
     FINDINGS_FIELD_NUMBER: _ClassVar[int]
+    GEOMETRY_ONLY_FIELD_NUMBER: _ClassVar[int]
     scenario: str
     run_id: str
     verdict: str
     steps: _containers.RepeatedCompositeFieldContainer[StepVerdict]
     findings: _containers.RepeatedCompositeFieldContainer[VisualFinding]
-    def __init__(self, scenario: _Optional[str] = ..., run_id: _Optional[str] = ..., verdict: _Optional[str] = ..., steps: _Optional[_Iterable[_Union[StepVerdict, _Mapping]]] = ..., findings: _Optional[_Iterable[_Union[VisualFinding, _Mapping]]] = ...) -> None: ...
+    geometry_only: bool
+    def __init__(self, scenario: _Optional[str] = ..., run_id: _Optional[str] = ..., verdict: _Optional[str] = ..., steps: _Optional[_Iterable[_Union[StepVerdict, _Mapping]]] = ..., findings: _Optional[_Iterable[_Union[VisualFinding, _Mapping]]] = ..., geometry_only: _Optional[bool] = ...) -> None: ...
 
 class CompareArtifact(_message.Message):
     __slots__ = ("page", "label", "screenshot_ref", "screenshot_png")

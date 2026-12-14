@@ -55,7 +55,7 @@ func CheckAdequacy(s *evalv1.EvalSuite, strata []string) []*evalv1.AdequacyWarni
 	difficultyClasses := map[string]bool{}
 	for _, c := range s.GetCases() {
 		switch {
-		case isExcludedEvaluationCase(c):
+		case IsExcludedEvaluationCase(c):
 			continue
 		case isNegativeCase(c):
 			negatives++
@@ -112,7 +112,7 @@ func CheckAdequacy(s *evalv1.EvalSuite, strata []string) []*evalv1.AdequacyWarni
 // positive expectation and is not a negative case. Mirrors the sweep's objective
 // predicate so adequacy and scoring agree on what a "positive case" is.
 func isPositiveCase(c *evalv1.EvalCase) bool {
-	if isExcludedEvaluationCase(c) || isNegativeCase(c) {
+	if IsExcludedEvaluationCase(c) || isNegativeCase(c) {
 		return false
 	}
 	return len(c.GetExpectIds()) > 0 || c.GetExpectWithinTopK() > 0

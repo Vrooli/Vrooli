@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"web-console/internal/continuity"
 )
 
 func TestAppendAssistantEvent_Basic(t *testing.T) {
@@ -594,5 +596,39 @@ func TestVoiceHandoffReceiptDoesNotCollapseIntoMatchingTypedPrompt(t *testing.T)
 	state := store.ListSession(ctx, "session")
 	if len(state.Events) != 2 {
 		t.Fatalf("events=%+v", state.Events)
+	}
+}
+
+func TestArchiveDateParityAcrossProviders(t *testing.T) {
+	ctx := context.Background()
+	db := setupTestDB(t)
+	if err := ensureConversationFTS(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	store := NewConversationStoreWithRepository(NewSQLConversationRepository(db))
+	cutoff := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	const query = "archive chronology marker"
+	for _, provider := range []string{"claude", "codex", "grok", "opencode", "gemini-cli", "qwen-code", "antigravity", "cursor"} {
+		t.Run(provider, func(t *testing.T) {
+			var want string
+			for id, timestamp := range map[string]time.Time{"old": cutoff.Add(-time.Second), "unknown": {}, "included": cutoff} {
+				provenance := &NativeProvenance{Provider: provider, SessionID: provider, TurnID: id, MessageID: id}
+				event, result := store.AppendNativeEventAt(ctx, provider, provider+"_archive", "assistant", query, provenance, timestamp)
+				if !result.Appended {
+					t.Fatal(result)
+				}
+				if id == "included" {
+					want = event.ID
+				}
+			}
+			archive, err := store.SearchArchived(ctx, ArchivedConversationSearchFilter{ConversationSearchQuery: ConversationSearchQuery{Query: query}, AgentType: provider, CreatedAfter: cutoff})
+			if err != nil || len(archive.Matches) != 1 || archive.Matches[0].EventID != want {
+				t.Errorf("archive returned %d matches, want only cutoff event %s, err=%v", len(archive.Matches), want, err)
+			}
+			local, _, _, _, err := continuity.SearchLocal(ctx, db, query, "any", provider, "", cutoff, 10)
+			if err != nil || len(local) != 1 || local[0].EventID != want {
+				t.Errorf("local returned %d matches, want only cutoff event %s, err=%v", len(local), want, err)
+			}
+		})
 	}
 }

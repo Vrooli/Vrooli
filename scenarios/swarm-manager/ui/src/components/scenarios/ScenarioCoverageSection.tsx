@@ -78,7 +78,7 @@ export function ScenarioCoverageSection({ scenarioName }: ScenarioCoverageSectio
         </div>
 
         {empty && (
-          <p className="text-sm text-slate-400" data-testid="scenario-coverage-empty">
+          <p className="text-sm text-app-muted-foreground" data-testid="scenario-coverage-empty">
             No goals or backlog items target this scenario yet. Consider
             creating a goal or backlog item once there is concrete work to
             pursue.
@@ -89,7 +89,7 @@ export function ScenarioCoverageSection({ scenarioName }: ScenarioCoverageSectio
           <div className="space-y-2" data-testid="scenario-coverage-goals">
             <div className="flex items-baseline justify-between">
               <h3 className="text-sm font-semibold text-slate-100">Goals</h3>
-              <span className="rounded-full border border-slate-700/80 bg-slate-900/70 px-2 py-0.5 text-[11px] text-slate-400">
+              <span className="rounded-full border border-slate-700/80 bg-slate-900/70 px-2 py-0.5 text-[11px] text-app-muted-foreground">
                 {data.goals.length}
               </span>
             </div>
@@ -124,7 +124,7 @@ export function ScenarioCoverageSection({ scenarioName }: ScenarioCoverageSectio
                   (targeting but not in any goal scope)
                 </span>
               </h3>
-              <span className="rounded-full border border-slate-700/80 bg-slate-900/70 px-2 py-0.5 text-[11px] text-slate-400">
+              <span className="rounded-full border border-slate-700/80 bg-slate-900/70 px-2 py-0.5 text-[11px] text-app-muted-foreground">
                 {data.orphanItems.length}
               </span>
             </div>

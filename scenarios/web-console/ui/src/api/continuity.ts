@@ -68,12 +68,13 @@ export async function getContinuityReceipt(operationId: string): Promise<Continu
 
 export async function searchLocalContinuity(
   query: string,
-  opts?: { after?: string; agentType?: string; cwd?: string; state?: string; limit?: number; sessionId?: string; agentSessionId?: string; title?: string; topicSummary?: string },
+  opts?: { signal?: AbortSignal; role?: string; after?: string; agentType?: string; cwd?: string; state?: string; limit?: number; sessionId?: string; agentSessionId?: string; title?: string; topicSummary?: string },
 ): Promise<{ matches: ContinuitySearchMatch[]; totalMatches: number; distinctSessions: number; truncated: boolean }> {
   // Keep this additive while older installed proto-types copies are refreshed;
   // current generated descriptors encode the catalog filters below.
   const request = {
     query,
+    role: opts?.role ?? "",
     createdAfter: opts?.after ?? "",
     agentType: opts?.agentType ?? "",
     cwd: opts?.cwd ?? "",
@@ -84,7 +85,7 @@ export async function searchLocalContinuity(
     title: opts?.title ?? "",
     topicSummary: opts?.topicSummary ?? "",
   } as Parameters<typeof continuityClient.search>[0];
-  const response = await continuityClient.search(request);
+  const response = await continuityClient.search(request, { signal: opts?.signal });
   return {
     matches: response.matches.map((match) => ({
       eventId: match.eventId,

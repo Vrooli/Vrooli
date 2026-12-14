@@ -510,6 +510,19 @@ The CLI uses `settings.default_mode` when `execution create` is called without `
 | POST | `/api/v1/execution/{id}/trigger-review` | Trigger or re-trigger a GCT review for a terminal execution |
 | GET | `/api/v1/gct/status` | Check git-control-tower availability (`{"available": true/false}`) |
 
+Cross-scenario consumers can use the typed Connect RPC
+`vrooli.swarm_manager.v1.api.ExecutionService/ListExecutions`. It returns a
+page of persisted execution records in the same newest-first order as the
+owner list, with `total_count`, `offset`, `limit`, `has_more`, and `observed_at`
+metadata. The required `limit` is 1–100; `offset` is zero-based. This is a
+read-only snapshot: it does not poll Agent Manager or advance queued work.
+Execution status values remain Swarm-native, and records do not prove that a
+native process is currently live or that an outcome was accepted.
+
+The CLI keeps `swarm-manager execution list` on the filtered REST route for
+existing filters and scripts. Use `swarm-manager execution snapshot
+--limit 20 --offset 0` to read the bounded typed Connect snapshot.
+
 ## Receipt observations
 
 Swarm does not maintain a cross-scenario evidence ledger or reconcile producer

@@ -165,7 +165,7 @@ class ListCatalogResponse(_message.Message):
     def __init__(self, records: _Optional[_Iterable[_Union[CatalogRecord, _Mapping]]] = ..., truncated: _Optional[bool] = ...) -> None: ...
 
 class SearchRequest(_message.Message):
-    __slots__ = ("query", "created_after", "agent_type", "lifecycle_state", "limit", "cwd", "session_id", "agent_session_id", "title", "topic_summary")
+    __slots__ = ("query", "created_after", "agent_type", "lifecycle_state", "limit", "cwd", "session_id", "agent_session_id", "title", "topic_summary", "role")
     QUERY_FIELD_NUMBER: _ClassVar[int]
     CREATED_AFTER_FIELD_NUMBER: _ClassVar[int]
     AGENT_TYPE_FIELD_NUMBER: _ClassVar[int]
@@ -176,6 +176,7 @@ class SearchRequest(_message.Message):
     AGENT_SESSION_ID_FIELD_NUMBER: _ClassVar[int]
     TITLE_FIELD_NUMBER: _ClassVar[int]
     TOPIC_SUMMARY_FIELD_NUMBER: _ClassVar[int]
+    ROLE_FIELD_NUMBER: _ClassVar[int]
     query: str
     created_after: str
     agent_type: str
@@ -186,7 +187,8 @@ class SearchRequest(_message.Message):
     agent_session_id: str
     title: str
     topic_summary: str
-    def __init__(self, query: _Optional[str] = ..., created_after: _Optional[str] = ..., agent_type: _Optional[str] = ..., lifecycle_state: _Optional[str] = ..., limit: _Optional[int] = ..., cwd: _Optional[str] = ..., session_id: _Optional[str] = ..., agent_session_id: _Optional[str] = ..., title: _Optional[str] = ..., topic_summary: _Optional[str] = ...) -> None: ...
+    role: str
+    def __init__(self, query: _Optional[str] = ..., created_after: _Optional[str] = ..., agent_type: _Optional[str] = ..., lifecycle_state: _Optional[str] = ..., limit: _Optional[int] = ..., cwd: _Optional[str] = ..., session_id: _Optional[str] = ..., agent_session_id: _Optional[str] = ..., title: _Optional[str] = ..., topic_summary: _Optional[str] = ..., role: _Optional[str] = ...) -> None: ...
 
 class SearchMatch(_message.Message):
     __slots__ = ("event_id", "session_id", "sequence", "role", "created_at", "excerpt", "lifecycle_state", "occurred_at")

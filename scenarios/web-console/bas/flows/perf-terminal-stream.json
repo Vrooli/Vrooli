@@ -21,7 +21,7 @@
       "action": {
         "type": "ACTION_TYPE_EVALUATE",
         "evaluate": {
-          "expression": "(async () => { const deadline = Date.now() + 90000; while (Date.now() < deadline) { const shell = document.querySelector('[data-testid=\"workspace-top-edge\"], [data-testid=\"pane-grid\"], [data-testid=\"workspace-sidebar\"]'); const pane = document.querySelector('[data-testid=\"terminal-pane\"]'); if (shell && pane) return true; const retry = document.querySelector('[data-testid=\"health-retry-button\"]'); if (retry instanceof HTMLButtonElement && !retry.disabled) retry.click(); await new Promise((resolve) => setTimeout(resolve, 250)); } throw new Error('perf-terminal-stream: workspace with a mounted terminal pane did not appear'); })()"
+          "expression": "(async () => { const deadline = Date.now() + 90000; while (Date.now() < deadline) { const shell = document.querySelector('[data-testid=\"workspace-top-edge\"], [data-testid=\"workspace-sidebar\"]'); const pane = document.querySelector('[data-testid=\"terminal-pane\"]'); if (shell && pane) return true; const retry = document.querySelector('[data-testid=\"health-retry-button\"]'); if (retry instanceof HTMLButtonElement && !retry.disabled) retry.click(); await new Promise((resolve) => setTimeout(resolve, 250)); } throw new Error('perf-terminal-stream: workspace with a mounted terminal pane did not appear'); })()"
         },
         "metadata": { "label": "Wait for the mounted workspace and a terminal pane" }
       }

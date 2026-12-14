@@ -7,32 +7,35 @@ vi.mock("../api/monetization", () => ({
   getBusinessAccounts: vi.fn(),
   getSubscriptionSession: vi.fn(),
   getSubscriptionSummary: vi.fn(),
+  getSubscriptionPlans: vi.fn(),
   provisionOpenRouterKey: vi.fn(),
   provisionSubscriptionSession: vi.fn(),
   removeOpenRouterKey: vi.fn(),
   testOpenRouterKey: vi.fn(),
 }));
 
-vi.mock("../stores/authStore", () => ({
-  useAuthStore: vi.fn(() => ({
-    error: null,
-    initialize: vi.fn().mockResolvedValue(undefined),
-    signIn: vi.fn().mockResolvedValue(undefined),
-    signOut: vi.fn().mockResolvedValue(undefined),
-  })),
+vi.mock("../lib/auth", () => ({
+  completeWebAuthCallback: vi.fn().mockResolvedValue(undefined),
+  getAccessToken: vi.fn().mockResolvedValue(null),
+  startSignIn: vi.fn().mockResolvedValue(undefined),
+  signOut: vi.fn().mockResolvedValue(undefined),
 }));
 
+import { startSignIn, signOut } from "../lib/auth";
+import { APIError } from "../lib/errors";
 import {
   getBusinessAccountUsage,
   getBusinessAccounts,
   getSubscriptionSession,
   getSubscriptionSummary,
+  getSubscriptionPlans,
   provisionOpenRouterKey,
   provisionSubscriptionSession,
   removeOpenRouterKey,
   testOpenRouterKey,
 } from "../api/monetization";
 import { useAuthStore } from "../stores/authStore";
+import { policyFor, distributionPolicy } from "../lib/distribution";
 import AccountSection from "../components/settings/AccountSection";
 
 const sessionMock = vi.mocked(getSubscriptionSession);
@@ -43,21 +46,19 @@ const removeKeyMock = vi.mocked(removeOpenRouterKey);
 const provisionSessionMock = vi.mocked(provisionSubscriptionSession);
 const businessAccountsMock = vi.mocked(getBusinessAccounts);
 const businessAccountUsageMock = vi.mocked(getBusinessAccountUsage);
-const authStoreMock = vi.mocked(useAuthStore);
+// Keep the reactive store in the test so the action and displayed error
+// follow the same path as an actual authentication failure.
+beforeEach(() => {
+  vi.clearAllMocks();
+  useAuthStore.setState(useAuthStore.getInitialState());
+});
 
 describe("AccountSection", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     sessionMock.mockResolvedValue({ configured: false });
     summaryMock.mockResolvedValue({ configured: false, plan_tier: "free" });
     businessAccountsMock.mockResolvedValue({ accounts: [] });
     businessAccountUsageMock.mockResolvedValue({ business_account_id: "", billing_period: "", tier: "free", limits: {}, usage: {}, reserved: {}, remaining: {}, display_credits: {} });
-    authStoreMock.mockReturnValue({
-      error: null,
-      initialize: vi.fn().mockResolvedValue(undefined),
-      signIn: vi.fn().mockResolvedValue(undefined),
-      signOut: vi.fn().mockResolvedValue(undefined),
-    } as never);
   });
 
   it("explains the signed-out local-first experience", async () => {
@@ -134,7 +135,11 @@ describe("AccountSection", () => {
     await waitFor(() => { expect(screen.getByText(/OpenRouter key removed/)).toBeInTheDocument(); });
   });
 
-  it("opens the hosted billing and pricing pages in a new tab", async () => {
+  it("compares plans locally and keeps the hosted billing destination explicit", async () => {
+    vi.mocked(getSubscriptionPlans).mockResolvedValueOnce([
+      { name:"Test monthly",tier:"solo",cents:1250,currency:"USD",period:"month",monthlyCredits:50,creditLabel:"credits",intro:false },
+      { name:"Test yearly",tier:"solo",cents:11000,currency:"USD",period:"year",monthlyCredits:50,creditLabel:"credits",intro:false },
+    ]);
     const openSpy = vi.fn();
     vi.stubGlobal("open", openSpy);
     try {
@@ -142,12 +147,39 @@ describe("AccountSection", () => {
       await waitFor(() => { expect(screen.getByText("Manage billing")).toBeInTheDocument(); });
       fireEvent.click(screen.getByText("Manage billing"));
       fireEvent.click(screen.getByText("Compare plans"));
-      expect(openSpy).toHaveBeenCalledTimes(2);
+      expect(await screen.findByText("Test monthly")).toBeVisible();
+      expect(screen.getByText(/12.50.*month/)).toBeVisible();
+      fireEvent.click(screen.getByRole("tab", { name:"Yearly" }));
+      expect(screen.getByText("Test yearly")).toBeVisible();
+      expect(screen.queryByText("Test monthly")).toBeNull();
+      expect(openSpy).toHaveBeenCalledTimes(1);
       expect(String(openSpy.mock.calls[0]?.[0] ?? "")).toContain("/account");
-      expect(String(openSpy.mock.calls[1]?.[0] ?? "")).toContain("/pricing");
+      expect(screen.getByRole("link",{name:"Review plans on Vrooli"})).toHaveAttribute("href",expect.stringMatching(/\/pricing$/));
       expect(openSpy.mock.calls[0]?.[1]).toBe("_blank");
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    ["apple-store", "https://apps.apple.com/account/subscriptions"],
+    ["google-play", "https://play.google.com/store/account/subscriptions"],
+    ["microsoft-store", "https://account.microsoft.com/services"],
+    ["unknown", ""],
+  ] as const)("limits %s billing to its own manager", async (channel, url) => {
+    const previous = { ...distributionPolicy };
+    Object.assign(distributionPolicy, policyFor(channel));
+    try {
+      render(<AccountSection />);
+      if (url) {
+        expect(await screen.findByRole("link", { name: /Manage subscriptions with/ })).toHaveAttribute("href", url);
+      } else {
+        expect(await screen.findByText("Subscription changes are unavailable in this edition.")).toBeVisible();
+      }
+      expect(screen.queryByText("Manage billing")).toBeNull();
+      expect(screen.queryByText("Compare plans")).toBeNull();
+    } finally {
+      Object.assign(distributionPolicy, previous);
     }
   });
 
@@ -162,17 +194,11 @@ describe("AccountSection", () => {
   });
 
   it("shows structured sign-in failure details and its request reference", async () => {
-    authStoreMock.mockReturnValue({
-      error: null,
-      initialize: vi.fn().mockResolvedValue(undefined),
-      signIn: vi.fn().mockResolvedValue({
-        message: "Identity provider is unavailable",
-        code: "oauth_unavailable",
-        category: "dependency",
-        requestId: "request-auth-12",
-      }),
-      signOut: vi.fn().mockResolvedValue(undefined),
-    } as never);
+    vi.mocked(startSignIn).mockRejectedValueOnce(new APIError(503, {
+      message: "Identity provider is unavailable",
+      code: "oauth_unavailable",
+      category: "dependency",
+    }, "request-auth-12"));
 
     render(<AccountSection />);
     await waitFor(() => { expect(screen.getByText("Sign in")).toBeInTheDocument(); });
@@ -183,30 +209,21 @@ describe("AccountSection", () => {
   });
 
   it("delegates successful sign-out to the auth store", async () => {
-    const authSignOut = vi.fn().mockResolvedValue(undefined);
-    authStoreMock.mockReturnValue({
-      error: null,
-      initialize: vi.fn().mockResolvedValue(undefined),
-      signIn: vi.fn().mockResolvedValue(undefined),
-      signOut: authSignOut,
-    } as never);
     sessionMock.mockResolvedValue({ configured: true });
     summaryMock.mockResolvedValue({ configured: true, status: "active", plan_tier: "pro" });
     render(<AccountSection />);
     await waitFor(() => { expect(screen.getByText("Sign out")).toBeInTheDocument(); });
     fireEvent.click(screen.getByText("Sign out"));
-    await waitFor(() => { expect(authSignOut).toHaveBeenCalledTimes(1); });
+    await waitFor(() => { expect(signOut).toHaveBeenCalledTimes(1); });
     await waitFor(() => { expect(screen.getByText(/Signed out/)).toBeInTheDocument(); });
   });
 
   it("keeps a refused sign-out visible instead of showing success", async () => {
-    const error = { message: "Sign-out could not be confirmed", code: "dependency_unavailable", category: "dependency", requestId: "request-auth-28" };
-    authStoreMock.mockReturnValue({
-      error: null,
-      initialize: vi.fn().mockResolvedValue(undefined),
-      signIn: vi.fn().mockResolvedValue(undefined),
-      signOut: vi.fn().mockResolvedValue(error),
-    } as never);
+    vi.mocked(signOut).mockRejectedValueOnce(new APIError(503, {
+      message: "Sign-out could not be confirmed",
+      code: "dependency_unavailable",
+      category: "dependency",
+    }, "request-auth-28"));
     sessionMock.mockResolvedValue({ configured: true });
     summaryMock.mockResolvedValue({ configured: true, status: "active", plan_tier: "pro" });
 

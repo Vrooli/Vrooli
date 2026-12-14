@@ -39,7 +39,8 @@ import App from "./App";
 import "./surfaces/graph/lib/layout-cache-arm";
 import { API_BASE } from "./lib/api-client";
 import { describeError } from "./lib/error-utils";
-import { ToastProvider } from "./components/ui/toast-provider";
+import { ToastManagerProvider } from "@vrooli/react-component-library/ToastManager/1";
+import { Toast } from "@vrooli/react-component-library/Toast/1";
 import { AudioToolsProvider, createAudioToolsClient, registerScenarioVoiceTransport, useHydrateVoiceConfig } from "./audio-integration";
 import { fetchAudioToolsDiscovery } from "./api/discovery";
 import { AudioUnavailableBanner } from "./components/AudioUnavailableBanner";
@@ -184,14 +185,15 @@ void bootstrapAudioTools().then(({ unavailableReason, featureStatus, featureReas
 <React.StrictMode>
   <SpatialNavProvider controller={spatialNav}>
         <QueryClientProvider client={queryClient}>
-          <ToastProvider>
+          <ToastManagerProvider>
             <AudioToolsProvider client={audioToolsClient} unavailableReason={unavailableReason || undefined} featureStatus={featureStatus} featureReason={featureReason}>
               <AudioUnavailableBanner reason={unavailableReason || undefined} className="m-3" />
               <VoiceConfigHydrator>
                 <App />
               </VoiceConfigHydrator>
             </AudioToolsProvider>
-          </ToastProvider>
+            <Toast />
+          </ToastManagerProvider>
         </QueryClientProvider>
   </SpatialNavProvider>
 </React.StrictMode>

@@ -20,7 +20,10 @@ const codeFactsSeamResolver = "code-facts"
 // scanCodeFactsSeams resolves only seams explicitly assigned to the broker.
 // Literal and directive seams remain in ScanSeams because those facts are not
 // present in the shared graph contract.
-func scanCodeFactsSeams(treeRoot string, seams []compiledSeam) ([]SeamHit, error) {
+func scanCodeFactsSeams(ctx context.Context, treeRoot string, seams []compiledSeam) ([]SeamHit, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	var requested []compiledSeam
 	for _, seam := range seams {
 		if seam.seam.Resolver == codeFactsSeamResolver {
@@ -35,7 +38,7 @@ func scanCodeFactsSeams(treeRoot string, seams []compiledSeam) ([]SeamHit, error
 	if err != nil {
 		return nil, err
 	}
-	baseURL, err := discovery.NewResolver(discovery.ResolverConfig{}).ResolveScenarioURLDefault(context.Background(), "code-facts")
+	baseURL, err := discovery.NewResolver(discovery.ResolverConfig{}).ResolveScenarioURLDefault(ctx, "code-facts")
 	if err != nil {
 		return nil, fmt.Errorf("resolve code-facts: %w", err)
 	}
@@ -52,6 +55,9 @@ func scanCodeFactsSeams(treeRoot string, seams []compiledSeam) ([]SeamHit, error
 		{include: []factsv1.FactFamily{factsv1.FactFamily_FACT_FAMILY_CALLS, factsv1.FactFamily_FACT_FAMILY_REFERENCES}, kind: "call"},
 		{include: []factsv1.FactFamily{factsv1.FactFamily_FACT_FAMILY_SYMBOLS}, kind: "declaration"},
 	} {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		candidates := make([]compiledSeam, 0, len(requested))
 		for _, candidate := range requested {
 			if candidate.seam.Bypass.Kind == familyRequest.kind {
@@ -63,9 +69,15 @@ func scanCodeFactsSeams(treeRoot string, seams []compiledSeam) ([]SeamHit, error
 		}
 		request := &factsv1.DescribeCodeFactsRequest{Target: target, Include: familyRequest.include, UseCache: true, MaxDepth: 1, PageSize: 1000}
 		for page := 0; page < 100; page++ {
-			response, requestErr := describeCodeFactsWithRetry(client, request)
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			response, requestErr := describeCodeFactsWithRetry(ctx, client, request)
 			if requestErr != nil {
 				return nil, fmt.Errorf("describe code facts for %s seams: %w", familyRequest.kind, requestErr)
+			}
+			if err := ctx.Err(); err != nil {
+				return nil, err
 			}
 			for _, fact := range response.Msg.GetFacts() {
 				for _, candidate := range candidates {
@@ -95,17 +107,38 @@ func scanCodeFactsSeams(treeRoot string, seams []compiledSeam) ([]SeamHit, error
 	return hits, nil
 }
 
-func describeCodeFactsWithRetry(client factsconnect.CodeFactsServiceClient, request *factsv1.DescribeCodeFactsRequest) (*connect.Response[factsv1.CodeFactsReport], error) {
+type codeFactsDescriber interface {
+	DescribeCodeFacts(context.Context, *connect.Request[factsv1.DescribeCodeFactsRequest]) (*connect.Response[factsv1.CodeFactsReport], error)
+}
+
+func describeCodeFactsWithRetry(parent context.Context, client codeFactsDescriber, request *factsv1.DescribeCodeFactsRequest) (*connect.Response[factsv1.CodeFactsReport], error) {
 	var response *connect.Response[factsv1.CodeFactsReport]
 	var err error
 	for attempt := 0; attempt < 5; attempt++ {
-		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+		if err := parent.Err(); err != nil {
+			return nil, err
+		}
+		ctx, cancel := context.WithTimeout(parent, 90*time.Second)
 		response, err = client.DescribeCodeFacts(ctx, connect.NewRequest(request))
 		cancel()
+		if parent.Err() != nil {
+			return nil, parent.Err()
+		}
 		if err == nil || (!strings.Contains(err.Error(), "SQLITE_BUSY") && !strings.Contains(err.Error(), "database is locked")) {
 			return response, err
 		}
-		time.Sleep(time.Duration(attempt+1) * 500 * time.Millisecond)
+		timer := time.NewTimer(time.Duration(attempt+1) * 500 * time.Millisecond)
+		select {
+		case <-parent.Done():
+			if !timer.Stop() {
+				select {
+				case <-timer.C:
+				default:
+				}
+			}
+			return nil, parent.Err()
+		case <-timer.C:
+		}
 	}
 	return nil, err
 }

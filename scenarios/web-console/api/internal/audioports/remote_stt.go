@@ -33,9 +33,13 @@ func (r *RemoteSpeechToText) Transcribe(ctx context.Context, audio []byte, opts 
 	if err := r.Client.Ensure(); err != nil {
 		return STTResult{}, audiotools.ErrUnavailable
 	}
+	format := commonv1.AudioFormat(opts.AudioFormat)
+	if format == commonv1.AudioFormat_AUDIO_FORMAT_UNSPECIFIED || format < commonv1.AudioFormat_AUDIO_FORMAT_UNSPECIFIED || format > commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE {
+		format = commonv1.AudioFormat_AUDIO_FORMAT_WAV
+	}
 	req := connect.NewRequest(&sttv1.TranscribeRequest{
 		Audio:                   audio,
-		Format:                  commonv1.AudioFormat_AUDIO_FORMAT_WAV,
+		Format:                  format,
 		Language:                opts.Language,
 		SkipSpeakerVerification: opts.SkipSpeakerVerification,
 		InitialPrompt:           opts.InitialPrompt,
@@ -61,7 +65,10 @@ func (r *RemoteSpeechToText) Transcribe(ctx context.Context, audio []byte, opts 
 	if resp == nil || resp.Msg == nil {
 		return STTResult{}, errors.New("audiotools: empty transcribe response")
 	}
-	return STTResult{Text: resp.Msg.Text}, nil
+	return STTResult{
+		Text: resp.Msg.Text, ProviderTier: int32(resp.Msg.ProviderTier),
+		ProviderID: resp.Msg.ProviderId, ModelID: resp.Msg.ModelId, LatencyMS: resp.Msg.LatencyMs,
+	}, nil
 }
 
 func isTransportFailure(err error) bool {

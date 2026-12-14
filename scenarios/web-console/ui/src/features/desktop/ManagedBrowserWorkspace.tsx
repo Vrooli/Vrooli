@@ -1,3 +1,4 @@
+import { newRequestId } from "../../lib/requestId";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Globe, Hand, History, Keyboard, Loader2, Share2, Undo2 } from "lucide-react";
 import { flushSync } from "react-dom";
@@ -5,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { strings } from "../../consts/strings";
 import { APIError, createFailureSequenceReporter, errorReference, logActionFailure, requireSuccessfulResponse, toErrorInfo } from "../../lib/errors";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import type { BrowserHubPaneHandle } from "./BrowserHubPane";
 import { BrowserPane, type BrowserInputFrame, type BrowserPaneSession } from "./BrowserPane";
 import { ManagedBrowserNavigation, type BrowserHistoryOperation } from "./ManagedBrowserNavigation";
@@ -724,7 +725,7 @@ export function ManagedBrowserWorkspace({
   const createBrowser = (profile?: BrowserSessionProfile) => leaveRunBrowser(() => { void run("workspace_target.browser.create", async () => {
     await release();
     if (!pendingCreation.current || pendingCreation.current.profileId !== profile?.id) {
-      pendingCreation.current = { key: crypto.randomUUID(), profileId: profile?.id };
+      pendingCreation.current = { key: newRequestId(), profileId: profile?.id };
     }
     const response = await browserRequest("", {
       method: "POST",

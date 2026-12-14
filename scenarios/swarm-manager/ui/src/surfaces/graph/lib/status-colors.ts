@@ -23,7 +23,7 @@ type StatusGroup = "neutral" | "active" | "waiting" | "done" | "error" | "termin
 // 90% opaque on the dark slate-950 background is visually nearly identical.
 const STATUS_GROUP_COLORS: Record<StatusGroup, StatusColorClasses> = {
   neutral: {
-    background: "bg-slate-800/90",
+    background: "bg-app-surface-muted/90",
     border: "border-slate-400/70",
     text: "text-slate-200",
   },
@@ -50,7 +50,7 @@ const STATUS_GROUP_COLORS: Record<StatusGroup, StatusColorClasses> = {
   terminal: {
     background: "bg-slate-900/90",
     border: "border-slate-500/50",
-    text: "text-slate-400",
+    text: "text-app-muted-foreground",
   },
 };
 

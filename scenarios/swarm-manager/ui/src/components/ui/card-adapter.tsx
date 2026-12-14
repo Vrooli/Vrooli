@@ -30,9 +30,9 @@ export function Card({
   return (
     <SharedCard
       className={cn(
-        "rounded-xl border border-white/10 bg-slate-800/30",
+        "rounded-xl border border-white/10 bg-app-surface-muted/30",
         paddingClass[padding],
-        interactive && "transition cursor-pointer hover:border-cyan-500/50 hover:bg-slate-800/50",
+        interactive && "transition cursor-pointer hover:border-cyan-500/50 hover:bg-app-surface-muted/50",
         centered && "text-center",
         className,
       )}

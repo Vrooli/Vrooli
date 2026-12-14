@@ -122,14 +122,6 @@ Per-phase timeout/skip overrides should use `workflow`:
 }
 ```
 
-Legacy playbooks seed endpoints and CLI commands are still available while seed
-lifecycle ownership migrates:
-
-```bash
-test-genie playbooks-seed apply --scenario "test-genie"
-test-genie playbooks-seed cleanup --scenario "test-genie" --token "<token>"
-```
-
 ## Failure Behavior
 
 | Condition | Result |

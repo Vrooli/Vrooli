@@ -103,17 +103,17 @@
         },
         {
           "type": "test",
-          "ref": "ui/src/__tests__/tab-bar-rename-group.test.tsx:Add to Group opens the anchored picker, not the manager",
+          "ref": "ui/src/__tests__/group-context-menu.test.tsx:opens the Manage Groups drawer entry",
           "phase": "unit",
           "status": "failing",
-          "notes": "Assignment is in place, not a trip through the drawer"
+          "notes": "The sidebar group context menu keeps group administration reachable"
         },
         {
           "type": "test",
-          "ref": "ui/src/__tests__/tab-bar-rename-group.test.tsx:moves a grouped pane through the same anchored picker",
+          "ref": "ui/src/__tests__/workspaceNavigation.test.ts:anchors a group at its first member and keeps ungrouped panes in place",
           "phase": "unit",
           "status": "failing",
-          "notes": "One picker serves both the add and move cases"
+          "notes": "Group navigation preserves contiguous membership and pane order"
         }
       ]
     },

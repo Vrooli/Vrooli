@@ -318,7 +318,7 @@ class ConnectionBinding(_message.Message):
     def __init__(self, scenario_slug: _Optional[str] = ..., scenario_name: _Optional[str] = ..., context: _Optional[str] = ...) -> None: ...
 
 class Connection(_message.Message):
-    __slots__ = ("id", "connector_id", "connector_name", "display_name", "account_label", "account_identity", "status", "scopes", "bindings", "last_verified_at", "freshness", "reason_code", "next_action", "supported_actions", "credential_authority_ref")
+    __slots__ = ("id", "connector_id", "connector_name", "display_name", "account_label", "account_identity", "status", "scopes", "bindings", "last_verified_at", "freshness", "reason_code", "next_action", "supported_actions", "credential_authority_ref", "provider_checked_at")
     ID_FIELD_NUMBER: _ClassVar[int]
     CONNECTOR_ID_FIELD_NUMBER: _ClassVar[int]
     CONNECTOR_NAME_FIELD_NUMBER: _ClassVar[int]
@@ -334,6 +334,7 @@ class Connection(_message.Message):
     NEXT_ACTION_FIELD_NUMBER: _ClassVar[int]
     SUPPORTED_ACTIONS_FIELD_NUMBER: _ClassVar[int]
     CREDENTIAL_AUTHORITY_REF_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_CHECKED_AT_FIELD_NUMBER: _ClassVar[int]
     id: str
     connector_id: str
     connector_name: str
@@ -349,7 +350,8 @@ class Connection(_message.Message):
     next_action: str
     supported_actions: _containers.RepeatedScalarFieldContainer[ConnectionActionKind]
     credential_authority_ref: str
-    def __init__(self, id: _Optional[str] = ..., connector_id: _Optional[str] = ..., connector_name: _Optional[str] = ..., display_name: _Optional[str] = ..., account_label: _Optional[str] = ..., account_identity: _Optional[str] = ..., status: _Optional[_Union[ConnectionStatus, str]] = ..., scopes: _Optional[_Iterable[_Union[ConnectionScope, _Mapping]]] = ..., bindings: _Optional[_Iterable[_Union[ConnectionBinding, _Mapping]]] = ..., last_verified_at: _Optional[str] = ..., freshness: _Optional[str] = ..., reason_code: _Optional[str] = ..., next_action: _Optional[str] = ..., supported_actions: _Optional[_Iterable[_Union[ConnectionActionKind, str]]] = ..., credential_authority_ref: _Optional[str] = ...) -> None: ...
+    provider_checked_at: str
+    def __init__(self, id: _Optional[str] = ..., connector_id: _Optional[str] = ..., connector_name: _Optional[str] = ..., display_name: _Optional[str] = ..., account_label: _Optional[str] = ..., account_identity: _Optional[str] = ..., status: _Optional[_Union[ConnectionStatus, str]] = ..., scopes: _Optional[_Iterable[_Union[ConnectionScope, _Mapping]]] = ..., bindings: _Optional[_Iterable[_Union[ConnectionBinding, _Mapping]]] = ..., last_verified_at: _Optional[str] = ..., freshness: _Optional[str] = ..., reason_code: _Optional[str] = ..., next_action: _Optional[str] = ..., supported_actions: _Optional[_Iterable[_Union[ConnectionActionKind, str]]] = ..., credential_authority_ref: _Optional[str] = ..., provider_checked_at: _Optional[str] = ...) -> None: ...
 
 class ListConnectionsRequest(_message.Message):
     __slots__ = ("connector_id",)

@@ -540,9 +540,18 @@ func (s *SQLCatalogStore) UpdateLifecycleState(ctx context.Context, sessionID st
 	if err != nil {
 		return err
 	}
+	defer tx.Rollback()
+	if err := UpdateLifecycleStateTx(ctx, tx, sessionID, state); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// UpdateLifecycleStateTx lets startup reconcile the terminal, catalog and
+// publication queue in the same transaction before accepting new sessions.
+func UpdateLifecycleStateTx(ctx context.Context, tx *sql.Tx, sessionID string, state State) error {
 	var fingerprint string
 	if err := tx.QueryRowContext(ctx, `SELECT source_fingerprint FROM conversation_catalog WHERE session_id = ?`, sessionID).Scan(&fingerprint); err != nil {
-		_ = tx.Rollback()
 		if err == sql.ErrNoRows {
 			return nil
 		}
@@ -551,7 +560,6 @@ func (s *SQLCatalogStore) UpdateLifecycleState(ctx context.Context, sessionID st
 	if _, err := tx.ExecContext(ctx, `UPDATE conversation_catalog
 		SET lifecycle_state = ?, lifecycle_version = lifecycle_version + 1
 		WHERE session_id = ?`, string(state), sessionID); err != nil {
-		_ = tx.Rollback()
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO continuity_publication_queue
@@ -561,10 +569,9 @@ func (s *SQLCatalogStore) UpdateLifecycleState(ctx context.Context, sessionID st
 			source_fingerprint=excluded.source_fingerprint, published_fingerprint='',
 			last_error='', updated_at=excluded.updated_at`,
 		sessionID, string(state), fingerprint, formatCatalogTime(time.Now().UTC())); err != nil {
-		_ = tx.Rollback()
 		return err
 	}
-	return tx.Commit()
+	return nil
 }
 
 // EnqueueTombstone keeps a deletion intent after the local catalog row and

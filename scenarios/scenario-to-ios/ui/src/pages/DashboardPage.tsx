@@ -5,6 +5,7 @@ import { DeliveryReadinessCard } from "../features/delivery/DeliveryReadinessCar
 import { useTranslation } from "../i18n";
 import { DeliveryOverview } from "../features/delivery/ExperienceSurfaces";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 /**
  * Dashboard / home page. The delivery card keeps target and readiness
  * dispositions visible without translating backend states into optimistic UI.
@@ -30,7 +31,7 @@ export function DashboardPage() {
         <span role="status" data-testid={selectors.delivery.readinessSummary}>{t(strings.experience.releaseReadiness)}: {t(strings.experience.appleHardwareRequired)}</span>
         <span role="note" data-testid={selectors.delivery.executingNode}>{t(strings.experience.executingNode)}: {t(strings.experience.linuxHost)}</span>
         <span role="status" data-testid={selectors.delivery.rowPromotability}>{t(strings.experience.evidenceGrade)}: {t(strings.experience.semantic)}</span>
-        <button type="button" className="min-h-11" data-testid={selectors.delivery.generateProject}>{t(strings.experience.generateProject)}</button>
+        <Button type="button" data-testid={selectors.delivery.generateProject}>{t(strings.experience.generateProject)}</Button>
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
         <HealthCard />

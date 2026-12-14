@@ -48,7 +48,7 @@ export function deviceScreenBlocked(target: DeviceTarget) {
 export const route = (id: string, action: string) => `/${encodeURIComponent(id)}/${action}`;
 
 export async function getConversationTarget(sessionId: string, signal: AbortSignal): Promise<WorkspaceTargetRef | null> {
-  const response = await authenticatedRestFetch(`/api/v1/workspace/sessions/${encodeURIComponent(sessionId)}/target`, { signal });
+  const response = await authenticatedRestFetch(`/api/v1/workspace/sessions/${encodeURIComponent(sessionId)}/target`, { signal, credentials: "same-origin" });
   if ([401, 403, 404].includes(response.status)) return null;
   const { target } = await (await requireSuccessfulResponse(response, "Could not check the target shared with this conversation.")).json() as { target?: Partial<WorkspaceTargetRef> | null };
   if (target === null) return null;

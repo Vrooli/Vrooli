@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"net"
 	"net/http"
@@ -14,11 +15,14 @@ import (
 	"time"
 
 	_ "github.com/lib/pq"
+	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/health"
+	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/preflight"
 	"seo-optimizer-api/internal/demand"
+	"seo-optimizer-api/internal/duework"
 	"seo-optimizer-api/internal/measurement"
 	schema "seo-optimizer-api/internal/seo"
 )
@@ -55,6 +59,8 @@ var demandStore *demand.SQLStore
 var dataForSEOTrial *demand.DataForSEOTrialGateway
 var measurementService *measurement.Service
 var measurementAlertSink measurement.AlertSink
+var dueWorkStore *duework.Store
+var dueWorkAuth authn.Config
 
 func main() {
 	// Preflight checks - must be first, before any initialization
@@ -92,6 +98,19 @@ func main() {
 	// secret-injected into the process and are never logged or returned.
 	dataForSEOTrial = demand.NewDataForSEOTrialGateway(demand.DataForSEOTrialConfigFromEnv(os.Getenv), demandStore, nil)
 	dataDir := getEnv("SCENARIO_DATA_DIR", filepath.Join("data"))
+	dueWorkStore = duework.NewStore(dataDir)
+	dueWorkAuth, err = authn.FromEnvironment(func(key string) string {
+		if key == "VROOLI_AUTH_SCENARIO_AUDIENCE" && strings.TrimSpace(os.Getenv(key)) == "" {
+			return "scenario-authenticator:seo-optimizer"
+		}
+		return os.Getenv(key)
+	})
+	if err != nil {
+		log.Printf("due-work authentication configuration unavailable; due-work routes will deny requests")
+		dueWorkAuth = authn.Config{}
+	} else if !dueWorkAuth.Enabled() {
+		log.Printf("due-work authentication is not configured; due-work routes will deny requests")
+	}
 	measurementService = measurement.NewService(
 		measurement.NewArchive(filepath.Join(dataDir, "measurement", "archive.jsonl")),
 		measurement.ProviderFromEnv(),
@@ -136,11 +155,150 @@ func main() {
 	http.HandleFunc("/api/measurement/collect", corsMiddleware(measurementCollectHandler))
 	http.HandleFunc("/api/measurement/check-url", corsMiddleware(measurementCheckURLHandler))
 	http.HandleFunc("/api/measurement/provider", corsMiddleware(measurementProviderHandler))
+	http.Handle("/api/v1/due-work", dueWorkReadRoute(dueWorkAuth))
+	http.Handle("/api/v1/due-work/items", dueWorkWriteRoute(dueWorkAuth))
 
 	log.Printf("SEO Optimizer API starting on port %s", port)
 	if err := http.ListenAndServe(":"+port, nil); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// dueWorkHandler serves the durable owner snapshot without consulting Portfolio,
+// Personal Planner, audit execution, or external providers.
+func dueWorkHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if dueWorkStore == nil {
+		http.Error(w, "Due-work store unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	snapshot, err := dueWorkStore.Read(time.Now().UTC(), 24*time.Hour)
+	if err != nil {
+		log.Printf("due-work projection read failed: %v", err)
+		http.Error(w, "Due-work projection unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(snapshot)
+}
+
+func dueWorkReadRoute(config authn.Config) http.Handler {
+	return corsHTTPMiddleware(authn.Middleware(config)(http.HandlerFunc(requireSEOServiceRead(dueWorkHandler))))
+}
+
+func dueWorkWriteRoute(config authn.Config) http.Handler {
+	return corsHTTPMiddleware(authn.Middleware(config)(http.HandlerFunc(requireSameOrigin(dueWorkItemsHandler))))
+}
+
+func corsHTTPMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func requireSEOServiceRead(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		principal, err := authn.RequireService(r.Context())
+		if err != nil {
+			http.Error(w, "Verified service principal required", http.StatusUnauthorized)
+			return
+		}
+		if principal.Source != identity.SourceScenarioAuthenticator {
+			http.Error(w, "Scenario service principal required", http.StatusForbidden)
+			return
+		}
+		if _, err := authn.RequireCapability(r.Context(), "seo-optimizer:read"); err != nil {
+			http.Error(w, "SEO due-work read capability required", http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		next(w, r)
+	}
+}
+
+type dueWorkItemOperationAuthority struct {
+	capability string
+	operation  string
+	target     string
+}
+
+func (a dueWorkItemOperationAuthority) AuthorizeOperation(ctx context.Context, principal identity.Principal, capability, operation, target string) error {
+	if !principal.IsVerified() || principal.Kind != identity.ActorService || principal.Source != identity.SourceScenarioAuthenticator {
+		return authn.ErrOperation
+	}
+	if capability != a.capability || operation != a.operation || target != a.target {
+		return authn.ErrOperation
+	}
+	if _, err := authn.RequireCapability(ctx, capability); err != nil {
+		return err
+	}
+	return nil
+}
+
+type dueWorkUpdateRequest struct {
+	ExpectedSnapshotRevision uint64       `json:"expected_snapshot_revision"`
+	Completeness             string       `json:"completeness"`
+	Item                     duework.Item `json:"item"`
+}
+
+// dueWorkItemsHandler records an owner revision. Downstream consumers use only
+// the read route; writes never run an audit or schedule a timer.
+func dueWorkItemsHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if dueWorkStore == nil {
+		http.Error(w, "Due-work store unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	var req dueWorkUpdateRequest
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&req); err != nil {
+		http.Error(w, "Invalid due-work request", http.StatusBadRequest)
+		return
+	}
+	if err := duework.ValidateItem(req.Item); err != nil {
+		http.Error(w, "Invalid due-work item", http.StatusBadRequest)
+		return
+	}
+	operation := "seo.due_work.upsert"
+	if req.Item.Status == "withdrawn" {
+		operation = "seo.due_work.withdraw"
+	}
+	target := "seo-optimizer:due-work/item/" + req.Item.ID
+	authorizedContext := authn.WithRequestOperationAuthority(r.Context(), dueWorkItemOperationAuthority{
+		capability: "seo-optimizer:write",
+		operation:  operation,
+		target:     target,
+	})
+	if _, err := authn.RequireOperation(authorizedContext, "seo-optimizer:write", operation, target); err != nil {
+		http.Error(w, "SEO due-work operation not authorized", http.StatusForbidden)
+		return
+	}
+	snapshot, err := dueWorkStore.Apply(req.ExpectedSnapshotRevision, req.Item, req.Completeness, time.Now().UTC())
+	if err != nil {
+		if errors.Is(err, duework.ErrConflict) {
+			http.Error(w, "Due-work revision conflict", http.StatusConflict)
+			return
+		}
+		http.Error(w, "Invalid due-work item", http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	_ = json.NewEncoder(w).Encode(snapshot)
 }
 
 func getEnv(key, defaultValue string) string {

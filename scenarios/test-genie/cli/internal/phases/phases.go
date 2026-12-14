@@ -52,6 +52,9 @@ func NormalizeSelection(phases []string) ([]string, error) {
 			continue
 		}
 		if _, exists := allowed[normalizedName]; !exists {
+			if replacement := retiredPhaseReplacement(normalizedName); replacement != "" {
+				return nil, fmt.Errorf("unknown phase '%s'; use '%s' instead", phase, replacement)
+			}
 			return nil, fmt.Errorf("unknown phase '%s' (allowed: %s)", phase, strings.Join(allowedNames, ","))
 		}
 		if _, dup := seen[normalizedName]; dup {
@@ -63,27 +66,20 @@ func NormalizeSelection(phases []string) ([]string, error) {
 	return normalized, nil
 }
 
-// DeprecatedAliasWarnings reports user-facing migration notes for phase names
-// that are still accepted but no longer canonical.
-func DeprecatedAliasWarnings(phases []string) []string {
-	if len(phases) == 0 {
-		return nil
+func retiredPhaseReplacement(name string) string {
+	switch name {
+	case "playbooks", "playbook", "e2e":
+		return "workflow"
+	case "ui-health":
+		return "experience"
+	default:
+		return ""
 	}
-	seen := make(map[string]struct{}, 1)
-	var warnings []string
-	for _, phase := range phases {
-		key := strings.ToLower(strings.TrimSpace(phase))
-		switch key {
-		case "playbooks", "playbook", "e2e":
-			if _, ok := seen["workflow"]; ok {
-				continue
-			}
-			seen["workflow"] = struct{}{}
-			warnings = append(warnings, "phase \"playbooks\" is deprecated; use \"workflow\"")
-		}
-	}
-	return warnings
 }
+
+// DeprecatedAliasWarnings remains for the execute argument shape; retired
+// phase names now fail validation and cannot reach warning output.
+func DeprecatedAliasWarnings([]string) []string { return nil }
 
 // NamesFromDescriptors returns the ordered, normalized list of phase names
 // provided by the server catalog.
@@ -104,7 +100,7 @@ func NamesFromDescriptors(descriptors []Descriptor) []string {
 	return names
 }
 
-// ApplySkip removes any phases present in the skip list, honoring aliases.
+// ApplySkip removes phases present in the skip list.
 func ApplySkip(phases, skip []string) []string {
 	if len(phases) == 0 || len(skip) == 0 {
 		// Still de-duplicate aliases to avoid repeated entries.
@@ -160,13 +156,7 @@ func dedupeNormalized(phases []string) []string {
 
 // NormalizeName lowercases and trims a phase name.
 func NormalizeName(name string) string {
-	key := catalog.NormalizeKey(name)
-	switch key {
-	case "playbooks", "playbook", "e2e":
-		return "workflow"
-	default:
-		return key
-	}
+	return catalog.NormalizeKey(name)
 }
 
 // MakeDescriptorMaps builds lookup maps from phase descriptors.

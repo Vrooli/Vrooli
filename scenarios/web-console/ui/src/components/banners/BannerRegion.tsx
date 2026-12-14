@@ -1,8 +1,9 @@
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BannerRegion as LibraryBannerRegion } from "@vrooli/react-component-library/Banner";
+import { BannerRegion as LibraryBannerRegion } from "@vrooli/react-component-library/Banner/1";
 import type { BannerDamping } from "@vrooli/react-component-library/Banner";
 import { strings } from "../../consts/strings";
-import type { MaybeBanner } from "./types";
+import type { BannerDescriptor, MaybeBanner } from "./types";
 
 export interface BannerRegionProps {
   /** Every possible notice; falsy entries are inactive conditions. */
@@ -29,9 +30,38 @@ export interface BannerRegionProps {
  */
 export default function BannerRegion({ banners, damping }: BannerRegionProps) {
   const { t } = useTranslation();
+
+  // The region is one compact notice surface. Closing it dismisses every
+  // notice that was active at that moment, rather than revealing the next
+  // condition behind it. New conditions still appear, and a dismissed
+  // condition becomes eligible again after it has cleared.
+  const activeIds = banners.flatMap((banner) => banner ? [banner.id] : []);
+  const activeIdsKey = [...activeIds].sort().join("\u0000");
+  const [dismissedIds, setDismissedIds] = useState<ReadonlySet<string>>(() => new Set());
+
+  useEffect(() => {
+    const current = new Set(activeIdsKey ? activeIdsKey.split("\u0000") : []);
+    setDismissedIds((previous) => {
+      const next = new Set([...previous].filter((id) => current.has(id)));
+      return next.size === previous.size ? previous : next;
+    });
+  }, [activeIdsKey]);
+
+  const visibleBanners: MaybeBanner[] = banners.map((banner) => {
+    if (!banner || dismissedIds.has(banner.id)) return null;
+    const descriptor = banner as BannerDescriptor;
+    return {
+      ...descriptor,
+      onDismiss: () => {
+        descriptor.onDismiss?.();
+        setDismissedIds((previous) => new Set([...previous, ...activeIds]));
+      },
+    };
+  });
+
   return (
     <LibraryBannerRegion
-      banners={banners}
+      banners={visibleBanners}
       damping={damping}
       ariaLabel={t(strings.banners.regionLabel)}
       // The library's default concatenates the count with an English phrase.

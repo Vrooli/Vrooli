@@ -87,24 +87,6 @@ func NewRunner(resolver ProviderResolver, client ProviderClient, clk schedule.Cl
 	return &Runner{resolver: resolver, client: client, clock: clk, newID: newID, evidence: readers}
 }
 
-func (r *Runner) comparisonIdentity(ctx context.Context, suite *evalv1.EvalSuite, snapshot *evalv1.ConfigSnapshot, denominator *evalv1.FixedDenominatorSnapshot, persisted bool) *evalv1.EvaluationIdentity {
-	caller := CallerIdentity{}
-	if r.evidence.Caller != nil {
-		if resolved, err := r.evidence.Caller.ResolveCallerIdentity(ctx, suite); err == nil {
-			caller = resolved
-		}
-	}
-	var validation *CorpusValidationRecord
-	if r.evidence.Validation != nil {
-		validation, _ = r.evidence.Validation.LatestCorpusValidation(ctx, suite.GetSuiteId())
-	}
-	identity := BuildComparisonIdentity(suite, snapshot, caller, validation, r.clock.Now())
-	if persisted {
-		identity = BindFixedDenominatorIdentity(identity, denominator)
-	}
-	return identity
-}
-
 // Run executes every case in suite against the suite's provider and returns a
 // tagged, self-describing EvalRun. It returns an error only when the provider
 // cannot be resolved (the suite references an unregistered provider). An
@@ -141,25 +123,19 @@ func (r *Runner) run(ctx context.Context, suite *evalv1.EvalSuite, tag string, l
 	if suite == nil {
 		return nil, fmt.Errorf("nil suite")
 	}
-	var denominatorSnapshot *evalv1.FixedDenominatorSnapshot
-	var denominator aisearch.FixedDenominator
+	reader := r.evidence.Denominators
 	var validation *CorpusValidationRecord
-	var persistedDenominator bool
-	var err error
 	if routingBaseline {
+		var err error
 		validation, err = routingBaselineValidation(ctx, r.evidence.Validation, suite, r.clock.Now())
-	} else {
-		denominatorSnapshot, denominator, persistedDenominator, err = r.fixedDenominator(ctx, suite)
+		if err != nil {
+			return nil, err
+		}
+		reader = nil
 	}
+	evaluationSuite, denominator, err := prepareEvaluationSuite(ctx, suite, reader)
 	if err != nil {
 		return nil, err
-	}
-	evaluationSuite := suite
-	if denominatorSnapshot != nil {
-		evaluationSuite, err = SuiteWithFixedDenominator(suite, denominatorSnapshot)
-		if err != nil {
-			return nil, fmt.Errorf("prepare fixed denominator suite: %w", err)
-		}
 	}
 	desc, err := r.resolver.Get(ctx, suite.GetProviderId())
 	if err != nil {
@@ -188,22 +164,12 @@ func (r *Runner) run(ctx context.Context, suite *evalv1.EvalSuite, tag string, l
 	var firstFailure string
 	var reportedDegradations int
 	var missingDegradationEvidence bool
-	var fixedDenominatorGrade *aisearch.SuiteReport
 	for _, c := range evaluationSuite.GetCases() {
 		// Candidate and unreviewed generated cases are not acceptance evidence.
 		// Keep an explicit result for operator visibility, but do not call the
 		// provider or let the case affect quality or latency.
-		if isExcludedEvaluationCase(c) {
-			reason := "candidate excluded from acceptance denominator"
-			if c != nil && slices.Contains(c.GetTags(), aisearch.TagGenerated) {
-				reason = "generated case excluded until owner review"
-			}
-			results = append(results, &evalv1.CaseResult{
-				CaseId:        c.GetCaseId(),
-				Outcome:       "n/a",
-				OutcomeReason: reason,
-				AttemptCount:  0,
-			})
+		if excluded := excludedCaseResult(c, "candidate excluded from acceptance denominator"); excluded != nil {
+			results = append(results, excluded)
 			latencies = append(latencies, 0)
 			continue
 		}
@@ -254,16 +220,9 @@ func (r *Runner) run(ctx context.Context, suite *evalv1.EvalSuite, tag string, l
 		cr.LatencyMs = int32(latencies[len(latencies)-1])
 		results = append(results, cr)
 	}
-	if denominatorSnapshot != nil {
-		searchSuite := aisearch.TestSuite{SuiteID: denominator.SuiteID, Cases: denominator.Cases}
-		policy := aisearch.DefaultScoringPolicy
-		policy.GateK, policy.DeepK = int(effLimit), int(effLimit)
-		grade, gradeErr := aisearch.GradeSuiteOnFixedDenominator(ctx, preloaded, searchSuite, denominator, policy)
-		if gradeErr != nil {
-			return nil, fmt.Errorf("grade fixed denominator: %w", gradeErr)
-		}
-		fixedDenominatorGrade = &grade
-		applyFixedDenominatorGrade(results, grade)
+	fixedDenominatorGrade, err := denominator.grade(ctx, preloaded, effLimit, results, false)
+	if err != nil {
+		return nil, err
 	}
 
 	var identity *evalv1.EvaluationIdentity
@@ -273,7 +232,7 @@ func (r *Runner) run(ctx context.Context, suite *evalv1.EvalSuite, tag string, l
 		identity.DenominatorCaseIds = nil
 		identity.DenominatorSha256 = ""
 	} else {
-		identity = r.comparisonIdentity(ctx, suite, snapshot, denominatorSnapshot, persistedDenominator)
+		identity = r.evidence.comparisonIdentity(ctx, suite, snapshot, denominator, r.clock, true)
 	}
 	run := &evalv1.EvalRun{
 		RunId:              r.newID(),
@@ -289,9 +248,6 @@ func (r *Runner) run(ctx context.Context, suite *evalv1.EvalSuite, tag string, l
 	}
 	applyFixedDenominatorMetrics(run.Aggregate, fixedDenominatorGrade)
 	run.Aggregate.UnavailableCases = int32(len(unavailable))
-	if run.Aggregate.GradedCases > 0 {
-		run.Aggregate.PassRate = float64(run.Aggregate.Met) / float64(run.Aggregate.GradedCases)
-	}
 	if firstFailure != "" {
 		run.Degraded = true
 		run.DegradedReason = firstFailure
@@ -314,32 +270,6 @@ func (r *Runner) run(ctx context.Context, suite *evalv1.EvalSuite, tag string, l
 		}
 	}
 	return run, nil
-}
-
-func (r *Runner) fixedDenominator(ctx context.Context, suite *evalv1.EvalSuite) (*evalv1.FixedDenominatorSnapshot, aisearch.FixedDenominator, bool, error) {
-	return resolveFixedDenominator(ctx, suite, r.evidence.Denominators, r.clock.Now())
-}
-
-func applyFixedDenominatorGrade(results []*evalv1.CaseResult, grade aisearch.SuiteReport) {
-	byID := make(map[string]*evalv1.CaseResult, len(results))
-	for _, result := range results {
-		byID[result.GetCaseId()] = result
-	}
-	for _, report := range grade.PerCase {
-		result := byID[report.CaseID]
-		if result == nil || result.GetOutcome() == "error" || result.GetOutcome() == "unavailable" {
-			continue
-		}
-		result.ExpectedRank = int32(report.ExpectedRank)
-		result.ObservedTopScore = report.ObservedTopScore
-		if report.Outcome == aisearch.CaseOutcomeHit {
-			result.Outcome = "met"
-			result.OutcomeReason = "fixed-denominator expected document retrieved"
-		} else {
-			result.Outcome = "below_expectation"
-			result.OutcomeReason = "fixed-denominator expected document missing"
-		}
-	}
 }
 
 // effectiveLimit is the per-case fetch depth: the explicit request limit when
@@ -458,12 +388,10 @@ func scoredToSearchResults(top []*evalv1.ScoredHit) []aisearch.SearchResult {
 // descriptive summary, not a verdict.
 func aggregate(suite *evalv1.EvalSuite, results []*evalv1.CaseResult, latencies []int64) *evalv1.EvalAggregate {
 	tagsByCase := make(map[string][]string, len(suite.GetCases()))
-	statusByCase := make(map[string]string, len(suite.GetCases()))
 	excludedByCase := make(map[string]bool, len(suite.GetCases()))
 	for _, c := range suite.GetCases() {
 		tagsByCase[c.GetCaseId()] = c.GetTags()
-		statusByCase[c.GetCaseId()] = c.GetStatus()
-		excludedByCase[c.GetCaseId()] = isExcludedEvaluationCase(c)
+		excludedByCase[c.GetCaseId()] = IsExcludedEvaluationCase(c)
 	}
 
 	agg := &evalv1.EvalAggregate{Cases: int32(len(results))}
@@ -471,23 +399,20 @@ func aggregate(suite *evalv1.EvalSuite, results []*evalv1.CaseResult, latencies 
 	var strongN int
 	observedLatencies := make([]int64, 0, len(latencies))
 	for i, cr := range results {
-		if statusByCase[cr.GetCaseId()] == "candidate" || excludedByCase[cr.GetCaseId()] {
+		if excludedByCase[cr.GetCaseId()] {
 			continue
 		}
 		if cr.GetAttemptCount() > 0 && i < len(latencies) {
 			observedLatencies = append(observedLatencies, latencies[i])
 		}
+		if IsGradeableOutcome(cr.GetOutcome()) {
+			agg.GradedCases++
+		}
 		switch cr.GetOutcome() {
 		case "met":
 			agg.Met++
-			agg.GradedCases++
 		case "below_expectation":
 			agg.Below++
-			agg.GradedCases++
-		case "above_expectation", "unexpected_hit", "answered_by_sibling", "misrouted", "no_result", "thin_margin":
-			// These are evaluated outcomes even though they are not counted as
-			// successful or below-floor positive cases.
-			agg.GradedCases++
 		}
 		tags := tagsByCase[cr.GetCaseId()]
 		if slices.Contains(tags, "strong") {

@@ -145,6 +145,20 @@ without weakening source freshness for real source edits.
 
 **Refs:** `api/internal/recall/sqlite_source.go`, `api/internal/{facets,journal,forest}/schema.sql`, `docs/internal/PERFORMANCE.md`, Search Hub provider-quality-read evidence from 2026-11-04.
 
+### 2026-12-13 — Supersession mark endpoint contract is incomplete
+
+**Symptom:** `MarkSuperseded` can return success without inserting a mark when the source entry is absent from the requested scope, and it can store a replacement ID that does not identify an entry in that same scope. Callers cannot distinguish a recorded mark from a no-op.
+
+**Root cause:** The repository inserts through `INSERT ... SELECT WHERE EXISTS` but ignores the affected-row count and never validates the replacement endpoint. The approved PRD and decision log do not define missing-entry, cross-scope replacement, or repeated-mark semantics, so the correct error and retry behavior remain undecided.
+
+**Workaround:** Treat a nil response as unverified until the behavior is specified; do not use this operation as a cross-source case relation.
+
+**Real fix:** Record the owner-approved endpoint and retry contract, then implement it with focused tests. Preserve scope isolation and append-only source history.
+
+**Owner:** Source Ledger.
+
+**Refs:** `api/internal/facets/sqlite.go:335`, `api/internal/facets/service_test.go:213`, `api/internal/recall/sqlite_source_test.go:360`, `packages/proto/schemas/source-ledger/v1/facets/facets.proto:105`, `docs/internal/DECISIONS.md`, `PRD.md`.
+
 ## Architecture Drift
 
 Use this section for deferred findings from `architecture-lenses`.

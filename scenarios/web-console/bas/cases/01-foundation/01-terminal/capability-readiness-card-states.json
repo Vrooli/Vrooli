@@ -22,7 +22,7 @@
     "settings": { "viewport_width": 1440, "viewport_height": 900 },
     "nodes": [
       { "id": "open-workspace", "action": { "type": "ACTION_TYPE_SUBFLOW", "subflow": { "workflow_path": "actions/open-workspace.json" } } },
-      { "id": "open-launcher", "action": { "type": "ACTION_TYPE_CLICK", "click": { "selector": "[data-testid='new-terminal-button'], [data-testid='toolbar-new'], [data-testid='workspace-sidebar-new'], [data-testid='tab-bar-new']" } } },
+      { "id": "open-launcher", "action": { "type": "ACTION_TYPE_CLICK", "click": { "selector": "[data-testid='new-terminal-button'], [data-testid='toolbar-new'], [data-testid='workspace-sidebar-new']" } } },
       { "id": "wait-grid", "action": { "type": "ACTION_TYPE_WAIT", "wait": { "selector": "[data-testid='launcher-agent-grid']", "state": "WAIT_STATE_VISIBLE", "timeout_ms": 15000 } } },
       { "id": "open-agent-management", "action": { "type": "ACTION_TYPE_CLICK", "click": { "selector": "[data-testid='launcher-manage-agents']" } } },
       { "id": "assert-readiness-vocabulary", "action": { "type": "ACTION_TYPE_EVALUATE", "evaluate": { "expression": "(() => { const allowed = new Set(['ready','missing','not-applicable','unknown','installing']); const cards = [...document.querySelectorAll(\"[data-testid='launcher-agent-management'] [data-capability-id]\")]; const valid = cards.length > 0 && cards.every((card) => allowed.has(card.getAttribute('data-capability-state') || '')); const readyVersioned = cards.filter((card) => card.getAttribute('data-capability-state') === 'ready').every((card) => Boolean(card.getAttribute('data-capability-version'))); document.body.setAttribute('data-capability-readiness-valid', valid && readyVersioned ? 'true' : 'false'); })()" } } },

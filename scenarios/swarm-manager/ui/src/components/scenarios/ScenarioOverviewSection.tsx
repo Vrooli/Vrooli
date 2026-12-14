@@ -1,5 +1,6 @@
 import { ArrowRight, ClipboardList, Package, ShieldCheck } from "lucide-react";
 import { TagList } from "../ui/tag-list";
+import { ProgressFill } from "../ui/progress-fill";
 import { DetailSection } from "../detail/DetailSection";
 import { ReviewClassificationBadge } from "./ReviewClassificationBadge";
 import { capitalize } from "../../lib";
@@ -63,7 +64,7 @@ export function ScenarioOverviewSection({
               {capitalize(scenario.status)}
             </span>
             <span
-              className="rounded-full bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-300"
+              className="rounded-full bg-app-surface-muted px-2.5 py-1 text-xs font-medium text-slate-300"
               data-testid={testIds ? selectors.scenarioDetails.priority : undefined}
             >
               P{scenario.priority}
@@ -80,7 +81,7 @@ export function ScenarioOverviewSection({
                 showTimestamp
               />
             ) : (
-              <span className="rounded-full bg-slate-500/20 px-2 py-0.5 text-xs text-slate-400">
+              <span className="rounded-full bg-slate-500/20 px-2 py-0.5 text-xs text-app-muted-foreground">
                 Not reviewed
               </span>
             )}
@@ -111,11 +112,8 @@ export function ScenarioOverviewSection({
                   <span>Delivery readiness</span>
                   <span className="text-slate-300">{scenario.completenessScore}%</span>
                 </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-slate-800">
-                  <div
-                    className="h-full bg-gradient-to-r from-cyan-500 to-purple-500"
-                    style={{ width: `${scenario.completenessScore}%` }}
-                  />
+                <div className="h-1.5 overflow-hidden rounded-full bg-app-surface-muted">
+                  <ProgressFill value={scenario.completenessScore} gradientColors={["text-cyan-500", "text-purple-500"]} />
                 </div>
               </div>
             )}
@@ -136,13 +134,13 @@ export function ScenarioOverviewSection({
             type="button"
             onClick={onOpenWork}
             disabled={!onOpenWork}
-            className="group flex min-w-0 items-start gap-3 px-4 py-4 text-left transition-colors hover:bg-slate-800/35 disabled:cursor-default disabled:hover:bg-transparent lg:px-5"
+            className="group flex min-w-0 items-start gap-3 px-4 py-4 text-left transition-colors hover:bg-app-surface-muted/35 disabled:cursor-default disabled:hover:bg-transparent lg:px-5"
             data-testid="scenario-overview-work-link"
           >
             <span className="rounded-lg bg-cyan-500/10 p-2 text-cyan-300"><ClipboardList className="h-4 w-4" /></span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-medium text-slate-100">Planned work</span>
-              <span className="mt-0.5 block text-xs leading-5 text-slate-400">See goals, backlog items, and the work still outside a goal.</span>
+              <span className="mt-0.5 block text-xs leading-5 text-app-muted-foreground">See goals, backlog items, and the work still outside a goal.</span>
             </span>
             <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-slate-600 transition-transform group-hover:translate-x-0.5 group-hover:text-cyan-300" />
           </button>
@@ -150,13 +148,13 @@ export function ScenarioOverviewSection({
             type="button"
             onClick={onOpenQuality}
             disabled={!onOpenQuality}
-            className="group flex min-w-0 items-start gap-3 border-t border-slate-800/80 px-4 py-4 text-left transition-colors hover:bg-slate-800/35 disabled:cursor-default disabled:hover:bg-transparent sm:border-l sm:border-t-0 lg:px-5"
+            className="group flex min-w-0 items-start gap-3 border-t border-slate-800/80 px-4 py-4 text-left transition-colors hover:bg-app-surface-muted/35 disabled:cursor-default disabled:hover:bg-transparent sm:border-l sm:border-t-0 lg:px-5"
             data-testid="scenario-overview-quality-link"
           >
             <span className="rounded-lg bg-violet-500/10 p-2 text-violet-300"><ShieldCheck className="h-4 w-4" /></span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-medium text-slate-100">Quality evidence</span>
-              <span className="mt-0.5 block text-xs leading-5 text-slate-400">{qualityLabel}. Review Test Genie findings and create governed remediation.</span>
+              <span className="mt-0.5 block text-xs leading-5 text-app-muted-foreground">{qualityLabel}. Review Test Genie findings and create governed remediation.</span>
             </span>
             <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-slate-600 transition-transform group-hover:translate-x-0.5 group-hover:text-violet-300" />
           </button>

@@ -4,7 +4,8 @@ import { vi, beforeEach, afterEach } from "vitest";
 import { initSpatialNav, getSpatialNav } from "@vrooli/iframe-bridge/spatial";
 import { createElement } from "react";
 import { configureTestProviders, installJsdomTestEnvironment } from "@vrooli/api-base/testing";
-import { ToastProvider } from "./components/ui/toast-provider";
+import { ToastManagerProvider } from "@vrooli/react-component-library/ToastManager/1";
+import { Toast } from "@vrooli/react-component-library/Toast/1";
 import { registerScenarioVoiceTransport } from "./audio-integration";
 
 // Vitest's jsdom AbortSignal is a different realm from Node's native Request.
@@ -32,7 +33,7 @@ beforeEach(() => {
 });
 afterEach(() => { getSpatialNav()?.dispose(); });
 
-configureTestProviders((children) => createElement(ToastProvider, null, children));
+configureTestProviders((children) => createElement(ToastManagerProvider, null, children, createElement(Toast)));
 
 installJsdomTestEnvironment();
 if (typeof window !== "undefined") window.scrollTo = () => undefined;

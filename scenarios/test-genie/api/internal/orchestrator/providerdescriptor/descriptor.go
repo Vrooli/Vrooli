@@ -15,6 +15,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v5"
 	"github.com/vrooli/maturity-go/assessment"
 	"github.com/vrooli/maturity-go/dimensions"
+	repocontract "github.com/vrooli/repo-contract-go"
 
 	"test-genie/internal/orchestrator/phasekeys"
 	"test-genie/internal/orchestrator/phasepolicy"
@@ -43,7 +44,7 @@ const (
 var evidenceKindPattern = regexp.MustCompile(`^[a-z0-9]+(?:[._-][a-z0-9]+)*$`)
 var evidenceProducerNamePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
 var evidenceProducerPlaceholderPattern = regexp.MustCompile(`\{([^{}]+)\}`)
-var scenarioScopePattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+var endpointVariantPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 
 type Descriptor struct {
 	SchemaVersion string `json:"schemaVersion"`
@@ -328,19 +329,35 @@ func Load(opts LoadOptions) LoadResult {
 		if repoRoot == "" {
 			repoRoot = "."
 		}
-		scenarioGlob := "*"
+		scenariosDir := filepath.Join(repoRoot, "scenarios")
 		if opts.Scenario != "" {
-			if !scenarioScopePattern.MatchString(opts.Scenario) {
+			if !repocontract.IsScenarioSlug(opts.Scenario) {
 				return LoadResult{Diagnostics: []Diagnostic{{Code: "invalid_scenario_scope", Message: fmt.Sprintf("scenario scope %q must be a scenario slug", opts.Scenario)}}}
 			}
-			scenarioGlob = opts.Scenario
+			matches, err := filepath.Glob(filepath.Join(scenariosDir, opts.Scenario, ".vrooli", "test-genie*.json"))
+			if err != nil {
+				diagnostics = append(diagnostics, Diagnostic{Code: "glob_failed", Message: err.Error()})
+				return LoadResult{Diagnostics: diagnostics}
+			}
+			paths = matches
+		} else {
+			entries, err := os.ReadDir(scenariosDir)
+			if err != nil && !errors.Is(err, os.ErrNotExist) {
+				diagnostics = append(diagnostics, Diagnostic{Code: "scenario_directory_read_failed", Message: err.Error()})
+				return LoadResult{Diagnostics: diagnostics}
+			}
+			for _, entry := range entries {
+				if !entry.IsDir() || !repocontract.IsScenarioSlug(entry.Name()) {
+					continue
+				}
+				matches, err := filepath.Glob(filepath.Join(scenariosDir, entry.Name(), ".vrooli", "test-genie*.json"))
+				if err != nil {
+					diagnostics = append(diagnostics, Diagnostic{Code: "glob_failed", Message: err.Error()})
+					return LoadResult{Diagnostics: diagnostics}
+				}
+				paths = append(paths, matches...)
+			}
 		}
-		matches, err := filepath.Glob(filepath.Join(repoRoot, "scenarios", scenarioGlob, ".vrooli", "test-genie*.json"))
-		if err != nil {
-			diagnostics = append(diagnostics, Diagnostic{Code: "glob_failed", Message: err.Error()})
-			return LoadResult{Diagnostics: diagnostics}
-		}
-		paths = matches
 	}
 	sort.Strings(paths)
 
@@ -714,7 +731,7 @@ func validateDescriptor(d *Descriptor) []Diagnostic {
 	if d.Validation.Contract != "scenario-validation/v1" {
 		add("invalid_validation_contract", "validation.contract must be scenario-validation/v1")
 	}
-	if variant := strings.TrimSpace(d.Validation.EndpointVariant); variant != "" && !scenarioScopePattern.MatchString(variant) {
+	if variant := strings.TrimSpace(d.Validation.EndpointVariant); variant != "" && !endpointVariantPattern.MatchString(variant) {
 		add("invalid_validation_endpoint_variant", "validation.endpointVariant must be a lower-case runtime variant name")
 	}
 	out = append(out, validateEvidenceProducers(d)...)

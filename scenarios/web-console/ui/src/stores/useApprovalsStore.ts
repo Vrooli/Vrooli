@@ -9,7 +9,7 @@ import { create } from "zustand";
  *     subscribe to. A polling query (useApprovals) writes it; the
  *     FloatingToolbar badge and the Workspace banner each read only this number
  *     so a change re-renders just those, never the whole tree. This mirrors the
- *     TabUnreadBadge isolation pattern (components/TabBar.tsx).
+ *     per-session unread badge isolation pattern (SessionSidebar).
  *
  *  2. The deep-link slice — web-console has NO router, so a push/chat link that
  *     should land on one decision is parsed at boot (parseApprovalsDeepLink

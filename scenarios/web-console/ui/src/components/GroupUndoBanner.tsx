@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { strings } from "../consts/strings";
 import { UNDO_WINDOW_MS } from "../hooks/useGroupActions";
 import { useWorkspaceStore } from "../stores/useWorkspaceStore";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import ErrorBanner from "./ErrorBanner";
 
 // [REQ:P0-014f] Group Auto-Close With Undo
@@ -61,8 +61,7 @@ export default function GroupUndoBanner({ onUndo, onRetryClose, onDismiss }: Gro
     <div
       data-testid="group-undo-banner"
       role="status"
-      style={{ zIndex: "calc(var(--layer-alert) + 1)" }}
-      className="pointer-events-auto fixed inset-x-4 bottom-4 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-wc-default bg-wc-surface-raised px-4 py-3 shadow-xl sm:inset-x-auto sm:start-1/2 sm:-translate-x-1/2"
+      className="pointer-events-auto fixed inset-x-4 bottom-4 z-[calc(var(--layer-alert)+1)] mx-auto flex max-w-md items-center gap-3 rounded-xl border border-wc-default bg-wc-surface-raised px-4 py-3 shadow-xl sm:inset-x-auto sm:start-1/2 sm:-translate-x-1/2"
     >
       {snapshot && <span
         className="h-2.5 w-2.5 shrink-0 rounded-full"

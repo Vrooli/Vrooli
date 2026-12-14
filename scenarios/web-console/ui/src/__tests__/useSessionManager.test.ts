@@ -30,7 +30,8 @@ async function flushHydration() {
 }
 
 // Mock the API modules
-vi.mock("../api/sessions", () => ({
+vi.mock("../api/sessions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../api/sessions")>()),
   createSession: vi.fn(),
   listSessions: vi.fn(),
   archiveSession: vi.fn(),
@@ -41,16 +42,6 @@ vi.mock("../api/sessions", () => ({
 vi.mock("../api/workspace", () => ({
   getWorkspaceLayout: vi.fn().mockResolvedValue({ active_pane: "", panes: [], groups: [], roles: [] }),
   updateWorkspacePane: vi.fn().mockResolvedValue({}),
-}));
-
-vi.mock("../lib/errors", () => ({
-  toErrorInfo: vi.fn((err: unknown) => ({
-    code: "test_error",
-    message: String(err),
-    category: "test",
-    recovery: "retry",
-    retry: false,
-  })),
 }));
 
 // [REQ:P0-001b] Independent Pane Session Lifecycle
@@ -178,6 +169,32 @@ describe("useSessionManager", () => {
     expect(useWorkspaceStore.getState().panes.map((pane) => pane.sessionId).sort()).toEqual(["known", "missing"]);
   });
 
+  it("preserves workspace state when the session list alone fails", async () => {
+    const existing = useWorkspaceStore.getState().panes;
+    mockListSessions.mockRejectedValueOnce(new Error("sessions unavailable"));
+    const { result } = renderHook(() => useSessionManager());
+    await flushHydration();
+    expect(result.current.hydrationError?.retry).toBe(true);
+    expect(useWorkspaceStore.getState().panes).toBe(existing);
+    act(() => result.current.clearHydrationError());
+    expect(result.current.hasSessionBaseline).toBe(false);
+  });
+
+  it.each([true, false])("restores Messages from a known live harness with missing pane metadata (layout %s)", async (available) => {
+    const api = await import("../api/workspace");
+    if (!available) vi.mocked(api.getWorkspaceLayout).mockRejectedValueOnce(new Error("offline"));
+    useWorkspaceStore.setState({ panes: [], activePane: null });
+    mockListSessions.mockResolvedValueOnce([extSession("recovered", {
+      recovered: true,
+      activity: { state: "waiting", source: "hook", confidence: 1, since: "2026-12-08T12:00:00Z", harness: "codex" },
+    }), extSession("plain")]);
+    const { result } = renderHook(() => useSessionManager());
+    await flushHydration();
+    expect(result.current.panes.map(p => p.supportsMessagesView)).toEqual([true, false]);
+    expect(useWorkspaceStore.getState().panes.map(p => p.supportsMessagesView)).toEqual([true, false]);
+    expect(result.current.hasSessionBaseline).toBe(true);
+  });
+
   it("surfaces hydrationError when both hydration calls fail", async () => {
     // Simulate the exact regression that prompted this safety net:
     // both calls reject (e.g. proxy misroute, network drop). The hook
@@ -199,12 +216,10 @@ describe("useSessionManager", () => {
     expect(result.current.hydrationError).not.toBeNull();
     expect(result.current.hydrationError?.retry).toBe(true);
     expect(consoleErrorSpy).toHaveBeenCalledWith(
-      "hydratePanes: listSessions failed",
-      expect.any(Error),
+      expect.stringContaining('"operation":"sessions.list"'),
     );
     expect(consoleErrorSpy).toHaveBeenCalledWith(
-      "hydratePanes: getWorkspaceLayout failed",
-      expect.any(Error),
+      expect.stringContaining('"operation":"workspace.layout.load"'),
     );
   });
 
@@ -225,8 +240,7 @@ describe("useSessionManager", () => {
     expect(result.current.isHydrated).toBe(true);
     expect(result.current.hydrationError).toBeNull();
     expect(consoleErrorSpy).toHaveBeenCalledWith(
-      "hydratePanes: getWorkspaceLayout failed",
-      expect.any(Error),
+      expect.stringContaining('"operation":"workspace.layout.load"'),
     );
   });
 
@@ -524,6 +538,42 @@ describe("useSessionManager", () => {
     expect(result.current.panes[0]?.session.id).toBe("ext-focus");
 
     act(() => { useWorkspaceStore.setState({ activePane: null }); });
+  });
+
+  it("does not resurrect an ended session from either startup source", async () => {
+    mockListSessions.mockResolvedValueOnce([extSession("ended"), extSession("alive")]);
+    useWorkspaceStore.setState({ panes: [], activePane: null });
+    const { result } = renderHook(() => useSessionManager());
+    act(() => {
+      result.current.mergeExternalSession(extSession("ended"), true);
+      result.current.endExternalSession("ended");
+    });
+    await flushHydration();
+    expect(result.current.panes.map(p => p.session.id)).toEqual(["alive"]);
+    expect(useWorkspaceStore.getState().panes.map(p => p.sessionId)).toEqual(["alive"]);
+  });
+
+  it("merges the launch response when its own live notification arrived first", async () => {
+    const session = extSession("early", { display_label: "Full metadata" });
+    mockCreateSession.mockResolvedValueOnce(session);
+    const { result } = renderHook(() => useSessionManager());
+    await flushHydration();
+    act(() => result.current.mergeExternalSession(extSession("early"), true));
+    await act(async () => { await result.current.launchSession({ command: "codex" }); });
+    expect(result.current.panes).toHaveLength(1);
+    expect(result.current.panes[0]?.session).toEqual(session);
+    expect(result.current.panes[0]?.supportsMessagesView).toBe(true);
+  });
+
+  it("keeps restored panes when local creation finishes before the startup list", async () => {
+    let finish!: (sessions: SessionInfo[]) => void;
+    mockListSessions.mockImplementationOnce(() => new Promise<SessionInfo[]>(resolve => { finish = resolve; }));
+    mockCreateSession.mockResolvedValueOnce(extSession("local"));
+    const { result } = renderHook(() => useSessionManager());
+    await act(async () => { await result.current.launchSession({ command: "grok" }); });
+    await act(async () => { finish([extSession("existing"), extSession("local")]); });
+    expect(result.current.panes.map(p => p.session.id).sort()).toEqual(["existing", "local"]);
+    expect(result.current.panes.find(p => p.session.id === "local")?.supportsMessagesView).toBe(true);
   });
 
   it("preserves hydrate-once and buffers a pre-hydration external create until flush", async () => {

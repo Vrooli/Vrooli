@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Check } from "lucide-react";
 import { RadioGroup } from "@vrooli/react-component-library/RadioGroup/1";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { strings } from "../../consts/strings";
 import type { PermissionPreset } from "../../api/machines";
 import { PresetGrantDetail } from "./grant";

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "re
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, House, Loader2, Smartphone, Tv } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { mapSurfacePoint, type SurfaceBounds, type SurfaceSize } from "./remoteSurface";
 import { deviceScreenBlocked, type DeviceControllerAction, type DeviceTarget } from "./workspaceTargetAPI";
 import { FloatingTVRemote } from "./FloatingTVRemote";

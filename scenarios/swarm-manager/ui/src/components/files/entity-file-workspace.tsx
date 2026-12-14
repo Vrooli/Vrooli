@@ -209,7 +209,7 @@ export function EntityFileWorkspace({
             </ErrorBoundary>
           ) : (
             <>
-              <div className="flex shrink-0 items-center justify-between border-b border-white/10 bg-slate-800/50 px-3 py-2 sm:px-4 sm:py-3">
+              <div className="flex shrink-0 items-center justify-between border-b border-white/10 bg-app-surface-muted/50 px-3 py-2 sm:px-4 sm:py-3">
                 <span className="text-sm font-medium text-slate-300">No file selected</span>
                 {filesButton}
               </div>

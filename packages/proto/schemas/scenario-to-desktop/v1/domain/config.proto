@@ -292,6 +292,9 @@ message DesktopConfig {
 
   // Owner-provided native module; never arbitrary code or filesystem entrypoints.
   NativeExtension native_extension = 13;
+
+  // Opt-in app distribution channel; omitted values retain direct distribution.
+  string distribution_channel = 14;
 }
 
 // =============================================================================

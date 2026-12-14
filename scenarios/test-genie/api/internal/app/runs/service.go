@@ -571,8 +571,13 @@ func (s *Service) FindRun(ctx context.Context, req *connect.Request[runspb.FindR
 			continue
 		}
 		projection, projectionErr := loadRunProjection(sharedruns.NewIndex(dir), r.RunID)
-		if requireGateQuality && (projectionErr != nil || !toTerminalRunInfo(projection.record, projection.result, projection.descriptors).GetGateQuality()) {
-			continue
+		if requireGateQuality {
+			if projectionErr != nil || projection.result == nil || !projection.result.GateQuality {
+				continue
+			}
+			if wantStatus == sharedruns.StatusPassed && projection.result.Verdict != orchestrator.SuiteVerdictPass {
+				continue
+			}
 		}
 		if matchCurrentSource && (projectionErr != nil || projection.result == nil || !projection.result.SourceStable || projection.result.ConfigurationFingerprint != currentConfiguration) {
 			continue
@@ -758,7 +763,7 @@ func toArtifactRef(scenario, runID string, artifact sharedartifacts.ArtifactRef)
 // manifest. It intentionally does not open findings.json: that artifact owns
 // detailed findings and is accessed only through an explicit artifact route.
 func (s *Service) GetRunFindings(ctx context.Context, req *connect.Request[runspb.GetRunFindingsRequest]) (*connect.Response[runspb.GetRunFindingsResponse], error) {
-	_, dir, err := s.targetDirs(req.Msg.GetTarget())
+	sourceDir, dir, err := s.targetDirs(req.Msg.GetTarget())
 	if err != nil {
 		return nil, err
 	}
@@ -769,6 +774,11 @@ func (s *Service) GetRunFindings(ctx context.Context, req *connect.Request[runsp
 			return nil, connect.NewError(connect.CodeNotFound, err)
 		}
 		runID = latest
+		if !safeRunDirectoryID(runID) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("latest run manifest has an invalid run id"))
+		}
+	} else if !safeRunDirectoryID(runID) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("run_id must be a single path segment"))
 	}
 	manifest, err := executionevidence.ReadManifest(sharedartifacts.RunDir(dir, runID))
 	if err != nil {
@@ -781,14 +791,22 @@ func (s *Service) GetRunFindings(ctx context.Context, req *connect.Request[runsp
 		}
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("read evidence manifest: %w", err))
 	}
+	if manifest.RunID != runID || manifest.Scenario != filepath.Base(sourceDir) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+			"evidence manifest identity does not match requested run %q for target %q", runID, req.Msg.GetTarget(),
+		))
+	}
 	phases := make([]*runspb.RunFindingsPhase, 0, len(manifest.Phases))
 	for _, p := range manifest.Phases {
 		phases = append(phases, &runspb.RunFindingsPhase{
-			Name:              p.Name,
-			Status:            p.Status,
-			FindingSource:     p.FindingSource,
-			PhasePresentation: p.PhasePresentation,
-			FindingsSummary:   p.FindingsSummary,
+			Name:                     p.Name,
+			Status:                   p.Status,
+			FindingSource:            p.FindingSource,
+			PhasePresentation:        p.PhasePresentation,
+			FindingsSummary:          p.FindingsSummary,
+			RuntimeCaptures:          p.RuntimeCaptures,
+			RuntimeCapturesTruncated: p.RuntimeCapturesTruncated,
+			CacheSourceRunId:         p.CacheSourceRunID,
 		})
 	}
 	return connect.NewResponse(&runspb.GetRunFindingsResponse{
@@ -798,6 +816,14 @@ func (s *Service) GetRunFindings(ctx context.Context, req *connect.Request[runsp
 		CompletedAt: manifest.CreatedAt.UTC().Format(time.RFC3339),
 		Phases:      phases,
 	}), nil
+}
+
+// safeRunDirectoryID keeps untrusted request IDs and the mutable latest pointer
+// inside the run directory namespace. Legacy IDs remain readable; this only
+// rejects path and volume separators or dot segments before path construction.
+func safeRunDirectoryID(runID string) bool {
+	return runID != "" && runID != "." && runID != ".." &&
+		!strings.ContainsAny(runID, `/\\`) && !strings.ContainsRune(runID, 0) && filepath.Clean(runID) == runID
 }
 
 // latestRunID reads the lightweight latest manifest. It intentionally does not

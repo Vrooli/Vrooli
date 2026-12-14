@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Loader2, SendHorizontal } from "lucide-react";
 import { IconButton } from "@vrooli/react-component-library/IconButton/3";
-import { InputGroup } from "@vrooli/react-component-library/InputGroup";
+import { InputGroup } from "@vrooli/react-component-library/InputGroup/1";
 import { ToolbarComposerGroup } from "../../components/toolbar/ToolbarComposerGroup";
 import ToolbarSurface from "../../components/toolbar/ToolbarSurface";
 import { ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT, ARROW_UP, ENTER_KEY, ESC_KEY, TAB_KEY } from "../../consts/toolbar-keys";

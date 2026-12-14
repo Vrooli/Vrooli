@@ -2,7 +2,7 @@ import type { CredentialResourceStatus } from "../../lib/api";
 import { percentage } from "../../lib/formatters";
 import type { Intent } from "../../lib/constants";
 import { SeverityBadge } from "./SeverityBadge";
-import { Button } from '@vrooli/react-component-library/Button/2.2.14';
+import { Button } from '@vrooli/react-component-library/Button/2';
 
 export const SecretsRow = ({
   status,
@@ -23,24 +23,24 @@ export const SecretsRow = ({
       : "info";
   const progressColor =
     tone === "good"
-      ? "bg-emerald-400"
+      ? "bg-app-success"
       : tone === "warn"
-      ? "bg-amber-400"
+      ? "bg-app-warning"
       : tone === "danger"
-      ? "bg-red-500"
-      : "bg-cyan-400";
+      ? "bg-app-danger"
+      : "bg-app-info";
 
   return (
-    <div className="flex items-center justify-between rounded-xl border border-white/5 bg-white/5 px-4 py-3">
+    <div className="flex items-center justify-between rounded-xl border border-app-foreground/5 bg-app-foreground/5 px-4 py-3">
       <div>
-        <p className="text-sm font-semibold text-white">{status.resource_name}</p>
-        <p className="text-xs text-white/70">{status.secrets_found}/{status.secrets_total} configured</p>
+        <p className="text-sm font-semibold text-app-foreground">{status.resource_name}</p>
+        <p className="text-xs text-app-foreground/70">{status.secrets_found}/{status.secrets_total} configured</p>
         {missingCount > 0 ? (
-          <p className="text-[11px] text-amber-200">Missing {missingCount} secret{missingCount !== 1 ? "s" : ""}</p>
+          <p className="text-[11px] text-app-warning">Missing {missingCount} secret{missingCount !== 1 ? "s" : ""}</p>
         ) : null}
       </div>
       <div className="flex w-1/2 flex-col items-end gap-2">
-        <div className="h-2 w-full rounded-full bg-white/10">
+        <div className="h-2 w-full rounded-full bg-app-foreground/10">
           <div className={`h-2 rounded-full ${progressColor}`} style={{ width: `${configuredPercent}%` }} />
         </div>
         <div className="flex items-center gap-2 text-sm">
@@ -53,7 +53,7 @@ export const SecretsRow = ({
             variant="secondary"
             className="text-[11px]"
             onClick={() => onOpenResource(status.resource_name)}
-           style={({ background: "transparent" })}>
+           data-style-background="transparent">
             Open Workbench
           </Button>
         ) : null}

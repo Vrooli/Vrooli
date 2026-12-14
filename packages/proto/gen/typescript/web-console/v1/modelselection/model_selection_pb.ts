@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file web-console/v1/modelselection/model_selection.proto.
  */
 export const file_web_console_v1_modelselection_model_selection: GenFile = /*@__PURE__*/
-  fileDesc("CjN3ZWItY29uc29sZS92MS9tb2RlbHNlbGVjdGlvbi9tb2RlbF9zZWxlY3Rpb24ucHJvdG8SJHZyb29saS53ZWJfY29uc29sZS52MS5tb2RlbHNlbGVjdGlvbiJ2ChpHZXRSb2xlTW9kZWxDaG9pY2VzUmVxdWVzdBIQCghhZ2VudF9pZBgBIAEoCRIRCgl0YXJnZXRfaWQYAiABKAkSFgoObGF1bmNoX2NvbW1hbmQYAyABKAkSGwoTYnVzaW5lc3NfYWNjb3VudF9pZBgEIAEoCSKtAQoPQXBwbGljYWJsZUxpbWl0Ej0KBGtpbmQYASABKA4yLy52cm9vbGkud2ViX2NvbnNvbGUudjEubW9kZWxzZWxlY3Rpb24uTGltaXRLaW5kEhEKCW1heF92YWx1ZRgCIAEoAxIMCgR1bml0GAMgASgJEhIKCnByb3ZlbmFuY2UYBCABKAkSDwoHb3B0aW9ucxgFIAMoAxIVCg1kZWZhdWx0X3ZhbHVlGAYgASgDIsMDCg9Sb2xlTW9kZWxDaG9pY2USDQoFbW9kZWwYASABKAkSDgoGc291cmNlGAIgASgJEhAKCHByb3ZpZGVyGAMgASgJEhQKDGxhdW5jaF9tb2RlbBgEIAEoCRIOCgZlZmZvcnQYBSABKAkSFAoMc291cmNlX2xhYmVsGAYgASgJEhIKCmlzX2RlZmF1bHQYByABKAgSHQoVY29udGV4dF93aW5kb3dfdG9rZW5zGAggASgDEhwKFGNvbnRleHRfbGltaXRfdG9rZW5zGAkgAygDEg8KB21ldGVyZWQYCiABKAgSFAoMZGlzcGxheV9uYW1lGAsgASgJEhYKDnBvbGljeV9jdXJyZW50GAwgASgIEh0KFWNvbnRleHRfd2luZG93X3NvdXJjZRgNIAEoCRJDCgpyb3V0ZV9raW5kGA4gASgOMi8udnJvb2xpLndlYl9jb25zb2xlLnYxLm1vZGVsc2VsZWN0aW9uLlJvdXRlS2luZBJPChBhcHBsaWNhYmxlX2xpbWl0GA8gASgLMjUudnJvb2xpLndlYl9jb25zb2xlLnYxLm1vZGVsc2VsZWN0aW9uLkFwcGxpY2FibGVMaW1pdCKGAwobR2V0Um9sZU1vZGVsQ2hvaWNlc1Jlc3BvbnNlEhUKDXBvbGljeV9zdGF0dXMYASABKAkSFAoMYXZhaWxhYmlsaXR5GAIgASgJEg4KBnJ1bm5lchgDIAEoCRIMCgRyb2xlGAQgASgJEhIKCnByb3ZlbmFuY2UYBSABKAkSEwoLb2JzZXJ2ZWRfYXQYBiABKAkSFQoNcG9saWN5X2RpZ2VzdBgHIAEoCRJGCgdjaG9pY2VzGAggAygLMjUudnJvb2xpLndlYl9jb25zb2xlLnYxLm1vZGVsc2VsZWN0aW9uLlJvbGVNb2RlbENob2ljZRIOCgZkZXRhaWwYCSABKAkSEgoKbW9kZWxfZmxhZxgKIAEoCRIVCg1jYXRhbG9nX3N0YWxlGAsgASgIEhgKEG9wZXJhdG9yX2NvbW1hbmQYDCABKAkSFwoPY29tbWFuZF9saXRlcmFsGA0gASgIEiYKHnNvdXJjZV9jb25maWd1cmF0aW9uX3N1cHBvcnRlZBgOIAEoCCqLAQoJUm91dGVLaW5kEhoKFlJPVVRFX0tJTkRfVU5TUEVDSUZJRUQQABIUChBST1VURV9LSU5EX0xPQ0FMEAESFgoSUk9VVEVfS0lORF9PV05fS0VZEAISHQoZUk9VVEVfS0lORF9WUk9PTElfQ1JFRElUUxADEhUKEVJPVVRFX0tJTkRfSE9TVEVEEAQqsgEKCUxpbWl0S2luZBIaChZMSU1JVF9LSU5EX1VOU1BFQ0lGSUVEEAASIAocTElNSVRfS0lORF9OT19NT05FVEFSWV9TUEVORBABEiUKIUxJTUlUX0tJTkRfU0VMRUNUQUJMRV9DUkVESVRTX0NBUBACEhsKF0xJTUlUX0tJTkRfTk9UX1JFUE9SVEVEEAMSIwofTElNSVRfS0lORF9PV05FUl9FTkZPUkNFRF9WQUxVRRAEMrQBChVNb2RlbFNlbGVjdGlvblNlcnZpY2USmgEKE0dldFJvbGVNb2RlbENob2ljZXMSQC52cm9vbGkud2ViX2NvbnNvbGUudjEubW9kZWxzZWxlY3Rpb24uR2V0Um9sZU1vZGVsQ2hvaWNlc1JlcXVlc3QaQS52cm9vbGkud2ViX2NvbnNvbGUudjEubW9kZWxzZWxlY3Rpb24uR2V0Um9sZU1vZGVsQ2hvaWNlc1Jlc3BvbnNlQmBaXmdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vd2ViLWNvbnNvbGUvdjEvbW9kZWxzZWxlY3Rpb247bW9kZWxzZWxlY3Rpb25fdjFiBnByb3RvMw");
+  fileDesc("CjN3ZWItY29uc29sZS92MS9tb2RlbHNlbGVjdGlvbi9tb2RlbF9zZWxlY3Rpb24ucHJvdG8SJHZyb29saS53ZWJfY29uc29sZS52MS5tb2RlbHNlbGVjdGlvbiJ2ChpHZXRSb2xlTW9kZWxDaG9pY2VzUmVxdWVzdBIQCghhZ2VudF9pZBgBIAEoCRIRCgl0YXJnZXRfaWQYAiABKAkSFgoObGF1bmNoX2NvbW1hbmQYAyABKAkSGwoTYnVzaW5lc3NfYWNjb3VudF9pZBgEIAEoCSKtAQoPQXBwbGljYWJsZUxpbWl0Ej0KBGtpbmQYASABKA4yLy52cm9vbGkud2ViX2NvbnNvbGUudjEubW9kZWxzZWxlY3Rpb24uTGltaXRLaW5kEhEKCW1heF92YWx1ZRgCIAEoAxIMCgR1bml0GAMgASgJEhIKCnByb3ZlbmFuY2UYBCABKAkSDwoHb3B0aW9ucxgFIAMoAxIVCg1kZWZhdWx0X3ZhbHVlGAYgASgDIu8ECg5Nb2RlbEVjb25vbWljcxIjChtpbnB1dF9wcmljZV9wZXJfbWlsbGlvbl91c2QYASABKAESJAocb3V0cHV0X3ByaWNlX3Blcl9taWxsaW9uX3VzZBgCIAEoARIoCiBjYWNoZV9yZWFkX3ByaWNlX3Blcl9taWxsaW9uX3VzZBgDIAEoARIpCiFjYWNoZV93cml0ZV9wcmljZV9wZXJfbWlsbGlvbl91c2QYBCABKAESFAoMcHJpY2Vfc291cmNlGAUgASgJEhkKEXByaWNlX29ic2VydmVkX2F0GAYgASgJEiUKHXN1YnNjcmlwdGlvbl9hbGxvd2FuY2VfZmFjdG9yGAcgASgBEiMKG3N1YnNjcmlwdGlvbl9hbGxvd2FuY2VfdW5pdBgIIAEoCRIkChxzdWJzY3JpcHRpb25fYWxsb3dhbmNlX2Jhc2lzGAkgASgJEiUKHXN1YnNjcmlwdGlvbl9hbGxvd2FuY2Vfc291cmNlGAogASgJEioKInN1YnNjcmlwdGlvbl9hbGxvd2FuY2Vfb2JzZXJ2ZWRfYXQYCyABKAkSFgoOcXVhbGl0eV9zdGF0dXMYDCABKAkSFwoPcXVhbGl0eV9zdW1tYXJ5GA0gASgJEhYKDnF1YWxpdHlfc291cmNlGA4gASgJEhsKE3F1YWxpdHlfb2JzZXJ2ZWRfYXQYDyABKAkSHAoUcXVhbGl0eV9zYW1wbGVfY291bnQYECABKAUSGAoQcHJpY2Vfc291cmNlX3VybBgRIAEoCRIpCiFzdWJzY3JpcHRpb25fYWxsb3dhbmNlX3NvdXJjZV91cmwYEiABKAkijAQKD1JvbGVNb2RlbENob2ljZRINCgVtb2RlbBgBIAEoCRIOCgZzb3VyY2UYAiABKAkSEAoIcHJvdmlkZXIYAyABKAkSFAoMbGF1bmNoX21vZGVsGAQgASgJEg4KBmVmZm9ydBgFIAEoCRIUCgxzb3VyY2VfbGFiZWwYBiABKAkSEgoKaXNfZGVmYXVsdBgHIAEoCBIdChVjb250ZXh0X3dpbmRvd190b2tlbnMYCCABKAMSHAoUY29udGV4dF9saW1pdF90b2tlbnMYCSADKAMSDwoHbWV0ZXJlZBgKIAEoCBIUCgxkaXNwbGF5X25hbWUYCyABKAkSFgoOcG9saWN5X2N1cnJlbnQYDCABKAgSHQoVY29udGV4dF93aW5kb3dfc291cmNlGA0gASgJEkMKCnJvdXRlX2tpbmQYDiABKA4yLy52cm9vbGkud2ViX2NvbnNvbGUudjEubW9kZWxzZWxlY3Rpb24uUm91dGVLaW5kEk8KEGFwcGxpY2FibGVfbGltaXQYDyABKAsyNS52cm9vbGkud2ViX2NvbnNvbGUudjEubW9kZWxzZWxlY3Rpb24uQXBwbGljYWJsZUxpbWl0EkcKCWVjb25vbWljcxgQIAEoCzI0LnZyb29saS53ZWJfY29uc29sZS52MS5tb2RlbHNlbGVjdGlvbi5Nb2RlbEVjb25vbWljcyKGAwobR2V0Um9sZU1vZGVsQ2hvaWNlc1Jlc3BvbnNlEhUKDXBvbGljeV9zdGF0dXMYASABKAkSFAoMYXZhaWxhYmlsaXR5GAIgASgJEg4KBnJ1bm5lchgDIAEoCRIMCgRyb2xlGAQgASgJEhIKCnByb3ZlbmFuY2UYBSABKAkSEwoLb2JzZXJ2ZWRfYXQYBiABKAkSFQoNcG9saWN5X2RpZ2VzdBgHIAEoCRJGCgdjaG9pY2VzGAggAygLMjUudnJvb2xpLndlYl9jb25zb2xlLnYxLm1vZGVsc2VsZWN0aW9uLlJvbGVNb2RlbENob2ljZRIOCgZkZXRhaWwYCSABKAkSEgoKbW9kZWxfZmxhZxgKIAEoCRIVCg1jYXRhbG9nX3N0YWxlGAsgASgIEhgKEG9wZXJhdG9yX2NvbW1hbmQYDCABKAkSFwoPY29tbWFuZF9saXRlcmFsGA0gASgIEiYKHnNvdXJjZV9jb25maWd1cmF0aW9uX3N1cHBvcnRlZBgOIAEoCCqLAQoJUm91dGVLaW5kEhoKFlJPVVRFX0tJTkRfVU5TUEVDSUZJRUQQABIUChBST1VURV9LSU5EX0xPQ0FMEAESFgoSUk9VVEVfS0lORF9PV05fS0VZEAISHQoZUk9VVEVfS0lORF9WUk9PTElfQ1JFRElUUxADEhUKEVJPVVRFX0tJTkRfSE9TVEVEEAQqsgEKCUxpbWl0S2luZBIaChZMSU1JVF9LSU5EX1VOU1BFQ0lGSUVEEAASIAocTElNSVRfS0lORF9OT19NT05FVEFSWV9TUEVORBABEiUKIUxJTUlUX0tJTkRfU0VMRUNUQUJMRV9DUkVESVRTX0NBUBACEhsKF0xJTUlUX0tJTkRfTk9UX1JFUE9SVEVEEAMSIwofTElNSVRfS0lORF9PV05FUl9FTkZPUkNFRF9WQUxVRRAEMrQBChVNb2RlbFNlbGVjdGlvblNlcnZpY2USmgEKE0dldFJvbGVNb2RlbENob2ljZXMSQC52cm9vbGkud2ViX2NvbnNvbGUudjEubW9kZWxzZWxlY3Rpb24uR2V0Um9sZU1vZGVsQ2hvaWNlc1JlcXVlc3QaQS52cm9vbGkud2ViX2NvbnNvbGUudjEubW9kZWxzZWxlY3Rpb24uR2V0Um9sZU1vZGVsQ2hvaWNlc1Jlc3BvbnNlQmBaXmdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vd2ViLWNvbnNvbGUvdjEvbW9kZWxzZWxlY3Rpb247bW9kZWxzZWxlY3Rpb25fdjFiBnByb3RvMw");
 
 /**
  * @generated from message vrooli.web_console.v1.modelselection.GetRoleModelChoicesRequest
@@ -91,6 +91,113 @@ export type ApplicableLimit = Message<"vrooli.web_console.v1.modelselection.Appl
  */
 export const ApplicableLimitSchema: GenMessage<ApplicableLimit> = /*@__PURE__*/
   messageDesc(file_web_console_v1_modelselection_model_selection, 1);
+
+/**
+ * Provider-owned economics for one concrete model/source choice. Zero or an
+ * empty value means unknown; consumers must not turn an unknown into free.
+ * API prices are per million tokens. Subscription allowance is a relative
+ * plan-unit fact and is intentionally separate from API price.
+ *
+ * @generated from message vrooli.web_console.v1.modelselection.ModelEconomics
+ */
+export type ModelEconomics = Message<"vrooli.web_console.v1.modelselection.ModelEconomics"> & {
+  /**
+   * @generated from field: double input_price_per_million_usd = 1;
+   */
+  inputPricePerMillionUsd: number;
+
+  /**
+   * @generated from field: double output_price_per_million_usd = 2;
+   */
+  outputPricePerMillionUsd: number;
+
+  /**
+   * @generated from field: double cache_read_price_per_million_usd = 3;
+   */
+  cacheReadPricePerMillionUsd: number;
+
+  /**
+   * @generated from field: double cache_write_price_per_million_usd = 4;
+   */
+  cacheWritePricePerMillionUsd: number;
+
+  /**
+   * @generated from field: string price_source = 5;
+   */
+  priceSource: string;
+
+  /**
+   * @generated from field: string price_observed_at = 6;
+   */
+  priceObservedAt: string;
+
+  /**
+   * @generated from field: double subscription_allowance_factor = 7;
+   */
+  subscriptionAllowanceFactor: number;
+
+  /**
+   * @generated from field: string subscription_allowance_unit = 8;
+   */
+  subscriptionAllowanceUnit: string;
+
+  /**
+   * @generated from field: string subscription_allowance_basis = 9;
+   */
+  subscriptionAllowanceBasis: string;
+
+  /**
+   * @generated from field: string subscription_allowance_source = 10;
+   */
+  subscriptionAllowanceSource: string;
+
+  /**
+   * @generated from field: string subscription_allowance_observed_at = 11;
+   */
+  subscriptionAllowanceObservedAt: string;
+
+  /**
+   * @generated from field: string quality_status = 12;
+   */
+  qualityStatus: string;
+
+  /**
+   * @generated from field: string quality_summary = 13;
+   */
+  qualitySummary: string;
+
+  /**
+   * @generated from field: string quality_source = 14;
+   */
+  qualitySource: string;
+
+  /**
+   * @generated from field: string quality_observed_at = 15;
+   */
+  qualityObservedAt: string;
+
+  /**
+   * @generated from field: int32 quality_sample_count = 16;
+   */
+  qualitySampleCount: number;
+
+  /**
+   * @generated from field: string price_source_url = 17;
+   */
+  priceSourceUrl: string;
+
+  /**
+   * @generated from field: string subscription_allowance_source_url = 18;
+   */
+  subscriptionAllowanceSourceUrl: string;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.modelselection.ModelEconomics.
+ * Use `create(ModelEconomicsSchema)` to create a new message.
+ */
+export const ModelEconomicsSchema: GenMessage<ModelEconomics> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_modelselection_model_selection, 2);
 
 /**
  * @generated from message vrooli.web_console.v1.modelselection.RoleModelChoice
@@ -187,6 +294,11 @@ export type RoleModelChoice = Message<"vrooli.web_console.v1.modelselection.Role
    * @generated from field: vrooli.web_console.v1.modelselection.ApplicableLimit applicable_limit = 15;
    */
   applicableLimit?: ApplicableLimit | undefined;
+
+  /**
+   * @generated from field: vrooli.web_console.v1.modelselection.ModelEconomics economics = 16;
+   */
+  economics?: ModelEconomics | undefined;
 };
 
 /**
@@ -194,7 +306,7 @@ export type RoleModelChoice = Message<"vrooli.web_console.v1.modelselection.Role
  * Use `create(RoleModelChoiceSchema)` to create a new message.
  */
 export const RoleModelChoiceSchema: GenMessage<RoleModelChoice> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_modelselection_model_selection, 2);
+  messageDesc(file_web_console_v1_modelselection_model_selection, 3);
 
 /**
  * @generated from message vrooli.web_console.v1.modelselection.GetRoleModelChoicesResponse
@@ -290,7 +402,7 @@ export type GetRoleModelChoicesResponse = Message<"vrooli.web_console.v1.modelse
  * Use `create(GetRoleModelChoicesResponseSchema)` to create a new message.
  */
 export const GetRoleModelChoicesResponseSchema: GenMessage<GetRoleModelChoicesResponse> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_modelselection_model_selection, 3);
+  messageDesc(file_web_console_v1_modelselection_model_selection, 4);
 
 /**
  * @generated from enum vrooli.web_console.v1.modelselection.RouteKind

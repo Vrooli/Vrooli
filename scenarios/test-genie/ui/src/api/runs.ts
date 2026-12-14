@@ -6,6 +6,7 @@ import {
   SelfHealthSchema,
   type ArtifactRef,
   type ListRunArtifactsResponse,
+  type GetRunFindingsResponse,
   type CatalogSummary,
   type PhaseReliability,
   type ProviderConformance,
@@ -30,6 +31,9 @@ export type {
 export function createRunsApi(transport: Transport = createScenarioConnectTransport()) {
   const client = createClient(RunsService, transport);
   return {
+    async getRunFindings(target: string, runId: string, signal?: AbortSignal): Promise<GetRunFindingsResponse> {
+      return client.getRunFindings({ target, runId }, { signal });
+    },
     async listRunArtifacts(target: string, runId: string): Promise<ListRunArtifactsResponse> {
       return client.listRunArtifacts({ target, runId });
     },
@@ -49,4 +53,4 @@ export function createRunsApi(transport: Transport = createScenarioConnectTransp
 }
 
 const runsApi = createRunsApi();
-export const { listRunArtifacts, getSelfHealth } = runsApi;
+export const { getRunFindings, listRunArtifacts, getSelfHealth } = runsApi;

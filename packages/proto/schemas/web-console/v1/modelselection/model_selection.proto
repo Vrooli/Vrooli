@@ -49,6 +49,31 @@ message ApplicableLimit {
   int64 default_value = 6;
 }
 
+// Provider-owned economics for one concrete model/source choice. Zero or an
+// empty value means unknown; consumers must not turn an unknown into free.
+// API prices are per million tokens. Subscription allowance is a relative
+// plan-unit fact and is intentionally separate from API price.
+message ModelEconomics {
+  double input_price_per_million_usd = 1;
+  double output_price_per_million_usd = 2;
+  double cache_read_price_per_million_usd = 3;
+  double cache_write_price_per_million_usd = 4;
+  string price_source = 5;
+  string price_observed_at = 6;
+  double subscription_allowance_factor = 7;
+  string subscription_allowance_unit = 8;
+  string subscription_allowance_basis = 9;
+  string subscription_allowance_source = 10;
+  string subscription_allowance_observed_at = 11;
+  string quality_status = 12;
+  string quality_summary = 13;
+  string quality_source = 14;
+  string quality_observed_at = 15;
+  int32 quality_sample_count = 16;
+  string price_source_url = 17;
+  string subscription_allowance_source_url = 18;
+}
+
 message RoleModelChoice {
   string model = 1;
   string source = 2;
@@ -74,6 +99,7 @@ message RoleModelChoice {
   RouteKind route_kind = 14;
   // Funding ceiling or explicit absence of an owner-reported hard limit.
   ApplicableLimit applicable_limit = 15;
+  ModelEconomics economics = 16;
 }
 
 message GetRoleModelChoicesResponse {

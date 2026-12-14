@@ -154,7 +154,7 @@ function GraphControlsContent() {
           "flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors",
           active
             ? "border-cyan-500/40 bg-cyan-500/15 text-cyan-200"
-            : "border-slate-700/70 bg-slate-900/60 text-slate-400 hover:border-slate-600 hover:text-slate-200",
+            : "border-slate-700/70 bg-slate-900/60 text-app-muted-foreground hover:border-slate-600 hover:text-slate-200",
         )}
       >
         {Icon ? <Icon className="h-4 w-4" /> : null}
@@ -171,7 +171,7 @@ function GraphControlsContent() {
             <h3 className="text-sm font-medium text-slate-100">Visibility</h3>
             <p className="text-xs text-slate-500">Choose which entity types appear in the current lens.</p>
           </div>
-          <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] text-slate-400">
+          <span className="rounded-full bg-app-surface-muted px-2 py-0.5 text-[11px] text-app-muted-foreground">
             {lens}
           </span>
         </div>
@@ -199,7 +199,7 @@ function GraphControlsContent() {
                     }
                   }
                 }}
-                className="text-xs font-medium text-slate-400 hover:text-slate-200"
+                className="text-xs font-medium text-app-muted-foreground hover:text-slate-200"
               >
                 Reset
               </button>
@@ -350,7 +350,7 @@ function StatusGroupAccordion({
         >
           <ChevronRight
             className={cn(
-              "h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform",
+              "h-3.5 w-3.5 shrink-0 text-app-muted-foreground transition-transform",
               open && "rotate-90",
             )}
           />
@@ -376,7 +376,7 @@ function StatusGroupAccordion({
                 "rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors",
                 entityGroup[status] !== false
                   ? "border-cyan-500/40 bg-cyan-500/15 text-cyan-200"
-                  : "border-slate-700/70 bg-slate-900/60 text-slate-400 hover:border-slate-600 hover:text-slate-200",
+                  : "border-slate-700/70 bg-slate-900/60 text-app-muted-foreground hover:border-slate-600 hover:text-slate-200",
               )}
             >
               {status.replace(/_/g, " ")}
@@ -409,7 +409,7 @@ export function SettingsDrawer({ isOpen, onClose }: SettingsDrawerProps) {
               "border-b-2 px-4 py-2 text-sm font-medium transition-colors",
               activeTab === tab
                 ? "border-cyan-400 text-cyan-300"
-                : "border-transparent text-slate-400 hover:text-slate-200",
+                : "border-transparent text-app-muted-foreground hover:text-slate-200",
             )}
             data-testid={tab === "settings" ? selectors.workspace.drawerSettingsTab : `settings-drawer-tab-${tab}`}
           >
@@ -420,7 +420,7 @@ export function SettingsDrawer({ isOpen, onClose }: SettingsDrawerProps) {
 
       <Suspense
         fallback={
-          <div className="flex items-center justify-center py-12 text-sm text-slate-400">
+          <div className="flex items-center justify-center py-12 text-sm text-app-muted-foreground">
             Loading...
           </div>
         }

@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Undo2 } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { strings } from "../../consts/strings";
 import { useHoldToScrub, type ScrubState, type ScrubTier } from "../../hooks/useHoldToScrub";
 import type { ReplyPosition } from "./replyTrack";

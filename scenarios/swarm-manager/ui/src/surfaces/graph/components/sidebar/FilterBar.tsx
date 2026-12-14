@@ -34,7 +34,7 @@ function Chip({ label, active, onClick }: { label: string; active: boolean; onCl
         "rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors",
         active
           ? "bg-cyan-500/20 text-cyan-300"
-          : "bg-slate-800/60 text-slate-400 hover:bg-slate-700/60 hover:text-slate-300",
+          : "bg-app-surface-muted/60 text-app-muted-foreground hover:bg-slate-700/60 hover:text-slate-300",
       )}
     >
       {label}
@@ -72,7 +72,7 @@ function SortControls({ sort, tab, dispatch }: { sort: SortConfig; tab: SidebarT
             "flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors",
             sort.field === opt.field
               ? "bg-cyan-500/20 text-cyan-300"
-              : "bg-slate-800/60 text-slate-400 hover:bg-slate-700/60",
+              : "bg-app-surface-muted/60 text-app-muted-foreground hover:bg-slate-700/60",
           )}
         >
           {opt.label}
@@ -140,9 +140,9 @@ function BacklogFilterChips({ filters, dispatch }: { filters: BacklogFilters; di
             type="checkbox"
             checked={filters.showArchived}
             onChange={() => dispatch({ type: "SET_BACKLOG_FILTERS", filters: { showArchived: !filters.showArchived } })}
-            className="h-3 w-3 rounded border-slate-600 bg-slate-800 text-cyan-500 focus:ring-cyan-500/30"
+            className="h-3 w-3 rounded border-slate-600 bg-app-surface-muted text-cyan-500 focus:ring-cyan-500/30"
           />
-          <span className="text-[11px] text-slate-400">Show Archived</span>
+          <span className="text-[11px] text-app-muted-foreground">Show Archived</span>
         </label>
       </div>
     </>
@@ -235,27 +235,27 @@ function SessionFilterChips({ filters, dispatch }: { filters: SessionFilters; di
             type="checkbox"
             checked={filters.activeOnly}
             onChange={() => dispatch({ type: "SET_SESSION_FILTERS", filters: { activeOnly: !filters.activeOnly } })}
-            className="h-3 w-3 rounded border-slate-600 bg-slate-800 text-cyan-500 focus:ring-cyan-500/30"
+            className="h-3 w-3 rounded border-slate-600 bg-app-surface-muted text-cyan-500 focus:ring-cyan-500/30"
           />
-          <span className="text-[11px] text-slate-400">Active only</span>
+          <span className="text-[11px] text-app-muted-foreground">Active only</span>
         </label>
         <label className="flex cursor-pointer items-center gap-1.5">
           <input
             type="checkbox"
             checked={filters.hasProposals}
             onChange={() => dispatch({ type: "SET_SESSION_FILTERS", filters: { hasProposals: !filters.hasProposals } })}
-            className="h-3 w-3 rounded border-slate-600 bg-slate-800 text-cyan-500 focus:ring-cyan-500/30"
+            className="h-3 w-3 rounded border-slate-600 bg-app-surface-muted text-cyan-500 focus:ring-cyan-500/30"
           />
-          <span className="text-[11px] text-slate-400">Has proposals</span>
+          <span className="text-[11px] text-app-muted-foreground">Has proposals</span>
         </label>
         <label className="flex cursor-pointer items-center gap-1.5">
           <input
             type="checkbox"
             checked={filters.hasAppliedArtifacts}
             onChange={() => dispatch({ type: "SET_SESSION_FILTERS", filters: { hasAppliedArtifacts: !filters.hasAppliedArtifacts } })}
-            className="h-3 w-3 rounded border-slate-600 bg-slate-800 text-cyan-500 focus:ring-cyan-500/30"
+            className="h-3 w-3 rounded border-slate-600 bg-app-surface-muted text-cyan-500 focus:ring-cyan-500/30"
           />
-          <span className="text-[11px] text-slate-400">Has applied artifacts</span>
+          <span className="text-[11px] text-app-muted-foreground">Has applied artifacts</span>
         </label>
       </div>
     </>

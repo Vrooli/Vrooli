@@ -12,6 +12,7 @@
  */
 
 import { selectors } from "../../consts/selectors";
+import { ProgressFill } from "../ui/progress-fill";
 import { cn } from "../../lib/utils";
 import type { LaneStatus } from "../../types/operations";
 import {
@@ -48,7 +49,7 @@ export function LaneBar({ status, className }: LaneBarProps) {
         <span className={cn("text-xs font-medium", palette.text)}>
           {laneLabel(status.lane)}
         </span>
-        <span className="text-[11px] tabular-nums text-slate-400">
+        <span className="text-[11px] tabular-nums text-app-muted-foreground">
           {status.active}
           <span className="text-slate-500"> / {status.capacity}</span>
           {status.queue > 0 && (
@@ -73,10 +74,7 @@ export function LaneBar({ status, className }: LaneBarProps) {
         aria-valuemin={0}
         aria-valuemax={status.capacity || status.active || 1}
       >
-        <div
-          className={cn("h-full rounded-full transition-all duration-300", fill)}
-          style={{ width: `${widthPercent}%` }}
-        />
+        <ProgressFill value={widthPercent} className="h-full rounded-full duration-300" fillClassName={fill} />
       </div>
     </div>
   );

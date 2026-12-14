@@ -15,6 +15,7 @@ import (
 // session's packages/ install still existed, to prove the order of operations.
 type recordingDaemons struct {
 	root           string
+	stopErr        error
 	running        map[string]sessionsH.AgentDaemonUsage
 	stopped        []string
 	packagesAtStop map[string]bool
@@ -25,6 +26,9 @@ func (d *recordingDaemons) Running(context.Context) (map[string]sessionsH.AgentD
 }
 
 func (d *recordingDaemons) Stop(_ context.Context, id string) (sessionsH.AgentDaemonUsage, error) {
+	if d.stopErr != nil {
+		return sessionsH.AgentDaemonUsage{}, d.stopErr
+	}
 	usage := d.running[id]
 	delete(d.running, id)
 	d.stopped = append(d.stopped, id)
@@ -34,6 +38,20 @@ func (d *recordingDaemons) Stop(_ context.Context, id string) (sessionsH.AgentDa
 	_, err := os.Lstat(filepath.Join(d.root, "codex", id, "packages"))
 	d.packagesAtStop[id] = err == nil
 	return usage, nil
+}
+
+func TestSessionHomeRetentionKeepsRuntimeWhenStopFails(t *testing.T) {
+	root := t.TempDir()
+	f := homeFixture{t: t, root: root}
+	install := f.write("codex/idle/packages/app-server-daemon/releases/1/bin/codex", 4096)
+	owner := newHomeRetention(root, nil)
+	daemons := newRecordingDaemons(root, "idle")
+	daemons.stopErr = os.ErrPermission
+	owner.daemons = daemons
+	result, err := owner.Run(context.Background())
+	if err != nil || result.Failures != 1 || result.FreedBytes != 0 || !exists(t, install) {
+		t.Fatalf("stop failure must protect the install: %+v, %v", result, err)
+	}
 }
 
 func newRecordingDaemons(root string, ids ...string) *recordingDaemons {

@@ -143,3 +143,18 @@ func TestFreshnessDefaultSetIsStableRequiredEvidenceProfile(t *testing.T) {
 		t.Fatal("required set must include the business phase")
 	}
 }
+
+func TestDefaultFreshnessExcludesOnlyNonApplicablePhases(t *testing.T) {
+	svc, _ := newTestService(t)
+	svc.planner = fixedExecutionPlanner{preview: &execution.ExecutionPlanPreview{
+		OmittedPhases:       []execution.PlannedPhase{{Name: "unit"}},
+		NotApplicablePhases: []execution.PlannedPhase{{Name: "cloud-production-health"}, {Name: "credential-leak-proof"}},
+	}}
+	resp, err := svc.CheckFreshness(context.Background(), connect.NewRequest(&runspb.CheckFreshnessRequest{Target: "demo"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := resp.Msg.SuggestedCommand, "test-genie execute demo structure docs unit business proto model-eval"; got != want {
+		t.Fatalf("command = %q, want %q", got, want)
+	}
+}

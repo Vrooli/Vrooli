@@ -85,7 +85,7 @@ export function ConceptExplainerDialog({
         {Array.from(groups.entries()).map(([heading, items]) => (
           <section key={heading || "_default"}>
             {heading ? (
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-app-muted-foreground">
                 {heading}
               </h3>
             ) : null}

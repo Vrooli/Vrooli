@@ -35,7 +35,7 @@ export function StatsCard({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs text-slate-400">{label}</p>
+          <p className="text-xs text-app-muted-foreground">{label}</p>
           <p className={cn("text-lg font-semibold text-slate-100", valueClassName)}>{value}</p>
           {subtext && <p className="text-xs text-slate-500">{subtext}</p>}
         </div>

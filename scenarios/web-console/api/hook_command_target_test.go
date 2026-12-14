@@ -4,7 +4,12 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
+	"strings"
 	"testing"
+
+	conversationH "web-console/handlers/conversation"
+	"web-console/internal/sessionstore"
 )
 
 // String-matching a hook command proves only that the settings file says the
@@ -72,5 +77,49 @@ func TestExecutableTargetMissingRejectsANonExecutableFile(t *testing.T) {
 	}
 	if reason == "" {
 		t.Error("the reason must explain what is wrong")
+	}
+}
+
+func TestClaudeCaptureRequiresEveryDispatch(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "settings.json")
+	t.Setenv("CLAUDE_PROJECT_SETTINGS", path)
+	t.Setenv("PATH", dir)
+	t.Setenv("API_PORT", "9911")
+	for _, name := range []string{"bash", "web-console"} {
+		if runtime.GOOS == "windows" {
+			name += ".exe"
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("fixture"), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	srv := &Server{hookAuthToken: "fixture-token"}
+	const valid = `{"hooks":{
+ "Stop":[{"hooks":[{"_id":"web-console-tts","type":"command","command":"web-console hooks dispatch --event 'Stop' --url 'http://localhost:9911/api/v1/hooks/stop' --token 'fixture-token'"}]}],
+ "UserPromptSubmit":[{"hooks":[{"_id":"web-console-prompt","type":"command","command":"web-console hooks dispatch --event 'UserPromptSubmit' --url 'http://localhost:9911/api/v1/hooks/prompt-submit' --token 'fixture-token'"}]}],
+ "Notification":[{"hooks":[{"_id":"web-console-activity","type":"command","command":"web-console hooks dispatch --event 'Notification' --url 'http://localhost:9911/api/v1/hooks/notification' --token 'fixture-token'"}]}]}}`
+	for _, tc := range []struct{ from, to, code string }{
+		{"", "", "hook_registered"},
+		{"web-console-prompt", "other", "hook_stale"},
+		{"hooks/notification", "hooks/stop", "hook_stale"},
+		{"'Notification'", "'Stop'", "hook_stale"},
+		{"fixture-token", "fixture-token-old", "hook_stale"},
+		{"web-console hooks dispatch --event 'Stop' --url 'http://localhost:9911/api/v1/hooks/stop' --token 'fixture-token'", "bash -e -x", "hook_unrunnable"},
+		{"web-console hooks dispatch --event 'Notification'", "missing hooks dispatch --event 'Notification'", "hook_unrunnable"},
+	} {
+		if err := os.WriteFile(path, []byte(strings.Replace(valid, tc.from, tc.to, 1)), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if tc.from == "hooks/notification" || tc.from == "web-console-prompt" {
+			status := (&conversationAdapter{srv: srv}).diagnoseClaude(sessionstore.Metadata{CWD: dir})
+			if status.State != conversationH.CapturePending {
+				t.Errorf("unrelated route blocked message capture: %v", status)
+			}
+		}
+		ok, code, reason, _ := srv.getClaudeHookStatus()
+		if code != tc.code || ok != (tc.code == "hook_registered") || strings.Contains(reason, "fixture-token") {
+			t.Errorf("%q: got %t %s %s", tc.to, ok, code, reason)
+		}
 	}
 }

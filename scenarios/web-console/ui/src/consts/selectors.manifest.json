@@ -221,10 +221,6 @@
       "testId": "toolbar-settings",
       "selector": "[data-testid=\"toolbar-settings\"]"
     },
-    "workspace.paneGrid": {
-      "testId": "pane-grid",
-      "selector": "[data-testid=\"pane-grid\"]"
-    },
     "workspace.newTerminalButton": {
       "testId": "new-terminal-button",
       "selector": "[data-testid=\"new-terminal-button\"]"
@@ -1310,7 +1306,7 @@
     },
     "launcher.open": {
       "description": "New session control in the current workspace layout",
-      "selectorPattern": "[data-testid=\"new-terminal-button\"], [data-testid=\"toolbar-new\"], [data-testid=\"workspace-sidebar-new\"], [data-testid=\"tab-bar-new\"]",
+      "selectorPattern": "[data-testid=\"new-terminal-button\"], [data-testid=\"toolbar-new\"], [data-testid=\"workspace-sidebar-new\"]",
       "params": []
     },
     "launcher.shortcut": {
@@ -1946,6 +1942,6 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "4ba7c6e08561842f4aa454706db525e4e49bb2ba4e38c4c42882e969ce755998",
-    "ui/src/consts/selectors.ts": "eb691fd44a91a76afda46483e78d2b8361dfe6dab6764401b326f0690f8d2333"
+    "ui/src/consts/selectors.ts": "b4342c1034bdc0bbc93198557833022880920a8dc6d079971010d0893f2fdd25"
   }
 }

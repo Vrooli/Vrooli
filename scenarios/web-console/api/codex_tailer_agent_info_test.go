@@ -150,3 +150,28 @@ func TestCodexTailer_SubAgentRolloutKeepsRootIdentity(t *testing.T) {
 		t.Errorf("last_rollout_path = %q, want the root rollout", got.LastRolloutPath)
 	}
 }
+
+func TestCodexTailerIgnoresAnotherPanesPinnedRollout(t *testing.T) {
+	srv, sess := newCodexTailerTestServer(t)
+	srv.sessionStore = sessionstore.NewInMemory()
+	ctx := context.Background()
+	base := sessionCodexSessionsDir(sess.ID)
+	foreign := filepath.Join(sessionCodexSessionsDir("other-pane"), "rollout-foreign.jsonl")
+	for _, dir := range []string{base, filepath.Dir(foreign)} {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(foreign, []byte("{}\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.sessionStore.Save(ctx, sessionstore.Metadata{ID: sess.ID, AgentType: sessionstore.AgentCodex, LastRolloutPath: foreign}); err != nil {
+		t.Fatal(err)
+	}
+	reader := NewCodexTailer(srv)
+	defer reader.Stop()
+	files, err := (codexTranscriptSource{tailer: reader}).DiscoverFiles(ctx)
+	if err != nil || len(files) != 0 {
+		t.Fatalf("unexpected discovery %v, %v", files, err)
+	}
+}

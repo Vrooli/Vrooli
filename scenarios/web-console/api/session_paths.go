@@ -40,14 +40,18 @@ func resolveSessionStateRoot() string {
 	return mustResolveScenarioStorageDir(storage.ClassState, "sessions")
 }
 
-// removeSessionAgentHomes removes only the two session-scoped agent roots for
+func validAgentHomeID(id string) bool {
+	return id != "." && filepath.IsLocal(id) && filepath.Base(id) == id && !strings.ContainsAny(id, `/\`)
+}
+
+// removeSessionAgentHomes removes only session-scoped homes and bindings for
 // one validated session identifier. Shared user homes are never traversed.
 func removeSessionAgentHomes(sessionID string) error {
-	if sessionID == "" || filepath.Base(sessionID) != sessionID {
+	if !validAgentHomeID(sessionID) {
 		return os.ErrInvalid
 	}
 	var firstErr error
-	for _, agent := range []string{"codex", "grok"} {
+	for _, agent := range []string{"codex", "grok", "codex-bindings", "claude-bindings"} {
 		path := filepath.Join(resolveSessionStateRoot(), agent, sessionID)
 		if err := os.RemoveAll(path); err != nil && !os.IsNotExist(err) && firstErr == nil {
 			firstErr = err

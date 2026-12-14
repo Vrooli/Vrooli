@@ -15,7 +15,6 @@ const literalSelectors = {
   ...fileViewerSelectors,
   workspace: {
     settings: 'toolbar-settings',
-    paneGrid: 'pane-grid',
     newTerminalButton: 'new-terminal-button',
     paneContainer: 'terminal-pane-container',
     sidebarShell: 'workspace-sidebar',
@@ -343,7 +342,7 @@ const dynamicSelectorDefinitions = {
   launcher: {
     open: defineDynamicSelector({
       description: 'New session control in the current workspace layout',
-      selectorPattern: '[data-testid="new-terminal-button"], [data-testid="toolbar-new"], [data-testid="workspace-sidebar-new"], [data-testid="tab-bar-new"]',
+      selectorPattern: '[data-testid="new-terminal-button"], [data-testid="toolbar-new"], [data-testid="workspace-sidebar-new"]',
       params: {},
     }),
     shortcut: defineDynamicSelector({

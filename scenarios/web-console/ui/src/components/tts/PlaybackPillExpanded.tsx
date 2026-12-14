@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight, Settings2, X } from "lucide-react";
 import { Chip } from "@vrooli/react-component-library/Chip/1";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { strings } from "../../consts/strings";
 import type { PlaybackTransport } from "../../domains/tts-playback/transport";

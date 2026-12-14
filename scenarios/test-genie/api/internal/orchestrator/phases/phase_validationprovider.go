@@ -2,6 +2,7 @@ package phases
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -196,11 +197,24 @@ func providerRunner(provider validationprovider.Provider, client DelegatedClient
 		client = defaultDelegatedClient
 	}
 	return func(ctx context.Context, env workspace.Environment, logWriter io.Writer) RunReport {
+		if provider.Phase == "unit" && env.UnitAdmission != nil {
+			if report := runUnitAdmission(ctx, env, logWriter); report != nil {
+				return *report
+			}
+		}
 		if provider.ProviderScenario == "audio-tools" && provider.Phase == "soak" {
 			ctx = browsergrant.AudioToolsSoakContext(ctx, env.TestGenieDemandLeaseReceiptID)
 		}
 		bound := provider
 		bound.RetainedEvidenceSets = env.RetainedEvidenceSets
+		if bound.ProviderScenario == "unit-health" && bound.Phase == "unit" {
+			externalInputs, err := workspace.PhaseExternalInputs(env.ScenarioDir, env.PhysicalAppRoot, bound.Phase)
+			if err != nil {
+				return RunReport{Err: err, FailureClassification: FailureClassMisconfiguration}
+			}
+			bound.RepositoryRoot = env.PhysicalAppRoot
+			bound.ExternalInputs = externalInputs
+		}
 		if bound.Phase == "experience" && bound.ProviderScenario == "ui-health" {
 			bound.BASUnavailableEndpoint = env.ExperienceBASUnavailableEndpoint
 		}
@@ -211,6 +225,49 @@ func providerRunner(provider validationprovider.Provider, client DelegatedClient
 		}
 		return runValidationProviderPhase(ctx, env, logWriter, bound, client)
 	}
+}
+
+func runUnitAdmission(ctx context.Context, env workspace.Environment, logWriter io.Writer) *RunReport {
+	policy := env.UnitAdmission
+	if policy == nil {
+		return nil
+	}
+	if len(policy.Command) == 0 || policy.TimeoutSeconds < 1 || policy.TimeoutSeconds > 120 {
+		return &RunReport{
+			Err:                   errors.New("unit execution admission is invalid"),
+			FailureClassification: FailureClassMisconfiguration,
+			Remediation:           "Correct unit.admission in .vrooli/testing.json before running the unit phase.",
+		}
+	}
+
+	if logWriter == nil {
+		logWriter = io.Discard
+	}
+	command := append([]string(nil), policy.Command...)
+	_, _ = fmt.Fprintf(logWriter, "[UNIT ADMISSION] Running %q before delegating package tests.\n", command)
+	preflightCtx, cancel := context.WithTimeout(ctx, time.Duration(policy.TimeoutSeconds)*time.Second)
+	defer cancel()
+	err := phaseCommandExecutor(preflightCtx, env.ScenarioDir, logWriter, command[0], command[1:]...)
+	if err != nil {
+		_, _ = fmt.Fprintf(logWriter, "[UNIT ADMISSION] Rejected package test execution: %v\n", err)
+		if errors.Is(ctx.Err(), context.Canceled) {
+			return &RunReport{Err: ctx.Err(), FailureClassification: FailureClassSystem}
+		}
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) || errors.Is(preflightCtx.Err(), context.DeadlineExceeded) {
+			return &RunReport{
+				Err:                   errors.New("unit execution admission timed out; package tests were not started"),
+				FailureClassification: FailureClassTimeout,
+				Remediation:           "Reduce the admission check cost or increase unit.admission.timeout_seconds within the 120-second limit.",
+			}
+		}
+		return &RunReport{
+			Err:                   errors.New("unit execution admission failed; package tests were not started"),
+			FailureClassification: FailureClassMisconfiguration,
+			Remediation:           "Resolve the admission findings in the unit phase log before retrying package tests.",
+		}
+	}
+	_, _ = fmt.Fprintln(logWriter, "[UNIT ADMISSION] Passed; delegating package tests to Unit Health.")
+	return nil
 }
 
 func defaultDelegatedClient(ctx context.Context, env workspace.Environment, _ io.Writer, provider validationprovider.Provider) *validationprovider.Result {
@@ -246,6 +303,8 @@ func runValidationProviderPhase(ctx context.Context, env workspace.Environment, 
 	var findings []*architecturev1.ArchitectureFinding
 	var maturityAssessment *commonv1.MaturityAssessment
 	var nativeDetail *anypb.Any
+	var providerGateApplied *bool
+	var providerGateFindingIDs []string
 	var execMetrics *commonv1.ExecutionMetrics
 	var presentation *commonv1.PhasePresentation
 	var findingsSummary *runspb.PhaseFindingsSummary
@@ -256,6 +315,8 @@ func runValidationProviderPhase(ctx context.Context, env workspace.Environment, 
 				findings = result.Findings
 				maturityAssessment = result.Assessment
 				nativeDetail = result.NativeDetail
+				providerGateApplied = result.GateApplied
+				providerGateFindingIDs = result.GateFindingIDs
 				execMetrics = result.Metrics
 				presentation = result.Presentation
 				findingsSummary = result.FindingsSummary
@@ -291,6 +352,8 @@ func runValidationProviderPhase(ctx context.Context, env workspace.Environment, 
 	report.Findings = findings
 	report.Assessment = maturityAssessment
 	report.NativeDetail = nativeDetail
+	report.ProviderGateApplied = providerGateApplied
+	report.ProviderGateFindingIDs = providerGateFindingIDs
 	report.Metrics = execMetrics
 	report.PhasePresentation = presentation
 	report.FindingsSummary = findingsSummary

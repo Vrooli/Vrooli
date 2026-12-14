@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-func TestNormalizeSelectionNormalizesAliasesAndDedupes(t *testing.T) {
-	got, err := NormalizeSelection([]string{"Unit", "e2e", "unit", "playbooks"})
+func TestNormalizeSelectionDedupesCanonicalPhases(t *testing.T) {
+	got, err := NormalizeSelection([]string{"Unit", "unit", "workflow"})
 	if err != nil {
 		t.Fatalf("NormalizeSelection returned error: %v", err)
 	}
@@ -19,11 +19,17 @@ func TestNormalizeSelectionNormalizesAliasesAndDedupes(t *testing.T) {
 	}
 }
 
-func TestDeprecatedAliasWarnings(t *testing.T) {
-	got := DeprecatedAliasWarnings([]string{"playbooks", "e2e", "unit"})
-	want := []string{"phase \"playbooks\" is deprecated; use \"workflow\""}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("DeprecatedAliasWarnings() = %v, want %v", got, want)
+func TestRetiredPhaseNamesFailWithOneLinePointer(t *testing.T) {
+	for name, replacement := range map[string]string{
+		"playbooks": "workflow",
+		"playbook":  "workflow",
+		"e2e":       "workflow",
+		"ui-health": "experience",
+	} {
+		_, err := NormalizeSelection([]string{name})
+		if err == nil || err.Error() != "unknown phase '"+name+"'; use '"+replacement+"' instead" {
+			t.Errorf("NormalizeSelection(%q) error = %v", name, err)
+		}
 	}
 }
 
@@ -47,8 +53,8 @@ func TestNormalizeSelectionRejectsUnknownPhase(t *testing.T) {
 	}
 }
 
-func TestApplySkipNormalizesAliases(t *testing.T) {
-	got := ApplySkip([]string{"unit", "e2e", "playbooks", "quality"}, []string{" PLAYBOOKS ", "quality"})
+func TestApplySkipNormalizesNames(t *testing.T) {
+	got := ApplySkip([]string{"unit", "workflow", "quality"}, []string{" WORKFLOW ", "quality"})
 	want := []string{"unit"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("expected skipped phases %v, got %v", want, got)

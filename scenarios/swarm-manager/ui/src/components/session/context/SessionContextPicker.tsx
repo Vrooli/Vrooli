@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { BottomSheet } from "../../ui/bottom-sheet";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "../../ui/input";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { CompactTabBar } from "../../ui/compact-tab-bar";
 import { cn } from "../../../lib/utils";
 import { selectors } from "../../../consts/selectors";
@@ -271,7 +271,7 @@ function SessionContextPickerContent({
     return (
       <>
         <span className="block truncate text-sm font-medium leading-5">{row.option.title}</span>
-        <span className="block truncate text-xs leading-5 text-slate-400">{row.option.subtitle || row.option.ref}</span>
+        <span className="block truncate text-xs leading-5 text-app-muted-foreground">{row.option.subtitle || row.option.ref}</span>
       </>
     );
   };
@@ -286,7 +286,7 @@ function SessionContextPickerContent({
       contentClassName="px-0 py-0"
       footer={
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className={cn("text-xs", capMessage ? "text-amber-300" : "text-slate-400")}>
+          <p className={cn("text-xs", capMessage ? "text-amber-300" : "text-app-muted-foreground")}>
             {capMessage || `${draft.length}/${totalCap} context items selected.`}
           </p>
           <div className="flex justify-end gap-2">

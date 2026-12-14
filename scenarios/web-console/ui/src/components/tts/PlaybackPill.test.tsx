@@ -98,7 +98,7 @@ describe("PlaybackPill", () => {
     expect(screen.getByTestId("pill-label")).toHaveTextContent("Claude · 2:43 PM");
     expect(screen.getByTestId("pill-time")).toHaveTextContent("0:42 / 2:10");
     expect(screen.getByTestId("pill-close")).toBeInTheDocument();
-    expect(screen.getByTestId("pill-progress-fill").style.width).toBe("32.3%");
+    expect(screen.getByTestId("pill-progress-fill").getAttribute("width")).toBe("32.3%");
     expect(screen.queryByTestId("pill-scrub")).toBeNull();
   });
 

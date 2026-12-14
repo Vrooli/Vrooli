@@ -159,9 +159,16 @@ make logs     # View test logs
 The old numbered list duplicated a fixed set of nine checks and drifted from
 the descriptor-backed phase catalog. The [phase registry](../phases/README.md)
 and its phase-owned documentation define current scope. Use
-`test-genie phases inspect <phase> --json` for the effective descriptor and
-`test-genie phases plan <scenario> --preset <preset> --json` for selection and
-applicability; this guide does not keep a second phase checklist.
+`test-genie phases inspect <phase>` for the descriptor policy. Use
+`test-genie phases plan <scenario> --preset <preset>` for the effective selection,
+including omissions and their reasons. Its policy line names the finding gate,
+how unavailable evidence is handled, and the provider and freshness rules.
+Add `--json` for the original API payload.
+
+A comprehensive gate-quality request requires every applicable phase whose
+policy makes it mandatory by default. If a fleet toggle, request skip, or
+scenario setting removes one of those phases, the planner names the missing
+phase and rejects the request before execution.
 
 ## Test Directory Structure
 

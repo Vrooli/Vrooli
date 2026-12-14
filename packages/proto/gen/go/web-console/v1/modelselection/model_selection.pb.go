@@ -291,6 +291,190 @@ func (x *ApplicableLimit) GetDefaultValue() int64 {
 	return 0
 }
 
+// Provider-owned economics for one concrete model/source choice. Zero or an
+// empty value means unknown; consumers must not turn an unknown into free.
+// API prices are per million tokens. Subscription allowance is a relative
+// plan-unit fact and is intentionally separate from API price.
+type ModelEconomics struct {
+	state                           protoimpl.MessageState `protogen:"open.v1"`
+	InputPricePerMillionUsd         float64                `protobuf:"fixed64,1,opt,name=input_price_per_million_usd,json=inputPricePerMillionUsd,proto3" json:"input_price_per_million_usd,omitempty"`
+	OutputPricePerMillionUsd        float64                `protobuf:"fixed64,2,opt,name=output_price_per_million_usd,json=outputPricePerMillionUsd,proto3" json:"output_price_per_million_usd,omitempty"`
+	CacheReadPricePerMillionUsd     float64                `protobuf:"fixed64,3,opt,name=cache_read_price_per_million_usd,json=cacheReadPricePerMillionUsd,proto3" json:"cache_read_price_per_million_usd,omitempty"`
+	CacheWritePricePerMillionUsd    float64                `protobuf:"fixed64,4,opt,name=cache_write_price_per_million_usd,json=cacheWritePricePerMillionUsd,proto3" json:"cache_write_price_per_million_usd,omitempty"`
+	PriceSource                     string                 `protobuf:"bytes,5,opt,name=price_source,json=priceSource,proto3" json:"price_source,omitempty"`
+	PriceObservedAt                 string                 `protobuf:"bytes,6,opt,name=price_observed_at,json=priceObservedAt,proto3" json:"price_observed_at,omitempty"`
+	SubscriptionAllowanceFactor     float64                `protobuf:"fixed64,7,opt,name=subscription_allowance_factor,json=subscriptionAllowanceFactor,proto3" json:"subscription_allowance_factor,omitempty"`
+	SubscriptionAllowanceUnit       string                 `protobuf:"bytes,8,opt,name=subscription_allowance_unit,json=subscriptionAllowanceUnit,proto3" json:"subscription_allowance_unit,omitempty"`
+	SubscriptionAllowanceBasis      string                 `protobuf:"bytes,9,opt,name=subscription_allowance_basis,json=subscriptionAllowanceBasis,proto3" json:"subscription_allowance_basis,omitempty"`
+	SubscriptionAllowanceSource     string                 `protobuf:"bytes,10,opt,name=subscription_allowance_source,json=subscriptionAllowanceSource,proto3" json:"subscription_allowance_source,omitempty"`
+	SubscriptionAllowanceObservedAt string                 `protobuf:"bytes,11,opt,name=subscription_allowance_observed_at,json=subscriptionAllowanceObservedAt,proto3" json:"subscription_allowance_observed_at,omitempty"`
+	QualityStatus                   string                 `protobuf:"bytes,12,opt,name=quality_status,json=qualityStatus,proto3" json:"quality_status,omitempty"`
+	QualitySummary                  string                 `protobuf:"bytes,13,opt,name=quality_summary,json=qualitySummary,proto3" json:"quality_summary,omitempty"`
+	QualitySource                   string                 `protobuf:"bytes,14,opt,name=quality_source,json=qualitySource,proto3" json:"quality_source,omitempty"`
+	QualityObservedAt               string                 `protobuf:"bytes,15,opt,name=quality_observed_at,json=qualityObservedAt,proto3" json:"quality_observed_at,omitempty"`
+	QualitySampleCount              int32                  `protobuf:"varint,16,opt,name=quality_sample_count,json=qualitySampleCount,proto3" json:"quality_sample_count,omitempty"`
+	PriceSourceUrl                  string                 `protobuf:"bytes,17,opt,name=price_source_url,json=priceSourceUrl,proto3" json:"price_source_url,omitempty"`
+	SubscriptionAllowanceSourceUrl  string                 `protobuf:"bytes,18,opt,name=subscription_allowance_source_url,json=subscriptionAllowanceSourceUrl,proto3" json:"subscription_allowance_source_url,omitempty"`
+	unknownFields                   protoimpl.UnknownFields
+	sizeCache                       protoimpl.SizeCache
+}
+
+func (x *ModelEconomics) Reset() {
+	*x = ModelEconomics{}
+	mi := &file_web_console_v1_modelselection_model_selection_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelEconomics) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelEconomics) ProtoMessage() {}
+
+func (x *ModelEconomics) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_modelselection_model_selection_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelEconomics.ProtoReflect.Descriptor instead.
+func (*ModelEconomics) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_modelselection_model_selection_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ModelEconomics) GetInputPricePerMillionUsd() float64 {
+	if x != nil {
+		return x.InputPricePerMillionUsd
+	}
+	return 0
+}
+
+func (x *ModelEconomics) GetOutputPricePerMillionUsd() float64 {
+	if x != nil {
+		return x.OutputPricePerMillionUsd
+	}
+	return 0
+}
+
+func (x *ModelEconomics) GetCacheReadPricePerMillionUsd() float64 {
+	if x != nil {
+		return x.CacheReadPricePerMillionUsd
+	}
+	return 0
+}
+
+func (x *ModelEconomics) GetCacheWritePricePerMillionUsd() float64 {
+	if x != nil {
+		return x.CacheWritePricePerMillionUsd
+	}
+	return 0
+}
+
+func (x *ModelEconomics) GetPriceSource() string {
+	if x != nil {
+		return x.PriceSource
+	}
+	return ""
+}
+
+func (x *ModelEconomics) GetPriceObservedAt() string {
+	if x != nil {
+		return x.PriceObservedAt
+	}
+	return ""
+}
+
+func (x *ModelEconomics) GetSubscriptionAllowanceFactor() float64 {
+	if x != nil {
+		return x.SubscriptionAllowanceFactor
+	}
+	return 0
+}
+
+func (x *ModelEconomics) GetSubscriptionAllowanceUnit() string {
+	if x != nil {
+		return x.SubscriptionAllowanceUnit
+	}
+	return ""
+}
+
+func (x *ModelEconomics) GetSubscriptionAllowanceBasis() string {
+	if x != nil {
+		return x.SubscriptionAllowanceBasis
+	}
+	return ""
+}
+
+func (x *ModelEconomics) GetSubscriptionAllowanceSource() string {
+	if x != nil {
+		return x.SubscriptionAllowanceSource
+	}
+	return ""
+}
+
+func (x *ModelEconomics) GetSubscriptionAllowanceObservedAt() string {
+	if x != nil {
+		return x.SubscriptionAllowanceObservedAt
+	}
+	return ""
+}
+
+func (x *ModelEconomics) GetQualityStatus() string {
+	if x != nil {
+		return x.QualityStatus
+	}
+	return ""
+}
+
+func (x *ModelEconomics) GetQualitySummary() string {
+	if x != nil {
+		return x.QualitySummary
+	}
+	return ""
+}
+
+func (x *ModelEconomics) GetQualitySource() string {
+	if x != nil {
+		return x.QualitySource
+	}
+	return ""
+}
+
+func (x *ModelEconomics) GetQualityObservedAt() string {
+	if x != nil {
+		return x.QualityObservedAt
+	}
+	return ""
+}
+
+func (x *ModelEconomics) GetQualitySampleCount() int32 {
+	if x != nil {
+		return x.QualitySampleCount
+	}
+	return 0
+}
+
+func (x *ModelEconomics) GetPriceSourceUrl() string {
+	if x != nil {
+		return x.PriceSourceUrl
+	}
+	return ""
+}
+
+func (x *ModelEconomics) GetSubscriptionAllowanceSourceUrl() string {
+	if x != nil {
+		return x.SubscriptionAllowanceSourceUrl
+	}
+	return ""
+}
+
 type RoleModelChoice struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Model       string                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
@@ -317,13 +501,14 @@ type RoleModelChoice struct {
 	RouteKind RouteKind `protobuf:"varint,14,opt,name=route_kind,json=routeKind,proto3,enum=vrooli.web_console.v1.modelselection.RouteKind" json:"route_kind,omitempty"`
 	// Funding ceiling or explicit absence of an owner-reported hard limit.
 	ApplicableLimit *ApplicableLimit `protobuf:"bytes,15,opt,name=applicable_limit,json=applicableLimit,proto3" json:"applicable_limit,omitempty"`
+	Economics       *ModelEconomics  `protobuf:"bytes,16,opt,name=economics,proto3" json:"economics,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
 
 func (x *RoleModelChoice) Reset() {
 	*x = RoleModelChoice{}
-	mi := &file_web_console_v1_modelselection_model_selection_proto_msgTypes[2]
+	mi := &file_web_console_v1_modelselection_model_selection_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -335,7 +520,7 @@ func (x *RoleModelChoice) String() string {
 func (*RoleModelChoice) ProtoMessage() {}
 
 func (x *RoleModelChoice) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_modelselection_model_selection_proto_msgTypes[2]
+	mi := &file_web_console_v1_modelselection_model_selection_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -348,7 +533,7 @@ func (x *RoleModelChoice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RoleModelChoice.ProtoReflect.Descriptor instead.
 func (*RoleModelChoice) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_modelselection_model_selection_proto_rawDescGZIP(), []int{2}
+	return file_web_console_v1_modelselection_model_selection_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *RoleModelChoice) GetModel() string {
@@ -456,6 +641,13 @@ func (x *RoleModelChoice) GetApplicableLimit() *ApplicableLimit {
 	return nil
 }
 
+func (x *RoleModelChoice) GetEconomics() *ModelEconomics {
+	if x != nil {
+		return x.Economics
+	}
+	return nil
+}
+
 type GetRoleModelChoicesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// ready, stale, unknown, or unsupported.
@@ -486,7 +678,7 @@ type GetRoleModelChoicesResponse struct {
 
 func (x *GetRoleModelChoicesResponse) Reset() {
 	*x = GetRoleModelChoicesResponse{}
-	mi := &file_web_console_v1_modelselection_model_selection_proto_msgTypes[3]
+	mi := &file_web_console_v1_modelselection_model_selection_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -498,7 +690,7 @@ func (x *GetRoleModelChoicesResponse) String() string {
 func (*GetRoleModelChoicesResponse) ProtoMessage() {}
 
 func (x *GetRoleModelChoicesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_modelselection_model_selection_proto_msgTypes[3]
+	mi := &file_web_console_v1_modelselection_model_selection_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -511,7 +703,7 @@ func (x *GetRoleModelChoicesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRoleModelChoicesResponse.ProtoReflect.Descriptor instead.
 func (*GetRoleModelChoicesResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_modelselection_model_selection_proto_rawDescGZIP(), []int{3}
+	return file_web_console_v1_modelselection_model_selection_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetRoleModelChoicesResponse) GetPolicyStatus() string {
@@ -630,7 +822,27 @@ const file_web_console_v1_modelselection_model_selection_proto_rawDesc = "" +
 	"provenance\x18\x04 \x01(\tR\n" +
 	"provenance\x12\x18\n" +
 	"\aoptions\x18\x05 \x03(\x03R\aoptions\x12#\n" +
-	"\rdefault_value\x18\x06 \x01(\x03R\fdefaultValue\"\x88\x05\n" +
+	"\rdefault_value\x18\x06 \x01(\x03R\fdefaultValue\"\x92\b\n" +
+	"\x0eModelEconomics\x12<\n" +
+	"\x1binput_price_per_million_usd\x18\x01 \x01(\x01R\x17inputPricePerMillionUsd\x12>\n" +
+	"\x1coutput_price_per_million_usd\x18\x02 \x01(\x01R\x18outputPricePerMillionUsd\x12E\n" +
+	" cache_read_price_per_million_usd\x18\x03 \x01(\x01R\x1bcacheReadPricePerMillionUsd\x12G\n" +
+	"!cache_write_price_per_million_usd\x18\x04 \x01(\x01R\x1ccacheWritePricePerMillionUsd\x12!\n" +
+	"\fprice_source\x18\x05 \x01(\tR\vpriceSource\x12*\n" +
+	"\x11price_observed_at\x18\x06 \x01(\tR\x0fpriceObservedAt\x12B\n" +
+	"\x1dsubscription_allowance_factor\x18\a \x01(\x01R\x1bsubscriptionAllowanceFactor\x12>\n" +
+	"\x1bsubscription_allowance_unit\x18\b \x01(\tR\x19subscriptionAllowanceUnit\x12@\n" +
+	"\x1csubscription_allowance_basis\x18\t \x01(\tR\x1asubscriptionAllowanceBasis\x12B\n" +
+	"\x1dsubscription_allowance_source\x18\n" +
+	" \x01(\tR\x1bsubscriptionAllowanceSource\x12K\n" +
+	"\"subscription_allowance_observed_at\x18\v \x01(\tR\x1fsubscriptionAllowanceObservedAt\x12%\n" +
+	"\x0equality_status\x18\f \x01(\tR\rqualityStatus\x12'\n" +
+	"\x0fquality_summary\x18\r \x01(\tR\x0equalitySummary\x12%\n" +
+	"\x0equality_source\x18\x0e \x01(\tR\rqualitySource\x12.\n" +
+	"\x13quality_observed_at\x18\x0f \x01(\tR\x11qualityObservedAt\x120\n" +
+	"\x14quality_sample_count\x18\x10 \x01(\x05R\x12qualitySampleCount\x12(\n" +
+	"\x10price_source_url\x18\x11 \x01(\tR\x0epriceSourceUrl\x12I\n" +
+	"!subscription_allowance_source_url\x18\x12 \x01(\tR\x1esubscriptionAllowanceSourceUrl\"\xdc\x05\n" +
 	"\x0fRoleModelChoice\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x12\x16\n" +
 	"\x06source\x18\x02 \x01(\tR\x06source\x12\x1a\n" +
@@ -649,7 +861,8 @@ const file_web_console_v1_modelselection_model_selection_proto_rawDesc = "" +
 	"\x15context_window_source\x18\r \x01(\tR\x13contextWindowSource\x12N\n" +
 	"\n" +
 	"route_kind\x18\x0e \x01(\x0e2/.vrooli.web_console.v1.modelselection.RouteKindR\trouteKind\x12`\n" +
-	"\x10applicable_limit\x18\x0f \x01(\v25.vrooli.web_console.v1.modelselection.ApplicableLimitR\x0fapplicableLimit\"\xbf\x04\n" +
+	"\x10applicable_limit\x18\x0f \x01(\v25.vrooli.web_console.v1.modelselection.ApplicableLimitR\x0fapplicableLimit\x12R\n" +
+	"\teconomics\x18\x10 \x01(\v24.vrooli.web_console.v1.modelselection.ModelEconomicsR\teconomics\"\xbf\x04\n" +
 	"\x1bGetRoleModelChoicesResponse\x12#\n" +
 	"\rpolicy_status\x18\x01 \x01(\tR\fpolicyStatus\x12\"\n" +
 	"\favailability\x18\x02 \x01(\tR\favailability\x12\x16\n" +
@@ -698,27 +911,29 @@ func file_web_console_v1_modelselection_model_selection_proto_rawDescGZIP() []by
 }
 
 var file_web_console_v1_modelselection_model_selection_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_web_console_v1_modelselection_model_selection_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_web_console_v1_modelselection_model_selection_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_web_console_v1_modelselection_model_selection_proto_goTypes = []any{
 	(RouteKind)(0),                      // 0: vrooli.web_console.v1.modelselection.RouteKind
 	(LimitKind)(0),                      // 1: vrooli.web_console.v1.modelselection.LimitKind
 	(*GetRoleModelChoicesRequest)(nil),  // 2: vrooli.web_console.v1.modelselection.GetRoleModelChoicesRequest
 	(*ApplicableLimit)(nil),             // 3: vrooli.web_console.v1.modelselection.ApplicableLimit
-	(*RoleModelChoice)(nil),             // 4: vrooli.web_console.v1.modelselection.RoleModelChoice
-	(*GetRoleModelChoicesResponse)(nil), // 5: vrooli.web_console.v1.modelselection.GetRoleModelChoicesResponse
+	(*ModelEconomics)(nil),              // 4: vrooli.web_console.v1.modelselection.ModelEconomics
+	(*RoleModelChoice)(nil),             // 5: vrooli.web_console.v1.modelselection.RoleModelChoice
+	(*GetRoleModelChoicesResponse)(nil), // 6: vrooli.web_console.v1.modelselection.GetRoleModelChoicesResponse
 }
 var file_web_console_v1_modelselection_model_selection_proto_depIdxs = []int32{
 	1, // 0: vrooli.web_console.v1.modelselection.ApplicableLimit.kind:type_name -> vrooli.web_console.v1.modelselection.LimitKind
 	0, // 1: vrooli.web_console.v1.modelselection.RoleModelChoice.route_kind:type_name -> vrooli.web_console.v1.modelselection.RouteKind
 	3, // 2: vrooli.web_console.v1.modelselection.RoleModelChoice.applicable_limit:type_name -> vrooli.web_console.v1.modelselection.ApplicableLimit
-	4, // 3: vrooli.web_console.v1.modelselection.GetRoleModelChoicesResponse.choices:type_name -> vrooli.web_console.v1.modelselection.RoleModelChoice
-	2, // 4: vrooli.web_console.v1.modelselection.ModelSelectionService.GetRoleModelChoices:input_type -> vrooli.web_console.v1.modelselection.GetRoleModelChoicesRequest
-	5, // 5: vrooli.web_console.v1.modelselection.ModelSelectionService.GetRoleModelChoices:output_type -> vrooli.web_console.v1.modelselection.GetRoleModelChoicesResponse
-	5, // [5:6] is the sub-list for method output_type
-	4, // [4:5] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	4, // 3: vrooli.web_console.v1.modelselection.RoleModelChoice.economics:type_name -> vrooli.web_console.v1.modelselection.ModelEconomics
+	5, // 4: vrooli.web_console.v1.modelselection.GetRoleModelChoicesResponse.choices:type_name -> vrooli.web_console.v1.modelselection.RoleModelChoice
+	2, // 5: vrooli.web_console.v1.modelselection.ModelSelectionService.GetRoleModelChoices:input_type -> vrooli.web_console.v1.modelselection.GetRoleModelChoicesRequest
+	6, // 6: vrooli.web_console.v1.modelselection.ModelSelectionService.GetRoleModelChoices:output_type -> vrooli.web_console.v1.modelselection.GetRoleModelChoicesResponse
+	6, // [6:7] is the sub-list for method output_type
+	5, // [5:6] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_web_console_v1_modelselection_model_selection_proto_init() }
@@ -732,7 +947,7 @@ func file_web_console_v1_modelselection_model_selection_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_web_console_v1_modelselection_model_selection_proto_rawDesc), len(file_web_console_v1_modelselection_model_selection_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   4,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

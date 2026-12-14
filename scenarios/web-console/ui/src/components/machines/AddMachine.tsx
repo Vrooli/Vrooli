@@ -1,7 +1,7 @@
 import { useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Check, Copy, Loader2, Radio, Server, Wifi } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 import { strings } from "../../consts/strings";
 import { machineTestID } from "./testids";
@@ -9,7 +9,7 @@ import type { IssuedCode, JoinRequest } from "../../api/machines";
 import { getOnboarding, preflightOnboarding, startOnboarding } from "../../api/machines";
 import { OnboardingState, OnboardingStepStatus, type OnboardingStepEvent } from "@vrooli/proto-types/vrooli-bridge/v1/onboard/onboard_pb";
 import { humanAge, humanCountdown } from "./age";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { PasswordInput } from "@vrooli/react-component-library/PasswordInput/2";
 import { FormField } from "@vrooli/react-component-library/FormField/1";
 import { Input } from "@vrooli/react-component-library/Input/1";

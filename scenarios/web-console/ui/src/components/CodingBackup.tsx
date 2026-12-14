@@ -33,7 +33,6 @@ export function BackupApproval({ harness, account, model, cap, onApproved }: { h
 
 export function CodingBackup({ sessionId, onRestarted }: { sessionId: string; onRestarted?: (id: string) => void }) {
   const [status, setStatus] = useState<CodingBackupStatus | null>(null);
-  const [statusUnavailable, setStatusUnavailable] = useState(false);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -57,12 +56,14 @@ export function CodingBackup({ sessionId, onRestarted }: { sessionId: string; on
     }
   }, [sessionId]);
   const refresh = useCallback(() => {
-    void loadStatus().then((value) => { setStatus(value); setStatusUnavailable(false); }).catch(() => { setStatus(null); setStatusUnavailable(true); });
+    // Status is polled in the background. A transient read failure should not
+    // turn into a user facing alert or hide the last known actionable state.
+    void loadStatus().then(setStatus).catch(() => {});
   }, [loadStatus]);
   useEffect(() => {
     let active = true;
     statusFailureReporter.current.reset();
-    const read = () => { void loadStatus().then((s) => { if (active) { setStatus(s); setStatusUnavailable(false); } }).catch(() => { if (active) { setStatus(null); setStatusUnavailable(true); } }); };
+    const read = () => { void loadStatus().then((s) => { if (active) setStatus(s); }).catch(() => {}); };
     read(); const timer = window.setInterval(read, 30_000);
     return () => { active = false; window.clearInterval(timer); };
   }, [sessionId, loadStatus]);
@@ -83,7 +84,7 @@ export function CodingBackup({ sessionId, onRestarted }: { sessionId: string; on
     }).catch((e: unknown) => { if (active) setError(visibleError("coding_backup.models.list", e)); });
     return () => { active = false; };
   }, [open, account, harness]);
-  if (!status) return statusUnavailable ? <div role="status" className="flex items-center gap-2 text-xs text-wc-warning"><span>Credit backup status is unavailable.</span><button type="button" className="underline" onClick={() => { refresh(); }}>Retry</button></div> : null;
+  if (!status) return null;
   if (!status.revocation_pending && !status.on_credits && status.decision === "subscription") return null;
   const restart = (source: "credits" | "subscription") => {
     setBusy(true); setError("");

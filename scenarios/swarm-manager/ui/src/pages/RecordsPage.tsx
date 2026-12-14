@@ -44,25 +44,25 @@ export function RecordsPage() {
     <div className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
       <header>
         <h1 className="text-2xl font-semibold text-slate-100">Records</h1>
-        <p className="mt-1 text-sm text-slate-400">
+        <p className="mt-1 text-sm text-app-muted-foreground">
           Narrative artifacts of completed work — the recursive-learning loop's write side.
         </p>
       </header>
 
       <section>
-        <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-slate-400">Capture work</h2>
+        <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-app-muted-foreground">Capture work</h2>
         <div className="rounded border border-slate-700 bg-slate-900/40 p-4">
           <RecordCaptureForm onSubmit={capture} />
         </div>
       </section>
 
       <section>
-        <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-slate-400">Search</h2>
+        <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-app-muted-foreground">Search</h2>
         <RecordSearchBox scenario={scenarioFilter || undefined} />
       </section>
 
       <section>
-        <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-slate-400">Browse</h2>
+        <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-app-muted-foreground">Browse</h2>
         <RecordsList
           records={data ?? []}
           kindFilter={kindFilter}

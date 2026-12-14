@@ -47,8 +47,8 @@ func newSessionsConnectHandlerForServer(srv *Server) sessionsConnectIface {
 		Conversations:            srv.conversations,
 		CodexCheckpoints:         srv.agentCheckpointStore,
 		Workspace:                srv.workspace,
-		CopyCodexHome:            copyCodexHome,
-		CodexRootThread:          codexRootThread,
+		ReleaseTranscriptReaders: srv.releaseTranscriptReaders,
+		PlanAgentRecovery:        srv.planAgentRecovery,
 		AgentHistoryPresent:      func(sessionstore.Metadata) bool { return true },
 		RetentionPolicy: func() sessionsH.ArchiveRetentionPolicy {
 			cfg := srv.sessions.GetConfig()

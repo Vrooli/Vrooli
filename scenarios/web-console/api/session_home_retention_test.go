@@ -291,3 +291,30 @@ func TestSessionHomeCycleReceiptPersistsProtectedReasons(t *testing.T) {
 		t.Fatalf("persisted receipt = %+v", got)
 	}
 }
+
+func TestSessionHomeRetentionCountsSharedReleaseOnce(t *testing.T) {
+	for _, live := range []string{"a", "b", ""} {
+		t.Run("live="+live, func(t *testing.T) {
+			root := t.TempDir()
+			f := homeFixture{t: t, root: root}
+			release := f.write("codex/a/packages/bin/codex", 4096)
+			other := f.dir("codex/b/packages/bin")
+			if err := os.Link(release, filepath.Join(other, "codex")); err != nil {
+				t.Skipf("hard links unavailable: %v", err)
+			}
+			// An independent file of the same size is still charged.
+			f.write("codex/c/thread_history_1.sqlite", 4096)
+			result, err := newHomeRetention(root, nil, live).Run(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantFreed := int64(0)
+			if live == "" {
+				wantFreed = 4096
+			}
+			if result.UsedBytesBefore != 8192 || result.FreedBytes != wantFreed || result.UsedBytesAfter != 8192-wantFreed {
+				t.Fatalf("hard-linked release counted incorrectly: %+v", result)
+			}
+		})
+	}
+}

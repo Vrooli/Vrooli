@@ -1,10 +1,10 @@
 import { Save, RotateCcw, Info, AlertTriangle, Download, Upload, Copy } from "lucide-react";
 import { useState, useRef } from "react";
-import { useToast } from "../components/ui/toast";
-import { PageHeader } from "../components/layout/PageHeader";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../components/ui/card";
-import { Input } from "../components/ui/input";
-import { Button } from "../components/ui/button";
+import { useToastActions } from "@vrooli/react-component-library/ToastManager/1";
+import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@vrooli/react-component-library/Card/1";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 interface SettingsFormData {
   longFileThreshold: number;
@@ -47,7 +47,7 @@ const AGGRESSIVE_PRESET: SettingsFormData = {
 };
 
 export default function SettingsView() {
-  const { showToast } = useToast();
+  const toast = useToastActions();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [settings, setSettings] = useState<SettingsFormData>(DEFAULT_SETTINGS);
   const [hasChanges, setHasChanges] = useState(false);
@@ -68,9 +68,9 @@ export default function SettingsView() {
       // TODO: Wire to API endpoint PUT /api/v1/config when backend ready
       await new Promise(resolve => setTimeout(resolve, 500));
       setHasChanges(false);
-      showToast("Settings saved successfully. Changes will apply to future scans and campaigns.", "success");
+      toast.push({ title: "Settings saved successfully. Changes will apply to future scans and campaigns.", tone: "success" });
     } catch (error) {
-      showToast(`Failed to save settings: ${(error as Error).message}`, "error");
+      toast.push({ title: `Failed to save settings: ${(error as Error).message}`, tone: "error" });
     } finally {
       setIsSaving(false);
     }
@@ -79,7 +79,7 @@ export default function SettingsView() {
   const handleReset = () => {
     setSettings(DEFAULT_SETTINGS);
     setHasChanges(false);
-    showToast("Settings reset to default values", "info");
+    toast.push({ title: "Settings reset to default values", tone: "info" });
   };
 
   const exportSettings = () => {
@@ -98,7 +98,7 @@ export default function SettingsView() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast("Settings exported to JSON file", "success");
+    toast.push({ title: "Settings exported to JSON file", tone: "success" });
   };
 
   const copySettingsJSON = async () => {
@@ -109,9 +109,9 @@ export default function SettingsView() {
 
     try {
       await navigator.clipboard.writeText(JSON.stringify(exportData, null, 2));
-      showToast("Settings copied as JSON to clipboard", "success");
+      toast.push({ title: "Settings copied as JSON to clipboard", tone: "success" });
     } catch (err) {
-      showToast("Failed to copy to clipboard", "error");
+      toast.push({ title: "Failed to copy to clipboard", tone: "error" });
     }
   };
 
@@ -130,7 +130,7 @@ export default function SettingsView() {
         const data = JSON.parse(content);
 
         if (!data.settings) {
-          showToast("Invalid settings file format", "error");
+          toast.push({ title: "Invalid settings file format", tone: "error" });
           return;
         }
 
@@ -142,15 +142,15 @@ export default function SettingsView() {
 
         const missingFields = requiredFields.filter(field => !(field in data.settings));
         if (missingFields.length > 0) {
-          showToast(`Missing required fields: ${missingFields.join(', ')}`, "error");
+          toast.push({ title: `Missing required fields: ${missingFields.join(', ')}`, tone: "error" });
           return;
         }
 
         setSettings(data.settings);
         setHasChanges(true);
-        showToast("Settings imported successfully. Click Save to apply.", "success");
+        toast.push({ title: "Settings imported successfully. Click Save to apply.", tone: "success" });
       } catch (err) {
-        showToast("Failed to parse settings file", "error");
+        toast.push({ title: "Failed to parse settings file", tone: "error" });
       }
     };
     reader.readAsText(file);
@@ -161,22 +161,21 @@ export default function SettingsView() {
 
   return (
     <div>
-      <input
+      <input className="hidden"
         type="file"
         ref={fileInputRef}
         onChange={handleFileChange}
         accept=".json"
-        style={{ display: 'none' }}
       />
       <PageHeader
         title="Settings"
         description={
-          <div className="space-y-1">
-            <p>Configure tidiness manager thresholds and preferences. These settings affect light scanning, smart scanning, and campaign behavior.</p>
-            <p className="text-xs text-slate-500 font-mono hidden sm:block">
+          <span className="block space-y-1">
+            <span className="block">Configure tidiness manager thresholds and preferences. These settings affect light scanning, smart scanning, and campaign behavior.</span>
+            <span className="hidden text-xs text-slate-500 font-mono sm:block">
               CLI: tidiness-manager configure --help | Export/import JSON for agent automation
-            </p>
-          </div>
+            </span>
+          </span>
         }
         actions={
           <div className="flex items-center gap-2 flex-wrap">
@@ -217,7 +216,7 @@ export default function SettingsView() {
       {/* Presets */}
       <Card className="mb-6">
         <CardHeader>
-          <CardTitle>Quick Presets</CardTitle>
+          <CardTitle as="h2">Quick Presets</CardTitle>
           <CardDescription>
             Apply common configuration templates based on your use case
           </CardDescription>
@@ -291,7 +290,7 @@ export default function SettingsView() {
           <CardHeader>
             <div className="flex items-start gap-3">
               <div className="flex-1">
-                <CardTitle>File Thresholds</CardTitle>
+                <CardTitle as="h2">File Thresholds</CardTitle>
                 <CardDescription>
                   Configure line count thresholds for flagging long files
                 </CardDescription>
@@ -348,7 +347,7 @@ export default function SettingsView() {
         {/* Campaign Settings */}
         <Card>
           <CardHeader>
-            <CardTitle>Campaign Settings</CardTitle>
+            <CardTitle as="h2">Campaign Settings</CardTitle>
             <CardDescription>
               Configure automated campaign behavior
             </CardDescription>
@@ -413,7 +412,7 @@ export default function SettingsView() {
         {/* Scan Settings */}
         <Card>
           <CardHeader>
-            <CardTitle>Scan Settings</CardTitle>
+            <CardTitle as="h2">Scan Settings</CardTitle>
             <CardDescription>
               Configure scan behavior and timeouts
             </CardDescription>

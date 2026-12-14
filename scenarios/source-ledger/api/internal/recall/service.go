@@ -13,8 +13,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	aisearch "github.com/vrooli/ai-go/search"
-
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/shared"
 	"source-ledger/internal/classification"
 	"source-ledger/internal/policy"
@@ -94,21 +92,33 @@ func configFromPolicy(config policy.Config, fallback Config) Config {
 // Result is one recall answer. Lexical is set when semantic scoring was
 // unavailable; the hits are then ranked by term overlap and Reason says why.
 type Result struct {
-	Hits                  []Hit
-	Lexical               bool
-	Reason                string
-	ClassificationPending bool
-	UnverifiedCaseMatches bool
-	ProjectionTime        time.Duration
-	DenseWaitTime         time.Duration
-	RankingTime           time.Duration
+	Hits                   []Hit
+	Lexical                bool
+	Reason                 string
+	ClassificationPending  bool
+	UnverifiedCaseMatches  bool
+	ProjectionTime         time.Duration
+	TextSnapshot           TextSnapshotStats
+	DenseWaitTime          time.Duration
+	QueryEmbeddingTime     time.Duration
+	QueryEmbeddingWaitTime time.Duration
+	StoredVectorWaitTime   time.Duration
+	VectorSnapshot         VectorSnapshotStats
+	RankingTime            time.Duration
 }
 
 var errRecipeEmbedder = errors.New("Source Ledger active embedding generation requires its exact-recipe query embedder")
 
-// Leave time for projection and ranking within the registered 1.5 s
-// provider budget. A slow inference leg still returns lexical evidence.
-const denseRecallBudget = 1100 * time.Millisecond
+const (
+	// Leave time for projection and ranking within the registered 1.5 s
+	// provider budget. A slow inference leg still returns lexical evidence.
+	denseRecallBudget = 1100 * time.Millisecond
+
+	// A cold scoped vector snapshot reads and decodes the full SQLite corpus.
+	// Keep that storage budget independent of ai-go/search's 2.5 s dense-query
+	// budget; the observed 195 MB corpus takes about 2.3 s on a warm host.
+	storedVectorSnapshotBudget = 5 * time.Second
+)
 
 func (s *Service) Recall(ctx context.Context, query string, limit int) (Result, error) {
 	return s.RecallCategory(ctx, query, limit, "")
@@ -173,30 +183,47 @@ func (s *Service) RecallCategory(ctx context.Context, query string, limit int, f
 	// Query embedding, stored vectors, and text can be fetched independently.
 	embedCtx, cancelEmbed := context.WithTimeout(ctx, denseRecallBudget)
 	defer cancelEmbed()
-	vectorCtx, cancelVectors := context.WithTimeout(ctx, aisearch.DefaultDenseBudget)
+	vectorCtx, cancelVectors := context.WithTimeout(ctx, storedVectorSnapshotBudget)
 	defer cancelVectors()
 	type embedded struct {
-		vec []float64
-		err error
+		vec     []float64
+		err     error
+		elapsed time.Duration
 	}
 	queryVec := make(chan embedded, 1)
 	if !categoryOnly {
 		go func() {
 			var e embedded
+			started := time.Now()
 			if generationActive {
 				e.vec, e.err = exact.EmbedQueryForRecipe(embedCtx, recipeID, selection.topic)
 			} else {
 				e.vec, e.err = s.embedder.EmbedQuery(embedCtx, selection.topic)
 			}
+			e.elapsed = time.Since(started)
 			queryVec <- e
 		}()
 	}
+	var textSnapshot TextSnapshotStats
 	loadNodes := s.source.Nodes
 	vectorSource, separateVectors := s.source.(interface {
 		NodeVectors(context.Context) (map[string][][]float64, error)
 	})
+	observedVectorSource, hasVectorStats := s.source.(interface {
+		NodeVectorsWithStats(context.Context) (map[string][][]float64, VectorSnapshotStats, error)
+	})
 	if categoryOnly || separateVectors {
-		loadNodes = s.textNodes
+		if textSource, ok := s.source.(interface {
+			TextNodesWithStats(context.Context) ([]Node, TextSnapshotStats, error)
+		}); ok {
+			loadNodes = func(ctx context.Context) ([]Node, error) {
+				nodes, stats, err := textSource.TextNodesWithStats(ctx)
+				textSnapshot = stats
+				return nodes, err
+			}
+		} else {
+			loadNodes = s.textNodes
+		}
 	}
 	if listingSource, ok := s.source.(interface {
 		CategoryNodes(context.Context, map[string][]string) ([]Node, error)
@@ -207,11 +234,17 @@ func (s *Service) RecallCategory(ctx context.Context, query string, limit int, f
 	}
 	type storedVectors struct {
 		vectors map[string][][]float64
+		stats   VectorSnapshotStats
 		err     error
 	}
 	stored := make(chan storedVectors, 1)
 	if separateVectors && !categoryOnly {
 		go func() {
+			if hasVectorStats {
+				vectors, stats, err := observedVectorSource.NodeVectorsWithStats(vectorCtx)
+				stored <- storedVectors{vectors: vectors, stats: stats, err: err}
+				return
+			}
 			vectors, err := vectorSource.NodeVectors(vectorCtx)
 			stored <- storedVectors{vectors: vectors, err: err}
 		}()
@@ -224,12 +257,17 @@ func (s *Service) RecallCategory(ctx context.Context, query string, limit int, f
 	projectionTime := time.Since(projectionStart)
 	denseWaitStart := time.Now()
 	var e embedded
+	var queryEmbeddingTime time.Duration
+	var queryEmbeddingWait time.Duration
+	var storedVectorWait time.Duration
+	var vectorSnapshot VectorSnapshotStats
 	useSemantic := !categoryOnly && (!selection.openOnly || slices.ContainsFunc(nodes, func(n Node) bool { return n.Open }))
 	if !useSemantic {
 		cancelEmbed()
 		cancelVectors()
 	}
 	if useSemantic {
+		queryWaitStart := time.Now()
 		select {
 		case e = <-queryVec:
 		case <-embedCtx.Done():
@@ -239,8 +277,11 @@ func (s *Service) RecallCategory(ctx context.Context, query string, limit int, f
 				e.err = embedCtx.Err()
 			}
 		}
+		queryEmbeddingTime = e.elapsed
+		queryEmbeddingWait = time.Since(queryWaitStart)
 		if e.err == nil && separateVectors {
 			var loaded storedVectors
+			storedWaitStart := time.Now()
 			select {
 			case loaded = <-stored:
 			case <-vectorCtx.Done():
@@ -248,10 +289,16 @@ func (s *Service) RecallCategory(ctx context.Context, query string, limit int, f
 				case loaded = <-stored:
 				default:
 					loaded.err = vectorCtx.Err()
+					loaded.stats.Cache = "wait_cancelled"
+					if errors.Is(vectorCtx.Err(), context.DeadlineExceeded) {
+						loaded.stats.Cache = "wait_timeout"
+					}
 				}
 			}
+			storedVectorWait = time.Since(storedWaitStart)
 			e.err = loaded.err
 			setNodeVectors(nodes, loaded.vectors)
+			vectorSnapshot = loaded.stats
 		}
 	}
 	if tracksGeneration && useSemantic {
@@ -272,6 +319,10 @@ func (s *Service) RecallCategory(ctx context.Context, query string, limit int, f
 	result := Result{
 		Lexical: e.err != nil, ClassificationPending: classificationPending,
 		ProjectionTime: projectionTime, DenseWaitTime: rankingStart.Sub(denseWaitStart),
+		TextSnapshot:       textSnapshot,
+		QueryEmbeddingTime: queryEmbeddingTime, QueryEmbeddingWaitTime: queryEmbeddingWait,
+		StoredVectorWaitTime: storedVectorWait,
+		VectorSnapshot:       vectorSnapshot,
 	}
 	if len(selection.ids) > 0 {
 		labels = inheritedCategories(nodes, matches, parents, historical)

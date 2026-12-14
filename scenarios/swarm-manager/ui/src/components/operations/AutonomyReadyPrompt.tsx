@@ -44,7 +44,7 @@ export function AutonomyReadyPrompt() {
           <div key={`${transition.key}:${gate.id}`} className="rounded-md border border-cyan-800/60 bg-slate-900/70 p-3 text-sm">
             <p className="font-medium text-cyan-200">Gate ready: {gate.id}</p>
             <p className="mt-1 text-xs text-slate-300">{gate.decides}</p>
-            <p className="mt-2 text-xs text-slate-400">
+            <p className="mt-2 text-xs text-app-muted-foreground">
               Acceptance {(rate * 100).toFixed(1)}% · attributed sample {sample} · threshold {(threshold * 100).toFixed(1)}%
             </p>
             <div className="mt-2 flex gap-2">
@@ -66,7 +66,7 @@ export function AutonomyReadyPrompt() {
               </button>
               <button
                 type="button"
-                className="rounded border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:bg-slate-800"
+                className="rounded border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:bg-app-surface-muted"
                 onClick={() => setDismissed((current) => new Set(current).add(gate.id))}
                 data-testid={`autonomy-ready-dismiss-${gate.id}`}
               >

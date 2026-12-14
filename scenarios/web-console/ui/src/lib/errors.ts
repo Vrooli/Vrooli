@@ -1,6 +1,8 @@
+import { newCorrelationId } from "./requestId";
 // DOC: docs/internal/ERROR_SEMANTICS.md#structured-error-type-typescript
+import { beaconClientFailure, postClientFailure } from "../api/clientFailures";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { create, fromJson, toJson, toJsonString, type JsonValue } from "@bufbuild/protobuf";
+import { create, fromJson, toJson, type JsonValue } from "@bufbuild/protobuf";
 import {
   ClientFailureReportSchema,
   type ClientFailureReport,
@@ -24,6 +26,13 @@ declare module "@tanstack/react-query" {
 // Categories are an open wire vocabulary: the API catalog owns the supported
 // set, so clients can preserve new catalog values without copying that list.
 export type ErrorCategory = ErrorEnvelope["category"];
+
+// Match ClientFailureReport.category in web-console/v1/errors/errors.proto.
+// New catalog categories remain valid without a browser release.
+function normalizeCategory(value: unknown): ErrorCategory {
+  return typeof value === "string" && /^[a-z][a-z0-9_]{0,31}$/.test(value)
+    ? value : "internal";
+}
 
 /** API error response shape from the backend. */
 export type APIErrorBody = Partial<ErrorEnvelope> & {
@@ -51,7 +60,7 @@ export class APIError extends Error {
     this.name = "APIError";
     this.status = status;
     this.code = body.code ?? "unknown";
-    this.category = body.category ?? "internal";
+    this.category = normalizeCategory(body.category);
     this.recovery = body.recovery ?? "";
     this.retry = body.retry ?? false;
     this.details = body.details ?? {};
@@ -66,7 +75,7 @@ export function unstructuredHTTPError(message: string, headers?: Headers): APIEr
   return {
     error: message,
     code: headers?.get("X-Web-Console-Error-Code") || "http_error",
-    category: category ?? "internal",
+    category: normalizeCategory(category),
     recovery: headers?.get("X-Web-Console-Recovery") || "Share the request reference with server logs",
     retry: retry === "true",
   };
@@ -107,7 +116,8 @@ export async function extractAPIError(res: Response, fallback: string): Promise<
   } catch {
     // Response body was not JSON — use fallback
   }
-  return new APIError(res.status, unstructuredHTTPError(`${fallback}: ${String(res.status)}`, res.headers), requestId);
+  // Keep the status in structured diagnostics, separate from the user-facing sentence.
+  return new APIError(res.status, unstructuredHTTPError(fallback, res.headers), requestId);
 }
 
 /** Normalize any failed HTTP response to the shared structured error type. */
@@ -211,7 +221,7 @@ export function toErrorInfo(err: unknown): ErrorInfo {
     return {
       message: err.rawMessage || message,
       code,
-      category: category || "internal",
+      category: normalizeCategory(category),
       recovery,
       retry: explicitRetry === "true",
       requestId: metadata.get("X-Request-ID") || undefined,
@@ -225,7 +235,7 @@ export function toErrorInfo(err: unknown): ErrorInfo {
       message,
       status: typeof value.status === "number" ? value.status : undefined,
       code: typeof value.code === "string" ? value.code : "unknown_error",
-      category: typeof value.category === "string" ? value.category : "internal",
+      category: normalizeCategory(value.category),
       recovery: typeof value.recovery === "string" ? value.recovery : undefined,
       retry: typeof value.retry === "boolean" ? value.retry : false,
       requestId: typeof value.requestId === "string" ? value.requestId : undefined,
@@ -279,10 +289,10 @@ export function logActionFailure(
     ? error.status
     : undefined;
   const report = create(ClientFailureReportSchema, {
-    eventId: createFailureEventId(),
+    eventId: newCorrelationId(),
     operation: reportOperation,
     code: error.code ?? "unknown_error",
-    category: error.category ?? "internal",
+    category: normalizeCategory(error.category),
     retry: error.retry ?? false,
     ...(reportStatus !== undefined ? { status: reportStatus } : {}),
     ...(error.requestId ? { requestId: error.requestId } : {}),
@@ -329,15 +339,6 @@ export function createFailureSequenceReporter(
       reported = false;
     },
   };
-}
-
-function createFailureEventId(): string {
-  try {
-    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
-  } catch {
-    // Use the local fallback when crypto is unavailable in an embedded browser.
-  }
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 14)}`;
 }
 
 /** Derive a stable log summary from the structured contract, never raw error text. */
@@ -435,14 +436,7 @@ async function flushClientFailureOutbox(): Promise<void> {
       const controller = new AbortController();
       const timeout = window.setTimeout(() => { controller.abort(); }, FAILURE_REPORTING.requestTimeoutMs);
       try {
-        const response = await fetch("/api/v1/client-failures", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-          keepalive: true,
-          signal: controller.signal,
-          body: toJsonString(ClientFailureReportSchema, queued.report, { useProtoFieldName: true }),
-        });
+        const response = await postClientFailure(queued.report, controller.signal);
         if (response.status === 204) {
           window.localStorage.removeItem(key);
           failureOutboxRetryAttempt = 0;
@@ -508,8 +502,7 @@ function sendQueuedFailuresOnPageHide(): void {
   if (typeof navigator.sendBeacon !== "function") return;
   for (const { queued } of clientFailureOutbox()) {
     try {
-      const body = new Blob([toJsonString(ClientFailureReportSchema, queued.report, { useProtoFieldName: true })], { type: "application/json" });
-      navigator.sendBeacon("/api/v1/client-failures", body);
+      if (!beaconClientFailure(queued.report)) return;
     } catch {
       // The persisted local outbox remains for a later foreground retry.
       return;
@@ -571,6 +564,18 @@ export function dispatchReportedActionFailureNotice(
       detail: { operation, error, ...(retry ? { retry } : {}) },
     }));
   }
+}
+
+/** Stop serial submissions when the shared connection or login fails.
+ * Catalogued provider failures remain scoped to the individual operation. */
+export function interruptsBatch(cause: unknown): boolean {
+  if (!(cause instanceof ConnectError)) return false;
+  if (cause.code === Code.Unauthenticated) return true;
+  if (cause.metadata.has("X-Web-Console-Error-Code")) return false;
+  // Connect wraps a browser fetch rejection as Unknown with its original cause.
+  return (cause.code === Code.Unknown && cause.cause instanceof TypeError) ||
+    cause.code === Code.Unavailable || cause.code === Code.DeadlineExceeded ||
+    cause.code === Code.Canceled || cause.code === Code.ResourceExhausted;
 }
 
 function connectErrorCode(code: Code): string {

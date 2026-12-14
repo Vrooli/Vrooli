@@ -1,10 +1,5 @@
 package main
 
-// copyCodexHome lives in package main because it copies one per-session Codex
-// home, whose layout codex.SessionHomePath and sessionHomeRegenerableDirs own;
-// the function is injected into the sessions handler's Adapter via
-// CopyCodexHome.
-
 import (
 	"context"
 	"fmt"
@@ -22,6 +17,24 @@ import (
 // archivedAgentHistoryPresent predicts whether the agent-specific resume
 // command still has durable state to consume. It never mutates that state.
 func archivedAgentHistoryPresent(meta sessionstore.Metadata) bool {
+	// The shared Claude transcript can be present even when no rollout
+	// path was persisted. Never give retention ownership of this derived path.
+	if meta.AgentType == sessionstore.AgentClaude {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return false
+		}
+		path := claudeTranscriptPath(home, meta.CWD, meta.AgentSessionID)
+		info, err := os.Lstat(path)
+		return err == nil && info.Mode().IsRegular() && info.Size() > 0 &&
+			claudeHeaderMatchesProject(path, meta.CWD, true)
+	}
+	if meta.AgentType == sessionstore.AgentGrok {
+		return validGrokTranscript(meta)
+	}
+	if meta.AgentType == sessionstore.AgentCodex {
+		return codexHistoryPresent(meta)
+	}
 	path, recursive := archivedAgentHistoryPath(meta)
 	if path == "" || path == "." {
 		return false
@@ -136,15 +149,16 @@ func deleteArchivedPath(path, root string, size int64) error {
 // trace-log SQLite, SQLite shared-memory indexes and lock files. The source
 // session has no running Codex (it is archived or orphaned), so copying each
 // SQLite database with its write-ahead log is a consistent copy.
-func copyCodexHome(oldID, newID string) error {
+func (s *Server) copyCodexHome(ctx context.Context, old sessionstore.Metadata, newID string) (string, error) {
 	root := resolveSessionStateRoot()
-	src := codex.SessionHomePath(root, oldID)
+	src := codex.SessionHomePath(root, old.ID)
 	dst := codex.SessionHomePath(root, newID)
 	if _, err := os.Stat(src); err != nil {
-		return nil
+		return "", err
 	}
 	regenerable := sessionHomeRegenerableDirs["codex"]
-	return filepath.WalkDir(src, func(path string, entry fs.DirEntry, walkErr error) error {
+	var rollout string
+	err := filepath.WalkDir(src, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
@@ -176,17 +190,51 @@ func copyCodexHome(oldID, newID string) error {
 			return nil
 		}
 		name := entry.Name()
+		if strings.HasSuffix(name, resumeOffsetSuffix) {
+			return nil
+		}
 		if !nested && (codexTraceLogSQLite.MatchString(name) || strings.HasSuffix(name, "-shm") || strings.HasSuffix(name, ".lock")) {
 			return nil
 		}
-		return copyRolloutFile(path, target, entry)
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if top != "sessions" || !isCodexRollout(name) {
+			return copyRolloutFile(path, target, entry)
+		}
+		// Discovery runs concurrently with recovery. A temporary sibling
+		// keeps partial JSONL and files without their cursor out of scans.
+		temp, err := os.CreateTemp(filepath.Dir(target), ".recover-*")
+		if err != nil {
+			return err
+		}
+		defer os.Remove(temp.Name())
+		if err := temp.Close(); err != nil {
+			return err
+		}
+		if err := copyRolloutFile(path, temp.Name(), entry); err != nil {
+			return err
+		}
+		if err := s.copyTranscriptCheckpoint(ctx, codexTailerSource, path, target, old.ID, newID); err != nil {
+			return err
+		}
+		if root, ok := codex.ReadRolloutRoot(temp.Name()); ok && !root.SubAgent && root.ThreadID == old.AgentSessionID {
+			if err := markCopiedRollout(temp.Name(), target); err != nil {
+				return err
+			}
+			rollout = target
+		}
+		return os.Rename(temp.Name(), target)
 	})
-}
-
-// codexRootThread resolves a session's recorded Codex thread to the root
-// thread of its conversation, read from the rollouts in the session's home.
-func codexRootThread(sessionID, threadID string) string {
-	return codex.RootThreadID(codex.SessionHomePath(resolveSessionStateRoot(), sessionID), threadID)
+	if err == nil && old.AgentSessionID != "" && rollout == "" {
+		return "", fmt.Errorf("original Codex rollout disappeared during recovery")
+	}
+	if err == nil {
+		// Link shared configuration only after the copy. Otherwise copying a
+		// private config file could follow a new symlink into the shared home.
+		codex.PrepareSessionHome(dst, codex.SharedHome())
+	}
+	return rollout, err
 }
 
 func copyRolloutFile(src, dst string, entry fs.DirEntry) error {
@@ -211,4 +259,20 @@ func copyRolloutFile(src, dst string, entry fs.DirEntry) error {
 		return err
 	}
 	return out.Close()
+}
+
+func (s *Server) copyTranscriptCheckpoint(ctx context.Context, source, path, target, oldID, newID string) error {
+	if s.agentCheckpointStore != nil && s.conversations != nil {
+		cp, found, err := s.agentCheckpointStore.Get(ctx, source, path)
+		if err != nil {
+			return err
+		}
+		if found && cp.SessionID == oldID {
+			cp.SourceKey, cp.SessionID = target, newID
+			if err := s.agentCheckpointStore.Save(ctx, cp); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

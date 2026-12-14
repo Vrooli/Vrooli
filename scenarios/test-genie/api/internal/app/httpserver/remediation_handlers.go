@@ -37,6 +37,11 @@ func (s *Server) handleGetRemediationPlan(w http.ResponseWriter, r *http.Request
 		s.writeRemediationError(w, err)
 		return
 	}
+	plan, err = remediation.FilterPlanByTriageStatus(plan, r.URL.Query().Get("triage_status"))
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	s.writeJSON(w, http.StatusOK, plan)
 }
 
@@ -344,6 +349,28 @@ func (s *Server) remediationPlan(ctx context.Context, scenario, executionID stri
 	dir := filepath.Join(s.scenarios.ScenarioRoot(), scenario)
 	snapshot, snapshotErr := sharedruns.ReadDescriptorSnapshot(dir, result.RunID)
 	evidence := remediation.EvidenceFromExecution(id.String(), result, &snapshot, snapshotErr)
+	if s.agentService != nil {
+		catalog := agentManagerTriageBindingCatalog{service: s.agentService}
+		var bindingSnapshot *triageBindingSnapshot
+		for i := range evidence.Findings {
+			finding := &evidence.Findings[i]
+			if finding.Triage.Status != remediation.TriageStatusUnknown || finding.Triage.SchemaVersion != remediation.TriageBindingV1 || finding.Triage.Owner == nil {
+				continue
+			}
+			var validation *remediation.TriageValidation
+			if needsTriageCatalog(finding.Triage.Owner) {
+				if bindingSnapshot == nil {
+					bindingSnapshot = loadTriageBindingSnapshot(ctx, catalog)
+				}
+				validation = bindingSnapshot.resolve(scenario, finding.Triage.Owner)
+			} else {
+				validation = resolveTriageOwner(ctx, nil, scenario, finding.Triage.Owner)
+			}
+			finding.Triage = remediation.ResolveTriage(&remediation.TriageDeclaration{
+				SchemaVersion: finding.Triage.SchemaVersion, Owner: finding.Triage.Owner,
+			}, finding.Phase, finding.Code, validation)
+		}
+	}
 	if _, err := os.Stat(sharedartifacts.RunFindingsArtifactPath(dir, result.RunID)); err != nil {
 		evidence.DegradedReasons = append(evidence.DegradedReasons, "combined findings artifact unavailable: "+err.Error())
 	}

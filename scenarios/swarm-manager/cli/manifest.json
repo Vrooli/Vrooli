@@ -915,6 +915,25 @@
           }
         },
         {
+          "name": "snapshot",
+          "description": "Read a bounded persisted execution snapshot (--limit 1..100 [--offset N])",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ExecutionService",
+            "method": "ListExecutions"
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
           "name": "get",
           "description": "Get execution details (--id ID)",
           "binding": {

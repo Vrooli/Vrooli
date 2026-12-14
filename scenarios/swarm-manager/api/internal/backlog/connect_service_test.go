@@ -2,6 +2,7 @@ package backlog
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -87,6 +88,22 @@ func TestConnectCreateItemAssignsStableCriteria(t *testing.T) {
 	criteria := resp.GetItem().GetAcceptanceCriteria()
 	if len(criteria) != 1 || criteria[0].GetId() != "criterion-1" {
 		t.Fatalf("criteria = %+v, want criterion-1", criteria)
+	}
+}
+
+func TestConnectListItems_MalformedItemReturnsUnavailable(t *testing.T) {
+	h, rootDir := setupTestHandler(t)
+	badDir := filepath.Join(rootDir, "ideas", "malformed-item")
+	if err := os.MkdirAll(badDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(badDir, "spec.json"), []byte(`{"status":`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := NewConnectService(h).ListItems(context.Background(), connect.NewRequest(&apipb.ListBacklogItemsRequest{}))
+	if connect.CodeOf(err) != connect.CodeInternal {
+		t.Fatalf("ListItems code = %s, want internal read failure; err=%v", connect.CodeOf(err), err)
 	}
 }
 

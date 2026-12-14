@@ -85,8 +85,27 @@ func (h *connectHandler) Recall(ctx context.Context, req *connect.Request[recall
 		})
 	}
 	out := connect.NewResponse(response)
-	out.Header().Set("Server-Timing", fmt.Sprintf("recall;dur=%.2f, projection;dur=%.2f, dense_wait;dur=%.2f, ranking;dur=%.2f, usage;dur=%.2f",
-		milliseconds(time.Since(start)), milliseconds(result.ProjectionTime), milliseconds(result.DenseWaitTime),
+	stats := result.VectorSnapshot
+	if stats.Cache == "" {
+		stats.Cache = "not_used"
+	}
+	vectorDescription := fmt.Sprintf("cache=%s,bytes=%d,entries=%d,pointer=%d,generation=%d,sources=%d,vectors=%d,after_pointer=%d,after_generation=%d,after_sources=%d,after_vectors=%d,stable=%t,after_read=%t",
+		stats.Cache, stats.Bytes, stats.EntryCount, stats.PointerVersion, stats.Generation,
+		stats.SourceRevision, stats.VectorRevision, stats.AfterPointer, stats.AfterGeneration,
+		stats.AfterSources, stats.AfterVectors, stats.VersionStable, stats.VersionAfterRead)
+	textStats := result.TextSnapshot
+	if textStats.Cache == "" {
+		textStats.Cache = "not_used"
+	}
+	textDescription := fmt.Sprintf("cache=%s,bytes=%d,nodes=%d,revision=%d,trust_revision=%d,stable=%t,after_read=%t",
+		textStats.Cache, textStats.Bytes, textStats.NodeCount, textStats.Revision,
+		textStats.TrustRevision, textStats.VersionStable, textStats.VersionAfterRead)
+	out.Header().Set("Server-Timing", fmt.Sprintf("recall;dur=%.2f, projection;dur=%.2f, text_snapshot;dur=%.2f;desc=\"%s\", text_version_read;dur=%.2f, dense_wait;dur=%.2f, query_embedding;dur=%.2f, query_embedding_wait;dur=%.2f, stored_vector_wait;dur=%.2f, vector_snapshot;dur=%.2f;desc=\"%s\", vector_version_read;dur=%.2f, ranking;dur=%.2f, usage;dur=%.2f",
+		milliseconds(time.Since(start)), milliseconds(result.ProjectionTime),
+		milliseconds(textStats.LoadTime), textDescription, milliseconds(textStats.VersionReadTime),
+		milliseconds(result.DenseWaitTime),
+		milliseconds(result.QueryEmbeddingTime), milliseconds(result.QueryEmbeddingWaitTime), milliseconds(result.StoredVectorWaitTime),
+		milliseconds(stats.LoadTime), vectorDescription, milliseconds(stats.VersionReadTime),
 		milliseconds(result.RankingTime), milliseconds(usageTime)))
 	return out, nil
 }

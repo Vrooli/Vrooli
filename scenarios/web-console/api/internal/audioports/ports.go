@@ -25,6 +25,10 @@ type SpeechToText interface {
 // STTOptions controls a single transcription. Optional fields are zero-valued
 // to mean "use provider default".
 type STTOptions struct {
+	// AudioFormat mirrors the audio-tools and web-console AudioFormat enum
+	// numbers, whose values are kept wire-compatible in the shared schema.
+	// Zero selects WAV for legacy callers that do not declare a format.
+	AudioFormat             int32
 	Language                string
 	SkipSpeakerVerification bool
 	InitialPrompt           string
@@ -41,7 +45,11 @@ type STTOptions struct {
 
 // STTResult is the deduplicated, hallucination-filtered transcription.
 type STTResult struct {
-	Text string
+	Text         string
+	ProviderTier int32
+	ProviderID   string
+	ModelID      string
+	LatencyMS    float64
 }
 
 // TextToSpeech renders text to audio bytes and lists available voices.

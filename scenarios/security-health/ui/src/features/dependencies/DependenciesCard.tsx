@@ -2,13 +2,17 @@ import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { formatDate } from "../../i18n/format";
 import { useTranslation } from "../../i18n";
 import { errorMessage } from "../../lib/errorMessage";
 import { dependencyClient, Ecosystem, Mode } from "../../api/dependencies";
+import { Table } from "@vrooli/react-component-library/Table/1";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 type EcosystemLabelKey =
   | typeof strings.dependencies.ecosystemAll
@@ -142,29 +146,16 @@ export function DependenciesCard() {
         </label>
         <label className="flex flex-col gap-1 text-sm">
           <span className="text-app-muted-foreground">{t(strings.dependencies.ecosystem)}</span>
-          <select
+          <Select
             data-testid={selectors.dependencies.ecosystemSelect}
             value={ecosystem}
             onChange={(e) => setEcosystem(Number(e.target.value))}
             aria-label={t(strings.dependencies.ecosystem)}
             className="h-10 rounded-md border border-white/20 bg-white/5 px-2 text-sm text-white"
-          >
-            {ECOSYSTEMS.map((eco) => (
-              <option key={eco} value={eco} className="text-black">
-                {t(ECOSYSTEM_LABEL[eco])}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex h-10 items-center gap-2 text-sm">
-          <input
-            data-testid={selectors.dependencies.vulnerableOnly}
-            type="checkbox"
-            checked={vulnerableOnly}
-            onChange={(e) => setVulnerableOnly(e.target.checked)}
+            options={ECOSYSTEMS.map((eco) => ({ value: String(eco), label: t(ECOSYSTEM_LABEL[eco]) }))}
           />
-          {t(strings.dependencies.vulnerableOnly)}
         </label>
+        <RclCheckbox className="flex h-10 items-center gap-2 text-sm" label={<>{t(strings.dependencies.vulnerableOnly)}</>} data-testid={selectors.dependencies.vulnerableOnly} checked={vulnerableOnly} onChange={(e) => setVulnerableOnly(e.target.checked)} />
         <Button data-testid={selectors.dependencies.searchButton} type="submit" disabled={searchQuery.isFetching}>
           {searchQuery.isFetching ? t(strings.dependencies.searching) : t(strings.dependencies.search)}
         </Button>
@@ -190,7 +181,7 @@ export function DependenciesCard() {
 
       {results.length > 0 && (
         <div className="mt-4 overflow-x-auto">
-          <table data-testid={selectors.dependencies.results} className="w-full text-left text-sm">
+          <Table mode="semantic" data-testid={selectors.dependencies.results} className="w-full text-left text-sm">
             <thead className="text-xs uppercase text-app-muted-foreground">
               <tr>
                 <th className="py-1 pe-3">{t(strings.dependencies.columns.scenario)}</th>
@@ -225,7 +216,7 @@ export function DependenciesCard() {
                 );
               })}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
     </section>

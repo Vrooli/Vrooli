@@ -25,7 +25,7 @@ const VISIBLE_REASONS = 2;
 
 const FILTER_CHIP_BASE = "rounded-full border px-2.5 py-1 text-xs transition-colors";
 const FILTER_CHIP_ON = "border-cyan-400/60 bg-cyan-400/10 text-cyan-100";
-const FILTER_CHIP_OFF = "border-slate-800 bg-slate-950/55 text-slate-400 hover:border-slate-700 hover:bg-slate-800/55 hover:text-slate-200";
+const FILTER_CHIP_OFF = "border-slate-800 bg-slate-950/55 text-app-muted-foreground hover:border-slate-700 hover:bg-app-surface-muted/55 hover:text-slate-200";
 
 type Props = { target: RelatedTarget; enabled: boolean };
 
@@ -111,7 +111,7 @@ export function RelatedTab({ target, enabled }: Props) {
         >
           Historical
         </button>
-        <span className="mx-0.5 h-4 w-px bg-slate-800" aria-hidden />
+        <span className="mx-0.5 h-4 w-px bg-app-surface-muted" aria-hidden />
         {["backlog", "goal", "record"].map((kind) => {
           // No selection means no filter, which shows everything — so an empty
           // filter reads as all-on rather than all-off.
@@ -201,7 +201,7 @@ function RelatedReasons({ reasons }: { reasons: string[] }) {
       {visible.map((reason) => (
         <span
           key={reason}
-          className="max-w-[15rem] truncate rounded bg-slate-800/70 px-1.5 py-0.5 text-[11px] text-slate-300"
+          className="max-w-[15rem] truncate rounded bg-app-surface-muted/70 px-1.5 py-0.5 text-[11px] text-slate-300"
           title={reason}
         >
           {reason}
@@ -209,7 +209,7 @@ function RelatedReasons({ reasons }: { reasons: string[] }) {
       ))}
       {hidden.length > 0 && (
         <span
-          className="rounded bg-slate-800/70 px-1.5 py-0.5 text-[11px] text-slate-400"
+          className="rounded bg-app-surface-muted/70 px-1.5 py-0.5 text-[11px] text-app-muted-foreground"
           title={hidden.join("\n")}
           data-testid="related-reasons-overflow"
         >

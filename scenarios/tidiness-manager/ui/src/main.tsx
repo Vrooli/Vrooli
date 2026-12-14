@@ -2,7 +2,8 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge/child";
-import { ToastProvider } from "./components/ui/toast";
+import { ToastManagerProvider } from "@vrooli/react-component-library/ToastManager/1";
+import { Toast } from "@vrooli/react-component-library/Toast/1";
 import App from "./App";
 import "./styles.css";
 
@@ -55,9 +56,10 @@ if (!rootElement) {
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
-      <ToastProvider>
+      <ToastManagerProvider>
         <App />
-      </ToastProvider>
+        <Toast />
+      </ToastManagerProvider>
     </QueryClientProvider>
   </React.StrictMode>
 );

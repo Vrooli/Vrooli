@@ -84,7 +84,7 @@ export function CollapsibleSection({
           onClick={toggle}
           aria-expanded={open}
           className={cn(
-            "flex items-center gap-1 text-[11px] font-medium text-slate-400 transition-colors hover:text-slate-200",
+            "flex items-center gap-1 text-[11px] font-medium text-app-muted-foreground transition-colors hover:text-slate-200",
             toggleClassName,
           )}
           data-testid={toggleTestId}

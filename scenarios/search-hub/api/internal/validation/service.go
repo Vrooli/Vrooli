@@ -1094,7 +1094,7 @@ func runGradedCases(run *evalv1.EvalRun) int {
 	unknown := 0
 	informational := 0
 	for _, result := range run.GetResults() {
-		if isGradedOutcome(result.GetOutcome()) {
+		if internaleval.IsGradeableOutcome(result.GetOutcome()) {
 			count++
 		} else if result.GetOutcome() == "" {
 			unknown++
@@ -1305,15 +1305,6 @@ func degradedRate(suite *evalv1.EvalSuite, run *evalv1.EvalRun) (float64, bool) 
 // cross-provider mix and cannot certify an individual provider's tuning.
 func isFederatedRun(run *evalv1.EvalRun) bool {
 	return run != nil && strings.EqualFold(strings.TrimSpace(run.GetTier()), "federated")
-}
-
-func isGradedOutcome(outcome string) bool {
-	switch outcome {
-	case "met", "below_expectation", "above_expectation", "unexpected_hit", "answered_by_sibling", "misrouted", "no_result", "thin_margin":
-		return true
-	default:
-		return false
-	}
 }
 
 // tuningDrift returns a human description of the first index/query tuning factor

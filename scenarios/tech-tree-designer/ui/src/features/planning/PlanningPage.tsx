@@ -19,6 +19,7 @@ import {
   type PlannedScenario,
   type ValidatePlannedScenarioResponse,
 } from "../../api/techTree";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 const starterProto = (slug: string) => `syntax = "proto3";
 
@@ -141,7 +142,7 @@ export function PlanningPage() {
         {scenariosQuery.isLoading && <p className="mt-4 text-sm text-app-muted-foreground">{t(strings.planning.states.loading)}</p>}
         <div className="mt-4 space-y-2">
           {scenarios.map((scenario) => (
-            <button
+            <RclButton
               key={scenario.slug}
               type="button"
               onClick={() => {
@@ -157,7 +158,7 @@ export function PlanningPage() {
             >
               <span className="block truncate font-medium">{scenario.displayName || scenario.slug}</span>
               <span className="block truncate text-xs text-app-muted-foreground">{scenario.slug}</span>
-            </button>
+            </RclButton>
           ))}
           {!scenariosQuery.isLoading && scenarios.length === 0 && (
             <p className="rounded-md border border-dashed border-app-border p-3 text-sm text-app-muted-foreground">
@@ -223,7 +224,7 @@ function Editor(props: {
         </p>
         <div className="mt-4 space-y-2">
           {props.scenario.files.map((file) => (
-            <button
+            <RclButton
               key={file.path}
               type="button"
               onClick={() => props.onSelectFile(file.path, file.text)}
@@ -234,7 +235,7 @@ function Editor(props: {
             >
               <FileCode aria-hidden className="h-4 w-4 shrink-0" />
               <span className="min-w-0 break-all">{file.path}</span>
-            </button>
+            </RclButton>
           ))}
           {props.scenario.files.length === 0 && (
             <p className="text-sm text-app-muted-foreground">{t(strings.planning.states.noFiles)}</p>

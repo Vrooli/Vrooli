@@ -32,6 +32,10 @@
     "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom", "node"],
     "baseUrl": ".",
     "paths": {
+      // Match Vite's generated-client alias and single protobuf runtime.
+      "@vrooli/proto-types/*": ["../../../packages/proto/gen/typescript/*"],
+      "@bufbuild/protobuf": ["./node_modules/@bufbuild/protobuf/dist/esm/index.d.ts"],
+      "@bufbuild/protobuf/*": ["./node_modules/@bufbuild/protobuf/dist/esm/*/index.d.ts"],
       "react": ["./node_modules/@types/react/index.d.ts"],
       "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime.d.ts"],
       "lucide-react": ["./node_modules/lucide-react/dist/lucide-react.d.ts"]

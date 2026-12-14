@@ -1,114 +1,31 @@
-import { describe, it, expect } from 'vitest';
-import { screen } from "@testing-library/react";
-import { renderWithProviders } from "../../../test-utils";
-import { Badge } from '../badge';
+import { describe, expect, it } from "vitest";
+import "@testing-library/jest-dom/vitest";
+import { render, screen } from "@testing-library/react";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 
-describe('Badge', () => {
-  it('renders with default variant and size', () => {
-    renderWithProviders(<Badge>Default</Badge>);
-    const badge = screen.getByText('Default');
-    expect(badge).toBeInTheDocument();
-    expect(badge).toHaveClass('bg-slate-700', 'text-slate-100', 'text-xs');
+describe("shared Badge contract", () => {
+  it("retains the default status semantics and explicit status variants", () => {
+    render(<><Badge>Default</Badge><Badge variant="active">Active</Badge><Badge variant="paused">Paused</Badge><Badge variant="ghost">Ghost</Badge></>);
+    expect(screen.getByRole("status", { name: "Status: default" })).toHaveAttribute("data-tone", "neutral");
+    expect(screen.getByRole("status", { name: "Status: active" })).toHaveAttribute("data-tone", "info");
+    expect(screen.getByRole("status", { name: "Status: paused" })).toHaveAttribute("data-tone", "warning");
+    expect(screen.getByRole("status", { name: "Status: ghost" })).toHaveAttribute("data-appearance", "ghost");
   });
 
-  it('renders with active variant', () => {
-    renderWithProviders(<Badge variant="active">Active</Badge>);
-    const badge = screen.getByText('Active');
-    expect(badge).toHaveClass('bg-blue-700', 'text-white');
+  it("keeps the shared small and large size contract", () => {
+    render(<><Badge size="sm">Small</Badge><Badge size="lg">Large</Badge></>);
+    expect(screen.getAllByRole("status", { name: "Status: default" }).map((badge) => badge.getAttribute("data-size"))).toEqual(["sm", "lg"]);
   });
 
-  it('renders with success variant', () => {
-    renderWithProviders(<Badge variant="success">Success</Badge>);
-    const badge = screen.getByText('Success');
-    expect(badge).toHaveClass('bg-green-700', 'text-white');
+  it("merges caller class names and forwards accessible labels", () => {
+    render(<Badge className="custom-class" aria-label="Custom status">Badge</Badge>);
+    expect(screen.getByRole("status", { name: "Custom status" })).toHaveClass("custom-class");
   });
 
-  it('renders with warning variant', () => {
-    renderWithProviders(<Badge variant="warning">Warning</Badge>);
-    const badge = screen.getByText('Warning');
-    expect(badge).toHaveClass('bg-yellow-700', 'text-white');
-  });
-
-  it('renders with error variant', () => {
-    renderWithProviders(<Badge variant="error">Error</Badge>);
-    const badge = screen.getByText('Error');
-    expect(badge).toHaveClass('bg-red-700', 'text-white');
-  });
-
-  it('renders with paused variant', () => {
-    renderWithProviders(<Badge variant="paused">Paused</Badge>);
-    const badge = screen.getByText('Paused');
-    expect(badge).toHaveClass('bg-orange-700', 'text-white');
-  });
-
-  it('renders with outline variant', () => {
-    renderWithProviders(<Badge variant="outline">Outline</Badge>);
-    const badge = screen.getByText('Outline');
-    expect(badge).toHaveClass('border', 'border-white/30', 'text-slate-200');
-  });
-
-  it('renders with ghost variant', () => {
-    renderWithProviders(<Badge variant="ghost">Ghost</Badge>);
-    const badge = screen.getByText('Ghost');
-    expect(badge).toHaveClass('bg-white/5', 'text-slate-300');
-  });
-
-  it('renders with small size', () => {
-    renderWithProviders(<Badge size="sm">Small</Badge>);
-    const badge = screen.getByText('Small');
-    expect(badge).toHaveClass('text-[10px]', 'px-2', 'py-0.5');
-  });
-
-  it('renders with large size', () => {
-    renderWithProviders(<Badge size="lg">Large</Badge>);
-    const badge = screen.getByText('Large');
-    expect(badge).toHaveClass('text-sm', 'px-3', 'py-1');
-  });
-
-  it('applies custom className', () => {
-    renderWithProviders(<Badge className="custom-class">Custom</Badge>);
-    const badge = screen.getByText('Custom');
-    expect(badge).toHaveClass('custom-class');
-  });
-
-  it('includes role="status"', () => {
-    renderWithProviders(<Badge>Status Badge</Badge>);
-    const badge = screen.getByText('Status Badge');
-    expect(badge).toHaveAttribute('role', 'status');
-  });
-
-  it('includes default aria-label based on variant', () => {
-    renderWithProviders(<Badge variant="success">Success Message</Badge>);
-    const badge = screen.getByText('Success Message');
-    expect(badge).toHaveAttribute('aria-label', 'Status: success');
-  });
-
-  it('accepts custom aria-label', () => {
-    renderWithProviders(<Badge aria-label="Custom Status">Badge</Badge>);
-    const badge = screen.getByText('Badge');
-    expect(badge).toHaveAttribute('aria-label', 'Custom Status');
-  });
-
-  it('renders children correctly', () => {
-    renderWithProviders(
-      <Badge>
-        <span>Icon</span>
-        <span>Text</span>
-      </Badge>
-    );
-    expect(screen.getByText('Icon')).toBeInTheDocument();
-    expect(screen.getByText('Text')).toBeInTheDocument();
-  });
-
-  it('supports responsive sizing with custom classes', () => {
-    renderWithProviders(<Badge className="text-xs sm:text-sm md:text-base">Responsive</Badge>);
-    const badge = screen.getByText('Responsive');
-    expect(badge).toHaveClass('text-xs', 'sm:text-sm', 'md:text-base');
-  });
-
-  it('includes focus ring classes', () => {
-    renderWithProviders(<Badge>Focus Test</Badge>);
-    const badge = screen.getByText('Focus Test');
-    expect(badge).toHaveClass('focus:outline-none', 'focus:ring-2', 'focus:ring-white/50');
+  it("renders compound children without changing its status root", () => {
+    render(<Badge><span>Icon</span><span>Text</span></Badge>);
+    expect(screen.getByText("Icon")).toBeInTheDocument();
+    expect(screen.getByText("Text")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveAttribute("data-rcl-badge");
   });
 });

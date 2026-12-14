@@ -224,6 +224,7 @@ message Connection {
   string next_action = 13;
   repeated ConnectionActionKind supported_actions = 14;
   string credential_authority_ref = 15;
+  string provider_checked_at = 16;
 }
 
 message ListConnectionsRequest { string connector_id = 1; }

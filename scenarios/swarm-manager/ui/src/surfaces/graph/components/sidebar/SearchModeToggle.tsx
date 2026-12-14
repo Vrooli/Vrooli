@@ -5,7 +5,7 @@
 
 import { Sparkles } from "lucide-react";
 import { cn } from "../../../../lib/utils";
-import { Tooltip } from "../../../../components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vrooli/react-component-library/Tooltip/1";
 
 export type SearchMode = "plain" | "ai";
 
@@ -28,8 +28,9 @@ export function SearchModeToggle({
   const label = aiActive ? "Use plain search" : "Use AI search";
 
   return (
-    <Tooltip content={aiActive ? "AI search active" : "Switch to AI search"}>
-      <button
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
         type="button"
         onClick={() => onChange(aiActive ? "plain" : "ai")}
         title={label}
@@ -37,12 +38,14 @@ export function SearchModeToggle({
         aria-label={label}
         aria-pressed={aiActive}
         className={cn(
-          "inline-flex h-6 w-6 items-center justify-center rounded text-slate-400 transition-colors hover:bg-slate-700/70 hover:text-slate-100",
+          "inline-flex h-6 w-6 items-center justify-center rounded text-app-muted-foreground transition-colors hover:bg-slate-700/70 hover:text-slate-100",
           aiActive && "bg-sky-500/20 text-sky-300 hover:bg-sky-500/25 hover:text-sky-200",
         )}
       >
         <Sparkles className="h-3.5 w-3.5" aria-hidden />
-      </button>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{aiActive ? "AI search active" : "Switch to AI search"}</TooltipContent>
     </Tooltip>
   );
 }

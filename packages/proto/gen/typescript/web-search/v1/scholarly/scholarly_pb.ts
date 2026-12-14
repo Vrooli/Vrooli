@@ -24,7 +24,8 @@ export type SearchPapersRequest = Message<"vrooli.web_search.v1.scholarly.Search
   query: string;
 
   /**
-   * The default queries arXiv, OpenAlex, and Delphi.
+   * Omitted selects arXiv, OpenAlex, and Delphi. Explicit choices are arxiv,
+   * openalex, delphi, crossref, or datacite.
    *
    * @generated from field: string provider = 2;
    */
@@ -75,6 +76,7 @@ export type LookupPaperRequest = Message<"vrooli.web_search.v1.scholarly.LookupP
 
   /**
    * Defaults to arXiv for arXiv identifiers and OpenAlex for DOI identifiers.
+   * DOI lookups may also explicitly select crossref or datacite.
    *
    * @generated from field: string provider = 2;
    */
@@ -268,7 +270,7 @@ export type PaperCandidate = Message<"vrooli.web_search.v1.scholarly.PaperCandid
   retrievedAt?: Timestamp | undefined;
 
   /**
-   * One of paper, proof_registry, submission, problem, or webpage.
+   * One of paper, dataset, software, proof_registry, submission, problem, or webpage.
    *
    * @generated from field: string kind = 6;
    */

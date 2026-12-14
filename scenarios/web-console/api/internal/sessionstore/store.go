@@ -1,8 +1,8 @@
 // Package sessionstore persists web-console session metadata for restart
 // recovery. The Store interface is implemented by a SQL-backed store
 // (production) and an in-memory store (tests). Persistent-backend sessions
-// (tmux) are reattached on boot by reading the store; standard in-memory
-// sessions are not persisted.
+// (tmux) are reattached on boot by reading the store; standard terminals can resume
+// agent history in a new process after interruption.
 package sessionstore
 
 import (
@@ -195,9 +195,12 @@ type Store interface {
 	Save(ctx context.Context, meta Metadata) error
 	Get(ctx context.Context, id string) (Metadata, error)
 	List(ctx context.Context) ([]Metadata, error)
+	ListArchiveInventory(ctx context.Context, countOnly bool) (map[string]*Metadata, error)
 	Delete(ctx context.Context, id string) error
 	UpdatePolicy(ctx context.Context, id string, pol policy.Policy) error
 	ListDetached(ctx context.Context) ([]Metadata, error)
+	LiveCodexRollouts(ctx context.Context) (map[string]string, error)
+	LiveConversations(ctx context.Context) (LiveConversations, error)
 
 	UpdateAgentInfo(ctx context.Context, id string, info AgentInfo) error
 	MarkOrphaned(ctx context.Context, id string, at time.Time) error
@@ -212,6 +215,7 @@ type Store interface {
 	// but retention may act only on rows with an explicit archive timestamp.
 	ListRetentionCandidates(ctx context.Context) ([]Metadata, error)
 	ListRecoverable(ctx context.Context) ([]Metadata, error)
+	CountRecoverable(ctx context.Context) (int, error)
 
 	// SetProvenance records who opened a session. Unlike UpdateAgentInfo it
 	// writes all three fields unconditionally: owner and displayLabel are
@@ -345,10 +349,50 @@ func (s *SQLStore) ListDetached(ctx context.Context) ([]Metadata, error) {
 	return scanMetadataRows(rows)
 }
 
+// InterruptStandardAgents runs once before new sessions can be accepted.
+// After an unclean exit, a local PTY has no reattachment mechanism. Preserve
+// the native conversation for explicit recovery. Managed runtimes and tmux
+// have their own discovery paths.
+func InterruptStandardAgents(ctx context.Context, tx *sql.Tx, at time.Time) ([]string, error) {
+	if err := transitionStatus(StatusLive, StatusAwaitingRecovery); err != nil {
+		return nil, err
+	}
+	rows, err := tx.QueryContext(ctx, `UPDATE sessions SET status = ?, orphaned_at = ?
+		WHERE backend = ? AND detached = 0 AND status = ? AND archived_at = ''
+		  AND agent_type NOT IN ('', 'none') AND launch_mode IN ('', ?, ?)
+		RETURNING id`, StatusAwaitingRecovery, at.UTC().Format(time.RFC3339), backend.Standard,
+		StatusLive, LaunchModeUnknown, LaunchModeTerminalPTY)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return ids, nil
+}
+
+const interruptedPredicate = `status = 'awaiting_recovery'
+		  AND (detached = 1 OR (backend = 'standard' AND agent_type NOT IN ('', 'none')))`
+
+func (s *SQLStore) CountRecoverable(ctx context.Context) (int, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM sessions WHERE "+interruptedPredicate).Scan(&n)
+	return n, err
+}
+
 func (s *SQLStore) ListRecoverable(ctx context.Context) ([]Metadata, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT `+selectColumns+`
 		FROM sessions
-		WHERE detached = 1 AND status = 'awaiting_recovery'
+		WHERE `+interruptedPredicate+`
 		ORDER BY COALESCE(NULLIF(last_activity_at,''), created_at) DESC`)
 	if err != nil {
 		return nil, err
@@ -745,12 +789,17 @@ func (s *InMemoryStore) ListDetached(_ context.Context) ([]Metadata, error) {
 	return result, nil
 }
 
+func (s *InMemoryStore) CountRecoverable(ctx context.Context) (int, error) {
+	rows, err := s.ListRecoverable(ctx)
+	return len(rows), err
+}
+
 func (s *InMemoryStore) ListRecoverable(_ context.Context) ([]Metadata, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var result []Metadata
 	for _, meta := range s.sessions {
-		if meta.Detached && meta.Status == StatusAwaitingRecovery {
+		if meta.Status == StatusAwaitingRecovery && (meta.Detached || (meta.Backend == backend.Standard && meta.AgentType != "" && meta.AgentType != AgentNone)) {
 			result = append(result, meta)
 		}
 	}
@@ -953,4 +1002,36 @@ func (s *InMemoryStore) MarkUnarchived(_ context.Context, id string) error {
 	meta.ArchiveNote = ""
 	s.sessions[id] = meta
 	return nil
+}
+
+// LiveCodexRollouts supplies just the pinned paths for transcript discovery.
+// Avoid hydrating archived sessions or querying once per pane on every poll.
+func (s *SQLStore) LiveCodexRollouts(ctx context.Context) (map[string]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id,last_rollout_path FROM sessions
+		WHERE status='live' AND archived_at='' AND agent_type='codex' AND last_rollout_path<>''`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[string]string)
+	for rows.Next() {
+		var id, path string
+		if err := rows.Scan(&id, &path); err != nil {
+			return nil, err
+		}
+		out[id] = path
+	}
+	return out, rows.Err()
+}
+
+func (s *InMemoryStore) LiveCodexRollouts(context.Context) (map[string]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make(map[string]string)
+	for _, m := range s.sessions {
+		if m.Status == StatusLive && m.ArchivedAt.IsZero() && m.AgentType == AgentCodex && m.LastRolloutPath != "" {
+			out[m.ID] = m.LastRolloutPath
+		}
+	}
+	return out, nil
 }

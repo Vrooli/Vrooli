@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { normalizeRouterBasename } from "./app/routerUtils";
@@ -187,6 +188,27 @@ describe("PasswordManagerApp", () => {
     fireEvent.click(screen.getByRole("button", { name: /new item/i }));
     expect(screen.getByText("Add to your vault")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /save encrypted item/i })).toBeInTheDocument();
+  });
+
+  it("keeps required validation and Enter submission on the RCL-owned create form", async () => {
+    defaults();
+    const user = userEvent.setup();
+    renderWithProviders(<App />);
+    await waitFor(() => expect(screen.getByText("GitHub")).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: /new item/i }));
+
+    const name = screen.getByLabelText("Name");
+    await user.keyboard("{Enter}");
+    expect(api.create).not.toHaveBeenCalled();
+
+    await user.type(name, "SSH key{Enter}");
+    await waitFor(() => expect(api.create).toHaveBeenCalledWith({
+      type: "login",
+      name: "SSH key",
+      username: "",
+      uri: "",
+      fields: { password: "", notes: "" },
+    }));
   });
 
   it("keeps protected pages visible and makes sign in user initiated", async () => {

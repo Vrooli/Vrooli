@@ -156,3 +156,60 @@ func TestHandlePreviewPhaseApplicabilityFiltersPhase(t *testing.T) {
 		}
 	}
 }
+
+func TestHandlePreviewPhaseApplicabilityRetainsOmittedPhase(t *testing.T) {
+	server := &Server{executionPlanner: &fakeExecutionPlanner{result: &execution.ExecutionPlanPreview{
+		OmittedPhases: []execution.PlannedPhase{{Name: "performance", ApplicabilityStatus: applicability.StatusApplies,
+			SelectionStatus: "omitted", OmissionReasons: []string{"fleet_default_disabled"}}},
+	}}}
+	for _, filter := range []string{"", "&phase=performance"} {
+		rec := httptest.NewRecorder()
+		server.handlePreviewPhaseApplicability(rec, httptest.NewRequest(http.MethodGet, "/api/v1/phases/applicability?target=demo"+filter, nil))
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"selectionStatus":"omitted"`) ||
+			!strings.Contains(rec.Body.String(), `"fleet_default_disabled"`) {
+			t.Fatalf("filter %q: status=%d payload=%s", filter, rec.Code, rec.Body.String())
+		}
+	}
+}
+
+type recordingPhaseSettings struct {
+	phaseCatalog
+	saves []orchestrator.PhaseToggleConfig
+}
+
+func (*recordingPhaseSettings) DescribePhases() []phases.Descriptor {
+	return []phases.Descriptor{{Name: "unit"}}
+}
+
+func (catalog *recordingPhaseSettings) SaveGlobalPhaseToggles(cfg orchestrator.PhaseToggleConfig) (orchestrator.PhaseToggleConfig, error) {
+	catalog.saves = append(catalog.saves, cfg)
+	return cfg, nil
+}
+
+func TestHandleUpdatePhaseSettingsRejectsInvalidReplacement(t *testing.T) {
+	catalog := &recordingPhaseSettings{}
+	server := &Server{phaseCatalog: catalog}
+	for _, body := range []string{
+		`{}`, `{"phases":null}`, `{"phase":{"unit":{"disabled":true}}}`,
+		`{"phases":{"unit":{"disabled":true},"typo":{"disabled":true}}}`,
+		`{"phases":{"unit":{"disabled":true},"UNIT":{"disabled":false}}}`, `{"phases":{"unit":null}}`,
+		`{"phases":{"unit":{"reason":"missing boolean"}}}`, `{"phases":{"unit":{"disabled":null}}}`,
+		`{"phases":{"unit":{"disabld":true}}}`, `{"phases":{}} {}`,
+	} {
+		rec := httptest.NewRecorder()
+		server.handleUpdatePhaseSettings(rec, httptest.NewRequest(http.MethodPut, "/api/v1/phases/settings", strings.NewReader(body)))
+		if rec.Code != http.StatusBadRequest || len(catalog.saves) != 0 {
+			t.Fatalf("body %s: status=%d saves=%+v", body, rec.Code, catalog.saves)
+		}
+	}
+	for _, body := range []string{`{"phases":{" UNIT ":{"disabled":true}}}`, `{"phases":{}}`} {
+		rec := httptest.NewRecorder()
+		server.handleUpdatePhaseSettings(rec, httptest.NewRequest(http.MethodPut, "/api/v1/phases/settings", strings.NewReader(body)))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("body %s: status=%d response=%s", body, rec.Code, rec.Body.String())
+		}
+	}
+	if len(catalog.saves) != 2 || !catalog.saves[0].Phases["unit"].Disabled || len(catalog.saves[1].Phases) != 0 {
+		t.Fatalf("valid replacement was not stored as requested: %+v", catalog.saves)
+	}
+}

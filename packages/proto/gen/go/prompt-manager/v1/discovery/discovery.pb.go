@@ -1044,6 +1044,10 @@ type SkillUsageRow struct {
 	SucceededRuns     int32                  `protobuf:"varint,11,opt,name=succeeded_runs,json=succeededRuns,proto3" json:"succeeded_runs,omitempty"`
 	FailedRuns        int32                  `protobuf:"varint,12,opt,name=failed_runs,json=failedRuns,proto3" json:"failed_runs,omitempty"`
 	OutcomeCoverage   *float64               `protobuf:"fixed64,13,opt,name=outcome_coverage,json=outcomeCoverage,proto3,oneof" json:"outcome_coverage,omitempty"`
+	CatalogStatus     string                 `protobuf:"bytes,14,opt,name=catalog_status,json=catalogStatus,proto3" json:"catalog_status,omitempty"`
+	CatalogPack       string                 `protobuf:"bytes,15,opt,name=catalog_pack,json=catalogPack,proto3" json:"catalog_pack,omitempty"`
+	LifecycleAction   string                 `protobuf:"bytes,16,opt,name=lifecycle_action,json=lifecycleAction,proto3" json:"lifecycle_action,omitempty"`
+	RetiredAt         string                 `protobuf:"bytes,17,opt,name=retired_at,json=retiredAt,proto3" json:"retired_at,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -1169,11 +1173,40 @@ func (x *SkillUsageRow) GetOutcomeCoverage() float64 {
 	return 0
 }
 
+func (x *SkillUsageRow) GetCatalogStatus() string {
+	if x != nil {
+		return x.CatalogStatus
+	}
+	return ""
+}
+
+func (x *SkillUsageRow) GetCatalogPack() string {
+	if x != nil {
+		return x.CatalogPack
+	}
+	return ""
+}
+
+func (x *SkillUsageRow) GetLifecycleAction() string {
+	if x != nil {
+		return x.LifecycleAction
+	}
+	return ""
+}
+
+func (x *SkillUsageRow) GetRetiredAt() string {
+	if x != nil {
+		return x.RetiredAt
+	}
+	return ""
+}
+
 type GetSkillUsageResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Since         string                 `protobuf:"bytes,1,opt,name=since,proto3" json:"since,omitempty"`
 	Unread        []string               `protobuf:"bytes,2,rep,name=unread,proto3" json:"unread,omitempty"`
 	Rows          []*SkillUsageRow       `protobuf:"bytes,3,rep,name=rows,proto3" json:"rows,omitempty"`
+	CatalogStatus string                 `protobuf:"bytes,4,opt,name=catalog_status,json=catalogStatus,proto3" json:"catalog_status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1227,6 +1260,13 @@ func (x *GetSkillUsageResponse) GetRows() []*SkillUsageRow {
 		return x.Rows
 	}
 	return nil
+}
+
+func (x *GetSkillUsageResponse) GetCatalogStatus() string {
+	if x != nil {
+		return x.CatalogStatus
+	}
+	return ""
 }
 
 type ValidateSkillSetRequest struct {
@@ -1515,7 +1555,7 @@ const file_prompt_manager_v1_discovery_discovery_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v24.vrooli.prompt_manager.v1.discovery.ComplexityMetricR\x05value:\x028\x01\"H\n" +
 	"\x14GetSkillUsageRequest\x12\x14\n" +
 	"\x05since\x18\x01 \x01(\tR\x05since\x12\x1a\n" +
-	"\boutcomes\x18\x02 \x01(\bR\boutcomes\"\x9a\x05\n" +
+	"\boutcomes\x18\x02 \x01(\bR\boutcomes\"\xae\x06\n" +
 	"\rSkillUsageRow\x12\x19\n" +
 	"\bskill_id\x18\x01 \x01(\tR\askillId\x12\x1a\n" +
 	"\breturned\x18\x02 \x01(\x05R\breturned\x12\x14\n" +
@@ -1532,16 +1572,22 @@ const file_prompt_manager_v1_discovery_discovery_proto_rawDesc = "" +
 	"\x0esucceeded_runs\x18\v \x01(\x05R\rsucceededRuns\x12\x1f\n" +
 	"\vfailed_runs\x18\f \x01(\x05R\n" +
 	"failedRuns\x12.\n" +
-	"\x10outcome_coverage\x18\r \x01(\x01H\x01R\x0foutcomeCoverage\x88\x01\x01\x1aD\n" +
+	"\x10outcome_coverage\x18\r \x01(\x01H\x01R\x0foutcomeCoverage\x88\x01\x01\x12%\n" +
+	"\x0ecatalog_status\x18\x0e \x01(\tR\rcatalogStatus\x12!\n" +
+	"\fcatalog_pack\x18\x0f \x01(\tR\vcatalogPack\x12)\n" +
+	"\x10lifecycle_action\x18\x10 \x01(\tR\x0flifecycleAction\x12\x1d\n" +
+	"\n" +
+	"retired_at\x18\x11 \x01(\tR\tretiredAt\x1aD\n" +
 	"\x16ReadsByCallerKindEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01B\x12\n" +
 	"\x10_conversion_rateB\x13\n" +
-	"\x11_outcome_coverage\"\x8c\x01\n" +
+	"\x11_outcome_coverage\"\xb3\x01\n" +
 	"\x15GetSkillUsageResponse\x12\x14\n" +
 	"\x05since\x18\x01 \x01(\tR\x05since\x12\x16\n" +
 	"\x06unread\x18\x02 \x03(\tR\x06unread\x12E\n" +
-	"\x04rows\x18\x03 \x03(\v21.vrooli.prompt_manager.v1.discovery.SkillUsageRowR\x04rows\"5\n" +
+	"\x04rows\x18\x03 \x03(\v21.vrooli.prompt_manager.v1.discovery.SkillUsageRowR\x04rows\x12%\n" +
+	"\x0ecatalog_status\x18\x04 \x01(\tR\rcatalogStatus\"5\n" +
 	"\x17ValidateSkillSetRequest\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\"j\n" +
 	"\fSkillSetRole\x12\x12\n" +

@@ -24,7 +24,7 @@ export function HistoryBanner({ history, testId }: HistoryBannerProps) {
   const days = Math.max(1, Math.round(history.history_days));
   return (
     <div
-      className="mb-3 flex items-start gap-2 rounded-md border border-slate-700/50 bg-slate-900/40 px-3 py-2 text-xs text-slate-400"
+      className="mb-3 flex items-start gap-2 rounded-md border border-slate-700/50 bg-slate-900/40 px-3 py-2 text-xs text-app-muted-foreground"
       data-testid={testId}
     >
       <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />

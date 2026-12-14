@@ -8,7 +8,7 @@ import { INSTANT_DAMPING } from "../banners/damping";
 const listSessionsWithRecovery = vi.fn<() => Promise<unknown>>();
 vi.mock("../../api/sessions", () => ({
   listSessionsWithRecovery: () => listSessionsWithRecovery(),
-  listRecoverableSessions: () => Promise.resolve([]),
+  countRecoverableSessions: () => Promise.resolve(0),
 }));
 
 vi.mock("react-i18next", () => ({

@@ -185,7 +185,9 @@ Playback is one floating pill over the list that takes no layout height. It read
 - Neither anchor writes scrollTop while the user scrolls; the rows carry the correction until the scroll ends (a write would stop an iOS fling).
 - The jump-to-bottom button and the new-messages pill are centred by a full-width row, never by a transform.
 - Position restore loads the page containing the saved message before it scrolls, once, with no retries.
-- Opening an unread session from Attention or the unread shortcut takes the reader to the earliest unread agent reply in the loaded window. The one-use target is scoped to that session and takes precedence over its ordinary saved place. Opening a session without a loaded unread reply uses the usual Messages view.
+- Attention and the unread shortcut use the earliest verified unread agent reply for the session, including a position outside the loaded window. The one-use target takes precedence over the ordinary saved place. A waiting prompt has its own target.
+- Attention previews the first unread reply only when both its ID and sequence match a retained main-thread agent message. If that reply is outside the window, the count remains visible. Browsing and searching the queue never advance the cursor or fetch transcripts.
+- The Needs you filter includes waiting prompts and pending decisions. When a session leaves the filtered queue, the mobile inspector returns to the list and the desktop inspector follows the next available item.
 - Reopening Attention restores the list scroll position after a session handoff.
 
 ## Design target: Flight Log (2026-11-30)

@@ -411,3 +411,42 @@ func TestAgentResourceUsesCanonicalAliases(t *testing.T) {
 		t.Fatal("unknown agent accepted")
 	}
 }
+
+func TestAgentInstallRequiresObservationAndPreservesFailure(t *testing.T) {
+	ok := agentUpdateCommandOutcome{Success: true, OperationID: "op", Message: "installed"}
+	for _, state := range []string{"", "unknown", agentStateCheckFailed, agentStateMissing} {
+		got := confirmAgentInstall(ok, agentUpdate{State: state})
+		if got.Success || got.Message == ok.Message || got.OperationID != ok.OperationID {
+			t.Fatalf("%q unconfirmed: %+v", state, got)
+		}
+	}
+	for _, state := range []string{agentStateNeedsSetup, agentStateUpToDate} {
+		got := confirmAgentInstall(ok, agentUpdate{State: state})
+		if !got.Success || got.Message != ok.Message {
+			t.Fatalf("%q confirmed: %+v", state, got)
+		}
+	}
+	failure := agentUpdateCommandOutcome{Message: "install refused"}
+	if got := confirmAgentInstall(failure, agentUpdate{State: agentStateUpToDate}); got.Success || got.Message != failure.Message {
+		t.Fatal(got)
+	}
+}
+
+func TestOtherAgentInstallDoesNotDiscardPendingRead(t *testing.T) {
+	var cache agentUpdateCache
+	key := "local\x00codex\x00linux"
+	load := func(context.Context) (agentUpdate, error) {
+		cache.invalidate("local", "grok")
+		return agentUpdate{State: agentStateFound}, nil
+	}
+	ctx := context.Background()
+	if _, err := cache.read(ctx, key, load); err != nil {
+		t.Fatal(err)
+	}
+	got, err := cache.read(ctx, key, func(context.Context) (agentUpdate, error) {
+		return agentUpdate{}, errors.New("unrelated probe repeated")
+	})
+	if err != nil || got.State != agentStateFound {
+		t.Fatal(got, err)
+	}
+}

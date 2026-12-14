@@ -39,14 +39,15 @@ const (
 	FitModeAdditive = "additive"
 	FitModeMakespan = "makespan"
 
-	ReasonSelectedRequired         = "selected_required"
-	ReasonSelectedBudgetFit        = "selected_budget_fit"
-	ReasonSelectedUnknownCost      = "selected_unknown_cost"
-	ReasonBudgetExceededByRequired = "budget_exceeded_by_required"
-	ReasonOmittedBudget            = "omitted_budget_exceeded"
-	ReasonOmittedUnknown           = "omitted_unknown_estimate"
-	ReasonOmittedExplicitOnly      = "omitted_explicit_only"
-	ReasonOmittedNeverDefault      = "omitted_never_by_default"
+	ReasonSelectedRequired              = "selected_required"
+	ReasonSelectedBudgetFit             = "selected_budget_fit"
+	ReasonSelectedAfterRequiredOverflow = "selected_after_required_overflow"
+	ReasonSelectedUnknownCost           = "selected_unknown_cost"
+	ReasonBudgetExceededByRequired      = "budget_exceeded_by_required"
+	ReasonOmittedBudget                 = "omitted_budget_exceeded"
+	ReasonOmittedUnknown                = "omitted_unknown_estimate"
+	ReasonOmittedExplicitOnly           = "omitted_explicit_only"
+	ReasonOmittedNeverDefault           = "omitted_never_by_default"
 
 	historyPercentile        = 0.90
 	primaryScenarioSamples   = 5
@@ -235,6 +236,7 @@ func PlanProfile(profile Profile, candidates []Candidate, estimator Estimator) P
 	ordered := append([]Candidate(nil), candidates...)
 	sort.SliceStable(ordered, func(i, j int) bool { return candidateRank(ordered[i]) < candidateRank(ordered[j]) })
 	decisions := make([]Decision, 0, len(ordered))
+	requiredCount := 0
 	for _, candidate := range ordered {
 		estimate := estimator.Estimate(candidate.Name, candidate.TimeoutSeconds)
 		if estimate.Unknown {
@@ -243,6 +245,8 @@ func PlanProfile(profile Profile, candidates []Candidate, estimator Estimator) P
 		decision := Decision{Candidate: candidate, Estimate: estimate}
 		if omitReason := defaultOmitReason(candidate.Policy); omitReason != "" {
 			decision.Reasons = []string{omitReason}
+		} else if candidate.Policy.RequiredByDefault() {
+			requiredCount++
 		}
 		decisions = append(decisions, decision)
 	}
@@ -250,8 +254,8 @@ func PlanProfile(profile Profile, candidates []Candidate, estimator Estimator) P
 	// Required phases retain policy/rank order. Optional phases are a
 	// cost-ascending greedy fill, using the prior rank only as a tie-breaker.
 	sort.SliceStable(decisions, func(i, j int) bool {
-		ri := isRequired(decisions[i].Candidate.Policy)
-		rj := isRequired(decisions[j].Candidate.Policy)
+		ri := decisions[i].Candidate.Policy.RequiredByDefault()
+		rj := decisions[j].Candidate.Policy.RequiredByDefault()
 		if ri != rj {
 			return ri
 		}
@@ -264,16 +268,16 @@ func PlanProfile(profile Profile, candidates []Candidate, estimator Estimator) P
 		return candidateRank(decisions[i].Candidate) < candidateRank(decisions[j].Candidate)
 	})
 
+	plan.RequiredEstimatedTotalSeconds = estimatedPlanTotal(profile, decisions[:requiredCount])
 	for _, decision := range decisions {
 		if len(decision.Reasons) > 0 {
 			plan.Omitted = append(plan.Omitted, decision)
 			continue
 		}
-		if isRequired(decision.Candidate.Policy) {
+		if decision.Candidate.Policy.RequiredByDefault() {
 			decision.Selected = true
 			decision.Reasons = []string{ReasonSelectedRequired}
 			plan.Selected = append(plan.Selected, decision)
-			plan.RequiredEstimatedTotalSeconds += decision.Estimate.DurationSeconds
 			if decision.Estimate.Unknown {
 				plan.SelectedUnknownEstimates++
 			}
@@ -296,7 +300,7 @@ func PlanProfile(profile Profile, candidates []Candidate, estimator Estimator) P
 			// budget on its own and expose the overflow condition on the plan.
 			if plan.RequiredEstimatedTotalSeconds > profile.BudgetSeconds && decision.Estimate.DurationSeconds <= profile.BudgetSeconds {
 				decision.Selected = true
-				decision.Reasons = []string{ReasonSelectedBudgetFit, ReasonBudgetExceededByRequired}
+				decision.Reasons = []string{ReasonSelectedAfterRequiredOverflow}
 				plan.Selected = append(plan.Selected, decision)
 				continue
 			}
@@ -443,7 +447,7 @@ func defaultOmitReason(policy phasepolicy.Policy) string {
 
 func candidateRank(candidate Candidate) int {
 	rank := 0
-	if !isRequired(candidate.Policy) {
+	if !candidate.Policy.RequiredByDefault() {
 		rank += 1000
 	}
 	if candidate.Policy.ProviderReadiness == phasepolicy.ProviderReadinessRequiredWhenApplicable {
@@ -456,13 +460,6 @@ func candidateRank(candidate Candidate) int {
 		rank += candidate.Order
 	}
 	return rank
-}
-
-func isRequired(policy phasepolicy.Policy) bool {
-	if policy.IsZero() {
-		return true
-	}
-	return policy.ResultGating == phasepolicy.ResultGatingGating && policy.Unavailable == phasepolicy.UnavailableFail && policy.Selection == phasepolicy.SelectionDefaultWhenApplicable
 }
 
 type sampleClass int

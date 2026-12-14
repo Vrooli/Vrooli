@@ -275,7 +275,7 @@ class SessionActivity(_message.Message):
     def __init__(self, session_id: _Optional[str] = ..., state: _Optional[_Union[SessionActivityState, str]] = ..., source: _Optional[_Union[SessionActivitySource, str]] = ..., confidence: _Optional[float] = ..., since: _Optional[str] = ..., last_output_at: _Optional[str] = ..., prompt: _Optional[_Union[PendingPrompt, _Mapping]] = ..., harness: _Optional[str] = ..., harness_version: _Optional[str] = ...) -> None: ...
 
 class RecoverableSession(_message.Message):
-    __slots__ = ("id", "backend", "shell", "cols", "rows", "created_at", "orphaned_at", "last_activity_at", "agent_type", "agent_session_id", "launch_command", "cwd", "last_rollout_path", "recoverable", "not_recoverable_reason", "pane_name", "header_color", "group_name", "launch_mode", "control_mode", "native_owner", "native_transport", "provider_version", "native_thread_id", "last_verified_turn_id", "forked_from_native_session")
+    __slots__ = ("id", "backend", "shell", "cols", "rows", "created_at", "orphaned_at", "last_activity_at", "agent_type", "agent_session_id", "launch_command", "cwd", "last_rollout_path", "recoverable", "not_recoverable_reason", "pane_name", "header_color", "group_name", "launch_mode", "control_mode", "native_owner", "native_transport", "provider_version", "native_thread_id", "last_verified_turn_id", "forked_from_native_session", "live_session_id")
     ID_FIELD_NUMBER: _ClassVar[int]
     BACKEND_FIELD_NUMBER: _ClassVar[int]
     SHELL_FIELD_NUMBER: _ClassVar[int]
@@ -302,6 +302,7 @@ class RecoverableSession(_message.Message):
     NATIVE_THREAD_ID_FIELD_NUMBER: _ClassVar[int]
     LAST_VERIFIED_TURN_ID_FIELD_NUMBER: _ClassVar[int]
     FORKED_FROM_NATIVE_SESSION_FIELD_NUMBER: _ClassVar[int]
+    LIVE_SESSION_ID_FIELD_NUMBER: _ClassVar[int]
     id: str
     backend: str
     shell: str
@@ -328,7 +329,8 @@ class RecoverableSession(_message.Message):
     native_thread_id: str
     last_verified_turn_id: str
     forked_from_native_session: str
-    def __init__(self, id: _Optional[str] = ..., backend: _Optional[str] = ..., shell: _Optional[str] = ..., cols: _Optional[int] = ..., rows: _Optional[int] = ..., created_at: _Optional[str] = ..., orphaned_at: _Optional[str] = ..., last_activity_at: _Optional[str] = ..., agent_type: _Optional[str] = ..., agent_session_id: _Optional[str] = ..., launch_command: _Optional[str] = ..., cwd: _Optional[str] = ..., last_rollout_path: _Optional[str] = ..., recoverable: _Optional[bool] = ..., not_recoverable_reason: _Optional[str] = ..., pane_name: _Optional[str] = ..., header_color: _Optional[str] = ..., group_name: _Optional[str] = ..., launch_mode: _Optional[str] = ..., control_mode: _Optional[str] = ..., native_owner: _Optional[str] = ..., native_transport: _Optional[str] = ..., provider_version: _Optional[str] = ..., native_thread_id: _Optional[str] = ..., last_verified_turn_id: _Optional[str] = ..., forked_from_native_session: _Optional[str] = ...) -> None: ...
+    live_session_id: str
+    def __init__(self, id: _Optional[str] = ..., backend: _Optional[str] = ..., shell: _Optional[str] = ..., cols: _Optional[int] = ..., rows: _Optional[int] = ..., created_at: _Optional[str] = ..., orphaned_at: _Optional[str] = ..., last_activity_at: _Optional[str] = ..., agent_type: _Optional[str] = ..., agent_session_id: _Optional[str] = ..., launch_command: _Optional[str] = ..., cwd: _Optional[str] = ..., last_rollout_path: _Optional[str] = ..., recoverable: _Optional[bool] = ..., not_recoverable_reason: _Optional[str] = ..., pane_name: _Optional[str] = ..., header_color: _Optional[str] = ..., group_name: _Optional[str] = ..., launch_mode: _Optional[str] = ..., control_mode: _Optional[str] = ..., native_owner: _Optional[str] = ..., native_transport: _Optional[str] = ..., provider_version: _Optional[str] = ..., native_thread_id: _Optional[str] = ..., last_verified_turn_id: _Optional[str] = ..., forked_from_native_session: _Optional[str] = ..., live_session_id: _Optional[str] = ...) -> None: ...
 
 class CreateRequest(_message.Message):
     __slots__ = ("shell", "cols", "rows", "backend", "policy", "has_policy", "launch_command", "agent_type", "origin", "owner", "display_label", "execute_launch_command", "target_id", "working_dir", "tmux_mouse_mode", "launch_mode", "launch_descriptor_json", "requested_session_id", "agent_run_identity_token", "business_account_id", "agent_launch", "managed_tool_profile")
@@ -415,7 +417,7 @@ class ListResponse(_message.Message):
     def __init__(self, sessions: _Optional[_Iterable[_Union[Session, _Mapping]]] = ..., supports_stable_create_identity: _Optional[bool] = ..., stable_create_owner: _Optional[str] = ..., recovery: _Optional[_Union[RecoveryStatus, _Mapping]] = ...) -> None: ...
 
 class ArchivedSession(_message.Message):
-    __slots__ = ("id", "archived_at", "created_at", "agent_type", "agent_session_id", "cwd", "pane_name", "header_color", "group_name", "message_count", "restore_state", "restore_state_reason", "awaiting_recovery", "archive_note")
+    __slots__ = ("id", "archived_at", "created_at", "agent_type", "agent_session_id", "cwd", "pane_name", "header_color", "group_name", "message_count", "restore_state", "restore_state_reason", "awaiting_recovery", "archive_note", "live_session_id", "agent_missing")
     ID_FIELD_NUMBER: _ClassVar[int]
     ARCHIVED_AT_FIELD_NUMBER: _ClassVar[int]
     CREATED_AT_FIELD_NUMBER: _ClassVar[int]
@@ -430,6 +432,8 @@ class ArchivedSession(_message.Message):
     RESTORE_STATE_REASON_FIELD_NUMBER: _ClassVar[int]
     AWAITING_RECOVERY_FIELD_NUMBER: _ClassVar[int]
     ARCHIVE_NOTE_FIELD_NUMBER: _ClassVar[int]
+    LIVE_SESSION_ID_FIELD_NUMBER: _ClassVar[int]
+    AGENT_MISSING_FIELD_NUMBER: _ClassVar[int]
     id: str
     archived_at: str
     created_at: str
@@ -444,11 +448,15 @@ class ArchivedSession(_message.Message):
     restore_state_reason: str
     awaiting_recovery: bool
     archive_note: str
-    def __init__(self, id: _Optional[str] = ..., archived_at: _Optional[str] = ..., created_at: _Optional[str] = ..., agent_type: _Optional[str] = ..., agent_session_id: _Optional[str] = ..., cwd: _Optional[str] = ..., pane_name: _Optional[str] = ..., header_color: _Optional[str] = ..., group_name: _Optional[str] = ..., message_count: _Optional[int] = ..., restore_state: _Optional[_Union[ArchiveRestoreState, str]] = ..., restore_state_reason: _Optional[str] = ..., awaiting_recovery: _Optional[bool] = ..., archive_note: _Optional[str] = ...) -> None: ...
+    live_session_id: str
+    agent_missing: bool
+    def __init__(self, id: _Optional[str] = ..., archived_at: _Optional[str] = ..., created_at: _Optional[str] = ..., agent_type: _Optional[str] = ..., agent_session_id: _Optional[str] = ..., cwd: _Optional[str] = ..., pane_name: _Optional[str] = ..., header_color: _Optional[str] = ..., group_name: _Optional[str] = ..., message_count: _Optional[int] = ..., restore_state: _Optional[_Union[ArchiveRestoreState, str]] = ..., restore_state_reason: _Optional[str] = ..., awaiting_recovery: _Optional[bool] = ..., archive_note: _Optional[str] = ..., live_session_id: _Optional[str] = ..., agent_missing: _Optional[bool] = ...) -> None: ...
 
 class ListArchivedRequest(_message.Message):
-    __slots__ = ()
-    def __init__(self) -> None: ...
+    __slots__ = ("count_only",)
+    COUNT_ONLY_FIELD_NUMBER: _ClassVar[int]
+    count_only: bool
+    def __init__(self, count_only: _Optional[bool] = ...) -> None: ...
 
 class ListArchivedResponse(_message.Message):
     __slots__ = ("sessions", "total")
@@ -525,14 +533,18 @@ class DeleteResponse(_message.Message):
     def __init__(self) -> None: ...
 
 class ListRecoverableRequest(_message.Message):
-    __slots__ = ()
-    def __init__(self) -> None: ...
+    __slots__ = ("count_only",)
+    COUNT_ONLY_FIELD_NUMBER: _ClassVar[int]
+    count_only: bool
+    def __init__(self, count_only: _Optional[bool] = ...) -> None: ...
 
 class ListRecoverableResponse(_message.Message):
-    __slots__ = ("sessions",)
+    __slots__ = ("sessions", "total")
     SESSIONS_FIELD_NUMBER: _ClassVar[int]
+    TOTAL_FIELD_NUMBER: _ClassVar[int]
     sessions: _containers.RepeatedCompositeFieldContainer[RecoverableSession]
-    def __init__(self, sessions: _Optional[_Iterable[_Union[RecoverableSession, _Mapping]]] = ...) -> None: ...
+    total: int
+    def __init__(self, sessions: _Optional[_Iterable[_Union[RecoverableSession, _Mapping]]] = ..., total: _Optional[int] = ...) -> None: ...
 
 class DismissRecoverableRequest(_message.Message):
     __slots__ = ("id",)

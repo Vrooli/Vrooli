@@ -15,10 +15,99 @@ import (
 	"testing"
 	"time"
 
+	"test-genie/internal/artifactreader"
 	"test-genie/internal/orchestrator"
 	sharedartifacts "test-genie/internal/shared/artifacts"
+	"test-genie/internal/sourcebundle"
 	"test-genie/internal/testsqlite"
 )
+
+type candidateArtifactReaderFunc func(context.Context, string, string, artifactreader.QualificationIdentity, io.Writer) error
+
+func (f candidateArtifactReaderFunc) Read(ctx context.Context, id, digest string, q artifactreader.QualificationIdentity, dst io.Writer) error {
+	return f(ctx, id, digest, q, dst)
+}
+
+type candidateSourceBundleReaderFunc func(context.Context, string, string, string) (sourcebundle.SourceIdentity, error)
+
+func (f candidateSourceBundleReaderFunc) Materialize(ctx context.Context, digest, commit, destination string) (sourcebundle.SourceIdentity, error) {
+	return f(ctx, digest, commit, destination)
+}
+
+type candidateSourceDependencyInstallerFunc func(context.Context, string) error
+
+func (f candidateSourceDependencyInstallerFunc) Install(ctx context.Context, sourceTree string) error {
+	return f(ctx, sourceTree)
+}
+
+func TestEvidenceProducerReadsAdmittedArtifactAndMountsReadOnlyForLPBS(t *testing.T) {
+	if _, err := exec.LookPath("bwrap"); err != nil {
+		t.Skip("bubblewrap unavailable")
+	}
+	if err := preflightBubblewrap(context.Background()); err != nil {
+		t.Skipf("PID namespace unsupported here: %v", err)
+	}
+	work, artifacts := t.TempDir(), t.TempDir()
+	service := NewSuiteExecutionService(nil, &serviceRecorder{})
+	qualification := artifactreader.QualificationIdentity{Scenario: "demo", ProfileID: "profile", CandidateCommit: "commit", ArtifactManifestDigest: "manifest", Target: "linux-x64", Channel: "stable", PolicyVersion: 2, CandidateID: "candidate", DestinationRevisionID: "destination", AuthorizationEpoch: 3}
+	called := false
+	service.SetCandidateArtifactReader(candidateArtifactReaderFunc(func(_ context.Context, id, digest string, got artifactreader.QualificationIdentity, dst io.Writer) error {
+		called = true
+		if id != "opaque-object" || digest != "sha256:exact" || got != qualification {
+			t.Fatalf("reader binding = %q %q %+v", id, digest, got)
+		}
+		_, err := io.WriteString(dst, "verified-appimage")
+		return err
+	}))
+	sourceReleaseDigest := strings.Repeat("b", 64)
+	service.SetCandidateSourceBundleReader(candidateSourceBundleReaderFunc(func(_ context.Context, digest, commit, destination string) (sourcebundle.SourceIdentity, error) {
+		if digest != sourceReleaseDigest || commit != qualification.CandidateCommit {
+			t.Fatalf("source bundle request = %q %q", digest, commit)
+		}
+		sourceRoot := filepath.Join(destination, "scenarios", "landing-page-business-suite")
+		if err := os.MkdirAll(filepath.Join(sourceRoot, "scripts"), 0o755); err != nil {
+			return sourcebundle.SourceIdentity{}, err
+		}
+		if err := os.WriteFile(filepath.Join(sourceRoot, "scripts", "qualify-journeys.sh"), []byte("#!/bin/sh\n"), 0o644); err != nil {
+			return sourcebundle.SourceIdentity{}, err
+		}
+		return sourcebundle.SourceIdentity{ReleaseDigest: digest, Commit: commit, Snapshot: "snapshot", ContentManifestSHA256: strings.Repeat("c", 64)}, nil
+	}))
+	dependencyInstallCalled := false
+	service.SetCandidateSourceDependencyInstaller(candidateSourceDependencyInstallerFunc(func(_ context.Context, sourceTree string) error {
+		dependencyInstallCalled = true
+		if _, err := os.Stat(filepath.Join(sourceTree, "scenarios", "landing-page-business-suite", "scripts", "qualify-journeys.sh")); err != nil {
+			return err
+		}
+		nodeModules := filepath.Join(sourceTree, "scenarios", "landing-page-business-suite", "ui", "node_modules")
+		if err := os.MkdirAll(nodeModules, 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(nodeModules, "install.marker"), []byte("from-frozen-tree"), 0o644)
+	}))
+	cmd := &EvidenceProducerCommand{Provider: "landing-page-business-suite", Name: "journey-qualification", Argv: []string{"/bin/sh", "-c", "test -f scripts/qualify-journeys.sh && test -f ui/node_modules/install.marker && ! echo mutation >> scripts/qualify-journeys.sh && ! echo mutation >> ui/node_modules/install.marker && test \"$J10_NEXT_APPIMAGE\" = /dev/shm/tg-next.AppImage && cat \"$J10_NEXT_APPIMAGE\""}, WorkingDirectory: work, Timeout: time.Second, MaximumOutputBytes: 512, DescriptorDigest: "descriptor", SourceIdentity: "source", S2DArtifact: &S2DArtifactInput{ObjectID: "opaque-object", Digest: "sha256:exact", SourceReleaseDigest: sourceReleaseDigest, Qualification: qualification}}
+	result, err := service.runEvidenceProducer(context.Background(), SuiteExecutionInput{Request: orchestratorRequest("s2d-bound-run"), ArtifactRoot: artifacts, EvidenceProducer: cmd})
+	if err != nil {
+		output, _ := os.ReadFile(filepath.Join(sharedRunDir(artifacts, "s2d-bound-run"), "evidence-producer", "output.log"))
+		t.Fatalf("producer failed: %v; output: %s", err, output)
+	}
+	if result == nil || result.Verdict != "PRODUCER_COMPLETED" {
+		t.Fatalf("producer result = %+v", result)
+	}
+	if !called {
+		t.Fatal("artifact reader was not called")
+	}
+	if !dependencyInstallCalled {
+		t.Fatal("frozen source dependencies were not installed before qualification")
+	}
+	got, err := os.ReadFile(filepath.Join(sharedRunDir(artifacts, "s2d-bound-run"), "evidence-producer", "output.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), "Read-only file system") || !strings.HasSuffix(string(got), "verified-appimage") {
+		t.Fatalf("producer saw artifact %q", got)
+	}
+}
 
 func TestEvidenceProducerCapsLogsAndMarksTruncation(t *testing.T) {
 	if _, err := exec.LookPath("bwrap"); err != nil {
@@ -173,6 +262,29 @@ func TestEvidenceProducerLargeFinalLogIsComplete(t *testing.T) {
 	}
 	if !bytes.Equal(data, bytes.Repeat([]byte{'x'}, 900000)) {
 		t.Fatal("large final log was incomplete or corrupted")
+	}
+}
+
+func TestEvidenceProducerExposesOnlyExplicitCloudVerificationFields(t *testing.T) {
+	if err := preflightBubblewrap(context.Background()); err != nil {
+		t.Skipf("PID namespace unsupported here: %v", err)
+	}
+	work, artifacts := t.TempDir(), t.TempDir()
+	service := NewSuiteExecutionService(nil, &serviceRecorder{})
+	_, err := service.runEvidenceProducer(context.Background(), SuiteExecutionInput{Request: orchestratorRequest("cloud-binding"), ArtifactRoot: artifacts, EvidenceProducer: &EvidenceProducerCommand{
+		Provider: "fixture", Name: "env", Argv: []string{"/bin/sh", "-c", "printf '%s|%s|%s' \"$TG_DEPLOYMENT_ID\" \"$TG_HTTPS_ORIGIN\" \"$TG_EXPECTED_S2C_RELEASE_DIGEST\""},
+		WorkingDirectory: work, Timeout: 10 * time.Second, MaximumOutputBytes: 1024, DescriptorDigest: "descriptor", SourceIdentity: "source",
+		CloudTargetVerification: map[string]string{"TG_DEPLOYMENT_ID": "deploy-1", "TG_TARGET_KEY": "prod-eu", "TG_HTTPS_ORIGIN": "https://shop.example", "TG_EXPECTED_S2C_RELEASE_DIGEST": "sha256:release", "TG_EXPECTED_DEPLOYED_BUNDLE_SHA256": strings.Repeat("a", 64)},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(sharedRunDir(artifacts, "cloud-binding"), "evidence-producer", "output.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(data); got != "deploy-1|https://shop.example|sha256:release" {
+		t.Fatalf("explicit target verification environment = %q", got)
 	}
 }
 

@@ -219,6 +219,13 @@ func TestTypedImportStillClassifiesDuringModelOutage(t *testing.T) {
 	require.Zero(t, deferred)
 }
 
+func TestNoticesRejectUnknownCategoryInsteadOfReturningEmptyPage(t *testing.T) {
+	svc := NewService(nil, nil, []Category{{ID: "defect-report", Name: "Defect report"}})
+	notices, err := svc.Notices(context.Background(), "agent-memory", "defect-typo", 0, 100)
+	require.ErrorIs(t, err, ErrUnknownCategory)
+	require.Nil(t, notices)
+}
+
 func TestNoticesDeliverDeliberateObservationsAndExplicitlyRoutedEvidence(t *testing.T) {
 	ctx := t.Context()
 	db, journalRepo := openTestStore(t, filepath.Join(t.TempDir(), "ledger.db"))

@@ -332,7 +332,7 @@ function ConversationToolbar({
               title={CHAT_DENSITY_DESCRIPTIONS[option]}
               className={cn(
                 "rounded p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50",
-                density === option ? "bg-cyan-500/15 text-cyan-200" : "text-slate-400 hover:text-slate-200",
+                density === option ? "bg-cyan-500/15 text-cyan-200" : "text-app-muted-foreground hover:text-slate-200",
               )}
               data-testid={`agent-session-density-${option}`}
             >
@@ -501,7 +501,7 @@ export function SessionStarterSuggestions({
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-2">
         <div className="px-1 pb-1">
           <h3 className="text-sm font-medium text-slate-200">Start this session</h3>
-          <p className="mt-0.5 text-xs leading-5 text-slate-400">
+          <p className="mt-0.5 text-xs leading-5 text-app-muted-foreground">
             {!selectedJobId
               ? "Pick a starting job, or just type your own message below."
               : selectedSuggestion?.opener
@@ -570,7 +570,7 @@ export function SessionStarterSuggestions({
                     </span>
                   )}
                 </span>
-                {suggestion.detail && <span className="mt-0.5 block text-xs leading-5 text-slate-400">{suggestion.detail}</span>}
+                {suggestion.detail && <span className="mt-0.5 block text-xs leading-5 text-app-muted-foreground">{suggestion.detail}</span>}
                 <span className="mt-2 flex flex-wrap items-center gap-1.5">
                   {badge && <StarterCountChip type={badge.type} count={badgeCount} loading={badgeLoading} />}
                   {requirementChips(suggestion, pendingContext, pendingAttachmentCount)}
@@ -652,7 +652,7 @@ function RequirementChip({ label, state }: { label: string; state: "ready" | "mi
         "rounded border px-1.5 py-0.5 text-[11px] font-medium leading-4",
         state === "ready" && "border-cyan-400/30 bg-cyan-400/10 text-cyan-100",
         state === "missing" && "border-amber-300/30 bg-amber-300/10 text-amber-100",
-        state === "optional" && "border-slate-600 bg-slate-800/55 text-slate-400",
+        state === "optional" && "border-slate-600 bg-app-surface-muted/55 text-app-muted-foreground",
       )}
     >
       {label}
@@ -664,7 +664,7 @@ function StarterCountChip({ type, count, loading }: { type: AgentSessionContextT
   if (loading) {
     return (
       <span
-        className="inline-flex h-[18px] w-14 animate-pulse rounded border border-slate-700 bg-slate-800/60"
+        className="inline-flex h-[18px] w-14 animate-pulse rounded border border-slate-700 bg-app-surface-muted/60"
         data-testid={selectors.agentSessions.starterSuggestionCount}
         data-loading="true"
         aria-hidden="true"
@@ -677,7 +677,7 @@ function StarterCountChip({ type, count, loading }: { type: AgentSessionContextT
     <span
       className={cn(
         "rounded border px-1.5 py-0.5 text-[11px] font-medium leading-4 tabular-nums",
-        zero ? "border-slate-700 bg-slate-800/50 text-slate-500" : "border-cyan-400/30 bg-cyan-400/10 text-cyan-100",
+        zero ? "border-slate-700 bg-app-surface-muted/50 text-slate-500" : "border-cyan-400/30 bg-cyan-400/10 text-cyan-100",
       )}
       data-testid={selectors.agentSessions.starterSuggestionCount}
       data-count={value}

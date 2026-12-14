@@ -34,6 +34,26 @@ export async function authenticatedRestRequest(
   return requireSuccessfulResponse(response, fallback);
 }
 
+// Desktop IPC and shared account refreshes can outlive an individual RPC.
+// Stop waiting when its deadline expires without cancelling other callers.
+async function readCredential(
+  signal: AbortSignal | null | undefined,
+  read: () => Promise<string | null>,
+): Promise<string | null> {
+  if (!signal) return read();
+  signal.throwIfAborted();
+  let abort!: () => void;
+  const cancelled = new Promise<never>((_, reject) => {
+    abort = () => reject(signal.reason);
+    signal.addEventListener("abort", abort, { once: true });
+  });
+  try {
+    return await Promise.race([read(), cancelled]);
+  } finally {
+    signal.removeEventListener("abort", abort);
+  }
+}
+
 // transport is the shared Connect-Web transport every domain client
 // imports. Routed at API_BASE (no /api/v1 suffix — Connect procedures
 // live at /vrooli.web_console.v1.<domain>.<Service>/<RPC>).
@@ -50,12 +70,15 @@ const authenticatedFetch: typeof fetch = async (input, init) => {
       if (!headers.has("X-Vrooli-AI-Consent-Source")) headers.set("X-Vrooli-AI-Consent-Source", consentSource);
     }
   }
-  const token = await getAccessToken();
+  const signal = init?.signal ?? request?.signal;
+  const token = await readCredential(signal, getAccessToken);
   if (token && !headers.has("Authorization")) headers.set("Authorization", `Bearer ${token}`);
   if (typeof window !== "undefined" && window.desktop?.auth?.getLocalSessionToken && requestURL.origin === window.location.origin) {
-    const localToken = await window.desktop.auth.getLocalSessionToken();
+    const readLocal = window.desktop.auth.getLocalSessionToken.bind(window.desktop.auth);
+    const localToken = await readCredential(signal, readLocal);
     if (localToken) headers.set("X-Vrooli-Local-Session", localToken);
   }
+  signal?.throwIfAborted();
   return globalThis.fetch(input, { ...init, headers });
 };
 

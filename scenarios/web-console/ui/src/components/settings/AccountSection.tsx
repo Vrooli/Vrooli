@@ -1,3 +1,4 @@
+import PlanComparison from "./PlanComparison";
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, KeyRound, ShieldCheck } from "lucide-react";
@@ -6,7 +7,7 @@ import { BoundedMeter } from "@vrooli/react-component-library/BoundedMeter/1";
 import { ButtonGroup } from "@vrooli/react-component-library/ButtonGroup/1";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { Input } from "@vrooli/react-component-library/Input/1";
-import { InputGroup } from "@vrooli/react-component-library/InputGroup";
+import { InputGroup } from "@vrooli/react-component-library/InputGroup/1";
 import { PasswordInput } from "@vrooli/react-component-library/PasswordInput/2";
 import { MonetizationAccountPanel, type PlanTier } from "@vrooli/react-component-library/MonetizationAccount/2";
 import BusinessAccountUsageCard from "./BusinessAccountUsageCard";
@@ -22,6 +23,7 @@ import {
 import { useAuthStore } from "../../stores/authStore";
 import { LANDING_PAGE_URL } from "../../shared/upgradeDestination";
 import { errorReference, logActionFailure, type ErrorInfo } from "../../lib/errors";
+import { distributionPolicy } from "../../lib/distribution";
 import { clearBusinessAccountData, invalidateBusinessAccountData } from "../../hooks/useBusinessAccountData";
 
 interface CreditSnapshot { balance: number | null; limit: number | null; }
@@ -84,6 +86,9 @@ export default function AccountSection() {
   const plan = (summary.plan_tier as PlanTier | undefined) ?? "free";
   const subscriptionStatus = summary.status ?? (configured ? "connected" : "signed_out");
   const renewal = renewalLabel(summary.not_after);
+  const { store } = distributionPolicy;
+  const [comparing, setComparing] = useState(false);
+  const webBilling = distributionPolicy.billing === "web";
 
   const refresh = async () => {
     setBusy("refresh");
@@ -164,9 +169,15 @@ export default function AccountSection() {
       onSignIn={() => void signIn()}
       onSignOut={() => void signOut()}
       onRefresh={() => void refresh()}
-      onManageAccount={() => { openAccountPage("/account"); }}
-      onComparePlans={() => { openAccountPage("/pricing"); }}
+      onManageAccount={webBilling ? () => openAccountPage("/account") : undefined}
+      onComparePlans={webBilling ? () => setComparing(true) : undefined}
+      billingDetails={!webBilling && (store ? (
+        <a href={store.url} target="_blank" rel="noopener noreferrer">
+          Manage subscriptions with {store.name}
+        </a>
+      ) : <span>Subscription changes are unavailable in this edition.</span>)}
     >
+      {webBilling && comparing && <PlanComparison onClose={() => setComparing(false)} />}
       {auth.error && (
         <div role="alert" data-testid="account-auth-error">
           <Alert tone="danger" title="Account authentication issue" description={formatAuthError(auth.error)} />

@@ -13,7 +13,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Target } from "lucide-react";
 import { BottomSheet } from "../ui/bottom-sheet";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "../ui/input";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { InputGroup, InputGroupAdornment, InputGroupField } from "@vrooli/react-component-library/InputGroup/1";
 import { useBacklogStore } from "../../stores";
 import { useGoalMutations } from "../../surfaces/plan/hooks/useGoals";
 import { BacklogCard } from "../backlog/backlog-card";
@@ -172,7 +173,7 @@ export function CreateGoalDialog({
       data-testid="create-goal-dialog"
       footer={
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-slate-400" data-testid="create-goal-selected-count">
+          <p className="text-xs text-app-muted-foreground" data-testid="create-goal-selected-count">
             {create.isError ? (
               <span className="text-red-300" data-testid="create-goal-error">
                 {create.error instanceof Error ? create.error.message : "Failed to create goal."}
@@ -205,8 +206,8 @@ export function CreateGoalDialog({
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               placeholder="Ship workspace goals"
-              variant={titleError ? "error" : "default"}
-              size="sm"
+              aria-invalid={Boolean(titleError)}
+
               data-testid="create-goal-title"
             />
             {titleError && <span className="text-xs text-red-300">Title is required.</span>}
@@ -219,7 +220,7 @@ export function CreateGoalDialog({
               onChange={(event) => setDescription(event.target.value)}
               rows={2}
               placeholder="Optional context for the target outcome."
-              className="w-full resize-none rounded-lg border border-white/10 bg-slate-800/50 px-3 py-2 text-base text-slate-50 placeholder:text-slate-400 transition-colors focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500 md:text-sm"
+              className="w-full resize-none rounded-lg border border-white/10 bg-app-surface-muted/50 px-3 py-2 text-base text-app-foreground placeholder:text-app-muted-foreground transition-colors focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500 md:text-sm"
               data-testid="create-goal-description"
             />
           </label>
@@ -229,7 +230,7 @@ export function CreateGoalDialog({
         <div className="space-y-2.5 border-b border-white/10 px-3 py-2.5 sm:px-4">
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-medium text-slate-200">Targets</p>
-            <span className="rounded-full border border-slate-700/80 px-2 py-0.5 text-xs text-slate-400">
+            <span className="rounded-full border border-slate-700/80 px-2 py-0.5 text-xs text-app-muted-foreground">
               {selectedTargets.length} selected
             </span>
           </div>
@@ -241,15 +242,12 @@ export function CreateGoalDialog({
             testId="create-goal-selected-tray"
           />
 
-          <Input
-            type="search"
-            value={targetQuery}
-            onChange={(event) => setTargetQuery(event.target.value)}
-            placeholder="Find targets"
-            size="sm"
-            leftIcon={<Target className="h-4 w-4" />}
-            data-testid="create-goal-target-search"
-          />
+          <InputGroup>
+            <InputGroupAdornment side="leading"><Target aria-hidden className="h-4 w-4" /></InputGroupAdornment>
+            <InputGroupField>
+              <Input type="search" value={targetQuery} onChange={(event) => setTargetQuery(event.target.value)} placeholder="Find targets" data-testid="create-goal-target-search" />
+            </InputGroupField>
+          </InputGroup>
         </div>
 
         <div className="max-h-[46vh] overflow-y-auto px-2.5 py-2.5 sm:px-3" data-testid="create-goal-targets">

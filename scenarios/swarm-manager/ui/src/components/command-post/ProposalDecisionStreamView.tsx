@@ -177,9 +177,9 @@ export function ProposalDecisionStreamView({ proposals, onComplete, onBack, onSn
 
     <div className="flex-1 overflow-y-auto px-3 py-3">
       <div className="mx-auto flex max-w-2xl flex-col gap-3">
-        <p className="text-sm text-slate-400">{noChange ? "This session concluded that no change is needed." : "Choose which proposed mutations to apply."}</p>
+        <p className="text-sm text-app-muted-foreground">{noChange ? "This session concluded that no change is needed." : "Choose which proposed mutations to apply."}</p>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex rounded-full bg-slate-800 px-2 py-1 text-xs text-slate-300">{formatDisplayText(current.proposal.status)}</span>
+          <span className="inline-flex rounded-full bg-app-surface-muted px-2 py-1 text-xs text-slate-300">{formatDisplayText(current.proposal.status)}</span>
           {/* The proposals here reason about code as it was when they were
               authored. Saying how long ago that was is the difference between
               trusting a finding and re-checking it. */}
@@ -242,7 +242,7 @@ export function ProposalDecisionStreamView({ proposals, onComplete, onBack, onSn
     {/* Moving between proposals only makes sense when there is more than one;
         embedded, queue-level movement belongs to the drawer footer. */}
     {embedded && active.length <= 1 ? null : (
-      <div className="border-t border-slate-700/50 px-3 py-2"><div className="mx-auto flex max-w-2xl items-center justify-between"><button type="button" onClick={() => isFirst ? onBack() : setIndex(safeIndex - 1)} className="flex min-h-[44px] items-center gap-1 rounded-lg px-4 py-2.5 text-sm text-slate-400"><ChevronLeft className="h-4 w-4" />Back</button><div className="flex items-center gap-1"><button type="button" onClick={advance} className="flex min-h-[44px] items-center gap-1 rounded-lg px-3 py-2 text-xs text-slate-500"><SkipForward className="h-4 w-4" />Skip</button><button type="button" onClick={() => { setSnoozed((previous) => new Set(previous).add(current.proposal.id)); onSnooze(current.proposal.id); }} className="flex min-h-[44px] items-center gap-1 rounded-lg px-3 py-2 text-xs text-slate-500"><Moon className="h-4 w-4" />Snooze</button></div><button type="button" onClick={advance} className="flex min-h-[44px] items-center gap-1 rounded-lg px-4 py-2.5 text-sm text-slate-400">{isLast ? "Done" : "Next"}<ChevronRight className="h-4 w-4" /></button></div></div>
+      <div className="border-t border-slate-700/50 px-3 py-2"><div className="mx-auto flex max-w-2xl items-center justify-between"><button type="button" onClick={() => isFirst ? onBack() : setIndex(safeIndex - 1)} className="flex min-h-[44px] items-center gap-1 rounded-lg px-4 py-2.5 text-sm text-app-muted-foreground"><ChevronLeft className="h-4 w-4" />Back</button><div className="flex items-center gap-1"><button type="button" onClick={advance} className="flex min-h-[44px] items-center gap-1 rounded-lg px-3 py-2 text-xs text-slate-500"><SkipForward className="h-4 w-4" />Skip</button><button type="button" onClick={() => { setSnoozed((previous) => new Set(previous).add(current.proposal.id)); onSnooze(current.proposal.id); }} className="flex min-h-[44px] items-center gap-1 rounded-lg px-3 py-2 text-xs text-slate-500"><Moon className="h-4 w-4" />Snooze</button></div><button type="button" onClick={advance} className="flex min-h-[44px] items-center gap-1 rounded-lg px-4 py-2.5 text-sm text-app-muted-foreground">{isLast ? "Done" : "Next"}<ChevronRight className="h-4 w-4" /></button></div></div>
     )}
 
     <ConfirmDialog

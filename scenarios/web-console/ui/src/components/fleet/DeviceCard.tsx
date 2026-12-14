@@ -1,4 +1,4 @@
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { DeviceSilhouette } from "../terminal/device/DeviceSilhouette";
 import type { DeviceArchetype } from "../../lib/deviceArchetype";
 import FleetCard from "./FleetCard";

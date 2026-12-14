@@ -24,9 +24,13 @@ follow and are mechanically guarded (plan §6 Validation #4/#5):
   authoritative corpus-content tables. Embedded SQLite holds provider
   descriptors, telemetry, and eval suite/run mirrors; the bounded routing
   index is derived from provider descriptions, never owner corpus contents.
-- **No conditional monolith.** There is zero provider-specific code:
-  one generic adapter driven by each descriptor's `ResultMapping`.
-  Adding a provider is a registry row, never router code.
+- **No conditional monolith.** Ordinary providers use one generic adapter
+  driven by each descriptor's `ResultMapping`; adding one is a registry row.
+  Protected integrations use a narrow handler adapter when owner-specific
+  proof or release checks cannot be expressed by that descriptor. The
+  Source Ledger adapter owns only that transport boundary; Source Ledger keeps
+  authority over corpus contents and access decisions. `internal/routing`
+  invokes it through generic provider-extension hooks.
 
 Provider availability state is intentionally equally thin: the router retains
 only a short-lived circuit-breaker count and recovery time per provider ID. A
@@ -290,6 +294,11 @@ seams):
 
 The `eval` domain expands too: it remains the suite mirror + run tracker,
 but now also hosts `Sweep`, `Generate`, `ValidateCorpus`, and `PromoteCases`.
+Both eval tiers load and validate the same owner-reviewed denominator, restore
+frozen labels, and grade the hits already returned by the search. Federated
+grading preserves routing and margin verdicts alongside retrieval evidence.
+Strategy comparison, tuning sweep, and maturity validation use the eval owner's
+gradeable outcome vocabulary for current and stored runs.
 `ValidateCorpus` re-probes positive labels and classifies them LIVE/HARD/STALE
 advisory-only; `PromoteCases` flips reviewed candidates by writing through the
 provider's `search.json` before refreshing the eval mirror. The domain also
@@ -361,6 +370,7 @@ when they are deliberate and durable.
 | 2026-06-03 | Embedded SQLite (the template default) for the registry + metrics stores. Phase 2 proposed PostgreSQL; Phase 3 reversed it. | The registry holds a handful of provider rows (plus later telemetry); every sibling scenario on this template's `RoutedDB`+modules pattern uses SQLite; staying on SQLite keeps the pure-Go test harness intact with no new test dependency. The provisioned `vrooli_search_hub` postgres DB is left unused. | If the registry ever needs concurrent multi-writer throughput or shared-DB analytics that outgrow SQLite. |
 | 2026-06-03 | Soft scenario deps (`cli-health`, `ui-health`, `swarm-manager`, `knowledge-observatory`, `prompt-manager`) use `startup_policy: ignore`, not `try_start`. | They are *runtime federation targets*, not boot prerequisites. `try_start` force-boots all five on start (observed a 4+ min hang); the hub degrades gracefully when a provider is absent. | If a provider must be guaranteed up for a core flow (none in v1). |
 | 2026-06-03 / superseded 2026-11-24 | A no-Qdrant posture was chosen when Search Hub stored no vectors. | Query-time routing now has a separately gated provider-description index using derived embeddings; this is not provider-corpus indexing. See `INTEGRATIONS.md`. | Retire the resource if the owner-approved semantic description path is removed. |
+| 2026-12-07 | Source Ledger recall and research files use a dedicated adapter for owner ingress, caller proof, and release-time policy revision checks. | The router no longer contains Source Ledger-specific transport or access branches; the adapter forwards proof to the owner and drops recall results if the owner cannot confirm the same policy revision at release. | Replace the adapter only when Source Ledger exposes an owner-supported provider contract that preserves the same proof and revision guarantees. |
 
 ## Documentation Architecture
 

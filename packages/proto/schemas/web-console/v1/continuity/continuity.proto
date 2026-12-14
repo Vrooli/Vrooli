@@ -124,6 +124,8 @@ message SearchRequest {
   string agent_session_id = 8;
   string title = 9;
   string topic_summary = 10;
+  // Applied before ranking, counts and pagination. Empty includes every role.
+  string role = 11;
 }
 
 message SearchMatch {

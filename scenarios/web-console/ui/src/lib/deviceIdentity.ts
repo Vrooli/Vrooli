@@ -1,13 +1,8 @@
+import { newCorrelationId } from "./requestId";
 import type { DeviceArchetype } from "./deviceArchetype";
 
 const DEVICE_ID_KEY = "wc.deviceId";
 const DEVICE_LABEL_KEY = "wc.deviceLabel";
-
-function newID(): string {
-  return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-    ? crypto.randomUUID()
-    : `wc-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
-}
 
 export interface DeviceIdentity {
   id: string;
@@ -23,7 +18,7 @@ export interface DeviceIdentity {
 
 export function deviceIdentity(): DeviceIdentity {
   const storedID = localStorage.getItem(DEVICE_ID_KEY);
-  const id = storedID || newID();
+  const id = storedID || newCorrelationId();
   if (!storedID) localStorage.setItem(DEVICE_ID_KEY, id);
   const storedLabel = localStorage.getItem(DEVICE_LABEL_KEY);
   const label = storedLabel || defaultDeviceLabel();

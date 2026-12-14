@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 import { ArrowLeft, ChevronDown, ChevronUp, CornerDownLeft, MoreHorizontal } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { CopyIconButton } from "@vrooli/react-component-library/CopyIconButton/1";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
-import { InputGroup } from "@vrooli/react-component-library/InputGroup";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
+import { InputGroup } from "@vrooli/react-component-library/InputGroup/1";
 import { SearchField } from "../SearchField";
 import { strings } from "../../consts/strings";
 import { copyText } from "../../lib/clipboard";
@@ -293,8 +293,7 @@ export function MessagesReader({
         // Its height is a shared token: the playback pill rises by it while a reader is open.
         <footer
           data-testid="reader-footer"
-          style={{ blockSize: "var(--wc-reader-footer-h)" }}
-          className="relative flex shrink-0 items-center gap-3 border-t border-wc-default px-3"
+          className="relative flex h-[var(--wc-reader-footer-h)] shrink-0 items-center gap-3 border-t border-wc-default px-3"
         >
           <ReaderStepper
             onSeek={onSeek}

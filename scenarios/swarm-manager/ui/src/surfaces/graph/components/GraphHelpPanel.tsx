@@ -45,7 +45,7 @@ export function GraphHelpPanel({ isOpen, onClose, triggerRef }: GraphHelpPanelPr
       <div className="space-y-4">
         {/* Node Shapes */}
         <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Node Shapes</h3>
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-app-muted-foreground">Node Shapes</h3>
           <p className="mb-2 text-[11px] text-slate-500">Each entity type has a unique shape.</p>
           <div className="grid grid-cols-2 gap-1.5">
             {ENTITY_SHAPE_INFO.map((info) => (
@@ -59,7 +59,7 @@ export function GraphHelpPanel({ isOpen, onClose, triggerRef }: GraphHelpPanelPr
 
         {/* Status Colors */}
         <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Status Colors</h3>
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-app-muted-foreground">Status Colors</h3>
           <p className="mb-2 text-[11px] text-slate-500">Both fill and border encode the node&apos;s status.</p>
           <div className="space-y-1">
             {STATUS_GROUP_INFO.map((info) => (
@@ -70,7 +70,7 @@ export function GraphHelpPanel({ isOpen, onClose, triggerRef }: GraphHelpPanelPr
               </div>
             ))}
           </div>
-          <div className="mt-2 space-y-1 text-[11px] text-slate-400">
+          <div className="mt-2 space-y-1 text-[11px] text-app-muted-foreground">
             <div className="flex items-center gap-2">
               <div className="h-2.5 w-2.5 shrink-0 rounded-full bg-cyan-400" />
               <span><strong className="text-slate-300">Top-right dot</strong> — active execution (pulsing = running)</span>
@@ -84,7 +84,7 @@ export function GraphHelpPanel({ isOpen, onClose, triggerRef }: GraphHelpPanelPr
 
         {/* Edge Types */}
         <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Edge Types</h3>
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-app-muted-foreground">Edge Types</h3>
           <div className="space-y-1">
             {Object.entries(EDGE_STYLES).map(([type, config]) => (
               <div key={type} className="flex items-center gap-2">
@@ -104,8 +104,8 @@ export function GraphHelpPanel({ isOpen, onClose, triggerRef }: GraphHelpPanelPr
 
         {/* Interactions */}
         <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Interactions</h3>
-          <div className="space-y-1.5 text-[11px] text-slate-400">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-app-muted-foreground">Interactions</h3>
+          <div className="space-y-1.5 text-[11px] text-app-muted-foreground">
             <div className="flex items-start gap-2">
               <MousePointerClick className="mt-0.5 h-3 w-3 shrink-0 text-slate-500" />
               <span><strong className="text-slate-300">Click</strong> a node to highlight its neighborhood</span>
@@ -127,8 +127,8 @@ export function GraphHelpPanel({ isOpen, onClose, triggerRef }: GraphHelpPanelPr
 
         {/* Lenses */}
         <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Lenses</h3>
-          <div className="space-y-1.5 text-[11px] text-slate-400">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-app-muted-foreground">Lenses</h3>
+          <div className="space-y-1.5 text-[11px] text-app-muted-foreground">
             <p><strong className="text-slate-300">Plan</strong> — Now / Next / Later / Done board: what is running, what is actionable, and what each blocker unblocks</p>
             <p><strong className="text-slate-300">Focus</strong> — Attention-filtered graph neighborhood: items needing input plus their structural context</p>
           </div>

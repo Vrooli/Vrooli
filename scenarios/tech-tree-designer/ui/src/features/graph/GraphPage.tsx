@@ -9,6 +9,7 @@ import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { describeTechTree, ExportFormat, exportTechTree, type GroupBy } from "../../api/techTree";
 import { GraphCanvas } from "./GraphCanvas";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 
 const groupOptions = [
   { value: "none", labelKey: strings.graph.group.none },
@@ -50,16 +51,12 @@ export function GraphPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <select
+          <RclSelect options={[...groupOptions.map((option) => ({ value: String(option.value), label: String(t(option.labelKey)) }))]}
             data-testid={selectors.graph.groupBy}
             value={groupBy}
-            onChange={(event) => setGroupBy(event.target.value as GroupBy)}
+            onValueChange={(selectedValue) => setGroupBy(selectedValue as GroupBy)}
             className="h-10 rounded-md border border-app-border bg-app-surface px-3 text-sm"
-          >
-            {groupOptions.map((option) => (
-              <option key={option.value} value={option.value}>{t(option.labelKey)}</option>
-            ))}
-          </select>
+          ></RclSelect>
           <Button variant="outline" onClick={() => void graphQuery.refetch()}>
             <RefreshCw aria-hidden className="mr-2 h-4 w-4" />
             {t(strings.graph.actions.refresh)}

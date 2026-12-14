@@ -7,7 +7,7 @@ import { useLongPress } from "../hooks/useLongPress";
 import { useFloatingPosition } from "../hooks/useFloatingPosition";
 import { strings } from "../consts/strings";
 import { useWorkspaceStore } from "../stores/useWorkspaceStore";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { AttentionInboxButton } from "./AttentionInboxButton";
 import VoiceMicButton from "./VoiceMicButton";
 import type { StartRecordingOpts, VoiceActivitySnapshot } from "../audio-integration";
@@ -63,12 +63,11 @@ interface FloatingToolbarProps {
   /** Open the full-screen composer for the active session (desktop entry). */
   onExpandComposer?: () => void;
   isCreating: boolean;
-  /** When true the toolbar is not rendered at all (e.g. mobile tab mode). */
+  /** When true the toolbar is not rendered at all (e.g. when mobile chrome owns the actions). */
   hidden?: boolean;
   /**
-   * When false the new-session plus is omitted. Tab-like layouts expose it in
-   * their own chrome (tab strip, sidebar header); grid mode has no such chrome,
-   * so it keeps the plus. Defaults to true.
+   * When false the new-session plus is omitted because the sidebar exposes it
+   * in its own chrome. Defaults to true.
    */
   showNewAction?: boolean;
   /**

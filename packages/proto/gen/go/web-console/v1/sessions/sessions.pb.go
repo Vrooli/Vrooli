@@ -1450,8 +1450,10 @@ type RecoverableSession struct {
 	NativeThreadId          string                 `protobuf:"bytes,24,opt,name=native_thread_id,json=nativeThreadId,proto3" json:"native_thread_id,omitempty"`
 	LastVerifiedTurnId      string                 `protobuf:"bytes,25,opt,name=last_verified_turn_id,json=lastVerifiedTurnId,proto3" json:"last_verified_turn_id,omitempty"`
 	ForkedFromNativeSession string                 `protobuf:"bytes,26,opt,name=forked_from_native_session,json=forkedFromNativeSession,proto3" json:"forked_from_native_session,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// Set only when exactly one live pane owns this native conversation.
+	LiveSessionId string `protobuf:"bytes,27,opt,name=live_session_id,json=liveSessionId,proto3" json:"live_session_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RecoverableSession) Reset() {
@@ -1662,6 +1664,13 @@ func (x *RecoverableSession) GetLastVerifiedTurnId() string {
 func (x *RecoverableSession) GetForkedFromNativeSession() string {
 	if x != nil {
 		return x.ForkedFromNativeSession
+	}
+	return ""
+}
+
+func (x *RecoverableSession) GetLiveSessionId() string {
+	if x != nil {
+		return x.LiveSessionId
 	}
 	return ""
 }
@@ -2150,7 +2159,11 @@ type ArchivedSession struct {
 	// Why a policy archived the session (idle or expired) and what it left:
 	// goal state, a prompt it was waiting on, memory held. Empty when the
 	// operator archived it by hand.
-	ArchiveNote   string `protobuf:"bytes,14,opt,name=archive_note,json=archiveNote,proto3" json:"archive_note,omitempty"`
+	ArchiveNote string `protobuf:"bytes,14,opt,name=archive_note,json=archiveNote,proto3" json:"archive_note,omitempty"`
+	// Set only when exactly one live pane owns this native conversation.
+	LiveSessionId string `protobuf:"bytes,15,opt,name=live_session_id,json=liveSessionId,proto3" json:"live_session_id,omitempty"`
+	// The native agent executable is unavailable on this host.
+	AgentMissing  bool `protobuf:"varint,16,opt,name=agent_missing,json=agentMissing,proto3" json:"agent_missing,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2283,8 +2296,24 @@ func (x *ArchivedSession) GetArchiveNote() string {
 	return ""
 }
 
+func (x *ArchivedSession) GetLiveSessionId() string {
+	if x != nil {
+		return x.LiveSessionId
+	}
+	return ""
+}
+
+func (x *ArchivedSession) GetAgentMissing() bool {
+	if x != nil {
+		return x.AgentMissing
+	}
+	return false
+}
+
 type ListArchivedRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Skip transcript and provider checks when only the badge is visible.
+	CountOnly     bool `protobuf:"varint,1,opt,name=count_only,json=countOnly,proto3" json:"count_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2317,6 +2346,13 @@ func (x *ListArchivedRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListArchivedRequest.ProtoReflect.Descriptor instead.
 func (*ListArchivedRequest) Descriptor() ([]byte, []int) {
 	return file_web_console_v1_sessions_sessions_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ListArchivedRequest) GetCountOnly() bool {
+	if x != nil {
+		return x.CountOnly
+	}
+	return false
 }
 
 type ListArchivedResponse struct {
@@ -2821,7 +2857,9 @@ func (*DeleteResponse) Descriptor() ([]byte, []int) {
 }
 
 type ListRecoverableRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Skip transcript and provider checks when only the badge is visible.
+	CountOnly     bool `protobuf:"varint,1,opt,name=count_only,json=countOnly,proto3" json:"count_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2856,9 +2894,17 @@ func (*ListRecoverableRequest) Descriptor() ([]byte, []int) {
 	return file_web_console_v1_sessions_sessions_proto_rawDescGZIP(), []int{30}
 }
 
+func (x *ListRecoverableRequest) GetCountOnly() bool {
+	if x != nil {
+		return x.CountOnly
+	}
+	return false
+}
+
 type ListRecoverableResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Sessions      []*RecoverableSession  `protobuf:"bytes,1,rep,name=sessions,proto3" json:"sessions,omitempty"`
+	Total         int32                  `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2898,6 +2944,13 @@ func (x *ListRecoverableResponse) GetSessions() []*RecoverableSession {
 		return x.Sessions
 	}
 	return nil
+}
+
+func (x *ListRecoverableResponse) GetTotal() int32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
 }
 
 type DismissRecoverableRequest struct {
@@ -4449,7 +4502,7 @@ const file_web_console_v1_sessions_sessions_proto_rawDesc = "" +
 	"\x0elast_output_at\x18\x06 \x01(\tR\flastOutputAt\x12E\n" +
 	"\x06prompt\x18\a \x01(\v2-.vrooli.web_console.v1.sessions.PendingPromptR\x06prompt\x12\x18\n" +
 	"\aharness\x18\b \x01(\tR\aharness\x12'\n" +
-	"\x0fharness_version\x18\t \x01(\tR\x0eharnessVersion\"\xa2\a\n" +
+	"\x0fharness_version\x18\t \x01(\tR\x0eharnessVersion\"\xca\a\n" +
 	"\x12RecoverableSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\abackend\x18\x02 \x01(\tR\abackend\x12\x14\n" +
@@ -4482,7 +4535,8 @@ const file_web_console_v1_sessions_sessions_proto_rawDesc = "" +
 	"\x10provider_version\x18\x17 \x01(\tR\x0fproviderVersion\x12(\n" +
 	"\x10native_thread_id\x18\x18 \x01(\tR\x0enativeThreadId\x121\n" +
 	"\x15last_verified_turn_id\x18\x19 \x01(\tR\x12lastVerifiedTurnId\x12;\n" +
-	"\x1aforked_from_native_session\x18\x1a \x01(\tR\x17forkedFromNativeSession\"\xdc\a\n" +
+	"\x1aforked_from_native_session\x18\x1a \x01(\tR\x17forkedFromNativeSession\x12&\n" +
+	"\x0flive_session_id\x18\x1b \x01(\tR\rliveSessionId\"\xdc\a\n" +
 	"\rCreateRequest\x12\x14\n" +
 	"\x05shell\x18\x01 \x01(\tR\x05shell\x12\x12\n" +
 	"\x04cols\x18\x02 \x01(\x05R\x04cols\x12\x12\n" +
@@ -4525,7 +4579,7 @@ const file_web_console_v1_sessions_sessions_proto_rawDesc = "" +
 	"\bsessions\x18\x01 \x03(\v2'.vrooli.web_console.v1.sessions.SessionR\bsessions\x12E\n" +
 	"\x1fsupports_stable_create_identity\x18\x03 \x01(\bR\x1csupportsStableCreateIdentity\x12.\n" +
 	"\x13stable_create_owner\x18\x04 \x01(\tR\x11stableCreateOwner\x12J\n" +
-	"\brecovery\x18\x02 \x01(\v2..vrooli.web_console.v1.sessions.RecoveryStatusR\brecovery\"\x9c\x04\n" +
+	"\brecovery\x18\x02 \x01(\v2..vrooli.web_console.v1.sessions.RecoveryStatusR\brecovery\"\xe9\x04\n" +
 	"\x0fArchivedSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\varchived_at\x18\x02 \x01(\tR\n" +
@@ -4545,8 +4599,12 @@ const file_web_console_v1_sessions_sessions_proto_rawDesc = "" +
 	"\rrestore_state\x18\v \x01(\x0e23.vrooli.web_console.v1.sessions.ArchiveRestoreStateR\frestoreState\x120\n" +
 	"\x14restore_state_reason\x18\f \x01(\tR\x12restoreStateReason\x12+\n" +
 	"\x11awaiting_recovery\x18\r \x01(\bR\x10awaitingRecovery\x12!\n" +
-	"\farchive_note\x18\x0e \x01(\tR\varchiveNote\"\x15\n" +
-	"\x13ListArchivedRequest\"y\n" +
+	"\farchive_note\x18\x0e \x01(\tR\varchiveNote\x12&\n" +
+	"\x0flive_session_id\x18\x0f \x01(\tR\rliveSessionId\x12#\n" +
+	"\ragent_missing\x18\x10 \x01(\bR\fagentMissing\"4\n" +
+	"\x13ListArchivedRequest\x12\x1d\n" +
+	"\n" +
+	"count_only\x18\x01 \x01(\bR\tcountOnly\"y\n" +
 	"\x14ListArchivedResponse\x12K\n" +
 	"\bsessions\x18\x01 \x03(\v2/.vrooli.web_console.v1.sessions.ArchivedSessionR\bsessions\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x05R\x05total\"\x8a\x02\n" +
@@ -4575,10 +4633,13 @@ const file_web_console_v1_sessions_sessions_proto_rawDesc = "" +
 	"\rDeleteRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\"\n" +
 	"\fconfirmation\x18\x02 \x01(\tR\fconfirmation\"\x10\n" +
-	"\x0eDeleteResponse\"\x18\n" +
-	"\x16ListRecoverableRequest\"i\n" +
+	"\x0eDeleteResponse\"7\n" +
+	"\x16ListRecoverableRequest\x12\x1d\n" +
+	"\n" +
+	"count_only\x18\x01 \x01(\bR\tcountOnly\"\x7f\n" +
 	"\x17ListRecoverableResponse\x12N\n" +
-	"\bsessions\x18\x01 \x03(\v22.vrooli.web_console.v1.sessions.RecoverableSessionR\bsessions\"+\n" +
+	"\bsessions\x18\x01 \x03(\v22.vrooli.web_console.v1.sessions.RecoverableSessionR\bsessions\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x05R\x05total\"+\n" +
 	"\x19DismissRecoverableRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\",\n" +
 	"\x1aDismissRecoverableResponse\x12\x0e\n" +

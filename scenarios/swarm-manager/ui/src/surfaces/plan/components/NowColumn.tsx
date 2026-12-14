@@ -14,7 +14,7 @@ import { LaneBar } from "../../../components/operations/LaneBar";
 import { AutonomyReadyPrompt } from "../../../components/operations/AutonomyReadyPrompt";
 import { groupByMilestone, laneLabel, orderLanes } from "../../../components/operations/utils";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Tooltip } from "../../../components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vrooli/react-component-library/Tooltip/1";
 import { cn } from "../../../lib/utils";
 import { useOperationsStore } from "../../../stores/operations-store";
 import { OPERATIONS_LANES, type ActivityRow as ActivityRowType } from "../../../types/operations";
@@ -114,15 +114,16 @@ export function NowColumn() {
         toggleTestId="plan-now-lanes-toggle"
         label="Lanes"
         headerRight={
-          <Tooltip content="Each lane runs agents up to its own concurrency limit. Bars show active / capacity for the investigate, execute, review, and reconcile lanes, plus any queued overflow.">
-            <button
+          <Tooltip>
+            <TooltipTrigger asChild><button
               type="button"
               className="rounded p-0.5 text-slate-500 transition-colors hover:text-slate-300"
               aria-label="About lanes"
               data-testid="plan-now-lanes-help"
             >
               <HelpCircle className="h-3.5 w-3.5" aria-hidden />
-            </button>
+            </button></TooltipTrigger>
+            <TooltipContent>Each lane runs agents up to its own concurrency limit. Bars show active / capacity for the investigate, execute, review, and reconcile lanes, plus any queued overflow.</TooltipContent>
           </Tooltip>
         }
       >
@@ -153,7 +154,7 @@ export function NowColumn() {
         ) : viewMode === "by-milestone" ? (
           milestoneGroups.map((group) => (
             <div key={group.key || "__standalone__"} data-testid={`plan-now-group-${group.key || "standalone"}`}>
-              <p className="px-1 pb-1 text-xs font-medium text-slate-400">
+              <p className="px-1 pb-1 text-xs font-medium text-app-muted-foreground">
                 {group.standalone ? "standalone" : group.label}
                 <span className="ml-1 text-slate-600">{group.rows.length}</span>
               </p>
@@ -171,7 +172,7 @@ export function NowColumn() {
         ) : (
           laneBuckets.map(({ lane, rows }) => (
             <div key={lane} data-testid={`plan-now-lane-group-${lane}`}>
-              <p className="px-1 pb-1 text-xs font-medium text-slate-400">
+              <p className="px-1 pb-1 text-xs font-medium text-app-muted-foreground">
                 {laneLabel(lane)}
                 <span className="ml-1 text-slate-600">{rows.length}</span>
               </p>

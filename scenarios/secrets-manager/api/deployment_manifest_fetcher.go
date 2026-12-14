@@ -21,7 +21,6 @@ import (
 
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/discovery"
-	"github.com/vrooli/api-core/storage"
 )
 
 // -----------------------------------------------------------------------------
@@ -290,9 +289,6 @@ type HTTPAnalyzerClient struct {
 	resolveURL func(context.Context) (string, error)
 }
 
-// reportStalenessThreshold defines when cached reports should be refreshed.
-const reportStalenessThreshold = 24 * time.Hour
-
 // NewHTTPAnalyzerClient creates a production AnalyzerClient using HTTP.
 func NewHTTPAnalyzerClient(logger *Logger) *HTTPAnalyzerClient {
 	return NewHTTPAnalyzerClientWithDeps(logger, &http.Client{}, func(ctx context.Context) (string, error) {
@@ -307,45 +303,16 @@ func NewHTTPAnalyzerClientWithDeps(logger *Logger, httpClient HTTPDoer, resolveU
 }
 
 // FetchDeploymentReport retrieves the analyzer report for a scenario.
-// It first checks for a cached/persisted report, then falls back to HTTP.
-// Stale reports (older than 24 hours) trigger a background refresh attempt.
+// Scenario Dependency Analyzer is the sole durable owner of its reports.
 func (c *HTTPAnalyzerClient) FetchDeploymentReport(ctx context.Context, scenario string) (*analyzerDeploymentReport, error) {
 	if scenario == "" {
 		return nil, nil
 	}
 
-	// Try to load from persisted file first
-	report, err := c.loadPersistedReport(scenario)
-	if err == nil && report != nil {
-		age := time.Since(report.GeneratedAt)
-		if age <= reportStalenessThreshold {
-			return report, nil
-		}
-
-		// Report is stale, attempt refresh
+	remoteReport, err := c.fetchFromService(ctx, scenario)
+	if err != nil {
 		if c.logger != nil {
-			c.logger.Info("analyzer report for %s is %v old, attempting refresh", scenario, age.Round(time.Hour))
-		}
-
-		freshReport, fetchErr := c.fetchFromService(ctx, scenario)
-		if fetchErr == nil && freshReport != nil {
-			if persistErr := c.persistReport(scenario, freshReport); persistErr == nil {
-				return freshReport, nil
-			}
-		}
-
-		// Return stale report if refresh fails
-		if c.logger != nil {
-			c.logger.Info("using stale analyzer report for %s (refresh failed)", scenario)
-		}
-		return report, nil
-	}
-
-	// No persisted report, fetch from service
-	remoteReport, fetchErr := c.fetchFromService(ctx, scenario)
-	if fetchErr != nil {
-		if c.logger != nil {
-			c.logger.Info("deployment analyzer fallback failed for %s: %v", scenario, fetchErr)
+			c.logger.Info("deployment analyzer request failed for %s: %v", scenario, err)
 		}
 		return nil, nil
 	}
@@ -354,71 +321,7 @@ func (c *HTTPAnalyzerClient) FetchDeploymentReport(ctx context.Context, scenario
 		return nil, nil
 	}
 
-	// Persist for future use
-	if persistErr := c.persistReport(scenario, remoteReport); persistErr != nil && c.logger != nil {
-		c.logger.Info("failed to persist analyzer report for %s: %v", scenario, persistErr)
-	}
-
 	return remoteReport, nil
-}
-
-// loadPersistedReport reads a previously saved analyzer report from disk.
-func (c *HTTPAnalyzerClient) loadPersistedReport(scenario string) (*analyzerDeploymentReport, error) {
-	reportPath := c.reportPath(scenario)
-	data, err := os.ReadFile(reportPath)
-	if err != nil {
-		return nil, err
-	}
-
-	var report analyzerDeploymentReport
-	if err := json.Unmarshal(data, &report); err != nil {
-		return nil, err
-	}
-	return &report, nil
-}
-
-// persistReport saves an analyzer report to disk for caching.
-func (c *HTTPAnalyzerClient) persistReport(scenario string, report *analyzerDeploymentReport) error {
-	if scenario == "" || report == nil {
-		return fmt.Errorf("scenario and report required")
-	}
-
-	reportDir := filepath.Dir(c.reportPath(scenario))
-	if err := os.MkdirAll(reportDir, 0o755); err != nil {
-		return err
-	}
-
-	encoded, err := json.MarshalIndent(report, "", "  ")
-	if err != nil {
-		return err
-	}
-
-	path := c.reportPath(scenario)
-	tmpPath := path + ".tmp"
-	if err := os.WriteFile(tmpPath, encoded, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmpPath, path)
-}
-
-// reportPath returns the filesystem path for a scenario's analyzer report.
-func (c *HTTPAnalyzerClient) reportPath(scenario string) string {
-	resolver, err := storage.NewResolver(storage.ResolverConfig{
-		AppID:   "vrooli",
-		Profile: storage.ProfileAuto,
-	})
-	if err != nil {
-		return ""
-	}
-	path, err := resolver.Path(
-		storage.Options{ScenarioID: scenario},
-		storage.ClassData,
-		filepath.Join("deployment", "deployment-report.json"),
-	)
-	if err != nil {
-		return ""
-	}
-	return path
 }
 
 // fetchFromService makes an HTTP request to the analyzer service.

@@ -10,6 +10,7 @@ describe("RunsService API client", () => {
     let selfHealthOptions: { windowDays: number; skipConformance: boolean; includeTrend: boolean } | undefined;
     const transport = createRouterTransport(({ service }) => {
       service(RunsService, {
+        getRunFindings: ({ target, runId }) => ({ target, runId, verdict: "PARTIAL", phases: [{ name: "unit", status: "missing" }] }),
         listRunArtifacts: (request) => {
           artifactTarget = request.target;
           artifactRunId = request.runId;
@@ -28,11 +29,13 @@ describe("RunsService API client", () => {
     const api = createRunsApi(transport);
 
     const catalog = await api.listRunArtifacts("scenario:demo", "run-1");
+    const findings = await api.getRunFindings("scenario:demo", "run-1");
     const health = await api.getSelfHealth({ windowDays: 14, skipConformance: true, includeTrend: true });
 
     expect(artifactTarget).toBe("scenario:demo");
     expect(artifactRunId).toBe("run-1");
     expect(catalog.digest).toBe("sha256:catalog");
+    expect(findings).toMatchObject({ target: "scenario:demo", runId: "run-1", verdict: "PARTIAL", phases: [{ name: "unit", status: "missing" }] });
     expect(selfHealthOptions).toEqual({ windowDays: 14, skipConformance: true, includeTrend: true });
     expect(health.conformanceFreshness).toBe("cached");
   });

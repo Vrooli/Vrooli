@@ -1,5 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { SelfHealthSchema } from "@vrooli/proto-types/test-genie/v1/runs/runs_pb";
+import { Table } from "@vrooli/react-component-library/Table/1";
 import { useSelfHealth } from "../../hooks/useSelfHealth";
 import { selectors } from "../../consts/selectors";
 import type {
@@ -67,36 +68,19 @@ function ConformanceSection({ conformance, freshness }: { conformance?: Provider
       {rows.length === 0 ? (
         <p className="mt-3 text-sm text-slate-400">No conformance data.</p>
       ) : (
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="text-xs uppercase tracking-wider text-slate-500">
-              <tr>
-                <th className="py-2 pr-4">Provider</th>
-                <th className="py-2 pr-4">Phase</th>
-                <th className="py-2 pr-2">Reach</th>
-                <th className="py-2 pr-2">Contract</th>
-                <th className="py-2 pr-2">Spec</th>
-                <th className="py-2 pr-2">Identity</th>
-                <th className="py-2 pr-2">Metrics</th>
-                <th className="py-2 pr-4">Score</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={`${row.provider}:${row.phase}`} className="border-t border-white/5">
-                  <td className="py-2 pr-4 text-slate-200">{row.provider}</td>
-                  <td className="py-2 pr-4 text-slate-400">{row.phase}</td>
-                  <td className="py-2 pr-2">{check(row.reachable)}</td>
-                  <td className="py-2 pr-2">{check(row.contractValid)}</td>
-                  <td className="py-2 pr-2">{check(row.specValid)}</td>
-                  <td className="py-2 pr-2">{check(row.identityOk)}</td>
-                  <td className="py-2 pr-2">{check(row.metricsAdopted)}</td>
-                  <td className="py-2 pr-4 text-slate-200">{pct(row.adoptionScore)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table
+          caption="Provider conformance"
+          rows={rows.map((row) => ({
+            Provider: row.provider,
+            Phase: row.phase,
+            Reach: check(row.reachable),
+            Contract: check(row.contractValid),
+            Spec: check(row.specValid),
+            Identity: check(row.identityOk),
+            Metrics: check(row.metricsAdopted),
+            Score: pct(row.adoptionScore)
+          }))}
+        />
       )}
     </section>
   );
@@ -123,39 +107,19 @@ function LedgerSection({ ledger }: { ledger?: ReliabilityLedger }) {
       {phases.length === 0 ? (
         <p className="mt-3 text-sm text-slate-400">No phase observations in window.</p>
       ) : (
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="text-xs uppercase tracking-wider text-slate-500">
-              <tr>
-                <th className="py-2 pr-4">Phase</th>
-                <th className="py-2 pr-2">Avail</th>
-                <th className="py-2 pr-2">Fail</th>
-                <th className="py-2 pr-2">Obs</th>
-                <th className="py-2 pr-2">Metrics</th>
-                <th className="py-2 pr-2">p50</th>
-                <th className="py-2 pr-2">p95</th>
-                <th className="py-2 pr-4">max</th>
-              </tr>
-            </thead>
-            <tbody>
-              {phases.map((p: PhaseReliability) => (
-                <tr key={p.phase} className="border-t border-white/5">
-                  <td className="py-2 pr-4 text-slate-200">
-                    {p.phase}
-                    {p.provider ? <span className="ml-1 text-slate-500">→ {p.provider}</span> : null}
-                  </td>
-                  <td className="py-2 pr-2">{pct(p.availability)}</td>
-                  <td className="py-2 pr-2">{pct(p.failureRate)}</td>
-                  <td className="py-2 pr-2 text-slate-400">{num(p.totalObservations)}</td>
-                  <td className="py-2 pr-2 text-slate-400">{num(p.metricsAdopted)}</td>
-                  <td className="py-2 pr-2 text-slate-400">{num(p.duration?.p50)}s</td>
-                  <td className="py-2 pr-2 text-slate-400">{num(p.duration?.p95)}s</td>
-                  <td className="py-2 pr-4 text-slate-400">{num(p.duration?.max)}s</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table
+          caption="Reliability and performance by phase"
+          rows={phases.map((phase: PhaseReliability) => ({
+            Phase: `${phase.phase}${phase.provider ? ` → ${phase.provider}` : ""}`,
+            Avail: pct(phase.availability),
+            Fail: pct(phase.failureRate),
+            Obs: String(num(phase.totalObservations)),
+            Metrics: String(num(phase.metricsAdopted)),
+            p50: `${num(phase.duration?.p50)}s`,
+            p95: `${num(phase.duration?.p95)}s`,
+            max: `${num(phase.duration?.max)}s`
+          }))}
+        />
       )}
     </section>
   );
@@ -200,7 +164,7 @@ function Stat({ label, value }: { label: string; value: string | number }) {
 }
 
 function check(ok?: boolean) {
-  return ok ? <span className="text-emerald-400">✓</span> : <span className="text-rose-400">✕</span>;
+  return ok ? "✓" : "✕";
 }
 
 export function HealthPage() {

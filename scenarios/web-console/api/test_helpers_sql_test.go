@@ -19,8 +19,11 @@ import (
 func setupTestDB(t *testing.T) *sql.DB {
 	t.Helper()
 
-	dir := t.TempDir()
-	dbPath := filepath.Join(dir, "test.db")
+	return setupTestDBAt(t, filepath.Join(t.TempDir(), "test.db"))
+}
+
+func openTestSQLite(t *testing.T, dbPath string) *sql.DB {
+	t.Helper()
 	dsn := "file:" + dbPath + "?_pragma=foreign_keys(ON)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
 
 	db, err := sql.Open("sqlite", dsn)
@@ -31,6 +34,12 @@ func setupTestDB(t *testing.T) *sql.DB {
 	db.SetMaxIdleConns(1)
 	t.Cleanup(func() { db.Close() })
 
+	return db
+}
+
+func setupTestDBAt(t *testing.T, dbPath string) *sql.DB {
+	t.Helper()
+	db := openTestSQLite(t, dbPath)
 	// Load and execute schema
 	schemaPath := filepath.Join(findRepoRoot(t), "scenarios", "web-console", "api", "internal", "sessions", "schema.sql")
 	schema, err := os.ReadFile(schemaPath)

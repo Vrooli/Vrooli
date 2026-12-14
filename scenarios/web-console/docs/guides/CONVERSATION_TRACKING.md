@@ -8,9 +8,9 @@ Five independent paths feed the conversation store. All of them converge on the 
 
 - **Codex rollouts** (`source=codex_tailer`) — the attributed launcher materializes a private `CODEX_HOME` only when Codex starts. When `codex` runs inside that session it writes rollout JSONL files under `$CODEX_HOME/sessions/YYYY/MM/DD/`. `CodexTailer` (`api/codex_tailer.go`) polls every 2s across all live sessions, tails any new rollout, and routes `output_text` items to the owning session's conversation store.
 - **Managed Codex app-server** (`source=codex_app_server`) — an explicitly selected managed session is owned by Web Console over one stdio JSON-RPC process. Completed native items are captured with provider/thread/turn/message/boundary provenance; partial deltas are not persisted. Native control is available only after the handshake and thread postcondition are verified. The managed path does not use rollout-file tailing or attach a second PTY writer.
-- **Claude Stop hooks** (`source=claude_hook`) — Claude Code fires a Stop hook after each assistant response. Registration points at the portable `web-console hooks dispatch` CLI command, which reads the JSON payload from stdin and posts it with the session token; no shell, jq, or curl script is required. A two-second Claude transcript tailer is the defense-in-depth path: it tails the session's `~/.claude/projects/<cwd-key>/<agent-session-id>.jsonl` transcript and emits user/assistant text through the same append seam. Source-independent role/text deduplication prevents duplicate events when both paths arrive.
+- **Claude Stop hooks** (`source=claude_hook`) — Claude Code fires a Stop hook after each assistant response. Registration points at the portable `web-console hooks dispatch` CLI command, which reads the JSON payload from stdin and posts it with the session token; no shell, jq, or curl script is required. A two-second Claude transcript tailer is the defense-in-depth path: it tails the active Claude profile’s `projects/<cwd-key>/<agent-session-id>.jsonl` transcript and emits user/assistant text through the same append seam. Source-independent role/text deduplication prevents duplicate events when both paths arrive.
 - **Grok transcripts** (`source=grok_tailer`) — the attributed launcher materializes a private `GROK_HOME` only when Grok starts. When `grok` runs inside that session it writes an ACP update stream to `$GROK_HOME/sessions/<url-encoded-cwd>/<session-id>/updates.jsonl`. `GrokTailer` (`api/grok_tailer.go`) polls every 2s, tails each transcript, accumulates `user_message_chunk` / `agent_message_chunk` text per turn, and emits one user + one assistant event at each `turn_completed` boundary. Thought chunks and tool-call lifecycle are parsed but **not** appended to the conversation (natural-language only).
-- **OpenCode API** (`source=opencode_api`) — web-console owns a single loopback `opencode serve` instance. `OpenCodeWatcher` (`api/opencode_watcher.go`) subscribes to its event stream and, on any session-touching event, reconciles the affected session through the full-history message endpoint. The client is version-aware: OpenCode 1 uses `/global/event` + `/session/{id}/message`; OpenCode 2 uses authenticated `/api/event` + `/api/session/{id}/message`. Both project onto the same message model, so attribution and normalization do not branch by version. A server scopes session listing to its working directory, so the watcher lists sessions for every live opencode pane's cwd; that is what lets it observe sessions started by any `opencode` process. Attribution then binds a session to a pane by the launcher's recorded session id, falling back to directory + creation time (see below).
+- **OpenCode API** (`source=opencode_api`) — Web Console runs a loopback `opencode serve` instance for each detected major version. `OpenCodeWatcher` (`api/opencode_watcher.go`) subscribes to its event stream and, on any session-touching event, reconciles the affected session through the full-history message endpoint. The client is version-aware: OpenCode 1 uses `/global/event` + `/session/{id}/message`; OpenCode 2 uses authenticated `/api/event` + `/api/session/{id}/message`. Both project onto the same message model, so attribution and normalization do not branch by version. A server scopes session listing to its working directory, so the watcher lists sessions for every live opencode pane's cwd; that is what lets it observe sessions started by any `opencode` process. Attribution then binds a session to a pane by the launcher's recorded session id, falling back to directory + creation time (see below).
 
 Attribution is always path-, env-, or directory-bound — never inferred from PTY output text.
 
@@ -65,13 +65,36 @@ If conversation events are missing:
 
 For a recovered Claude pane, the Messages view shows a subtle warning only when it has emitted terminal output after recovery, two minutes have elapsed, and no new conversation event was recorded. This is a degraded-observability signal, not a claim that the agent stopped; check the transcript path and hook configuration before retrying anything.
 
+## Recovering OpenCode after a desktop upgrade
+
+For a direct local launch, recovery looks up the saved native session ID in
+the OpenCode database. It checks the project directory when recorded and
+requires a root conversation with messages. The saved major version selects
+the schema. For older rows without a version, exactly one schema must match.
+If both match, keep the transcript read-only until the original version can
+be established.
+
+If the default CLI is missing or uses a different major, Web Console checks
+the newest managed installation of the required major and verifies its
+reported version. The replacement pane receives the executable path through
+`WC_OPENCODE_BINARY`. Other panes keep their defaults. If no matching copy
+is available, install or select the required major and retry recovery.
+
+Capture discovery runs after local OpenCode management actions and direct
+desktop launches, and every five minutes for external changes. Healthy
+readers stay connected across upgrades. A restarted reader verifies its
+major before serving requests. During reconnection, retry rewind or abort
+once the owning reader is available.
+
 ## Health and explicit integrity audits
 
 An explicit archive timestamp excludes a session from routine capture discovery,
-even when an older metadata row still has status `live`. OpenCode retains the
-native-session claim to protect identity, but routine reconciliation skips the
-archived or missing target before fetching history. Explicit unarchive resumes
-normal reconciliation. Claude excludes archived rows from transcript discovery
+even when an older metadata row still has status `live`. OpenCode reserves stored native IDs during discovery
+without loading archived, dismissed or interrupted conversations. Each scan
+routes a known ID to its sole live pane. Two live owners suspend delivery until
+the ambiguity clears. A recovered pane replays native history once because the
+source checkpoint can advance after the transcript copy. Native message and
+part IDs suppress duplicates. Explicit unarchive resumes normal reconciliation. Claude excludes archived rows from transcript discovery
 and unresolved-identity process scans. Its successful complete discovery snapshot
 also stops readers no longer included, so archive takes effect at the next scan.
 A discovery error retains the existing readers. Stopping a reader retains its
@@ -133,3 +156,115 @@ A send from the Messages composer types the draft into the terminal and never pr
 - `docs/internal/SEAMS.md` — hook delivery chain and dual-trigger architecture
 - `api/mid_session_conversation_test.go` — regression tests that lock in the attribution invariants described here
 - `api/opencode_watcher_binding_test.go` — OpenCode launch-binding and subagent-exclusion regressions (the 2026-11-24 shared-directory failure)
+
+
+### Recovery on machines without tmux
+
+Standard terminals end when Web Console exits. If an agent was running,
+Web Console keeps the session record and offers the conversation under
+Interrupted. After an unclean shutdown, startup reconciles local standard
+agent terminals before accepting new sessions. Persistent terminals,
+remote sessions and managed agent runtimes have separate lifecycle owners.
+
+Recovery opens a fresh terminal using the recorded working directory and
+agent conversation ID. Standard sessions remain standard. A previously
+persistent session uses a standard terminal if tmux is unavailable. On
+Windows the native terminal uses ConPTY, and the replacement process ends
+when Web Console closes. The provider still needs its original history.
+
+From `scenarios/web-console/api`, run
+`go test . -run 'TestRecoverAgentWithoutTmux|TestStandardAgent' -count=1`
+to check repeated recovery, atomic startup bookkeeping and PowerShell
+command submission. These tests inspect a simulated terminal. Native Windows
+runtime testing is separate from cross-compilation.
+
+### Read and playback positions after recovery
+
+The replacement can emit output before history is copied. Web Console places
+that output after the original messages. Acknowledging startup output can
+advance a read or playback position only if the original history was already
+fully read or played. Each position advances independently. The copied events
+have new Web Console IDs, so the unread receipt must point into the new pane
+even when the first unread reply falls outside the newest page.
+
+Run `go test . -run CopySession -count=1` from `scenarios/web-console/api` to
+check the SQLite and in-memory implementations.
+
+### Verifying native OpenCode recovery
+
+OpenCode 2 can create a new conversation for an unknown `--session` ID.
+Archive and Interrupted check the local SQLite store in read-only batches.
+Recovery checks again immediately before creating the replacement. The row must
+be a root conversation with messages, match the saved working directory when
+known, and belong to the recorded provider major when available. A saved search
+snapshot alone cannot establish that the CLI can still resume the conversation.
+
+Web Console checks managed installations and the executable on PATH at
+startup. If they use different major versions, each gets its own capture
+process. An event stream disconnect triggers a reconnect. If the capture
+process exits, Web Console starts a fresh one with a new client and replays
+history from the saved checkpoint. Failed starts retry with increasing delays
+up to one minute. A failed version check leaves capture pending until the next
+attempt. Pending permission requests belong to the previous process and are
+cleared when it exits.
+
+Desktop launches record the installed OpenCode version. OpenCode 1 takes
+the model on the command line. OpenCode 2 starts a private server for the pane,
+uses a preallocated conversation ID and receives the model through
+`OPENCODE_CONFIG_CONTENT`. Provider configuration stays in the process
+environment. If the active major has changed, select the original major
+before reopening the conversation.
+
+Sessions billed through Vrooli credits remain readable after interruption or
+archival. The saved account ID cannot authorize a new charge. Start a new
+session with a confirmed account and spending limit to use credits again.
+
+From `scenarios/web-console/api`, run the following once per installed major.
+Use an absolute path to a native executable. The test isolates home and project,
+uses a loopback model fixture and checks the original question and answer in
+the follow-up request. The test stops the capture process after the first
+exchange and keeps its replacement offline until the follow-up finishes.
+The restarted reader must catch up automatically. The test then marks the
+replacement pane interrupted and recovers again. The third request must
+include both prior exchanges. The watcher must deliver exactly six messages
+in order with the same native session ID and no implicit read acknowledgement.
+The scripted test uses a simulated terminal. On Unix the interactive test
+also drives the installed terminal UI through a pseudoterminal.
+
+```sh
+WC_TEST_OPENCODE_BINARY=/absolute/path/to/opencode go test . -run '^TestNativeOpenCode(RecoveryRoundTrip|InteractiveRecovery)$' -count=1
+```
+
+### Verifying native Claude recovery
+
+Claude stores transcripts under the active profile's `projects` directory.
+Web Console uses an absolute `CLAUDE_CONFIG_DIR` when configured and otherwise
+uses `~/.claude`. Dots, spaces, underscores and other punctuation turn into
+dashes in the directory key. Very long keys include a hash. Check the original
+working directory recorded in the transcript when similar folder names
+produce the same key.
+
+From `scenarios/web-console/api`, run the native test with an absolute path to
+Claude Code. It uses a temporary profile, a loopback model and a simulated
+terminal. It supplies the process launch window to the resolver, then checks
+discovery, the resume command, the CLI session ID, the context sent to the
+model and the messages captured by the replacement pane.
+
+```sh
+WC_TEST_CLAUDE_BINARY=/absolute/path/to/claude go test . -run '^TestNativeClaudeRecoveryRoundTrip$' -count=1
+```
+
+### Archive import and shutdown
+
+The JSONL archive reader groups completed record boundaries into batches. It
+flushes after 64 boundaries, at the first boundary after 1 MiB of projected
+text, or at the end of a file. Each SQL batch commits before the reader
+advances its byte checkpoint. A failed insert rolls back the batch. If a
+checkpoint write fails after commit, native event identities let the next scan
+replay those records without adding copies.
+
+On shutdown the reader finishes the accepted prefix and leaves unread records
+for the next boot. Live readers retain their per-boundary checkpoint policy.
+Use `TestArchiveBatchAtomicFailureAndCheckpointReplay` to exercise both failure
+windows and `TestStopArchiveDuringImportFinishesOnlyInFlightBatch` to exercise
+shutdown during a write.

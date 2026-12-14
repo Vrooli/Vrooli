@@ -390,3 +390,30 @@ func TestMessagesUnreadStandingSpansPagesAndExcludesWork(t *testing.T) {
 		})
 	}
 }
+
+func TestThreadProjectionDrainsReconnectAcrossParentActivity(t *testing.T) {
+	for _, repo := range []interface {
+		ConversationRepository
+		conversationProjector
+	}{
+		NewSQLConversationRepository(setupTestDB(t)), NewInMemoryConversationRepository(),
+	} {
+		store := NewConversationStoreWithRepository(repo)
+		thread := &agenttranscript.Classification{Kind: agenttranscript.KindMessage, Author: agenttranscript.AuthorAgent,
+			Thread: agenttranscript.ThreadRef{ID: "worker", Kind: agenttranscript.ThreadSubagent}}
+		for i, classification := range []*agenttranscript.Classification{thread, nil, thread, nil, thread} {
+			appendLive(t, store, "s1", codexTailerSource, ConversationRoleAssistant, "response "+strconv.Itoa(i), time.Unix(int64(i+1), 0), classification)
+		}
+		query := ConversationProjectionQuery{ThreadID: "worker", SinceSequence: 1, Limit: 1}
+		for i, want := range []string{"work[2-2 c0 r0]|message#3", "work[4-4 c0 r0]|message#5"} {
+			page, err := repo.ListProjectionPage(t.Context(), "s1", query)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := projectionShape(page.State.Events); got != want || page.HasMore != (i == 0) {
+				t.Fatalf("%T since %d: got %s more=%v, want %s more=%v", repo, query.SinceSequence, got, page.HasMore, want, i == 0)
+			}
+			query.SinceSequence = page.State.Events[len(page.State.Events)-1].Sequence
+		}
+	}
+}

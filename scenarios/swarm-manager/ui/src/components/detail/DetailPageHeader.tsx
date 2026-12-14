@@ -26,7 +26,7 @@ import { useAppBack } from "../../app/routes/useAppBack";
 import { useAppShell } from "../../app/shell/AppShellContext";
 import { useGraphUIStore } from "../../surfaces/graph/stores/graph-ui-store";
 import { ActionMenu, type ActionMenuItem } from "../ui/action-menu";
-import { StatusBadge } from "./StatusBadge";
+import { BacklogStatusControl } from "./BacklogStatusControl";
 import { TitlePopover } from "./TitlePopover";
 import { LensBar } from "./LensBar";
 import type { LensOption } from "./lens-options";
@@ -112,7 +112,7 @@ export function DetailPageHeader({
           <button
             type="button"
             onClick={openSidebar}
-            className="shrink-0 self-center rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200"
+            className="shrink-0 self-center rounded-lg p-1.5 text-app-muted-foreground transition-colors hover:bg-app-surface-muted hover:text-slate-200"
             aria-label="Open sidebar"
             data-testid="page-sidebar-button"
           >
@@ -133,7 +133,7 @@ export function DetailPageHeader({
           {showActionRow && (
             <div className="mt-1 flex items-center gap-2">
               {status && (
-                <StatusBadge
+                <BacklogStatusControl
                   status={status}
                   size="sm"
                   onStatusChange={onStatusChange}
@@ -142,7 +142,7 @@ export function DetailPageHeader({
               )}
 
               {subtitle && (
-                <p className="min-w-0 truncate text-sm text-slate-400">{subtitle}</p>
+                <p className="min-w-0 truncate text-sm text-app-muted-foreground">{subtitle}</p>
               )}
 
               {/* Spacer pushes actions to the right */}
@@ -169,7 +169,7 @@ export function DetailPageHeader({
         <button
           type="button"
           onClick={handleCloseClick}
-          className="shrink-0 self-start rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200"
+          className="shrink-0 self-start rounded-lg p-1.5 text-app-muted-foreground transition-colors hover:bg-app-surface-muted hover:text-slate-200"
           aria-label="Close page"
           data-testid="detail-nav-button"
         >

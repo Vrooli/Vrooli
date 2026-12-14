@@ -722,6 +722,18 @@
         "runtime_only_rationale": "Web Console constructs its own prompts and consumes the common Gateway inference HTTP boundary.",
         "description": "Optional AI command routing service; call-time peer discovery prefers a full server in range and bundles retain an embedded gateway.",
         "degraded_behavior": "Terminal sessions and their API remain available when Gateway cannot start or be discovered. AI command generation reports Gateway unavailable until a healthy gateway is reachable."
+      },
+      "tunnel-manager": {
+        "bundle_policy": "embed",
+        "include_ui": true,
+        "degraded_behavior": "Sessions remain available. Phone settings show setup guidance until Tunnel Manager is reachable.",
+        "description": "Manage protected phone access from Web Console settings.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "The host calls the independently running Tunnel Manager over its generated Connect client, with no linked scenario implementation.",
+        "startup_policy": "ignore",
+        "type": "scenario"
       }
     }
   },

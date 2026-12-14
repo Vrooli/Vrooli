@@ -82,6 +82,7 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[au
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("audio is required"))
 	}
 	out, err := h.deps.STT.Transcribe(ctx, req.Msg.Audio, audioports.STTOptions{
+		AudioFormat:             int32(req.Msg.Format),
 		Language:                req.Msg.Language,
 		SkipSpeakerVerification: req.Msg.SkipSpeakerVerification,
 		InitialPrompt:           req.Msg.InitialPrompt,
@@ -92,7 +93,10 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[au
 	if err != nil {
 		return nil, mapErr(err)
 	}
-	return connect.NewResponse(&audioruntimev1.TranscribeResponse{Text: out.Text}), nil
+	return connect.NewResponse(&audioruntimev1.TranscribeResponse{
+		Text: out.Text, ProviderTier: audiocommonv1.ProviderTier(out.ProviderTier),
+		ProviderId: out.ProviderID, ModelId: out.ModelID, LatencyMs: out.LatencyMS,
+	}), nil
 }
 
 func (h *connectHandler) TranscribeStream(ctx context.Context, stream *connect.BidiStream[audioruntimev1.TranscribeStreamRequest, audioruntimev1.TranscribeStreamEvent]) error {

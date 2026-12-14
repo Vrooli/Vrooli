@@ -10,6 +10,7 @@ import (
 
 	routingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/routing"
 
+	"search-hub/handlers/routing/sourceledger"
 	internalrouting "search-hub/internal/routing"
 	"search-hub/internal/subscriber"
 )
@@ -61,7 +62,7 @@ func (h *connectHandler) Query(ctx context.Context, req *connect.Request[routing
 	if req.Header().Get("X-Vrooli-Search-Hub-Evaluation") == "1" {
 		ctx = internalrouting.WithRoutingEvaluation(ctx)
 	}
-	ctx = internalrouting.WithLedgerProof(ctx, req.Header())
+	ctx = sourceledger.WithProof(ctx, req.Header())
 	if local, selected := withoutSubscriber(req.Msg); selected {
 		return h.queryWithSubscriber(ctx, req, local)
 	}

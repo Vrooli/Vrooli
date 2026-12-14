@@ -844,10 +844,12 @@ func (x *SearchArchivedResponse) GetError() string {
 // an optional Agent Manager semantic leg. The local result is authoritative
 // and remains available when Agent Manager is absent.
 type SearchSemanticRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Query         string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
-	Harnesses     []string               `protobuf:"bytes,2,rep,name=harnesses,proto3" json:"harnesses,omitempty"`
-	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Query     string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	Harnesses []string               `protobuf:"bytes,2,rep,name=harnesses,proto3" json:"harnesses,omitempty"`
+	Limit     int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Applies to both local and semantic matches.
+	Role          string `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -901,6 +903,13 @@ func (x *SearchSemanticRequest) GetLimit() int32 {
 		return x.Limit
 	}
 	return 0
+}
+
+func (x *SearchSemanticRequest) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
 }
 
 type SemanticSearchHit struct {
@@ -2899,11 +2908,12 @@ const file_web_console_v1_conversation_conversation_proto_rawDesc = "" +
 	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x12#\n" +
 	"\rtotal_matches\x18\x03 \x01(\x03R\ftotalMatches\x12+\n" +
 	"\x11distinct_sessions\x18\x04 \x01(\x03R\x10distinctSessions\x12\x14\n" +
-	"\x05error\x18\x05 \x01(\tR\x05error\"a\n" +
+	"\x05error\x18\x05 \x01(\tR\x05error\"u\n" +
 	"\x15SearchSemanticRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12\x1c\n" +
 	"\tharnesses\x18\x02 \x03(\tR\tharnesses\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\x05R\x05limit\"\x92\x02\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\x12\x12\n" +
+	"\x04role\x18\x04 \x01(\tR\x04role\"\x92\x02\n" +
 	"\x11SemanticSearchHit\x12\"\n" +
 	"\rstable_hit_id\x18\x01 \x01(\tR\vstableHitId\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x19\n" +

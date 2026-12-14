@@ -495,6 +495,26 @@ describe("settings", () => {
     expect(JSON.stringify(onLaunch.mock.lastCall?.[0])).not.toContain("previous-session");
   });
 
+  it("discloses a missing saved provider even if the same model is still listed", async () => {
+    const key = "wc-launcher-model-choice:local:claude";
+    const saved = JSON.stringify(["original", "shared"]);
+    window.localStorage.setItem(key, saved);
+    const replacement = choice("shared", { source: "other", sourceLabel: "Other provider", isDefault: true });
+    const alternate = choice("alternate", { source: "other", sourceLabel: "Other provider" });
+    models.getRoleModelChoices.mockResolvedValue(policy({ choices: [replacement, alternate] }) as never);
+    drawer();
+    await screen.findByTestId("launcher-model-choice");
+    expect(screen.getByTestId("launcher-model-selection")).toHaveTextContent(strings.terminalLauncher.savedRouteUnavailable);
+    expect(screen.getByTestId("launcher-summary")).toHaveTextContent("Other provider");
+    expect(window.localStorage.getItem(key)).toBe(saved);
+    fireEvent.change(nativeSelect("launcher-model-choice"), { target: { value: JSON.stringify(["other", "alternate"]) } });
+    expect(screen.getByTestId("launcher-model-selection")).not.toHaveTextContent(strings.terminalLauncher.savedRouteUnavailable);
+    fireEvent.click(launchButton());
+    expect(onLaunch).toHaveBeenCalledWith(expect.objectContaining({
+      agentLaunch: expect.objectContaining({ model: "alternate", provider: "other" }),
+    }));
+  });
+
   it.each(["click", "Enter"] as const)("waits for policy before launching a stored model and provider with %s", async (launchWith) => {
     const saved = choice("saved-model", { source: "saved-provider", sourceLabel: "Saved provider", isDefault: false });
     window.localStorage.setItem("wc-launcher-model-choice:local:claude", JSON.stringify(["saved-provider", "saved-model"]));
@@ -707,7 +727,7 @@ describe("settings", () => {
     await screen.findByTestId("launcher-model-source");
     fireEvent.click(screen.getByTestId("launcher-agent-codex"));
     await screen.findByTestId("launcher-model-choice");
-    expect(screen.getByTestId("launcher-model-source")).toBeVisible();
+    expect(screen.getByTestId("launcher-model-browse")).toBeVisible();
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: [sources[0]] }) as never);
     fireEvent.click(screen.getByTestId("launcher-agent-opencode"));
     await screen.findByTestId("launcher-model-choice");
@@ -741,16 +761,86 @@ describe("settings", () => {
     }
   });
 
+  it("shows API price, allowance, and evidence as separate model facts", async () => {
+    const economics = {
+      inputPricePerMillionUsd: 0.018,
+      outputPricePerMillionUsd: 0.45,
+      priceSource: "OpenRouter model catalog",
+      priceSourceUrl: "https://openrouter.ai/deepseek/deepseek-v4.1-flash",
+      subscriptionAllowanceFactor: 0,
+      subscriptionAllowanceUnit: "",
+      subscriptionAllowanceBasis: "",
+      subscriptionAllowanceSource: "",
+      subscriptionAllowanceSourceUrl: "",
+      qualityStatus: "untested",
+      qualitySummary: "No retained Vrooli comparison evidence yet.",
+      qualitySource: "Vrooli evaluation evidence",
+      qualityObservedAt: "2026-12-14",
+      qualitySampleCount: 0,
+      priceObservedAt: "2026-12-14",
+      cacheReadPricePerMillionUsd: 0,
+      cacheWritePricePerMillionUsd: 0,
+    };
+    models.getRoleModelChoices.mockResolvedValue(policy({ choices: [choice("flash-1214", { source: "openrouter", sourceLabel: "OpenRouter", routeKind: RouteKind.OWN_KEY, metered: true, isDefault: true, economics })] }) as never);
+    drawer();
+    const disclosure = await screen.findByTestId("launcher-model-economics");
+    expect(disclosure).toHaveAttribute("data-model-input-price", "0.018");
+    expect(disclosure).toHaveAttribute("data-model-output-price", "0.45");
+    expect(disclosure).toHaveAttribute("data-model-quality-status", "untested");
+    expect(disclosure).toHaveTextContent(strings.terminalLauncher.modelPrice);
+    expect(disclosure).toHaveTextContent(strings.terminalLauncher.modelQuality);
+    expect(within(disclosure).getByRole("link")).toHaveAttribute("href", economics.priceSourceUrl);
+  });
 
-  it("shows Provider before Model and remembers the last choice per harness", async () => {
+  it("opens a grouped model comparison drawer with search and provider filters", async () => {
+    const flash = choice("deepseek-v4.1-flash-1214", {
+      source: "openrouter", sourceLabel: "OpenRouter", displayName: "DeepSeek V4.1 Flash 1214", isDefault: true,
+      routeKind: RouteKind.OWN_KEY, metered: true,
+      economics: { inputPricePerMillionUsd: 0.018, outputPricePerMillionUsd: 0.45, qualityStatus: "untested", subscriptionAllowanceFactor: 0 },
+    });
+    const astra = choice("gpt-6.3-astra", {
+      source: "codex-subscription", sourceLabel: "Codex subscription", displayName: "GPT-6.3 Astra", routeKind: RouteKind.HOSTED,
+      economics: { inputPricePerMillionUsd: 0, outputPricePerMillionUsd: 0, subscriptionAllowanceFactor: 3, subscriptionAllowanceUnit: "included usage", qualityStatus: "inferred" },
+    });
+    models.getRoleModelChoices.mockResolvedValue(policy({ choices: [flash, astra] }) as never);
+    drawer();
+
+    const advanced = await screen.findByTestId("launcher-model-advanced");
+    expect(advanced).not.toHaveAttribute("open");
+    fireEvent.click(within(advanced).getByText(strings.terminalLauncher.modelPickerAdvanced));
+    expect(screen.getByTestId("launcher-model-choice")).toBeVisible();
+    expect(screen.getByTestId("launcher-model-source")).toBeVisible();
+
+    fireEvent.click(await screen.findByTestId("launcher-model-browse"));
+    const picker = await screen.findByTestId("launcher-model-picker");
+    expect(picker).toHaveTextContent("DeepSeek V4.1 Flash 1214");
+    expect(picker).toHaveTextContent("GPT-6.3 Astra");
+    expect(picker).toHaveTextContent("$0.018");
+    expect(picker).toHaveTextContent(strings.terminalLauncher.modelAllowance);
+
+    fireEvent.click(within(picker).getByRole("button", { name: "OpenRouter" }));
+    expect(picker).toHaveTextContent("DeepSeek V4.1 Flash 1214");
+    expect(picker).not.toHaveTextContent("GPT-6.3 Astra");
+    fireEvent.click(within(picker).getByRole("button", { name: strings.terminalLauncher.modelPickerAll }));
+
+    fireEvent.change(within(picker).getByTestId("launcher-model-picker-search"), { target: { value: "astra" } });
+    expect(picker).toHaveTextContent("GPT-6.3 Astra");
+    expect(picker).not.toHaveTextContent("DeepSeek V4.1 Flash 1214");
+
+    fireEvent.click(within(picker).getByText("GPT-6.3 Astra"));
+    await waitFor(() => { expect(screen.queryByTestId("launcher-model-picker")).toBeNull(); });
+    expect(nativeSelect("launcher-model-choice")).toHaveValue(JSON.stringify(["codex-subscription", "gpt-6.3-astra"]));
+  });
+
+
+  it("makes model comparison primary and remembers the last choice per harness", async () => {
     const choices = [choice("a", { source: "one", sourceLabel: "One", isDefault: true }), choice("b", { source: "two", sourceLabel: "Two" })];
     models.getRoleModelChoices.mockResolvedValue(policy({ choices }) as never);
     capabilities.listHarnesses.mockResolvedValue({ targetId: "local", harnesses: [harness("claude", { supportsProviderSelection: true })] } as never);
     const { rerender } = drawer();
 
-    const provider = await screen.findByTestId("launcher-model-source");
-    const model = screen.getByTestId("launcher-model-selection");
-    expect(provider.compareDocumentPosition(model) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await screen.findByTestId("launcher-model-browse");
+    expect(screen.getByTestId("launcher-model-advanced")).not.toHaveAttribute("open");
 
     fireEvent.change(nativeSelect("launcher-model-source"), { target: { value: "two" } });
     expect(nativeSelect("launcher-model-choice")).toHaveValue(JSON.stringify(["two", "b"]));
@@ -847,7 +937,7 @@ describe("settings", () => {
       expect(screen.queryByTestId("launcher-context-limit-select")).toBeNull();
     }
     fireEvent.click(launchButton());
-    expect(onLaunch.mock.lastCall?.[0]).toMatchObject({ agentLaunch: { model: "usual", context_limit_tokens: catalogued ? 300_000 : undefined } });
+    expect(onLaunch.mock.lastCall?.[0]).toMatchObject({ agentLaunch: { model: "usual", provider: catalogued ? "sub" : undefined, context_limit_tokens: catalogued ? 300_000 : undefined } });
   });
 
   it("lets the browser own the model picker", async () => {
@@ -868,6 +958,24 @@ describe("settings", () => {
     fireEvent.change(native, { target: { value: JSON.stringify(["sub", "big"]) } });
     fireEvent.click(launchButton());
     expect(onLaunch).toHaveBeenLastCalledWith(expect.objectContaining({ command: "claude", agentLaunch: undefined }));
+  });
+
+  it("keeps Save's local model, provider, summary and explicit switch to subscription together", async () => {
+    supportsLimit();
+    getUsageMode.mockResolvedValue({ modes: [{ id: "um", label: "", runner: "claude", startedAt: "", untilKind: "off", kind: "save" }],
+      agents: [{ agentId: "claude", label: "Claude Code", runner: "claude", lowerModel: "small", usualModel: "big", model: "small", modeId: "um" }], canControl: true });
+    const local = choice("small", { source: "ollama", displayName: "Local Small" });
+    const paid = choice("small", { source: "openrouter", displayName: "Paid Small", metered: true });
+    models.getRoleModelChoices.mockResolvedValue(policy({ choices: [limited, paid, local] }) as never);
+    drawer();
+    await screen.findByTestId("launcher-mode-note-claude");
+    expect(nativeSelect("launcher-model-source")).toHaveValue("ollama");
+    expect(nativeSelect("launcher-model-choice")).toHaveValue(JSON.stringify(["ollama", "small"]));
+    expect(screen.getByTestId("launcher-summary")).toHaveTextContent("Local Small");
+    fireEvent.change(nativeSelect("launcher-model-source"), { target: { value: "sub" } });
+    expect(nativeSelect("launcher-model-choice")).toHaveValue(JSON.stringify(["sub", "big"]));
+    fireEvent.click(launchButton());
+    expect(onLaunch.mock.lastCall?.[0]).toMatchObject({ agentLaunch: { provider: "sub", model: "big" } });
   });
 
   it("names the lowered model under Save usage, and choosing the usual one overrides the mode", async () => {
@@ -972,8 +1080,8 @@ describe("credit route eligibility", () => {
     await selectAccount();
     expect(screen.getByTestId("launcher-route-kind")).toHaveTextContent(strings.terminalLauncher.routeKindCredits);
     expect(screen.getByTestId("launcher-applicable-limit")).toHaveTextContent(strings.terminalLauncher.routeLimitCreditsCap);
-    expect(models.getRoleModelChoices).toHaveBeenCalledWith({ agentId: "opencode", targetId: "local", launchCommand: "opencode", businessAccountId: account.id });
-    expect(screen.getByTestId("launcher-model-choice")).toBeVisible();
+    expect(models.getRoleModelChoices).toHaveBeenCalledWith({ agentId: "opencode", targetId: "local", launchCommand: "opencode", businessAccountId: account.id }, { signal: expect.any(AbortSignal) });
+    expect(screen.getByTestId("launcher-model-browse")).toBeVisible();
     fireEvent.click(launchButton());
     expect(onLaunch.mock.lastCall?.[0]).toMatchObject({ command: "opencode", agentLaunch: { agent_id: "opencode", model: "coding", provider: "vrooli-credits", max_credits: 5000 }, businessAccountId: account.id });
   });

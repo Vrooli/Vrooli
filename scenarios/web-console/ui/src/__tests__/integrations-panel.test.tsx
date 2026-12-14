@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderWithProviders } from "@vrooli/api-base/testing";
 import IntegrationsPanel from "../components/IntegrationsPanel";
@@ -18,8 +18,12 @@ const mocks = vi.hoisted(() => ({
   fetchCapabilities: vi.fn(),
   runCapabilityAction: vi.fn(),
   getConnections: vi.fn(),
+  getMCPChecks: vi.fn(),
+  checkMCPServer: vi.fn(),
   getCommercialContext: vi.fn(),
   getSubscriptionSummary: vi.fn(),
+  checkProvider: vi.fn(),
+  manageKey: vi.fn(),
   testOpenRouterKey: vi.fn(),
   removeOpenRouterKey: vi.fn(),
   getGoogleClientProfile: vi.fn(),
@@ -41,8 +45,12 @@ vi.mock("../api/monetization", async (importOriginal) => {
   return {
     ...actual,
     getConnections: mocks.getConnections,
+    getMCPChecks: mocks.getMCPChecks,
+    checkMCPServer: mocks.checkMCPServer,
     getCommercialContext: mocks.getCommercialContext,
     getSubscriptionSummary: mocks.getSubscriptionSummary,
+    checkProvider: mocks.checkProvider,
+    manageKey: mocks.manageKey,
     testOpenRouterKey: mocks.testOpenRouterKey,
     removeOpenRouterKey: mocks.removeOpenRouterKey,
     getGoogleClientProfile: mocks.getGoogleClientProfile,
@@ -100,6 +108,7 @@ const openrouterOff = cap({
   message: "OPENROUTER_API_KEY not configured",
   actionKind: "owner_guidance",
   actionLabel: "Review dependency health",
+  operatorCommand: "vrooli resource status openrouter --json",
 });
 const claude = cap({ uses:[{id:"coding-agent",name:"Claude Code",description:"Code with Claude",group:"coding agents"}], installation:{location:"machine",version:"2.1.312",selected:true}, id: "claude", name: "Claude Code", message: "2.1.312 (Claude Code)", actionKind: "operator_command", actionLabel: "Install Claude Code" });
 const grokMissing = cap({ uses:[{id:"coding-agent",name:"Grok",description:"Code with Grok",group:"coding agents"}], id: "grok", name: "Grok", status: "unavailable", message: "grok not found", actionKind: "operator_command", actionLabel: "Install Grok" });
@@ -137,7 +146,11 @@ function groupNamed(label: string): HTMLElement {
   return group;
 }
 
+afterEach(() => { vi.unstubAllGlobals(); });
+
 beforeEach(async () => {
+  vi.stubGlobal("scrollTo", vi.fn());
+  delete window.desktop;
   await i18n.changeLanguage("en");
   for (const mock of Object.values(mocks)) mock.mockReset();
   mocks.getSubscriptionSummary.mockResolvedValue({configured:false});
@@ -151,7 +164,7 @@ describe("IntegrationsPanel", () => {
     mocks.fetchCapabilities.mockResolvedValue(catalogue);
     mocks.getGoogleClientProfile.mockResolvedValue({
       id: "work", kind: "web", client_id: "client.apps.googleusercontent.com",
-      redirect_uri: "https://hub.test/api/v1/google/oauth/callback",
+      redirect_uri: "https://hub.test/google/oauth/callback",
       credential_ref: "vrooli/integration-hub/owners/owner/google-clients/work",
       credential_field: "google-client-secret",
     });
@@ -190,6 +203,32 @@ describe("IntegrationsPanel", () => {
     expect(mocks.getConnections).not.toHaveBeenCalled();
   });
 
+  it("explains that optional dependency management belongs to the desktop app in browser builds", async () => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    renderWithProviders(<IntegrationsPanel open />);
+
+    expect(await screen.findByRole("region", { name: "Optional dependencies" })).toHaveTextContent("Manage signed optional dependencies in the Vrooli desktop app.");
+    expect(screen.queryByRole("button", { name: "Add to this app" })).not.toBeInTheDocument();
+  });
+
+  it("distinguishes an empty optional dependency catalog from a failed catalog read", async () => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    window.desktop = { components: { list: vi.fn().mockResolvedValue({ available: [], installed: [] }), install: vi.fn(), remove: vi.fn() } } as unknown as NonNullable<Window["desktop"]>;
+    const { unmount } = renderWithProviders(<IntegrationsPanel open />);
+    expect(await screen.findByRole("status")).toHaveTextContent("No optional dependencies are available for this app.");
+    unmount();
+
+    const desktopComponents = window.desktop.components as NonNullable<NonNullable<Window["desktop"]>["components"]>;
+    const listComponents = desktopComponents.list as ReturnType<typeof vi.fn>;
+    listComponents.mockRejectedValue(new Error("catalog unavailable"));
+    renderWithProviders(<IntegrationsPanel open />);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("The dependency catalog is unavailable.");
+    const callsBeforeRetry = listComponents.mock.calls.length;
+    fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+    await waitFor(() => { expect(listComponents).toHaveBeenCalledTimes(callsBeforeRetry + 1); });
+  });
+
   it("shows the first check as in progress", () => {
     mocks.fetchCapabilities.mockReturnValue(new Promise(() => undefined));
     renderWithProviders(<IntegrationsPanel open />);
@@ -203,7 +242,7 @@ describe("IntegrationsPanel", () => {
     mocks.getCommercialContext.mockResolvedValue({ capabilities: [] });
     renderWithProviders(<IntegrationsPanel open />);
 
-    await waitFor(() => expect(mocks.getSubscriptionSummary).toHaveBeenCalled());
+    await waitFor(() => { expect(mocks.getSubscriptionSummary).toHaveBeenCalled(); });
     expect(mocks.getAccessToken).toHaveBeenCalled();
     expect(mocks.getCommercialContext).toHaveBeenCalled();
   });
@@ -219,6 +258,21 @@ describe("IntegrationsPanel", () => {
     expect(within(groupNamed("Terminal sessions")).getByText("Persistent")).toBeInTheDocument();
     expect(within(groupNamed("Coding agents")).getByText("Claude Code")).toBeInTheDocument();
     expect(within(groupNamed("Accounts")).getByText("No accounts connected yet.")).toBeInTheDocument();
+  });
+
+  it("switches between capability and dependency views from the same observation", async () => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    renderWithProviders(<IntegrationsPanel open />);
+
+    expect(await screen.findByText("Voice")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "By dependency" }));
+    expect(within(groupNamed("Scenario")).getByText("Audio tools")).toBeInTheDocument();
+    expect(within(groupNamed("Resource")).getByText(/Version 2.1.312/)).toBeInTheDocument();
+    expect(screen.queryByText("Voice")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "By capability" }));
+    expect(within(groupNamed("Powered by other apps")).getByText("Voice")).toBeInTheDocument();
+    expect(mocks.fetchCapabilities).toHaveBeenCalledTimes(1);
   });
 
   it("describes services in plain words instead of their catalogue text", async () => {
@@ -244,6 +298,7 @@ describe("IntegrationsPanel", () => {
     expect(screen.getByRole("button", { name: "Start Bridge" })).toBeInTheDocument();
     expect(screen.getByText("Openrouter isn't working")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Review dependency health" })).not.toBeInTheDocument();
+    expect(screen.getByText(/No automated recovery is available here.*vrooli resource status openrouter --json/)).toBeInTheDocument();
   });
 
   it("does not offer to start a service that is already running", async () => {
@@ -251,6 +306,28 @@ describe("IntegrationsPanel", () => {
     renderWithProviders(<IntegrationsPanel open />);
     await screen.findByText("Voice");
     expect(screen.queryByRole("button", { name: "Start Audio Tools" })).not.toBeInTheDocument();
+  });
+
+  it("starts Integration Hub from the connected-accounts integration row", async () => {
+    const unavailable = cap({
+      id: "integration-hub", name: "Connected accounts", description: "Manage provider accounts",
+      dependencyKind: "scenario", dependencySlug: "integration-hub", uses: [{
+        id: "connected-accounts", name: "Connected accounts", description: "Connect provider accounts and manage their access", group: "accounts",
+      }], status: "unavailable", message: "scenario is not available: integration-hub",
+      actionKind: "scenario_start", actionLabel: "Start Integration Hub", operatorCommand: "vrooli scenario start integration-hub --json",
+    });
+    const running = { ...catalogue, capabilities: [{ ...unavailable, status: "available" as const, actionKind: undefined, actionLabel: undefined, operatorCommand: undefined }] };
+    mocks.fetchCapabilities.mockResolvedValueOnce({ ...catalogue, capabilities: [unavailable] }).mockResolvedValue(running);
+    mocks.runCapabilityAction.mockResolvedValue({
+      success: true, status: "healthy", message: "", capabilityId: "integration-hub", actionKind: "scenario_start",
+      capabilities: running.capabilities, timestamp: catalogue.timestamp,
+    });
+    renderWithProviders(<IntegrationsPanel open />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Start Integration Hub" }));
+
+    await waitFor(() => { expect(mocks.runCapabilityAction).toHaveBeenCalledWith("integration-hub", "scenario_start"); });
+    await waitFor(() => { expect(screen.queryByText("Connected accounts isn't working")).not.toBeInTheDocument(); });
   });
 
   it("starts a stopped service and shows the result", async () => {
@@ -376,6 +453,251 @@ describe("IntegrationsPanel", () => {
     expect(screen.getByText("models")).toBeInTheDocument();
   });
 
+  it("loads saved MCP checks on expansion and contacts only a selected public server", async () => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    const row = { id: "firecrawl", endpoint: "https://example.org/mcp", tools: ["firecrawl_search"] };
+    mocks.getMCPChecks.mockResolvedValue({ schema_version: 1, total: 1, rows: [{ ...row, state: "not_probed" }] });
+    mocks.checkMCPServer.mockResolvedValueOnce([{ ...row, state: "changed", checked_at: "2026-12-12T00:00:00Z" }]);
+    renderWithProviders(<IntegrationsPanel open />);
+    expect(mocks.getMCPChecks).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Public MCP servers"));
+    expect(await screen.findByText("Not checked")).toBeVisible();
+    expect(mocks.checkMCPServer).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Expected tools (1)"));
+    expect(screen.getByText("firecrawl_search")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Check firecrawl" }));
+    expect(await screen.findByText(/Tool list changed/)).toBeVisible();
+    expect(mocks.checkMCPServer.mock.calls[0]?.[0]).toBe("firecrawl");
+    mocks.checkMCPServer.mockRejectedValueOnce(new Error("private-detail"));
+    fireEvent.click(screen.getByRole("button", { name: "Check firecrawl" }));
+    expect(await screen.findByText(/Could not refresh the check/)).toBeVisible();
+    expect(screen.getByText(/Tool list changed/)).toBeVisible();
+    expect(screen.queryByText(/private-detail/)).toBeNull();
+    expect(mocks.checkMCPServer).toHaveBeenCalledTimes(2);
+  });
+
+  it("limits concurrency, merges only the requested row and retries only outstanding issues", async () => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    const rows = ["firecrawl", "exa", "deepwiki"].map((id) => ({
+      id, endpoint: "https://example.org/mcp", tools: [], state: "not_probed",
+    }));
+    mocks.getMCPChecks.mockResolvedValue({ schema_version: 1, total: rows.length, rows });
+    // Each response carries older snapshots for other servers.
+    const response = (id: string) => rows.map((row) => row.id === id ? { ...row, state: "protocol_ok" } : row);
+    let finish!: (value: unknown) => void;
+    let fail!: (error: Error) => void;
+    mocks.checkMCPServer
+      .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }))
+      .mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }))
+      .mockImplementation((id: string) => Promise.resolve(response(id)));
+    renderWithProviders(<IntegrationsPanel open />);
+    fireEvent.click(screen.getByText("Public MCP servers"));
+    fireEvent.click(await screen.findByText("Check all servers"));
+    await waitFor(() => { expect(mocks.checkMCPServer).toHaveBeenCalledTimes(2); });
+    expect(screen.getByText("Check all servers").closest("button")).toBeDisabled();
+    fail(new Error("private provider diagnostic"));
+    await waitFor(() => { expect(mocks.checkMCPServer).toHaveBeenCalledTimes(3); });
+    finish(response("firecrawl"));
+    expect(await screen.findByText("2 of 3 verified")).toBeVisible();
+    expect(screen.queryByText(/private provider/)).toBeNull();
+    fireEvent.click(screen.getByText("Recheck issues"));
+    expect(await screen.findByText("3 of 3 verified")).toBeVisible();
+    expect(mocks.checkMCPServer.mock.calls.map(([id]) => String(id))).toEqual(["firecrawl", "exa", "deepwiki", "exa"]);
+    expect(screen.queryByText(/Could not refresh/)).toBeNull();
+  });
+
+  it("stops queued checks and clears prior results if the owner session expires", async () => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    const rows = ["firecrawl", "exa", "deepwiki"].map((id) => ({
+      id, endpoint: "https://example.org/mcp", tools: [], state: "protocol_ok",
+    }));
+    mocks.getMCPChecks.mockResolvedValue({ schema_version: 1, total: rows.length, rows });
+    mocks.checkMCPServer.mockRejectedValue(new APIError(403, { code: "permission_denied", message: "Denied", category: "authorization" }));
+    renderWithProviders(<IntegrationsPanel open />);
+    fireEvent.click(screen.getByText("Public MCP servers"));
+    fireEvent.click(await screen.findByText("Check all servers"));
+    expect(await screen.findByText(/Sign in with the owner account/)).toBeVisible();
+    expect(mocks.checkMCPServer).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("3 of 3 verified")).toBeNull();
+    expect(screen.queryByText("Check all servers")).toBeNull();
+    mocks.getMCPChecks.mockResolvedValue({ schema_version: 1, total: 1, rows: [{ ...rows[0], state: "not_probed" }] });
+    fireEvent.click(screen.getByText("Reload saved checks"));
+    expect(await screen.findByText("Not checked")).toBeVisible();
+  });
+
+  it("requires the signed owner for saved public MCP checks", async () => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    mocks.getMCPChecks.mockRejectedValueOnce(new APIError(403, { code: "permission_denied", message: "Denied", category: "authorization" }));
+    renderWithProviders(<IntegrationsPanel open />);
+    fireEvent.click(screen.getByText("Public MCP servers"));
+    expect(await screen.findByText(/Sign in with the owner account/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Check firecrawl" })).toBeNull();
+  });
+
+  it("clears the key on submission and never turns duplicate creation into replacement", async () => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    mocks.getConnections.mockResolvedValue({ connections: [], key_connectors: [{ id: "firecrawl", name: "Firecrawl", scope: "search", purpose: "Web search and scraping", provider_check: "https://api.firecrawl.dev/v2/team/credit-usage" }] });
+    mocks.manageKey.mockRejectedValueOnce(new APIError(409, { code: "already_exists", message: "Duplicate", category: "validation" }));
+    renderWithProviders(<IntegrationsPanel open />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add API key" }));
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "firecrawl" } });
+    expect(screen.getByText("Web search and scraping")).toBeVisible();
+    expect(screen.getByText("Requested scope: search")).toBeVisible();
+    expect(screen.getByText("A reviewed provider health check is available after saving.")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Connection ID"), { target: { value: "research" } });
+    const input = screen.getByLabelText("API key");
+    fireEvent.change(input, { target: { value: "fixture" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add API key" }));
+    expect(input).toHaveValue("");
+    expect(await screen.findByText(/already in use/)).toBeInTheDocument();
+    expect(mocks.manageKey).toHaveBeenCalledTimes(1);
+    expect(mocks.manageKey).toHaveBeenCalledWith("create", "firecrawl", "research", "fixture");
+  });
+
+  it("explains when a connector has no supported provider acceptance check", async () => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    mocks.getConnections.mockResolvedValue({ connections: [], key_connectors: [{ id: "jina", name: "Jina AI", scope: "search", purpose: "Web search and research", provider_check_note: "The public model-list endpoint does not verify credentials." }] });
+    renderWithProviders(<IntegrationsPanel open />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add API key" }));
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "jina" } });
+    expect(screen.getByText("Web search and research")).toBeVisible();
+    expect(screen.getByText("Requested scope: search")).toBeVisible();
+    expect(screen.getByText("This connector has no reviewed provider check; the Hub can verify storage only.")).toBeVisible();
+    expect(screen.getByText("The public model-list endpoint does not verify credentials.")).toBeVisible();
+  });
+
+  it.each(["probe", "rotate", "delete"] as const)("targets only the selected account for %s", async (action) => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    mocks.getConnections.mockResolvedValue({ connections: [{
+      id: "research", provider: "Firecrawl", connection_name: "Research", connector_id: "firecrawl",
+      status: "connected", supported_actions: ["rotate", "probe", "delete"],
+    }] });
+    mocks.manageKey.mockResolvedValue(undefined);
+    renderWithProviders(<IntegrationsPanel open />);
+    fireEvent.click(await screen.findByText("Research"));
+    if (action === "probe") {
+      fireEvent.click(screen.getByText("Check storage"));
+    } else if (action === "rotate") {
+      fireEvent.click(screen.getByText("Replace key"));
+      fireEvent.change(screen.getByLabelText("API key"), { target: { value: "replacement" } });
+      fireEvent.click(screen.getByText("Replace key"));
+    } else {
+      fireEvent.click(screen.getByText("Remove"));
+      const dialog = await screen.findByRole("alertdialog");
+      expect(dialog).toHaveTextContent("research");
+      expect(mocks.manageKey).not.toHaveBeenCalled();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+    }
+    expect(await screen.findByText("Connection updated.")).toBeInTheDocument();
+    expect(mocks.manageKey.mock.calls).toEqual([
+      [action, "firecrawl", "research", action === "rotate" ? "replacement" : undefined],
+    ]);
+    expect(mocks.removeOpenRouterKey).not.toHaveBeenCalled();
+  });
+
+  it.each(["enable-search", "disable-search"])("requires explicit %s for the selected key", async (action) => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    mocks.getConnections.mockResolvedValue({ connections: [{
+      id: "papers", provider: "Exa", connection_name: "Research", connector_id: "exa",
+      status: "connected", supported_actions: [action],
+    }] });
+    mocks.manageKey.mockResolvedValue(undefined);
+    renderWithProviders(<IntegrationsPanel open />);
+    fireEvent.click(await screen.findByText("Research"));
+    expect(screen.getByText(/may charge for each search/)).toHaveTextContent("papers");
+    expect(mocks.manageKey).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText(action === "enable-search" ? "Enable Web Search" : "Disable Web Search"));
+    expect(await screen.findByText("Connection updated.")).toBeInTheDocument();
+    expect(mocks.manageKey.mock.calls).toEqual([[action, "exa", "papers", undefined]]);
+  });
+
+  it("keeps stored keys separate from live verification and checks only the selected account", async () => {
+    const account: ManagedConnection = {
+      id: "research", provider: "Firecrawl", connection_name: "Research",
+      connector_id: "firecrawl", status: "connected", provider_state: "unchecked", freshness: "fresh",
+      provider_checked_at: "2026-12-13T12:30:00Z",
+      provider_check: "https://api.firecrawl.dev/v2/team/credit-usage",
+    };
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    mocks.getConnections.mockResolvedValue({ connections: [account] });
+    mocks.checkProvider.mockResolvedValue({state: "accepted"});
+    const { queryClient } = renderWithProviders(<IntegrationsPanel open />);
+    expect(await screen.findByText("Key saved")).toBeInTheDocument();
+    expect(screen.getByText(/Provider checked/)).toBeInTheDocument();
+    expect(screen.getByText(/Check with the provider to confirm/)).toBeVisible();
+    fireEvent.click(within(groupNamed("Accounts")).getByRole("button", {name: "Research"}));
+    expect(screen.getByText(/api.firecrawl.dev/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", {name:"Remove"})).toBeNull();
+    expect(mocks.checkProvider).not.toHaveBeenCalled();
+    mocks.getConnections.mockResolvedValue({ connections: [{...account,provider_state:"accepted"}] });
+    fireEvent.click(screen.getByRole("button", {name:"Check provider"}));
+    expect(await screen.findByText("Provider accepted the metadata request.")).toBeInTheDocument();
+    expect(mocks.checkProvider).toHaveBeenCalledWith("research","firecrawl");
+
+    // Another session can rotate the same account while this detail stays open.
+    mocks.getConnections.mockResolvedValue({ connections: [account] });
+    await queryClient.invalidateQueries({ queryKey: ["integration-connections"] });
+    await waitFor(() => {
+      expect(screen.queryByText("Provider accepted the metadata request.")).toBeNull();
+    });
+    expect(mocks.checkProvider).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["stale", "never", undefined])("requires a storage check when freshness is %s despite provider acceptance", async (freshness) => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    mocks.getConnections.mockResolvedValue({ connections: [{
+      id: "research", connector_id: "firecrawl", provider: "Firecrawl", connection_name: "Research",
+      status: "connected", provider_state: "accepted", freshness, supported_actions: ["probe"],
+      next_action: "Metadata request accepted",
+    }] });
+    renderWithProviders(<IntegrationsPanel open />);
+    await waitFor(() => { expect(within(groupNamed("Accounts")).getByText("Needs attention")).toBeInTheDocument(); });
+    fireEvent.click(within(groupNamed("Accounts")).getByRole("button", { name: "Research" }));
+    expect(screen.getAllByText(/confirm the saved key is still available/)[0]).toBeVisible();
+    fireEvent.click(screen.getByText("Technical details"));
+    expect(screen.getByText("Metadata request accepted")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Check storage" })).toBeEnabled();
+    expect(mocks.manageKey).not.toHaveBeenCalled();
+  });
+
+  it("shows rejected provider credentials as needing attention even when storage is connected", async () => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    mocks.getConnections.mockResolvedValue({connections:[{
+      id:"second", provider:"OpenRouter", connection_name:"Secondary",
+      connector_id:"openrouter", status:"connected", freshness:"fresh", provider_state:"rejected", next_action:"Rotate this key",
+    }]});
+    renderWithProviders(<IntegrationsPanel open />);
+    await waitFor(() => { expect(within(groupNamed("Accounts")).getByText("Needs attention")).toBeInTheDocument(); });
+    fireEvent.click(within(groupNamed("Accounts")).getByRole("button",{name:"Secondary"}));
+    expect(screen.getAllByText("Rotate this key").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button",{name:"Remove"})).toBeNull();
+  });
+
+  it.each([
+    ["rejected", "The provider rejected this key. Replace it with a valid key."],
+    ["permission_denied", "The key was recognized, but it lacks permission for this check."],
+    ["billing_required", "The provider requires billing setup for this account."],
+    ["rate_limited", "The provider is rate limiting checks. Try again later."],
+    ["quota_exhausted", "The provider reports no remaining quota or credits."],
+    ["unavailable", "The provider could not be reached. Try again later."],
+    ["unexpected_response", "The provider returned an unexpected response. Review its API status."],
+  ])("explains provider health state %s", async (provider_state, message) => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    mocks.getConnections.mockResolvedValue({ connections: [{
+      id: "research", provider: "Firecrawl", connection_name: "Research", connector_id: "firecrawl",
+      status: "connected", freshness: "fresh", provider_state,
+      provider_check: "https://api.firecrawl.dev/v2/team/credit-usage",
+    }] });
+    renderWithProviders(<IntegrationsPanel open />);
+    const accounts = await waitFor(() => {
+      const group = groupNamed("Accounts");
+      within(group).getByRole("button", { name: "Research" });
+      return group;
+    });
+    fireEvent.click(within(accounts).getByRole("button", { name: "Research" }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+
   async function openAccount() {
     mocks.fetchCapabilities.mockResolvedValue(catalogue);
     mocks.getConnections.mockResolvedValue({ connections: [openrouterAccount] });
@@ -401,17 +723,22 @@ describe("IntegrationsPanel", () => {
   });
 
   it("removes an account's key only after confirmation", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true).mockReturnValueOnce(true);
     mocks.removeOpenRouterKey.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("denied"));
     await openAccount();
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    async function answer(label: string) {
+      fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+      const dialog = await screen.findByRole("alertdialog");
+      fireEvent.click(within(dialog).getByRole("button", { name: label }));
+      await waitFor(() => { expect(screen.queryByRole("alertdialog")).toBeNull(); });
+    }
+    await answer("Cancel");
     expect(mocks.removeOpenRouterKey).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await answer("Remove");
     expect(await screen.findByText("Connection removed.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await answer("Remove");
     expect(await screen.findByText("Connection could not be removed.")).toBeInTheDocument();
-    confirm.mockRestore();
+    expect(mocks.removeOpenRouterKey).toHaveBeenCalledTimes(2);
   });
 
   it("flags an account that needs attention with its next step", async () => {
@@ -433,12 +760,12 @@ describe("IntegrationsPanel", () => {
     expect(screen.getByText("Voice")).toBeInTheDocument();
   });
 
-  it("shows an empty account state rather than an error when the account service requires sign-in", async () => {
+  it.each([401, 403])("asks for owner sign-in on %i without claiming there are no accounts", async (status) => {
     mocks.fetchCapabilities.mockResolvedValue(catalogue);
-    mocks.getConnections.mockRejectedValue(new APIError(401, { code: "unauthorized", message: "Unauthenticated", category: "authorization" }));
+    mocks.getConnections.mockRejectedValue(new APIError(status, { code: "unauthorized", message: "Unauthenticated", category: "authorization" }));
     renderWithProviders(<IntegrationsPanel open />);
 
-    expect(await screen.findByText("No accounts connected yet.")).toBeInTheDocument();
+    expect(await screen.findByText("Sign in with the owner account to manage connections.")).toBeInTheDocument();
     expect(screen.queryByText("Accounts can't be loaded right now. Everything else here is still checked.")).not.toBeInTheDocument();
     expect(screen.getByText("Voice")).toBeInTheDocument();
   });

@@ -28,8 +28,8 @@ export function InsufficientDataCard({ label, reason, have, required, testId, co
       )}
       data-testid={testId}
     >
-      <p className="text-xs text-slate-400">{label}</p>
-      <div className="mt-1 flex items-start gap-1.5 text-sm text-slate-400">
+      <p className="text-xs text-app-muted-foreground">{label}</p>
+      <div className="mt-1 flex items-start gap-1.5 text-sm text-app-muted-foreground">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
         <div>
           <p className="text-slate-300">Not enough data yet</p>

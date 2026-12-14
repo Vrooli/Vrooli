@@ -53,6 +53,7 @@ func interactiveGrantRoute(r *http.Request) bool {
 		case apiconnect.BacklogServiceListItemsProcedure, apiconnect.BacklogServiceGetItemProcedure,
 			apiconnect.BacklogServiceUpdateItemProcedure,
 			apiconnect.BacklogServiceArchiveTerminalItemsProcedure,
+			apiconnect.ExecutionServiceListExecutionsProcedure,
 			apiconnect.GoalServiceListGoalsProcedure, apiconnect.GoalServiceListUnwiredGoalsProcedure,
 			apiconnect.GoalServiceGetGoalProcedure, apiconnect.GoalServiceGetScopeProcedure,
 			apiconnect.GoalServiceListPendingGoalWorkflowsProcedure,

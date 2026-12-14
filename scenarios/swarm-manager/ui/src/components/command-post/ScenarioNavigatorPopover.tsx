@@ -10,7 +10,7 @@ import { BACKLOG_KIND_ICONS } from "../../types";
 import type { BacklogKind } from "../../types";
 import type { CrossItemQuestion } from "../../lib/command-post-utils";
 import type { QuestionAnswer } from "../backlog/question-renderers";
-import { useIsMobile } from "../../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { BottomSheet } from "../ui/bottom-sheet";
 
 export interface ScenarioNavigatorPopoverProps {
@@ -43,7 +43,7 @@ export function ScenarioNavigatorPopover({
   onSnoozeParent,
 }: ScenarioNavigatorPopoverProps) {
   const popoverRef = useRef<HTMLDivElement>(null);
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 768px)");
 
   const clampToViewport = useCallback(() => {
     const el = popoverRef.current;
@@ -138,7 +138,7 @@ export function ScenarioNavigatorPopover({
               <span className="min-w-0 flex-1 truncate text-xs text-slate-300">
                 {idx + 1}. {title}
               </span>
-              <span className="shrink-0 rounded bg-slate-700/60 px-1.5 py-0.5 text-[10px] tabular-nums text-slate-400">
+              <span className="shrink-0 rounded bg-slate-700/60 px-1.5 py-0.5 text-[10px] tabular-nums text-app-muted-foreground">
                 {answeredCount}/{questions.length}
               </span>
               <button
@@ -185,12 +185,12 @@ export function ScenarioNavigatorPopover({
       />
       <div
         ref={popoverRef}
-        className="absolute right-0 top-full z-[90] mt-1 w-[280px] max-w-[calc(100vw-1rem)] overflow-hidden rounded-lg border border-slate-700 bg-slate-800 shadow-lg"
+        className="absolute right-0 top-full z-[90] mt-1 w-[280px] max-w-[calc(100vw-1rem)] overflow-hidden rounded-lg border border-slate-700 bg-app-surface-muted shadow-lg"
         data-testid={selectors.commandPost.decisionStream.navigatorPopover}
       >
         <div className="flex items-center justify-between border-b border-slate-700/70 px-3 py-2">
           <p className="text-sm font-semibold text-slate-100">Decision navigator</p>
-          <button type="button" className="rounded p-1 text-slate-400 hover:bg-slate-700 hover:text-slate-200" onClick={onClose}>
+          <button type="button" className="rounded p-1 text-app-muted-foreground hover:bg-slate-700 hover:text-slate-200" onClick={onClose}>
             <X className="h-4 w-4" />
           </button>
         </div>

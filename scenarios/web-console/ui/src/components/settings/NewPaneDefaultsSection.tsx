@@ -2,7 +2,7 @@ import { LayoutList, Terminal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { strings } from "../../consts/strings";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import TerminalAppearanceEditor from "../appearance/TerminalAppearanceEditor";
 
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";

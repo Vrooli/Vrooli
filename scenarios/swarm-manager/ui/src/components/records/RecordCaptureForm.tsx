@@ -99,7 +99,7 @@ export function RecordCaptureForm({ record, onSubmit }: RecordCaptureFormProps) 
   const isRepair = Boolean(record?.draft);
   return (
     <form onSubmit={submit} className="flex flex-col gap-3" data-testid="record-capture-form">
-      <p className="text-sm text-slate-400">
+      <p className="text-sm text-app-muted-foreground">
         {isRepair
           ? "Repair this private draft. It will publish automatically once all required fields are valid."
           : "Capture what you know now. Incomplete entries are saved privately with guided repair instead of being lost."}

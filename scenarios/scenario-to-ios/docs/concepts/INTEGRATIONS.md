@@ -39,15 +39,15 @@
 ## Backdrop listing assets
 
 This scenario owns journey capture and the App Store submission relationship.
-For imagery, it supplies a captured screenshot and a Backdrop Studio surface id
-to `ComposeDeviceFrame`; Backdrop Studio returns PNG bytes at the surface's exact
+For imagery, it supplies a captured screenshot and a Graphics Studio surface id
+to `ComposeDeviceFrame`; Graphics Studio returns PNG bytes at the surface's exact
 geometry plus the reserved device-frame region. This client never captures
 screenshots and never reimplements treatment or surface rules. Publishing stays
 owned by the existing listing pipeline.
 
 | Input | Contract |
 |---|---|
-| `surface_id` | Backdrop Studio surface identifier, such as `app_store_6_7_screenshot`. |
+| `surface_id` | Graphics Studio surface identifier, such as `app_store_6_7_screenshot`. |
 | `screenshot_png` | Screenshot captured by this scenario's journey/device seam. |
 | `arrangement` | `device_center`, `caption_above_device`, `caption_below_device`, or `caption_only`. |
 | Output | Composed PNG, exact `width`/`height`, and an occlusion region. |

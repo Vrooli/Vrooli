@@ -1,6 +1,9 @@
 package session
 
-import "context"
+import (
+	"context"
+	"maps"
+)
 
 // PreSpawnFunc runs with a freshly assigned session id at the single moment
 // after the id is known but BEFORE the session's PTY environment is built. It
@@ -47,4 +50,23 @@ func ChainPreSpawnHook(ctx context.Context, fn PreSpawnFunc) context.Context {
 func preSpawnHookFromContext(ctx context.Context) (PreSpawnFunc, bool) {
 	fn, ok := ctx.Value(preSpawnHookKey{}).(PreSpawnFunc)
 	return fn, ok && fn != nil
+}
+
+// LocalLaunchEnvironment supplies per-create settings once the manager has
+// assigned a pane ID. Unlike the manager-wide defaults, it cannot affect a
+// concurrent shell or be passed to a remote backend.
+type LocalLaunchEnvironment func(sessionID string) map[string]string
+type localLaunchEnvironmentKey struct{}
+
+func WithLocalLaunchEnvironment(ctx context.Context, build LocalLaunchEnvironment) context.Context {
+	if previous, _ := ctx.Value(localLaunchEnvironmentKey{}).(LocalLaunchEnvironment); previous != nil && build != nil {
+		next := build
+		build = func(id string) map[string]string {
+			env := make(map[string]string)
+			maps.Copy(env, previous(id))
+			maps.Copy(env, next(id))
+			return env
+		}
+	}
+	return context.WithValue(ctx, localLaunchEnvironmentKey{}, build)
 }

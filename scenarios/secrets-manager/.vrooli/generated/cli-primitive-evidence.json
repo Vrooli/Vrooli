@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "secrets-manager",
   "generator": "v1.0.0",
-  "manifest_hash": "8b695297ce88d391f3356f0eb8cfb7c7f774cb3b16bbdbd40e86ddb675afbb3c",
+  "manifest_hash": "c4fc4075cc9d6b59d6ccc656b696a0bef212559d58baabbfb1f5afc610dca618",
   "commands": [
     {
       "path": "admin cleanup-orphans",
@@ -82,6 +82,30 @@
       "binding": "CredentialBrokerService.WaitAccessRequest",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
+    },
+    {
+      "path": "browser act",
+      "group": "browser",
+      "command": "act",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
+      "path": "browser close",
+      "group": "browser",
+      "command": "close",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
+      "path": "browser open",
+      "group": "browser",
+      "command": "open",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
     },
     {
       "path": "campaigns list",

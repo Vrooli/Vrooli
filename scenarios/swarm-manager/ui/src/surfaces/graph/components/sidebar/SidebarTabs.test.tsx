@@ -150,11 +150,13 @@ describe("SidebarTabs", () => {
 
     renderTabs();
 
-    expect(within(screen.getByTestId("sidebar-tab-backlog")).getByText("2")).toBeInTheDocument();
+    const visibleBadge = (tab: string) =>
+      screen.getAllByTestId(`sidebar-tab-${tab}-badge`).find((badge) => !badge.closest(".sr-only"));
+    expect(visibleBadge("backlog")).toHaveTextContent("2");
     // Only the failed capture needs an operator retry.
-    expect(within(screen.getByTestId("sidebar-tab-captures")).getByText("1")).toBeInTheDocument();
-    expect(within(screen.getByTestId("sidebar-tab-executions")).getByText("1")).toBeInTheDocument();
-    expect(within(screen.getByTestId("sidebar-tab-sessions")).getByText("2")).toBeInTheDocument();
+    expect(visibleBadge("captures")).toHaveTextContent("1");
+    expect(visibleBadge("executions")).toHaveTextContent("1");
+    expect(visibleBadge("sessions")).toHaveTextContent("2");
   });
 
   it("explains what each badge counts", () => {
@@ -169,9 +171,9 @@ describe("SidebarTabs", () => {
 
     renderTabs();
 
-    expect(within(screen.getByTestId("sidebar-tab-backlog")).getByText("2 backlog items have a next step for you")).toBeInTheDocument();
-    expect(within(screen.getByTestId("sidebar-tab-captures")).getByText("1 capture needs a classification retry")).toBeInTheDocument();
-    expect(within(screen.getByTestId("sidebar-tab-sessions")).getByText("2 sessions are waiting on you")).toBeInTheDocument();
+    expect(screen.getAllByTestId("sidebar-tab-backlog-badge").every((badge) => badge.getAttribute("title") === "2 backlog items have a next step for you")).toBe(true);
+    expect(screen.getAllByTestId("sidebar-tab-captures-badge").every((badge) => badge.getAttribute("title") === "1 capture needs a classification retry")).toBe(true);
+    expect(screen.getAllByTestId("sidebar-tab-sessions-badge").every((badge) => badge.getAttribute("title") === "2 sessions are waiting on you")).toBe(true);
   });
 
   it("does not badge captures that are still being classified", () => {

@@ -1052,7 +1052,7 @@ function viewBuildDetails(buildId) {
                 </div>
                 <div class="detail-item">
                     <span class="detail-label">Extension Path</span>
-                    <span class="detail-value" style="word-break: break-all; font-size: 0.85rem; color: var(--text-muted);">
+                    <span class="detail-value" style="word-break: break-all; font-size: 0.85rem; color: var(--color-muted-foreground);">
                         ${escapeHtml(build.extension_path)}
                     </span>
                 </div>

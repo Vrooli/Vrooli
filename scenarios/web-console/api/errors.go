@@ -101,7 +101,9 @@ func writeRequestCatalogFailure(w http.ResponseWriter, r *http.Request, operatio
 // dependency failure. Mutations stay opt-in because their replay safety is
 // owned by the action contract, not inferred from the error code.
 func retrySafeReadFailure(r *http.Request, code string) bool {
-	if r == nil || r.Method != http.MethodGet {
+	// Starting a terminal is a side effect even when reached via a GET
+	// (for example a connection upgrade). Never advise replaying a spawn.
+	if r == nil || r.Method != http.MethodGet || code == "pty_spawn_failed" {
 		return false
 	}
 	definition, ok := errorcontract.Lookup(code)

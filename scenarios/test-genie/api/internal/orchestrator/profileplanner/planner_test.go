@@ -153,7 +153,7 @@ func TestPlanProfileReportsRequiredOverflowAndKeepsCheapOptionalCoverage(t *test
 	if !plan.BudgetExceededByRequired || plan.BudgetOverflowSeconds != 10 {
 		t.Fatalf("missing required overflow: %#v", plan)
 	}
-	if reasonFor(plan.Selected, "cheap") == "" || reasonFor(plan.Omitted, "expensive") != ReasonOmittedBudget {
+	if reasonFor(plan.Selected, "cheap") != ReasonSelectedAfterRequiredOverflow || reasonFor(plan.Omitted, "expensive") != ReasonOmittedBudget {
 		t.Fatalf("unexpected overflow selection: %#v", plan)
 	}
 }
@@ -169,6 +169,25 @@ func TestPlanProfileUsesMakespanWhenConcurrencyGranted(t *testing.T) {
 	}, estimator)
 	if plan.FitMode != FitModeMakespan || plan.EstimatedTotalSeconds != 60 || len(plan.Selected) != 2 {
 		t.Fatalf("unexpected makespan plan: %#v", plan)
+	}
+}
+
+func TestPlanProfileMeasuresRequiredOverflowInTheSameModeAsThePlan(t *testing.T) {
+	estimator := NewEstimator("demo", []Sample{
+		{ScenarioName: "demo", PhaseName: "one", Status: "passed", DurationSeconds: 60},
+		{ScenarioName: "demo", PhaseName: "two", Status: "passed", DurationSeconds: 50},
+		{ScenarioName: "demo", PhaseName: "extra", Status: "passed", DurationSeconds: 20},
+	})
+	plan := PlanProfile(Profile{Name: "quick", BudgetSeconds: 70, ConcurrencyGranted: true}, []Candidate{
+		{Name: "one", Policy: phasepolicy.RequiredProviderPolicy(), ConcurrencyMode: "parallel-safe"},
+		{Name: "two", Policy: phasepolicy.RequiredProviderPolicy(), ConcurrencyMode: "parallel-safe", Order: 1},
+		{Name: "extra", Policy: phasepolicy.BestEffortProviderPolicy(), Order: 2},
+	}, estimator)
+	if plan.BudgetExceededByRequired || plan.RequiredEstimatedTotalSeconds != 60 || plan.EstimatedTotalSeconds != 60 {
+		t.Fatalf("required parallel phases should fit within the budget: %#v", plan)
+	}
+	if reasonFor(plan.Omitted, "extra") != ReasonOmittedBudget {
+		t.Fatalf("optional exclusive phase must not extend a fitting plan past its budget: %#v", plan)
 	}
 }
 

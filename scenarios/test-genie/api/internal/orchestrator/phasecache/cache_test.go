@@ -501,3 +501,35 @@ func TestDiffOnEquivalentResultsIsHonest(t *testing.T) {
 		t.Fatal("Diff must never return an empty explanation")
 	}
 }
+
+func TestPhaseCachePreservesGateEvidenceAndAuditsChanges(t *testing.T) {
+	applied, notApplied := true, false
+	cached := phases.ExecutionResult{
+		Name: "architecture", Status: "failed", ProviderGateApplied: &applied,
+		ProviderGateFindingIDs: []string{"afid:two", "afid:one"},
+	}
+	store := New(t.TempDir())
+	if err := store.Save("gate", "run-1", cached); err != nil {
+		t.Fatal(err)
+	}
+	entry, found, err := store.Load("gate")
+	if err != nil || !found || !Equivalent(entry.Phase, cached) {
+		t.Fatalf("cache did not preserve gate evidence: %+v, %t, %v", entry.Phase, found, err)
+	}
+
+	fresh := cached
+	fresh.ProviderGateFindingIDs = []string{"afid:one", "afid:two"}
+	if !Equivalent(entry.Phase, fresh) {
+		t.Fatal("gate occurrence order changed the audit result")
+	}
+	fresh.ProviderGateFindingIDs = []string{"afid:one", "afid:three"}
+	if Equivalent(entry.Phase, fresh) || !strings.Contains(Diff(entry.Phase, fresh), "provider gate finding attribution changed") {
+		t.Fatal("changed gate attribution was treated as equivalent")
+	}
+	legacy := phases.ExecutionResult{Name: "architecture", Status: "passed"}
+	fresh = legacy
+	fresh.ProviderGateApplied = &notApplied
+	if Equivalent(legacy, fresh) || !strings.Contains(Diff(legacy, fresh), "provider gate unrecorded -> not applied") {
+		t.Fatal("legacy cache entry was treated as proof the gate did not apply")
+	}
+}

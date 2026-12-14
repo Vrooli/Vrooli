@@ -145,7 +145,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               {isStaleChunk ? "A new version is available" : "Something went wrong"}
             </h1>
             <p
-              className="mt-3 text-slate-400"
+              className="mt-3 text-app-muted-foreground"
               data-testid={selectors.errorBoundary.message}
             >
               {isStaleChunk

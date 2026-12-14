@@ -1,6 +1,6 @@
 import { useId, useMemo, useCallback } from "react";
 import { ArrowLeft } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { Breadcrumb } from "../../components/layout/Breadcrumb";
 import { ScenarioDetailTabNav } from "../../components/layout/ScenarioDetailTabNav";
 import { StatusPill } from "../../components/cards/StatusPill";

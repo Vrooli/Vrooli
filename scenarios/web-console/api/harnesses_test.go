@@ -5,7 +5,9 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/vrooli/cli-core/agentcatalog/harness"
@@ -153,5 +155,47 @@ func TestSixthHarnessReachesTheLauncherFromItsResourceDirectory(t *testing.T) {
 	}
 	if usageModeProvider("six") != "" || usageModeModelFlag("six") != "" {
 		t.Fatal("a harness that declares no usage mode must not support one")
+	}
+}
+
+func TestLocalTargetRunsOnlyRequestedAgentProbes(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fixture uses POSIX shell executables")
+	}
+	s := &Server{}
+	dir := t.TempDir()
+	logPath := filepath.Join(dir, "probes")
+	t.Setenv("PATH", dir)
+	t.Setenv("PROBE_LOG", logPath)
+	tools := capabilityprobe.AITools
+	if len(tools) < 2 {
+		t.Fatal("need multiple agent definitions")
+	}
+	for _, tool := range tools {
+		script := "#!/bin/sh\nprintf '%s\\n' \"${0##*/}\" >> \"$PROBE_LOG\"\necho 1.2.3\n"
+		if err := os.WriteFile(filepath.Join(dir, tool.Command), []byte(script), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.listHarnesses(t.Context(), "local"); err != nil {
+		t.Fatal(err)
+	}
+	target, err := s.agentUpdateTarget("local")
+	if err != nil || target.OS != runtime.GOOS || target.Architecture != runtime.GOARCH {
+		t.Fatalf("local identity = %+v, %v", target, err)
+	}
+	if _, err := os.Stat(logPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("metadata lookup ran agent binaries")
+	}
+	chosen := tools[len(tools)-1]
+	state, version := s.confirmCapabilityInstall(t.Context(), "local", chosen.ID)
+	log, err := os.ReadFile(logPath)
+	if err != nil || state != "ready" || version != "1.2.3" || strings.TrimSpace(string(log)) != chosen.Command {
+		t.Fatalf("install confirmation = %q %q, calls %q, %v", state, version, log, err)
+	}
+	projected := catalogTarget(t.Context(), target)
+	log, err = os.ReadFile(logPath)
+	if err != nil || len(strings.Fields(string(log))) != 1+len(tools) || len(projected.GetReadiness()) != 1+len(tools) {
+		t.Fatalf("expected a full inventory on explicit request, calls %q, facts %v, %v", log, projected.GetReadiness(), err)
 	}
 }

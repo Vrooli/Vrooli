@@ -122,7 +122,7 @@ export function ExecutionOverviewTab({
                 <div><p className="text-xs text-slate-500">Actual runner</p><p className="text-slate-200">{execution.actualRunner || "not selected"}</p></div>
                 <div><p className="text-xs text-slate-500">Actual model</p><p className="text-slate-200">{execution.actualModel || "not selected"}</p></div>
               </div>
-              {execution.selectionReason && <p className="mt-2 text-xs leading-5 text-slate-400">Selection reason: {execution.selectionReason}</p>}
+              {execution.selectionReason && <p className="mt-2 text-xs leading-5 text-app-muted-foreground">Selection reason: {execution.selectionReason}</p>}
             </div>
           )}
 
@@ -131,7 +131,7 @@ export function ExecutionOverviewTab({
               <p className="text-xs font-medium uppercase tracking-wider text-violet-200">Continuation and scope</p>
               {execution.continuationOf && <p className="mt-2 text-sm text-slate-300">Continues <EntityLink entityType="execution" executionId={execution.continuationOf} label={execution.continuationOf} /></p>}
               {!!execution.continuationChildIds?.length && <p className="mt-2 text-sm text-slate-300">Child runs: {execution.continuationChildIds.join(", ")}</p>}
-              {!!execution.scopeExtensions?.length && <div className="mt-2 text-xs text-slate-400"><p>Recorded scope extensions:</p><ul className="mt-1 list-disc pl-5">{execution.scopeExtensions.map((extension, index) => <li key={`${extension.recordedAt}-${index}`}>{extension.paths.join(", ")} — {extension.reason} ({extension.author})</li>)}</ul></div>}
+              {!!execution.scopeExtensions?.length && <div className="mt-2 text-xs text-app-muted-foreground"><p>Recorded scope extensions:</p><ul className="mt-1 list-disc pl-5">{execution.scopeExtensions.map((extension, index) => <li key={`${extension.recordedAt}-${index}`}>{extension.paths.join(", ")} — {extension.reason} ({extension.author})</li>)}</ul></div>}
             </div>
           )}
 
@@ -146,7 +146,7 @@ export function ExecutionOverviewTab({
               <Button
                 size="sm"
                 variant="ghost" data-swarm-outline="true"
-                className="border-slate-600/40 text-slate-400 hover:text-slate-200"
+                className="border-slate-600/40 text-app-muted-foreground hover:text-slate-200"
               >
                 <ExternalLink className="mr-1.5 h-3 w-3" />
                 View Run

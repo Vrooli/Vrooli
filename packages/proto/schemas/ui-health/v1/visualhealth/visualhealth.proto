@@ -151,6 +151,8 @@ message AnalyzeArtifactsRequest {
   string scenario = 1;
   string run_id = 2;
   repeated VisualStepArtifact steps = 3;
+  // Evaluate only the shared geometry rules against layout_json.
+  bool geometry_only = 4;
 }
 
 message AnalyzeArtifactsResponse {
@@ -159,6 +161,8 @@ message AnalyzeArtifactsResponse {
   string verdict = 3;
   repeated StepVerdict steps = 4;
   repeated VisualFinding findings = 5;
+  // Confirms the requested scope so clients can detect older analyzers.
+  bool geometry_only = 6;
 }
 
 message CompareArtifact {

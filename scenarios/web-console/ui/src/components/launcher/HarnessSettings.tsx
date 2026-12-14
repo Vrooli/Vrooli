@@ -1,3 +1,4 @@
+import { distributionPolicy } from "../../lib/distribution";
 /**
  * The settings panel for the selected harness. Rows appear only when that
  * harness supports them, and every value states what will really happen: an
@@ -5,10 +6,10 @@
  * usage mode's lowering shows in the model row.
  */
 import { BackupApproval } from "../CodingBackup";
-import type { ReactNode } from "react";
-import { Card } from "@vrooli/react-component-library/Card";
+import { useRef, useState, type ReactNode } from "react";
+import { Card } from "@vrooli/react-component-library/Card/1";
 import { Progress } from "@vrooli/react-component-library/Progress/1";
-import { Switch } from "@vrooli/react-component-library/Switch";
+import { Switch } from "@vrooli/react-component-library/Switch/1";
 import { Select } from "@vrooli/react-component-library/Select/2";
 import { LimitKind, RouteKind, type RoleModelChoice } from "@vrooli/proto-types/web-console/v1/modelselection/model_selection_pb";
 import { TriangleAlert } from "lucide-react";
@@ -20,11 +21,12 @@ import { strings } from "../../consts/strings";
 import { cn } from "../../lib/classnames";
 import ErrorBanner from "../ErrorBanner";
 import type { ErrorInfo } from "../../lib/errors";
-import { formatClockTime, formatLongDuration, formatTokens } from "../../lib/localeFormat";
+import { formatClockTime, formatDate, formatLongDuration, formatTokens } from "../../lib/localeFormat";
 import { slugify } from "../../lib/slugify";
 import { LANDING_PAGE_URL } from "../../shared/upgradeDestination";
 import type { AgentCard } from "./agentGrid";
 import { FOCUS_RING } from "./controls";
+import ModelPicker from "./ModelPicker";
 import type { AgentActionRun } from "./useAgentUpdates";
 import type { BillingAccountController } from "./useBillingAccount";
 import type { Harness } from "./useHarnesses";
@@ -58,6 +60,48 @@ function routeLimitDisclosure(choice: RoleModelChoice, t: TFunction, locale?: st
   return t(strings.terminalLauncher.routeLimitNotReported);
 }
 
+function economicsDisclosure(choice: RoleModelChoice, t: TFunction, locale?: string): ReactNode {
+  const economics = choice.economics;
+  if (!economics) return <p className="m-0">{t(strings.terminalLauncher.modelEconomicsUnknown)}</p>;
+  const number = (value: number) => new Intl.NumberFormat(locale, { minimumFractionDigits: value < 0.1 ? 3 : 2, maximumFractionDigits: 4 }).format(value);
+  const lines: string[] = [];
+  if (economics.inputPricePerMillionUsd > 0 || economics.outputPricePerMillionUsd > 0) {
+    lines.push(t(strings.terminalLauncher.modelPrice, { input: number(economics.inputPricePerMillionUsd), output: number(economics.outputPricePerMillionUsd) }));
+  }
+  if (economics.subscriptionAllowanceFactor > 0) {
+    lines.push(t(strings.terminalLauncher.modelAllowance, { factor: number(economics.subscriptionAllowanceFactor), unit: economics.subscriptionAllowanceUnit || "plan usage" }));
+  }
+  if (economics.qualityStatus) lines.push(t(strings.terminalLauncher.modelQuality, { status: economics.qualityStatus }));
+  if (lines.length === 0) lines.push(t(strings.terminalLauncher.modelEconomicsUnknown));
+  const observedAt = economics.priceObservedAt || economics.subscriptionAllowanceObservedAt || economics.qualityObservedAt;
+  const observed = observedAt ? formatDate(observedAt, locale) : undefined;
+  return <div className="space-y-1.5">
+    <div className="grid gap-1.5 sm:grid-cols-2">
+      {lines.map((line) => <p key={line} className="m-0 rounded border border-wc-default/70 bg-wc-surface-sunken px-2 py-1.5">{line}</p>)}
+    </div>
+    {economics.qualitySummary && <p className="m-0 text-wc-text-secondary">{economics.qualitySummary}</p>}
+    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
+      {observed && <span className="text-wc-text-faint">{t(strings.terminalLauncher.modelObserved, { date: observed })}</span>}
+      {(economics.priceSource || economics.subscriptionAllowanceSource) && <span>Source: {economics.priceSourceUrl || economics.subscriptionAllowanceSourceUrl
+        ? <a href={economics.priceSourceUrl || economics.subscriptionAllowanceSourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{economics.priceSource || economics.subscriptionAllowanceSource}</a>
+        : economics.priceSource || economics.subscriptionAllowanceSource}</span>}
+    </div>
+  </div>;
+}
+
+function choiceEconomicsSummary(choice: RoleModelChoice, t: TFunction, locale?: string): string {
+  const economics = choice.economics;
+  const number = (value: number) => new Intl.NumberFormat(locale, { minimumFractionDigits: value < 0.1 ? 3 : 2, maximumFractionDigits: 4 }).format(value);
+  const facts: string[] = [];
+  if (economics && (economics.inputPricePerMillionUsd > 0 || economics.outputPricePerMillionUsd > 0)) {
+    facts.push(t(strings.terminalLauncher.modelPrice, { input: number(economics.inputPricePerMillionUsd), output: number(economics.outputPricePerMillionUsd) }));
+  }
+  if (economics?.subscriptionAllowanceFactor && economics.subscriptionAllowanceFactor > 0) {
+    facts.push(t(strings.terminalLauncher.modelAllowance, { factor: number(economics.subscriptionAllowanceFactor), unit: economics.subscriptionAllowanceUnit || "plan usage" }));
+  }
+  return facts.join(" · ") || t(strings.terminalLauncher.modelEconomicsUnknown);
+}
+
 function Row({ children, testId }: { children: ReactNode; testId?: string }) {
   return <div data-testid={testId} className="grid gap-2 border-b border-wc-default px-3 py-2.5 last:border-b-0">{children}</div>;
 }
@@ -88,7 +132,7 @@ function ModelRows({ card, model, effectiveChoice, canChoose, saveAgent, fullPow
   onOpenDetail: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const { policy, choices, sources, sourceChoices, explicitChoice, declaredDefault, fallbackChoice, defaultChoice, stale } = model;
+  const { policy, choices, sources, explicitChoice, declaredDefault, fallbackChoice, defaultChoice, stale } = model;
   const selectable = model.selectable && canChoose && !model.literal;
   const lowered = !model.literal && saveAgent?.model && !explicitChoice && !fullPower ? saveAgent.model : null;
   const usualName = modelLabel(model, saveAgent?.usualModel);
@@ -97,13 +141,33 @@ function ModelRows({ card, model, effectiveChoice, canChoose, saveAgent, fullPow
 
   // Each model once. The default is marked, never listed a second time beside itself.
   const choiceLabel = (choice: RoleModelChoice) => choice.isDefault ? t(strings.terminalLauncher.modelIsDefault, { model: choice.displayName }) : choice.displayName;
-  const loweredChoice = lowered ? choices.find((choice) => choice.model === lowered) : undefined;
-  let currentValue = explicitChoice ? roleChoiceKey(explicitChoice) : defaultChoice ? roleChoiceKey(defaultChoice) : "";
-  if (lowered) currentValue = loweredChoice ? roleChoiceKey(loweredChoice) : LOWERED_VALUE;
+  const selected = effectiveChoice ?? defaultChoice;
+  const sourceChoices = choices.filter(choice => choice.source === selected?.source);
+  const currentValue = lowered && !effectiveChoice ? LOWERED_VALUE : selected ? roleChoiceKey(selected) : "";
   const modelOptions = [
-    ...(lowered && !loweredChoice ? [{ value: LOWERED_VALUE, label: lowered }] : []),
+    ...(lowered && !effectiveChoice ? [{ value: LOWERED_VALUE, label: lowered }] : []),
     ...sourceChoices.map((choice) => ({ value: roleChoiceKey(choice), label: choiceLabel(choice), disabled: choiceBlocked(choice, stale) })),
   ];
+  const useModelComparison = selectable && !fullPower && choices.length > 1;
+  const providerChoice = effectiveChoice;
+  const providerSource = providerChoice?.source ?? "";
+
+  const sourceControl = providerChoice && (selectable && !fullPower && sources.length > 1
+    ? (
+      <Select aria-label={t(strings.terminalLauncher.modelSource)} data-testid="launcher-model-source" value={providerSource} options={sources.map((source) => {
+        const inSource = choices.filter((choice) => choice.source === source);
+        return { value: source, label: inSource[0]?.sourceLabel || source, disabled: inSource.every((choice) => choiceBlocked(choice, stale)) };
+      })}
+        onValueChange={(value) => {
+          if (defaultChoice && value === defaultChoice.source) {
+            model.choose(saveAgent?.model ? roleChoiceKey(defaultChoice) : null);
+            return;
+          }
+          const next = choices.find((choice) => choice.source === value && !choiceBlocked(choice, stale));
+          if (next) model.choose(roleChoiceKey(next));
+        }} />
+    )
+    : <Value testId="launcher-model-source">{providerChoice.sourceLabel || providerChoice.source}</Value>);
 
   let control: ReactNode;
   let hint: string | undefined;
@@ -132,8 +196,12 @@ function ModelRows({ card, model, effectiveChoice, canChoose, saveAgent, fullPow
   const offerFullPower = !explicitChoice && !model.literal && saveAgent?.model && saveAgent.fullPowerArgs;
   const refreshRun = refresh.run;
   const refreshing = refreshRun?.phase === "running";
-  const providerChoice = effectiveChoice;
-  const providerSource = providerChoice?.source ?? "";
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerTriggerRef = useRef<HTMLButtonElement>(null);
+  const chooseFromPicker = (choice: RoleModelChoice) => {
+    model.choose(defaultChoice && roleChoiceKey(defaultChoice) === roleChoiceKey(choice) && !saveAgent?.model ? null : roleChoiceKey(choice));
+    setPickerOpen(false);
+  };
 
   return (
     <>
@@ -150,37 +218,45 @@ function ModelRows({ card, model, effectiveChoice, canChoose, saveAgent, fullPow
         </div>
       )}
       {refreshRun?.phase === "failed" && <p role="alert" data-testid="launcher-catalog-refresh-error" className="break-words border-b border-wc-default px-3 py-2 text-xs leading-[18px] text-wc-error-text">{refreshRun.message || t(strings.launcher.actionFailed)}</p>}
-      {providerChoice && (
+      {providerChoice && !useModelComparison && (
         <Row>
-          <Field label={t(strings.terminalLauncher.modelSource)}>
-            {selectable && !fullPower && sources.length > 1 ? (
-              <Select aria-label={t(strings.terminalLauncher.modelSource)} data-testid="launcher-model-source" value={providerSource}
-                options={sources.map((source) => {
-                  const inSource = choices.filter((choice) => choice.source === source);
-                  return { value: source, label: inSource[0]?.sourceLabel || source, disabled: inSource.every((choice) => choiceBlocked(choice, stale)) };
-                })}
-                onValueChange={(value) => {
-                  if (value === defaultChoice?.source) { model.choose(null); return; }
-                  const next = choices.find((choice) => choice.source === value && !choiceBlocked(choice, stale));
-                  if (next) model.choose(roleChoiceKey(next));
-                }} />
-            ) : (
-              <Value testId="launcher-model-source">{providerChoice.sourceLabel || providerChoice.source}</Value>
-            )}
-          </Field>
+          <Field label={t(strings.terminalLauncher.modelSource)}>{sourceControl}</Field>
         </Row>
       )}
       {providerChoice && (
         <div className="border-b border-wc-default px-3 py-2 text-xs leading-[18px] text-wc-text-muted">
           <p data-testid="launcher-route-kind" className="m-0 font-medium text-wc-text-secondary">{routeKindLabel(providerChoice.routeKind, t)}</p>
           <p data-testid="launcher-applicable-limit" className="m-0">{routeLimitDisclosure(providerChoice, t, i18n.resolvedLanguage)}</p>
+          <div data-testid="launcher-model-economics" data-model-input-price={providerChoice.economics?.inputPricePerMillionUsd || ""} data-model-output-price={providerChoice.economics?.outputPricePerMillionUsd || ""} data-model-allowance-factor={providerChoice.economics?.subscriptionAllowanceFactor || ""} data-model-quality-status={providerChoice.economics?.qualityStatus || ""} className="mt-1 border-t border-wc-default/60 pt-1" aria-label={t(strings.terminalLauncher.modelEconomics)}>{economicsDisclosure(providerChoice, t, i18n.resolvedLanguage)}</div>
           {(providerChoice.routeKind === RouteKind.UNSPECIFIED || (providerChoice.metered && choiceBlocked(providerChoice, stale))) && <p className="m-0 text-wc-warning">{t(strings.terminalLauncher.routeLimitMissingBlocksMetered)}</p>}
         </div>
       )}
       <Row testId="launcher-model-selection">
-        <Field label={t(strings.terminalLauncher.modelChoice)}>{control}</Field>
+        {useModelComparison ? (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-wc-accent/40 bg-wc-accent/5 px-3 py-3">
+              <div className="min-w-0">
+                <p className="m-0 text-[11px] font-semibold uppercase tracking-wide text-wc-text-muted">{t(strings.terminalLauncher.modelChoice)}</p>
+                <p className="m-0 truncate text-sm font-semibold text-wc-text-primary">{selected?.displayName ?? t(strings.terminalLauncher.modelDefault)}</p>
+                <p className="m-0 truncate text-xs text-wc-text-muted">{selected ? `${selected.sourceLabel || selected.source} · ${choiceEconomicsSummary(selected, t, i18n.resolvedLanguage)}` : t(strings.terminalLauncher.modelEconomicsUnknown)}</p>
+              </div>
+              <button ref={pickerTriggerRef} type="button" data-testid="launcher-model-browse" aria-haspopup="dialog" onClick={() => { setPickerOpen(true); }}
+                className={cn("min-h-10 shrink-0 rounded-[var(--radius-control)] bg-wc-accent px-3 text-xs font-semibold text-wc-on-accent shadow-sm", FOCUS_RING)}>
+                {t(strings.terminalLauncher.modelPickerBrowse)}
+              </button>
+            </div>
+            <details data-testid="launcher-model-advanced" className="rounded border border-wc-default">
+              <summary className={cn("cursor-pointer list-none px-3 py-2 text-xs font-semibold text-wc-text-muted", FOCUS_RING)}>{t(strings.terminalLauncher.modelPickerAdvanced)}</summary>
+              <div className="grid gap-2 border-t border-wc-default p-3">
+                <Field label={t(strings.terminalLauncher.modelSource)}>{sourceControl}</Field>
+                <Field label={t(strings.terminalLauncher.modelChoice)}>{control}</Field>
+              </div>
+            </details>
+          </>
+        ) : <Field label={t(strings.terminalLauncher.modelChoice)}>{control}</Field>}
+        {model.savedRouteUnavailable && <span className={HINT} role="status">{t(strings.terminalLauncher.savedRouteUnavailable)}</span>}
         {hint && <span className={HINT} role="status">{hint}</span>}
-        {fallbackChoice && !explicitChoice && !model.loading && (
+        {fallbackChoice && !explicitChoice && !lowered && !fullPower && !model.loading && (
           <span className={HINT} data-testid="launcher-model-fallback">
             {t(strings.terminalLauncher.modelDefaultPaused, { model: declaredDefault?.displayName ?? "", fallback: fallbackChoice.displayName })}
           </span>
@@ -197,6 +273,7 @@ function ModelRows({ card, model, effectiveChoice, canChoose, saveAgent, fullPow
           </button>
         )}
       </Row>
+      <ModelPicker open={pickerOpen} onClose={() => { setPickerOpen(false); }} choices={choices} selected={selected} stale={stale} onSelect={chooseFromPicker} returnFocusRef={pickerTriggerRef} />
     </>
   );
 }
@@ -251,7 +328,7 @@ function CompactRow({ card, choice, modelName, limit, onLimit, saveAgent }: {
       {/* Only a chosen limit has something to show. At Default a full bar says nothing. */}
       {selectedLimit !== null && window > 0 && (
         <span data-wc-rcl-theme data-testid="launcher-context-gauge" data-gauge-percent={Math.round(Math.min(100, (selectedLimit / window) * 100))} className="flex">
-          <Progress value={Math.min(selectedLimit, window)} max={window} size="sm" showValue={false} label={windowText} style={{ minInlineSize: 0, width: "100%" }} />
+          <Progress value={Math.min(selectedLimit, window)} max={window} size="sm" showValue={false} label={windowText} className="!min-w-0 w-full" />
         </span>
       )}
       <span className={HINT}><span data-testid="launcher-context-hint">{hint}</span> <span data-testid="launcher-context-window" className="text-wc-text-faint">{windowText}</span></span>
@@ -339,9 +416,9 @@ function BillingRow({ billing, harness, model, creditLimit, onBackup }: { billin
       {!billing.accountsLoading && !billing.accountsFailed && billing.accounts.length === 0 && (
         <span role="status" data-testid="launcher-business-account-empty" className={HINT}>
           {t(strings.terminalLauncher.billingEmpty)}{" "}
-          <a data-testid="launcher-business-account-upgrade" href={new URL("/pricing", LANDING_PAGE_URL).toString()} target="_blank" rel="noopener noreferrer" className="font-semibold text-wc-accent underline underline-offset-2">
+          {distributionPolicy.billing === "web" && <a data-testid="launcher-business-account-upgrade" href={new URL("/pricing", LANDING_PAGE_URL).toString()} target="_blank" rel="noopener noreferrer" className="font-semibold text-wc-accent underline underline-offset-2">
             {t(strings.terminalLauncher.billingUpgrade)}
-          </a>
+          </a>}
         </span>
       )}
       {usable && (billing.usageLoading
@@ -360,6 +437,7 @@ export interface CatalogRefresh {
 }
 
 export interface HarnessSettingsProps {
+  onShortcut: (command: string) => void;
   refresh: CatalogRefresh;
   card: AgentCard;
   harness?: Harness;
@@ -384,13 +462,28 @@ export interface HarnessSettingsProps {
   onOpenDetail: () => void;
 }
 
-export function HarnessSettings({ card, harness, harnessKnown, model, effectiveChoice, effectiveModelName, limit, onLimit, saveAgent, saveMode, canControlUsage, usageBusy, usageError, onStartSave, onEndSave, fullPower, onFullPower, billing, onOpenDetail, refresh }: HarnessSettingsProps) {
+export function HarnessSettings({ onShortcut, card, harness, harnessKnown, model, effectiveChoice, effectiveModelName, limit, onLimit, saveAgent, saveMode, canControlUsage, usageBusy, usageError, onStartSave, onEndSave, fullPower, onFullPower, billing, onOpenDetail, refresh }: HarnessSettingsProps) {
+  const { t } = useTranslation();
+  const entries = card.shortcuts ?? [];
   // With no descriptor to ask, the model's own offered limits are the evidence
   // that the harness takes one. They are only offered for harnesses that do.
   const showLimit = !model.literal && (harnessKnown ? Boolean(harness?.supportsContextLimit) : limitOptions(effectiveChoice).length > 0);
   const showSave = Boolean(saveAgent) && (!harnessKnown || Boolean(harness?.supportsUsageMode));
   return (
     <Card aria-label={card.label} role="group" data-testid="launcher-settings" className="overflow-hidden">
+      {entries.length > 1 && (
+        <Row>
+          <Field label={t(strings.terminalLauncher.shortcuts)}>
+            <Select aria-label={t(strings.terminalLauncher.shortcuts)} data-testid="launcher-agent-shortcut"
+              value={String(entries.findIndex((entry) => entry.command === card.command))}
+              options={entries.map((entry, index) => ({ value: String(index), label: entry.label }))}
+              onValueChange={(value) => {
+                const entry = entries[Number(value)];
+                if (entry) onShortcut(entry.command);
+              }} />
+          </Field>
+        </Row>
+      )}
       <ModelRows card={card} model={model} effectiveChoice={effectiveChoice} canChoose={!harnessKnown || Boolean(harness?.supportsModelSelection)} saveAgent={saveAgent} fullPower={fullPower} onFullPower={onFullPower} onOpenDetail={onOpenDetail} refresh={refresh} />
       {model.usesVrooliCredits && <BillingRow billing={billing} harness={card.agentID} model={effectiveChoice?.model ?? ""} creditLimit={effectiveChoice?.applicableLimit} onBackup={() => { model.choose(null); }} />}
       {showLimit && <CompactRow card={card} choice={effectiveChoice} modelName={effectiveModelName} limit={limit} onLimit={onLimit} saveAgent={fullPower || model.explicitChoice ? undefined : saveAgent} />}

@@ -7,6 +7,7 @@ const API_DIR = resolve(fileURLToPath(import.meta.url), "..", "..");
 const SRC_DIR = resolve(API_DIR, "..");
 const DIRECT_FETCH_BOUNDARY = new Set([
   "api/client.ts", // shared authenticated REST and Connect transport
+  "api/clientFailures.ts", // fixed same-origin diagnostics, including failures of auth itself
   "api/health.ts", // pre-auth liveness probe
   "features/desktop/desktopTransport.ts", // separate native/Bridge Connect transports
   "features/desktop/PrivateBrowserLaunch.tsx", // isolated one-use local capability request

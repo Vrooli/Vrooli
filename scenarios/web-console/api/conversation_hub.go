@@ -1,7 +1,8 @@
 package main
 
 import (
-	"log"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 )
@@ -11,11 +12,12 @@ import (
 // envelope. The terminal WebSocket no longer carries any of these — the global
 // hub → /api/v1/events/stream is the single conversation-event channel.
 const (
-	HubKindConversationEvent       = "conversation_event"
-	HubKindConversationEventUpdate = "conversation_event_update"
-	HubKindConversationOutOfSync   = "conversation_out_of_sync"
-	HubKindSessionStatus           = "session_status"
-	HubKindDeviceStatus            = "device_status"
+	HubKindConversationEvent          = "conversation_event"
+	HubKindConversationEventUpdate    = "conversation_event_update"
+	HubKindConversationCaptureChanged = "conversation_capture_changed"
+	HubKindConversationOutOfSync      = "conversation_out_of_sync"
+	HubKindSessionStatus              = "session_status"
+	HubKindDeviceStatus               = "device_status"
 	// HubKindSessionActivity carries a session's activity (working, idle,
 	// waiting, unknown); see session_activity.go.
 	HubKindSessionActivity = "session_activity"
@@ -71,14 +73,14 @@ type conversationEventPayload struct {
 }
 
 // hubSubscriber is one connected SSE client. events delivers live + replay
-// envelopes; resync carries the session id of a dropped event so the handler
+// envelopes; resync wakes the handler to drain coalesced session IDs so it
 // can emit a conversation_out_of_sync nudge instead of silently losing the
 // gap. The publisher never blocks on a slow subscriber.
 type hubSubscriber struct {
-	events    chan HubEnvelope
-	resync    chan string
-	stop      chan struct{}
-	resyncAll bool
+	events chan HubEnvelope
+	resync chan struct{}
+	stop   chan struct{}
+	missed map[string]bool // guarded by hub.mu, empty key requests a full repair
 }
 
 // ConversationHub is the process-wide conversation event channel. Every
@@ -155,12 +157,20 @@ func (h *ConversationHub) Publish(env HubEnvelope) int64 {
 		case sub.events <- env:
 		default:
 			h.dropCount++
-			select {
-			case sub.resync <- env.SessionID:
-			default:
+			// Repeated drops for a busy pane must never crowd out a
+			// quiet pane's only update. Bound distinct IDs per subscriber.
+			if !sub.missed[""] {
+				if env.SessionID == "" || (!sub.missed[env.SessionID] && len(sub.missed) >= hubSubscriberBuffer) {
+					clear(sub.missed)
+					sub.missed[""] = true
+				} else {
+					sub.missed[env.SessionID] = true
+				}
+				select {
+				case sub.resync <- struct{}{}:
+				default:
+				}
 			}
-			log.Printf("conversation-hub: event dropped (subscriber buffer full) — id=%d session=%s seq=%d total_drops=%d — resync signaled",
-				env.ID, env.SessionID, env.Sequence, h.dropCount)
 		}
 	}
 	return env.ID
@@ -186,10 +196,10 @@ func (h *ConversationHub) Subscribe(lastEventID int64) (sub *hubSubscriber, repl
 	// old sessions whose durable conversations need backfill.
 	resyncAll := lastEventID > h.nextID
 	sub = &hubSubscriber{
-		events:    make(chan HubEnvelope, hubSubscriberBuffer),
-		resync:    make(chan string, hubSubscriberBuffer),
-		stop:      make(chan struct{}),
-		resyncAll: resyncAll,
+		events: make(chan HubEnvelope, hubSubscriberBuffer),
+		resync: make(chan struct{}, 1),
+		stop:   make(chan struct{}),
+		missed: make(map[string]bool),
 	}
 	h.subscribers[sub] = struct{}{}
 	if h.quiescing {
@@ -231,21 +241,13 @@ func (h *ConversationHub) Unsubscribe(sub *hubSubscriber) {
 	h.mu.Unlock()
 }
 
-// RetainedSessionIDs returns the distinct session ids currently held in the
-// ring buffer. Used to scope a gap-driven out-of-sync nudge to the sessions
-// the client might have missed events for.
-func (h *ConversationHub) RetainedSessionIDs() []string {
+// takeMissed runs after receiving the wakeup. A concurrent publication
+// may also have queued another wakeup, in which case that drain is empty.
+func (h *ConversationHub) takeMissed(sub *hubSubscriber) []string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	seen := make(map[string]struct{}, len(h.ring))
-	ids := make([]string, 0, len(h.ring))
-	for _, env := range h.ring {
-		if _, ok := seen[env.SessionID]; ok {
-			continue
-		}
-		seen[env.SessionID] = struct{}{}
-		ids = append(ids, env.SessionID)
-	}
+	ids := slices.Sorted(maps.Keys(sub.missed))
+	clear(sub.missed)
 	return ids
 }
 

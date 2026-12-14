@@ -38,7 +38,7 @@ const HEALTHY_QUALITY = new Set(["pass", "clean"]);
 
 const TOC_ITEM_STYLES: Record<number, string> = {
   1: "pl-3 font-medium text-slate-200",
-  2: "pl-5 text-slate-400",
+  2: "pl-5 text-app-muted-foreground",
   3: "pl-8 text-slate-500 text-xs",
 };
 
@@ -148,7 +148,7 @@ export function PlanPanel({
   if (isLoading) {
     return (
       <div className={cn("flex items-center justify-center py-20", className)}>
-        <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+        <Loader2 className="h-6 w-6 animate-spin text-app-muted-foreground" />
       </div>
     );
   }
@@ -160,7 +160,7 @@ export function PlanPanel({
         data-testid={selectors.backlogDetails.promptPanel}
       >
         <FileText className="h-10 w-10 text-slate-600" />
-        <p className="text-sm font-medium text-slate-400">No {label} yet</p>
+        <p className="text-sm font-medium text-app-muted-foreground">No {label} yet</p>
         <p className="text-xs text-slate-500">
           Author an actionable plan through plan.author, then start plan review and accept the canonical plan before queueing.
         </p>

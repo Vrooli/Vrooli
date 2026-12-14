@@ -18,7 +18,8 @@ type outageRecoveryBroker struct {
 	owners      []string
 }
 
-func (b *outageRecoveryBroker) Acquire(_ context.Context, owner string, _, _ int64) (sharedcapacity.Lease, sharedcapacity.Verdict, error) {
+func (b *outageRecoveryBroker) Admit(_ context.Context, work sharedcapacity.Work) (sharedcapacity.RenewableLease, sharedcapacity.Verdict, error) {
+	owner := work.OwnerID
 	b.owners = append(b.owners, owner)
 	if owner == b.deniedOwner && !b.denied {
 		b.denied = true
@@ -82,7 +83,7 @@ type schedulerBrokerStub struct {
 	released   *int
 }
 
-func (s *schedulerBrokerStub) Acquire(context.Context, string, int64, int64) (sharedcapacity.Lease, sharedcapacity.Verdict, error) {
+func (s *schedulerBrokerStub) Admit(context.Context, sharedcapacity.Work) (sharedcapacity.RenewableLease, sharedcapacity.Verdict, error) {
 	s.acquires++
 	if s.granted < s.grantCount {
 		s.granted++
@@ -96,7 +97,8 @@ func (s *schedulerBrokerStub) Acquire(context.Context, string, int64, int64) (sh
 
 type stubLease struct{}
 
-func (stubLease) Release(context.Context) error { return nil }
+func (stubLease) Heartbeat(context.Context) error { return nil }
+func (stubLease) Release(context.Context) error   { return nil }
 
 func TestAdmitPhaseBatchDenialFallsBackWithReason(t *testing.T) {
 	deps := Deps{Broker: &schedulerBrokerStub{kind: "deny", reason: "insufficient ram"}, Estimator: schedulerCostStub{}}
@@ -222,6 +224,8 @@ func TestAdmitPhaseBatchCallerReleasesSoloPhaseClaim(t *testing.T) {
 type trackedLease struct {
 	released *int
 }
+
+func (l trackedLease) Heartbeat(context.Context) error { return nil }
 
 func (l trackedLease) Release(context.Context) error {
 	*l.released++

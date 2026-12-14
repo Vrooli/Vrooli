@@ -1,7 +1,10 @@
 package main
 
 import (
+	"bufio"
 	"context"
+	"encoding/json"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -11,6 +14,7 @@ import (
 	"time"
 
 	"github.com/vrooli/cli-core/agenttranscript"
+	"web-console/backends/claude"
 	"web-console/internal/sessionstore"
 )
 
@@ -283,7 +287,7 @@ func (r *claudeIdentityResolver) candidatesForDirectory(dir string, claimed map[
 	}
 	candidates := make([]transcriptCandidate, 0, len(entries))
 	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".jsonl") {
+		if !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), ".jsonl") {
 			continue
 		}
 		agentSessionID := strings.TrimSuffix(entry.Name(), ".jsonl")
@@ -309,6 +313,9 @@ func (r *claudeIdentityResolver) candidatesForDirectory(dir string, claimed map[
 		if !ok {
 			// No message recorded yet. There is nothing to attribute and
 			// nothing to show, and the next pass will reconsider it.
+			continue
+		}
+		if !claudeHeaderMatchesProject(path, dir, false) {
 			continue
 		}
 		candidates = append(candidates, transcriptCandidate{
@@ -347,13 +354,15 @@ func (r *claudeIdentityResolver) printf(format string, args ...any) {
 	}
 }
 
-// claudeProjectDir returns the directory Claude Code writes a working
-// directory's transcripts into. It is the encoding half of
-// claudeTranscriptPath, kept separate so discovery can list a directory it
-// cannot yet name a file inside.
 func claudeProjectDir(home, cwd string) string {
-	key := strings.ReplaceAll(filepath.Clean(cwd), string(filepath.Separator), "-")
-	return filepath.Join(home, ".claude", "projects", key)
+	return filepath.Join(claude.ProjectsRoot(home), claude.ProjectKey(cwd))
+}
+
+func claudeTranscriptPath(home, cwd, agentSessionID string) string {
+	if cwd == "" || !validAgentHomeID(agentSessionID) {
+		return ""
+	}
+	return filepath.Join(claudeProjectDir(home, cwd), agentSessionID+".jsonl")
 }
 
 // claudeTranscriptFirstEntryTime reports when a transcript recorded its first
@@ -367,4 +376,41 @@ func claudeTranscriptFirstEntryTime(path string) (time.Time, bool) {
 	defer file.Close()
 
 	return agenttranscript.FirstRFC3339JSONLTimestamp(file, claudeIdentityHeaderLines, 8*1024*1024)
+}
+
+// Different working directories can share a Claude project key (for
+// example repo.one and repo_one). A timestamp alone cannot disambiguate
+// them. Inspect only candidates that passed the age and ownership filters.
+func claudeHeaderMatchesProject(path, dir string, requireMessage bool) bool {
+	file, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	const limit = 8 << 20
+	scan := bufio.NewScanner(io.LimitReader(file, limit))
+	scan.Buffer(nil, limit)
+	for line := 0; line < claudeIdentityHeaderLines && scan.Scan(); line++ {
+		var row struct {
+			CWD     string    `json:"cwd"`
+			Type    string    `json:"type"`
+			Message *struct{} `json:"message"`
+		}
+		if json.Unmarshal(scan.Bytes(), &row) != nil {
+			continue
+		}
+		if row.CWD != "" {
+			if filepath.Clean(row.CWD) != filepath.Clean(dir) {
+				return false
+			}
+			if !requireMessage {
+				return true
+			}
+		}
+		if requireMessage && row.Message != nil && (row.Type == "user" || row.Type == "assistant") {
+			return true
+		}
+	}
+	// Older transcripts do not always record a working directory.
+	return !requireMessage && scan.Err() == nil
 }

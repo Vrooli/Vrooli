@@ -5,7 +5,7 @@ import {
   updateNotificationPreference,
   type NotificationPreference,
 } from "./notifications";
-import { APIError } from "../lib/errors";
+import { toErrorInfo } from "../lib/errors";
 
 vi.mock("../lib/auth", () => ({
   getAccessToken: vi.fn().mockResolvedValue("test-token"),
@@ -158,13 +158,29 @@ describe("api/notifications", () => {
       expect(headers.get("Authorization")).toBe("Bearer test-token");
       // The shared client serializes its validated fields in contract order;
       // JSON object order is not part of the request contract.
-      expect(JSON.parse(String(init.body))).toEqual(preference);
+      if (typeof init.body !== "string") throw new Error("Expected a JSON body");
+      expect(JSON.parse(init.body)).toEqual(preference);
     });
 
     it("propagates the structured dependency failure from a 503", async () => {
-      fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ code: "notifications_unavailable", message: "Notification services are temporarily unavailable", category: "dependency", recovery: "Retry shortly" }), { status: 503 }));
+      const failure = {
+        code: "notifications_unavailable",
+        message: "Notification services are temporarily unavailable",
+        category: "dependency",
+        recovery: "Retry shortly",
+      };
+      fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify(failure), {
+        status: 503,
+        headers: { "X-Request-ID": "request-1", "X-Web-Console-Operation-ID": "op-1" },
+      }));
 
-      await expect(updateNotificationPreference(preference)).rejects.toBeInstanceOf(APIError);
+      // The shared preferences client wraps the transport error. Verify the
+      // recovery, correlation and replay contract consumed by the console.
+      const result = updateNotificationPreference(preference);
+      await expect(result).rejects.toMatchObject({ ...failure, status: 503 });
+      await expect(result.catch(toErrorInfo)).resolves.toMatchObject({
+        ...failure, status: 503, requestId: "request-1", operationId: "op-1", retry: false,
+      });
     });
   });
 });

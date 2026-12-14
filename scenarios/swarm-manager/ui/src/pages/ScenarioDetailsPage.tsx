@@ -42,7 +42,7 @@ import { SCENARIO_LENSES } from "../components/detail/lens-options";
 import { useScenarioDetailData } from "../hooks/useScenarioDetailData";
 import { useRuntimeConfig } from "../hooks/useRuntimeConfig";
 import { useArchivePreferences } from "../hooks/useArchivePreferences";
-import { useMediaQuery } from "../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { routeTargetToNodeId } from "../app/routes/route-paths";
 import { useAppBack } from "../app/routes/useAppBack";
 import { useAttachToSessionAction } from "../components/session/context/useAttachToSessionAction";

@@ -128,3 +128,35 @@ func TestClaudeTailer_MissingTranscriptDoesNotCreateEvents(t *testing.T) {
 		t.Fatalf("missing transcript emitted events: %+v", state.Events)
 	}
 }
+
+func TestClaudeRepeatedTurnsWithHookAndReplay(t *testing.T) {
+	ctx := context.Background()
+	srv, id, path := newClaudeTailerTestServer(t)
+	db := setupTestDB(t)
+	srv.conversations = NewConversationStoreWithRepository(NewSQLConversationRepository(db))
+	if result := srv.AppendAssistant(ctx, "done", id, "claude_hook"); !result.Appended {
+		t.Fatal(result)
+	}
+	writeClaudeTranscript(t, path,
+		`{"uuid":"r1","type":"assistant","message":{"content":"done"}}`,
+		`{"uuid":"q2","type":"user","message":{"content":"continue"}}`,
+		`{"uuid":"r2","type":"assistant","message":{"content":"done"}}`,
+		`{"uuid":"q3","type":"user","message":{"content":"continue"}}`,
+		`{"uuid":"r3","type":"assistant","message":{"content":"done"}}`)
+	for pass := range 2 {
+		if pass > 0 {
+			srv.conversations = NewConversationStoreWithRepository(NewSQLConversationRepository(db))
+			srv.agentCheckpointStore = NewInMemoryAgentTranscriptCheckpointStore()
+		}
+		reader := NewClaudeTailer(srv)
+		reader.scan()
+		reader.Stop()
+		events := srv.conversations.ListSession(ctx, id).Events
+		if len(events) != 5 {
+			t.Fatalf("pass %d: expected 5 messages, got %d", pass, len(events))
+		}
+		if events[0].Source != "claude_hook" || events[1].Text != "continue" || events[4].Text != "done" {
+			t.Fatal(events)
+		}
+	}
+}

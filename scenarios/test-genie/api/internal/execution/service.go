@@ -39,10 +39,31 @@ type SuiteExecutionInput struct {
 
 // SuiteExecutionService coordinates the orchestrator and execution persistence.
 type SuiteExecutionService struct {
-	engine            suiteExecutionEngine
-	executions        suiteExecutionRecorder
-	collectRetention  func(context.Context, string)
-	readinessReporter ReadinessReporter
+	engine                    suiteExecutionEngine
+	executions                suiteExecutionRecorder
+	collectRetention          func(context.Context, string)
+	readinessReporter         ReadinessReporter
+	artifactReader            CandidateArtifactReader
+	sourceBundleReader        CandidateSourceBundleReader
+	sourceDependencyInstaller CandidateSourceDependencyInstaller
+}
+
+func (s *SuiteExecutionService) SetCandidateSourceBundleReader(reader CandidateSourceBundleReader) {
+	if s != nil {
+		s.sourceBundleReader = reader
+	}
+}
+
+func (s *SuiteExecutionService) SetCandidateSourceDependencyInstaller(installer CandidateSourceDependencyInstaller) {
+	if s != nil {
+		s.sourceDependencyInstaller = installer
+	}
+}
+
+func (s *SuiteExecutionService) SetCandidateArtifactReader(reader CandidateArtifactReader) {
+	if s != nil {
+		s.artifactReader = reader
+	}
 }
 
 // SetReadinessReporter wires the optional deployment-manager evidence owner.

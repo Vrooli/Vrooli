@@ -9,9 +9,9 @@ metadata:
   tags: ["skill", "search", "measurement", "analytics"]
   icon: "search"
   status: "active"
-  revision: 4
+  revision: 5
   createdAt: "2026-03-19T00:00:00Z"
-  updatedAt: "2026-11-30T23:50:00Z"
+  updatedAt: "2026-12-11T00:00:00Z"
   requires:
     scenarios: ["seo-optimizer", "program-runtime"]
     commands: ["vrooli scenario port", "program-runtime library run"]
@@ -59,7 +59,19 @@ curl -X POST 'http://localhost:${API_PORT}/api/measurement/provider' \
   -d '{"provider":"fixture-v2"}'
 ```
 
-No Google or Bing account is connected. Do not treat fixtures as operator or customer data.
+No Google or Bing feed is connected to the SEO Optimizer archive. The separately registered GSC MCP has not been authenticated. Do not treat fixtures as operator or customer data.
+
+### Query Search Console through the read-only MCP
+
+The shared MCP catalog declares `gsc` as a read-only server pinned to `open-gsc-mcp==1.4.0`, with `GSC_ENABLE_WRITES=0`. Start with `vrooli mcp inventory` to see catalog availability, local configured servers, harness support, and operator attention; `vrooli mcp update-check gsc` checks official PyPI metadata only. Neither command authenticates or queries Google. Use `vrooli mcp probe gsc` only when you need a fresh protocol listing: it starts the configured server and lists tool metadata without calling a tool or contacting Google; the first run may download the pinned package. Inventory only reads its local, definition-bound probe receipt. For this pinned package, confirm `probe_state=protocol_ok` and `probe_tool_surface=matches_expected` before selecting it. If the surface differs or has not been compared, review the added/missing tool names and refresh the probe before relying on the read-only setup. Tool-name matching still does not prove tool semantics, authentication, scopes, or property access. Inventory checks declared credential-file presence and Unix permissions without reading credentials; `credential_present_unverified` does not prove token validity, scope, or property access. An unauthenticated temporary stdio handshake verified 18 read tools and no package write tools under this setting; it did not query Search Console or verify property access. The catalog is centrally managed in the user's config directory and can be selected for supported Claude runs. Explicit per-run selection is supported by `vrooli agent launch --runner claude --mcp gsc ...`, `resource-claude-code run --mcp gsc -- ...`, and Agent Manager `run create --runner claude --mcp gsc ...`. Selection on Agent Manager requires network access. Codex, OpenCode, Grok, and Antigravity do not yet have a verified strict per-run adapter; direct platform `spawn_agent` is outside Vrooli's control. Agent Manager network-denied runs intentionally strip MCP configuration; do not weaken that policy.
+
+The operator must complete Google authentication separately with the read-only OAuth scope before tools return live data. To sign in, create or select a Desktop OAuth client with the Search Console API enabled, keep its JSON outside the repository, then run `GSC_ENABLE_WRITES=0 uvx open-gsc-mcp==1.4.0 auth login --read-only --client-file <absolute-private-client-file>`. Authentication is not verified until the operator signs in. If tools are unavailable, use the SEO Optimizer archive and treat its provider status as authoritative; do not fabricate or substitute fixture values.
+
+Use the MCP for on-demand first-party Google evidence such as `query_search_analytics`, `inspect_url`, and sitemap status. State the exact property and date range, keep the returned request and reporting window with the result, and label when data was observed. Search Console impressions describe that property's observed exposure; they are not total market keyword demand. Average position is not a ranking guarantee.
+
+Use only properties already approved for the SEO work and already accessible to the authenticated Google identity. The server does not enforce a per-property allowlist, so do not enumerate or query unrelated properties. MCP results do not populate the SEO Optimizer's durable daily archive. Until the SP1 adapter writes source-attributed rows, keep the archive's Google source marked `missing` (or fixture where explicitly labeled), even when an agent can query Search Console directly. Keep credentials, tokens, and account identifiers outside the repository. Do not add properties, change access, submit sitemaps, or delete properties through an MCP.
+
+[Shared MCP design, research, implementation checklist, and current support matrix](../../../../.vrooli/work/mcp-management/README.md)
 
 ### Check a URL
 

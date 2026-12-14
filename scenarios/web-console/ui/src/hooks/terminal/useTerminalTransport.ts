@@ -1,3 +1,4 @@
+import { newRequestId } from "../../lib/requestId";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { TerminalMessage } from "../../types/terminal";
 import { logActionFailure, type ErrorCategory } from "../../lib/errors";
@@ -178,7 +179,7 @@ export function useTerminalTransport({
       let ws: WebSocket;
       try {
         const attemptURL = new URL(url);
-        requestId = globalThis.crypto.randomUUID();
+        requestId = newRequestId();
         attemptURL.searchParams.set("request_id", requestId);
         ws = createSocket(attemptURL.toString());
       } catch {

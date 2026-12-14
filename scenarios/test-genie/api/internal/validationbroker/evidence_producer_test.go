@@ -28,6 +28,18 @@ import (
 
 type fakeEvidenceDeclarations struct{ err error }
 
+type qualificationReporterStub struct {
+	calls    int
+	receipts []string
+	err      error
+}
+
+func (r *qualificationReporterStub) ReportEvidenceProduction(_ context.Context, receipt *validationv1.ValidationReceipt, _ *validationv1.ValidationIntent) error {
+	r.calls++
+	r.receipts = append(r.receipts, receipt.GetReceiptId())
+	return r.err
+}
+
 func (f fakeEvidenceDeclarations) ResolveEvidenceProducer(_ context.Context, provider, producer, _ string) (*validationv1.PinnedEvidenceProducer, error) {
 	if f.err != nil {
 		return nil, f.err
@@ -603,7 +615,7 @@ func (f *mutableEvidenceDeclarations) ResolveEvidenceProducer(_ context.Context,
 }
 
 func TestEvidenceProductionTypedAdmissionAndUnchangedKeyReplay(t *testing.T) {
-	identity := &validationv1.SourceIdentity{SchemaVersion: 1, Identity: "ci:v1:candidate"}
+	identity := &validationv1.SourceIdentity{SchemaVersion: 1, Identity: "ci:v1:candidate", Commit: "commit-1"}
 	runs := &fakeSuiteRuns{wait: runmanager.LiveStatus{Status: sharedruns.StatusPassed}}
 	repo := NewRepository(testsqllite(t))
 	producer := NewRunProducer(runs, &sequenceIdentityResolver{values: []*validationv1.SourceIdentity{identity, identity, identity}})
@@ -612,12 +624,25 @@ func TestEvidenceProductionTypedAdmissionAndUnchangedKeyReplay(t *testing.T) {
 	service.SetIdentityResolver(producer.identity)
 	declarations := &mutableEvidenceDeclarations{}
 	service.SetEvidenceDeclarationResolver(declarations)
-	request := &validationv1.CreateEvidenceProductionRequest{IdempotencyKey: "producer-key", CallerScenario: "qualification", Provider: "owner", Producer: "refresh", CandidateScenario: "demo", ExpectedCandidateIdentity: proto.Clone(identity).(*validationv1.SourceIdentity)}
+	request := &validationv1.CreateEvidenceProductionRequest{IdempotencyKey: "producer-key", CallerScenario: "qualification", Provider: "owner", Producer: "refresh", CandidateScenario: "demo", ExpectedCandidateIdentity: proto.Clone(identity).(*validationv1.SourceIdentity), ReleaseQualification: testReleaseQualificationBinding(), S2DCandidateArtifact: testS2DCandidateArtifactBinding()}
 	created, err := service.CreateEvidenceProduction(context.Background(), connect.NewRequest(request))
 	if err != nil {
 		t.Fatal(err)
 	}
 	terminal := waitForTerminalReceipt(t, service, created.Msg.GetReceipt())
+	if !proto.Equal(terminal.GetReleaseQualification(), request.GetReleaseQualification()) {
+		t.Fatalf("terminal receipt release qualification = %+v, want %+v", terminal.GetReleaseQualification(), request.GetReleaseQualification())
+	}
+	if !proto.Equal(terminal.GetS2DCandidateArtifact(), request.GetS2DCandidateArtifact()) {
+		t.Fatalf("terminal receipt lost S2D custody binding: %+v", terminal.GetS2DCandidateArtifact())
+	}
+	storedIntent, err := repo.GetIntent(context.Background(), terminal.GetReceiptId())
+	if err != nil || !proto.Equal(storedIntent.GetReleaseQualification(), request.GetReleaseQualification()) {
+		t.Fatalf("stored intent release qualification = %+v err=%v", storedIntent.GetReleaseQualification(), err)
+	}
+	if err != nil || !proto.Equal(storedIntent.GetS2DCandidateArtifact(), request.GetS2DCandidateArtifact()) {
+		t.Fatalf("stored intent lost S2D custody binding: %+v err=%v", storedIntent.GetS2DCandidateArtifact(), err)
+	}
 	if terminal.GetState() != validationv1.ReceiptState_RECEIPT_STATE_FAILED || terminal.GetProducedEvidenceSet() != nil || terminal.GetAchievedStrength() != validationv1.ValidationStrength_VALIDATION_STRENGTH_UNSPECIFIED {
 		t.Fatalf("producer without an owner catalog set was treated as published: %+v", terminal)
 	}
@@ -635,11 +660,280 @@ func TestEvidenceProductionTypedAdmissionAndUnchangedKeyReplay(t *testing.T) {
 	if replayed.Msg.GetReceipt().GetReceiptId() != created.Msg.GetReceipt().GetReceiptId() {
 		t.Fatalf("unchanged key replay receipt=%q want %q", replayed.Msg.GetReceipt().GetReceiptId(), created.Msg.GetReceipt().GetReceiptId())
 	}
+	if !proto.Equal(replayed.Msg.GetReceipt().GetReleaseQualification(), request.GetReleaseQualification()) {
+		t.Fatalf("idempotent replay lost release qualification: %+v", replayed.Msg.GetReceipt().GetReleaseQualification())
+	}
+	if !proto.Equal(replayed.Msg.GetReceipt().GetS2DCandidateArtifact(), request.GetS2DCandidateArtifact()) {
+		t.Fatal("idempotent replay lost S2D custody binding")
+	}
+	read, err := service.GetValidation(context.Background(), connect.NewRequest(&validationv1.GetValidationRequest{ReceiptId: terminal.GetReceiptId()}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !proto.Equal(read.Msg.GetReceipt().GetReleaseQualification(), request.GetReleaseQualification()) {
+		t.Fatalf("durable receipt read lost release qualification: %+v", read.Msg.GetReceipt().GetReleaseQualification())
+	}
+	if !proto.Equal(read.Msg.GetReceipt().GetS2DCandidateArtifact(), request.GetS2DCandidateArtifact()) {
+		t.Fatal("durable receipt read lost S2D custody binding")
+	}
 	changed := proto.Clone(request).(*validationv1.CreateEvidenceProductionRequest)
 	changed.Producer = "different"
 	if _, err := service.CreateEvidenceProduction(context.Background(), connect.NewRequest(changed)); err == nil {
 		t.Fatal("changed producer intent reused an existing idempotency key")
 	}
+	changed = proto.Clone(request).(*validationv1.CreateEvidenceProductionRequest)
+	changed.ReleaseQualification.ArtifactDigest = "sha256:other"
+	if _, err := service.CreateEvidenceProduction(context.Background(), connect.NewRequest(changed)); err == nil {
+		t.Fatal("changed release artifact reused an existing idempotency key")
+	}
+	changed = proto.Clone(request).(*validationv1.CreateEvidenceProductionRequest)
+	changed.S2DCandidateArtifact.TargetArtifactDigest = "sha256:" + strings.Repeat("b", 64)
+	if _, err := service.CreateEvidenceProduction(context.Background(), connect.NewRequest(changed)); err == nil {
+		t.Fatal("changed target artifact digest reused an existing idempotency key")
+	}
+	changed = proto.Clone(request).(*validationv1.CreateEvidenceProductionRequest)
+	changed.S2DCandidateArtifact.ObjectId = "opaque-object-2"
+	if _, err := service.CreateEvidenceProduction(context.Background(), connect.NewRequest(changed)); err == nil {
+		t.Fatal("changed opaque object ID reused an existing idempotency key")
+	}
+	changed = proto.Clone(request).(*validationv1.CreateEvidenceProductionRequest)
+	changed.S2DCandidateArtifact.SourceReleaseDigest = strings.Repeat("c", 64)
+	if _, err := service.CreateEvidenceProduction(context.Background(), connect.NewRequest(changed)); err == nil {
+		t.Fatal("changed source release digest reused an existing idempotency key")
+	}
+}
+
+func testS2DCandidateArtifactBinding() *validationv1.S2DCandidateArtifactBinding {
+	return &validationv1.S2DCandidateArtifactBinding{ObjectId: "opaque-object-1", TargetArtifactDigest: "sha256:" + strings.Repeat("a", 64), SourceReleaseDigest: strings.Repeat("b", 64), Target: "linux-x64", Platform: "linux", Qualification: &validationv1.S2DQualificationIdentity{Scenario: "demo", ProfileId: "profile-1", CandidateCommit: "commit-1", ArtifactManifestDigest: "sha256:manifest", Target: "linux-x64", Channel: "stable", PolicyVersion: 2, CandidateId: "candidate-1", DestinationRevisionId: "destination-1", AuthorizationEpoch: 3}}
+}
+
+func TestS2DCandidateArtifactBindingRequiresCompleteExactIdentity(t *testing.T) {
+	for name, mutate := range map[string]func(*validationv1.S2DCandidateArtifactBinding){
+		"opaque object":         func(b *validationv1.S2DCandidateArtifactBinding) { b.ObjectId = "" },
+		"target digest":         func(b *validationv1.S2DCandidateArtifactBinding) { b.TargetArtifactDigest = "sha256:short" },
+		"source release digest": func(b *validationv1.S2DCandidateArtifactBinding) { b.SourceReleaseDigest = "../not-a-digest" },
+		"target":                func(b *validationv1.S2DCandidateArtifactBinding) { b.Target = "other" },
+		"platform":              func(b *validationv1.S2DCandidateArtifactBinding) { b.Platform = " " },
+		"qualification epoch":   func(b *validationv1.S2DCandidateArtifactBinding) { b.Qualification.AuthorizationEpoch = 0 },
+	} {
+		t.Run(name, func(t *testing.T) {
+			binding := testS2DCandidateArtifactBinding()
+			mutate(binding)
+			if err := validateS2DCandidateArtifactBinding(binding, testReleaseQualificationBinding()); err == nil {
+				t.Fatal("expected malformed custody binding refusal")
+			}
+		})
+	}
+	changed := testS2DCandidateArtifactBinding()
+	changed.Qualification.CandidateId = "other-candidate"
+	if err := validateS2DCandidateArtifactBinding(changed, testReleaseQualificationBinding()); err == nil {
+		t.Fatal("qualification identity drift accepted")
+	}
+}
+
+func TestCloudTargetVerificationBindingRequiresExactCandidateReleaseAndHTTPSOrigin(t *testing.T) {
+	valid := &validationv1.CloudTargetVerification{DeploymentId: "deployment-1", TargetKey: "linux-x64", HttpsOrigin: "https://shop.example", ExpectedS2CReleaseDigest: strings.Repeat("b", 64), ExpectedDeployedBundleSha256: strings.Repeat("c", 64)}
+	candidate := &validationv1.SourceIdentity{Commit: "commit-1"}
+	if err := validateCloudTargetVerification(valid, testReleaseQualificationBinding(), candidate, testS2DCandidateArtifactBinding()); err != nil {
+		t.Fatalf("valid binding rejected: %v", err)
+	}
+	for name, mutate := range map[string]func(*validationv1.CloudTargetVerification){
+		"deployment":         func(b *validationv1.CloudTargetVerification) { b.DeploymentId = "" },
+		"https origin":       func(b *validationv1.CloudTargetVerification) { b.HttpsOrigin = "http://shop.example" },
+		"release digest":     func(b *validationv1.CloudTargetVerification) { b.ExpectedS2CReleaseDigest = "sha256:wrong" },
+		"bundle digest":      func(b *validationv1.CloudTargetVerification) { b.ExpectedDeployedBundleSha256 = "bad" },
+		"unqualified target": func(b *validationv1.CloudTargetVerification) { b.TargetKey = "other" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			binding := proto.Clone(valid).(*validationv1.CloudTargetVerification)
+			mutate(binding)
+			if err := validateCloudTargetVerification(binding, testReleaseQualificationBinding(), candidate, testS2DCandidateArtifactBinding()); err == nil {
+				t.Fatal("malformed/mismatched binding accepted")
+			}
+		})
+	}
+	wrongCandidate := &validationv1.SourceIdentity{Commit: "other"}
+	if err := validateCloudTargetVerification(valid, testReleaseQualificationBinding(), wrongCandidate, testS2DCandidateArtifactBinding()); err == nil {
+		t.Fatal("candidate/release mismatch accepted")
+	}
+}
+
+func TestCloudTargetVerificationRejectsCurrentLocalJourneyProducer(t *testing.T) {
+	identity := &validationv1.SourceIdentity{SchemaVersion: 1, Identity: "ci:v1:candidate", Commit: "commit-1"}
+	service := NewService(NewRepository(testsqllite(t)), nil)
+	producer := NewRunProducer(&fakeSuiteRuns{}, &sequenceIdentityResolver{values: []*validationv1.SourceIdentity{identity}})
+	service.SetProducer(producer)
+	service.SetIdentityResolver(producer.identity)
+	service.SetEvidenceDeclarationResolver(&mutableEvidenceDeclarations{})
+	request := &validationv1.CreateEvidenceProductionRequest{IdempotencyKey: "target-aware-required", CallerScenario: "deployment-manager", Provider: "demo", Producer: "journey-qualification", CandidateScenario: "demo", ExpectedCandidateIdentity: identity, ReleaseQualification: testReleaseQualificationBinding(), S2DCandidateArtifact: testS2DCandidateArtifactBinding(), CloudTargetVerification: &validationv1.CloudTargetVerification{DeploymentId: "deployment-1", TargetKey: "linux-x64", HttpsOrigin: "https://shop.example", ExpectedS2CReleaseDigest: strings.Repeat("b", 64), ExpectedDeployedBundleSha256: strings.Repeat("c", 64)}}
+	if _, err := service.CreateEvidenceProduction(context.Background(), connect.NewRequest(request)); err == nil || !strings.Contains(err.Error(), "candidate scenario's pinned target-journey-verification producer") {
+		t.Fatalf("local producer accepted target binding: %v", err)
+	}
+	request.Producer = "target-journey-verification"
+	request.Provider = "landing-page-business-suite"
+	if _, err := service.CreateEvidenceProduction(context.Background(), connect.NewRequest(request)); err == nil || !strings.Contains(err.Error(), "candidate scenario's pinned target-journey-verification producer") {
+		t.Fatalf("cross-scenario producer accepted target binding: %v", err)
+	}
+}
+
+func TestCloudTargetVerificationAcceptsScenarioOwnedPinnedProducer(t *testing.T) {
+	identity := &validationv1.SourceIdentity{SchemaVersion: 1, Identity: "ci:v1:candidate", Commit: "commit-1"}
+	runs := &fakeSuiteRuns{wait: runmanager.LiveStatus{Status: sharedruns.StatusPassed}}
+	repo := NewRepository(testsqllite(t))
+	producer := NewRunProducer(runs, &sequenceIdentityResolver{values: []*validationv1.SourceIdentity{identity, identity}})
+	service := NewService(repo, nil)
+	service.SetProducer(producer)
+	service.SetIdentityResolver(producer.identity)
+	service.SetEvidenceDeclarationResolver(&mutableEvidenceDeclarations{})
+	const scenario = "unrelated-cloud-tool"
+	qualification := testReleaseQualificationBinding()
+	qualification.Scenario = scenario
+	artifact := testS2DCandidateArtifactBinding()
+	artifact.Qualification.Scenario = scenario
+	request := &validationv1.CreateEvidenceProductionRequest{
+		IdempotencyKey: "generic-cloud-target-proof", CallerScenario: "deployment-manager",
+		Provider: scenario, Producer: "target-journey-verification", CandidateScenario: scenario,
+		ExpectedCandidateIdentity: identity, ReleaseQualification: qualification, S2DCandidateArtifact: artifact,
+		CloudTargetVerification: &validationv1.CloudTargetVerification{DeploymentId: "deployment-1", TargetKey: "linux-x64", HttpsOrigin: "https://tool.example", ExpectedS2CReleaseDigest: strings.Repeat("b", 64), ExpectedDeployedBundleSha256: strings.Repeat("c", 64)},
+	}
+	created, err := service.CreateEvidenceProduction(context.Background(), connect.NewRequest(request))
+	if err != nil {
+		t.Fatalf("scenario-owned target producer was refused: %v", err)
+	}
+	stored, err := repo.GetIntent(context.Background(), created.Msg.GetReceipt().GetReceiptId())
+	if err != nil || stored.GetPinnedEvidenceProducer().GetProvider() != scenario || stored.GetPinnedEvidenceProducer().GetProducer() != "target-journey-verification" || !proto.Equal(stored.GetCloudTargetVerification(), request.GetCloudTargetVerification()) {
+		t.Fatalf("generic target producer did not retain exact scenario and target identity: intent=%+v err=%v", stored, err)
+	}
+}
+
+func TestCloudTargetJourneyDoesNotReportAsPreReviewQualification(t *testing.T) {
+	reporter := &qualificationReporterStub{}
+	service := NewService(NewRepository(testsqllite(t)), nil)
+	service.SetQualificationReadinessReporter(reporter)
+	receipt := &validationv1.ValidationReceipt{
+		ReceiptId: "target-journey-terminal", State: validationv1.ReceiptState_RECEIPT_STATE_FAILED,
+		ReleaseQualification:    testReleaseQualificationBinding(),
+		CloudTargetVerification: &validationv1.CloudTargetVerification{DeploymentId: "deployment-1"},
+	}
+	if err := service.reportTerminalQualification(context.Background(), receipt); err != nil {
+		t.Fatal(err)
+	}
+	if reporter.calls != 0 {
+		t.Fatalf("post-deploy target journey was misreported as pre-review qualification: calls=%d", reporter.calls)
+	}
+}
+
+func TestLPBSJourneyProducerReceivesFrozenS2DArtifactBinding(t *testing.T) {
+	pin := &validationv1.PinnedEvidenceProducer{Provider: "landing-page-business-suite", Producer: "journey-qualification", Argv: []string{"bash", "scripts/qualify-journeys.sh", "{output_dir}"}, WorkingDirectory: "/tmp", OutputRoot: "/tmp/out", TimeoutMilliseconds: 1000, MaximumOutputBytes: 64, DescriptorDigest: "sha256:descriptor", SourceIdentity: "source"}
+	intent := &validationv1.ValidationIntent{Targets: []*commonv1.ValidationTarget{{Kind: commonv1.ValidationTargetKind_VALIDATION_TARGET_KIND_SCENARIO, Id: "landing-page-business-suite"}}, PinnedEvidenceProducer: pin, S2DCandidateArtifact: testS2DCandidateArtifactBinding()}
+	current := &validationv1.ValidationReceipt{ReceiptId: "receipt"}
+	options, err := evidenceProducerStartOptions(current, intent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := options.Input.EvidenceProducer.S2DArtifact
+	if got == nil || got.ObjectID != intent.GetS2DCandidateArtifact().GetObjectId() || got.Digest != intent.GetS2DCandidateArtifact().GetTargetArtifactDigest() || got.SourceReleaseDigest != intent.GetS2DCandidateArtifact().GetSourceReleaseDigest() || got.Qualification.CandidateID != intent.GetS2DCandidateArtifact().GetQualification().GetCandidateId() {
+		t.Fatalf("producer artifact binding = %+v", got)
+	}
+	intent.S2DCandidateArtifact = nil
+	if _, err := evidenceProducerStartOptions(current, intent); err == nil {
+		t.Fatal("LPBS qualification accepted without its admitted artifact")
+	}
+}
+
+func TestLPBSTerminalReceiptReadRetriesReadinessReportAndFailsClosed(t *testing.T) {
+	ctx := context.Background()
+	repo := NewRepository(testsqllite(t))
+	identity := &validationv1.SourceIdentity{SchemaVersion: 1, Identity: "ci:v1:lpbs-candidate", Commit: "commit-lpbs"}
+	intent := evidenceIntentForTest("lpbs-terminal", identity)
+	intent.Targets[0].Id = "landing-page-business-suite"
+	intent.ContentInputs[0].Root = "scenarios/landing-page-business-suite"
+	intent.ReleaseQualification = testReleaseQualificationBinding()
+	intent.ReleaseQualification.Scenario = "landing-page-business-suite"
+	intent.ReleaseQualification.CandidateCommit = identity.GetCommit()
+	admission, err := repo.Admit(ctx, intent)
+	if err != nil {
+		t.Fatalf("Admit() error = %v", err)
+	}
+	reporter := &qualificationReporterStub{err: errors.New("DM unavailable")}
+	service := NewService(repo, nil)
+	service.SetQualificationReadinessReporter(reporter)
+	if _, err := service.Transition(ctx, admission.Receipt.GetReceiptId(), validationv1.ReceiptState_RECEIPT_STATE_RUNNING, nil); err != nil {
+		t.Fatalf("running transition: %v", err)
+	}
+	receipt, err := service.Transition(ctx, admission.Receipt.GetReceiptId(), validationv1.ReceiptState_RECEIPT_STATE_FAILED, nil)
+	if err == nil || receipt.GetState() != validationv1.ReceiptState_RECEIPT_STATE_FAILED {
+		t.Fatalf("terminal report failure did not fail closed: receipt=%+v err=%v", receipt, err)
+	}
+	if reporter.calls != 1 {
+		t.Fatalf("terminal report calls = %d, want 1", reporter.calls)
+	}
+	if _, err := service.GetValidation(ctx, connect.NewRequest(&validationv1.GetValidationRequest{ReceiptId: receipt.GetReceiptId()})); connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Fatalf("terminal read did not retry and fail closed: %v", err)
+	}
+	if reporter.calls != 2 || reporter.receipts[0] != reporter.receipts[1] {
+		t.Fatalf("terminal retry changed receipt identity: %+v", reporter)
+	}
+}
+
+func testReleaseQualificationBinding() *validationv1.ReleaseQualificationIdentity {
+	return &validationv1.ReleaseQualificationIdentity{Scenario: "demo", ProfileId: "profile-1", CandidateCommit: "commit-1", ArtifactDigest: "sha256:artifact-1", Targets: []string{"linux-x64"}, Channel: "stable", PolicyVersion: 2, CandidateId: "candidate-1", DestinationRevisionId: "destination-1", AuthorizationEpoch: 3}
+}
+
+func TestEvidenceProductionRequiresCompleteReleaseQualificationBinding(t *testing.T) {
+	identity := &validationv1.SourceIdentity{SchemaVersion: 1, Identity: "ci:v1:candidate"}
+	service := NewService(NewRepository(testsqllite(t)), nil)
+	request := &validationv1.CreateEvidenceProductionRequest{IdempotencyKey: "missing-binding", CallerScenario: "deployment-manager", Provider: "owner", Producer: "refresh", CandidateScenario: "demo", ExpectedCandidateIdentity: identity}
+	if _, err := service.CreateEvidenceProduction(context.Background(), connect.NewRequest(request)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("missing release qualification binding error = %v", err)
+	}
+	for field, mutate := range map[string]func(*validationv1.ReleaseQualificationIdentity){
+		"scenario":            func(b *validationv1.ReleaseQualificationIdentity) { b.Scenario = " " },
+		"profile":             func(b *validationv1.ReleaseQualificationIdentity) { b.ProfileId = "" },
+		"candidate commit":    func(b *validationv1.ReleaseQualificationIdentity) { b.CandidateCommit = "" },
+		"artifact":            func(b *validationv1.ReleaseQualificationIdentity) { b.ArtifactDigest = "" },
+		"channel":             func(b *validationv1.ReleaseQualificationIdentity) { b.Channel = "" },
+		"candidate":           func(b *validationv1.ReleaseQualificationIdentity) { b.CandidateId = "" },
+		"destination":         func(b *validationv1.ReleaseQualificationIdentity) { b.DestinationRevisionId = "" },
+		"targets":             func(b *validationv1.ReleaseQualificationIdentity) { b.Targets = nil },
+		"policy version":      func(b *validationv1.ReleaseQualificationIdentity) { b.PolicyVersion = 0 },
+		"authorization epoch": func(b *validationv1.ReleaseQualificationIdentity) { b.AuthorizationEpoch = 0 },
+	} {
+		t.Run(field, func(t *testing.T) {
+			bad := proto.Clone(request).(*validationv1.CreateEvidenceProductionRequest)
+			bad.ReleaseQualification = testReleaseQualificationBinding()
+			mutate(bad.ReleaseQualification)
+			if _, err := service.CreateEvidenceProduction(context.Background(), connect.NewRequest(bad)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+				t.Fatalf("incomplete release qualification error = %v", err)
+			}
+		})
+	}
+	for name, targets := range map[string][]string{"empty target": {"linux", " "}, "duplicate target": {"linux", "linux"}} {
+		t.Run(name, func(t *testing.T) {
+			bad := proto.Clone(request).(*validationv1.CreateEvidenceProductionRequest)
+			bad.ReleaseQualification = testReleaseQualificationBinding()
+			bad.ReleaseQualification.Targets = targets
+			if _, err := service.CreateEvidenceProduction(context.Background(), connect.NewRequest(bad)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+				t.Fatalf("invalid target list error = %v", err)
+			}
+		})
+	}
+	t.Run("scenario mismatch", func(t *testing.T) {
+		bad := proto.Clone(request).(*validationv1.CreateEvidenceProductionRequest)
+		bad.ReleaseQualification = testReleaseQualificationBinding()
+		bad.ReleaseQualification.Scenario = "other-scenario"
+		if _, err := service.CreateEvidenceProduction(context.Background(), connect.NewRequest(bad)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("scenario mismatch error = %v", err)
+		}
+	})
+	t.Run("candidate commit mismatch", func(t *testing.T) {
+		bad := proto.Clone(request).(*validationv1.CreateEvidenceProductionRequest)
+		bad.ReleaseQualification = testReleaseQualificationBinding()
+		bad.ExpectedCandidateIdentity.Commit = "different-commit"
+		if _, err := service.CreateEvidenceProduction(context.Background(), connect.NewRequest(bad)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("candidate commit mismatch error = %v", err)
+		}
+	})
 }
 
 func TestEvidenceProductionRejectsMidRunCandidateAndProviderDrift(t *testing.T) {
@@ -662,7 +956,8 @@ func TestEvidenceProductionRejectsMidRunCandidateAndProviderDrift(t *testing.T) 
 			service.SetProducer(producer)
 			service.SetIdentityResolver(producer.identity)
 			service.SetEvidenceDeclarationResolver(fakeEvidenceDeclarations{})
-			request := &validationv1.CreateEvidenceProductionRequest{IdempotencyKey: "drift-key", CallerScenario: "qualification", Provider: "owner", Producer: "refresh", CandidateScenario: "demo", ExpectedCandidateIdentity: proto.Clone(candidate).(*validationv1.SourceIdentity)}
+			candidate.Commit = "commit-1"
+			request := &validationv1.CreateEvidenceProductionRequest{IdempotencyKey: "drift-key", CallerScenario: "qualification", Provider: "owner", Producer: "refresh", CandidateScenario: "demo", ExpectedCandidateIdentity: proto.Clone(candidate).(*validationv1.SourceIdentity), ReleaseQualification: testReleaseQualificationBinding()}
 			created, err := service.CreateEvidenceProduction(context.Background(), connect.NewRequest(request))
 			if err != nil {
 				t.Fatal(err)
@@ -922,7 +1217,7 @@ func TestEvidenceProducerTerminalOutcomesAndPersistenceRecovery(t *testing.T) {
 }
 
 func TestEvidenceProductionRefusesProviderSourceDriftBeforeNewLaunch(t *testing.T) {
-	candidate := &validationv1.SourceIdentity{SchemaVersion: 1, Identity: "ci:v1:candidate"}
+	candidate := &validationv1.SourceIdentity{SchemaVersion: 1, Identity: "ci:v1:candidate", Commit: "commit-1"}
 	changedProvider := &validationv1.SourceIdentity{SchemaVersion: 1, Identity: "ci:v1:provider-drift"}
 	runs := &fakeSuiteRuns{wait: runmanager.LiveStatus{Status: sharedruns.StatusPassed}}
 	producer := NewRunProducer(runs, &sequenceIdentityResolver{values: []*validationv1.SourceIdentity{candidate, changedProvider}})
@@ -930,7 +1225,7 @@ func TestEvidenceProductionRefusesProviderSourceDriftBeforeNewLaunch(t *testing.
 	service.SetProducer(producer)
 	service.SetIdentityResolver(producer.identity)
 	service.SetEvidenceDeclarationResolver(fakeEvidenceDeclarations{})
-	request := &validationv1.CreateEvidenceProductionRequest{IdempotencyKey: "source-drift", CallerScenario: "qualification", Provider: "owner", Producer: "refresh", CandidateScenario: "demo", ExpectedCandidateIdentity: proto.Clone(candidate).(*validationv1.SourceIdentity)}
+	request := &validationv1.CreateEvidenceProductionRequest{IdempotencyKey: "source-drift", CallerScenario: "qualification", Provider: "owner", Producer: "refresh", CandidateScenario: "demo", ExpectedCandidateIdentity: proto.Clone(candidate).(*validationv1.SourceIdentity), ReleaseQualification: testReleaseQualificationBinding()}
 	if _, err := service.CreateEvidenceProduction(context.Background(), connect.NewRequest(request)); err == nil {
 		t.Fatal("provider source drift launched producer")
 	}
@@ -940,7 +1235,7 @@ func TestEvidenceProductionRefusesProviderSourceDriftBeforeNewLaunch(t *testing.
 }
 
 func TestEvidenceProductionUnknownDeclarationAndCandidateMismatchRefuseBeforeDispatch(t *testing.T) {
-	identity := &validationv1.SourceIdentity{SchemaVersion: 1, Identity: "ci:v1:candidate"}
+	identity := &validationv1.SourceIdentity{SchemaVersion: 1, Identity: "ci:v1:candidate", Commit: "commit-1"}
 	for _, tc := range []struct {
 		name         string
 		declarations fakeEvidenceDeclarations
@@ -957,7 +1252,7 @@ func TestEvidenceProductionUnknownDeclarationAndCandidateMismatchRefuseBeforeDis
 			service.SetProducer(producer)
 			service.SetIdentityResolver(producer.identity)
 			service.SetEvidenceDeclarationResolver(tc.declarations)
-			request := &validationv1.CreateEvidenceProductionRequest{IdempotencyKey: "refuse-key", CallerScenario: "qualification", Provider: "owner", Producer: "refresh", CandidateScenario: "demo", ExpectedCandidateIdentity: proto.Clone(identity).(*validationv1.SourceIdentity)}
+			request := &validationv1.CreateEvidenceProductionRequest{IdempotencyKey: "refuse-key", CallerScenario: "qualification", Provider: "owner", Producer: "refresh", CandidateScenario: "demo", ExpectedCandidateIdentity: proto.Clone(identity).(*validationv1.SourceIdentity), ReleaseQualification: testReleaseQualificationBinding()}
 			if _, err := service.CreateEvidenceProduction(context.Background(), connect.NewRequest(request)); err == nil {
 				t.Fatal("unsafe producer admission succeeded")
 			}

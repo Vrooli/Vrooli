@@ -83,17 +83,17 @@ export function ExecutionCard({
           <span
             className={`inline-block h-2 w-2 rounded-full ${EXECUTION_STATUS_COLORS[item.status] ?? "bg-slate-500"}`}
           />
-          <span className="text-xs uppercase tracking-wider text-slate-400">
+          <span className="text-xs uppercase tracking-wider text-app-muted-foreground">
             {formatExecutionStatus(item.status)}
           </span>
         </div>
         <div className="flex items-center gap-1.5">
           {item.operation ? (
-            <span className="rounded bg-slate-700/60 px-1.5 py-0.5 text-[11px] text-slate-400">
+            <span className="rounded bg-slate-700/60 px-1.5 py-0.5 text-[11px] text-app-muted-foreground">
               {item.operation}
             </span>
           ) : null}
-          <span className="rounded bg-slate-700/50 px-1.5 py-0.5 text-[11px] text-slate-400">
+          <span className="rounded bg-slate-700/50 px-1.5 py-0.5 text-[11px] text-app-muted-foreground">
             {formatExecutionMode(item.mode)}
           </span>
         </div>
@@ -239,7 +239,7 @@ export function ExecutionCard({
             rel="noopener noreferrer"
             onClick={(event) => event.stopPropagation()}
           >
-            <Button size="sm" variant="ghost" data-swarm-outline="true" className="border-slate-600/40 text-slate-400 hover:text-slate-200">
+            <Button size="sm" variant="ghost" data-swarm-outline="true" className="border-slate-600/40 text-app-muted-foreground hover:text-slate-200">
               <ExternalLink className="mr-1.5 h-3 w-3" />
               Run
             </Button>
@@ -248,7 +248,7 @@ export function ExecutionCard({
         <Button
           size="sm"
           variant="ghost" data-swarm-outline="true"
-          className="border-slate-600/40 text-slate-400 hover:text-slate-200"
+          className="border-slate-600/40 text-app-muted-foreground hover:text-slate-200"
           onClick={() => onViewTrace(item.executionId)}
         >
           {traceLoading ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" /> : null}
@@ -268,7 +268,7 @@ export function ExecutionCard({
 
       {/* Collapsible ID details */}
       {showDetails && (
-        <div className="space-y-1 rounded-md bg-slate-800/50 px-2.5 py-2 font-mono text-[11px] text-slate-500">
+        <div className="space-y-1 rounded-md bg-app-surface-muted/50 px-2.5 py-2 font-mono text-[11px] text-slate-500">
           <p>exec {item.executionId}</p>
           {item.runId ? <p>run {item.runId}</p> : null}
           {item.taskId ? <p>task {item.taskId}</p> : null}

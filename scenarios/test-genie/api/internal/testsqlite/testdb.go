@@ -96,7 +96,7 @@ func applyDomainSchemas(db dbexec.Executor) error {
 		return err
 	}
 	root := filepath.Join(scenarioDir, "api", "internal")
-	for _, domain := range []string{"execution", "playbooksclaims", "remediation", "selfhealthsnapshots", "validationbroker"} {
+	for _, domain := range []string{"execution", "remediation", "selfhealthsnapshots", "validationbroker"} {
 		if err := sqlfiles.ExecFile(db, filepath.Join(root, domain, "schema.sql")); err != nil {
 			return fmt.Errorf("apply %s schema: %w", domain, err)
 		}

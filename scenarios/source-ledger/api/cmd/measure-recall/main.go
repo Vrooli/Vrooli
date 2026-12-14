@@ -40,7 +40,7 @@ type measurement struct {
 }
 
 func main() {
-	dbPath := flag.String("db", "../data/source-ledger.db", "source-ledger SQLite database")
+	dbPath := flag.String("db", "", "source-ledger SQLite database (defaults to the governed Source Ledger data path)")
 	scope := flag.String("scope", "agent-memory", "scope to measure")
 	scale := flag.Int("scale", 3, "synthetic multiple for the disposable measurement")
 	flag.Parse()
@@ -48,7 +48,15 @@ func main() {
 		fatal(fmt.Errorf("scale must be at least 1"))
 	}
 
-	root, err := filepath.Abs(*dbPath)
+	configuredDB := *dbPath
+	if configuredDB == "" {
+		var err error
+		configuredDB, err = storage.SQLitePath(ledgerdb.LedgerConfig())
+		if err != nil {
+			fatal(fmt.Errorf("resolve Source Ledger data path: %w", err))
+		}
+	}
+	root, err := filepath.Abs(configuredDB)
 	if err != nil {
 		fatal(err)
 	}

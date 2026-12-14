@@ -25,7 +25,7 @@ function SessionEventTimelineImpl({
       <div className="flex items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-medium text-slate-100">Events</h3>
-          <p className="text-xs text-slate-400">{events.length > 0 ? `${events.length} run events` : "No run events yet."}</p>
+          <p className="text-xs text-app-muted-foreground">{events.length > 0 ? `${events.length} run events` : "No run events yet."}</p>
         </div>
         <Button variant="ghost" size="sm" onClick={onRefresh} disabled={isLoading}>
           <RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", isLoading && "animate-spin")} />
@@ -41,7 +41,7 @@ function SessionEventTimelineImpl({
       )}
 
       {events.length === 0 ? (
-        <div className="rounded-md border border-dashed border-white/10 px-3 py-6 text-center text-sm text-slate-400">
+        <div className="rounded-md border border-dashed border-white/10 px-3 py-6 text-center text-sm text-app-muted-foreground">
           {isLoading ? "Loading run events..." : "Events will appear after the run starts."}
         </div>
       ) : (
@@ -84,7 +84,7 @@ function EventIcon({ event }: { event: AgentSessionRunEvent }) {
   if (event.eventType === "log") {
     return <Terminal className={cn(className, "text-slate-300")} />;
   }
-  return <Clock3 className={cn(className, "text-slate-400")} />;
+  return <Clock3 className={cn(className, "text-app-muted-foreground")} />;
 }
 
 function EventSummary({ event }: { event: AgentSessionRunEvent }) {
@@ -94,7 +94,7 @@ function EventSummary({ event }: { event: AgentSessionRunEvent }) {
     <div className="mt-1 space-y-1">
       {text && <p className="min-w-0 whitespace-pre-wrap break-words text-xs text-slate-300">{text}</p>}
       {detail && (
-        <details className="text-xs text-slate-400">
+        <details className="text-xs text-app-muted-foreground">
           <summary className="cursor-pointer select-none text-slate-500">Payload</summary>
           <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded bg-slate-950/70 p-2">{detail}</pre>
         </details>

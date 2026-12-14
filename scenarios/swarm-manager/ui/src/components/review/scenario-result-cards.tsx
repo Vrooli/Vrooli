@@ -44,7 +44,7 @@ const CLASSIFICATION_STYLES: Record<string, string> = {
   ready: "bg-emerald-500/15 text-emerald-400",
   ready_with_notes: "bg-amber-500/15 text-amber-400",
   needs_work: "bg-red-500/15 text-red-400",
-  not_assessable: "bg-slate-500/15 text-slate-400",
+  not_assessable: "bg-slate-500/15 text-app-muted-foreground",
 };
 
 const CLASSIFICATION_LABELS: Record<string, string> = {
@@ -70,7 +70,7 @@ function DimensionBar({ dimension }: { dimension: ReviewDimension }) {
   return (
     <div className="flex items-center gap-1.5" title={dimension.details ?? dimension.name}>
       <div className={cn("h-1.5 w-1.5 shrink-0 rounded-full", color)} />
-      <span className="text-[10px] text-slate-400">{dimension.name.replace(/_/g, " ")}</span>
+      <span className="text-[10px] text-app-muted-foreground">{dimension.name.replace(/_/g, " ")}</span>
     </div>
   );
 }
@@ -155,7 +155,7 @@ function ScenarioCard({
             <MarkdownRenderer content={review.skipReason} className="prose-sm-slate text-[11px] text-amber-300" />
           )}
           {summary && (
-            <MarkdownRenderer content={summary} className="prose-sm-slate text-[11px] leading-relaxed text-slate-400" />
+            <MarkdownRenderer content={summary} className="prose-sm-slate text-[11px] leading-relaxed text-app-muted-foreground" />
           )}
         </div>
       )}

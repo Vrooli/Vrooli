@@ -31,6 +31,7 @@ func NewHandlerFromService(svc *Service) *Handler {
 
 // RegisterRoutes registers execution routes.
 func (h *Handler) RegisterRoutes(r *mux.Router) {
+	registerExecutionConnectRoutes(r, h.service)
 	r.HandleFunc("/api/v1/execution", h.List).Methods("GET")
 	r.HandleFunc("/api/v1/execution", h.Create).Methods("POST")
 	r.HandleFunc("/api/v1/execution/strategies", h.Strategies).Methods("GET")

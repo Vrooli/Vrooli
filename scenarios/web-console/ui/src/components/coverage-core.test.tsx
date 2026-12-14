@@ -1,10 +1,8 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AiSuggestBar from "./AiSuggestBar";
-import GridSplitter from "./GridSplitter";
 import IntegrationsSection from "./settings/IntegrationsSection";
 import NewPaneDefaultsSection from "./settings/NewPaneDefaultsSection";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
 import { renderWithProviders } from "../test-utils";
 import { useWorkspaceStore } from "../stores/useWorkspaceStore";
 import { useTtsPlaybackIntentStore } from "../domains/tts-playback/store";
@@ -67,17 +65,6 @@ describe("small interactive UI surfaces", () => {
     expect(generateAISuggestions).not.toHaveBeenCalled();
   });
 
-  it("forwards splitter geometry and pointer events", () => {
-    const onPointerDown = vi.fn();
-    renderWithProviders(
-      <GridSplitter axis="column" gridColumn="2" gridRow="1 / -1" onPointerDown={onPointerDown} label="Resize columns" />,
-    );
-    const splitter = screen.getByRole("separator", { name: "Resize columns" });
-    expect(splitter).toHaveStyle({ gridColumn: "2", gridRow: "1 / -1", cursor: "col-resize", minWidth: "8px" });
-    fireEvent.pointerDown(splitter);
-    expect(onPointerDown).toHaveBeenCalledOnce();
-  });
-
   it("updates new-pane defaults through the settings controls", () => {
     renderWithProviders(<NewPaneDefaultsSection />);
     fireEvent.click(screen.getByTestId("plus-behavior-new-terminal"));
@@ -87,29 +74,8 @@ describe("small interactive UI surfaces", () => {
     expect(screen.getByTestId("defaults-font-value")).toHaveValue("14");
   });
 
-  it("renders shared button variants and the integrations settings seam", () => {
-    renderWithProviders(
-      <>
-        <Button variant="secondary" size="lg">Delete</Button>
-        <Button variant="secondary" size="lg" shape="square">Fix</Button>
-        <IntegrationsSection open />
-      </>,
-    );
-    // The size is the library's to express, and it does so through tokens on
-    // the control rather than a Tailwind height class. Asserting the marking
-    // keeps this test about the rung that was asked for, not about how the
-    // rung is painted.
-    const deleteButton = screen.getByRole("button", { name: /delete/i });
-    expect(deleteButton).toHaveAttribute("data-control-size", "lg");
-    expect(deleteButton).toHaveAttribute("data-control-variant", "secondary");
-    // The library defaults to pill: "pill for controls that act, square for
-    // controls that repeat".
-    expect(deleteButton).toHaveAttribute("data-control-shape", "pill");
-    // ...and an S1/S2/S3 site opting out still reaches the library.
-    expect(screen.getByRole("button", { name: /fix/i })).toHaveAttribute(
-      "data-control-shape",
-      "square",
-    );
+  it("opens the integrations panel from settings", () => {
+    renderWithProviders(<IntegrationsSection open />);
     expect(screen.getByTestId("integrations-panel-mock")).toHaveTextContent("true");
   });
 

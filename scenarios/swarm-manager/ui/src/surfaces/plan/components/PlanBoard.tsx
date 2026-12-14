@@ -86,7 +86,7 @@ function NextHeaderActions({ groups, goal }: { groups: import("../types").PlanCa
         <button
           type="button"
           onClick={() => actions.runTargets(readyTargets)}
-          className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-emerald-400 transition-colors hover:bg-slate-800"
+          className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-emerald-400 transition-colors hover:bg-app-surface-muted"
           title={runTitle}
           data-testid="plan-next-run-all"
         >
@@ -109,7 +109,7 @@ function NextHeaderActions({ groups, goal }: { groups: import("../types").PlanCa
 const ETA_CONFIDENCE_TONE: Record<string, string> = {
   high: "text-emerald-300",
   medium: "text-amber-300",
-  low: "text-slate-400",
+  low: "text-app-muted-foreground",
 };
 
 function CycleWarning({ cycles, cardsByEntity }: { cycles: string[]; cardsByEntity: Map<string, PlanCardData> }) {
@@ -162,7 +162,7 @@ function CycleWarning({ cycles, cardsByEntity }: { cycles: string[]; cardsByEnti
           <div>
             {/* The sheet header already carries the title on mobile. */}
             <h3 className="hidden text-sm font-semibold text-rose-200 md:block">Dependency cycles</h3>
-            <p className="mt-1 text-slate-400">
+            <p className="mt-1 text-app-muted-foreground">
               These items depend on each other, so the planner cannot produce a clean execution order.
             </p>
           </div>
@@ -185,11 +185,11 @@ function CycleWarning({ cycles, cardsByEntity }: { cycles: string[]; cardsByEnti
                       );
                     })}
                   </div>
-                  <p className="mt-2 flex items-center gap-1 text-slate-400"><CornerDownLeft className="h-3 w-3" /> Loops back to {cardsByEntity.get(first)?.title ?? first}.</p>
-                  <p className="mt-1 text-slate-400">Remove one of these dependencies to break the loop.</p>
+                  <p className="mt-2 flex items-center gap-1 text-app-muted-foreground"><CornerDownLeft className="h-3 w-3" /> Loops back to {cardsByEntity.get(first)?.title ?? first}.</p>
+                  <p className="mt-1 text-app-muted-foreground">Remove one of these dependencies to break the loop.</p>
                   <div className="mt-2 flex gap-2">
                     <button type="button" onClick={() => openItem(first)} className="rounded bg-cyan-500/20 px-2 py-1 text-cyan-200 hover:bg-cyan-500/30" data-testid="plan-cycle-resolve">Open backlog item</button>
-                    <button type="button" onClick={() => inspectEntity(first)} className="rounded px-2 py-1 text-slate-300 hover:bg-slate-800">View in graph</button>
+                    <button type="button" onClick={() => inspectEntity(first)} className="rounded px-2 py-1 text-slate-300 hover:bg-app-surface-muted">View in graph</button>
                   </div>
                 </div>
               );
@@ -252,7 +252,7 @@ function EtaStrip({ eta }: { eta: PlanBoardMetaData["eta"] }) {
   const [open, setOpen] = useState(false);
   const attach = useAttachToSessionAction(eta ? planEtaOption(eta) : null);
   if (!eta || eta.remainingItems === 0) return null;
-  const tone = ETA_CONFIDENCE_TONE[eta.confidence] ?? "text-slate-400";
+  const tone = ETA_CONFIDENCE_TONE[eta.confidence] ?? "text-app-muted-foreground";
   return (
     <>
       {/* Closed state stays deliberately terse — clock icon + merged range.
@@ -261,7 +261,7 @@ function EtaStrip({ eta }: { eta: PlanBoardMetaData["eta"] }) {
       <button
         ref={triggerRef}
         type="button"
-        className="flex items-center gap-1.5 rounded bg-slate-800/60 px-2 py-0.5 text-xs transition-colors hover:bg-slate-800"
+        className="flex items-center gap-1.5 rounded bg-app-surface-muted/60 px-2 py-0.5 text-xs transition-colors hover:bg-app-surface-muted"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
         aria-label={`ETA ${eta.p50Label} to ${eta.p80Label} (${eta.basisLabel})`}

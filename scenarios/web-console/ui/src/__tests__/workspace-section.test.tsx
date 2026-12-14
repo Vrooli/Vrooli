@@ -6,10 +6,6 @@ import WorkspaceSection from "../components/settings/WorkspaceSection";
 import { toolbarPrefsFromPreset } from "../lib/toolbarLayout";
 
 const mockStoreState: Record<string, unknown> = {
-  isMinimapVisible: true,
-  setMinimapVisible: vi.fn(),
-  displayMode: "grid",
-  setDisplayMode: vi.fn(),
   toolbarPrefs: toolbarPrefsFromPreset("balanced"),
   setToolbarPreset: vi.fn(),
   updateToolbarPrefs: vi.fn(),
@@ -68,12 +64,6 @@ describe("WorkspaceSection", () => {
     expect(mockStoreState.setKeepScreenAwake).toHaveBeenCalledWith(false);
   });
 
-  it("selects sidebar display mode", () => {
-    render(<WorkspaceSection />);
-    fireEvent.click(screen.getByTestId("display-mode-sidebar"));
-    expect(mockStoreState.setDisplayMode).toHaveBeenCalledWith("sidebar");
-  });
-
   it("shows unsupported hint when wake lock API is not available", () => {
     mockWakeLockStatus = "unsupported";
     render(<WorkspaceSection />);
@@ -116,14 +106,10 @@ describe("WorkspaceSection", () => {
     expect(hint.className).toContain("text-yellow-500");
   });
 
-  it("wires all workspace display, toolbar, sensitivity, and device controls", () => {
+  it("wires toolbar, sensitivity, and device controls", () => {
     render(<WorkspaceSection />);
-    fireEvent.click(screen.getByTestId("display-mode-grid"));
-    fireEvent.click(screen.getByTestId("display-mode-tabs"));
-    fireEvent.click(screen.getByTestId("display-mode-sidebar"));
     fireEvent.click(screen.getByTestId("toolbar-preset-dense"));
     fireEvent.click(screen.getByTestId("toolbar-preset-balanced"));
-    fireEvent.click(screen.getByTestId("minimap-toggle"));
     fireEvent.click(screen.getByTestId("adaptive-chrome-toggle"));
     fireEvent.click(screen.getByTestId("keep-screen-awake-toggle"));
     const touch = screen.getByLabelText("Touch scroll sensitivity");
@@ -135,9 +121,7 @@ describe("WorkspaceSection", () => {
     const deviceInput = screen.getByRole("textbox");
     fireEvent.change(deviceInput, { target: { value: "phone" } });
 
-    expect(mockStoreState.setDisplayMode).toHaveBeenCalledWith("sidebar");
     expect(mockStoreState.setToolbarPreset).toHaveBeenCalledWith("balanced");
-    expect(mockStoreState.setMinimapVisible).toHaveBeenCalledWith(false);
     expect(mockStoreState.setAdaptiveChrome).toHaveBeenCalledWith(false);
     expect(mockStoreState.setTouchScrollSensitivity).toHaveBeenCalledWith(1.5);
     expect(mockStoreState.setWheelScrollSensitivity).toHaveBeenCalledWith(2);

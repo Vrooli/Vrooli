@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Drawer } from "../ui/drawer";
-import { Input } from "../ui/input";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import type { ModuleFormValues } from "../../types";
 
 export type ModuleFormMode = "create" | "edit";
@@ -102,7 +102,7 @@ export function ModuleFormDialog({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Describe the module..."
-            className="mt-2 w-full rounded-lg border border-white/10 bg-slate-800/50 px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+            className="mt-2 w-full rounded-lg border border-white/10 bg-app-surface-muted/50 px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
             rows={3}
             disabled={isSubmitting}
           />

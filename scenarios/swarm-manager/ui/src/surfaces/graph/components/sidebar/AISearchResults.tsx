@@ -57,7 +57,7 @@ export function AISearchResults({ query, onItemClick }: AISearchResultsProps) {
 
   if (query.trim() === "") {
     return (
-      <div className="flex flex-col items-center justify-center gap-2 py-8 text-sm text-slate-400">
+      <div className="flex flex-col items-center justify-center gap-2 py-8 text-sm text-app-muted-foreground">
         <Sparkles className="h-5 w-5" aria-hidden />
         <div>Type to search semantically across backlog items and goals.</div>
       </div>
@@ -65,7 +65,7 @@ export function AISearchResults({ query, onItemClick }: AISearchResultsProps) {
   }
 
   if (loading && !resp) {
-    return <div className="py-4 text-center text-sm text-slate-400" data-testid="ai-search-loading">Searching…</div>;
+    return <div className="py-4 text-center text-sm text-app-muted-foreground" data-testid="ai-search-loading">Searching…</div>;
   }
 
   if (error) {
@@ -82,7 +82,7 @@ export function AISearchResults({ query, onItemClick }: AISearchResultsProps) {
 
   return (
     <div className="flex flex-col gap-2" data-testid="ai-search-results">
-      <div className="flex items-center justify-between text-xs text-slate-400">
+      <div className="flex items-center justify-between text-xs text-app-muted-foreground">
         <span>
           {resp.total} result{resp.total === 1 ? "" : "s"}
         </span>
@@ -94,7 +94,7 @@ export function AISearchResults({ query, onItemClick }: AISearchResultsProps) {
       </div>
 
       {resp.results.length === 0 ? (
-        <div className="py-4 text-center text-sm text-slate-400">No matches.</div>
+        <div className="py-4 text-center text-sm text-app-muted-foreground">No matches.</div>
       ) : (
         <ul className="flex flex-col gap-1.5">
           {resp.results.map((r) => (
@@ -126,7 +126,7 @@ function AISearchResultItem({ result, onItemClick }: AISearchResultItemProps) {
       <button
         type="button"
         onClick={() => onItemClick(nodeId)}
-        className="flex w-full flex-col gap-0.5 rounded border border-slate-700/50 bg-slate-900/40 px-2 py-1.5 text-left text-sm hover:bg-slate-800/60"
+        className="flex w-full flex-col gap-0.5 rounded border border-slate-700/50 bg-slate-900/40 px-2 py-1.5 text-left text-sm hover:bg-app-surface-muted/60"
         data-testid="ai-search-result"
       >
         <div className="flex items-center gap-2">
@@ -141,7 +141,7 @@ function AISearchResultItem({ result, onItemClick }: AISearchResultItemProps) {
               {kind}
             </span>
           )}
-          {status && <span className="text-xs text-slate-400">{status}</span>}
+          {status && <span className="text-xs text-app-muted-foreground">{status}</span>}
         </div>
         <div className="truncate text-slate-100">{title}</div>
       </button>

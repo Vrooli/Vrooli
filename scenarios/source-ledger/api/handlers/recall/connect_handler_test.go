@@ -47,6 +47,13 @@ func TestWakeReportsOverflowAndRecallExposesZoomableNodeID(t *testing.T) {
 	require.Equal(t, "summary-1", recall.Msg.GetHits()[0].GetNodeId())
 	require.True(t, recall.Msg.GetHits()[0].GetSummary())
 	require.EqualValues(t, 2, recall.Msg.GetHits()[0].GetSpan())
+	timing := recall.Header().Get("Server-Timing")
+	require.Contains(t, timing, "text_snapshot;dur=")
+	require.Contains(t, timing, "query_embedding;dur=")
+	require.Contains(t, timing, "query_embedding_wait;dur=")
+	require.Contains(t, timing, "stored_vector_wait;dur=")
+	require.Contains(t, timing, `vector_snapshot;dur=`)
+	require.Contains(t, timing, `desc="cache=not_used`)
 }
 
 func TestListSiblingEventsUsesOnlyTheStoredRunCorrelation(t *testing.T) { // [REQ:VMEM-P1-002]

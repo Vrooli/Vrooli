@@ -97,6 +97,32 @@ describe("TerminalLauncher", () => {
     getBusinessAccountUsage.mockResolvedValue({ business_account_id: "", billing_period: "", tier: "", limits: {}, usage: {}, reserved: {}, remaining: {}, display_credits: {} });
   });
 
+  it("offers alternate commands under one agent and checks the chosen command before launch", async () => {
+    const shortcuts = [
+      { agentId: "codex", label: "Default", command: "codex" },
+      { agentId: "codex", label: "Review", command: "codex --profile review" },
+    ];
+    const launcher = (entries: ShortcutEntry[]) => <TerminalLauncher open onClose={onClose} onLaunch={onLaunch} shortcuts={entries} />;
+    const { rerender } = renderAgentMode(launcher(shortcuts));
+    const submit = screen.getByTestId("launcher-submit-selection");
+    await waitFor(() => expect(submit).toBeEnabled());
+    expect(nativeSelect("launcher-agent-shortcut").value).toBe("0");
+    chooseSelect("launcher-agent-shortcut", "1");
+    expect(submit).toBeDisabled();
+    await waitFor(() => expect(submit).toBeEnabled());
+    expect(modelSelectionClient.getRoleModelChoices).toHaveBeenLastCalledWith(
+      expect.objectContaining({ agentId: "codex", launchCommand: "codex --profile review" }), expect.anything());
+    rerender(launcher(shortcuts.map((entry) => ({ ...entry }))));
+    expect(nativeSelect("launcher-agent-shortcut").value).toBe("1");
+    fireEvent.click(submit);
+    expect(onLaunch).toHaveBeenCalledWith(expect.objectContaining({ command: "codex --profile review" }));
+    rerender(launcher(shortcuts.slice(0, 1)));
+    expect(screen.queryByTestId("launcher-agent-shortcut")).toBeNull();
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.click(submit);
+    expect(onLaunch).toHaveBeenLastCalledWith(expect.objectContaining({ command: "codex" }));
+  });
+
   it("renders nothing when closed", () => {
     const { container } = render(
       <TerminalLauncher open={false} onClose={onClose} onLaunch={onLaunch} />,
@@ -180,7 +206,7 @@ describe("TerminalLauncher", () => {
     fireEvent.click(screen.getByTestId("launcher-agent-claude-code"));
     expect(onLaunch).not.toHaveBeenCalled();
     expect(screen.getByTestId("launcher-agent-claude-code")).toHaveAttribute("aria-checked", "true");
-    await waitFor(() => { expect(modelSelectionClient.getRoleModelChoices).toHaveBeenCalledWith({ agentId: "claude", targetId: "local", launchCommand: testShortcuts[0]?.command, businessAccountId: "" }); });
+    await waitFor(() => { expect(modelSelectionClient.getRoleModelChoices).toHaveBeenCalledWith({ agentId: "claude", targetId: "local", launchCommand: testShortcuts[0]?.command, businessAccountId: "" }, { signal: expect.any(AbortSignal) }); });
     fireEvent.click(screen.getByTestId("launcher-submit-selection"));
     expect(onLaunch).toHaveBeenCalledWith(
       expect.objectContaining({ command: "vrooli agent launch --runner claude --arg=--dangerously-skip-permissions" }),
@@ -401,6 +427,7 @@ describe("TerminalLauncher", () => {
 
   it("fetches shortcuts via shortcutsClient.getEffective when no prop provided", async () => {
     shortcutsClient.getEffective.mockResolvedValueOnce({
+      profileId: "ws-1",
       shortcuts: [
         { $typeName: "vrooli.web_console.v1.shortcuts.Shortcut", label: "Docker", command: "docker exec -it web bash", description: "Container shell" },
       ],
@@ -416,15 +443,37 @@ describe("TerminalLauncher", () => {
     expect(await screen.findByText("Docker")).toBeInTheDocument();
   });
 
-  it("falls back to DEFAULT_SHORTCUTS when API fetch fails", () => {
+  it("keeps one pending profile across mode switches and clears old commands on reopen", async () => {
+    let finish!: () => void;
+    shortcutsClient.getEffective.mockImplementationOnce(() => new Promise((resolve) => {
+      finish = () => resolve({ profileId: "ws-1", shortcuts: [{ label: "Workspace shell", command: "pwd" }] });
+    }));
+    const drawer = (open: boolean) => <TerminalLauncher open={open} onClose={onClose} onLaunch={onLaunch} />;
+    const { rerender } = render(drawer(true));
+    expect(screen.getByTestId("launcher-submit-selection")).toBeDisabled();
+    expect(modelSelectionClient.getRoleModelChoices).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("launcher-mode-shell"));
+    expect(screen.getByTestId("launcher-submit-selection")).toBeEnabled();
+    finish();
+    expect(await screen.findByText("Workspace shell")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("launcher-mode-agent"));
+    expect(shortcutsClient.getEffective).toHaveBeenCalledOnce();
+    rerender(drawer(false));
+    shortcutsClient.getEffective.mockImplementationOnce(() => new Promise(() => {}));
+    rerender(drawer(true));
+    fireEvent.click(screen.getByTestId("launcher-mode-shell"));
+    expect(screen.queryByText("Workspace shell")).toBeNull();
+    expect(shortcutsClient.getEffective).toHaveBeenCalledTimes(2);
+  });
+
+  it("falls back to DEFAULT_SHORTCUTS when API fetch fails", async () => {
     shortcutsClient.getEffective.mockRejectedValueOnce(new Error("network error"));
 
     renderAgentMode(
       <TerminalLauncher open={true} onClose={onClose} onLaunch={onLaunch} />,
     );
 
-    // DEFAULT_SHORTCUTS should be shown as fallback
-    expect(screen.getByText("Claude Code")).toBeTruthy();
+    expect(await screen.findByText("Claude Code")).toBeTruthy();
     expect(screen.getByText("Codex")).toBeTruthy();
   });
 
@@ -791,6 +840,20 @@ describe("TerminalLauncher", () => {
   // A failing installer must say so on the card that started it, and must not
   // surface as an unhandled rejection. The card also stays in the state the
   // machine reports rather than stranding on a spinner.
+  it("opens local agent repair directly and returns without launching", async () => {
+    const back = vi.fn();
+    const install = vi.fn();
+    const target = missingCodexTarget();
+    render(<TerminalLauncher open={false} onClose={onClose} onLaunch={onLaunch} shortcuts={testShortcuts}
+      repair={{ agentId: "codex", trigger: { current: null }, onClose: back }}
+      initialTarget={{ ...target, id: "other" }} availableTargets={[target]} onInstallCapability={install} />);
+    expect(await screen.findByTestId("launcher-agent-install-codex")).toBeEnabled();
+    expect(install).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("launcher-management-back"));
+    expect(back).toHaveBeenCalledOnce();
+    expect(onLaunch).not.toHaveBeenCalled();
+  });
+
   it("reports a failed install on the card that started it", async () => {
     const onInstallCapability = vi.fn().mockRejectedValue(new Error("relay refused"));
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);

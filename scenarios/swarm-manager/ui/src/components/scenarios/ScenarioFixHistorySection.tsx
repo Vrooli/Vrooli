@@ -52,7 +52,7 @@ export function ScenarioFixHistorySection({ fixes }: ScenarioFixHistorySectionPr
   if (fixes.active.length === 0 && fixes.archived.length === 0) {
     return (
       <DetailSection title="Fix History" icon={Wrench} data-testid="scenario-fix-history">
-        <p className="text-sm text-slate-400" data-testid="scenario-fix-history-empty">
+        <p className="text-sm text-app-muted-foreground" data-testid="scenario-fix-history-empty">
           No recorded fixes for this scenario.
         </p>
       </DetailSection>
@@ -69,22 +69,21 @@ export function ScenarioFixHistorySection({ fixes }: ScenarioFixHistorySectionPr
         <div className="flex flex-wrap items-center gap-2">
           <div
             className="inline-flex rounded-lg border border-slate-700/80 bg-slate-900/55 p-0.5"
-            role="tablist"
+            role="group"
             aria-label="Fix history scope"
           >
             {(["active", "archived", "all"] as Scope[]).map((s) => (
               <button
                 key={s}
                 type="button"
-                role="tab"
-                aria-selected={scope === s}
+                aria-pressed={scope === s}
                 data-testid={`scenario-fix-history-scope-${s}`}
                 onClick={() => setScope(s)}
                 className={
                   "rounded-md px-2.5 py-1 text-xs " +
                   (scope === s
                     ? "bg-slate-700/80 text-slate-100"
-                    : "text-slate-400 hover:text-slate-200")
+                    : "text-app-muted-foreground hover:text-slate-200")
                 }
               >
                 {SCOPE_LABELS[s]}
@@ -104,7 +103,7 @@ export function ScenarioFixHistorySection({ fixes }: ScenarioFixHistorySectionPr
 
         {filtered.length === 0 ? (
           <p
-            className="text-sm text-slate-400"
+            className="text-sm text-app-muted-foreground"
             data-testid="scenario-fix-history-empty"
           >
             {emptyCopy(scope, fixes, search)}

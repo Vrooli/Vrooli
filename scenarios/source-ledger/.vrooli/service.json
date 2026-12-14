@@ -215,6 +215,21 @@
   },
   "lifecycle": {
     "version": "2.0.0",
+    "setup": {
+      "description": "Install the UI from its governed lockfile before lifecycle startup.",
+      "steps": [
+        {
+          "name": "install-ui-deps",
+          "exec": [
+            "pnpm",
+            "install",
+            "--frozen-lockfile"
+          ],
+          "cwd": "ui",
+          "description": "Link the isolated UI workspace from its governed lockfile."
+        }
+      ]
+    },
     "health": {
       "description": "Standard API/UI health checks",
       "endpoints": {

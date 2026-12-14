@@ -62,19 +62,61 @@ type FindingSummary struct {
 // Finding is a portable copy of a normalized ArchitectureFinding. StableID is
 // the sole identity used for selection and verification.
 type Finding struct {
-	StableID    string       `json:"stableId"`
-	Code        string       `json:"code"`
-	Source      string       `json:"source,omitempty"`
-	Severity    string       `json:"severity"`
-	Class       string       `json:"class"`
-	Locations   []string     `json:"locations,omitempty"`
-	Domains     []string     `json:"domains,omitempty"`
-	Message     string       `json:"message,omitempty"`
-	Suggestion  string       `json:"suggestion,omitempty"`
-	Effort      string       `json:"effort,omitempty"`
-	Phase       string       `json:"phase"`
-	Gating      bool         `json:"gating"`
-	Occurrences []Occurrence `json:"occurrences"`
+	StableID    string           `json:"stableId"`
+	Code        string           `json:"code"`
+	Source      string           `json:"source,omitempty"`
+	Severity    string           `json:"severity"`
+	Class       string           `json:"class"`
+	Locations   []string         `json:"locations,omitempty"`
+	Domains     []string         `json:"domains,omitempty"`
+	Message     string           `json:"message,omitempty"`
+	Suggestion  string           `json:"suggestion,omitempty"`
+	Effort      string           `json:"effort,omitempty"`
+	Phase       string           `json:"phase"`
+	Gating      bool             `json:"gating"`
+	Occurrences []Occurrence     `json:"occurrences"`
+	Triage      TriageResolution `json:"triage"`
+}
+
+const (
+	TriageStatusBound   = "bound"
+	TriageStatusUnbound = "unbound"
+	TriageStatusUnknown = "unknown"
+	TriageBindingV1     = "finding-triage/v1"
+)
+
+// TriageOwner is the source-declared candidate. References are identifiers
+// owned by Prompt Manager and Agent Manager; Test Genie does not invent them.
+type TriageOwner struct {
+	SkillID    string `json:"skillId,omitempty"`
+	MemberRef  string `json:"memberRef,omitempty"`
+	ProfileKey string `json:"profileKey,omitempty"`
+	RoleRef    string `json:"roleRef,omitempty"`
+}
+
+// TriageDeclaration is present only when the finding producer recorded the
+// versioned contract. Owner=nil is an explicit source declaration of unbound.
+type TriageDeclaration struct {
+	SchemaVersion string       `json:"schemaVersion"`
+	Owner         *TriageOwner `json:"owner,omitempty"`
+}
+
+// TriageResolution is immutable evidence. Provenance points back to the
+// assessment finding whose declaration was copied, and validation records
+// which owner-side check justified a bound/unbound result.
+type TriageResolution struct {
+	Status        string           `json:"status"`
+	SchemaVersion string           `json:"schemaVersion,omitempty"`
+	Owner         *TriageOwner     `json:"owner,omitempty"`
+	Reason        string           `json:"reason,omitempty"`
+	Provenance    TriageProvenance `json:"provenance"`
+}
+
+type TriageProvenance struct {
+	Source      string `json:"source"`
+	Phase       string `json:"phase"`
+	FindingCode string `json:"findingCode,omitempty"`
+	Validation  string `json:"validation,omitempty"`
 }
 
 type Occurrence struct {

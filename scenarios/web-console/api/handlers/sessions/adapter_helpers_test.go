@@ -42,7 +42,7 @@ func TestAdapterPureMappingsAndErrorClassification(t *testing.T) {
 	}
 	now := time.Date(2026, 8, 24, 12, 0, 0, 0, time.UTC)
 	meta := sessionstore.Metadata{ID: "r", Backend: backend.Persistent, Shell: "/bin/sh", Cols: 80, Rows: 24, Created: now, LastActivityAt: now, OrphanedAt: now, AgentType: sessionstore.AgentCodex, AgentSessionID: "agent", LastRolloutPath: "/tmp/rollout"}
-	recoverable := toHandlerRecoverable(meta)
+	recoverable := (&Adapter{}).toHandlerRecoverable(meta, nil)
 	if recoverable.ID != "r" || recoverable.AgentSessionID != "agent" || recoverable.CreatedAt == "" {
 		t.Fatalf("recoverable: %+v", recoverable)
 	}
@@ -53,10 +53,10 @@ func TestAdapterPureMappingsAndErrorClassification(t *testing.T) {
 		_ = m
 	}
 	adapter := &Adapter{AgentHistoryPresent: func(sessionstore.Metadata) bool { return true }}
-	if state, _ := adapter.restoreState(sessionstore.Metadata{AgentType: sessionstore.AgentNone}, 0); state != RestoreStateNothingToRestore {
+	if state, _ := adapter.restoreStateWithHistory(sessionstore.Metadata{AgentType: sessionstore.AgentNone}, 0, nil); state != RestoreStateNothingToRestore {
 		t.Fatal(state)
 	}
-	if state, _ := adapter.restoreState(meta, 1); state != RestoreStateReopenable {
+	if state, _ := adapter.restoreStateWithHistory(meta, 1, nil); state != RestoreStateReopenable {
 		t.Fatal(state)
 	}
 	if view := policyViewFor(&session.Session{ID: "s", CreatedAt: now}, policy.Policy{Mode: policy.Preset, Duration: "1h"}); !view.HasExpiry || view.ExpiresAt == "" {

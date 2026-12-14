@@ -25,7 +25,7 @@ function SessionMetadataImpl({ session, variant = "panel" }: SessionMetadataProp
   return (
     <section className={cn(variant === "panel" && "rounded-lg border border-white/10 bg-slate-950/30 p-3")} data-testid="agent-session-details">
       <h4 className="text-xs font-medium text-slate-300">Session details</h4>
-      <dl className="mt-3 space-y-1 text-[11px] text-slate-400">
+      <dl className="mt-3 space-y-1 text-[11px] text-app-muted-foreground">
         <RunDetail label="Session ID" value={session.id} />
         <RunDetail label="Skill" value={session.skillId} href={skillUrl} testId="agent-session-skill-link" />
         <RunDetail label="Run" value={session.runId} href={runUrl} testId="agent-session-run-link" />

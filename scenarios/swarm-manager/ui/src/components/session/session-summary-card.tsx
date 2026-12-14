@@ -76,16 +76,16 @@ function SessionCardBody({ session }: { session: AgentSession }) {
         )}
       </div>
 
-      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400">
-        <span className="inline-flex items-center gap-1 rounded-full bg-slate-800/70 px-1.5 py-0.5">
+      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-app-muted-foreground">
+        <span className="inline-flex items-center gap-1 rounded-full bg-app-surface-muted/70 px-1.5 py-0.5">
           <MessageSquareMore className="h-3 w-3" />
           {session.messages.length}
         </span>
-        <span className="inline-flex items-center gap-1 rounded-full bg-slate-800/70 px-1.5 py-0.5">
+        <span className="inline-flex items-center gap-1 rounded-full bg-app-surface-muted/70 px-1.5 py-0.5">
           <GitPullRequestArrow className="h-3 w-3" />
           {session.proposals.length}
         </span>
-        <span className="inline-flex items-center gap-1 rounded-full bg-slate-800/70 px-1.5 py-0.5">
+        <span className="inline-flex items-center gap-1 rounded-full bg-app-surface-muted/70 px-1.5 py-0.5">
           <Layers3 className="h-3 w-3" />
           {session.artifacts.length}
         </span>

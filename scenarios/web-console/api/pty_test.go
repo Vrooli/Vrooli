@@ -280,7 +280,10 @@ func TestBuildSessionEnv_AllowsChildColors(t *testing.T) {
 	t.Setenv("NO_COLOR", "1")
 	t.Setenv("TERM", "dumb")
 
-	got := buildSessionEnv(pty.LaunchSpec{})
+	got, _, err := prepareSessionEnvironment(buildBaseSessionEnv(pty.LaunchSpec{}), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, entry := range got {
 		name, value, _ := strings.Cut(entry, "=")
 		switch name {
@@ -681,27 +684,15 @@ func TestFakePTY_ExitSignal(t *testing.T) {
 }
 
 func TestFilterServiceEnvRemovesAmbientRunIdentityButKeepsSessionOverlay(t *testing.T) {
-	filtered := filterServiceEnv([]string{
-		"HOME=/home/test",
-		"VROOLI_AGENT_IDENTITY_TOKEN=ambient-host-token",
-	})
-	for _, entry := range filtered {
-		if strings.HasPrefix(entry, "VROOLI_AGENT_IDENTITY_TOKEN=") {
-			t.Fatalf("ambient run identity leaked through service filter: %q", entry)
+	for _, key := range []string{"VROOLI_AGENT_IDENTITY_TOKEN", "WC_RESTART_SUMMARY", "VROOLI_CODING_SESSION_KEY", "VROOLI_MODEL_SOURCE", "WC_HUMAN_OWNER_DELEGATION", "WC_OPENCODE_BINARY"} {
+		filtered := filterServiceEnv([]string{"HOME=/home/test", key + "=ambient"})
+		if len(filtered) != 1 || filtered[0] != "HOME=/home/test" {
+			t.Fatalf("ambient %s was inherited or unrelated environment was dropped", key)
 		}
-	}
-	launched := applySessionEnv(filtered, map[string]string{"VROOLI_AGENT_IDENTITY_TOKEN": "reserved-session-token"})
-	found := false
-	for _, entry := range launched {
-		if strings.HasPrefix(entry, "VROOLI_AGENT_IDENTITY_TOKEN=") {
-			if entry != "VROOLI_AGENT_IDENTITY_TOKEN=reserved-session-token" {
-				t.Fatalf("per-session run identity overlay = %q", entry)
-			}
-			found = true
+		launched := applySessionEnv(filtered, map[string]string{key: "pane-only"})
+		if sessionEnvironmentValue(launched, key) != "pane-only" {
+			t.Fatalf("explicit %s lost after ambient filtering", key)
 		}
-	}
-	if !found {
-		t.Fatal("explicit reserved-session identity was lost after ambient filtering")
 	}
 }
 

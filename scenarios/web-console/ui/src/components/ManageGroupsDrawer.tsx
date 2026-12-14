@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDownUp, Folder, FolderX, Palette, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { BulkActionBar } from "@vrooli/react-component-library/BulkActionBar/1";
 import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
@@ -13,7 +13,7 @@ import { useGroupActions } from "../hooks/useGroupActions";
 import { useWorkspaceSync } from "../hooks/useWorkspaceSync";
 import { cn } from "../lib/classnames";
 import { useWorkspaceStore, type TabGroupMeta } from "../stores/useWorkspaceStore";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import ErrorBanner from "./ErrorBanner";
 
 // [REQ:P0-014c] Group Assignment And Administration Split

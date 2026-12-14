@@ -183,7 +183,11 @@ describe("MobileToolbar — send/ack flow", () => {
     // 44px floor is declared by the size rung (--control-size-lg) rather than
     // by a utility class on the textarea itself.
     expect(screen.getByTestId("mobile-command-group")).toHaveAttribute("data-size", "lg");
-    expect(screen.getByTestId("mobile-command-input")).toHaveAttribute("data-rcl-textarea", "true");
+    const field = screen.getByTestId("mobile-command-input") as HTMLTextAreaElement;
+    expect(field).toHaveAttribute("data-rcl-textarea", "true");
+    expect(field).toHaveAttribute("autocomplete", "off");
+    expect(field.form).toBeNull();
+    expect(field).not.toHaveAttribute("name");
   });
 
   it("preserves draft during sending and clears on ok=true", () => {
@@ -621,7 +625,11 @@ describe("MobileToolbar — modifiers and optional actions", () => {
   it("uses the shared RCL textarea and icon-control contracts", () => {
     renderToolbar({ onOpenAi: vi.fn(), onUploadImage: vi.fn(), onExpandComposer: vi.fn() });
 
-    expect(screen.getByTestId("mobile-command-input")).toHaveAttribute("data-rcl-textarea", "true");
+    const field = screen.getByTestId("mobile-command-input") as HTMLTextAreaElement;
+    expect(field).toHaveAttribute("data-rcl-textarea", "true");
+    expect(field).toHaveAttribute("autocomplete", "off");
+    expect(field.form).toBeNull();
+    expect(field).not.toHaveAttribute("name");
     // IconButton 3.x owns its own host element rather than forwarding to the
     // shared text-button control, so the icon controls carry their own marker.
     // Send moved from a toolbar text-button to an icon button inside the

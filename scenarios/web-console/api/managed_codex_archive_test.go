@@ -125,3 +125,35 @@ func TestManagedCodexDeleteFailureRetainsRuntimeAndArtifacts(t *testing.T) {
 		t.Fatalf("failed Delete lost artifacts: %v", err)
 	}
 }
+
+func TestManagedCodexCaptureLossNotifiesReaderOnce(t *testing.T) {
+	owner, err := codex.NewManagedOwner(codex.NewClient(archiveTestWriter{}, strings.NewReader("")), "generation", "thread")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer owner.Close()
+	registry := newManagedCodexRegistry(nil)
+	srv := &Server{managedCodex: registry, hub: NewConversationHub()}
+	registry.captureChanged = srv.captureChanged
+	registry.setEventSink(srv.captureManagedCodexEvent)
+	meta := sessionstore.Metadata{ID: "pane", AgentType: sessionstore.AgentCodex, LaunchMode: sessionstore.LaunchModeCodexAppServer, ControlMode: sessionstore.ControlModeNativeCapable, NativeOwner: owner.OwnerID(), NativeThreadID: owner.ThreadID()}
+	registry.entries[meta.ID] = managedCodexEntry{owner: owner, session: sessionsH.Session{ID: meta.ID, LaunchMode: string(meta.LaunchMode), ControlMode: string(meta.ControlMode), NativeOwner: meta.NativeOwner, NativeThreadID: meta.NativeThreadID}}
+	stale := meta
+	stale.NativeThreadID = "previous"
+	if !registry.capturesThread(meta) || registry.capturesThread(stale) {
+		t.Fatal("capture requires the current native thread")
+	}
+	sub, _, _ := srv.hub.Subscribe(0)
+	defer srv.hub.Unsubscribe(sub)
+	registry.markUnavailable(meta.ID, owner)
+	registry.markUnavailable(meta.ID, owner)
+	if got := newConversationAdapter(srv).diagnose(meta); got.ReasonCode != captureReasonCodexDisconnected {
+		t.Fatalf("stale reader: %+v", got)
+	}
+	if len(sub.events) != 1 {
+		t.Fatalf("got %d capture transitions", len(sub.events))
+	}
+	if got := <-sub.events; got.Kind != HubKindConversationCaptureChanged || got.SessionID != meta.ID {
+		t.Fatalf("wrong notification: %+v", got)
+	}
+}

@@ -22,7 +22,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useToast, type ToastKind } from "./useToast";
+import { useNotification, type NotificationKind } from "./useNotification";
 import { describeError, logError, RECOVERY_PATHS, type ErrorDescription } from "../lib/error-utils";
 
 export interface RunOptions {
@@ -30,7 +30,7 @@ export interface RunOptions {
   errorMessage: string;
   /** Shown on success. Omit when the visible result speaks for itself. */
   successMessage?: string;
-  successKind?: Extract<ToastKind, "success" | "info" | "progress">;
+  successKind?: Extract<NotificationKind, "success" | "info" | "progress">;
   successDescription?: string;
 }
 
@@ -72,7 +72,7 @@ export interface AsyncActionState {
 export function useAsyncAction({ toastOnError = true, source = "useAsyncAction" }: AsyncActionOptions = {}): AsyncActionState {
   const [pending, setPending] = useState(false);
   const [errorDescription, setErrorDescription] = useState<ErrorDescription | null>(null);
-  const { notify } = useToast();
+  const { notify } = useNotification();
 
   // A rejected request that resolves after the operator has navigated away
   // must not write state into an unmounted tree.

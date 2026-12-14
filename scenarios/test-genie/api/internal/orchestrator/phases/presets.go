@@ -108,6 +108,7 @@ func DefaultPresets() map[string][]string {
 // MergePresets applies test-genie's preset precedence in one catalog-adjacent
 // place: file overrides first, testing.json overrides next, then defaults fill
 // missing presets. Every phase name is normalized and filtered to allowed.
+// A nonempty declaration that filters to zero still owns its preset name.
 func MergePresets(defaults, fileOverrides, configOverrides map[string][]string, allowed map[string]struct{}) map[string][]string {
 	presets := make(map[string][]string)
 	applyPresets := func(source map[string][]string, allowDelete bool, replace bool) {
@@ -116,8 +117,7 @@ func MergePresets(defaults, fileOverrides, configOverrides map[string][]string, 
 			if name == "" {
 				continue
 			}
-			filtered := filterPresetPhases(phaseNames, allowed)
-			if len(filtered) == 0 {
+			if len(phaseNames) == 0 {
 				if allowDelete {
 					delete(presets, name)
 				}
@@ -126,7 +126,7 @@ func MergePresets(defaults, fileOverrides, configOverrides map[string][]string, 
 			if _, exists := presets[name]; exists && !replace {
 				continue
 			}
-			presets[name] = filtered
+			presets[name] = filterPresetPhases(phaseNames, allowed)
 		}
 	}
 	applyPresets(fileOverrides, false, true)

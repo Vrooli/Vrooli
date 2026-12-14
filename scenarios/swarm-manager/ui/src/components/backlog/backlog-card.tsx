@@ -129,11 +129,11 @@ function BacklogCardImpl({
         )}
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            {PickKindIcon && <PickKindIcon className="h-3.5 w-3.5 shrink-0 text-slate-400" />}
+            {PickKindIcon && <PickKindIcon className="h-3.5 w-3.5 shrink-0 text-app-muted-foreground" />}
             <span
               className={`inline-block h-2 w-2 shrink-0 rounded-full ${BACKLOG_STATUS_COLORS[item.status] ?? "bg-slate-500"}`}
             />
-            <span className="truncate text-[11px] uppercase tracking-wider text-slate-400">
+            <span className="truncate text-[11px] uppercase tracking-wider text-app-muted-foreground">
               {formatBacklogStatus(item.status)}
             </span>
 			{item.stale && <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">Stale</span>}
@@ -144,7 +144,7 @@ function BacklogCardImpl({
         </div>
         <p className="mt-1.5 line-clamp-2 text-[13px] font-medium leading-snug text-slate-100">{item.title}</p>
         {item.description && (
-          <p className="mt-1 line-clamp-2 text-[11px] text-slate-400">{item.description}</p>
+          <p className="mt-1 line-clamp-2 text-[11px] text-app-muted-foreground">{item.description}</p>
         )}
       </CardShell>
     );
@@ -184,7 +184,7 @@ function BacklogCardImpl({
               }}
             />
           ) : null}
-          {KindIcon && <KindIcon className="h-3.5 w-3.5 text-slate-400" />}
+          {KindIcon && <KindIcon className="h-3.5 w-3.5 text-app-muted-foreground" />}
           {onStatusChange && !itemActions.locked ? (
             <StatusChipPopover
               currentStatus={item.status}
@@ -196,7 +196,7 @@ function BacklogCardImpl({
               <span
                 className={`inline-block h-2 w-2 rounded-full ${BACKLOG_STATUS_COLORS[item.status] ?? "bg-slate-500"}`}
               />
-              <span className="text-xs uppercase tracking-wider text-slate-400">
+              <span className="text-xs uppercase tracking-wider text-app-muted-foreground">
                 {formatBacklogStatus(item.status)}
               </span>
             </>
@@ -213,7 +213,7 @@ function BacklogCardImpl({
 
       {/* Title + description */}
       <h3 className="mt-3 font-medium text-slate-100">{item.title}</h3>
-      <p className="mt-1 line-clamp-2 text-sm text-slate-400">{item.description}</p>
+      <p className="mt-1 line-clamp-2 text-sm text-app-muted-foreground">{item.description}</p>
 
       {/* Body: pending independent review or normal content */}
       {hasActiveStepper ? (
@@ -241,7 +241,7 @@ function BacklogCardImpl({
             maxTags={displayLimitsConfig.backlogCardMaxTags}
             className="mt-3"
           />
-          <div className="mt-4 flex items-center justify-between text-xs text-slate-400">
+          <div className="mt-4 flex items-center justify-between text-xs text-app-muted-foreground">
             <span title={new Date(item.updated).toLocaleString()}>{formatRelativeTime(item.updated)}</span>
             <ArrowRight className="h-4 w-4 opacity-0 transition group-hover:opacity-100" />
           </div>

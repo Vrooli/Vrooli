@@ -76,15 +76,15 @@ export function RecordDetailsPage() {
       </header>
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
-        <dt className="text-slate-400">Kind</dt>
+        <dt className="text-app-muted-foreground">Kind</dt>
         <dd className="text-slate-100">{record.kind}</dd>
-        <dt className="text-slate-400">Scenario</dt>
+        <dt className="text-app-muted-foreground">Scenario</dt>
         <dd className="text-slate-100">{record.scenario}</dd>
-        <dt className="text-slate-400">Outcome</dt>
+        <dt className="text-app-muted-foreground">Outcome</dt>
         <dd className="text-slate-100">{record.outcome}</dd>
         {record.backlogRef ? (
           <>
-            <dt className="text-slate-400">Backlog</dt>
+            <dt className="text-app-muted-foreground">Backlog</dt>
             <dd>
               <Link to={`/backlog/${record.backlogRef}`} className={refLinkClass} data-testid="record-backlog-link">
                 {record.backlogRef}
@@ -94,7 +94,7 @@ export function RecordDetailsPage() {
         ) : null}
         {record.milestoneId ? (
           <>
-            <dt className="text-slate-400">Milestone</dt>
+            <dt className="text-app-muted-foreground">Milestone</dt>
             <dd>
               <Link
                 to={`/milestones/${record.milestoneId}`}
@@ -108,19 +108,19 @@ export function RecordDetailsPage() {
         ) : null}
         {record.commit ? (
           <>
-            <dt className="text-slate-400">Commit</dt>
+            <dt className="text-app-muted-foreground">Commit</dt>
             <dd className="font-mono text-slate-100">{record.commit}</dd>
           </>
         ) : null}
         {record.createdAt ? (
           <>
-            <dt className="text-slate-400">Created</dt>
+            <dt className="text-app-muted-foreground">Created</dt>
             <dd className="text-slate-100">{record.createdAt}</dd>
           </>
         ) : null}
         {record.supersedes ? (
           <>
-            <dt className="text-slate-400">Supersedes</dt>
+            <dt className="text-app-muted-foreground">Supersedes</dt>
             <dd>
               <Link to={`/records/${record.supersedes}`} className={refLinkClass} data-testid="record-supersedes-link">
                 {record.supersedes}
@@ -130,7 +130,7 @@ export function RecordDetailsPage() {
         ) : null}
         {record.supersededBy ? (
           <>
-            <dt className="text-slate-400">Superseded by</dt>
+            <dt className="text-app-muted-foreground">Superseded by</dt>
             <dd>
               <Link
                 to={`/records/${record.supersededBy}`}
@@ -146,17 +146,17 @@ export function RecordDetailsPage() {
 
       {record.draft ? (
         <section>
-          <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-slate-400">Repair draft</h2>
+          <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-app-muted-foreground">Repair draft</h2>
           <RecordCaptureForm record={record} onSubmit={handleRepair} />
         </section>
       ) : record.stub ? (
         <section>
-          <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-slate-400">Fill narrative</h2>
+          <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-app-muted-foreground">Fill narrative</h2>
           <RecordNarrativeEditor record={record} onSubmit={handleFill} />
         </section>
       ) : (
         <section>
-          <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-slate-400">Narrative</h2>
+          <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-app-muted-foreground">Narrative</h2>
           <div className="rounded border border-slate-700 bg-slate-900/60 p-3 text-sm text-slate-100">
             <p className="font-medium">Trigger</p>
             <p className="mb-2 whitespace-pre-wrap">{record.trigger}</p>

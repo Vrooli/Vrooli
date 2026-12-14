@@ -211,7 +211,7 @@ func (r *Registry) Recommend(report *facts.CodeFactsReport, findings []AuditorFi
 	for _, warning := range report.GetWarnings() {
 		result.Warnings = append(result.Warnings, warning.GetCode()+": "+warning.GetMessage())
 	}
-	symbols, warnings, _ := graphSymbolsWithLanguageFilesFromIndex(factgraph.NewIndex(report), false)
+	symbols, warnings, _ := graphSymbolsWithLanguageFilesFromIndex(factgraph.NewFileIndex(report), false)
 	result.Warnings = append(result.Warnings, warnings...)
 	for _, detector := range r.detectors {
 		if detector.detect == nil {
@@ -425,7 +425,7 @@ func graphSymbolsWithLanguageFilesFromIndex(index *factgraph.Index, includeTests
 			if attribute("signature") == "" && attribute("type_expression") == "" && attribute("body_hash") == "" {
 				continue
 			}
-			if (!includeTests && (attribute("is_test") == "true" || strings.HasSuffix(path, "_test.go"))) || strings.HasSuffix(path, ".pb.go") || strings.Contains("/"+path, "/generated/") || strings.Contains("/"+path, "/vendor/") {
+			if (!includeTests && (attribute("is_test") == "true" || strings.HasSuffix(path, "_test.go"))) || strings.HasSuffix(path, ".pb.go") || strings.HasSuffix(path, ".connect.go") || strings.Contains("/"+path, "/generated/") || strings.Contains("/"+path, "/vendor/") {
 				continue
 			}
 			number := func(key string) int { n, _ := strconv.Atoi(attribute(key)); return n }

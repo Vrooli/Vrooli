@@ -151,12 +151,12 @@ function LauncherItem({
       data-testid={testId}
       onClick={onClick}
       disabled={disabled}
-      className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-500/40 disabled:pointer-events-none disabled:opacity-50"
+      className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-app-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-500/40 disabled:pointer-events-none disabled:opacity-50"
     >
       <span className="mt-0.5 shrink-0 text-cyan-300">{icon}</span>
       <span className="min-w-0">
         <span className="block text-base font-medium leading-5 text-slate-100">{label}</span>
-        <span className="mt-1 block text-sm leading-5 text-slate-400">{description}</span>
+        <span className="mt-1 block text-sm leading-5 text-app-muted-foreground">{description}</span>
       </span>
     </button>
   );

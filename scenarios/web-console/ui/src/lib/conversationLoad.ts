@@ -12,6 +12,8 @@ import type { ConversationLoadError } from "../stores/useConversationStore";
 
 /** The page size every conversation fetch windows to. */
 export const PAGE_SIZE = 50;
+export const BACKGROUND_CONCURRENCY = 2;
+export const CONVERSATION_RETRY_DELAYS_MS = [1000, 3000, 10_000] as const;
 
 /**
  * The outcome of a refresh, as something the caller can act on.

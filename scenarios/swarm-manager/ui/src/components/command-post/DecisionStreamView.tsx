@@ -17,6 +17,7 @@ import type { CrossItemQuestion } from "../../lib/command-post-utils";
 import { ReviewQuestionView, WorkshopQuestionView } from "../backlog/question-renderers";
 import { useDecisionStreamLogic } from "../../hooks/useDecisionStreamLogic";
 import { ScenarioNavigatorPopover } from "./ScenarioNavigatorPopover";
+import { ProgressFill } from "../ui/progress-fill";
 import type { DecisionStreamResults } from "../../hooks/useDecisionStreamLogic";
 
 export type { DecisionStreamResults };
@@ -100,7 +101,7 @@ export function DecisionStreamView({
   if (phase === "completing") {
     return (
       <div className="flex h-full items-center justify-center">
-        <div className="flex flex-col items-center gap-3 text-slate-400">
+        <div className="flex flex-col items-center gap-3 text-app-muted-foreground">
           <Loader2 className="h-6 w-6 animate-spin text-cyan-400" />
           <p className="text-sm">Saving answers...</p>
         </div>
@@ -116,7 +117,7 @@ export function DecisionStreamView({
             <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-400" />
             <div>
               <h3 className="text-base font-semibold text-slate-100">Decision stream complete</h3>
-              <p className="mt-1 text-sm text-slate-400">
+              <p className="mt-1 text-sm text-app-muted-foreground">
                 Saved {completionResults.answeredCount} answer{completionResults.answeredCount === 1 ? "" : "s"}.
                 {completionResults.skippedCount > 0 ? ` Skipped ${completionResults.skippedCount}.` : ""}
                 {completionResults.snoozedCount > 0 ? ` Snoozed ${completionResults.snoozedCount} item${completionResults.snoozedCount === 1 ? "" : "s"}.` : ""}
@@ -124,7 +125,7 @@ export function DecisionStreamView({
             </div>
           </div>
 
-          <div className="rounded-lg border border-slate-800 bg-slate-950/50 px-3 py-2.5 text-sm text-slate-400">
+          <div className="rounded-lg border border-slate-800 bg-slate-950/50 px-3 py-2.5 text-sm text-app-muted-foreground">
             Plan Workshop owns current planning questions and follow-up review. Historical workshop questions remain read-only.
           </div>
 
@@ -132,7 +133,7 @@ export function DecisionStreamView({
             <button
               type="button"
               onClick={() => finishDecisionStream(completionResults)}
-              className="inline-flex min-h-[40px] items-center justify-center rounded border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:bg-slate-800"
+              className="inline-flex min-h-[40px] items-center justify-center rounded border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:bg-app-surface-muted"
             >
               Back to Command Post
             </button>
@@ -174,7 +175,7 @@ export function DecisionStreamView({
           <button
             type="button"
             onClick={onOpenSidebar}
-            className="flex min-h-[44px] shrink-0 items-center rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200 active:bg-slate-700"
+            className="flex min-h-[44px] shrink-0 items-center rounded-lg p-2 text-app-muted-foreground transition-colors hover:bg-app-surface-muted hover:text-slate-200 active:bg-slate-700"
             aria-label="Open sidebar"
             data-testid="page-sidebar-button"
           >
@@ -194,7 +195,7 @@ export function DecisionStreamView({
           <button
             type="button"
             onClick={toggleNavigator}
-            className="rounded px-1.5 py-0.5 text-xs tabular-nums text-slate-500 transition-colors hover:bg-slate-800 hover:text-slate-300"
+            className="rounded px-1.5 py-0.5 text-xs tabular-nums text-slate-500 transition-colors hover:bg-app-surface-muted hover:text-slate-300"
             title="Scenario navigator (G)"
             data-testid={selectors.commandPost.decisionStream.navigatorButton}
           >
@@ -273,12 +274,12 @@ export function DecisionStreamView({
                 {isSaving ? "Saving…" : isLast ? "Save answer" : "Save & next question"}
               </button>
               {!isFirst && (
-                <button type="button" onClick={goBack} className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300 transition-colors hover:bg-slate-800">
+                <button type="button" onClick={goBack} className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300 transition-colors hover:bg-app-surface-muted">
                   <ChevronLeft className="h-4 w-4" />Previous question
                 </button>
               )}
               {!isLast && (
-                <button type="button" onClick={skip} className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-400 transition-colors hover:bg-slate-800">
+                <button type="button" onClick={skip} className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-slate-700 px-3 py-2 text-xs text-app-muted-foreground transition-colors hover:bg-app-surface-muted">
                   <SkipForward className="h-4 w-4" />Skip question
                 </button>
               )}
@@ -288,11 +289,8 @@ export function DecisionStreamView({
       </div>
 
       {/* Thin progress bar */}
-      <div className="h-[3px] bg-slate-800" data-testid={selectors.commandPost.decisionStream.progressBar}>
-        <div
-          className="h-full bg-cyan-500/40 transition-all duration-300"
-          style={{ width: `${((safeIndex + 1) / total) * 100}%` }}
-        />
+      <div className="h-[3px] bg-app-surface-muted" data-testid={selectors.commandPost.decisionStream.progressBar}>
+        <ProgressFill value={((safeIndex + 1) / total) * 100} className="h-full duration-300" fillClassName="text-cyan-500/40" />
       </div>
 
       {/* Navigation row — 44px touch targets + safe area bottom.
@@ -311,7 +309,7 @@ export function DecisionStreamView({
             disabled={isFirst}
             onClick={goBack}
             className={cn(
-              "flex min-h-[44px] items-center gap-1 rounded-lg px-4 py-2.5 text-sm font-medium text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200 active:bg-slate-700",
+              "flex min-h-[44px] items-center gap-1 rounded-lg px-4 py-2.5 text-sm font-medium text-app-muted-foreground transition-colors hover:bg-app-surface-muted hover:text-slate-200 active:bg-slate-700",
               isFirst && "opacity-30 cursor-not-allowed",
             )}
             data-testid={selectors.commandPost.decisionStream.navBack}
@@ -324,7 +322,7 @@ export function DecisionStreamView({
             <button
               type="button"
               onClick={skip}
-              className="flex min-h-[44px] items-center gap-1 rounded-lg px-3 py-2 text-xs text-slate-500 transition-colors hover:bg-slate-800 hover:text-slate-300 active:bg-slate-700"
+              className="flex min-h-[44px] items-center gap-1 rounded-lg px-3 py-2 text-xs text-slate-500 transition-colors hover:bg-app-surface-muted hover:text-slate-300 active:bg-slate-700"
               data-testid={selectors.commandPost.decisionStream.navSkip}
             >
               <SkipForward className="h-4 w-4" />
@@ -333,7 +331,7 @@ export function DecisionStreamView({
             <button
               type="button"
               onClick={snoozeParent}
-              className="flex min-h-[44px] items-center gap-1 rounded-lg px-3 py-2 text-xs text-slate-500 transition-colors hover:bg-slate-800 hover:text-amber-400 active:bg-slate-700"
+              className="flex min-h-[44px] items-center gap-1 rounded-lg px-3 py-2 text-xs text-slate-500 transition-colors hover:bg-app-surface-muted hover:text-amber-400 active:bg-slate-700"
               title="Snooze this item (S)"
               data-testid={selectors.commandPost.decisionStream.navSnooze}
             >
@@ -347,7 +345,7 @@ export function DecisionStreamView({
             disabled={isSaving}
             onClick={advance}
             className={cn(
-              "flex min-h-[44px] items-center gap-1 rounded-lg px-4 py-2.5 text-sm font-medium text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200 active:bg-slate-700",
+              "flex min-h-[44px] items-center gap-1 rounded-lg px-4 py-2.5 text-sm font-medium text-app-muted-foreground transition-colors hover:bg-app-surface-muted hover:text-slate-200 active:bg-slate-700",
               isSaving && "opacity-50 cursor-not-allowed",
             )}
             data-testid={selectors.commandPost.decisionStream.navNext}

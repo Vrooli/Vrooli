@@ -51,6 +51,8 @@ type Provider struct {
 	IncludeExecution     bool
 	CapabilitySubset     []string
 	RetainedEvidenceSets []*scenariovalidationv1.RetainedEvidenceSet
+	RepositoryRoot       string
+	ExternalInputs       []*scenariovalidationv1.ExternalInputRoot
 	Exclude              []string
 	DeliveryMode         string
 	GateEnvVar           string
@@ -173,6 +175,8 @@ type Result struct {
 	// FindingsSummary is the per-severity tally for this phase (non-nil whenever
 	// an assessment was returned; all-zero for a clean phase).
 	FindingsSummary *runspb.PhaseFindingsSummary
+	GateApplied     *bool
+	GateFindingIDs  []string
 }
 
 type Client interface {
@@ -254,6 +258,8 @@ func Run(ctx context.Context, provider Provider, targetScenario, scenarioPath st
 		IncludeExecution:     provider.IncludeExecution,
 		CapabilitySubset:     append([]string(nil), provider.CapabilitySubset...),
 		RetainedEvidenceSets: sharedevidence.CloneRetainedSets(provider.RetainedEvidenceSets),
+		RepositoryRoot:       strings.TrimSpace(provider.RepositoryRoot),
+		ExternalInputs:       cloneExternalInputs(provider.ExternalInputs),
 	})
 	if provider.BASUnavailableEndpoint != "" {
 		if provider.Phase != "experience" || provider.ProviderScenario != "ui-health" || provider.BASUnavailableEndpoint != testBASUnavailableEndpoint {
@@ -277,6 +283,18 @@ func Run(ctx context.Context, provider Provider, targetScenario, scenarioPath st
 		return failure(provider, targetScenario, shared.FailureClassSystem, errors.New("provider returned an empty validation response"), "")
 	}
 	return translate(provider, targetScenario, resp.Msg)
+}
+
+func cloneExternalInputs(inputs []*scenariovalidationv1.ExternalInputRoot) []*scenariovalidationv1.ExternalInputRoot {
+	cloned := make([]*scenariovalidationv1.ExternalInputRoot, 0, len(inputs))
+	for _, input := range inputs {
+		if input != nil {
+			cloned = append(cloned, &scenariovalidationv1.ExternalInputRoot{
+				Name: input.GetName(), Path: input.GetPath(), Inputs: append([]string(nil), input.GetInputs()...), Files: append([]string(nil), input.GetFiles()...),
+			})
+		}
+	}
+	return cloned
 }
 
 // RunTarget invokes the typed validation RPC for a non-legacy target. The
@@ -870,11 +888,18 @@ func applyGate(provider Provider, scenario string, resp *scenariovalidationv1.Va
 	if invalid != "" {
 		out.Observations = append(out.Observations, shared.NewWarningObservation(invalid))
 	}
-	gateable := gateableFindings(native, out.Findings)
+	gateable, gateIDs := gateableFindings(native, out.Findings)
 	out.Summary.GatedBlockers = gateable
-	if !shouldGate(mode, native, gateable) {
+	gated := shouldGate(mode, native, gateable)
+	if mode != GateModeHighConfidence || native != nil && (native.GetAuthorityConfidence() == auditv1.AuthorityConfidence_AUTHORITY_CONFIDENCE_HIGH ||
+		native.GetAuthorityConfidence() == auditv1.AuthorityConfidence_AUTHORITY_CONFIDENCE_MEDIUM ||
+		native.GetAuthorityConfidence() == auditv1.AuthorityConfidence_AUTHORITY_CONFIDENCE_LOW) {
+		out.GateApplied = &gated
+	}
+	if !gated {
 		return
 	}
+	out.GateFindingIDs = gateIDs
 	out.Success = false
 	out.FailureClass = shared.FailureClassTestFailure
 	out.Error = fmt.Errorf("%d deterministic %s finding(s) gated by %s=%s", gateable, provider.Phase, provider.GateEnvVar, mode)
@@ -1063,44 +1088,49 @@ func shouldGate(mode GateMode, native *auditv1.AuditRunResponse, gateable int) b
 	}
 }
 
-func gateableFindings(native *auditv1.AuditRunResponse, findings []*architecturev1.ArchitectureFinding) int {
+func gateableFindings(native *auditv1.AuditRunResponse, findings []*architecturev1.ArchitectureFinding) (int, []string) {
+	var ids []string
 	if native != nil {
-		total := 0
 		for _, finding := range native.GetFindings() {
-			if finding == nil {
-				continue
-			}
-			if isAdvisoryIntentFinding(finding.GetType()) {
-				continue
-			}
-			if finding.GetFindingClass() != cartosharedv1.FindingClass_FINDING_CLASS_DETERMINISTIC {
+			if finding == nil || isAdvisoryIntentFinding(finding.GetType()) ||
+				finding.GetFindingClass() != cartosharedv1.FindingClass_FINDING_CLASS_DETERMINISTIC {
 				continue
 			}
 			switch finding.GetSeverity() {
 			case cartosharedv1.Severity_SEVERITY_ERROR, cartosharedv1.Severity_SEVERITY_BLOCKER:
-				total++
+				ids = append(ids, finding.GetStableId())
 			}
 		}
-		return total
+	} else {
+		for _, finding := range findings {
+			if finding == nil || isAdvisoryIntentFinding(finding.GetCode()) ||
+				finding.GetFindingClass() != architecturev1.FindingClass_FINDING_CLASS_DETERMINISTIC {
+				continue
+			}
+			switch finding.GetSeverity() {
+			case architecturev1.FindingSeverity_FINDING_SEVERITY_ERROR, architecturev1.FindingSeverity_FINDING_SEVERITY_BLOCKER:
+				ids = append(ids, finding.GetStableId())
+			}
+		}
 	}
-	total := 0
+	// Only export attribution when every gate occurrence has exactly one
+	// counterpart in the canonical findings artifact.
+	occurrences := make(map[string]int, len(findings))
+	gateable := make(map[string]bool, len(ids))
 	for _, finding := range findings {
-		if finding == nil {
-			continue
-		}
-		if isAdvisoryIntentFinding(finding.GetCode()) {
-			continue
-		}
-		if finding.GetFindingClass() != architecturev1.FindingClass_FINDING_CLASS_DETERMINISTIC {
-			continue
-		}
-		switch finding.GetSeverity() {
-		case architecturev1.FindingSeverity_FINDING_SEVERITY_ERROR,
-			architecturev1.FindingSeverity_FINDING_SEVERITY_BLOCKER:
-			total++
-		}
+		id := finding.GetStableId()
+		occurrences[id]++
+		gateable[id] = finding.GetSeverity() == architecturev1.FindingSeverity_FINDING_SEVERITY_ERROR ||
+			finding.GetSeverity() == architecturev1.FindingSeverity_FINDING_SEVERITY_BLOCKER
 	}
-	return total
+	seen := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		if id == "" || seen[id] || occurrences[id] != 1 || !gateable[id] {
+			return len(ids), nil
+		}
+		seen[id] = true
+	}
+	return len(ids), ids
 }
 
 func isAdvisoryIntentFinding(code string) bool {

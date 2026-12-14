@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { DocsSidebar } from "./DocsSidebar";
-import { MarkdownViewer } from "./MarkdownViewer";
+import { DocumentViewer } from "./DocumentViewer";
 import { useDocsManifest, useDocContent } from "../../hooks/useDocs";
 
 export function DocsPage() {
@@ -77,7 +77,7 @@ export function DocsPage() {
           onSearchChange={setSearchQuery}
         />
 
-        <MarkdownViewer
+        <DocumentViewer
           content={content ?? ""}
           path={selectedPath ?? ""}
           isLoading={contentLoading || manifestLoading}
@@ -89,4 +89,4 @@ export function DocsPage() {
   );
 }
 
-export { DocsSidebar, MarkdownViewer };
+export { DocsSidebar, DocumentViewer };

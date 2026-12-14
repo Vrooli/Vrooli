@@ -12,6 +12,11 @@ const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
 function parse(value: string): Date | null {
+  // Policy observations and other provenance facts are calendar dates, not
+  // instants. `new Date("2026-12-14")` is UTC midnight and renders as the
+  // previous day for operators west of UTC.
+  const calendar = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (calendar) return new Date(Number(calendar[1]), Number(calendar[2]) - 1, Number(calendar[3]));
   const at = Date.parse(value);
   return Number.isFinite(at) ? new Date(at) : null;
 }
@@ -27,6 +32,16 @@ export function formatDateTime(value: string, locale: Locale): string {
 export function formatDate(value: string, locale: Locale): string {
   const date = parse(value);
   return date ? new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(date) : "";
+}
+
+/** Keep older years explicit in compact lists, including across New Year. */
+export function formatListTime(value: string, locale: Locale, now = Date.now()): string {
+  const date = parse(value);
+  if (!date) return "";
+  const age = now - date.getTime();
+  if (age >= 0 && age < DAY_MS) return formatShortDuration(age, locale);
+  if (date.getFullYear() !== new Date(now).getFullYear()) return formatDate(value, locale);
+  return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(date);
 }
 
 /** A time today, or its weekday and time, because "08:47 PM" alone reads as tonight. */

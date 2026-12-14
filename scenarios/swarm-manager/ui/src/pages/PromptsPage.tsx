@@ -5,7 +5,7 @@ import { useActionMutation } from "../hooks/useActionMutation";
 import { BottomSheet } from "../components/ui/bottom-sheet";
 import { ErrorState } from "../components/ui/error-state";
 import { PageLoadingState } from "../components/ui/loading-states";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
+import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import { SkillsPanel } from "../components/prompts/SkillsPanel";
 import { PromptCatalog } from "../components/prompts/PromptCatalog";
 import { PromptEditor } from "../components/prompts/PromptEditor";
@@ -191,54 +191,65 @@ export function PromptsPage() {
   // --- Render ---
   return (
     <div className="space-y-6" data-testid={selectors.prompts.page}>
-      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as PromptTab)}>
-        <TabsList data-testid={selectors.prompts.tabs}>
-          <TabsTrigger value="catalog" data-testid={selectors.prompts.tabMap}>Prompt Catalog</TabsTrigger>
-          <TabsTrigger value="viewer" data-testid={selectors.prompts.tabViewer}>Skills Viewer</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="catalog" data-testid={selectors.prompts.mapPanel}>
-          <PromptCatalog
-            catalogData={catalogQuery.data ?? []}
-            groupEntries={groupEntries}
-            onOpenInViewer={openInViewer}
-          />
-        </TabsContent>
-
-        <TabsContent value="viewer" data-testid={selectors.prompts.viewerPanel}>
-          <PromptEditor
-            workspaceRef={workspaceRef}
-            skillsPanelRef={skillsPanelRef}
-            skillsPanelStyle={skillsPanelProps.style}
-            isResizing={isResizing}
-            skillsSeparatorProps={skillsSeparatorProps}
-            skillsSidebar={
-              <SkillsPanel
-                skills={skillsQuery.data ?? []}
-                selectedSkillId={selectedSkillId}
-                onSelectSkill={setSelectedSkillId}
+      <Tabs
+        items={[
+          { id: "catalog", label: "Prompt Catalog" },
+          { id: "viewer", label: "Skills Viewer" },
+        ]}
+        active={activeTab}
+        onChange={(value) => setActiveTab(value as PromptTab)}
+        ariaLabel="Prompt sections"
+        testId={selectors.prompts.tabs}
+        itemTestId={(id) => (id === "catalog" ? selectors.prompts.tabMap : selectors.prompts.tabViewer)}
+        panels={{
+          catalog: (
+            <div data-testid={selectors.prompts.mapPanel}>
+              <PromptCatalog
+                catalogData={catalogQuery.data ?? []}
+                groupEntries={groupEntries}
+                onOpenInViewer={openInViewer}
               />
-            }
-            selectedSkill={selectedSkill}
-            skillLoading={skillQuery.isLoading}
-            content={content}
-            onContentChange={setContent}
-            markdownView={markdownView}
-            onToggleMarkdownView={() => setMarkdownView((prev) => (prev === "rendered" ? "raw" : "rendered"))}
-            markdownPreviewSource={markdownPreviewSource}
-            onSaveDraft={() => updateMutation.mutate({ draft: true, nextContent: content })}
-            onPublish={() => updateMutation.mutate({ draft: false, nextContent: content })}
-            updatePending={updateMutation.isPending}
-            onShowMobileSkills={() => setShowMobileSkills(true)}
-            versions={versionsQuery.data?.versions ?? []}
-            comparisonVersion={comparisonVersion}
-            onCompare={setComparisonVersion}
-            onRollback={(version) => revertMutation.mutate(version)}
-            revertPending={revertMutation.isPending}
-            diffLines={diffLines}
-          />
-        </TabsContent>
-      </Tabs>
+            </div>
+          ),
+          viewer: (
+            <div data-testid={selectors.prompts.viewerPanel}>
+              <PromptEditor
+                workspaceRef={workspaceRef}
+                skillsPanelRef={skillsPanelRef}
+                skillsPanelStyle={skillsPanelProps.style}
+                isResizing={isResizing}
+                skillsSeparatorProps={skillsSeparatorProps}
+                skillsSidebar={
+                  <SkillsPanel
+                    skills={skillsQuery.data ?? []}
+                    selectedSkillId={selectedSkillId}
+                    onSelectSkill={setSelectedSkillId}
+                  />
+                }
+                selectedSkill={selectedSkill}
+                skillLoading={skillQuery.isLoading}
+                content={content}
+                onContentChange={setContent}
+                markdownView={markdownView}
+                onToggleMarkdownView={() =>
+                  setMarkdownView((prev) => (prev === "rendered" ? "raw" : "rendered"))
+                }
+                markdownPreviewSource={markdownPreviewSource}
+                onSaveDraft={() => updateMutation.mutate({ draft: true, nextContent: content })}
+                onPublish={() => updateMutation.mutate({ draft: false, nextContent: content })}
+                updatePending={updateMutation.isPending}
+                onShowMobileSkills={() => setShowMobileSkills(true)}
+                versions={versionsQuery.data?.versions ?? []}
+                comparisonVersion={comparisonVersion}
+                onCompare={setComparisonVersion}
+                onRollback={(version) => revertMutation.mutate(version)}
+                revertPending={revertMutation.isPending}
+                diffLines={diffLines}
+              />
+            </div>
+          ),
+        }}
+      />
 
       <BottomSheet
         isOpen={showMobileSkills}

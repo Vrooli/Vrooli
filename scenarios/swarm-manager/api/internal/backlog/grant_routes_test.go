@@ -28,6 +28,7 @@ func TestInteractiveGrantCannotReachUnreviewedMutations(t *testing.T) {
 		{http.MethodDelete, "/api/v1/backlog/execute/item", "/api/v1/backlog/{kind}/{name}", 403},
 		{http.MethodPost, apiconnect.GoalServiceCloseOutGoalProcedure, apiconnect.GoalServiceCloseOutGoalProcedure, 403},
 		{http.MethodPost, apiconnect.BacklogServiceDecideAttemptProcedure, apiconnect.BacklogServiceDecideAttemptProcedure, 403},
+		{http.MethodPost, apiconnect.ExecutionServiceListExecutionsProcedure, apiconnect.ExecutionServiceListExecutionsProcedure, 204},
 		{http.MethodPost, apiconnect.GoalServiceUpdateGoalProcedure, apiconnect.GoalServiceUpdateGoalProcedure, 204},
 		{http.MethodPost, apiconnect.BacklogServiceArchiveTerminalItemsProcedure, apiconnect.BacklogServiceArchiveTerminalItemsProcedure, 204},
 		{http.MethodPost, "/api/v1/agent-sessions/sess/proposals/prop/reissue-decision-request", "/api/v1/agent-sessions/{session_id}/proposals/{proposal_id}/reissue-decision-request", 204},

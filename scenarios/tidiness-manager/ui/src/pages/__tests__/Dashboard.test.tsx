@@ -183,11 +183,11 @@ describe('Dashboard', () => {
     renderDashboard();
 
     // Should show spinner initially
-    expect(screen.getByTestId('spinner')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
 
     // Wait for data to load
     await waitFor(() => {
-      expect(screen.queryByTestId('spinner')).not.toBeInTheDocument();
+      expect(screen.queryByRole('status', { name: 'Loading' })).not.toBeInTheDocument();
       expect(screen.getByText('test-scenario-1')).toBeInTheDocument();
     });
   });

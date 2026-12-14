@@ -3,6 +3,7 @@ package execution
 import (
 	"bufio"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,12 +17,15 @@ import (
 	"sync"
 	"time"
 
+	"test-genie/internal/artifactreader"
 	"test-genie/internal/orchestrator"
 	"test-genie/internal/orchestrator/phases"
 	sharedartifacts "test-genie/internal/shared/artifacts"
+	"test-genie/internal/sourcebundle"
 
 	"github.com/google/uuid"
 	"github.com/vrooli/envkit-go"
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 // EvidenceProducerCommand is copied from a validated descriptor by the
@@ -34,6 +38,43 @@ type EvidenceProducerCommand struct {
 	MaximumOutputBytes               int64
 	MutatesLifecycle                 bool
 	DescriptorDigest, SourceIdentity string
+	S2DArtifact                      *S2DArtifactInput
+	CloudTargetVerification          map[string]string
+}
+
+// S2DArtifactInput is copied only from the frozen, admitted validation intent.
+type S2DArtifactInput struct {
+	ObjectID, Digest    string
+	SourceReleaseDigest string
+	Qualification       artifactreader.QualificationIdentity
+}
+
+type CandidateSourceBundleReader interface {
+	Materialize(context.Context, string, string, string) (sourcebundle.SourceIdentity, error)
+}
+
+type CandidateSourceDependencyInstaller interface {
+	Install(context.Context, string) error
+}
+
+type CandidateArtifactReader interface {
+	Read(context.Context, string, string, artifactreader.QualificationIdentity, io.Writer) error
+}
+
+const maximumCandidateArtifactBytes = int64(4 << 30)
+
+type candidateArtifactLimitWriter struct {
+	w io.Writer
+	n int64
+}
+
+func (w *candidateArtifactLimitWriter) Write(p []byte) (int, error) {
+	if int64(len(p)) > maximumCandidateArtifactBytes-w.n {
+		return 0, errors.New("S2D candidate artifact exceeds the 4 GiB staging limit")
+	}
+	n, err := w.w.Write(p)
+	w.n += int64(n)
+	return n, err
 }
 
 type boundedLog struct {
@@ -82,7 +123,7 @@ type producerLogMetadata struct {
 	CompletedAt         time.Time `json:"completedAt"`
 }
 
-func (s *SuiteExecutionService) runEvidenceProducer(ctx context.Context, input SuiteExecutionInput) (*orchestrator.SuiteExecutionResult, error) {
+func (s *SuiteExecutionService) runEvidenceProducer(ctx context.Context, input SuiteExecutionInput) (result *orchestrator.SuiteExecutionResult, runErr error) {
 	command := input.EvidenceProducer
 	if command == nil || len(command.Argv) == 0 || command.Timeout <= 0 || command.MaximumOutputBytes <= 0 {
 		return nil, errors.New("pinned evidence producer command is incomplete")
@@ -90,11 +131,74 @@ func (s *SuiteExecutionService) runEvidenceProducer(ctx context.Context, input S
 	if runtime.GOOS != "linux" {
 		return nil, errors.New("evidence producer containment is supported only on Linux")
 	}
+	ctx, cancel := context.WithTimeout(ctx, command.Timeout)
+	defer cancel()
 	if err := preflightBubblewrap(ctx); err != nil {
 		return nil, fmt.Errorf("evidence producer containment unavailable: %w", err)
 	}
 	if input.ArtifactRoot == "" || input.Request.RunID == "" {
 		return nil, errors.New("evidence producer run artifact identity is missing")
+	}
+	var artifactPath string
+	var sourceTree string
+	defer func() {
+		if sourceTree != "" {
+			if err := os.RemoveAll(sourceTree); err != nil {
+				runErr = errors.Join(runErr, fmt.Errorf("remove staged S2C qualification source: %w", err))
+			}
+		}
+		if artifactPath == "" {
+			return
+		}
+		if err := os.Remove(artifactPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+			runErr = errors.Join(runErr, fmt.Errorf("remove staged S2D candidate artifact: %w", err))
+		}
+	}()
+	producerWorkingDirectory := command.WorkingDirectory
+	if command.S2DArtifact != nil {
+		if s.artifactReader == nil {
+			return nil, errors.New("S2D candidate artifact reader is unavailable")
+		}
+		if command.Provider != "landing-page-business-suite" || command.Name != "journey-qualification" {
+			return nil, errors.New("S2D candidate artifact is only admitted for LPBS journey qualification")
+		}
+		if strings.TrimSpace(command.S2DArtifact.SourceReleaseDigest) == "" || s.sourceBundleReader == nil {
+			return nil, errors.New("LPBS journey qualification requires the admitted S2C source release and verified source bundle reader")
+		}
+		sourceTree, err := os.MkdirTemp("", "test-genie-lpbs-source-*")
+		if err != nil {
+			return nil, fmt.Errorf("create private LPBS source tree: %w", err)
+		}
+		identity, sourceErr := s.sourceBundleReader.Materialize(ctx, command.S2DArtifact.SourceReleaseDigest, command.S2DArtifact.Qualification.CandidateCommit, sourceTree)
+		if sourceErr != nil {
+			return nil, fmt.Errorf("materialize admitted S2C source release: %w", sourceErr)
+		}
+		if identity.ReleaseDigest != command.S2DArtifact.SourceReleaseDigest || identity.Commit != command.S2DArtifact.Qualification.CandidateCommit || identity.Dirty || identity.Snapshot == "" || !validHexDigest(identity.ContentManifestSHA256) {
+			return nil, errors.New("materialized S2C source identity differs from the admitted LPBS qualification")
+		}
+		if s.sourceDependencyInstaller == nil {
+			return nil, errors.New("LPBS candidate dependency installer is unavailable")
+		}
+		if err := s.sourceDependencyInstaller.Install(ctx, sourceTree); err != nil {
+			return nil, fmt.Errorf("install locked LPBS UI dependencies from the offline cache: %w", err)
+		}
+		producerWorkingDirectory = filepath.Join(sourceTree, "scenarios", "landing-page-business-suite")
+		f, err := os.CreateTemp("", "test-genie-s2d-artifact-*")
+		if err != nil {
+			return nil, fmt.Errorf("create candidate artifact staging file: %w", err)
+		}
+		artifactPath = f.Name()
+		if err = f.Chmod(0o600); err == nil {
+			err = s.artifactReader.Read(ctx, command.S2DArtifact.ObjectID, command.S2DArtifact.Digest, command.S2DArtifact.Qualification, &candidateArtifactLimitWriter{w: f})
+		}
+		closeErr := f.Close()
+		if err != nil || closeErr != nil {
+			var retrieveErr error
+			if err != nil {
+				retrieveErr = fmt.Errorf("retrieve admitted S2D candidate artifact: %w", err)
+			}
+			return nil, errors.Join(retrieveErr, closeErr)
+		}
 	}
 	started := time.Now().UTC()
 	artifactDir := sharedartifacts.RunDir(input.ArtifactRoot, input.Request.RunID)
@@ -112,13 +216,15 @@ func (s *SuiteExecutionService) runEvidenceProducer(ctx context.Context, input S
 		logLimit = 1 << 20
 	}
 	bounded := &boundedLog{w: logFile, limit: logLimit}
-	working, err := filepath.EvalSymlinks(command.WorkingDirectory)
-	if err != nil || working != command.WorkingDirectory {
+	working, err := filepath.EvalSymlinks(producerWorkingDirectory)
+	if err != nil || working != producerWorkingDirectory {
 		return nil, errors.Join(errors.New("producer working directory changed after admission"), logFile.Close())
 	}
-	ctx, cancel := context.WithTimeout(ctx, command.Timeout)
-	defer cancel()
-	cmd, ready, release, finishGate, closePipes, stdoutDone, gateErr := containedProducerCommand(ctx, working, command.MaximumOutputBytes, command.Argv, bounded)
+	containerWorking := working
+	if sourceTree != "" {
+		containerWorking = "/dev/shm/tg-source/scenarios/landing-page-business-suite"
+	}
+	cmd, ready, release, finishGate, closePipes, stdoutDone, gateErr := containedProducerCommandWithEnv(ctx, containerWorking, command.MaximumOutputBytes, command.Argv, bounded, command.CloudTargetVerification, artifactPath, sourceTree)
 	if gateErr != nil {
 		return nil, errors.Join(gateErr, logFile.Close())
 	}
@@ -190,7 +296,7 @@ func (s *SuiteExecutionService) runEvidenceProducer(ctx context.Context, input S
 		return nil, err
 	}
 	completed := time.Now().UTC()
-	result := &orchestrator.SuiteExecutionResult{RunID: input.Request.RunID, ScenarioName: input.Request.ScenarioName, ArtifactDir: artifactDir, RequestedAt: input.Request.RequestedAt, StartedAt: started, CompletedAt: completed, Success: true, Verdict: "PRODUCER_COMPLETED", FailureReason: "", RequestedPhases: []string{}, PlannedPhases: []string{}}
+	result = &orchestrator.SuiteExecutionResult{RunID: input.Request.RunID, ScenarioName: input.Request.ScenarioName, ArtifactDir: artifactDir, RequestedAt: input.Request.RequestedAt, StartedAt: started, CompletedAt: completed, Success: true, Verdict: "PRODUCER_COMPLETED", FailureReason: "", RequestedPhases: []string{}, PlannedPhases: []string{}}
 	if s.executions == nil {
 		return nil, errors.New("suite execution repository is not configured")
 	}
@@ -205,6 +311,9 @@ type producerReady struct {
 }
 
 func containedHostChildPID(ownerPID int) (int, error) {
+	if runtime.GOOS != "linux" {
+		return 0, errors.New("evidence producer process inspection is supported only on Linux")
+	}
 	data, err := os.ReadFile(fmt.Sprintf("/proc/%d/task/%d/children", ownerPID, ownerPID))
 	if err != nil {
 		return 0, err
@@ -231,13 +340,33 @@ func containedHostChildPID(ownerPID int) (int, error) {
 	return pid, nil
 }
 
-func containedProducerCommand(ctx context.Context, working string, outputLimit int64, argv []string, output io.Writer) (*exec.Cmd, <-chan producerReady, func() error, func(), func(), <-chan error, error) {
+func containedProducerCommand(ctx context.Context, working string, outputLimit int64, argv []string, output io.Writer, artifactPath ...string) (*exec.Cmd, <-chan producerReady, func() error, func(), func(), <-chan error, error) {
+	return containedProducerCommandWithEnv(ctx, working, outputLimit, argv, output, nil, artifactPath...)
+}
+
+func containedProducerCommandWithEnv(ctx context.Context, working string, outputLimit int64, argv []string, output io.Writer, targetEnv map[string]string, artifactPath ...string) (*exec.Cmd, <-chan producerReady, func() error, func(), func(), <-chan error, error) {
+	if runtime.GOOS != "linux" {
+		return nil, nil, nil, nil, nil, nil, errors.New("evidence producer containment is supported only on Linux")
+	}
 	ready := make(chan producerReady, 1)
 	stdoutGate := make(chan struct{})
 	scratchMount, outputMount := "/dev/shm/tg-scratch", "/dev/shm/tg-output"
 	path := trustedProducerPath()
 	moduleCache := trustedGoModuleCache()
 	args := []string{"--die-with-parent", "--unshare-pid", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--dir", scratchMount, "--size", "536870912", "--tmpfs", scratchMount, "--dir", outputMount, "--size", strconv.FormatInt(outputLimit, 10), "--tmpfs", outputMount, "--clearenv", "--setenv", "PATH", path, "--setenv", "HOME", scratchMount, "--setenv", "TMPDIR", scratchMount, "--setenv", "GOCACHE", scratchMount + "/go-build", "--setenv", "GOPROXY", "off", "--setenv", "GOTOOLCHAIN", "local"}
+	if len(artifactPath) > 0 && artifactPath[0] != "" {
+		const mountPath = "/dev/shm/tg-next.AppImage"
+		args = append(args, "--ro-bind", artifactPath[0], mountPath, "--setenv", "J10_NEXT_APPIMAGE", mountPath)
+	}
+	if len(artifactPath) > 1 && artifactPath[1] != "" {
+		const mountPath = "/dev/shm/tg-source"
+		args = append(args, "--dir", mountPath, "--ro-bind", artifactPath[1], mountPath)
+	}
+	for _, name := range []string{"TG_DEPLOYMENT_ID", "TG_TARGET_KEY", "TG_HTTPS_ORIGIN", "TG_EXPECTED_S2C_RELEASE_DIGEST", "TG_EXPECTED_DEPLOYED_BUNDLE_SHA256"} {
+		if value := targetEnv[name]; value != "" {
+			args = append(args, "--setenv", name, value)
+		}
+	}
 	if moduleCache != "" {
 		args = append(args, "--setenv", "GOMODCACHE", moduleCache)
 	}
@@ -298,6 +427,9 @@ func trustedGoModuleCache() string {
 }
 
 func publishProducerOutput(root *os.File, destination string, limit int64) error {
+	if runtime.GOOS != "linux" {
+		return errors.New("evidence producer output publication is supported only on Linux")
+	}
 	parent := filepath.Dir(destination)
 	if err := os.MkdirAll(parent, 0o700); err != nil {
 		return err
@@ -317,7 +449,11 @@ func publishProducerOutput(root *os.File, destination string, limit int64) error
 	for len(queue) > 0 {
 		cur := queue[0]
 		queue = queue[1:]
-		dir := filepath.Join("/proc/self/fd", fmt.Sprint(root.Fd()), cur.src)
+		dir, err := producerOutputFDPath(root.Fd(), cur.src)
+		if err != nil {
+			_ = os.RemoveAll(tmp)
+			return err
+		}
 		directory, err := os.Open(dir)
 		if err != nil {
 			_ = os.RemoveAll(tmp)
@@ -396,18 +532,31 @@ func publishProducerOutput(root *os.File, destination string, limit int64) error
 func trustedProducerPath() string {
 	entries := filepath.SplitList(os.Getenv("PATH"))
 	if home, err := os.UserHomeDir(); err == nil {
-		entries = append(entries, filepath.Join(home, ".vrooli", "bin"))
+		if bin, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin); err == nil {
+			entries = append(entries, bin)
+		}
 	}
 	return strings.Join(entries, string(os.PathListSeparator))
 }
 
 func preflightBubblewrap(ctx context.Context) error {
+	if runtime.GOOS != "linux" {
+		return errors.New("evidence producer containment is supported only on Linux")
+	}
 	probe := exec.CommandContext(ctx, "bwrap", "--die-with-parent", "--unshare-pid", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--", "/bin/true")
 	output, err := probe.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("bubblewrap PID namespace probe failed: %w: %s", err, strings.TrimSpace(string(output)))
 	}
 	return nil
+}
+
+func validHexDigest(value string) bool {
+	if len(value) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil
 }
 
 // CheckEvidenceProducerContainment fails closed when the whole-tree Linux

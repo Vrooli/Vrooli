@@ -144,11 +144,9 @@ export function Sidebar({
         className={cn(
           "fixed inset-0 z-50 flex w-full flex-col border-r border-slate-200/20 bg-slate-950 shadow-2xl",
           "md:relative md:z-auto md:w-auto md:shrink-0 md:shadow-none",
+          "[touch-action:manipulation]",
         )}
-        style={{
-          touchAction: "manipulation",
-          ...desktopStyle,
-        }}
+        style={{ ...desktopStyle }}
         data-testid="sidebar"
       >
         {/* Header */}
@@ -178,7 +176,7 @@ export function Sidebar({
                   <button
                     type="button"
                     onClick={createAction.onClick}
-                    className="inline-flex h-6 w-6 items-center justify-center rounded text-slate-400 transition-colors hover:bg-slate-700/70 hover:text-slate-100"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded text-app-muted-foreground transition-colors hover:bg-slate-700/70 hover:text-slate-100"
                     title={createAction.label}
                     aria-label={createAction.label}
                     data-testid="sidebar-create-current"

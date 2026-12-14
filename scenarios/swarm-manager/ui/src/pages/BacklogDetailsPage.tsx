@@ -493,7 +493,7 @@ export function BacklogDetailsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-medium text-cyan-200">Auto-filer suggestion</h3>
-          <p className="mt-1 text-xs text-slate-400">Accept to add it to the backlog, or dismiss to archive and remember the finding.</p>
+          <p className="mt-1 text-xs text-app-muted-foreground">Accept to add it to the backlog, or dismiss to archive and remember the finding.</p>
         </div>
         <div className="flex items-center gap-2">
           <Button

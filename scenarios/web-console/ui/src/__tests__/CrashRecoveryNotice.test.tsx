@@ -6,8 +6,8 @@ import BannerRegion from "../components/banners/BannerRegion";
 import { useCrashRecoveryBanner } from "../components/banners/useRecoveryBanners";
 import { INSTANT_DAMPING } from "../components/banners/damping";
 
-const listMock = vi.hoisted(() => vi.fn());
-vi.mock("../api/sessions", () => ({ listRecoverableSessions: listMock }));
+const countMock = vi.hoisted(() => vi.fn());
+vi.mock("../api/sessions", () => ({ countRecoverableSessions: countMock }));
 
 function Host({ onOpenArchive }: { onOpenArchive: () => void }) {
   return <BannerRegion banners={[useCrashRecoveryBanner(onOpenArchive)]} damping={INSTANT_DAMPING} />;
@@ -15,21 +15,18 @@ function Host({ onOpenArchive }: { onOpenArchive: () => void }) {
 
 describe("crash recovery banner", () => {
   beforeEach(() => {
-    listMock.mockReset();
+    countMock.mockReset();
   });
 
   it("renders nothing when no crash orphans exist", async () => {
-    listMock.mockResolvedValue([]);
+    countMock.mockResolvedValue(0);
     const { container } = render(<Host onOpenArchive={vi.fn()} />);
-    await waitFor(() => { expect(listMock).toHaveBeenCalled(); });
+    await waitFor(() => { expect(countMock).toHaveBeenCalled(); });
     expect(container.querySelector("[data-testid='crash-recovery-notice']")).toBeNull();
   });
 
   it("reports the count compactly and opens the archive", async () => {
-    listMock.mockResolvedValue([
-      { id: "one", agent_type: "codex", recoverable: true },
-      { id: "two", agent_type: "grok", recoverable: false },
-    ]);
+    countMock.mockResolvedValue(2);
     const onOpenArchive = vi.fn();
     render(<Host onOpenArchive={onOpenArchive} />);
     const notice = await screen.findByTestId("crash-recovery-notice");
@@ -42,13 +39,14 @@ describe("crash recovery banner", () => {
   });
 
   it("keeps the latest archive refresh when requests finish out of order", async () => {
-    let resolveInitial!: (rows: unknown[]) => void;
-    listMock.mockReturnValueOnce(new Promise((resolve) => { resolveInitial = resolve; }));
-    listMock.mockResolvedValueOnce([{ id: "one" }]);
+    let resolveInitial!: (total: number) => void;
+    countMock.mockReturnValueOnce(new Promise((resolve) => { resolveInitial = resolve; }));
+    countMock.mockResolvedValueOnce(1);
     render(<Host onOpenArchive={vi.fn()} />);
     act(() => window.dispatchEvent(new Event("web-console:recoverable-changed")));
     expect(await screen.findByTestId("crash-recovery-notice")).toBeInTheDocument();
-    await act(async () => { resolveInitial([]); });
+    expect(countMock.mock.calls[0]?.[0].aborted).toBe(true);
+    await act(async () => { resolveInitial(0); });
     expect(screen.getByTestId("crash-recovery-notice")).toBeInTheDocument();
   });
 

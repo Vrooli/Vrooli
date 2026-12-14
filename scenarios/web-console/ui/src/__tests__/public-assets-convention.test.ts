@@ -31,6 +31,7 @@ interface ManifestIcon {
 }
 
 interface WebManifest {
+  display?: string;
   background_color?: string;
   name?: string;
   short_name?: string;
@@ -142,6 +143,13 @@ describe("public-assets convention: web-console branding/PWA/OG under /public/",
     ];
     for (const pattern of rootRefs) {
       expect(pattern.test(INDEX_HTML), `root-level asset ref matched ${pattern}`).toBe(false);
+    }
+  });
+
+  it("requests a standalone launch without Safari controls", () => {
+    expect(readManifest().display).toBe("standalone");
+    for (const name of ["mobile-web-app-capable", "apple-mobile-web-app-capable"]) {
+      expect(INDEX_HTML).toContain(`name="${name}" content="yes"`);
     }
   });
 

@@ -18,8 +18,6 @@ describe("useWorkspaceStore action surface", () => {
     expect(s.setActivePane("a")).toBe(true);
     expect(s.setActivePane("a")).toBe(false);
     s.setAppearanceModalPane("a");
-    s.setMinimapVisible(false);
-    s.setDisplayMode("tabs");
     s.setToolbarPreset("dense");
     s.updateToolbarPrefs({ maxRows: 1 });
     s.setToolbarControlEnabled("ai", true);
@@ -67,9 +65,6 @@ describe("useWorkspaceStore action surface", () => {
     s.addRecentHeaderColor("#fff|#000");
     s.toggleModifier("ctrl");
     s.clearModifiers();
-    s.setColumnFractions([0.5, 0.5]);
-    s.setRowFractions([1]);
-    s.resetLayout();
     s.setGroups([{ id: "g", name: "G", color: "#123456", isCollapsed: false }]);
     s.setPaneGroup("a", "g");
     s.toggleGroupCollapsed("g");
@@ -78,7 +73,6 @@ describe("useWorkspaceStore action surface", () => {
     s.addGroup({ id: "g2", name: "G2", color: "#000", isCollapsed: false });
     s.removePane("b");
     const result = useWorkspaceStore.getState();
-    expect(result.displayMode).toBe("tabs");
     expect(result.deviceFontSize.a).toBe(20);
     expect(result.viewerCounts.a).toBe(2);
     expect(result.modifiers).toEqual({ ctrl: false, alt: false, shift: false });

@@ -1,3 +1,4 @@
+import { newRequestId } from "../lib/requestId";
 // Connect-RPC client + wrappers for the AI domain.
 
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
@@ -42,10 +43,6 @@ export const revokeAIPrivacyConsent = (grantID: string) =>
 export const AI_PRIVACY_CONSENT_SESSION_KEY = "web-console.ai.remote-consent-receipt";
 export const AI_PRIVACY_CONSENT_SOURCE_SESSION_KEY = "web-console.ai.remote-consent-source";
 
-function newAIRequestID(): string {
-  return crypto.randomUUID();
-}
-
 type CommandAttempt = { root: string; scope: string };
 
 export class AIGenerationError extends APIError {
@@ -73,6 +70,9 @@ function signInScope(token: string): unknown {
 }
 
 async function paidCommandScope(token: string, body: string): Promise<string> {
+  if (!globalThis.crypto?.subtle) {
+    throw new Error("Open Web Console over HTTPS or localhost to protect this AI request against duplicate submissions.");
+  }
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([signInScope(token), body])));
   return "web-console.ai.pending." + Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -91,7 +91,7 @@ export async function generateAICommand(prompt: string, context?: string, option
   }
   const savedRoot = scope ? window.sessionStorage.getItem(scope) : null;
   const paid = Boolean(scope && (options?.retry || savedRoot || receiptSource === "vrooli-credits"));
-  const root = options?.retry?.root ?? (!options?.fresh && savedRoot ? savedRoot : newAIRequestID());
+  const root = options?.retry?.root ?? (!options?.fresh && savedRoot ? savedRoot : newRequestId());
   const attempt = paid ? { root, scope } : undefined;
   const headers = new Headers({ "Content-Type": "application/json", "X-Idempotency-Key": root });
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
@@ -169,7 +169,7 @@ export async function generateAISuggestions(prompt: string, context?: string): P
   const receipt = window.sessionStorage.getItem(AI_PRIVACY_CONSENT_SESSION_KEY) ?? "";
   const scope = await paidCommandScope(accessToken ?? "anonymous", JSON.stringify(["suggest", normalizedPrompt, normalizedContext]));
   const saved = readSuggestionAttempt(scope);
-  const root = saved?.root ?? newAIRequestID();
+  const root = saved?.root ?? newRequestId();
   const attempt = { root, scope, consentGrant: saved?.consentGrant ?? receipt, consentSource: saved?.consentSource ?? source };
   const headers: Record<string, string> = { "X-Idempotency-Key": root };
   if (attempt.consentGrant && attempt.consentSource) {

@@ -232,7 +232,7 @@ func TestNotificationsProxyUpstreamDownReturns503(t *testing.T) {
 	if err := json.Unmarshal(record.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode error envelope: %v", err)
 	}
-	if body.Code != "notifications_unavailable" || body.Category != "dependency" || body.Retry {
+	if body.Code != "notifications_unavailable" || body.Category != "dependency" || !body.Retry {
 		t.Fatalf("unexpected error envelope: %+v", body)
 	}
 }

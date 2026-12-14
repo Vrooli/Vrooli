@@ -3,17 +3,10 @@
  *
  * Web Console records an agent's messages by reading the transcript that agent
  * writes to disk. For Codex and Grok, finding that transcript depends on the
- * process being started with a session-scoped home directory, and only the
- * governed launcher sets one. A bare `codex --yolo` gets a home only if the
- * PATH shim happens to resolve first — which is a property of the shell the
- * console does not control, and which has silently stopped holding before.
- *
- * The settings editor is the one screen that can say so before the operator
- * finds out from an empty Messages pane, so this classifies a command the way
- * the launcher would run it. It is a static read of the command text: it can
- * be sure a command IS governed, and it can say when one merely *might* be, but
- * it never claims a command is broken — a wrapper script this cannot see into
- * may well do the right thing.
+ * process being started with a session-scoped home. Desktop creates that
+ * home for recognized direct launches. Other machines may rely on PATH.
+ * A saved shortcut can target either, so describe the command only. Actual
+ * capture is confirmed by the running session's transcript reader.
  *
  * [REQ:P0-006b] Configurable Shortcut Entries
  */
@@ -37,9 +30,9 @@ export interface CaptureAssessment {
 }
 
 /** Launchers that materialize a session-scoped agent home before exec. */
-const GOVERNED_FORMS: { pattern: RegExp; via: string }[] = [
-  { pattern: /\bvrooli-agent-launcher\b/, via: "vrooli-agent-launcher" },
-  { pattern: /\bvrooli\s+agent\s+launch\b/, via: "vrooli agent launch" },
+const GOVERNED_FORMS = [
+  { pattern: /^vrooli-agent-launcher\s+--agent(?:=|\s+)([\w-]+)(?:\s|$)/, via: "vrooli-agent-launcher" },
+  { pattern: /^vrooli\s+agent\s+launch\s+--runner(?:=|\s+)([\w-]+)(?:\s|$)/, via: "vrooli agent launch" },
 ];
 
 /**
@@ -58,7 +51,10 @@ export function assessCapture(command: string, agentID: string | undefined): Cap
   if (!agentID) return { verdict: "not-an-agent" };
 
   for (const form of GOVERNED_FORMS) {
-    if (form.pattern.test(text)) return { verdict: "governed", via: form.via };
+    const runner = form.pattern.exec(text)?.[1];
+    if (runner === agentID || (agentID === "claude" && runner === "claude-code")) {
+      return { verdict: "governed", via: form.via };
+    }
   }
   if (HOME_INDEPENDENT_AGENTS.has(agentID)) return { verdict: "independent" };
   return { verdict: "path-dependent" };
@@ -76,9 +72,11 @@ export function governedRewrite(command: string, agentID: string | undefined): s
   if (!text || !agentID) return null;
   if (assessCapture(text, agentID).verdict !== "path-dependent") return null;
 
-  const parts = text.split(/\s+/);
-  // Drop the binary itself; whatever follows is the agent's own arguments.
-  const args = parts.slice(1).filter((part) => part.length > 0);
-  const rewritten = [`vrooli agent launch --runner ${agentID}`, ...args.map((arg) => `--arg=${arg}`)];
-  return rewritten.join(" ");
+  // Changing homes can strand a native resume. Never reinterpret shell
+  // expressions, wrapper scripts, prompts or subcommands as runner flags.
+  if (/[\r\n]/.test(text)) return null;
+  const [binary, ...args] = text.split(/\s+/);
+  if (binary !== agentID || (binary !== "codex" && binary !== "grok")) return null;
+  if (args.some(arg => binary !== "codex" || !["--yolo", "--no-alt-screen"].includes(arg))) return null;
+  return [`vrooli agent launch --runner ${agentID}`, ...args.map(arg => `--arg=${arg}`)].join(" ");
 }

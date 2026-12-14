@@ -3,7 +3,7 @@ import { ArrowLeft, Check, ChevronRight, Globe, Loader2, Monitor, Plus, Smartpho
 import { useTranslation } from "react-i18next";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { ControlBase } from "@vrooli/react-component-library/ControlBase/1";
-import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { OverlayActionBar, type OverlayActionList } from "@vrooli/react-component-library/OverlayActionBar/1";
 import { statusBadge } from "../../components/machines/MachineList";
 import { useFleet } from "../../hooks/useFleet";

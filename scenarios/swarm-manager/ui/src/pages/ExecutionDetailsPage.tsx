@@ -23,8 +23,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
+import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import { type ActionMenuItem } from "../components/ui/action-menu";
-import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { DetailPageHeader } from "../components/detail/DetailPageHeader";
 import { DetailPageLayout } from "../components/detail/DetailPageLayout";
 import { ErrorState } from "../components/ui/error-state";
@@ -153,34 +153,25 @@ export function ExecutionDetailsPage() {
       className="border-t border-slate-800/50"
       data-testid={selectors.executionDetails.tabRow}
     >
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as ExecutionTab)}>
-        <TabsList className="w-full flex-nowrap justify-start gap-1 overflow-x-auto no-scrollbar rounded-none bg-transparent p-0 px-3">
-          <TabsTrigger
-            value="overview"
-            className="gap-2"
-            data-testid={selectors.executionDetails.tabOverview}
-          >
-            <CircleHelp className="h-4 w-4" />
-            Overview
-          </TabsTrigger>
-          <TabsTrigger
-            value="changes"
-            className="gap-2"
-            data-testid={selectors.executionDetails.tabChanges}
-          >
-            <GitCompare className="h-4 w-4" />
-            Changes
-          </TabsTrigger>
-          <TabsTrigger
-            value="prompt"
-            className="gap-2"
-            data-testid={selectors.executionDetails.tabPrompt}
-          >
-            <Sparkles className="h-4 w-4" />
-            Prompt
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <Tabs
+        items={[
+          { id: "overview", label: "Overview", icon: <CircleHelp /> },
+          { id: "changes", label: "Changes", icon: <GitCompare /> },
+          { id: "prompt", label: "Prompt", icon: <Sparkles /> },
+        ]}
+        active={activeTab}
+        onChange={(value) => setActiveTab(value as ExecutionTab)}
+        ariaLabel="Execution details"
+        itemTestId={(id) => {
+          switch (id) {
+            case "overview": return selectors.executionDetails.tabOverview;
+            case "changes": return selectors.executionDetails.tabChanges;
+            case "prompt": return selectors.executionDetails.tabPrompt;
+            default: return undefined;
+          }
+        }}
+        density="compact"
+      />
     </div>
   );
 

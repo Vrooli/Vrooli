@@ -109,46 +109,54 @@ export function secondaryOptions(decision: ApprovalDecision) {
   return decision.options.filter((o) => o.key !== decision.recommended);
 }
 
-/** A short label for a source, for chips/filters. */
+const sourceNames: Record<ApprovalSource, string> = {
+  "agent-manager": "Agent Manager",
+  "deployment-manager": "Deployment Manager",
+  "swarm-manager": "Swarm Manager",
+  "vrooli-autoheal": "Vrooli Autoheal",
+  "notification-hub": "Notification Hub",
+  unknown: "System",
+};
+
 export function sourceLabel(source: ApprovalSource): string {
-  switch (source) {
-    case "agent-manager":
-      return "agent-manager";
-    case "deployment-manager":
-      return "deployment-manager";
-    case "swarm-manager":
-      return "swarm-manager";
-    case "vrooli-autoheal":
-      return "vrooli-autoheal";
-    case "notification-hub":
-      return "notification-hub";
-    default:
-      return "system";
-  }
+  return sourceNames[source];
 }
 
-/**
- * The semantic color token family for a source's accent (no invented colors;
- * these are the ratified reuse of existing wc-* / design tokens — see mockups
- * README). Returned as a Tailwind-ready token name the components interpolate.
- */
-export function sourceAccent(source: ApprovalSource): { text: string; bg: string; dot: string } {
-  switch (source) {
-    case "deployment-manager":
-      return { text: "text-wc-warning", bg: "bg-wc-warning/15", dot: "bg-wc-warning" };
-    case "swarm-manager":
-      // --provenance-sample is already defined in design-tokens.css.
-      return { text: "text-[color:var(--provenance-sample)]", bg: "bg-[color:var(--provenance-sample)]/15", dot: "bg-[color:var(--provenance-sample)]" };
-    case "vrooli-autoheal":
-      return { text: "text-wc-success", bg: "bg-wc-success/15", dot: "bg-wc-success" };
-    case "agent-manager":
-    case "notification-hub":
-    default:
-      return { text: "text-wc-accent", bg: "bg-wc-accent/15", dot: "bg-wc-accent" };
+// Hub-generated subjects can just be a shortened copy of the question.
+// Keep the original wording in that case, including the consequential details.
+export function decisionTitle({ title, question }: ApprovalDecision): string {
+  const subject = title?.trim();
+  if (!subject || subject === "Decision needed" || subject === "Decision required") return question;
+  const prefix = "Decision needed: ";
+  const generated = subject.startsWith(prefix) ? subject.slice(prefix.length) : "";
+  if (generated && (generated === question || (generated.endsWith("…") && question.startsWith(generated.slice(0, -1).trimEnd())))) return question;
+  return subject;
+}
+
+/** Keep a paragraph-sized prompt in the body, including the complete consequence.
+ * A generated subject is never a reason to repeat the question as a heading. */
+export function decisionCopy(decision: ApprovalDecision) {
+  const title = decisionTitle(decision);
+  const source = sourceLabel(decision.source);
+  const question = decision.question.trim();
+  const promptAsTitle = title.trim() === question;
+  if (promptAsTitle && (question.length > 120 || question.includes("\n"))) {
+    return { title: source, summary: question, source: undefined };
   }
+  return { title, summary: promptAsTitle ? undefined : question, source: title === source ? undefined : source };
 }
 
 /** Whether the decision can still be acted on (pending and not past deadline). */
 export function isActionable(decision: ApprovalDecision): boolean {
-  return decision.state === "pending";
+  return decision.state === "pending" && (!decision.deadline || Date.parse(decision.deadline) > Date.now());
+}
+
+// The normalized DTO also covers legacy asks without a revision timestamp.
+// Compare the entire reviewed snapshot so a reused key cannot change meaning.
+export function currentChoice(rows: readonly ApprovalDecision[], reviewed: ApprovalDecision, key: string): boolean {
+  const matches = rows.filter(row => row.id === reviewed.id);
+  const [current] = matches;
+  return !!key.trim() && matches.length === 1 && !!current && isActionable(current)
+    && current.options.filter(option => option.key === key).length === 1
+    && JSON.stringify(current) === JSON.stringify(reviewed);
 }

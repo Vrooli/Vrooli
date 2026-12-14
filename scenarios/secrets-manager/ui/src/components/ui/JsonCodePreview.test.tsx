@@ -19,11 +19,11 @@ describe("JsonCodePreview", () => {
     );
 
     expect(container.querySelector(".manifest-preview")).toBeInTheDocument();
-    expect(container.querySelectorAll(".text-sky-300")).not.toHaveLength(0);
-    expect(container.querySelectorAll(".text-emerald-300")).not.toHaveLength(0);
-    expect(container.querySelectorAll(".text-amber-300")).not.toHaveLength(0);
-    expect(container.querySelectorAll(".text-violet-300")).not.toHaveLength(0);
-    expect(container.querySelectorAll(".text-rose-300")).not.toHaveLength(0);
+    expect(container.querySelectorAll(".text-app-info")).not.toHaveLength(0);
+    expect(container.querySelectorAll(".text-app-success")).not.toHaveLength(0);
+    expect(container.querySelectorAll(".text-app-warning")).not.toHaveLength(0);
+    expect(container.querySelectorAll(".text-app-accent")).not.toHaveLength(0);
+    expect(container.querySelectorAll(".text-app-danger")).not.toHaveLength(0);
     expect(container.querySelectorAll(".text-white\\/50")).not.toHaveLength(0);
     expect(screen.getByText('"vault \\"production\\""')).toBeInTheDocument();
     expect(screen.getByText("-150")).toBeInTheDocument();

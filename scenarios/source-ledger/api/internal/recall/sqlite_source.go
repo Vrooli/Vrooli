@@ -125,16 +125,53 @@ func (s *SQLiteSource) Nodes(ctx context.Context) ([]Node, error) {
 }
 
 func (s *SQLiteSource) NodeVectors(ctx context.Context) (map[string][][]float64, error) {
+	vectors, _, err := s.NodeVectorsWithStats(ctx)
+	return vectors, err
+}
+
+// NodeVectorsWithStats is the diagnostic form used by Recall to separate
+// stored-vector snapshot work from query embedding and ranking latency.
+func (s *SQLiteSource) NodeVectorsWithStats(ctx context.Context) (map[string][][]float64, VectorSnapshotStats, error) {
 	scope := string(policy.ScopeFromContext(ctx))
 	load := func() (map[string][][]float64, error) {
 		return vectorcodec.EntryVectors(ctx, s.db, s.generations, scope)
 	}
 	if s.generations == nil || database.IsTestMode(ctx) {
-		return load()
+		started := time.Now()
+		vectors, err := load()
+		stats := VectorSnapshotStats{Cache: "bypass", LoadTime: time.Since(started), VersionStable: false}
+		if err == nil {
+			stats.EntryCount = len(vectors)
+			stats.Bytes = vectorSnapshotSize(vectors)
+		}
+		return vectors, stats, err
 	}
-	return s.vectors.get(ctx, scope, func() (vectorSnapshotVersion, error) {
+	vectors, observed, err := s.vectors.getObserved(ctx, scope, func() (vectorSnapshotVersion, error) {
 		return readVectorSnapshotVersion(ctx, scope, s.db)
 	}, load, vectorSnapshotSize, maxVectorSnapshotBytes)
+	stats := VectorSnapshotStats{
+		Cache:            observed.cache,
+		EntryCount:       len(vectors),
+		Bytes:            observed.bytes,
+		LoadTime:         observed.loadTime,
+		VersionReadTime:  observed.versionReadTime,
+		VersionStable:    observed.versionStable,
+		VersionAfterRead: observed.versionAfterRead,
+	}
+	if version, ok := any(observed.versionBefore).(vectorSnapshotVersion); ok {
+		stats.PointerVersion = version.pointer
+		stats.Generation = version.generation
+		stats.SourceRevision = version.sources
+		stats.VectorRevision = version.vectors
+	}
+	if version, ok := any(observed.versionAfter).(vectorSnapshotVersion); ok {
+		stats.AfterPointer = version.pointer
+		stats.AfterGeneration = version.generation
+		stats.AfterSources = version.sources
+		stats.AfterVectors = version.vectors
+		stats.VersionStable = observed.versionStable && version == observed.versionBefore
+	}
+	return vectors, stats, err
 }
 
 func setNodeVectors(nodes []Node, vectors map[string][][]float64) {
@@ -145,10 +182,8 @@ func setNodeVectors(nodes []Node, vectors map[string][][]float64) {
 
 // TextNodes projects the scoped canopy without reading the embedding corpus.
 func (s *SQLiteSource) TextNodes(ctx context.Context) ([]Node, error) {
-	if s.text != nil && !database.IsTestMode(ctx) {
-		return s.projectedText(ctx, string(policy.ScopeFromContext(ctx)))
-	}
-	return s.loadTextNodes(ctx, time.Now().UTC().Format(time.RFC3339Nano))
+	nodes, _, err := s.TextNodesWithStats(ctx)
+	return nodes, err
 }
 
 func (s *SQLiteSource) loadTextNodes(ctx context.Context, now string) ([]Node, error) {

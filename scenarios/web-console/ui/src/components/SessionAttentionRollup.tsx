@@ -38,9 +38,9 @@ export const SessionAttentionRollup = memo(function SessionAttentionRollup({
   })));
   if (!sessions.length) return null;
   const description = ORDER.filter((state) => rollup.counts[state] > 0)
-    .map((state) => `${t(LABELS[state])} ${rollup.counts[state]}`).join(", ");
+    .map((state) => `${t(LABELS[state])} ${String(rollup.counts[state])}`).join(", ");
   const unreadDescription = rollup.unreadSessions > 0
-    ? `, ${t(strings.sessionAttention.unreadReplies, { count: rollup.unreadReplies })}, ${t(strings.sessionAttention.manualUnread)} ${rollup.manuallyUnreadSessions}`
+    ? `, ${t(strings.sessionAttention.unreadReplies, { count: rollup.unreadReplies })}, ${t(strings.sessionAttention.manualUnread)} ${String(rollup.manuallyUnreadSessions)}`
     : "";
   return (
     <span
@@ -48,14 +48,14 @@ export const SessionAttentionRollup = memo(function SessionAttentionRollup({
       role="img"
       aria-label={`${description}${unreadDescription}`}
       title={`${description}${unreadDescription}`}
-      className="inline-flex shrink-0 items-center gap-1 text-[10px] font-medium text-wc-text-muted"
+      className="inline-flex shrink-0 items-center gap-1 text-[10px] font-medium text-current"
     >
       {ORDER.filter((state) => rollup.counts[state] > 0).map((state) => (
         <span key={state} data-attention-state={state} aria-hidden="true">
-          {state === "unknown" ? `${t(LABELS.unknown)} ${rollup.counts[state]}` : `${MARKS[state]}${rollup.counts[state]}`}
+          {state === "unknown" ? `${t(LABELS.unknown)} ${String(rollup.counts[state])}` : `${MARKS[state]}${String(rollup.counts[state])}`}
         </span>
       ))}
-      {rollup.unreadSessions > 0 && <span data-testid="attention-rollup-unread" aria-hidden="true">U{rollup.unreadSessions}</span>}
+      {rollup.unreadSessions > 0 && <span data-testid="attention-rollup-unread" aria-hidden="true">U{String(rollup.unreadSessions)}</span>}
     </span>
   );
 });

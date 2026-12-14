@@ -27,7 +27,7 @@ vi.mock("../api/snippets", async (loadOriginal) => {
 });
 
 import SnippetsPanel from "../components/settings/SnippetsPanel";
-import { SETTINGS_TAB_GROUPS } from "../components/settings/tabs";
+import { SETTINGS_TAB_GROUPS } from "../components/settings/settingsTabRegistry";
 import { resetSnippetsCacheForTests } from "../hooks/useSnippets";
 
 function row(id: string, overrides: Partial<SnippetDTO> = {}): SnippetDTO {

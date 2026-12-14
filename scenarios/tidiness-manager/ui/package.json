@@ -45,7 +45,6 @@
       "@remix-run/router": "1.23.2",
       "path-to-regexp": "0.1.13",
       "qs": "6.15.2",
-      "react-router": "6.30.4",
       "ws": "8.21.0"
     }
   },

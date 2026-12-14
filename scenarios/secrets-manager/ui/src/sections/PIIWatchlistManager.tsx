@@ -1,4 +1,8 @@
 import { useState } from "react";
+import { Form } from "@vrooli/react-component-library/Form/1";
+import { createFormStore, useFormStore } from "@vrooli/react-component-library/FormStore/1";
+import { SelectControl } from "../components/ui/select-control";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import {
@@ -8,9 +12,9 @@ import {
   type CreateWatchlistEntryPayload,
   type WatchlistValueType
 } from "../lib/api";
-import { Button } from '@vrooli/react-component-library/Button/2.2.14';
+import { Button } from '@vrooli/react-component-library/Button/2';
 import { Skeleton } from "../components/ui/LoadingStates";
-import { ConfirmDialog } from "../components/ui/ConfirmDialog";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 
 const valueTypeOptions: Array<{ value: WatchlistValueType; label: string }> = [
   { value: "email", label: "Email" },
@@ -20,15 +24,21 @@ const valueTypeOptions: Array<{ value: WatchlistValueType; label: string }> = [
   { value: "custom", label: "Custom" }
 ];
 
-const initialForm: CreateWatchlistEntryPayload = {
-  label: "",
-  value: "",
-  value_type: "email"
+type WatchlistFormValues = {
+  [key: string]: unknown;
+  label: string;
+  value: string;
+  value_type: WatchlistValueType;
 };
 
 export function PIIWatchlistManager() {
   const queryClient = useQueryClient();
-  const [form, setForm] = useState<CreateWatchlistEntryPayload>(initialForm);
+  const [formStore] = useState(() => createFormStore<WatchlistFormValues>({
+    initialValues: { label: "", value: "", value_type: "email" },
+  }));
+  const label = useFormStore(formStore, "label");
+  const value = useFormStore(formStore, "value");
+  const valueType = useFormStore(formStore, "value_type");
   const [formError, setFormError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{ id: string; label: string } | null>(null);
 
@@ -47,7 +57,7 @@ export function PIIWatchlistManager() {
     mutationFn: (payload: CreateWatchlistEntryPayload) => createWatchlistEntry(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["watchlist"] });
-      setForm(initialForm);
+      formStore.reset();
       setFormError(null);
     },
     onError: (err: unknown) => {
@@ -66,79 +76,77 @@ export function PIIWatchlistManager() {
   const listErrMsg = listQuery.error instanceof Error ? listQuery.error.message : "";
   const keyMissing = listErrMsg.includes("(503)");
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const label = form.label.trim();
-    const value = form.value;
-    if (!label || !value) {
+  const handleSubmit = (values: WatchlistFormValues) => {
+    const cleanLabel = values.label.trim();
+    if (!cleanLabel || !values.value) {
       setFormError("Label and value are required");
       return;
     }
-    createMutation.mutate({ ...form, label });
+    createMutation.mutate({ ...values, label: cleanLabel });
   };
 
   const entries = listQuery.data?.entries ?? [];
 
   return (
-    <section id="anchor-watchlist" className="rounded-3xl border border-white/5 bg-white/5 p-6">
+    <section id="anchor-watchlist" className="rounded-3xl border border-app-foreground/5 bg-app-foreground/5 p-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-white">PII Watchlist</h2>
-          <p className="mt-1 text-xs text-white/60">
+          <h2 className="text-lg font-semibold text-app-foreground">PII Watchlist</h2>
+          <p className="mt-1 text-xs text-app-foreground/60">
             Values stored here are encrypted at rest and always flagged when found during a scan.
           </p>
         </div>
-        <div className="flex items-center gap-2 text-xs text-white/60">
+        <div className="flex items-center gap-2 text-xs text-app-foreground/60">
           <ShieldCheck className="h-4 w-4" />
           {keyMissing ? "Encryption key not configured" : `${entries.length} entries`}
         </div>
       </div>
 
       {keyMissing ? (
-        <div className="mt-4 flex items-start gap-3 rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4 text-sm text-amber-100">
+        <div className="mt-4 flex items-start gap-3 rounded-2xl border border-app-warning/30 bg-app-warning/10 p-4 text-sm text-app-warning">
           <AlertTriangle className="mt-0.5 h-4 w-4 flex-none" />
           <div>
             <p className="font-semibold">Watchlist encryption key is not configured.</p>
-            <p className="mt-1 text-amber-100/80">
-              Set the <code className="rounded bg-black/30 px-1 py-0.5 font-mono text-xs">SECRETS_MANAGER_WATCHLIST_KEY</code>
+            <p className="mt-1 text-app-warning/80">
+              Set the <code className="rounded bg-app-background/30 px-1 py-0.5 font-mono text-xs">SECRETS_MANAGER_WATCHLIST_KEY</code>
               {" "}environment variable (32-byte hex) to enable watchlist management. Scans still run for secrets and PII.
             </p>
           </div>
         </div>
       ) : (
         <>
-          <form onSubmit={handleSubmit} className="mt-4 grid gap-3 md:grid-cols-4">
+          <Form store={formStore} onSubmit={handleSubmit} className="mt-4 grid gap-3 md:grid-cols-4">
             <div className="md:col-span-1">
-              <label className="text-xs text-white/60">Label</label>
-              <input
+              <label className="text-xs text-app-foreground/60">Label</label>
+              <RclInput
                 type="text"
-                className="mt-2 w-full rounded-2xl border border-white/10 bg-slate-800 px-3 py-2 text-sm text-white placeholder-white/30"
+                className="mt-2 w-full rounded-2xl border border-app-foreground/10 bg-app-surface px-3 py-2 text-sm text-app-foreground placeholder-app-foreground/30"
                 placeholder="e.g. My work email"
-                value={form.label}
-                onChange={(e) => setForm({ ...form, label: e.target.value })}
+                value={label.value}
+                onChange={(e) => label.setValue(e.target.value)}
               />
             </div>
             <div className="md:col-span-1">
-              <label className="text-xs text-white/60">Type</label>
-              <select
-                className="mt-2 w-full rounded-2xl border border-white/10 bg-slate-800 px-3 py-2 text-sm text-white [&_option]:bg-slate-800 [&_option]:text-white"
-                value={form.value_type}
-                onChange={(e) => setForm({ ...form, value_type: e.target.value as WatchlistValueType })}
+              <label className="text-xs text-app-foreground/60">Type</label>
+              <SelectControl
+                className="mt-2 w-full rounded-2xl border border-app-foreground/10 bg-app-surface px-3 py-2 text-sm text-app-foreground [&_option]:bg-app-surface [&_option]:text-app-foreground"
+                value={valueType.value}
+                onChange={(e) => valueType.setValue(e.target.value as WatchlistValueType)}
               >
                 {valueTypeOptions.map((o) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
                 ))}
-              </select>
+              </SelectControl>
             </div>
             <div className="md:col-span-1">
-              <label className="text-xs text-white/60">Value</label>
-              <input
+              <label className="text-xs text-app-foreground/60">Value</label>
+              <RclInput
                 type="password"
                 autoComplete="off"
-                className="mt-2 w-full rounded-2xl border border-white/10 bg-slate-800 px-3 py-2 text-sm text-white placeholder-white/30"
+                className="mt-2 w-full rounded-2xl border border-app-foreground/10 bg-app-surface px-3 py-2 text-sm text-app-foreground placeholder-app-foreground/30"
                 placeholder="Encrypted on save"
-                value={form.value}
-                onChange={(e) => setForm({ ...form, value: e.target.value })}
+                value={value.value}
+                onChange={(e) => value.setValue(e.target.value)}
               />
             </div>
             <div className="flex items-end md:col-span-1">
@@ -153,9 +161,9 @@ export function PIIWatchlistManager() {
               </Button>
             </div>
             {formError ? (
-              <p className="md:col-span-4 text-xs text-rose-300">{formError}</p>
+              <p className="md:col-span-4 text-xs text-app-danger">{formError}</p>
             ) : null}
-          </form>
+          </Form>
 
           <div className="mt-6 space-y-2">
             {listQuery.isLoading ? (
@@ -164,18 +172,18 @@ export function PIIWatchlistManager() {
                 <Skeleton className="h-12 w-full" />
               </>
             ) : entries.length === 0 ? (
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-6 text-center text-sm text-white/60">
+              <div className="rounded-2xl border border-app-foreground/10 bg-app-foreground/5 p-6 text-center text-sm text-app-foreground/60">
                 No watchlist entries yet. Add a value above to start flagging it in scans.
               </div>
             ) : (
               entries.map((entry) => (
                 <div
                   key={entry.id}
-                  className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm"
+                  className="flex items-center justify-between rounded-2xl border border-app-foreground/10 bg-app-foreground/5 px-4 py-3 text-sm"
                 >
                   <div className="flex-1">
-                    <div className="font-medium text-white">{entry.label}</div>
-                    <div className="mt-0.5 text-xs text-white/50">
+                    <div className="font-medium text-app-foreground">{entry.label}</div>
+                    <div className="mt-0.5 text-xs text-app-foreground/50">
                       Type: <span className="font-mono">{entry.value_type}</span>
                       {" · "}
                       Added {new Date(entry.created_at).toLocaleDateString()}
@@ -186,7 +194,7 @@ export function PIIWatchlistManager() {
                     size="sm"
                     onClick={() => setPendingDelete({ id: entry.id, label: entry.label })}
                     aria-label={`Delete watchlist entry ${entry.label}`}
-                    className="text-rose-300 hover:bg-rose-500/10"
+                    className="text-app-danger hover:bg-app-danger/10"
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -197,14 +205,17 @@ export function PIIWatchlistManager() {
         </>
       )}
 
-      <ConfirmDialog
+      <AlertDialog
         open={Boolean(pendingDelete)}
         title="Delete watchlist entry?"
-        message={`"${pendingDelete?.label ?? ""}" will be permanently removed. The value cannot be recovered without the encryption key.`}
+        description={`"${pendingDelete?.label ?? ""}" will be permanently removed. The value cannot be recovered without the encryption key.`}
         confirmLabel={deleteMutation.isPending ? "Deleting..." : "Delete"}
-        variant="danger"
+        destructive
+        busy={deleteMutation.isPending}
         onCancel={() => setPendingDelete(null)}
-        onConfirm={() => pendingDelete && deleteMutation.mutate(pendingDelete.id)}
+        onConfirm={() => {
+          if (pendingDelete) deleteMutation.mutate(pendingDelete.id);
+        }}
       />
     </section>
   );

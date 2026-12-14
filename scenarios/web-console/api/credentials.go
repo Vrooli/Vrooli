@@ -12,6 +12,10 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/ai-provider-go/openai"
+	"github.com/vrooli/api-core/hostedsearch"
+	"github.com/vrooli/api-core/provenance"
+	"github.com/vrooli/cli-core/cliutil"
+	"github.com/vrooli/cli-core/keycatalog"
 	credentialclient "github.com/vrooli/vrooli/packages/credentialclient-go"
 	monetization "github.com/vrooli/vrooli/packages/monetization-go"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
@@ -35,6 +39,10 @@ type credentialProvisionRequest struct {
 }
 
 type connectionMetadata struct {
+	ConnectorID      string   `json:"connector_id,omitempty"`
+	ProviderCheck    string   `json:"provider_check,omitempty"`
+	ProviderState    string   `json:"provider_state,omitempty"`
+	ProviderCheckedAt string `json:"provider_checked_at,omitempty"`
 	ID               string   `json:"id"`
 	Provider         string   `json:"provider"`
 	ConnectionName   string   `json:"connection_name"`
@@ -52,6 +60,7 @@ type connectionMetadata struct {
 // provider-neutral connected-account view. It never returns a credential
 // value, fingerprint, or other derived secret material.
 func (s *Server) connectionsHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	if !webConsoleSameOrigin(w, r) {
 		return
 	}
@@ -60,7 +69,15 @@ func (s *Server) connectionsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.TrimSpace(s.integrationHubURL) != "" {
+		if !hubIdentityPresent(r) {
+			writeRequestCatalogError(w, r, "credentials.connections", "permission_denied", "Sign in to manage connections")
+			return
+		}
 		connections, err := s.listHubConnections(r.Context(), r)
+		if connect.CodeOf(err) == connect.CodeUnauthenticated || connect.CodeOf(err) == connect.CodePermissionDenied {
+			writeRequestCatalogError(w, r, "credentials.connections", "permission_denied", "Owner access required")
+			return
+		}
 		if err != nil {
 			writeRequestCatalogFailure(w, r, "credentials.connections", "credential_operation_failed", "Connection status is temporarily unavailable", err)
 			return
@@ -69,7 +86,7 @@ func (s *Server) connectionsHandler(w http.ResponseWriter, r *http.Request) {
 		for _, connection := range connections {
 			projected = append(projected, projectHubConnection(connection))
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"connections": projected})
+		writeJSON(w, http.StatusOK, map[string]any{"connections": projected, "key_connectors": keycatalog.All()})
 		return
 	}
 	if s.credentialClient == nil {
@@ -106,9 +123,13 @@ func projectHubConnection(connection *commonv1.Connection) connectionMetadata {
 	if connection == nil {
 		return connectionMetadata{}
 	}
+	searchBound := false
 	bindings := make([]string, 0, len(connection.GetBindings()))
 	for _, binding := range connection.GetBindings() {
 		if slug := strings.TrimSpace(binding.GetScenarioSlug()); slug != "" {
+			if slug == "web-search" && binding.GetContext() == "live-search" {
+				searchBound = true
+			}
 			bindings = append(bindings, slug)
 		}
 	}
@@ -118,14 +139,42 @@ func projectHubConnection(connection *commonv1.Connection) connectionMetadata {
 			scopes = append(scopes, name)
 		}
 	}
-	actions := make([]string, 0, len(connection.GetSupportedActions()))
-	for _, action := range connection.GetSupportedActions() {
-		actions = append(actions, strings.ToLower(strings.TrimPrefix(action.String(), "CONNECTION_ACTION_KIND_")))
+	var actions []string
+	_, searchable := hostedsearch.KeyEnv(connection.GetConnectorId())
+	if _, managed := keycatalog.Lookup(connection.GetConnectorId()); managed {
+		for _, action := range connection.GetSupportedActions() {
+			switch action {
+			case commonv1.ConnectionActionKind_CONNECTION_ACTION_KIND_BIND:
+				if searchable && !searchBound && connection.GetStatus() == commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED {
+					actions = append(actions, "enable-search")
+				}
+			case commonv1.ConnectionActionKind_CONNECTION_ACTION_KIND_UNBIND:
+				if searchable && searchBound {
+					actions = append(actions, "disable-search")
+				}
+			case commonv1.ConnectionActionKind_CONNECTION_ACTION_KIND_DELETE:
+				actions = append(actions, "delete")
+			case commonv1.ConnectionActionKind_CONNECTION_ACTION_KIND_ROTATE:
+				actions = append(actions, "rotate")
+			case commonv1.ConnectionActionKind_CONNECTION_ACTION_KIND_TEST:
+				actions = append(actions, "probe")
+			}
+		}
+	}
+	var check, state string
+	if spec, ok := keycatalog.CheckFor(connection.GetConnectorId()); ok && connection.GetStatus() == commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED {
+		check = spec.URL
+		state = strings.TrimPrefix(connection.GetReasonCode(), "provider_")
+		if state == "" {
+			state = "unchecked"
+		}
 	}
 	return connectionMetadata{
+		ConnectorID: connection.GetConnectorId(), ProviderCheck: check, ProviderState: state,
 		ID: connection.GetId(), Provider: connection.GetConnectorName(), ConnectionName: connection.GetDisplayName(), AccountLabel: connection.GetAccountLabel(),
 		Status: projectHubStatus(connection.GetStatus()), Scopes: scopes, Bindings: bindings,
 		LastVerifiedAt: connection.GetLastVerifiedAt(), Freshness: connection.GetFreshness(), NextAction: connection.GetNextAction(), SupportedActions: actions,
+		ProviderCheckedAt: connection.GetProviderCheckedAt(),
 	}
 }
 
@@ -145,11 +194,15 @@ func projectHubStatus(status commonv1.ConnectionStatus) string {
 	}
 }
 
+func delegatedHubRequest(r *http.Request) bool {
+	return provenance.FromContext(r.Context()).IsAgent() || r.Header.Get(cliutil.HeaderAgentIdentityToken) != "" || r.Header.Get(cliutil.HeaderAgentOperationToken) != ""
+}
+
 func hubIdentityPresent(r *http.Request) bool {
-	if r == nil {
+	if r == nil || delegatedHubRequest(r) {
 		return false
 	}
-	return strings.TrimSpace(r.Header.Get("X-Vrooli-Identity")) != "" || strings.HasPrefix(strings.ToLower(strings.TrimSpace(r.Header.Get("Authorization"))), "bearer ")
+	return strings.TrimSpace(r.Header.Get("Cf-Access-Jwt-Assertion")) != "" || strings.HasPrefix(strings.ToLower(strings.TrimSpace(r.Header.Get("Authorization"))), "bearer ")
 }
 
 // credentialProvisionHandler is deliberately metadata-only on output. The
@@ -159,7 +212,7 @@ func (s *Server) credentialProvisionHandler(w http.ResponseWriter, r *http.Reque
 	if !webConsoleSameOrigin(w, r) {
 		return
 	}
-	if s == nil || s.credentialClient == nil {
+	if s == nil {
 		writeRequestCatalogError(w, r, "credentials.provision", "credential_authority_unavailable", "Credential authority is unavailable")
 		return
 	}
@@ -172,12 +225,20 @@ func (s *Server) credentialProvisionHandler(w http.ResponseWriter, r *http.Reque
 		writeRequestCatalogError(w, r, "credentials.provision", "invalid_argument", "Identity, field, and value are required")
 		return
 	}
-	if strings.TrimSpace(s.integrationHubURL) != "" && request.Identity == webConsoleOpenRouterIdentity && request.Field == webConsoleOpenRouterField && hubIdentityPresent(r) {
+	if strings.TrimSpace(s.integrationHubURL) != "" && strings.TrimSpace(request.Identity) == webConsoleOpenRouterIdentity && strings.TrimSpace(request.Field) == webConsoleOpenRouterField {
+		if !hubIdentityPresent(r) {
+			writeRequestCatalogError(w, r, "credentials.provision", "permission_denied", "Sign in to manage connections")
+			return
+		}
 		if err := s.createHubConnection(r.Context(), r, request.Value); err != nil {
 			writeRequestCatalogFailure(w, r, "credentials.provision", "credential_operation_failed", "Credential could not be stored", err)
 			return
 		}
 		writeJSON(w, http.StatusCreated, map[string]any{"identity": request.Identity, "field": request.Field, "configured": true})
+		return
+	}
+	if s.credentialClient == nil {
+		writeRequestCatalogError(w, r, "credentials.provision", "credential_authority_unavailable", "Credential authority is unavailable")
 		return
 	}
 	refs, err := s.credentialClient.List(r.Context())
@@ -210,7 +271,7 @@ func (s *Server) credentialDeleteHandler(w http.ResponseWriter, r *http.Request)
 	if !webConsoleSameOrigin(w, r) {
 		return
 	}
-	if s == nil || s.credentialClient == nil {
+	if s == nil {
 		writeRequestCatalogError(w, r, "credentials.delete", "credential_authority_unavailable", "Credential authority is unavailable")
 		return
 	}
@@ -223,24 +284,21 @@ func (s *Server) credentialDeleteHandler(w http.ResponseWriter, r *http.Request)
 		writeRequestCatalogError(w, r, "credentials.delete", "invalid_argument", "Identity and field are required")
 		return
 	}
-	if strings.TrimSpace(s.integrationHubURL) != "" && request.Identity == webConsoleOpenRouterIdentity && request.Field == webConsoleOpenRouterField && hubIdentityPresent(r) {
-		connections, err := s.listHubConnections(r.Context(), r)
-		if err != nil {
-			writeRequestCatalogFailure(w, r, "credentials.delete", "credential_operation_failed", "Credential inventory is temporarily unavailable", err)
+	if strings.TrimSpace(s.integrationHubURL) != "" && strings.TrimSpace(request.Identity) == webConsoleOpenRouterIdentity && strings.TrimSpace(request.Field) == webConsoleOpenRouterField {
+		if !hubIdentityPresent(r) {
+			writeRequestCatalogError(w, r, "credentials.delete", "permission_denied", "Sign in to manage connections")
 			return
 		}
-		for _, connection := range connections {
-			if connection.GetConnectorId() == webConsoleOpenRouterConnector {
-				if err := s.deleteHubConnection(r.Context(), r, connection.GetId()); err != nil {
-					writeRequestCatalogFailure(w, r, "credentials.delete", "credential_operation_failed", "Credential could not be removed", err)
-					return
-				}
-				w.WriteHeader(http.StatusNoContent)
-				return
-			}
+		if err := s.deleteHubConnection(r.Context(), r); err != nil && connect.CodeOf(err) != connect.CodeNotFound {
+			writeRequestCatalogFailure(w, r, "credentials.delete", "credential_operation_failed", "Credential could not be removed", err)
+			return
 		}
-		// A legacy credential may predate Integration Hub. Preserve the
-		// existing declared-authority deletion path below until it is migrated.
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if s.credentialClient == nil {
+		writeRequestCatalogError(w, r, "credentials.delete", "credential_authority_unavailable", "Credential authority is unavailable")
+		return
 	}
 	refs, err := s.credentialClient.List(r.Context())
 	if err != nil {
@@ -269,12 +327,16 @@ func (s *Server) credentialTestHandler(w http.ResponseWriter, r *http.Request) {
 	if !webConsoleSameOrigin(w, r) {
 		return
 	}
-	if s == nil || s.credentialClient == nil {
+	if s == nil {
 		writeRequestCatalogError(w, r, "credentials.test", "credential_authority_unavailable", "Credential authority is unavailable")
 		return
 	}
-	if strings.TrimSpace(s.integrationHubURL) != "" && hubIdentityPresent(r) {
-		connection, probeErr := s.probeHubOpenRouter(r.Context(), r)
+	if strings.TrimSpace(s.integrationHubURL) != "" {
+		if !hubIdentityPresent(r) {
+			writeRequestCatalogError(w, r, "credentials.test", "permission_denied", "Sign in to manage connections")
+			return
+		}
+		observation, probeErr := s.checkHubProvider(r, providerTarget{ID: consoleKeyID, Connector: webConsoleOpenRouterConnector})
 		if probeErr != nil {
 			if connect.CodeOf(probeErr) == connect.CodeNotFound {
 				writeJSON(w, http.StatusNotFound, map[string]any{"valid": false, "source": "none", "checked_at": time.Now().UTC()})
@@ -284,8 +346,11 @@ func (s *Server) credentialTestHandler(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusBadGateway, map[string]any{"valid": false, "source": "integration_hub", "checked_at": time.Now().UTC()})
 			return
 		}
-		valid := connection.GetStatus() == commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED
-		writeJSON(w, http.StatusOK, map[string]any{"valid": valid, "source": "integration_hub", "checked_at": time.Now().UTC()})
+		writeJSON(w, http.StatusOK, map[string]any{"valid": observation.State == "accepted", "source": "integration_hub", "checked_at": observation.CheckedAt, "state": observation.State})
+		return
+	}
+	if s.credentialClient == nil {
+		writeRequestCatalogError(w, r, "credentials.test", "credential_authority_unavailable", "Credential authority is unavailable")
 		return
 	}
 	key, err := s.credentialClient.Resolve(r.Context(), webConsoleOpenRouterIdentity, webConsoleOpenRouterField)

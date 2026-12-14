@@ -1,65 +1,72 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { InstallOutcome } from "../../api/capabilities";
 import { logActionFailure } from "../../lib/errors";
+import { setFor, type ByAgent } from "./agentState";
 
-/** How long the transient "Installed" confirmation stays. */
 const CONFIRMATION_MS = 6000;
+type Install = "installing" | InstallOutcome;
+const EMPTY: ByAgent<Install> = {};
 
-function without(source: Record<string, InstallOutcome>, keys: string[]): Record<string, InstallOutcome> {
-  const drop = new Set(keys);
-  return Object.fromEntries(Object.entries(source).filter(([key]) => !drop.has(key)));
-}
-
-/**
- * Governed installs started from this launcher, with the machine's own verdict.
- * Success is never inferred from the call resolving: "the installer ran" and
- * "the agent is there" are different claims, and only the second is an install
- * the operator can act on.
- */
+/** A machine's verdict follows the install even if the operator switches targets. */
 export function useAgentInstalls(targetId: string, onInstall: ((agentId: string) => Promise<InstallOutcome>) | undefined, readyAgentKey: string) {
-  const [installing, setInstalling] = useState<string[]>([]);
-  const [outcomes, setOutcomes] = useState<Record<string, InstallOutcome>>({});
-  const timers = useRef<number[]>([]);
-
-  useEffect(() => () => { for (const timer of timers.current) window.clearTimeout(timer); }, []);
-  useEffect(() => { setInstalling([]); setOutcomes({}); }, [targetId]);
+  const [byTarget, setByTarget] = useState<Record<string, ByAgent<Install>>>({});
+  const installs = byTarget[targetId] ?? EMPTY;
+  const pending = useRef(new Set<string>());
+  const timers = useRef(new Set<number>());
+  useEffect(() => () => {
+    pending.current.clear();
+    timers.current.forEach((timer) => window.clearTimeout(timer));
+    timers.current.clear();
+  }, []);
 
   const startInstall = useCallback(async (agentId: string) => {
-    if (!onInstall) return;
-    // Clear any previous verdict first: a retry that still showed the last
-    // failure underneath its own progress would be reporting two answers.
-    setOutcomes((current) => (agentId in current ? without(current, [agentId]) : current));
-    setInstalling((current) => (current.includes(agentId) ? current : [...current, agentId]));
+    const key = JSON.stringify([targetId, agentId]);
+    if (!onInstall || pending.current.has(key)) return;
+    pending.current.add(key);
+    setFor<Install>(setByTarget, targetId, (current) => ({ ...current, [agentId]: "installing" }));
     let outcome: InstallOutcome;
     try {
       outcome = await onInstall(agentId);
     } catch (error) {
-      // A transport failure is a failed install with no message from the
-      // machine, which is still more than the operator had before.
       logActionFailure("launcher.agent.install", error, { agent_id: agentId });
       outcome = { status: "failed" };
     }
-    setInstalling((current) => current.filter((id) => id !== agentId));
-    setOutcomes((current) => ({ ...current, [agentId]: outcome }));
-    // Only the success is transient. A failure or an unconfirmed install carries
-    // the only explanation the operator will get, so it stays until a retry.
-    if (outcome.status === "installed") {
-      timers.current.push(window.setTimeout(() => {
-        setOutcomes((current) => (current[agentId]?.status === "installed" ? without(current, [agentId]) : current));
-      }, CONFIRMATION_MS));
+    if (!pending.current.delete(key)) return;
+    const verdict = { ...outcome };
+    setFor(setByTarget, targetId, (current) => ({ ...current, [agentId]: verdict }));
+    if (verdict.status === "installed") {
+      const timer = window.setTimeout(() => {
+        timers.current.delete(timer);
+        setFor(setByTarget, targetId, (current) => {
+          if (current[agentId] !== verdict) return current;
+          const next = { ...current };
+          delete next[agentId];
+          return next;
+        });
+      }, CONFIRMATION_MS);
+      timers.current.add(timer);
     }
-  }, [onInstall]);
+  }, [onInstall, targetId]);
 
-  // An outcome describes a machine state at a moment. Once the machine reports
-  // the agent as present, a stored verdict is stale by definition.
+  // A readiness report can arrive before the install response.
   useEffect(() => {
-    const ready = new Set(readyAgentKey ? readyAgentKey.split(",") : []);
-    setOutcomes((current) => {
-      const stale = Object.keys(current).filter((id) => ready.has(id) && current[id]?.status !== "installed");
-      return stale.length === 0 ? current : without(current, stale);
+    const stale = readyAgentKey.split(",").filter((id) => {
+      const value = installs[id];
+      return value && value !== "installing" && value.status !== "installed";
     });
-  }, [readyAgentKey]);
+    if (stale.length) setFor(setByTarget, targetId, (current) => {
+      const next = { ...current };
+      for (const id of stale) if (current[id] === installs[id]) delete next[id];
+      return next;
+    });
+  }, [installs, readyAgentKey, targetId]);
 
+  const installing: string[] = [];
+  const outcomes: ByAgent<InstallOutcome> = {};
+  for (const [id, value] of Object.entries(installs)) {
+    if (value === "installing") installing.push(id);
+    else outcomes[id] = value;
+  }
   return { installing, outcomes, startInstall };
 }
 

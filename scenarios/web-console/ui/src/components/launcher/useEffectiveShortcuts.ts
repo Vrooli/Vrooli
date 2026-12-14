@@ -18,27 +18,28 @@ function decodeShortcuts(wire: readonly { label: string; command: string; descri
 
 /** The shortcuts a launcher shows: the caller's list, or the effective profile's with its id. */
 export function useEffectiveShortcuts(open: boolean, shortcutsProp: ShortcutEntry[] | undefined) {
-  const [apiShortcuts, setApiShortcuts] = useState<ShortcutEntry[] | null>(null);
-  const [profileId, setProfileId] = useState<string | null>(null);
+  const [profile, setProfile] = useState<{ shortcuts: ShortcutEntry[]; profileId: string | null } | null>(null);
 
   useEffect(() => {
-    if (!open || shortcutsProp) return;
+    if (!open || shortcutsProp) {
+      setProfile(null);
+      return;
+    }
     let cancelled = false;
-    setProfileId(null);
     shortcutsClient.getEffective({})
       .then((response) => {
-        if (cancelled) return;
-        setApiShortcuts(decodeShortcuts(response.shortcuts));
-        setProfileId(response.profileId);
+        if (!cancelled) setProfile({ shortcuts: decodeShortcuts(response.shortcuts), profileId: response.profileId });
       })
       .catch((cause: unknown) => {
         if (cancelled) return;
         logActionFailure("launcher.shortcuts.get_effective", cause);
-        setApiShortcuts(null);
-        setProfileId(null);
+        setProfile({ shortcuts: DEFAULT_SHORTCUTS, profileId: null });
       });
     return () => { cancelled = true; };
   }, [open, shortcutsProp]);
 
-  return { shortcuts: shortcutsProp ?? apiShortcuts ?? DEFAULT_SHORTCUTS, profileId };
+  if (shortcutsProp) return { shortcuts: shortcutsProp, profileId: null, loading: false };
+  return { shortcuts: profile?.shortcuts ?? EMPTY, profileId: profile?.profileId ?? null, loading: open && !profile };
 }
+
+const EMPTY: ShortcutEntry[] = [];

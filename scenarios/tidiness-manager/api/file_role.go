@@ -80,6 +80,7 @@ func isDeclaredFileRole(raw string) bool {
 // role returns the FileRole for a repo-relative path, reading the file's leading
 // bytes only when the path alone has not already determined the role.
 func (rc *roleCache) role(relPath string) FileRole {
+	relPath = targetRelativePath(rc.scenarioPath, relPath)
 	if relPath == "" {
 		return FileRoleProduction
 	}

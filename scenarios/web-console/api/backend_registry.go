@@ -1,6 +1,8 @@
 package main
 
 import (
+	"runtime"
+
 	"web-console/internal/backend"
 )
 
@@ -23,7 +25,10 @@ func InitDefaultRegistry() *backend.Registry {
 		Reason:          standardReason,
 	}, defaultPTYFactory)
 
-	tmuxAvail, tmuxReason := backend.CheckTmuxAvailable()
+	tmuxAvail, tmuxReason := false, "persistent terminals are unavailable on Windows"
+	if runtime.GOOS != "windows" {
+		tmuxAvail, tmuxReason = backend.CheckTmuxAvailable()
+	}
 	reg.Register(backend.Descriptor{
 		ID:              backend.Persistent,
 		DisplayName:     "Persistent",

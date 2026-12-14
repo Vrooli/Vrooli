@@ -354,7 +354,7 @@ func buildTidinessScanWithAudit(ctx context.Context, scenarioName, scenarioPath 
 		analysisStage.End()
 		return nil, nil, err
 	}
-	seamHits, err := ScanSeams(seamResolution.ScanRoot, seams)
+	seamHits, err := scanSeams(ctx, seamResolution.ScanRoot, seams)
 	if err != nil {
 		analysisStage.End()
 		return nil, nil, err

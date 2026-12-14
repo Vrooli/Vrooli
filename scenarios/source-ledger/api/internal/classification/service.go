@@ -2,6 +2,7 @@ package classification
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -9,6 +10,8 @@ import (
 
 	"github.com/vrooli/api-core/schedule"
 )
+
+var ErrUnknownCategory = errors.New("unknown classification category")
 
 const (
 	batchSize       = 32
@@ -86,7 +89,7 @@ func (s *Service) Notices(ctx context.Context, scope, categoryID string, after i
 			return s.repo.notices(ctx, scope, def, after, limit)
 		}
 	}
-	return nil, nil
+	return nil, fmt.Errorf("%w: %s", ErrUnknownCategory, categoryID)
 }
 
 // Run owns the background classifier until cancellation. Each category has an

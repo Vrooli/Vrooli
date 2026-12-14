@@ -16,7 +16,7 @@ func TestRegister(t *testing.T) {
 		t.Error("group Description is empty")
 	}
 
-	want := []string{"list", "get", "create", "policy-get", "policy-update", "prompt-trace", "start", "cancel", "retry", "circuit-breaker-reset", "continuation-halt", "continuation-resume"}
+	want := []string{"list", "snapshot", "get", "create", "policy-get", "policy-update", "prompt-trace", "start", "cancel", "retry", "circuit-breaker-reset", "continuation-halt", "continuation-resume"}
 	wantSet := make(map[string]bool, len(want))
 	for _, n := range want {
 		wantSet[n] = true
@@ -35,7 +35,7 @@ func TestRegister(t *testing.T) {
 		if c.Description == "" {
 			t.Errorf("subcommand %q has empty Description", c.Name)
 		}
-		if c.Run == nil {
+		if c.Run == nil && c.RunCtx == nil {
 			t.Errorf("subcommand %q has nil Run handler (unwired dependency)", c.Name)
 		}
 		if !wantSet[c.Name] {

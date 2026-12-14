@@ -10,14 +10,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/vrooli/envkit-go"
 	platform "github.com/vrooli/platform-go"
-	"web-console/backends/claude"
 	"web-console/internal/config"
 	"web-console/internal/pty"
 
 	creackpty "github.com/creack/pty/v2"
-	"github.com/vrooli/cli-core/cliutil"
 )
 
 // localPTYAvailable is a compile-time platform seam. The implementation file
@@ -79,7 +76,7 @@ func defaultPTYFactory(spec pty.LaunchSpec) (pty.PTY, error) {
 	// Filter Claude Code env vars first, then ensure TERM is set.
 	// This prevents nested session detection when users run `claude` in
 	// web-console terminals, even if the server was started from Claude Code.
-	baseEnvironment := applySessionEnv(ensureTermEnv(filterServiceEnv(claude.FilterEnv(os.Environ()))), spec.Env)
+	baseEnvironment := buildBaseSessionEnv(spec)
 	environment, workingDir, err := prepareSessionEnvironment(baseEnvironment, resolveLaunchDir(spec))
 	if err != nil {
 		return nil, fmt.Errorf("resolve PTY launch context: %w", err)
@@ -118,148 +115,4 @@ func exitCodeOnce(cmd *exec.Cmd) int {
 		return -1
 	}
 	return 0
-}
-
-// ensureTermEnv guarantees TERM=xterm-256color in the environment slice.
-// The server's own TERM (which may be "dumb" or unset when launched via
-// systemd/lifecycle) is irrelevant — the browser-side xterm.js emulator
-// supports xterm-256color, and shell programs need this to emit colors.
-func ensureTermEnv(env []string) []string {
-	const want = "TERM=xterm-256color"
-	for i, v := range env {
-		if strings.HasPrefix(v, "TERM=") {
-			env[i] = want
-			return env
-		}
-	}
-	return append(env, want)
-}
-
-// serviceEnvVars lists environment variables that belong to the parent
-// service process (web-console) and must not leak into terminal sessions.
-// Without this filter, scenario CLIs (e.g. tunnel-manager) inherit
-// web-console's API_PORT and connect to the wrong API.
-//
-// Vrooli lifecycle vars (VROOLI_LIFECYCLE_MANAGED, VROOLI_SCENARIO, etc.)
-// are also stripped because the tmux server inherits them and the autoheal
-// orphan checker then detects the tmux server as a Vrooli process. Since
-// tmux is not tracked by the lifecycle system, it gets classified as an
-// "orphan" and killed — destroying all persistent sessions.
-//
-// Host-terminal vars (TMUX, TMUX_PANE, TERM_PROGRAM, TERM_PROGRAM_VERSION)
-// are stripped because web-console-api typically runs inside the user's own
-// terminal (often tmux itself) and these would otherwise leak into every
-// child shell. For the standard backend this is critical: leaving TMUX set
-// makes programs like Claude Code think they're in tmux and emit tmux DCS
-// passthrough escapes that nothing consumes, producing a silent hang before
-// any UI is rendered. For the persistent backend this is a no-op because
-// tmux re-sets TMUX/TMUX_PANE for each pane it spawns.
-var serviceEnvVars = map[string]struct{}{
-	"VROOLI_AGENT_IDENTITY_TOKEN": {},
-	"API_PORT":                    {},
-	"API_BASE_URL":                {},
-	"API_BASE":                    {},
-	"UI_PORT":                     {},
-	"WS_PORT":                     {},
-	"VITE_API_BASE_URL":           {},
-	"VROOLI_LIFECYCLE_MANAGED":    {},
-	"VROOLI_SCENARIO":             {},
-	"VROOLI_STEP":                 {},
-	"VROOLI_PHASE":                {},
-	"LIFECYCLE_PHASE":             {},
-	// Instance identity belongs to this web-console instance. A shell in a
-	// presentation instance's terminal is not that instance, and a CLI that
-	// inherits these would resolve storage as if it were.
-	"VROOLI_VARIANT":             {},
-	"VROOLI_STORAGE_NAMESPACE":   {},
-	"VROOLI_RUNTIME_INSTANCE_ID": {},
-	"VROOLI_RUNTIME_GENERATION":  {},
-	"VROOLI_PROCESS_ID":          {},
-	"TMUX":                       {},
-	"TMUX_PANE":                  {},
-	"TERM_PROGRAM":               {},
-	"TERM_PROGRAM_VERSION":       {},
-	// NO_COLOR belongs to the web-console host environment, not to the
-	// interactive child. Keeping it would make color-aware CLI programs
-	// suppress ANSI output even though the child is attached to a real PTY.
-	"NO_COLOR": {},
-}
-
-// filterServiceEnv removes service-specific environment variables that
-// belong to the parent process (web-console). These variables would cause
-// other scenario CLIs running in terminal sessions to misdetect their API
-// endpoint, connecting to web-console instead of their own service.
-func filterServiceEnv(env []string) []string {
-	result := make([]string, 0, len(env))
-	for _, v := range env {
-		name, _, ok := strings.Cut(v, "=")
-		if ok && !terminalInheritsEnv(name) {
-			continue
-		}
-		result = append(result, v)
-	}
-	return result
-}
-
-// terminalInheritsEnv reports whether an operator terminal may inherit the
-// named variable from the web-console service. A terminal shell is a process
-// outside web-console, so the repository's envkit ForeignScenario boundary
-// applies, the same one lifecycle uses for every process it starts outside a
-// scenario. It drops relative identity (API_PORT, UI_PORT, SCENARIO_*,
-// VROOLI_SCENARIO*), caller-session plumbing (TMUX, Claude Code and Codex
-// session variables) and non-inheritable identity tokens. serviceEnvVars adds
-// web-console's own extras, and ambientAgentEnv adds cli-core's agent-context
-// keys. Per-session values (WC_WEB_CONSOLE_SESSION_ID, WC_SESSION_STATE_ROOT,
-// a per-session CODEX_HOME) are applied after this filter.
-func terminalInheritsEnv(name string) bool {
-	if _, blocked := serviceEnvVars[name]; blocked {
-		return false
-	}
-	if _, agent := ambientAgentEnv[name]; agent {
-		return false
-	}
-	return len(envkit.ForChild(envkit.Env{name + "=1"}, envkit.ForeignScenario)) == 1
-}
-
-// ambientAgentEnv is cli-core's canonical list of variables through which an
-// enclosing coding-agent session changes CLI behaviour (CODEX_CI,
-// CLAUDECODE, agent identity and session markers). The web-console service
-// may itself be started from an agent session; an operator terminal must not
-// inherit that session, or every caller detector misreads the operator as an
-// agent. A coding agent launched inside a pane sets its own markers.
-var ambientAgentEnv = func() map[string]struct{} {
-	keys := map[string]struct{}{}
-	for _, key := range cliutil.AmbientAgentEnvironment() {
-		keys[key] = struct{}{}
-	}
-	return keys
-}()
-
-func applySessionEnv(base []string, extra map[string]string) []string {
-	if len(extra) == 0 {
-		return base
-	}
-
-	applied := make([]string, 0, len(base)+len(extra))
-	seen := make(map[string]struct{}, len(extra))
-	for _, entry := range base {
-		name, _, ok := strings.Cut(entry, "=")
-		if !ok {
-			applied = append(applied, entry)
-			continue
-		}
-		if value, found := extra[name]; found {
-			applied = append(applied, name+"="+value)
-			seen[name] = struct{}{}
-			continue
-		}
-		applied = append(applied, entry)
-	}
-	for name, value := range extra {
-		if _, ok := seen[name]; ok {
-			continue
-		}
-		applied = append(applied, name+"="+value)
-	}
-	return applied
 }

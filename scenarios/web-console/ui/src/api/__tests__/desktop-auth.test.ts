@@ -24,3 +24,16 @@ it("forwards the runtime session only to the same-origin API", async () => {
   expect(new Headers(request.mock.calls[0]?.[1]?.headers).get("Authorization")).toBe("Bearer account-token");
   expect(localToken).toHaveBeenCalledTimes(1);
 });
+
+it("does not start desktop authentication for an already cancelled request", async () => {
+  const localToken = vi.fn(async () => null);
+  window.desktop = { auth: { getLocalSessionToken: localToken } } as unknown as NonNullable<Window["desktop"]>;
+  const request = vi.fn();
+  vi.stubGlobal("fetch", request);
+  const controller = new AbortController();
+  const input = window.location.origin + "/rpc";
+  controller.abort();
+  await expect(capture.fetch!(input, { signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
+  expect(localToken).not.toHaveBeenCalled();
+  expect(request).not.toHaveBeenCalled();
+});

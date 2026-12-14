@@ -21,6 +21,20 @@ type Config struct {
 	Presets      map[string][]string
 	Requirements SyncRequirementSettings
 	Sections     map[string]bool
+	Unit         UnitSettings
+}
+
+// UnitSettings carries Test Genie-owned execution controls for the delegated
+// unit phase. Unit Health continues to own test discovery and execution.
+type UnitSettings struct {
+	Admission *UnitAdmission
+}
+
+// UnitAdmission is an argv-only command that must pass before Test Genie
+// delegates a selected unit phase to Unit Health.
+type UnitAdmission struct {
+	Command        []string
+	TimeoutSeconds int
 }
 
 type PhaseSettings struct {
@@ -40,6 +54,16 @@ type rawTestingConfig struct {
 	Phases       map[string]rawPhaseSettings `json:"phases"`
 	Presets      map[string][]string         `json:"presets"`
 	Requirements rawSyncRequirementSettings  `json:"requirements"`
+	Unit         rawUnitSettings             `json:"unit"`
+}
+
+type rawUnitSettings struct {
+	Admission *rawUnitAdmission `json:"admission"`
+}
+
+type rawUnitAdmission struct {
+	Command        []string `json:"command"`
+	TimeoutSeconds int      `json:"timeout_seconds"`
 }
 
 type rawPhaseSettings struct {
@@ -125,11 +149,36 @@ func LoadTestingConfig(scenarioDir string) (*Config, error) {
 		Enforce: raw.Requirements.Enforce,
 		Sync:    raw.Requirements.Sync,
 	}
+	if raw.Unit.Admission != nil {
+		admission, err := parseUnitAdmission(*raw.Unit.Admission)
+		if err != nil {
+			return nil, err
+		}
+		cfg.Unit.Admission = admission
+	}
 
 	if len(cfg.Sections) == 0 {
 		return nil, nil
 	}
 	return cfg, nil
+}
+
+func parseUnitAdmission(raw rawUnitAdmission) (*UnitAdmission, error) {
+	if len(raw.Command) == 0 || len(raw.Command) > 32 {
+		return nil, fmt.Errorf("unit.admission.command must contain between 1 and 32 argv entries")
+	}
+	command := make([]string, len(raw.Command))
+	for index, arg := range raw.Command {
+		trimmed := strings.TrimSpace(arg)
+		if trimmed == "" || len(trimmed) > 4096 {
+			return nil, fmt.Errorf("unit.admission.command[%d] must be non-empty and at most 4096 bytes", index)
+		}
+		command[index] = trimmed
+	}
+	if raw.TimeoutSeconds < 1 || raw.TimeoutSeconds > 120 {
+		return nil, fmt.Errorf("unit.admission.timeout_seconds must be between 1 and 120")
+	}
+	return &UnitAdmission{Command: command, TimeoutSeconds: raw.TimeoutSeconds}, nil
 }
 
 func normalizePhaseList(phases []string) []string {

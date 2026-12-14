@@ -87,6 +87,30 @@ func TestAdmissionIsIdempotentAndRejectsKeyReuseWithDifferentIntent(t *testing.T
 	}
 }
 
+func TestCloudTargetVerificationPersistsAndParticipatesInReplay(t *testing.T) {
+	repo := NewRepository(testsqllite(t))
+	ctx := context.Background()
+	intent := validIntent("cd12", "cloud-target")
+	intent.CloudTargetVerification = &validationv1.CloudTargetVerification{DeploymentId: "deploy-1", TargetKey: "prod-eu", HttpsOrigin: "https://shop.example", ExpectedS2CReleaseDigest: "sha256:release", ExpectedDeployedBundleSha256: strings.Repeat("a", 64)}
+	first, err := repo.Admit(ctx, intent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	readback, err := repo.Get(ctx, first.Receipt.GetReceiptId())
+	if err != nil || !proto.Equal(readback.GetCloudTargetVerification(), intent.GetCloudTargetVerification()) {
+		t.Fatalf("binding readback=%v err=%v", readback.GetCloudTargetVerification(), err)
+	}
+	replay, err := repo.Admit(ctx, intent)
+	if err != nil || replay.Kind != AdmissionIdempotent {
+		t.Fatalf("exact replay=%v err=%v", replay.Kind, err)
+	}
+	drift := proto.Clone(intent).(*validationv1.ValidationIntent)
+	drift.CloudTargetVerification.HttpsOrigin = "https://other.example"
+	if _, err := repo.Admit(ctx, drift); !errors.Is(err, ErrIdempotencyKey) {
+		t.Fatalf("binding replay drift accepted: %v", err)
+	}
+}
+
 func TestReceiptCompatibilitySeparatesEvidenceFromGitAttribution(t *testing.T) {
 	repo := NewRepository(testsqllite(t))
 	ctx := context.Background()

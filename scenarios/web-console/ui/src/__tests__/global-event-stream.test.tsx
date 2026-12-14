@@ -10,13 +10,14 @@ import { useMessagesViewStore } from "../stores/useMessagesViewStore";
 
 const { mockRefresh } = vi.hoisted(() => ({ mockRefresh: vi.fn().mockResolvedValue(true) }));
 vi.mock("../hooks/useConversationSession", () => ({
-  refreshConversationSession: mockRefresh,
+  repairConversationSession: mockRefresh,
 }));
 
 // Minimal EventSource fake: captures per-kind listeners and lets tests emit.
 class FakeEventSource {
   listeners: Record<string, ((e: MessageEvent) => void)[]> = {};
   closed = false;
+  onopen: ((event: Event) => void) | null = null;
   onerror: ((event: Event) => void) | null = null;
   constructor(public url: string) {}
   addEventListener(type: string, cb: EventListener) {
@@ -49,8 +50,8 @@ function conversationEnvelope(id: number, sessionId: string, sequence: number, r
 
 beforeEach(() => {
   useConversationStore.setState({ sessions: {} });
-  mockRefresh.mockClear();
   vi.restoreAllMocks();
+  mockRefresh.mockReset().mockResolvedValue({ ok: true, addedEvents: 0 });
 });
 
 describe("dispatchGlobalEvent (Layer 1)", () => {
@@ -64,6 +65,37 @@ describe("dispatchGlobalEvent (Layer 1)", () => {
     dispatchGlobalEvent(conversationEnvelope(1, "A", 1));
     dispatchGlobalEvent(conversationEnvelope(2, "A", 1)); // different globalId, same payload id
     expect(getSessionConversationEvents(useConversationStore.getState(), "A")).toHaveLength(1);
+  });
+
+  it("rechecks changed readers for loaded and loading conversations only", () => {
+    const store = useConversationStore.getState();
+    store.hydrateSession("loaded", [], { lastSeenSequence: 0, lastListenedSequence: 0 });
+    store.beginLoad("loading");
+    for (const id of ["loaded", "loading", "unopened"]) {
+      dispatchGlobalEvent({ id: 1, session_id: id, kind: "conversation_capture_changed", sequence: 0, payload: {} });
+    }
+    expect(mockRefresh.mock.calls).toEqual([["loaded"], ["loading"]]);
+  });
+
+  it("repairs a skipped sequence once without loading unopened sessions", () => {
+    useConversationStore.getState().hydrateSession("A", [], { lastSeenSequence: 0, lastListenedSequence: 0 });
+    dispatchGlobalEvent(conversationEnvelope(1, "A", 1));
+    dispatchGlobalEvent(conversationEnvelope(2, "B", 9));
+    expect(mockRefresh).not.toHaveBeenCalled();
+    dispatchGlobalEvent(conversationEnvelope(3, "A", 3));
+    dispatchGlobalEvent(conversationEnvelope(4, "A", 4));
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+    expect(mockRefresh).toHaveBeenCalledWith("A");
+  });
+
+  it("does not revive a denied repair when new replies arrive", () => {
+    const store = useConversationStore.getState();
+    store.hydrateSession("A", [], { lastSeenSequence: 0, lastListenedSequence: 0 });
+    dispatchGlobalEvent(conversationEnvelope(1, "A", 1));
+    dispatchGlobalEvent(conversationEnvelope(3, "A", 3));
+    store.failLoad("A", { retryable: false, code: "permission_denied", message: "Denied" });
+    dispatchGlobalEvent(conversationEnvelope(4, "A", 4));
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
   });
 
   it("applies a conversation_event_update and surfaces summarizeError", () => {
@@ -242,7 +274,22 @@ describe("useGlobalEventStream idempotency (Layer 1)", () => {
     expect(getSessionUnreadCount(useConversationStore.getState(), "A")).toBe(1);
   });
 
-  it("processes every out-of-sync nudge (id:0 must not be deduped)", () => {
+  it("receives new messages when a restarted hub reuses a global id", () => {
+    const source = new FakeEventSource("test");
+    renderHook(() => useGlobalEventStream({ createEventSource: () => source as unknown as EventSource }));
+    act(() => {
+      source.onopen?.(new Event("open"));
+      source.emit("conversation_event", conversationEnvelope(1, "A", 1));
+      source.onerror?.(new Event("error"));
+      source.onopen?.(new Event("open"));
+      source.emit("conversation_event", conversationEnvelope(1, "A", 2));
+      source.emit("conversation_event", conversationEnvelope(1, "A", 2));
+    });
+    expect(getSessionConversationEvents(useConversationStore.getState(), "A").map(row => row.sequence)).toEqual([1, 2]);
+    expect(getSessionUnreadCount(useConversationStore.getState(), "A")).toBe(2);
+  });
+
+  it("processes every out-of-sync nudge (id:0 must not be deduped)", async () => {
     const sources: FakeEventSource[] = [];
     renderHook(() => useGlobalEventStream({ createEventSource: (url) => {
       const s = new FakeEventSource(url);
@@ -253,7 +300,111 @@ describe("useGlobalEventStream idempotency (Layer 1)", () => {
     const nudge = { id: 0, session_id: "A", kind: "conversation_out_of_sync", sequence: 0, payload: {} };
     act(() => es?.emit("conversation_out_of_sync", nudge));
     act(() => es?.emit("conversation_out_of_sync", nudge));
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+    await act(async () => {});
     expect(mockRefresh).toHaveBeenCalledTimes(2);
+  });
+
+  it("repairs live panes on reopen without fetching every archived transcript", async () => {
+    const source = new FakeEventSource("test");
+    const store = useConversationStore.getState();
+    for (const id of ["live", "archive"]) {
+      store.hydrateSession(id, [], { lastSeenSequence: 0, lastListenedSequence: 0 });
+    }
+    const createEventSource = () => source as unknown as EventSource;
+    const { rerender, unmount } = renderHook(({ ids }) => useGlobalEventStream({ createEventSource, sessionIds: ids }),
+      { initialProps: { ids: ["live"] } });
+    await act(async () => { source.onopen?.(new Event("open")); });
+    expect(mockRefresh.mock.calls).toEqual([["live"]]);
+    rerender({ ids: ["archive"] });
+    await act(async () => {
+      source.emit("conversation_out_of_sync", { id: 0, session_id: "", kind: "conversation_out_of_sync", payload: {} });
+    });
+    expect(mockRefresh.mock.calls).toEqual([["live"], ["archive"]]);
+    unmount();
+  });
+
+  it("bounds 500 reconnect repairs and prioritizes the selected pane", async () => {
+    const source = new FakeEventSource("test");
+    const createEventSource = vi.fn(() => source as unknown as EventSource);
+    for (let i = 0; i < 500; i++) dispatchGlobalEvent(conversationEnvelope(i + 1, "p" + i, 1));
+    const { rerender } = renderHook(({ activeSessionId }) => useGlobalEventStream({ createEventSource, activeSessionId }),
+      { initialProps: { activeSessionId: "p499" } });
+    let release!: () => void;
+    const slow = new Promise<{ ok: boolean }>(resolve => { release = () => resolve({ ok: true }); });
+    mockRefresh.mockResolvedValueOnce({ ok: true }).mockReturnValueOnce(slow).mockReturnValueOnce(slow);
+    act(() => source.onopen?.(new Event("open")));
+    expect(mockRefresh.mock.calls).toEqual([["p0"], ["p1"], ["p499"]]);
+    rerender({ activeSessionId: "p450" });
+    expect(createEventSource).toHaveBeenCalledTimes(1);
+    act(() => source.emit("session_status", { id: 99, session_id: "p400", kind: "session_status", payload: { action: "deleted" } }));
+    await act(async () => { release(); });
+    expect(mockRefresh.mock.calls[3]).toEqual(["p450"]);
+    expect(mockRefresh).not.toHaveBeenCalledWith("p400");
+    expect(new Set(mockRefresh.mock.calls.map(([id]) => id)).size).toBe(499);
+    expect(mockRefresh).toHaveBeenCalledTimes(499);
+  });
+
+  it("resumes an exhausted gap repair on fresh traffic without bypassing backoff", async () => {
+    vi.useFakeTimers();
+    const source = new FakeEventSource("test");
+    const { unmount } = renderHook(() => useGlobalEventStream({ createEventSource: () => source as unknown as EventSource }));
+    try {
+      const store = useConversationStore.getState();
+      store.hydrateSession("A", [], { lastSeenSequence: 0, lastListenedSequence: 0 });
+      const emit = (id: number, sequence = id) => act(() => source.emit("conversation_event", conversationEnvelope(id, "A", sequence)));
+      const error = { code: "unavailable", message: "Offline", retryable: true };
+      mockRefresh.mockImplementation(async () => {
+        store.failLoad("A", error);
+        return { ok: false, error };
+      });
+      emit(1);
+      emit(3);
+      await vi.advanceTimersByTimeAsync(500);
+      emit(4);
+      expect(mockRefresh).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(13_500);
+      expect(mockRefresh).toHaveBeenCalledTimes(4);
+      await vi.advanceTimersByTimeAsync(60_000);
+      emit(5, 4); // replay with a fresh global id
+      expect(mockRefresh).toHaveBeenCalledTimes(4);
+      const first = getSessionConversationEvents(useConversationStore.getState(), "A")[0];
+      if (!first) throw new Error("Expected the first reply");
+      mockRefresh.mockImplementationOnce(async () => {
+        await Promise.resolve();
+        store.mergeEvents("A", [{ ...first, sequence: 2, id: "A-evt-2", text: "Recovered" }]);
+        return { ok: true, addedEvents: 1 };
+      });
+      emit(6, 5);
+      emit(7, 6);
+      expect(mockRefresh).toHaveBeenCalledTimes(5);
+      await vi.advanceTimersByTimeAsync(0);
+      emit(8, 7);
+      expect(getSessionConversationEvents(useConversationStore.getState(), "A").map(e => e.sequence)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+      expect(useConversationStore.getState().sessions.A?.hasSequenceGap).toBe(false);
+      expect(mockRefresh).toHaveBeenCalledTimes(5);
+    } finally {
+      unmount();
+      vi.useRealTimers();
+    }
+  });
+
+  it("retries transient capture failures and cancels delayed work on unmount", async () => {
+    vi.useFakeTimers();
+    try {
+      const source = new FakeEventSource("test");
+      const { unmount } = renderHook(() => useGlobalEventStream({ createEventSource: () => source as unknown as EventSource }));
+      const failure = { ok: false, error: { retryable: true } };
+      mockRefresh.mockResolvedValueOnce(failure).mockResolvedValueOnce(failure);
+      act(() => source.emit("conversation_out_of_sync", { id: 0, session_id: "A", kind: "conversation_out_of_sync", payload: {} }));
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(mockRefresh).toHaveBeenCalledTimes(2);
+      unmount();
+      await vi.advanceTimersByTimeAsync(30000);
+      expect(mockRefresh).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("closes the EventSource on unmount", () => {

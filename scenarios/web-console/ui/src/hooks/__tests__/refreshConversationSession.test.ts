@@ -4,6 +4,7 @@ import { apiBaseMock } from "../../test-utils";
 
 vi.mock("@vrooli/api-base", () => apiBaseMock());
 
+import { threadAnchors } from "../../components/messages/threadAnchors";
 import { refreshConversationSession } from "../useConversationSession";
 import { useConversationStore } from "../../stores/useConversationStore";
 import type { MessageCaptureStatus } from "../../api/conversation";
@@ -37,6 +38,43 @@ const CAPTURING: MessageCaptureStatus = {
 describe("refreshConversationSession", () => {
   beforeEach(() => {
     useConversationStore.setState({ sessions: {} });
+  });
+
+  it("keeps live thread anchors across delayed initial and reconnect snapshots", async () => {
+    const store = useConversationStore.getState();
+    const snapshot = {
+      sessionId: "s1", capture: CAPTURING,
+      cursor: { lastSeenSequence: 0, lastListenedSequence: 0 },
+      events: [makeEvent("main", 1)], threads: [],
+    };
+    const spy = vi.spyOn(api, "getConversationSession").mockResolvedValueOnce(snapshot);
+    try {
+      const initial = refreshConversationSession("s1");
+      store.appendEvent({ ...makeEvent("a2", 2), threadId: "a" });
+      await initial;
+      const loaded = () => useConversationStore.getState().sessions.s1!;
+      const groups = () => [...threadAnchors(loaded().events, loaded().threads ?? []).values()].flat();
+      expect(groups().map(t => t.threadId)).toEqual(["a"]);
+      const older = { ...groups()[0]!, label: "Reviewer", kind: "review" as const };
+      spy.mockResolvedValueOnce({ ...snapshot, events: [], threads: [older] });
+      const reconnect = refreshConversationSession("s1");
+      store.appendEvent({ ...makeEvent("a3", 3), threadId: "a" });
+      store.appendEvent({ ...makeEvent("b4", 4), threadId: "b" });
+      await reconnect;
+      expect(groups()).toMatchObject([
+        { threadId: "a", label: "Reviewer", kind: "review", messageCount: 2, lastSequence: 3 },
+        { threadId: "b", messageCount: 1, lastSequence: 4 },
+      ]);
+      // A summary query may also be ahead of the events page.
+      spy.mockResolvedValueOnce({ ...snapshot, events: [], threads: [
+        { ...older, lastSequence: 5, messageCount: 3 }, groups()[1]!,
+      ] });
+      await refreshConversationSession("s1");
+      store.appendEvent({ ...makeEvent("a5", 5), threadId: "a" });
+      expect(groups()[0]?.messageCount).toBe(3);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("[REQ:P0-017b] a refresh while the first load is still in flight asks for a page, not the whole history", async () => {
@@ -130,7 +168,23 @@ describe("refreshConversationSession", () => {
     expect(events.map((e) => e.sequence)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
-  it("refetches from 0 when the local store is missing the prefix (first sequence > 1)", async () => {
+  it("keeps older messages reachable after an empty conversation fills offline", async () => {
+    const cursor = { lastSeenSequence: 0, lastListenedSequence: 0 };
+    useConversationStore.getState().hydrateSession("s1", [], cursor);
+    const spy = vi.spyOn(api, "getConversationSession").mockResolvedValueOnce({
+      sessionId: "s1", capture: CAPTURING, cursor,
+      events: [makeEvent("e743", 743), makeEvent("e744", 744)],
+      oldestSequence: 743, hasMore: true, totalCount: 744,
+    });
+    await refreshConversationSession("s1");
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(useConversationStore.getState().sessions.s1).toMatchObject({
+      windowOldestSequence: 743, hasOlder: true, totalCount: 744, hasSequenceGap: false,
+    });
+    spy.mockRestore();
+  });
+
+  it("requests a bounded snapshot when the local store is missing the prefix", async () => {
     useConversationStore.getState().hydrateSession("s1", [
       makeEvent("e3", 3),
       makeEvent("e4", 4),
@@ -144,7 +198,7 @@ describe("refreshConversationSession", () => {
     });
 
     await refreshConversationSession("s1");
-    expect(spy).toHaveBeenCalledWith("s1", { sinceSequence: 0, projection: "messages" });
+    expect(spy).toHaveBeenCalledWith("s1", { limit: 50, projection: "messages" });
     const events = useConversationStore.getState().sessions["s1"]?.events ?? [];
     expect(events.map((e) => e.sequence)).toEqual([1, 2, 3, 4]);
   });

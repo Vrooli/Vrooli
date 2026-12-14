@@ -46,8 +46,8 @@ export function DeviceFrame({ archetype, chromeTier, rect, keyboardShare, captio
 
   const strip = chromeTier === "strip";
   const captionClass = strip
-    ? "pointer-events-auto absolute left-0 top-0 flex h-7 w-full items-center justify-between gap-2 px-2 text-xs"
-    : "pointer-events-auto absolute left-1/2 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded px-2 py-1 text-xs";
+    ? "pointer-events-auto absolute left-0 top-0 flex h-7 w-full items-center justify-between gap-2 bg-[var(--wc-device-frame-surface)] px-2 text-xs text-[var(--wc-device-frame-text)]"
+    : "pointer-events-auto absolute left-1/2 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded border border-[var(--wc-device-frame-line)] bg-[var(--wc-device-frame-surface)] px-2 py-1 text-xs text-[var(--wc-device-frame-text)] [border-radius:var(--wc-device-frame-caption-radius)]";
   // Monitor-like silhouettes draw a stand below the panel, and it scales with
   // the panel, so the caption clears a measured distance rather than a class.
   const captionStyle = strip ? undefined : { top: `${String(rect.height + captionOffset)}px` };
@@ -80,30 +80,19 @@ export function DeviceFrame({ archetype, chromeTier, rect, keyboardShare, captio
 
     {/* The caption and its control are chrome, and stay above everything. */}
     <div className="pointer-events-none absolute z-wc-chrome-raised" style={geometry} data-testid={`device-caption-${chromeTier}`}>
-      <div
-        className={captionClass}
-        style={{
-          ...captionStyle,
-          background: "var(--wc-device-frame-surface)",
-          color: "var(--wc-device-frame-text)",
-          border: strip ? undefined : "1px solid var(--wc-device-frame-line)",
-          borderRadius: strip ? undefined : "var(--wc-device-frame-caption-radius)",
-        }}
-      >
+      <div className={captionClass} style={captionStyle}>
         {/* Announce who is driving; the silhouette itself is aria-hidden. */}
         <span role="status" aria-live="polite" className="sr-only">{description}</span>
         <span aria-hidden="true">{caption}</span>
         {kbOpen && !strip && <span
           aria-hidden="true"
-          className="rounded-full px-1.5 py-0.5 text-[0.65em] uppercase tracking-wide"
-          style={{ color: "var(--wc-device-state-fg)", border: "1px solid var(--wc-device-state-line)" }}
+          className="rounded-full border border-[var(--wc-device-state-line)] px-1.5 py-0.5 text-[0.65em] uppercase tracking-wide text-[var(--wc-device-state-fg)]"
         >{t(strings.deviceFrame.keyboardOpen)}</span>}
         <button
           type="button"
           data-testid="device-frame-take-over"
           onClick={onTakeOver}
-          className="rounded px-2 py-1 font-medium"
-          style={{ background: "var(--wc-device-action-bg)", color: "var(--wc-device-action-fg)" }}
+          className="rounded bg-[var(--wc-device-action-bg)] px-2 py-1 font-medium text-[var(--wc-device-action-fg)]"
         >{t(strings.deviceFrame.takeOver)}</button>
       </div>
     </div>

@@ -2,6 +2,7 @@ import { ExternalLink } from "lucide-react";
 import { useRunArtifacts } from "../../hooks/useRunArtifacts";
 import { buildOpaqueArtifactUrl } from "../../lib/api";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 interface RunArtifactCatalogProps {
   scenarioName: string;
   runId?: string;
@@ -43,6 +44,6 @@ export function RunArtifactCatalog({ scenarioName, runId }: RunArtifactCatalogPr
 function CatalogRecoveryNotice({ hasCachedData, isFetching, onRetry }: { hasCachedData: boolean; isFetching: boolean; onRetry: () => void }) {
   return <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-100">
     <p>{hasCachedData ? "Artifact catalog refresh failed. Showing the last successful evidence." : "Artifact catalog is unavailable for this run."}</p>
-    <button type="button" onClick={onRetry} disabled={isFetching} className="rounded border border-white/20 px-3 py-1.5 hover:bg-white/10 disabled:opacity-60">{isFetching ? "Retrying…" : "Retry artifact catalog"}</button>
+    <Button type="button" onClick={onRetry} disabled={isFetching} className="rounded border border-white/20 px-3 py-1.5 hover:bg-white/10 disabled:opacity-60">{isFetching ? "Retrying…" : "Retry artifact catalog"}</Button>
   </div>;
 }

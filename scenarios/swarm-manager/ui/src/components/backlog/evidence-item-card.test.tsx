@@ -141,10 +141,10 @@ describe("EvidenceItemCard", () => {
 
       const lines = Array.from(diffBlock.querySelectorAll("pre div"));
       expect(lines.length).toBe(6);
-      // --- → text-slate-400
-      expect((lines[0] as HTMLElement).className).toContain("text-slate-400");
-      // +++ → text-slate-400
-      expect((lines[1] as HTMLElement).className).toContain("text-slate-400");
+      // --- → text-app-muted-foreground
+      expect((lines[0] as HTMLElement).className).toContain("text-app-muted-foreground");
+      // +++ → text-app-muted-foreground
+      expect((lines[1] as HTMLElement).className).toContain("text-app-muted-foreground");
       // @@ → text-cyan-400
       expect((lines[2] as HTMLElement).className).toContain("text-cyan-400");
       // unchanged → text-slate-300

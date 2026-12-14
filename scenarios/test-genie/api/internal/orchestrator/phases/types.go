@@ -208,8 +208,10 @@ type RunReport struct {
 	Findings []*architecturev1.ArchitectureFinding
 	// Assessment preserves the provider-owned maturity contract, including
 	// descriptor-owned recommended skill IDs, for phase evidence consumers.
-	Assessment   *commonv1.MaturityAssessment
-	NativeDetail *anypb.Any
+	Assessment             *commonv1.MaturityAssessment
+	NativeDetail           *anypb.Any
+	ProviderGateApplied    *bool
+	ProviderGateFindingIDs []string
 	// Metrics carries the delegated provider's execution metrics when present.
 	// nil for non-delegated phases and for providers that have not adopted the
 	// metrics contract.
@@ -393,7 +395,9 @@ type ExecutionResult struct {
 	Assessment *commonv1.MaturityAssessment `json:"assessment,omitempty"`
 	// NativeDetail retains original provider evidence; cache metadata describes
 	// reuse without rewriting the original native run's observations.
-	NativeDetail *anypb.Any `json:"nativeDetail,omitempty"`
+	NativeDetail           *anypb.Any `json:"nativeDetail,omitempty"`
+	ProviderGateApplied    *bool      `json:"providerGateApplied,omitempty"`
+	ProviderGateFindingIDs []string   `json:"providerGateFindingIds,omitempty"`
 	// Metrics is the delegated provider's reported execution metrics (timing,
 	// stages, resources, host environment), persisted into immutable per-run
 	// phase evidence and a fixed-width SQLite rollup. Absent for phases whose

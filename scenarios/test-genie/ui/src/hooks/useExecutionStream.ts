@@ -128,6 +128,7 @@ export function useExecutionStream(options?: UseExecutionStreamOptions) {
         const finalResult: SuiteExecutionResult = {
           scenarioName: input.scenarioName,
           success: Boolean(data.success),
+          verdict: typeof data.verdict === "string" ? data.verdict : undefined,
           preset: typeof data.presetUsed === "string" ? data.presetUsed : input.preset,
           phases: isPhaseExecutionResultArray(data.phases) ? data.phases : [],
           phaseSummary:

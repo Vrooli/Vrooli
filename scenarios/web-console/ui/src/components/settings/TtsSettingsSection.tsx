@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { NumberField } from "@vrooli/react-component-library/NumberField";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { NumberField } from "@vrooli/react-component-library/NumberField/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { strings } from "../../consts/strings";
 import { logActionFailure, type ErrorInfo } from "../../lib/errors";

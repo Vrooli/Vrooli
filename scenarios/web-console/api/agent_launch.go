@@ -56,10 +56,10 @@ func (s *Server) composeAgentLaunch(ctx context.Context, intent sessionsH.AgentL
 	if !ok {
 		return "", fmt.Errorf("%w: unknown agent %q", sessionsH.ErrInvalidArgument, intent.AgentID)
 	}
-	if intent.Model == "" && intent.Provider == "" && intent.ContextLimitTokens == 0 {
-		if launch, ok := ctx.Value(codingBackupContextKey{}).(codingBackupLaunch); ok && launch.Summary != "" {
-			return appendBackupSummary(command, intent.AgentID, launch.Summary), nil
-		}
+	if intent.Provider != "" && strings.TrimSpace(intent.Model) == "" {
+		return "", fmt.Errorf("%w: select a model to use the requested provider", sessionsH.ErrInvalidArgument)
+	}
+	if intent.Model == "" && intent.ContextLimitTokens == 0 {
 		return command, nil
 	}
 	if !composableLaunchCommand(descriptor, command) {
@@ -96,9 +96,6 @@ func (s *Server) composeAgentLaunch(ctx context.Context, intent sessionsH.AgentL
 			return "", err
 		}
 		composed = applyContextLimit(descriptor, composed, intent.ContextLimitTokens)
-	}
-	if launch, ok := ctx.Value(codingBackupContextKey{}).(codingBackupLaunch); ok && launch.Summary != "" {
-		composed = appendBackupSummary(composed, intent.AgentID, launch.Summary)
 	}
 	return composed, nil
 }
@@ -164,14 +161,4 @@ func applyContextLimit(descriptor harness.Descriptor, command string, tokens int
 	}
 	binary, rest, _ := strings.Cut(command, " ")
 	return strings.TrimSpace(strings.Join([]string{binary, "-c", limit.Key + "=" + value, rest}, " "))
-}
-
-// shellLiteral uses POSIX single quoting so transcript text cannot execute shell substitutions.
-func shellLiteral(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\"'\"'") + "'" }
-
-func appendBackupSummary(command, harness, summary string) string {
-	if harness == "opencode" {
-		command += " --prompt"
-	}
-	return command + " " + shellLiteral(summary)
 }

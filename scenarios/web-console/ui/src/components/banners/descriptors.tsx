@@ -319,13 +319,13 @@ export function enableAudioBanner(
   };
 }
 
-export function trackingDegradedBanner(t: TFunction): BannerDescriptor {
+export function trackingDegradedBanner(t: TFunction, remote = false): BannerDescriptor {
   return {
-    id: "tracking-degraded",
+    id: remote ? "remote-tracking-degraded" : "tracking-degraded",
     testId: "tracking-degraded-banner",
     tone: "info",
     priority: BANNER_PRIORITY.trackingDegraded,
-    title: t(strings.banners.trackingDegraded),
+    title: t(remote ? strings.banners.remoteTrackingDegraded : strings.banners.trackingDegraded),
   };
 }
 

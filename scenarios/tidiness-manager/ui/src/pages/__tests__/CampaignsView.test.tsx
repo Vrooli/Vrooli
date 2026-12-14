@@ -6,7 +6,8 @@ import { BrowserRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import CampaignsView from '../CampaignsView';
 import * as api from '../../lib/api';
-import { ToastProvider } from '../../components/ui/toast';
+import { ToastManagerProvider } from '@vrooli/react-component-library/ToastManager/1';
+import { Toast } from '@vrooli/react-component-library/Toast/1';
 
 // Mock the API module
 vi.mock('../../lib/api', () => ({
@@ -15,6 +16,9 @@ vi.mock('../../lib/api', () => ({
 
 // Mock clipboard API with proper mock implementation
 const mockWriteText = vi.fn(() => Promise.resolve());
+const hasVisibleNotification = (text: RegExp) => [...document.querySelectorAll('[data-rcl-toast-title]')]
+  .some((node) => text.test(node.textContent ?? ''));
+
 function installClipboardMock() {
   Object.defineProperty(navigator, 'clipboard', {
     value: { writeText: mockWriteText },
@@ -36,9 +40,10 @@ const createWrapper = () => {
   return ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <ToastProvider>
+        <ToastManagerProvider>
           {children}
-        </ToastProvider>
+          <Toast />
+        </ToastManagerProvider>
       </BrowserRouter>
     </QueryClientProvider>
   );
@@ -147,8 +152,9 @@ describe('CampaignsView', () => {
       renderWithProviders(<CampaignsView />, { wrapper: createWrapper() });
 
       await waitFor(() => {
-        // Component renders "Failed to load campaigns: {error.message}" as a single text node
-        expect(screen.getByText(`Failed to load campaigns: ${errorMessage}`)).toBeInTheDocument();
+        const alert = screen.getByRole('alert');
+        expect(alert).toHaveTextContent('Failed to load campaigns');
+        expect(alert).toHaveTextContent(errorMessage);
       });
     });
 
@@ -249,10 +255,10 @@ describe('CampaignsView', () => {
         expect(pausedBadge).toBeInTheDocument();
         expect(completedBadge).toBeInTheDocument();
 
-        // Check that badges have the Badge component classes
-        expect(activeBadge.closest('.badge')).toBeTruthy();
-        expect(pausedBadge.closest('.badge')).toBeTruthy();
-        expect(completedBadge.closest('.badge')).toBeTruthy();
+        // Check that each status is rendered by the shared RCL Badge.
+        expect(activeBadge.closest('[data-rcl-badge="true"]')).toBeTruthy();
+        expect(pausedBadge.closest('[data-rcl-badge="true"]')).toBeTruthy();
+        expect(completedBadge.closest('[data-rcl-badge="true"]')).toBeTruthy();
       });
     });
   });
@@ -337,7 +343,7 @@ describe('CampaignsView', () => {
           'tidiness-manager campaigns pause test-scenario'
         );
         // Verify both toasts appear: info toast for CLI command + success toast for clipboard copy
-        expect(screen.getByText(/CLI command copied to clipboard/i)).toBeInTheDocument();
+        expect(hasVisibleNotification(/CLI command copied to clipboard/i)).toBe(true);
       });
     });
 
@@ -359,7 +365,7 @@ describe('CampaignsView', () => {
         expect(mockWriteText).toHaveBeenCalledWith(
           'tidiness-manager campaigns resume test-scenario'
         );
-        expect(screen.getByText(/CLI command copied to clipboard/i)).toBeInTheDocument();
+        expect(hasVisibleNotification(/CLI command copied to clipboard/i)).toBe(true);
       });
     });
 
@@ -377,7 +383,7 @@ describe('CampaignsView', () => {
         expect(mockWriteText).toHaveBeenCalledWith(
           'tidiness-manager campaigns stop test-scenario'
         );
-        expect(screen.getByText(/CLI command copied to clipboard/i)).toBeInTheDocument();
+        expect(hasVisibleNotification(/CLI command copied to clipboard/i)).toBe(true);
       });
     });
 
@@ -392,7 +398,7 @@ describe('CampaignsView', () => {
       await user.click(pauseButton);
 
       await waitFor(() => {
-        expect(screen.getByText(/CLI command copied to clipboard/i)).toBeInTheDocument();
+        expect(hasVisibleNotification(/CLI command copied to clipboard/i)).toBe(true);
       });
     });
 
@@ -411,7 +417,7 @@ describe('CampaignsView', () => {
       await user.click(pauseButton);
 
       await waitFor(() => {
-        expect(screen.getByText(/Failed to copy to clipboard/i)).toBeInTheDocument();
+        expect(hasVisibleNotification(/Failed to copy to clipboard/i)).toBe(true);
       });
     });
   });

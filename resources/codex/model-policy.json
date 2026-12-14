@@ -21,7 +21,11 @@
     "code.default": {
       "model": "gpt-6.1-terra",
       "canonical_model": "codex/gpt-6.1-terra",
-      "description": "Capable implementation and judgment with operator-selected GPT-6.1 Terra; no automatic model or provider fallback.",
+      "description": "Capable implementation and judgment with operator-selected GPT-6.1 Terra or the reviewed GPT-6.3 Astra low-effort challenger; no automatic model or provider fallback.",
+      "challenger": {
+        "model": "gpt-6.3-astra",
+        "sample_rate": 0
+      },
       "capabilities": [
         "code",
         "tools"
@@ -31,6 +35,24 @@
           "model": "gpt-6.1-terra",
           "source": "codex-subscription",
           "effort": "high"
+        },
+        {
+          "model": "gpt-6.3-astra",
+          "source": "codex-subscription",
+          "effort": "low",
+          "economics": {
+            "subscription_allowance_factor": 3,
+            "subscription_allowance_unit": "included Work/Codex usage",
+            "subscription_allowance_basis": "relative to GPT-6.2 Astra on the same eligible plan; this is allowance, not token price",
+            "subscription_allowance_source": "OpenAI usage guidance and operator-provided model comparison",
+            "subscription_allowance_source_url": "https://help.openai.com/en/articles/12003714-chatgpt-business-models-and-limits",
+            "subscription_allowance_observed_at": "2026-12-14",
+            "quality_status": "inferred",
+            "quality_summary": "Operator-reported low-effort GPT-6.3 Astra is comparable to or better than higher-effort GPT-6.2 models; validate on Vrooli work before promotion.",
+            "quality_source": "operator report; no retained Vrooli evaluation yet",
+            "quality_observed_at": "2026-12-14",
+            "quality_sample_count": 0
+          }
         }
       ]
     },
@@ -330,6 +352,11 @@
       "canonical_model": "codex/gpt-6.2-astra",
       "provider": "codex"
     },
+    "gpt-6.3-astra": {
+      "canonical_model": "codex/gpt-6.3-astra",
+      "provider": "codex",
+      "display_name": "GPT-6.3 Astra"
+    },
     "gpt-6.2-sol": {
       "canonical_model": "codex/gpt-6.2-sol",
       "provider": "codex"
@@ -357,8 +384,8 @@
     "effort": "high"
   },
   "provenance": {
-    "source": "policy refresh by local user matthalloran8 (no agent signal) from codex-cli 0.167.0 codex debug models; earlier: Operator-directed update 2026-11-17: use GPT-6.2 Sol as the direct replacement for GPT-6.1 Sol; keep Sol restricted to code.fallback and make it the interactive default. GPT-6.2 Astra replaces the excluded GPT-6 Astra. Availability was reported by the operator; live discovery could not run because the local capacity admission lock is on a read-only filesystem. Prior verified catalog: codex-cli 0.167.0. No automatic provider fallback.",
-    "observed_at": "2026-11-26"
+    "source": "Live codex debug models from codex-cli 0.177.3 observed 2026-12-14; GPT-6.3 Astra is registered as a code.default low-effort choice, not made the interactive default. OpenAI documents GPT-6.3 Astra API pricing as unchanged from GPT-6.2 Astra and reports approximately 3x included Work/Codex usage versus GPT-6.2 Astra on the same eligible plan; that subscription allowance multiplier is modeled separately from API token price. Earlier operator policy retains GPT-6.2 Sol as the interactive default and fallback. No automatic provider fallback.",
+    "observed_at": "2026-12-14"
   },
   "billing": {
     "mode": "subscription",

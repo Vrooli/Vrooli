@@ -135,7 +135,7 @@ export function StatsContent({
       />
 
       {isLoading && (
-        <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-400" data-testid="stats-loading">
+        <div className="flex items-center justify-center gap-2 py-12 text-sm text-app-muted-foreground" data-testid="stats-loading">
           <Loader2 className="h-4 w-4 animate-spin" />
           Loading stats...
         </div>
@@ -382,17 +382,17 @@ function ThroughputTab({ data, dashboard }: { data: ThroughputStats; dashboard: 
           </thead>
           <tbody className="text-slate-200">
             <tr>
-              <td className="py-1 text-slate-400">Created</td>
+              <td className="py-1 text-app-muted-foreground">Created</td>
               <td className="py-1">{data.created_last_7_days}</td>
               <td className="py-1">{data.created_last_30_days}</td>
             </tr>
             <tr>
-              <td className="py-1 text-slate-400">Completed</td>
+              <td className="py-1 text-app-muted-foreground">Completed</td>
               <td className="py-1">{data.completed_last_7_days}</td>
               <td className="py-1">{data.completed_last_30_days}</td>
             </tr>
             <tr className="border-t border-slate-700/50">
-              <td className="py-1 text-slate-400">Net delta</td>
+              <td className="py-1 text-app-muted-foreground">Net delta</td>
               <td className={cn("py-1 font-medium", deltaClassName(data.net_delta_7_days))}>
                 {formatDelta(data.net_delta_7_days)}
               </td>
@@ -442,14 +442,14 @@ function AgentTab({ data, history }: { data: AgentStats; history: HistoryWindow 
         <div className="space-y-3">
           <div>
             <div className="mb-1 flex justify-between text-xs">
-              <span className="text-slate-400">Success rate</span>
+              <span className="text-app-muted-foreground">Success rate</span>
               <span className="text-emerald-400">{formatRate(data.success_rate)} <span className="text-slate-500">({data.completed_count} of {rateSample})</span></span>
             </div>
             <ProgressBar value={data.success_rate} max={1} color="bg-emerald-500" />
           </div>
           <div>
             <div className="mb-1 flex justify-between text-xs">
-              <span className="text-slate-400">Failure rate</span>
+              <span className="text-app-muted-foreground">Failure rate</span>
               <span className="text-red-400">{formatRate(data.failure_rate)} <span className="text-slate-500">({data.failed_count} of {rateSample})</span></span>
             </div>
             <ProgressBar value={data.failure_rate} max={1} color="bg-red-500" />
@@ -457,7 +457,7 @@ function AgentTab({ data, history }: { data: AgentStats; history: HistoryWindow 
           {data.manually_accepted_count > 0 && (
             <div>
               <div className="mb-1 flex justify-between text-xs">
-                <span className="text-slate-400">Manually accepted</span>
+                <span className="text-app-muted-foreground">Manually accepted</span>
                 <span className="text-cyan-300">{formatRate(data.manual_accept_rate)} <span className="text-slate-500">({data.manually_accepted_count} of {rateSample})</span></span>
               </div>
               <ProgressBar value={data.manual_accept_rate} max={1} color="bg-cyan-500" />
@@ -468,7 +468,7 @@ function AgentTab({ data, history }: { data: AgentStats; history: HistoryWindow 
           )}
           <div>
             <div className="mb-1 flex justify-between text-xs">
-              <span className="text-slate-400">Follow-up rate</span>
+              <span className="text-app-muted-foreground">Follow-up rate</span>
               <span className="text-amber-400">{formatRate(data.follow_up_rate)}</span>
             </div>
             <ProgressBar value={data.follow_up_rate} max={1} color="bg-amber-500" />
@@ -530,7 +530,7 @@ function RecommendationAcceptanceSection({
         <div className="space-y-3">
           <div>
             <div className="mb-1 flex justify-between text-xs">
-              <span className="text-slate-400">Recommendation acceptance</span>
+              <span className="text-app-muted-foreground">Recommendation acceptance</span>
               <span className="text-emerald-400">
                 {formatRate(data.recommendation_acceptance_rate)}{" "}
                 <span className="text-slate-500">(n={sample})</span>
@@ -544,7 +544,7 @@ function RecommendationAcceptanceSection({
           </div>
           <div>
             <div className="mb-1 flex justify-between text-xs">
-              <span className="text-slate-400">Freeform override</span>
+              <span className="text-app-muted-foreground">Freeform override</span>
               <span className="text-amber-400">
                 {formatRate(data.freeform_override_rate)}{" "}
                 <span className="text-slate-500">(n={sample})</span>
@@ -560,7 +560,7 @@ function RecommendationAcceptanceSection({
               <button
                 type="button"
                 onClick={() => setShowByKind((v) => !v)}
-                className="text-xs text-slate-400 hover:text-slate-200"
+                className="text-xs text-app-muted-foreground hover:text-slate-200"
                 data-testid="stats-rec-by-kind-toggle"
               >
                 {showByKind ? "Hide breakdown by kind" : "Show breakdown by kind"}
@@ -572,7 +572,7 @@ function RecommendationAcceptanceSection({
                     return kindReady ? (
                       <div key={kind} className="text-xs">
                         <div className="mb-1 flex justify-between">
-                          <span className="capitalize text-slate-400">{kind}</span>
+                          <span className="capitalize text-app-muted-foreground">{kind}</span>
                           <span className="text-emerald-300">
                             {formatRate(kr.rate)}{" "}
                             <span className="text-slate-500">(n={kr.sample_size})</span>
@@ -684,9 +684,9 @@ function BlockingTab({ data }: { data: BlockingStats }) {
         ) : (
           <ul className="space-y-1">
             {topReasons.map((r) => (
-              <li key={r.reason} className="flex items-center justify-between rounded px-2 py-1 text-sm hover:bg-slate-800/50">
+              <li key={r.reason} className="flex items-center justify-between rounded px-2 py-1 text-sm hover:bg-app-surface-muted/50">
                 <span className="truncate text-slate-300">{r.reason}</span>
-                <span className="ml-2 shrink-0 rounded bg-slate-700/60 px-1.5 py-0.5 text-xs text-slate-400">
+                <span className="ml-2 shrink-0 rounded bg-slate-700/60 px-1.5 py-0.5 text-xs text-app-muted-foreground">
                   {r.count}
                 </span>
               </li>
@@ -710,7 +710,7 @@ function ScopeTab({ data }: { data: ScopeStats }) {
   return (
     <div className="space-y-4" data-testid="stats-content-scope">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-xs leading-5 text-slate-400">
+        <p className="text-xs leading-5 text-app-muted-foreground">
 		  Scope shows goal health and how its tracked item count has changed.
           {data.max_dependency_depth > 0 && ` Maximum dependency depth: ${data.max_dependency_depth}.`}
         </p>
@@ -720,7 +720,7 @@ function ScopeTab({ data }: { data: ScopeStats }) {
           onClick={() => setExplainerOpen((open) => !open)}
           aria-label="Explain scope statistics"
           aria-expanded={explainerOpen}
-          className="shrink-0 rounded p-1 text-slate-500 transition-colors hover:bg-slate-800 hover:text-cyan-300"
+          className="shrink-0 rounded p-1 text-slate-500 transition-colors hover:bg-app-surface-muted hover:text-cyan-300"
         >
           <Info className="h-3.5 w-3.5" aria-hidden />
         </button>
@@ -746,7 +746,7 @@ function ScopeTab({ data }: { data: ScopeStats }) {
                 <li key={init.name} className="rounded-lg border border-slate-700/50 bg-slate-900/40 p-3">
                   <div className="mb-1 flex items-center justify-between">
                     <span className="text-sm font-medium text-slate-200">{init.name}</span>
-                    <span className="text-xs text-slate-400">{Math.round(pct)}%</span>
+                    <span className="text-xs text-app-muted-foreground">{Math.round(pct)}%</span>
                   </div>
                   <ProgressBar value={init.completed} max={init.total} color="bg-cyan-500" />
                   <div className="mt-1.5 flex gap-3 text-xs text-slate-500">
@@ -817,7 +817,7 @@ function ModesTab({ data }: { data: ModeStats }) {
                   {Object.entries(phases).sort(([a], [b]) => a.localeCompare(b)).map(([phase, count]) => (
                     <div key={phase} className="text-xs">
                       <div className="mb-1 flex justify-between">
-                        <span className="text-slate-400">{formatModeLabel(phase)}</span>
+                        <span className="text-app-muted-foreground">{formatModeLabel(phase)}</span>
                         <span className="text-slate-300">{count}</span>
                       </div>
                       <ProgressBar value={count} max={Math.max(1, sumValues(phases))} color="bg-cyan-500" />
@@ -856,9 +856,9 @@ function ModesTab({ data }: { data: ModeStats }) {
         ) : (
           <ul className="space-y-1">
             {profileEntries.map(([profile, count]) => (
-              <li key={profile} className="flex items-center justify-between rounded px-2 py-1 text-sm hover:bg-slate-800/50">
+              <li key={profile} className="flex items-center justify-between rounded px-2 py-1 text-sm hover:bg-app-surface-muted/50">
                 <span className="truncate text-slate-300">{profile}</span>
-                <span className="ml-2 shrink-0 rounded bg-slate-700/60 px-1.5 py-0.5 text-xs text-slate-400">{count}</span>
+                <span className="ml-2 shrink-0 rounded bg-slate-700/60 px-1.5 py-0.5 text-xs text-app-muted-foreground">{count}</span>
               </li>
             ))}
           </ul>
@@ -870,7 +870,7 @@ function ModesTab({ data }: { data: ModeStats }) {
           <SectionLabel icon={ListChecks}>Backlog Sync</SectionLabel>
           <ul className="space-y-2">
             {syncEntries.map(([mode, sync]) => (
-              <li key={mode} className="rounded-lg border border-slate-700/50 bg-slate-900/40 p-3 text-xs text-slate-400">
+              <li key={mode} className="rounded-lg border border-slate-700/50 bg-slate-900/40 p-3 text-xs text-app-muted-foreground">
                 <div className="mb-1 font-medium text-slate-200">{formatModeLabel(mode)}</div>
                 <div className="flex flex-wrap gap-x-3 gap-y-1">
                   <span>{sync.events} events</span>
@@ -964,7 +964,7 @@ function SessionsTab({ data, history }: { data: SessionStats; history: HistoryWi
             {proposalEntries.map(([kind, rate]) => (
               <div key={kind} className="text-xs">
                 <div className="mb-1 flex justify-between">
-                  <span className="text-slate-400">{formatModeLabel(kind)}</span>
+                  <span className="text-app-muted-foreground">{formatModeLabel(kind)}</span>
                   <span className="text-emerald-300">{formatRate(rate.rate)} <span className="text-slate-500">(n={rate.sample_size})</span></span>
                 </div>
                 <ProgressBar value={rate.rate} max={1} color="bg-emerald-500" />

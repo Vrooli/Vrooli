@@ -3268,7 +3268,10 @@ type GetAuthenticationBindingRequest struct {
 	// Scenario slug whose enabled route should supply the hostname.
 	Scenario string `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
 	// Optional exact hostname disambiguator for scenarios with multiple routes.
-	Hostname      string `protobuf:"bytes,2,opt,name=hostname,proto3" json:"hostname,omitempty"`
+	Hostname string `protobuf:"bytes,2,opt,name=hostname,proto3" json:"hostname,omitempty"`
+	// Operator preview only. Verify a unique managed leased route before enabling it.
+	// This never activates the route or changes runtime authentication.
+	PreviewLease  bool `protobuf:"varint,3,opt,name=preview_lease,json=previewLease,proto3" json:"preview_lease,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3315,6 +3318,13 @@ func (x *GetAuthenticationBindingRequest) GetHostname() string {
 		return x.Hostname
 	}
 	return ""
+}
+
+func (x *GetAuthenticationBindingRequest) GetPreviewLease() bool {
+	if x != nil {
+		return x.PreviewLease
+	}
+	return false
 }
 
 type AuthenticationBinding struct {
@@ -3656,10 +3666,11 @@ const file_tunnel_manager_v1_config_config_proto_rawDesc = "" +
 	"\tto_create\x18\x04 \x03(\tR\btoCreate\x12\x1b\n" +
 	"\tto_remove\x18\x05 \x03(\tR\btoRemove\"`\n" +
 	"\x17GetAccessStatusResponse\x12E\n" +
-	"\x06status\x18\x01 \x01(\v2-.vrooli.tunnel_manager.v1.config.AccessStatusR\x06status\"Y\n" +
+	"\x06status\x18\x01 \x01(\v2-.vrooli.tunnel_manager.v1.config.AccessStatusR\x06status\"~\n" +
 	"\x1fGetAuthenticationBindingRequest\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x1a\n" +
-	"\bhostname\x18\x02 \x01(\tR\bhostname\"w\n" +
+	"\bhostname\x18\x02 \x01(\tR\bhostname\x12#\n" +
+	"\rpreview_lease\x18\x03 \x01(\bR\fpreviewLease\"w\n" +
 	"\x15AuthenticationBinding\x12\x1f\n" +
 	"\vteam_domain\x18\x01 \x01(\tR\n" +
 	"teamDomain\x12\x1a\n" +

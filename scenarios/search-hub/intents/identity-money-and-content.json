@@ -124,12 +124,12 @@
   },
   {
    "id": "hero-image",
-   "owner": "backdrop-studio",
+   "owner": "graphics-studio",
    "query": "generate a hero background image for a landing page"
   },
   {
    "id": "ambient-imagery",
-   "owner": "backdrop-studio",
+   "owner": "graphics-studio",
    "query": "make ambient imagery that matches the design system"
   },
   {

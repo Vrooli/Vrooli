@@ -10,7 +10,7 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TriangleAlert } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { ButtonGroup } from "@vrooli/react-component-library/ButtonGroup/1";
 import { strings } from "../../consts/strings";
 import { cn } from "../../lib/classnames";

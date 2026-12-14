@@ -52,6 +52,7 @@ function everyBanner(t: Parameters<typeof descriptors.voiceErrorBanner>[0]): Ban
     ),
     descriptors.sessionRecoveryBanner(t, { inProgress: false, total: 2, recovered: 2, adopted: 0 }),
     descriptors.crashRecoveryBanner(t, 3, noop),
+    descriptors.trackingDegradedBanner(t, true),
   ];
 }
 
@@ -79,7 +80,7 @@ describe("generic dependency failures", () => {
 });
 
 describe("every banner closes", () => {
-  const count = 14;
+  const count = 15;
 
   for (let index = 0; index < count; index += 1) {
     it(`descriptor #${String(index)} renders a close button`, () => {
@@ -115,4 +116,16 @@ describe("every banner closes", () => {
     rerender(<Collect index={7} />);
     expect(screen.getByTestId("voice-error-banner")).toBeInTheDocument();
   });
+});
+
+it("distinguishes a remote machine save failure from delayed Claude messages", () => {
+  function Tracking({ remote }: { remote: boolean }) {
+    const { t } = useTranslation();
+    return <Host banners={[descriptors.trackingDegradedBanner(t, remote)]} />;
+  }
+  const view = render(<Tracking remote />);
+  expect(screen.getByTestId("tracking-degraded-banner")).toHaveTextContent(/remote/i);
+  expect(screen.getByTestId("tracking-degraded-banner")).not.toHaveTextContent(/claude/i);
+  view.rerender(<Tracking remote={false} />);
+  expect(screen.getByTestId("tracking-degraded-banner")).toHaveTextContent(/Claude|banners.trackingDegraded/);
 });

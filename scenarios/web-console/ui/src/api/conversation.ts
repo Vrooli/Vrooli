@@ -1,5 +1,5 @@
 import { createClient } from "@connectrpc/connect";
-import { ConversationProjection, ConversationSearchMode, ConversationService } from "@vrooli/proto-types/web-console/v1/conversation/conversation_pb";
+import { type SearchArchivedResponse, ConversationProjection, ConversationSearchMode, ConversationService } from "@vrooli/proto-types/web-console/v1/conversation/conversation_pb";
 
 import { authenticatedRestRequest, transport } from "./client";
 import { decodeCaptureStatus, type MessageCaptureStatus } from "./messageCapture";
@@ -346,6 +346,11 @@ export interface ConversationPageOptions {
   threadId?: string;
 }
 
+// History reads are shared by hydration, reconnect repair and the archive.
+// A silent transport must release the read so the next repair can run.
+// Bound each page independently, including during long exports.
+const historyReadOptions = { timeoutMs: 30_000 } as const;
+
 export async function getConversationSession(
   sessionId: string,
   opts: ConversationPageOptions = {},
@@ -358,7 +363,7 @@ export async function getConversationSession(
     beforeSequence: opts.beforeSequence && opts.beforeSequence > 0 ? BigInt(opts.beforeSequence) : 0n,
     projection: opts.projection === "messages" ? ConversationProjection.MESSAGES : ConversationProjection.ALL,
     threadId: opts.threadId ?? "",
-  });
+  }, historyReadOptions);
   const threads = (resp as typeof resp & { threads?: ProtoConversationThread[] }).threads ?? [];
   const unread = resp.unreadReplies;
   return {
@@ -389,7 +394,7 @@ export async function getConversationWork(sessionId: string, work: Pick<Conversa
     toSequence: BigInt(work.toSequence),
     projection: ConversationProjection.WORK,
     threadId,
-  });
+  }, historyReadOptions);
   return response.events.map(decodeConversationEvent);
 }
 
@@ -516,9 +521,29 @@ export interface ArchivedConversationSearchResponse {
 }
 
 export interface ArchivedConversationSearchFilters {
+  signal?: AbortSignal;
   agentType?: string;
   role?: string;
   createdAfter?: string;
+}
+
+function decodeArchiveSearch(response?: SearchArchivedResponse): ArchivedConversationSearchResponse {
+  return {
+    matches: (response?.matches ?? []).map((match) => ({
+      eventId: match.eventId,
+      sessionId: match.sessionId,
+      sequence: Number(match.sequence),
+      role: match.role,
+      createdAt: match.createdAt,
+      ...((match as typeof match & { occurredAt?: string }).occurredAt
+        ? { occurredAt: (match as typeof match & { occurredAt?: string }).occurredAt }
+        : {}),
+      excerpt: match.excerpt,
+    })),
+    truncated: response?.truncated ?? false,
+    totalMatches: Number(response?.totalMatches ?? 0n),
+    distinctSessions: Number(response?.distinctSessions ?? 0n),
+  };
 }
 
 export async function searchArchivedConversations(
@@ -532,23 +557,8 @@ export async function searchArchivedConversations(
     agentType: filters.agentType ?? "",
     role: filters.role ?? "",
     createdAfter: filters.createdAfter ?? "",
-  });
-  return {
-    matches: response.matches.map((match) => ({
-      eventId: match.eventId,
-      sessionId: match.sessionId,
-      sequence: Number(match.sequence),
-      role: match.role,
-      createdAt: match.createdAt,
-      ...((match as typeof match & { occurredAt?: string }).occurredAt
-        ? { occurredAt: (match as typeof match & { occurredAt?: string }).occurredAt }
-        : {}),
-      excerpt: match.excerpt,
-    })),
-    truncated: response.truncated,
-    totalMatches: Number(response.totalMatches),
-    distinctSessions: Number(response.distinctSessions),
-  };
+  }, { signal: filters.signal });
+  return decodeArchiveSearch(response);
 }
 
 export interface SemanticArchiveSearchResponse {
@@ -588,28 +598,13 @@ export async function searchSemanticConversations(
 ): Promise<SemanticArchiveSearchResponse> {
   const response = await conversationClient.searchSemantic({
     query,
+    role: filters.role ?? "",
     limit,
     harnesses: filters.agentType && filters.agentType !== "none" ? [filters.agentType] : [],
-  });
-  const local = response.local;
+  }, { signal: filters.signal });
   const coverage = response.coverage;
   return {
-    local: {
-      matches: (local?.matches ?? []).map((match) => ({
-        eventId: match.eventId,
-        sessionId: match.sessionId,
-        sequence: Number(match.sequence),
-        role: match.role,
-        createdAt: match.createdAt,
-        ...((match as typeof match & { occurredAt?: string }).occurredAt
-          ? { occurredAt: (match as typeof match & { occurredAt?: string }).occurredAt }
-          : {}),
-        excerpt: match.excerpt,
-      })),
-      truncated: local?.truncated ?? false,
-      totalMatches: Number(local?.totalMatches ?? 0n),
-      distinctSessions: Number(local?.distinctSessions ?? 0n),
-    },
+    local: decodeArchiveSearch(response.local),
     semanticAvailable: response.semanticAvailable,
     semanticError: response.semanticError,
     semanticTookMs: Number(response.semanticTookMs),
@@ -658,28 +653,12 @@ export async function searchNodeArchive(
     harness: filters.agentType ?? "",
     role: filters.role ?? "",
     limit,
-  });
-  const search = response.search;
+  }, { signal: filters.signal });
   return {
     nodeId: response.nodeId,
     available: response.available,
     degradation: response.degradation,
-    search: {
-      matches: (search?.matches ?? []).map((match) => ({
-        eventId: match.eventId,
-        sessionId: match.sessionId,
-        sequence: Number(match.sequence),
-        role: match.role,
-        createdAt: match.createdAt,
-        ...((match as typeof match & { occurredAt?: string }).occurredAt
-          ? { occurredAt: (match as typeof match & { occurredAt?: string }).occurredAt }
-          : {}),
-        excerpt: match.excerpt,
-      })),
-      truncated: search?.truncated ?? false,
-      totalMatches: Number(search?.totalMatches ?? 0n),
-      distinctSessions: Number(search?.distinctSessions ?? 0n),
-    },
+    search: decodeArchiveSearch(response.search),
   };
 }
 
@@ -693,7 +672,7 @@ export async function getConversationRange(sessionId: string, fromSequence: numb
   let responseSessionId = sessionId;
   for (let start = fromSequence; start <= toSequence; start += 5000) {
     const end = Math.min(toSequence, start + 4999);
-    const response = await conversationClient.getRange({ sessionId, fromSequence: BigInt(start), toSequence: BigInt(end) });
+    const response = await conversationClient.getRange({ sessionId, fromSequence: BigInt(start), toSequence: BigInt(end) }, historyReadOptions);
     responseSessionId = response.sessionId || responseSessionId;
     events.push(...response.events.map(decodeConversationEvent));
     cursor = decodeConversationCursor(response.cursor);

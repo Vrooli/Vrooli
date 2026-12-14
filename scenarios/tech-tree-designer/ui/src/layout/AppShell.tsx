@@ -6,6 +6,8 @@ import { strings } from "../consts/strings";
 import { SUPPORTED_LOCALES, getCurrentLocale, getLocaleConfig, setLocale, useTranslation } from "../i18n";
 import { useTheme } from "../theme/ThemeProvider";
 import { NAV_ITEMS } from "./navItems";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 
 const THEME_CHOICES = ["light", "dark", "system"] as const;
 
@@ -13,7 +15,7 @@ function LocaleUtility() {
   const { t } = useTranslation();
   const current = getCurrentLocale();
   return <div role="group" aria-label={t(strings.locale.switcherLabel)} data-testid={selectors.locale.switcher} className="flex gap-1">
-    {SUPPORTED_LOCALES.map((code) => <button key={code} type="button" data-testid={selectors.locale.toggle({ code })} onClick={() => void setLocale(code)} aria-pressed={current === code}>{getLocaleConfig(code).nativeLabel}</button>)}
+    {SUPPORTED_LOCALES.map((code) => <RclButton key={code} type="button" data-testid={selectors.locale.toggle({ code })} onClick={() => void setLocale(code)} aria-pressed={current === code}>{getLocaleConfig(code).nativeLabel}</RclButton>)}
   </div>;
 }
 function ThemeUtility() {
@@ -23,9 +25,7 @@ function ThemeUtility() {
     <LocaleUtility />
     <label data-testid={selectors.theme.switcher} className="flex items-center gap-2 text-xs text-app-muted-foreground">
       <span className="sr-only">{t(strings.theme.switcherLabel)}</span>
-      <select value={choice} onChange={(event) => setTheme(event.target.value as (typeof THEME_CHOICES)[number])} data-testid={selectors.theme.select} aria-label={t(strings.theme.switcherLabel)} className="touch-target rounded-control border border-app-border bg-app-surface px-2 py-1 text-app-foreground">
-        {THEME_CHOICES.map((theme) => <option key={theme} value={theme}>{t(strings.theme.choice[theme])}</option>)}
-      </select>
+      <RclSelect options={[...THEME_CHOICES.map((theme) => ({ value: String(theme), label: String(t(strings.theme.choice[theme])) }))]} value={choice} onValueChange={(selectedValue) => setTheme(selectedValue as (typeof THEME_CHOICES)[number])} data-testid={selectors.theme.select} aria-label={t(strings.theme.switcherLabel)} className="touch-target rounded-control border border-app-border bg-app-surface px-2 py-1 text-app-foreground"></RclSelect>
     </label>
   </div>;
 }

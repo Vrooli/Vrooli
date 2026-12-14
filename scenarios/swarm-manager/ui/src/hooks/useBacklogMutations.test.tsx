@@ -2,7 +2,8 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ToastProvider } from "../components/ui/toast-provider";
+import { ToastManagerProvider } from "@vrooli/react-component-library/ToastManager/1";
+import { Toast } from "@vrooli/react-component-library/Toast/1";
 import { ApiError, defaultApiClient } from "../lib/api-client";
 import { useBacklogStore } from "../stores";
 import type { BacklogItem, BacklogFile } from "../types";
@@ -13,7 +14,7 @@ const file: BacklogFile = { name: "notes.md", path: "notes.md", type: "file", si
 function mount(options: UseBacklogMutationsOptions = { backlogKind: "idea", name: original.name }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const invalidate = vi.spyOn(client, "invalidateQueries");
-  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><ToastProvider>{children}</ToastProvider></QueryClientProvider>;
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><ToastManagerProvider>{children}<Toast /></ToastManagerProvider></QueryClientProvider>;
   const hook = renderHook(() => useBacklogMutations(options), { wrapper });
   return { ...hook, client, invalidate };
 }

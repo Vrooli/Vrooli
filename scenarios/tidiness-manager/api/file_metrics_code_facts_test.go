@@ -13,7 +13,7 @@ func TestLightScannerUsesOneCodeFactsResponseForInventoryAndGraphs(t *testing.T)
 	called := false
 	source := reductionSourceFunc(func(_ context.Context, request *connect.Request[facts.DescribeCodeFactsRequest]) (*connect.Response[facts.CodeFactsReport], error) {
 		called = true
-		if len(request.Msg.GetInclude()) != 2 || request.Msg.GetInclude()[0] != facts.FactFamily_FACT_FAMILY_SYMBOLS || request.Msg.GetInclude()[1] != facts.FactFamily_FACT_FAMILY_FILE_METRICS || !request.Msg.GetIncludeGraphs() {
+		if len(request.Msg.GetInclude()) != 1 || request.Msg.GetInclude()[0] != facts.FactFamily_FACT_FAMILY_FILE_METRICS || !request.Msg.GetIncludeGraphs() {
 			t.Fatalf("requested families = %v", request.Msg.GetInclude())
 		}
 		return connect.NewResponse(&facts.CodeFactsReport{Facts: []*facts.GenericFact{{

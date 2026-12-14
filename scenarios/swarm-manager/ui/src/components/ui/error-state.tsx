@@ -176,7 +176,7 @@ export function ErrorState({
         {finalTitle}
       </h3>
       <p
-        className="mt-2 text-sm text-slate-400"
+        className="mt-2 text-sm text-app-muted-foreground"
         data-testid={selectors.error.message}
       >
         {finalMessage}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -17,6 +18,7 @@ type browserDriverBinding struct {
 	driver    protectedbrowser.Session
 	document  protectedbrowser.Document
 	selectors map[string]string
+	expiry    *time.Timer
 }
 
 type browserDriverExecutor struct {
@@ -26,6 +28,8 @@ type browserDriverExecutor struct {
 }
 
 const protectedBrowserCleanupTimeout = 30 * time.Second
+
+var errBrowserExecutorFailed = errors.New("protected browser operation failed")
 
 func newBrowserDriverExecutor() *browserDriverExecutor {
 	return &browserDriverExecutor{
@@ -78,28 +82,35 @@ func (e *browserDriverExecutor) Prepare(ctx context.Context, session browserSess
 	}
 	e.bindings[session.ID] = browserDriverBinding{
 		client: client, driver: driver, document: document, selectors: selectors,
+		expiry: time.AfterFunc(time.Until(session.Expires), func() {
+			cleanupCtx, cancel := context.WithTimeout(context.Background(), protectedBrowserCleanupTimeout)
+			defer cancel()
+			_ = e.Close(cleanupCtx, session)
+		}),
 	}
 	e.mu.Unlock()
 	return document.DocumentID, nil
 }
 
-func (e *browserDriverExecutor) Fill(ctx context.Context, session browserSession, fields map[string]string) error {
+func (e *browserDriverExecutor) Fill(ctx context.Context, session browserSession, fields map[string]string) ([]string, error) {
 	binding, ok := e.binding(session.ID)
 	if !ok || session.DocumentID == "" || binding.document.DocumentID != session.DocumentID || binding.document.Origin != session.Origin {
-		return errBrowserExecutorFailed
+		return nil, errBrowserExecutorFailed
 	}
-	request := make([]protectedbrowser.Field, 0, len(fields))
-	for name, value := range fields {
-		selector, ok := binding.selectors[name]
-		if !ok {
-			return errBrowserExecutorFailed
+	request := make([]protectedbrowser.Field, 0, len(binding.selectors))
+	filled := make([]string, 0, len(binding.selectors))
+	for name, selector := range binding.selectors {
+		value, ok := fields[name]
+		if !ok || value == "" {
+			return nil, errBrowserExecutorFailed
 		}
 		request = append(request, protectedbrowser.Field{Name: name, Selector: selector, Value: value})
+		filled = append(filled, name)
 	}
 	if err := binding.client.Fill(ctx, binding.driver, binding.document, request); err != nil {
-		return errBrowserExecutorFailed
+		return nil, errBrowserExecutorFailed
 	}
-	return nil
+	return filled, nil
 }
 
 func (e *browserDriverExecutor) Clear(ctx context.Context, session browserSession, fields []string) error {
@@ -146,6 +157,9 @@ func (e *browserDriverExecutor) Close(ctx context.Context, session browserSessio
 		return errBrowserExecutorFailed
 	}
 	e.mu.Lock()
+	if binding.expiry != nil {
+		binding.expiry.Stop()
+	}
 	delete(e.bindings, session.ID)
 	e.mu.Unlock()
 	return nil
@@ -156,4 +170,16 @@ func (e *browserDriverExecutor) binding(sessionID string) (browserDriverBinding,
 	binding, ok := e.bindings[sessionID]
 	e.mu.Unlock()
 	return binding, ok
+}
+
+func (e *browserDriverExecutor) CountRecords(ctx context.Context, session browserSession, path string) (int, error) {
+	binding, ok := e.binding(session.ID)
+	if !ok || binding.document.Origin != session.Origin {
+		return 0, errBrowserExecutorFailed
+	}
+	count, err := binding.client.CountRecords(ctx, binding.driver, path)
+	if err != nil {
+		return 0, errBrowserExecutorFailed
+	}
+	return count, nil
 }

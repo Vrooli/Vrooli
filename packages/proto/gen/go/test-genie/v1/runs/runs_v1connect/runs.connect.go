@@ -35,6 +35,9 @@ const (
 const (
 	// RunsServiceListRunsProcedure is the fully-qualified name of the RunsService's ListRuns RPC.
 	RunsServiceListRunsProcedure = "/vrooli.test_genie.v1.runs.RunsService/ListRuns"
+	// RunsServiceListDeletedRunsProcedure is the fully-qualified name of the RunsService's
+	// ListDeletedRuns RPC.
+	RunsServiceListDeletedRunsProcedure = "/vrooli.test_genie.v1.runs.RunsService/ListDeletedRuns"
 	// RunsServiceGetRunProcedure is the fully-qualified name of the RunsService's GetRun RPC.
 	RunsServiceGetRunProcedure = "/vrooli.test_genie.v1.runs.RunsService/GetRun"
 	// RunsServiceDeleteRunProcedure is the fully-qualified name of the RunsService's DeleteRun RPC.
@@ -97,6 +100,10 @@ const (
 type RunsServiceClient interface {
 	// ListRuns enumerates runs for a scenario, newest-first.
 	ListRuns(context.Context, *connect.Request[runs.ListRunsRequest]) (*connect.Response[runs.ListRunsResponse], error)
+	// ListDeletedRuns enumerates stable run identities whose evidence was
+	// removed by retention or explicit DeleteRun. This history is separate from
+	// ListRuns, which continues to contain only active retained evidence.
+	ListDeletedRuns(context.Context, *connect.Request[runs.ListDeletedRunsRequest]) (*connect.Response[runs.ListDeletedRunsResponse], error)
 	// GetRun returns a single run record.
 	GetRun(context.Context, *connect.Request[runs.GetRunRequest]) (*connect.Response[runs.GetRunResponse], error)
 	// DeleteRun removes a run's artifacts and index entry. Pinned runs require force.
@@ -209,6 +216,12 @@ func NewRunsServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+RunsServiceListRunsProcedure,
 			connect.WithSchema(runsServiceMethods.ByName("ListRuns")),
+			connect.WithClientOptions(opts...),
+		),
+		listDeletedRuns: connect.NewClient[runs.ListDeletedRunsRequest, runs.ListDeletedRunsResponse](
+			httpClient,
+			baseURL+RunsServiceListDeletedRunsProcedure,
+			connect.WithSchema(runsServiceMethods.ByName("ListDeletedRuns")),
 			connect.WithClientOptions(opts...),
 		),
 		getRun: connect.NewClient[runs.GetRunRequest, runs.GetRunResponse](
@@ -349,6 +362,7 @@ func NewRunsServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 // runsServiceClient implements RunsServiceClient.
 type runsServiceClient struct {
 	listRuns          *connect.Client[runs.ListRunsRequest, runs.ListRunsResponse]
+	listDeletedRuns   *connect.Client[runs.ListDeletedRunsRequest, runs.ListDeletedRunsResponse]
 	getRun            *connect.Client[runs.GetRunRequest, runs.GetRunResponse]
 	deleteRun         *connect.Client[runs.DeleteRunRequest, runs.DeleteRunResponse]
 	pinRun            *connect.Client[runs.PinRunRequest, runs.PinRunResponse]
@@ -376,6 +390,11 @@ type runsServiceClient struct {
 // ListRuns calls vrooli.test_genie.v1.runs.RunsService.ListRuns.
 func (c *runsServiceClient) ListRuns(ctx context.Context, req *connect.Request[runs.ListRunsRequest]) (*connect.Response[runs.ListRunsResponse], error) {
 	return c.listRuns.CallUnary(ctx, req)
+}
+
+// ListDeletedRuns calls vrooli.test_genie.v1.runs.RunsService.ListDeletedRuns.
+func (c *runsServiceClient) ListDeletedRuns(ctx context.Context, req *connect.Request[runs.ListDeletedRunsRequest]) (*connect.Response[runs.ListDeletedRunsResponse], error) {
+	return c.listDeletedRuns.CallUnary(ctx, req)
 }
 
 // GetRun calls vrooli.test_genie.v1.runs.RunsService.GetRun.
@@ -492,6 +511,10 @@ func (c *runsServiceClient) GetRunStatus(ctx context.Context, req *connect.Reque
 type RunsServiceHandler interface {
 	// ListRuns enumerates runs for a scenario, newest-first.
 	ListRuns(context.Context, *connect.Request[runs.ListRunsRequest]) (*connect.Response[runs.ListRunsResponse], error)
+	// ListDeletedRuns enumerates stable run identities whose evidence was
+	// removed by retention or explicit DeleteRun. This history is separate from
+	// ListRuns, which continues to contain only active retained evidence.
+	ListDeletedRuns(context.Context, *connect.Request[runs.ListDeletedRunsRequest]) (*connect.Response[runs.ListDeletedRunsResponse], error)
 	// GetRun returns a single run record.
 	GetRun(context.Context, *connect.Request[runs.GetRunRequest]) (*connect.Response[runs.GetRunResponse], error)
 	// DeleteRun removes a run's artifacts and index entry. Pinned runs require force.
@@ -600,6 +623,12 @@ func NewRunsServiceHandler(svc RunsServiceHandler, opts ...connect.HandlerOption
 		RunsServiceListRunsProcedure,
 		svc.ListRuns,
 		connect.WithSchema(runsServiceMethods.ByName("ListRuns")),
+		connect.WithHandlerOptions(opts...),
+	)
+	runsServiceListDeletedRunsHandler := connect.NewUnaryHandler(
+		RunsServiceListDeletedRunsProcedure,
+		svc.ListDeletedRuns,
+		connect.WithSchema(runsServiceMethods.ByName("ListDeletedRuns")),
 		connect.WithHandlerOptions(opts...),
 	)
 	runsServiceGetRunHandler := connect.NewUnaryHandler(
@@ -738,6 +767,8 @@ func NewRunsServiceHandler(svc RunsServiceHandler, opts ...connect.HandlerOption
 		switch r.URL.Path {
 		case RunsServiceListRunsProcedure:
 			runsServiceListRunsHandler.ServeHTTP(w, r)
+		case RunsServiceListDeletedRunsProcedure:
+			runsServiceListDeletedRunsHandler.ServeHTTP(w, r)
 		case RunsServiceGetRunProcedure:
 			runsServiceGetRunHandler.ServeHTTP(w, r)
 		case RunsServiceDeleteRunProcedure:
@@ -793,6 +824,10 @@ type UnimplementedRunsServiceHandler struct{}
 
 func (UnimplementedRunsServiceHandler) ListRuns(context.Context, *connect.Request[runs.ListRunsRequest]) (*connect.Response[runs.ListRunsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.test_genie.v1.runs.RunsService.ListRuns is not implemented"))
+}
+
+func (UnimplementedRunsServiceHandler) ListDeletedRuns(context.Context, *connect.Request[runs.ListDeletedRunsRequest]) (*connect.Response[runs.ListDeletedRunsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.test_genie.v1.runs.RunsService.ListDeletedRuns is not implemented"))
 }
 
 func (UnimplementedRunsServiceHandler) GetRun(context.Context, *connect.Request[runs.GetRunRequest]) (*connect.Response[runs.GetRunResponse], error) {

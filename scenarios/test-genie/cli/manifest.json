@@ -4,6 +4,53 @@
   "description": "Authoritative CLI contract for Test Genie. Normal Connect-RPC commands are declared here; durable or streaming lifecycle commands are declared in exceptions[] until they can be represented by a normal primitive.",
   "groups": [
     {
+      "name": "policy",
+      "description": "Replay retained policy evidence and plan paired shadow samples",
+      "commands": [
+        {
+          "name": "replay",
+          "description": "Evaluate a proposal against a frozen run and its findings",
+          "needs_api": true,
+          "flags": [
+            {"name":"scenario","required":true,"description":"Scenario that owns the retained run"},
+            {"name":"run-id","required":true,"description":"Immutable Test Genie run ID"},
+            {"name":"proposal","required":true,"description":"Policy proposal JSON file"},
+            {"name":"json","bool":true,"description":"Emit the replay as JSON"}
+          ],
+          "binding": {"kind":"local"},
+          "governance": {"effect":"read","run_eligible":true,"permissions":["filesystem:read","network:internal"]}
+        },
+        {
+          "name": "pair-candidates",
+          "description": "Find retained runs with matching source and execution provenance",
+          "needs_api": true,
+          "flags": [
+            {"name":"scenario","required":true,"description":"Scenario that owns the retained runs"},
+            {"name":"proposal","description":"Optionally replay this policy proposal against the first two retained runs in each group"},
+            {"name":"json","bool":true,"description":"Emit candidate groups and evidence gaps as JSON"}
+          ],
+          "binding": {"kind":"local"},
+          "governance": {"effect":"read","run_eligible":true,"permissions":["filesystem:read","network:internal"]}
+        },
+        {
+          "name": "budget",
+          "description": "Plan the paired sample and calculate exact upper bounds for adjudicated counts",
+          "flags": [
+            {"name":"miss-limit","required":true,"description":"Maximum tolerable miss rate as a fraction"},
+            {"name":"confidence","default":"0.95","description":"Familywise confidence as a fraction"},
+            {"name":"cohorts","default":"1","description":"Number of preregistered cohorts"},
+            {"name":"looks","default":"1","description":"Maximum planned decision looks per cohort"},
+            {"name":"illustrative-pairs","default":"0","description":"Illustrate the upper rate for this many independent zero-miss pairs"},
+            {"name":"observed-pairs","description":"Independent adjudicated pairs for one preregistered cohort and look"},
+            {"name":"observed-misses","description":"Adjudicated misses in those pairs"},
+            {"name":"json","bool":true,"description":"Emit the sample budget as JSON"}
+          ],
+          "binding": {"kind":"local"},
+          "governance": {"effect":"read","run_eligible":true}
+        }
+      ]
+    },
+    {
       "name": "runtime-root",
       "description": "Scenario-local compatibility and operator commands exposed at the CLI root",
       "flat": true,
@@ -340,6 +387,15 @@
           }
         },
         {
+          "name": "experience-age",
+          "description": "Compare the stored experience verdict with the latest UI source change",
+          "positionals": [{"name": "scenario_arg", "description": "Scenario slug"}],
+          "flags": [{"name": "scenario", "description": "Scenario slug", "local_only": true}],
+          "binding": {"kind": "local"},
+          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "action"}
+        },
+        {
           "name": "freshness",
           "description": "Check whether a scenario changed since its last relevant run",
           "positionals": [
@@ -376,6 +432,31 @@
           },
           "architecture": {
             "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "freshness-changed",
+          "description": "Check freshness for every scenario touched by the current git change-set",
+          "flags": [
+            {
+              "name": "json",
+              "bool": true,
+              "local_only": true,
+              "description": "Emit the advisory result as JSON"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
           }
         },
         {
@@ -985,14 +1066,6 @@
       ]
     },
     {
-      "name": "playbooks-seed",
-      "description": "Apply and clean up the playbooks seed lifecycle",
-      "commands": [
-        {"name":"apply","description":"Apply playbooks for a scenario","flags":[{"name":"scenario","required":true},{"name":"retain","bool":true}],"binding":{"kind":"local"},"governance":{"effect":"write","run_eligible":false,"permissions":["network:internal"]}},
-        {"name":"cleanup","description":"Clean up a playbooks seed run","flags":[{"name":"scenario","required":true},{"name":"token","required":true}],"binding":{"kind":"local"},"governance":{"effect":"write","run_eligible":false,"permissions":["network:internal"]}}
-      ]
-    },
-    {
       "name": "provider-contract",
       "description": "Run provider contract checks",
       "commands": [
@@ -1031,6 +1104,16 @@
     }
   ],
   "omitted": [
+    {
+      "service": "ValidationService",
+      "method": "GetRepositoryTestEvidence",
+      "reason": "owner-to-owner evidence projection consumed by Search Hub when verifying repository outcomes for frozen corpus cases"
+    },
+    {
+      "service": "ValidationService",
+      "method": "GetCandidateReceiptMatch",
+      "reason": "owner-to-owner identity join consumed by Code Facts when matching candidate source to a validation receipt"
+    },
     {
       "service": "RunsService",
       "method": "GetPhaseArtifact",

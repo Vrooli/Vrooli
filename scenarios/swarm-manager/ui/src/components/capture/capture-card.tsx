@@ -91,7 +91,7 @@ export function CaptureCard({ capture }: CaptureCardProps) {
           <span className="text-[11px] text-slate-600">{formatRelativeTime(capture.created)}</span>
           <button
             onClick={(e) => { e.stopPropagation(); handleDismissCapture(); }}
-            className="shrink-0 rounded p-0.5 text-slate-600 transition-colors hover:bg-slate-700 hover:text-slate-400"
+            className="shrink-0 rounded p-0.5 text-slate-600 transition-colors hover:bg-slate-700 hover:text-app-muted-foreground"
             title="Dismiss capture"
             data-testid={selectors.captures.dismissButton}
           >
@@ -122,7 +122,7 @@ export function CaptureCard({ capture }: CaptureCardProps) {
               <button
                 onClick={(e) => handleRetry(e)}
                 disabled={isRetrying}
-                className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-slate-200 disabled:opacity-50"
+                className="inline-flex items-center gap-1 text-xs text-app-muted-foreground hover:text-slate-200 disabled:opacity-50"
                 data-testid={selectors.captures.retryButton}
               >
                 <RefreshCw className={`h-3 w-3 ${isRetrying ? "animate-spin" : ""}`} />

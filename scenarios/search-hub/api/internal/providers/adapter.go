@@ -220,6 +220,16 @@ func decodeDegradations(root map[string]any, path string) []*routingv1.ProviderD
 	}
 	out := make([]*routingv1.ProviderDegradation, 0, len(values))
 	for _, value := range values {
+		if reason, ok := value.(string); ok {
+			reason = strings.TrimSpace(reason)
+			if reason != "" {
+				out = append(out, &routingv1.ProviderDegradation{
+					Reason: reason, Leg: "provider", Detail: reason,
+					Retryable: strings.HasSuffix(reason, "_budget_exhausted"),
+				})
+			}
+			continue
+		}
 		entry, ok := value.(map[string]any)
 		if !ok {
 			continue

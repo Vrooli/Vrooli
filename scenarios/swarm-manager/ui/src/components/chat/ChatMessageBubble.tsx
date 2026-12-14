@@ -127,7 +127,7 @@ function ChatMessageBubbleImpl({
       {renderAttachmentPreview?.(message)}
       <div className="flex flex-wrap items-center gap-2">
         {isSending && (
-          <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-slate-400" data-testid={`chat-message-sending-${message.id}`}>
+          <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-app-muted-foreground" data-testid={`chat-message-sending-${message.id}`}>
             <Loader2 className="h-3 w-3 animate-spin" />
             Sending
           </span>

@@ -30,13 +30,13 @@ type targetCatalogRPC struct {
 	server *Server
 }
 
-func (h *targetCatalogRPC) List(_ context.Context, _ *connect.Request[targetsv1.ListRequest]) (*connect.Response[targetsv1.ListResponse], error) {
+func (h *targetCatalogRPC) List(ctx context.Context, _ *connect.Request[targetsv1.ListRequest]) (*connect.Response[targetsv1.ListResponse], error) {
 	remote := h.server.remoteTargets()
 	state, message, action := remoteCatalogState(remote)
 	all := append([]targetConnection{{Target: localTerminalTarget()}}, remote...)
 	targets := make([]*sharedv1.Target, 0, len(all))
 	for _, target := range all {
-		targets = append(targets, targetToProto(target))
+		targets = append(targets, catalogTarget(ctx, target))
 	}
 	projected := &targetsv1.ListResponse{
 		State:   state,
@@ -47,12 +47,12 @@ func (h *targetCatalogRPC) List(_ context.Context, _ *connect.Request[targetsv1.
 	return connect.NewResponse(projected), nil
 }
 
-func (h *targetCatalogRPC) Get(_ context.Context, req *connect.Request[targetsv1.GetRequest]) (*connect.Response[targetsv1.GetResponse], error) {
+func (h *targetCatalogRPC) Get(ctx context.Context, req *connect.Request[targetsv1.GetRequest]) (*connect.Response[targetsv1.GetResponse], error) {
 	target, ok := h.server.targetByID(strings.TrimSpace(req.Msg.GetId()))
 	if !ok {
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("target %q not found", req.Msg.GetId()))
 	}
-	return connect.NewResponse(&targetsv1.GetResponse{Target: targetToProto(target)}), nil
+	return connect.NewResponse(&targetsv1.GetResponse{Target: catalogTarget(ctx, target)}), nil
 }
 
 func (h *targetCatalogRPC) Doctor(ctx context.Context, req *connect.Request[targetsv1.DoctorRequest]) (*connect.Response[targetsv1.DoctorResponse], error) {
@@ -102,27 +102,30 @@ func (s *Server) targetByID(id string) (targetConnection, bool) {
 	return targetConnection{Target: selection.Target}, true
 }
 
+// Looking up a target to validate a command or list supported harnesses
+// must not launch every installed CLI. Only a readiness request probes tools.
 func localTerminalTarget() targetmodel.Target {
-	return targetmodel.Target{
+	target := targetmodel.Target{
 		ID: "local", Ramp: "local", Label: "This machine", Platform: "local",
 		OS: runtime.GOOS, Architecture: runtime.GOARCH, DeviceKind: "local",
 		Available: true, Mode: "dispatchable", SurvivesRestart: true,
-		Transport:          targetmodel.Transport{Kind: targetmodel.TransportLocal, ID: "local", Available: true},
-		Health:             targetmodel.TargetHealth{Status: "LOCAL"},
-		Readiness:          append([]targetmodel.ReadinessCheck{{Identity: "local_process", Label: "Web Console process", Passed: true, State: targetmodel.ReadinessReady, Detail: "This machine is available to the Web Console"}}, localCapabilityFacts()...),
-		OperationReadiness: targetmodel.EvaluateOperations(targetmodel.Target{ID: "local", Platform: "local", OS: runtime.GOOS, Architecture: runtime.GOARCH, DeviceKind: "local", Available: true, Mode: "dispatchable", SurvivesRestart: true, Transport: targetmodel.Transport{Kind: targetmodel.TransportLocal, ID: "local", Available: true}}, time.Now().UTC()),
+		Transport: targetmodel.Transport{Kind: targetmodel.TransportLocal, ID: "local", Available: true},
+		Health:    targetmodel.TargetHealth{Status: "LOCAL"},
+		Readiness: []targetmodel.ReadinessCheck{{Identity: "local_process", Label: "Web Console process", Passed: true, State: targetmodel.ReadinessReady, Detail: "This machine is available to the Web Console"}},
 	}
+	target.OperationReadiness = targetmodel.EvaluateOperations(target, time.Now().UTC())
+	return target
 }
 
-func localCapabilityFacts() []targetmodel.ReadinessCheck {
-	observations := capabilityprobe.Probe(context.Background(), capabilityprobe.AITools)
-	result := make([]targetmodel.ReadinessCheck, 0, len(observations))
-	for _, item := range observations {
-		fact := targetmodel.CapabilityReadinessCheck(item.ID, item.Label, targetmodel.ReadinessState(item.State), item.Detail, capabilityRecovery(item.State))
-		fact.Version = item.Version
-		result = append(result, fact)
+func catalogTarget(ctx context.Context, target targetConnection) *sharedv1.Target {
+	if target.ID == "local" {
+		for _, item := range capabilityprobe.Probe(ctx, capabilityprobe.AITools) {
+			fact := targetmodel.CapabilityReadinessCheck(item.ID, item.Label, targetmodel.ReadinessState(item.State), item.Detail, capabilityRecovery(item.State))
+			fact.Version = item.Version
+			target.Readiness = append(target.Readiness, fact)
+		}
 	}
-	return result
+	return targetToProto(target)
 }
 
 func capabilityRecovery(state capabilityprobe.State) string {

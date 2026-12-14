@@ -219,15 +219,15 @@ export function getStrategyLabel(strategy: string): string {
 export function getStrategyColorClass(strategy: string): string {
   switch (strategy) {
     case "prompt":
-      return "text-emerald-200 border-emerald-400/30 bg-emerald-500/10";
+      return "text-app-success border-app-success/30 bg-app-success/10";
     case "generate":
-      return "text-cyan-200 border-cyan-400/30 bg-cyan-500/10";
+      return "text-app-info border-app-info/30 bg-app-info/10";
     case "strip":
-      return "text-amber-200 border-amber-400/30 bg-amber-500/10";
+      return "text-app-warning border-app-warning/30 bg-app-warning/10";
     case "delegate":
-      return "text-purple-200 border-purple-400/30 bg-purple-500/10";
+      return "text-app-accent border-app-accent/30 bg-app-accent/10";
     default:
-      return "text-white/60 border-white/10 bg-white/5";
+      return "text-app-foreground/60 border-app-foreground/10 bg-app-foreground/5";
   }
 }
 

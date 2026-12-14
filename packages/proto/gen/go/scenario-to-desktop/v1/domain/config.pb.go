@@ -647,8 +647,10 @@ type DesktopConfig struct {
 	SigningEnabled *bool `protobuf:"varint,12,opt,name=signing_enabled,json=signingEnabled,proto3,oneof" json:"signing_enabled,omitempty"`
 	// Owner-provided native module; never arbitrary code or filesystem entrypoints.
 	NativeExtension *NativeExtension `protobuf:"bytes,13,opt,name=native_extension,json=nativeExtension,proto3" json:"native_extension,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Opt-in app distribution channel; omitted values retain direct distribution.
+	DistributionChannel string `protobuf:"bytes,14,opt,name=distribution_channel,json=distributionChannel,proto3" json:"distribution_channel,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *DesktopConfig) Reset() {
@@ -770,6 +772,13 @@ func (x *DesktopConfig) GetNativeExtension() *NativeExtension {
 		return x.NativeExtension
 	}
 	return nil
+}
+
+func (x *DesktopConfig) GetDistributionChannel() string {
+	if x != nil {
+		return x.DistributionChannel
+	}
+	return ""
 }
 
 // ConnectionConfig stores saved connection settings for quick configuration.
@@ -2198,7 +2207,7 @@ const file_scenario_to_desktop_v1_domain_config_proto_rawDesc = "" +
 	"_resizableB\b\n" +
 	"\x06_frameB\f\n" +
 	"\n" +
-	"_dev_tools\"\xb8\t\n" +
+	"_dev_tools\"\xeb\t\n" +
 	"\rDesktopConfig\x12C\n" +
 	"\x03app\x18\x01 \x01(\v21.vrooli.scenario_to_desktop.v1.domain.AppIdentityR\x03app\x12J\n" +
 	"\x06server\x18\x02 \x01(\v22.vrooli.scenario_to_desktop.v1.domain.ServerConfigR\x06server\x12O\n" +
@@ -2214,7 +2223,8 @@ const file_scenario_to_desktop_v1_domain_config_proto_rawDesc = "" +
 	" \x03(\v2A.vrooli.scenario_to_desktop.v1.domain.DesktopConfig.FeaturesEntryR\bfeatures\x12Z\n" +
 	"\astyling\x18\v \x03(\v2@.vrooli.scenario_to_desktop.v1.domain.DesktopConfig.StylingEntryR\astyling\x12,\n" +
 	"\x0fsigning_enabled\x18\f \x01(\bH\x04R\x0esigningEnabled\x88\x01\x01\x12`\n" +
-	"\x10native_extension\x18\r \x01(\v25.vrooli.scenario_to_desktop.v1.domain.NativeExtensionR\x0fnativeExtension\x1a;\n" +
+	"\x10native_extension\x18\r \x01(\v25.vrooli.scenario_to_desktop.v1.domain.NativeExtensionR\x0fnativeExtension\x121\n" +
+	"\x14distribution_channel\x18\x0e \x01(\tR\x13distributionChannel\x1a;\n" +
 	"\rFeaturesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\bR\x05value:\x028\x01\x1a:\n" +

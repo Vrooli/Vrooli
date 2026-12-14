@@ -11,7 +11,7 @@ import { cn } from "../../lib/utils";
 export function CollectionRow({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("min-w-0 cursor-pointer p-2.5 transition-colors hover:bg-slate-800/40", className)}
+      className={cn("min-w-0 cursor-pointer p-2.5 transition-colors hover:bg-app-surface-muted/40", className)}
       {...props}
     />
   );

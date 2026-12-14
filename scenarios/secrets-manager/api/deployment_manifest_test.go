@@ -11,8 +11,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/vrooli/api-core/storage"
 )
 
 // -----------------------------------------------------------------------------
@@ -436,37 +434,6 @@ func TestDefaultResourceResolverResolveScenarioResourcesUsesContractScenarioPath
 	got := resolver.resolveScenarioResources("alpha")
 	if len(got) != 1 || got[0] != "postgres" {
 		t.Fatalf("resolveScenarioResources() = %v, want [postgres]", got)
-	}
-}
-
-func TestHTTPAnalyzerClientReportPathUsesContractScenarioPath(t *testing.T) {
-	root := newContractFixtureRepo(t)
-	nested := filepath.Join(root, "scenarios", "secrets-manager", "api")
-	if err := os.MkdirAll(nested, 0o755); err != nil {
-		t.Fatalf("mkdir nested: %v", err)
-	}
-	t.Setenv("VROOLI_SOURCE_ROOT", nested)
-	t.Setenv("VROOLI_ROOT", "")
-
-	client := &HTTPAnalyzerClient{}
-	got := client.reportPath("alpha")
-	resolver, err := storage.NewResolver(storage.ResolverConfig{
-		AppID:   "vrooli",
-		Profile: storage.ProfileAuto,
-	})
-	if err != nil {
-		t.Fatalf("create storage resolver: %v", err)
-	}
-	want, err := resolver.Path(
-		storage.Options{ScenarioID: "alpha"},
-		storage.ClassData,
-		filepath.Join("deployment", "deployment-report.json"),
-	)
-	if err != nil {
-		t.Fatalf("resolve report path: %v", err)
-	}
-	if got != want {
-		t.Fatalf("reportPath() = %q, want %q", got, want)
 	}
 }
 

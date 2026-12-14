@@ -9,7 +9,7 @@ import type { AgentSession, CreatableAgentSessionKind } from "../../../types";
 import { cn } from "../../../lib/utils";
 import { BottomSheet } from "../../ui/bottom-sheet";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "../../ui/input";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { ContextChipTray } from "../../composer/ContextChipTray";
 import {
   SESSION_KIND_DESCRIPTIONS,
@@ -159,7 +159,7 @@ function EntityAttachToSessionSheetContent({
       contentClassName="px-0 py-0"
       footer={
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="min-w-0 truncate text-xs text-slate-400">
+          <p className="min-w-0 truncate text-xs text-app-muted-foreground">
             {mode === "new"
               ? selectedSuggestion
                 ? "The selected job will frame the first prompt; the composer stays yours."
@@ -287,14 +287,14 @@ function EntityAttachToSessionSheetContent({
                           "flex w-full items-start gap-2.5 rounded-md border px-2.5 py-2 text-left transition-colors",
                           selected
                             ? "border-cyan-400/60 bg-cyan-400/10 text-cyan-50"
-                            : "border-slate-800 bg-slate-950/45 text-slate-200 hover:border-slate-700 hover:bg-slate-800/55",
+                            : "border-slate-800 bg-slate-950/45 text-slate-200 hover:border-slate-700 hover:bg-app-surface-muted/55",
                         )}
                         data-testid={selectors.agentSessions.entityAttachSuggestion}
                       >
                         <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-cyan-500/20 bg-cyan-500/10 text-cyan-200">
                           <Icon className="h-3.5 w-3.5" />
                         </span>
-                        <span className="min-w-0"><span className="block text-sm leading-5">{suggestion.label}</span>{suggestion.detail && <span className="mt-0.5 block text-xs leading-4 text-slate-400">{suggestion.detail}</span>}</span>
+                        <span className="min-w-0"><span className="block text-sm leading-5">{suggestion.label}</span>{suggestion.detail && <span className="mt-0.5 block text-xs leading-4 text-app-muted-foreground">{suggestion.detail}</span>}</span>
                       </button>
                     );
                   })}</div>
@@ -353,7 +353,7 @@ function ModeCard({
         "flex min-w-0 items-start gap-2 rounded-md border px-2.5 py-2 text-left transition-colors",
         selected
           ? "border-cyan-400/60 bg-cyan-400/10 text-cyan-50"
-          : "border-slate-800 bg-slate-950/55 text-slate-200 hover:border-slate-700 hover:bg-slate-800/55",
+          : "border-slate-800 bg-slate-950/55 text-slate-200 hover:border-slate-700 hover:bg-app-surface-muted/55",
       )}
       data-testid={testId}
     >
@@ -367,7 +367,7 @@ function ModeCard({
       </span>
       <span className="min-w-0">
         <span className="block truncate text-sm font-medium leading-5">{title}</span>
-        <span className="line-clamp-2 text-xs leading-4 text-slate-400">{subtitle}</span>
+        <span className="line-clamp-2 text-xs leading-4 text-app-muted-foreground">{subtitle}</span>
       </span>
     </button>
   );
@@ -401,13 +401,13 @@ function SessionKindChoices({
               "flex min-w-0 items-start gap-2 rounded-md border px-2.5 py-2 text-left transition-colors",
               selected
                 ? "border-cyan-400/60 bg-cyan-400/10 text-cyan-50"
-                : "border-slate-800 bg-slate-950/55 text-slate-200 hover:border-slate-700 hover:bg-slate-800/55",
+                : "border-slate-800 bg-slate-950/55 text-slate-200 hover:border-slate-700 hover:bg-app-surface-muted/55",
             )}
           >
             <Icon className="mt-0.5 h-4 w-4 shrink-0 text-cyan-300" />
             <span className="min-w-0">
               <span className="block truncate text-sm font-medium leading-5">{SESSION_KIND_LABELS[kind]}</span>
-              <span className="line-clamp-2 text-xs leading-4 text-slate-400">{SESSION_KIND_DESCRIPTIONS[kind]}</span>
+              <span className="line-clamp-2 text-xs leading-4 text-app-muted-foreground">{SESSION_KIND_DESCRIPTIONS[kind]}</span>
             </span>
           </button>
         );

@@ -134,9 +134,10 @@ type conversationCursorPatch struct {
 }
 
 type conversationDedup struct {
-	mu   sync.Mutex
-	seen map[string]conversationDedupEntry
-	ttl  time.Duration
+	mu        sync.Mutex
+	seen      map[string]conversationDedupEntry
+	ttl       time.Duration
+	nextSweep time.Time
 }
 
 type conversationDedupEntry struct {
@@ -157,39 +158,41 @@ func newConversationDedup() *conversationDedup {
 	return &conversationDedup{seen: make(map[string]conversationDedupEntry)}
 }
 
+func (d *conversationDedup) lifetime() time.Duration {
+	if d.ttl == 0 {
+		return conversationDedupTTL
+	}
+	return d.ttl
+}
+
 func (d *conversationDedup) seenRecently(key string) (string, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-
-	ttl := d.ttl
-	if ttl == 0 {
-		ttl = conversationDedupTTL
+	entry, ok := d.seen[key]
+	if !ok {
+		return "", false
 	}
-	now := time.Now()
-	for k, entry := range d.seen {
-		if now.Sub(entry.at) > ttl {
-			delete(d.seen, k)
-		}
+	if time.Since(entry.at) > d.lifetime() {
+		delete(d.seen, key)
+		return "", false
 	}
-	if entry, ok := d.seen[key]; ok {
-		return entry.eventID, true
-	}
-	return "", false
+	return entry.eventID, true
 }
 
 func (d *conversationDedup) remember(key, eventID string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-
-	ttl := d.ttl
-	if ttl == 0 {
-		ttl = conversationDedupTTL
-	}
 	now := time.Now()
-	for k, entry := range d.seen {
-		if now.Sub(entry.at) > ttl {
-			delete(d.seen, k)
+	// Backfill can add thousands of rows within a single expiry window.
+	// Check hits exactly above, but sweep untouched keys only periodically.
+	if !now.Before(d.nextSweep) {
+		ttl := d.lifetime()
+		for k, entry := range d.seen {
+			if now.Sub(entry.at) > ttl {
+				delete(d.seen, k)
+			}
 		}
+		d.nextSweep = now.Add(ttl / 4)
 	}
 	d.seen[key] = conversationDedupEntry{
 		at:      now,
@@ -267,6 +270,12 @@ func (s *ConversationStore) AppendAssistantEventAt(ctx context.Context, sessionI
 // from the text (agenttranscript.ClassifyText), so every capture path stores
 // what a row is and who wrote it.
 func (s *ConversationStore) AppendClassifiedEvent(ctx context.Context, sessionID, source string, role ConversationRole, text string, occurredAt time.Time, class *agenttranscript.Classification) (ConversationEvent, ConversationAppendResult) {
+	// Serialize hook delivery with claiming the same reply from the transcript.
+	if source == "claude_hook" {
+		s.nativeMu.Lock()
+		defer s.nativeMu.Unlock()
+	}
+
 	cleanText := normalizeConversationText(text)
 	if strings.TrimSpace(sessionID) == "" {
 		return ConversationEvent{}, ConversationAppendResult{
@@ -406,6 +415,14 @@ func (s *ConversationStore) AppendNativeEvent(ctx context.Context, sessionID, so
 // from CreatedAt, which remains the local ingestion time. A zero occurrence time
 // means that the source format did not provide one.
 func (s *ConversationStore) AppendNativeEventAt(ctx context.Context, sessionID, source, role, text string, provenance *NativeProvenance, occurredAt time.Time) (ConversationEvent, ConversationAppendResult) {
+	return s.appendClassifiedNativeEvent(ctx, sessionID, source, role, text, provenance, occurredAt, nil)
+}
+
+type claudeHookBinder interface {
+	bindClaudeHook(context.Context, string, string, *NativeProvenance) (bool, error)
+}
+
+func (s *ConversationStore) appendClassifiedNativeEvent(ctx context.Context, sessionID, source, role, text string, provenance *NativeProvenance, occurredAt time.Time, class *agenttranscript.Classification) (ConversationEvent, ConversationAppendResult) {
 	s.nativeMu.Lock()
 	defer s.nativeMu.Unlock()
 	cleanText := normalizeConversationText(text)
@@ -434,12 +451,32 @@ func (s *ConversationStore) AppendNativeEventAt(ctx context.Context, sessionID, 
 		}
 		return existing, ConversationAppendResult{Appended: true, Code: "conversation_duplicate", Reason: "Native provider identity was already appended", Source: source, SessionID: sessionID, EventID: existing.ID, Sequence: existing.Sequence, Duplicate: true}
 	}
+	// A hook has no record ID. Bind a recent unclaimed hook once, then
+	// use the transcript identity for all replays. Never pair subagent output.
+	pairHook := source == claudeTailerSource && role == "assistant" && class != nil && class.Thread.Key() == "" && class.Kind == agenttranscript.KindMessage
+	key := conversationDedupKey(sessionID, conversationRole, cleanText)
+	if pairHook {
+		if hookID, recent := s.dedup.seenRecently(key); recent {
+			if repo, ok := s.repository.(claudeHookBinder); ok {
+				bound, err := repo.bindClaudeHook(ctx, sessionID, hookID, provenance)
+				if err != nil {
+					return ConversationEvent{}, ConversationAppendResult{Code: "conversation_store_failed", Reason: "Could not link Claude hook to transcript", SessionID: sessionID, Source: source}
+				}
+				if bound {
+					return ConversationEvent{}, ConversationAppendResult{Appended: true, Duplicate: true, Code: "conversation_duplicate", EventID: hookID, SessionID: sessionID, Source: source}
+				}
+			}
+		}
+	}
 	event := ConversationEvent{ID: newConversationEventID(), SessionID: sessionID, Source: source, Role: conversationRole, Text: cleanText, CreatedAt: time.Now().UTC(), NativeProvenance: provenance, DeliveryState: ConversationDeliveryPending, TTSState: ConversationTTSIdle, ConsumptionState: ConversationConsumptionUnseen}
 	event.OccurredAt = occurredAt.UTC()
-	thread := s.classifyEvent(ctx, &event, nil)
+	thread := s.classifyEvent(ctx, &event, class)
 	persisted, err := s.repository.AppendEvent(ctx, event)
 	if err != nil {
 		return ConversationEvent{}, ConversationAppendResult{Appended: false, Code: "conversation_store_failed", Source: source, SessionID: sessionID}
+	}
+	if pairHook {
+		s.dedup.remember(key, persisted.ID)
 	}
 	s.registerThread(ctx, persisted, thread)
 	return persisted, ConversationAppendResult{Appended: true, Code: "conversation_event_appended", Source: source, SessionID: sessionID, EventID: persisted.ID, Sequence: persisted.Sequence}
@@ -646,4 +683,8 @@ func (s *ConversationStore) DeleteSessionsByPrefix(ctx context.Context, prefix s
 // ConversationRepository.CopySession for the preservation semantics.
 func (s *ConversationStore) CopySession(ctx context.Context, oldID, newID string) error {
 	return s.repository.CopySession(ctx, oldID, newID)
+}
+
+func (s *ConversationStore) SessionEventCounts(ctx context.Context, ids []string) (map[string]int64, error) {
+	return s.repository.SessionEventCounts(ctx, ids)
 }

@@ -1,5 +1,5 @@
-import { Input } from "@vrooli/react-component-library/Input";
-import { InputGroup } from "@vrooli/react-component-library/InputGroup";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { InputGroup } from "@vrooli/react-component-library/InputGroup/1";
 import { useTranslation } from "react-i18next";
 
 import { strings } from "../../consts/strings";

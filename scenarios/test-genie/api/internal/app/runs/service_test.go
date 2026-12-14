@@ -2,6 +2,7 @@ package runs
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -1065,6 +1066,10 @@ func TestGetRunFindings(t *testing.T) {
 		Phases: []executionevidence.PhaseSummary{{
 			Name: "contracts", Status: "passed", FindingSource: "cli", FindingsSummary: &runspb.PhaseFindingsSummary{Warnings: 1, Total: 1},
 			PhasePresentation: &commonv1.PhasePresentation{ContractVersion: "v1", Provider: "cli-health", Phase: "contracts", CurrentLevel: "L3", NextLevel: "L4", CeilingLevel: "L4", NorthStar: "Verified primitives.", NextAction: "Prove the primitive.", BlockingFindingCodes: []string{"arch.primitive_unverified"}},
+		}, {
+			Name: "experience", Status: "failed", CacheSourceRunID: "prior",
+			RuntimeCaptures:          []*runspb.RuntimeCaptureObservation{{ViewportProfile: "mobile", RequestedWidth: 390, RequestedHeight: 844}},
+			RuntimeCapturesTruncated: true,
 		}},
 	}); err != nil {
 		t.Fatal(err)
@@ -1079,8 +1084,13 @@ func TestGetRunFindings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetRunFindings: %v", err)
 	}
-	if len(resp.Msg.GetPhases()) != 1 {
-		t.Fatalf("want 1 phase, got %d", len(resp.Msg.GetPhases()))
+	if len(resp.Msg.GetPhases()) != 2 {
+		t.Fatalf("want 2 phases, got %d", len(resp.Msg.GetPhases()))
+	}
+	experience := resp.Msg.GetPhases()[1]
+	if len(experience.GetRuntimeCaptures()) != 1 || experience.GetRuntimeCaptures()[0].GetRequestedWidth() != 390 ||
+		!experience.GetRuntimeCapturesTruncated() || experience.GetCacheSourceRunId() != "prior" {
+		t.Fatalf("runtime capture provenance was lost: %+v", experience)
 	}
 	st := resp.Msg.GetPhases()[0].GetPhasePresentation()
 	if st == nil || st.GetCurrentLevel() != "L3" || st.GetNextLevel() != "L4" || st.GetNorthStar() != "Verified primitives." {
@@ -1135,6 +1145,81 @@ func TestGetRunFindingsDoesNotReadArtifactWithoutManifest(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("manifest-less artifact code = %s err=%v", connect.CodeOf(err), err)
 	}
+}
+
+func TestGetRunFindingsRejectsStaleManifestIdentity(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		manifest executionevidence.Manifest
+	}{
+		{
+			name: "different run",
+			manifest: executionevidence.Manifest{
+				SchemaVersion: executionevidence.SchemaVersion, RunID: "older-run", Scenario: "demo", Verdict: "pass",
+				CreatedAt: time.Now().UTC(), Findings: executionevidence.ArtifactRef{ID: "findings", Kind: "findings.document", RelativePath: "findings.json", SHA256: "sha256:fixture"},
+			},
+		},
+		{
+			name: "different scenario",
+			manifest: executionevidence.Manifest{
+				SchemaVersion: executionevidence.SchemaVersion, RunID: "current-run", Scenario: "other", Verdict: "pass",
+				CreatedAt: time.Now().UTC(), Findings: executionevidence.ArtifactRef{ID: "findings", Kind: "findings.document", RelativePath: "findings.json", SHA256: "sha256:fixture"},
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, root := newTestService(t)
+			seedRecord(t, root, sharedruns.RunRecord{RunID: "current-run", Scenario: "demo", StartedAt: time.Now().UTC(), Status: sharedruns.StatusFailed})
+			runDir := sharedartifacts.RunDir(filepath.Join(root, "demo"), "current-run")
+			writer, err := executionevidence.NewWriter(runDir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := writer.WriteManifest(tc.manifest); err != nil {
+				t.Fatal(err)
+			}
+
+			_, err = svc.GetRunFindings(context.Background(), connect.NewRequest(&runspb.GetRunFindingsRequest{Target: "demo", RunId: "current-run"}))
+			if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+				t.Fatalf("GetRunFindings code = %s, want failed precondition; err=%v", connect.CodeOf(err), err)
+			}
+		})
+	}
+}
+
+func TestGetRunFindingsRejectsUnsafeRunIdentity(t *testing.T) {
+	t.Run("request path segment", func(t *testing.T) {
+		svc, root := newTestService(t)
+		_, err := svc.GetRunFindings(context.Background(), connect.NewRequest(&runspb.GetRunFindingsRequest{
+			Target: "demo", RunId: "../outside",
+		}))
+		if connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("GetRunFindings code = %s, want invalid argument; err=%v", connect.CodeOf(err), err)
+		}
+		if _, statErr := os.Stat(filepath.Join(root, "outside", executionevidence.ManifestFile)); !errors.Is(statErr, os.ErrNotExist) {
+			t.Fatalf("unsafe request caused an outside manifest read: %v", statErr)
+		}
+	})
+
+	t.Run("corrupt latest pointer", func(t *testing.T) {
+		svc, root := newTestService(t)
+		scenarioDir := filepath.Join(root, "demo")
+		if err := os.MkdirAll(sharedartifacts.LatestDirPath(scenarioDir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(sharedartifacts.LatestManifestPath(scenarioDir), []byte(`{"run_id":"../outside"}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		_, err := svc.GetRunFindings(context.Background(), connect.NewRequest(&runspb.GetRunFindingsRequest{
+			Target: "demo", RunId: "latest",
+		}))
+		if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+			t.Fatalf("GetRunFindings code = %s, want failed precondition; err=%v", connect.CodeOf(err), err)
+		}
+		if _, statErr := os.Stat(filepath.Join(root, "outside", executionevidence.ManifestFile)); !errors.Is(statErr, os.ErrNotExist) {
+			t.Fatalf("unsafe latest pointer caused an outside manifest read: %v", statErr)
+		}
+	})
 }
 
 func TestGetRunFindingsExplainsPrePhaseFailureWithoutEvidenceManifest(t *testing.T) {
@@ -1264,6 +1349,23 @@ func TestFindRunWithoutCaptureProfileMatchesOrdinaryComprehensiveRun(t *testing.
 	}
 	if !resp.Msg.GetFound() || resp.Msg.GetRun().GetRunId() != "ordinary" {
 		t.Fatalf("ordinary default-profile run was not reusable: %+v", resp.Msg.GetRun())
+	}
+}
+
+func TestFindRunGateQualityRejectsPartialPassingHistory(t *testing.T) {
+	svc, root := newTestService(t)
+	now := time.Now().UTC()
+	index := sharedruns.NewIndex(filepath.Join(root, "demo"))
+	for _, verdict := range []string{orchestrator.SuiteVerdictPass, orchestrator.SuiteVerdictPartial} {
+		seedLegacyRecord(t, root, sharedruns.RunRecord{RunID: verdict, Scenario: "demo", StartedAt: now, Status: sharedruns.StatusPassed})
+		if err := index.Finalize(verdict, &orchestrator.SuiteExecutionResult{GateQuality: true, Verdict: verdict, Success: true}, func(*sharedruns.RunRecord) error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+		now = now.Add(time.Second)
+	}
+	resp, err := svc.FindRun(t.Context(), connect.NewRequest(&runspb.FindRunRequest{Target: "demo", Status: "passed", RequireGateQuality: true}))
+	if err != nil || resp.Msg.GetRun().GetRunId() != orchestrator.SuiteVerdictPass {
+		t.Fatalf("expected full pass instead of the newer partial result: response=%v err=%v", resp, err)
 	}
 }
 

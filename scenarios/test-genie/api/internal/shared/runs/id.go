@@ -4,10 +4,13 @@ package runs
 
 import (
 	"fmt"
+	"regexp"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+var runIDPattern = regexp.MustCompile(`^[0-9]{8}-[0-9]{6}-[0-9a-f]{8}$`)
 
 // NewRunID mints a sortable, collision-resistant run identifier of the form
 // YYYYmmdd-HHMMSS-<uuid8>. It is the single source of truth for run IDs; the
@@ -16,3 +19,6 @@ import (
 func NewRunID() string {
 	return fmt.Sprintf("%s-%s", time.Now().UTC().Format("20060102-150405"), uuid.NewString()[:8])
 }
+
+// ValidRunID reports whether id uses the canonical run artifact key format.
+func ValidRunID(id string) bool { return runIDPattern.MatchString(id) }

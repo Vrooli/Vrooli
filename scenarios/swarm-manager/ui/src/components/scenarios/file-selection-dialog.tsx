@@ -12,7 +12,7 @@ import { Button } from "@vrooli/react-component-library/Button/2";
 import { Drawer } from "../ui/drawer";
 import { FileTree } from "../ui/file-tree";
 import { PanelLoadingState } from "../ui/loading-states";
-import { Select } from "../ui/select";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import type { ScenarioFile, PreserveFilesPreset } from "../../types";
 
 const PRESETS: { value: PreserveFilesPreset | ""; label: string; description: string }[] = [
@@ -248,17 +248,11 @@ export function FileSelectionDialog({
       <div className="border-b border-white/10 px-4 py-4">
         <label className="mb-2 block text-sm font-medium text-slate-300">Quick select preset</label>
         <Select
+          options={PRESETS.map(({ value, label }) => ({ value, label }))}
           value={selectedPreset}
           onChange={handlePresetChange}
-          withChevron
           data-testid="preset-select"
-        >
-          {PRESETS.map((preset) => (
-            <option key={preset.value} value={preset.value}>
-              {preset.label}
-            </option>
-          ))}
-        </Select>
+        />
         {selectedPreset && (
           <p className="mt-1 text-xs text-slate-500">
             {PRESETS.find((p) => p.value === selectedPreset)?.description}
@@ -270,14 +264,14 @@ export function FileSelectionDialog({
       <div className="px-4 py-4">
         {/* Select all / Clear all buttons */}
         <div className="mb-3 flex items-center justify-between">
-          <span className="text-sm text-slate-400">
+          <span className="text-sm text-app-muted-foreground">
             {selectedPaths.size} of {allFilePaths.length} files selected
           </span>
           <div className="flex gap-2">
             <button
               type="button"
               onClick={handleSelectAll}
-              className="flex items-center gap-1 rounded px-2 py-1 text-xs text-cyan-400 hover:bg-slate-800"
+              className="flex items-center gap-1 rounded px-2 py-1 text-xs text-cyan-400 hover:bg-app-surface-muted"
               data-testid="select-all-button"
             >
               <CheckSquare className="h-3 w-3" />
@@ -286,7 +280,7 @@ export function FileSelectionDialog({
             <button
               type="button"
               onClick={handleClearAll}
-              className="flex items-center gap-1 rounded px-2 py-1 text-xs text-slate-400 hover:bg-slate-800"
+              className="flex items-center gap-1 rounded px-2 py-1 text-xs text-app-muted-foreground hover:bg-app-surface-muted"
               data-testid="clear-all-button"
             >
               <Square className="h-3 w-3" />

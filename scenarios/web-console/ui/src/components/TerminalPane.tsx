@@ -10,7 +10,6 @@ import { strings } from "../consts/strings";
 import { useTerminalSession } from "../hooks/terminal/useTerminalSession";
 import { useTerminalBackgroundDetector } from "../hooks/terminal/useTerminalBackgroundDetector";
 import { chromeTheme } from "../lib/chromeTheme";
-import { isTabLikeDisplayMode } from "../lib/workspaceDisplayMode";
 import type { GateResult, InputIntent } from "./terminal/inputGate";
 import type { InputSettlementCallback, InputSettledListener } from "../hooks/terminal/useStdinStream";
 import { useEffectiveFontSize, useWorkspaceStore, type TerminalPaneStatus } from "../stores/useWorkspaceStore";
@@ -149,7 +148,6 @@ const TerminalPane = forwardRef<TerminalPaneHandle, TerminalPaneProps>(
       return TERMINAL_THEMES[paneThemeId]?.colors ?? TERMINAL_THEMES[DEFAULT_THEME_ID]?.colors ?? fallback;
     }, [paneThemeId]);
     const activePane = useWorkspaceStore((state) => state.activePane);
-    const displayMode = useWorkspaceStore((state) => state.displayMode);
     const adaptiveChrome = useWorkspaceStore((state) => state.adaptiveChrome);
 
     const screenClipRef = useRef<HTMLDivElement>(null);
@@ -370,11 +368,11 @@ const TerminalPane = forwardRef<TerminalPaneHandle, TerminalPaneProps>(
 
     // Adaptive app-chrome: detect the rendered terminal background for the
     // focused pane in single-focus modes and feed it to the imperative chrome
-    // applier. Disabled in grid mode, when this pane isn't focused, or when the
+    // applier. Disabled when this pane isn't focused, or when the
     // adaptive setting is off — so only one detector runs at a time and the
     // heavy terminal subtree never re-renders on color changes.
     const chromeDetectorEnabled =
-      adaptiveChrome && isTabLikeDisplayMode(displayMode) && activePane === sessionId;
+      adaptiveChrome && activePane === sessionId;
     useTerminalBackgroundDetector(terminal, {
       enabled: chromeDetectorEnabled,
       defaultBackground: paneTheme.background,

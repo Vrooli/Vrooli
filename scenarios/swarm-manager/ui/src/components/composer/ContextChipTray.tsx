@@ -98,7 +98,7 @@ export function ContextChipTray({ items, onRemove, onOpen, constrainHeight = tru
           </p>
           <p className="mt-0.5 break-words text-sm font-medium text-slate-100">{openItem.title}</p>
           {openItem.subtitle && (
-            <p className="mt-1 break-words text-xs text-slate-400">{openItem.subtitle}</p>
+            <p className="mt-1 break-words text-xs text-app-muted-foreground">{openItem.subtitle}</p>
           )}
           <p className="mt-1 break-all text-[11px] text-slate-600">{openItem.ref}</p>
 
@@ -118,7 +118,7 @@ export function ContextChipTray({ items, onRemove, onOpen, constrainHeight = tru
             {openPath && onOpen && (
               <button
                 type="button"
-                className="flex items-center gap-2 rounded px-2 py-1 text-left text-xs text-slate-200 hover:bg-slate-800"
+                className="flex items-center gap-2 rounded px-2 py-1 text-left text-xs text-slate-200 hover:bg-app-surface-muted"
                 onClick={() => {
                   onOpen(openPath);
                   setOpenKey(null);

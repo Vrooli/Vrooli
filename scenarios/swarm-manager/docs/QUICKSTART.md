@@ -102,6 +102,9 @@ swarm-manager configure
 
 # List execution runs
 swarm-manager execution list
+
+# Read one bounded typed snapshot page
+swarm-manager execution snapshot --limit 20 --offset 0
 ```
 
 ## Next Steps

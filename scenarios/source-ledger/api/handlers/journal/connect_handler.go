@@ -46,6 +46,9 @@ func (h *connectHandler) ListClassificationNotices(ctx context.Context, req *con
 	ctx = policy.WithScope(ctx, scope)
 	notices, err := h.classifier.Notices(ctx, scope, categoryID, after, limit)
 	if err != nil {
+		if errors.Is(err, classification.ErrUnknownCategory) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
 		h.logger.Printf("journal.ListClassificationNotices: %v", err)
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}

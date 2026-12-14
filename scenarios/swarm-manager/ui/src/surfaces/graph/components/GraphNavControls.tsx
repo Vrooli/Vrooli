@@ -27,7 +27,7 @@ import { selectors } from "../../../consts/selectors";
 export const PAN_AMOUNT = 100;
 
 const NAV_BUTTON_CLASS =
-  "rounded-lg border border-slate-700/60 bg-slate-900/80 p-2 text-slate-400 transition-colors hover:bg-slate-800/80 hover:text-slate-200 focus:outline-none focus:ring-2 focus:ring-cyan-500/50";
+  "rounded-lg border border-slate-700/60 bg-slate-900/80 p-2 text-app-muted-foreground transition-colors hover:bg-app-surface-muted/80 hover:text-slate-200 focus:outline-none focus:ring-2 focus:ring-cyan-500/50";
 
 export function GraphNavControls() {
   const flowInstance = useGraphUIStore((s) => s.flowInstance);

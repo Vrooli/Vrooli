@@ -99,8 +99,10 @@ func goalRunUsage(accounting *apipb.RunAccounting) *workflowcontract.Usage {
 // runner. Idempotency is enforced by the caller's key, so a re-queue reuses the
 // same run.
 func (s *AgentService) CreateGoalRun(ctx context.Context, req GoalRunRequest) (GoalRunResult, error) {
-	if err := owneridentity.RequireCreateRunCaller(ctx, time.Now(), true); err != nil {
-		return GoalRunResult{}, err
+	if _, serviceCaller := serviceCreateRunAuthorization(ctx); !serviceCaller {
+		if err := owneridentity.RequireCreateRunCaller(ctx, time.Now(), true); err != nil {
+			return GoalRunResult{}, err
+		}
 	}
 	if !s.enabled {
 		return GoalRunResult{}, ErrNotAvailable

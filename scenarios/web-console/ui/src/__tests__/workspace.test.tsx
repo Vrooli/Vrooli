@@ -126,6 +126,7 @@ const { mockVoiceInputState, voiceTranscriptCapture } = vi.hoisted(() => ({
 const hookState = {
   panes: [] as Array<{ session: SessionInfo }>,
   isHydrated: true,
+  hasSessionBaseline: true,
   isCreating: false,
   createError: null as null | { message: string; recovery?: string; retry?: boolean },
 };
@@ -138,6 +139,7 @@ vi.mock("../hooks/useSessionManager", () => ({
   useSessionManager: () => ({
     panes: hookState.panes,
     isHydrated: hookState.isHydrated,
+    hasSessionBaseline: hookState.isHydrated && hookState.hasSessionBaseline,
     isCreating: hookState.isCreating,
     createError: hookState.createError,
     clearError: mockClearError,
@@ -189,12 +191,8 @@ const mockStoreState = {
     groupId?: string | null;
     supportsMessagesView?: boolean;
   }>,
-  columnFractions: [] as number[],
-  rowFractions: [] as number[],
   activePane: null as string | null,
   appearanceModalPane: null as string | null,
-  isMinimapVisible: true,
-  displayMode: "grid",
   settingsModalOpen: false,
   aiModalOpen: false,
   aiSuggestActive: false,
@@ -234,12 +232,8 @@ const mockStoreActions = {
   setPaneTheme: vi.fn(),
   setPaneFontSize: vi.fn(),
   movePaneToIndex: vi.fn(),
-  setColumnFractions: vi.fn(),
-  setRowFractions: vi.fn(),
   setActivePane: vi.fn(),
   setAppearanceModalPane: vi.fn(),
-  setMinimapVisible: vi.fn(),
-  setDisplayMode: vi.fn(),
   setSettingsModalOpen: vi.fn(),
   setAiModalOpen: vi.fn(),
   setAiSuggestActive: vi.fn(),
@@ -247,7 +241,6 @@ const mockStoreActions = {
   setSidebarView: vi.fn(),
   setSidebarSortMode: vi.fn(),
   setSidebarOriginTab: vi.fn(),
-  resetLayout: vi.fn(),
 };
 
 vi.mock("../stores/useWorkspaceStore", () => {
@@ -270,24 +263,8 @@ vi.mock("../components/TerminalPane", () => ({
   }),
 }));
 
-vi.mock("../components/TerminalHeader", () => ({
-  default: vi.fn(({ sessionId, name }: { sessionId: string; name: string }) => (
-    <div data-testid={`mock-header-${sessionId}`}>{name}</div>
-  )),
-}));
-
-vi.mock("../components/GridSplitter", () => ({
-  default: vi.fn(({ axis }: { axis: string }) => (
-    <div data-testid={`mock-splitter-${axis}`} />
-  )),
-}));
-
 vi.mock("../components/SettingsModal", () => ({
   default: vi.fn(() => null),
-}));
-
-vi.mock("../components/WorkspaceMinimap", () => ({
-  default: vi.fn(() => <div data-testid="mock-minimap" />),
 }));
 
 vi.mock("../components/file-preview/WorkspaceFilePreview", () => ({
@@ -297,8 +274,9 @@ vi.mock("../components/file-preview/WorkspaceFilePreview", () => ({
 }));
 
 vi.mock("../components/TerminalLauncher", () => ({
-  default: vi.fn(({ open, onClose, onLaunch, isCreating: creating }: {
+  default: vi.fn(({ open, onClose, onLaunch, isCreating: creating, createError, onRetryCreateError }: {
     open: boolean; onClose: () => void; onLaunch: (opts?: Record<string, unknown>) => void; isCreating: boolean;
+    createError?: { message: string } | null; onRetryCreateError?: () => void;
   }) =>
     open ? (
       <div data-testid="mock-launcher">
@@ -308,6 +286,7 @@ vi.mock("../components/TerminalLauncher", () => ({
           target: { id: "bridge-node:remote-1", kind: "remote", label: "Remote Mac", available: true },
         })}>Remote launch</button>
         <button data-testid="mock-launcher-close" onClick={onClose}>Close</button>
+        {createError && <div><span>{createError.message}</span>{onRetryCreateError && <button data-testid="mock-retry" onClick={onRetryCreateError}>Retry</button>}</div>}
         {creating && <span>creating...</span>}
       </div>
     ) : null,
@@ -364,6 +343,13 @@ vi.mock("../components/ErrorBanner", () => ({
 }));
 
 describe("Workspace", () => {
+  it("does not remove workspace panes when startup finishes without a session list", () => {
+    hookState.hasSessionBaseline = false;
+    mockStoreState.panes = [{ sessionId: mockSession.id, name: "Active", headerColor: "transparent" }];
+    render(<Workspace />);
+    expect(mockStoreActions.removePane).not.toHaveBeenCalled();
+  });
+
   it("keeps the branded launch visible until sessions finish hydrating", () => {
     hookState.isHydrated = false;
     render(<Workspace />);
@@ -376,6 +362,7 @@ describe("Workspace", () => {
     vi.clearAllMocks();
     hookState.panes = [];
     hookState.isHydrated = true;
+    hookState.hasSessionBaseline = true;
     hookState.isCreating = false;
     hookState.createError = null;
     mockVoiceInputState.fallbackNotice = null;
@@ -383,11 +370,7 @@ describe("Workspace", () => {
     touchControlsState.needsTouchControls = false;
     voiceTranscriptCapture.callback = null;
     mockStoreState.panes = [];
-    mockStoreState.columnFractions = [];
-    mockStoreState.rowFractions = [];
     mockStoreState.activePane = null;
-    mockStoreState.isMinimapVisible = true;
-    mockStoreState.displayMode = "grid";
     mockStoreState.settingsModalOpen = false;
     mockStoreState.aiSuggestActive = false;
     mockStoreState.groups = [];
@@ -461,7 +444,6 @@ describe("Workspace", () => {
       { sessionId: other.id, name: "Background", headerColor: "transparent" },
     ];
     mockStoreState.activePane = mockSession.id;
-    mockStoreState.displayMode = "sidebar";
     useConversationStore.setState({ sessions: {
       [mockSession.id]: createConversationSessionState(),
       [other.id]: createConversationSessionState(),
@@ -508,12 +490,16 @@ describe("Workspace", () => {
   });
 
   it("provides retry handler in empty state when error has retry flag", async () => {
+    mockLaunchSession.mockResolvedValue(null);
+    const view = render(<Workspace />);
+    fireEvent.click(screen.getByTestId("new-terminal-button"));
+    fireEvent.click(screen.getByTestId("mock-launcher-launch"));
     hookState.createError = { message: "Connection refused", retry: true };
-    render(<Workspace />);
+    view.rerender(<Workspace />);
     fireEvent.click(screen.getByTestId("mock-retry"));
     expect(mockClearError).toHaveBeenCalledOnce();
     await waitFor(() => {
-      expect(mockLaunchSession).toHaveBeenCalledOnce();
+      expect(mockLaunchSession).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -536,14 +522,12 @@ describe("Workspace", () => {
     });
   });
 
-  // --- Pane grid state ---
-
-  it("renders pane grid with terminal when panes exist", () => {
+  it("renders the sidebar workspace with its active terminal", () => {
     hookState.panes = [{ session: mockSession }];
     mockStoreState.panes = [{ sessionId: mockSession.id, name: "/bin/bash", headerColor: "transparent" }];
     mockStoreState.activePane = mockSession.id;
     render(<Workspace />);
-    expect(screen.getByTestId("pane-grid")).toBeTruthy();
+    expect(screen.getByTestId("workspace-sidebar")).toBeTruthy();
     expect(screen.getByTestId(`mock-terminal-${mockSession.id}`)).toBeTruthy();
   });
 
@@ -600,23 +584,19 @@ describe("Workspace", () => {
     expect(screen.getByTestId("mock-launcher")).toBeTruthy();
   });
 
-  it("routes floating settings and launcher lifecycle callbacks", async () => {
+  it("routes sidebar settings and launcher lifecycle callbacks", async () => {
     hookState.panes = [{ session: mockSession }];
     mockStoreState.panes = [{ sessionId: mockSession.id, name: "/bin/bash", headerColor: "transparent" }];
-    touchControlsState.needsTouchControls = true;
+    mockStoreState.activePane = mockSession.id;
     render(<Workspace />);
-    fireEvent.click(screen.getByTestId("toolbar-settings"));
+    fireEvent.click(screen.getByTestId("nav-settings"));
     expect(mockStoreActions.setSettingsModalOpen).toHaveBeenCalledWith(true);
-    fireEvent.click(screen.getByTestId("toolbar-ai"));
-    expect(mockStoreActions.setAiModalOpen).toHaveBeenCalledWith(true);
-    fireEvent.click(screen.getByTestId("toolbar-expand"));
     fireEvent.click(screen.getByTestId("toolbar-launcher"));
     fireEvent.click(screen.getByTestId("mock-launcher-launch"));
     await waitFor(() => expect(mockLaunchSession).toHaveBeenCalled());
     const aiExecuteButtons = screen.getAllByTestId("mock-ai-execute");
     expect(aiExecuteButtons.length).toBeGreaterThan(0);
     fireEvent.click(aiExecuteButtons[0]!);
-    fireEvent.click(screen.getByTestId("mock-mobile-ai"));
   });
 
   it("shows error banner in pane view when createError exists", () => {
@@ -667,7 +647,6 @@ describe("Workspace", () => {
   it("shows the composer bar in Messages view on a desktop, and gives it the focus the terminal would get", async () => {
     hookState.panes = [{ session: mockSession }];
     mockStoreState.activePane = mockSession.id;
-    mockStoreState.displayMode = "tabs";
     mockStoreState.panes = [{ sessionId: mockSession.id, name: "/bin/bash", headerColor: "transparent", supportsMessagesView: true }];
     touchControlsState.needsTouchControls = false;
     useMessagesViewStore.setState({ viewModes: { [mockSession.id]: "messages" } });
@@ -729,7 +708,6 @@ describe("Workspace", () => {
   it("keeps the terminal/messages toggle aligned to the pane control row", () => {
     hookState.panes = [{ session: mockSession }];
     mockStoreState.activePane = mockSession.id;
-    mockStoreState.displayMode = "tabs";
     mockStoreState.panes = [{
       sessionId: mockSession.id,
       name: "/bin/bash",
@@ -754,7 +732,6 @@ describe("Workspace", () => {
   it("keeps the Messages switch stable when replies are unread", () => {
     hookState.panes = [{ session: mockSession }];
     mockStoreState.activePane = mockSession.id;
-    mockStoreState.displayMode = "tabs";
     mockStoreState.panes = [{
       sessionId: mockSession.id,
       name: "Northline — release review",
@@ -785,7 +762,6 @@ describe("Workspace", () => {
     const unreadSession: SessionInfo = { ...mockSession, id: "sess-unread-003" };
     hookState.panes = [{ session: mockSession }, { session: unreadSession }];
     mockStoreState.activePane = mockSession.id;
-    mockStoreState.displayMode = "sidebar";
     mockStoreState.panes = [
       { sessionId: mockSession.id, name: "Current work", headerColor: "transparent", supportsMessagesView: true },
       { sessionId: unreadSession.id, name: "Needs review", headerColor: "transparent", supportsMessagesView: true },
@@ -828,7 +804,6 @@ describe("Workspace", () => {
   it("returns focus to the terminal globe when Browser & devices closes", async () => {
     hookState.panes = [{ session: mockSession }];
     mockStoreState.activePane = mockSession.id;
-    mockStoreState.displayMode = "tabs";
     mockStoreState.panes = [{
       sessionId: mockSession.id,
       name: "/bin/bash",
@@ -865,37 +840,32 @@ describe("Workspace", () => {
   it("responds to a viewport resize while panes are mounted", () => {
     hookState.panes = [{ session: mockSession }];
     mockStoreState.panes = [{ sessionId: mockSession.id, name: "/bin/bash", headerColor: "transparent" }];
+    mockStoreState.activePane = mockSession.id;
     const originalWidth = window.innerWidth;
     render(<Workspace />);
 
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 500 });
     fireEvent(window, new Event("resize"));
-    expect(screen.getByTestId("pane-grid")).toBeTruthy();
+    expect(screen.getByTestId(`tab-pane-${mockSession.id}`)).toBeTruthy();
     Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
   });
 
-  it("renders terminal headers for panes", () => {
-    hookState.panes = [{ session: mockSession }];
-    mockStoreState.panes = [{ sessionId: mockSession.id, name: "/bin/bash", headerColor: "transparent" }];
-    render(<Workspace />);
-    expect(screen.getByTestId(`mock-header-${mockSession.id}`)).toBeTruthy();
-  });
-
-  it("renders multiple panes", () => {
+  it("keeps multiple sessions in sidebar navigation while mounting the active pane", () => {
     const session2: SessionInfo = { ...mockSession, id: "sess-test-002" };
     hookState.panes = [{ session: mockSession }, { session: session2 }];
+    mockStoreState.activePane = mockSession.id;
     mockStoreState.panes = [
       { sessionId: mockSession.id, name: "/bin/bash", headerColor: "transparent" },
       { sessionId: session2.id, name: "/bin/bash", headerColor: "transparent" },
     ];
     render(<Workspace />);
     expect(screen.getByTestId("mock-terminal-sess-test-001")).toBeTruthy();
-    expect(screen.getByTestId("mock-terminal-sess-test-002")).toBeTruthy();
+    expect(screen.getByTestId("sidebar-session-sess-test-001")).toBeTruthy();
+    expect(screen.getByTestId("sidebar-session-sess-test-002")).toBeTruthy();
   });
 
-  it("reserves top safe area once for tabs mode", () => {
+  it("reserves the top safe area once for the sidebar workspace", () => {
     hookState.panes = [{ session: mockSession }];
-    mockStoreState.displayMode = "tabs";
     mockStoreState.activePane = mockSession.id;
     mockStoreState.panes = [
       { sessionId: mockSession.id, name: "Primary", headerColor: "transparent", supportsMessagesView: true },
@@ -906,16 +876,12 @@ describe("Workspace", () => {
     expect(screen.getByTestId("workspace-top-edge-fill")).toHaveAttribute(
       "data-rcl-status-fill-strip",
     );
-    // Reserved exactly once: the strip owns the inset, and no surface below it
-    // may claim the same space again.
-    expect(screen.getByTestId("tab-bar").className).not.toContain("--wc-safe-top");
   });
 
   // Workspace ships the real damping policy, so a warning notice paints only
   // after it has outlasted the enter delay. That wait is the feature.
   it("renders the voice status notice as a dismissible top-edge banner", async () => {
     hookState.panes = [{ session: mockSession }];
-    mockStoreState.displayMode = "tabs";
     mockStoreState.activePane = mockSession.id;
     mockStoreState.panes = [
       { sessionId: mockSession.id, name: "Primary", headerColor: "transparent", supportsMessagesView: true },
@@ -955,7 +921,6 @@ describe("Workspace", () => {
 
   it("arbitrates App's notices into its own region rather than stacking a second one", async () => {
     hookState.panes = [{ session: mockSession }];
-    mockStoreState.displayMode = "tabs";
     mockStoreState.activePane = mockSession.id;
     mockStoreState.panes = [
       { sessionId: mockSession.id, name: "Primary", headerColor: "transparent", supportsMessagesView: true },
@@ -987,10 +952,9 @@ describe("Workspace", () => {
     expect(statusFill()).toBe(BANNER_CHROME.danger.statusColor);
   });
 
-  it("renders sidebar mode as tab-like stacked panes with desktop sidebar", () => {
+  it("renders sidebar navigation and the active pane", () => {
     const session2: SessionInfo = { ...mockSession, id: "sess-test-002" };
     hookState.panes = [{ session: mockSession }, { session: session2 }];
-    mockStoreState.displayMode = "sidebar";
     mockStoreState.activePane = mockSession.id;
     mockStoreState.panes = [
       { sessionId: mockSession.id, name: "Primary", headerColor: "transparent", supportsMessagesView: true },
@@ -1000,8 +964,6 @@ describe("Workspace", () => {
     render(<Workspace />);
 
     expect(screen.getByTestId("workspace-sidebar")).toBeTruthy();
-    expect(screen.queryByTestId("tab-bar")).toBeNull();
-    expect(screen.queryByTestId("pane-grid")).toBeNull();
     expect(screen.getByTestId(`tab-pane-${mockSession.id}`)).toBeTruthy();
     // Offscreen panes are now UNMOUNTED (warm-set scaling fix), not just hidden,
     // so the inactive, non-warm pane is absent from the DOM.
@@ -1010,7 +972,6 @@ describe("Workspace", () => {
 
   it("removes the floating bar in sidebar mode once the composer bar is on screen", () => {
     hookState.panes = [{ session: mockSession }];
-    mockStoreState.displayMode = "sidebar";
     mockStoreState.activePane = mockSession.id;
     mockStoreState.panes = [
       { sessionId: mockSession.id, name: "Primary", headerColor: "transparent", supportsMessagesView: true },
@@ -1029,7 +990,6 @@ describe("Workspace", () => {
 
   it("keeps the floating bar in sidebar mode while the composer bar is absent", () => {
     hookState.panes = [{ session: mockSession }];
-    mockStoreState.displayMode = "sidebar";
     mockStoreState.activePane = mockSession.id;
     mockStoreState.panes = [
       { sessionId: mockSession.id, name: "Primary", headerColor: "transparent", supportsMessagesView: false },
@@ -1045,7 +1005,6 @@ describe("Workspace", () => {
     const originalWidth = window.innerWidth;
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 500 });
     hookState.panes = [{ session: mockSession }];
-    mockStoreState.displayMode = "sidebar";
     mockStoreState.activePane = mockSession.id;
     mockStoreState.panes = [
       { sessionId: mockSession.id, name: "Primary", headerColor: "transparent", supportsMessagesView: true },
@@ -1072,7 +1031,6 @@ describe("Workspace", () => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 500 });
     const session2: SessionInfo = { ...mockSession, id: "sess-test-002" };
     hookState.panes = [{ session: mockSession }, { session: session2 }];
-    mockStoreState.displayMode = "sidebar";
     mockStoreState.activePane = mockSession.id;
     mockStoreState.panes = [
       { sessionId: mockSession.id, name: "Primary", headerColor: "transparent", supportsMessagesView: true },
@@ -1094,7 +1052,6 @@ describe("Workspace", () => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 500 });
     const session2: SessionInfo = { ...mockSession, id: "sess-test-002" };
     hookState.panes = [{ session: mockSession }, { session: session2 }];
-    mockStoreState.displayMode = "sidebar";
     mockStoreState.activePane = mockSession.id;
     mockStoreState.panes = [
       { sessionId: mockSession.id, name: "Primary", headerColor: "transparent", supportsMessagesView: true },
@@ -1118,7 +1075,6 @@ describe("Workspace", () => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 500 });
     const session2: SessionInfo = { ...mockSession, id: "sess-test-002" };
     hookState.panes = [{ session: mockSession }, { session: session2 }];
-    mockStoreState.displayMode = "sidebar";
     mockStoreState.activePane = mockSession.id;
     mockStoreState.panes = [
       { sessionId: mockSession.id, name: "Primary", headerColor: "transparent", supportsMessagesView: true },
@@ -1144,7 +1100,6 @@ describe("Workspace", () => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 500 });
     const session2: SessionInfo = { ...mockSession, id: "sess-test-002" };
     hookState.panes = [{ session: mockSession }, { session: session2 }];
-    mockStoreState.displayMode = "sidebar";
     mockStoreState.activePane = mockSession.id;
     mockStoreState.panes = [
       { sessionId: mockSession.id, name: "Primary", headerColor: "transparent", supportsMessagesView: true },
@@ -1174,7 +1129,6 @@ describe("Workspace", () => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 500 });
     const session2: SessionInfo = { ...mockSession, id: "sess-test-002" };
     hookState.panes = [{ session: mockSession }, { session: session2 }];
-    mockStoreState.displayMode = "sidebar";
     mockStoreState.activePane = session2.id;
     mockStoreState.panes = [
       { sessionId: mockSession.id, name: "Primary", headerColor: "transparent", supportsMessagesView: true },
@@ -1200,7 +1154,6 @@ describe("Workspace", () => {
   it("opens the tab context menu on sidebar right click", () => {
     const session2: SessionInfo = { ...mockSession, id: "sess-test-002" };
     hookState.panes = [{ session: mockSession }, { session: session2 }];
-    mockStoreState.displayMode = "sidebar";
     mockStoreState.activePane = mockSession.id;
     mockStoreState.panes = [
       { sessionId: mockSession.id, name: "Primary", headerColor: "transparent", supportsMessagesView: true },
@@ -1217,12 +1170,11 @@ describe("Workspace", () => {
     expect(mockStoreActions.setActivePane).not.toHaveBeenCalled();
   });
 
-  it("shows total unread messages on the mobile sidebar toggle", () => {
+  it("counts only other sessions in mobile navigation", () => {
     const originalWidth = window.innerWidth;
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 500 });
     const session2: SessionInfo = { ...mockSession, id: "sess-test-002" };
     hookState.panes = [{ session: mockSession }, { session: session2 }];
-    mockStoreState.displayMode = "sidebar";
     mockStoreState.activePane = mockSession.id;
     mockStoreState.panes = [
       { sessionId: mockSession.id, name: "Primary", headerColor: "transparent", supportsMessagesView: true },
@@ -1254,7 +1206,8 @@ describe("Workspace", () => {
     expect(toggleControl).toHaveClass("w-[4.5rem]");
     expect(unreadBadge.parentElement).toBe(toggleControl);
     expect(unreadBadge).toHaveClass("end-0", "top-1", "text-center");
-    expect(unreadBadge).toHaveTextContent("99+");
+    expect(unreadBadge).toHaveTextContent(/^1$/);
+    expect(screen.getByTestId("workspace-sidebar-topbar")).not.toHaveTextContent("103");
     Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
   });
 });

@@ -86,7 +86,7 @@ var (
 	ErrRemoteUnavailable   = errors.New("remote federation unavailable")
 	ErrTargetUnavailable   = errors.New("remote target unavailable")
 	ErrTargetNotFound      = errors.New("remote target not found")
-	ErrIdempotencyConflict = errors.New("idempotency key reused for a different session create")
+	ErrIdempotencyConflict = errors.New("idempotency key reused for a different session operation")
 )
 
 const idempotencyHeader = "X-Idempotency-Key"
@@ -222,6 +222,13 @@ func (h *connectHandler) List(ctx context.Context, req *connect.Request[sessions
 }
 
 func (h *connectHandler) ListArchived(ctx context.Context, req *connect.Request[sessionsv1.ListArchivedRequest]) (*connect.Response[sessionsv1.ListArchivedResponse], error) {
+	if req.Msg.GetCountOnly() {
+		count, err := h.deps.Service.CountArchived(ctx)
+		if err != nil {
+			return nil, h.classifyWithRequestID(err, "sessions.ListArchived", req.Header().Get("X-Request-ID"))
+		}
+		return connect.NewResponse(&sessionsv1.ListArchivedResponse{Total: int32(count)}), nil
+	}
 	rows, err := h.deps.Service.ListArchived(ctx)
 	if err != nil {
 		return nil, h.classifyWithRequestID(err, "sessions.ListArchived", req.Header().Get("X-Request-ID"))
@@ -292,6 +299,13 @@ func (h *connectHandler) Unarchive(ctx context.Context, req *connect.Request[ses
 }
 
 func (h *connectHandler) ListRecoverable(ctx context.Context, req *connect.Request[sessionsv1.ListRecoverableRequest]) (*connect.Response[sessionsv1.ListRecoverableResponse], error) {
+	if req.Msg.GetCountOnly() {
+		count, err := h.deps.Service.CountRecoverable(ctx)
+		if err != nil {
+			return nil, h.classifyWithRequestID(err, "sessions.ListRecoverable", req.Header().Get("X-Request-ID"))
+		}
+		return connect.NewResponse(&sessionsv1.ListRecoverableResponse{Total: int32(count)}), nil
+	}
 	rows, err := h.deps.Service.ListRecoverable(ctx)
 	if err != nil {
 		return nil, h.classifyWithRequestID(err, "sessions.ListRecoverable", req.Header().Get("X-Request-ID"))
@@ -300,7 +314,7 @@ func (h *connectHandler) ListRecoverable(ctx context.Context, req *connect.Reque
 	for _, r := range rows {
 		out = append(out, recoverableToProto(r))
 	}
-	return connect.NewResponse(&sessionsv1.ListRecoverableResponse{Sessions: out}), nil
+	return connect.NewResponse(&sessionsv1.ListRecoverableResponse{Sessions: out, Total: int32(len(out))}), nil
 }
 
 func (h *connectHandler) DismissRecoverable(ctx context.Context, req *connect.Request[sessionsv1.DismissRecoverableRequest]) (*connect.Response[sessionsv1.DismissRecoverableResponse], error) {
@@ -575,6 +589,8 @@ func archivedToProto(row ArchivedSession) *sessionsv1.ArchivedSession {
 		MessageCount:       row.MessageCount,
 		RestoreState:       state,
 		RestoreStateReason: row.RestoreStateReason,
+		AgentMissing:       row.AgentMissing,
+		LiveSessionId:      row.LiveSessionID,
 		AwaitingRecovery:   row.AwaitingRecovery,
 		ArchiveNote:        row.ArchiveNote,
 	}
@@ -597,6 +613,7 @@ func recoverableToProto(r RecoverableSession) *sessionsv1.RecoverableSession {
 		LastRolloutPath:         r.LastRolloutPath,
 		Recoverable:             r.Recoverable,
 		NotRecoverableReason:    r.NotRecoverable,
+		LiveSessionId:           r.LiveSessionID,
 		PaneName:                r.PaneName,
 		HeaderColor:             r.HeaderColor,
 		GroupName:               r.GroupName,

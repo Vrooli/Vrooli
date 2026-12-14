@@ -27,7 +27,7 @@ type Service interface {
 	Health(context.Context) (model.HealthObservation, error)
 	Reconcile(context.Context, bool, string, string, string, int, int) (model.ReconcileOutcome, error)
 	Catalog(context.Context, string, int) ([]model.CatalogRecord, bool, error)
-	Search(context.Context, string, string, string, string, string, string, string, string, string, int) ([]model.SearchMatch, bool, int64, int64, error)
+	Search(context.Context, model.SearchOptions) ([]model.SearchMatch, bool, int64, int64, error)
 	Receipt(context.Context, string) (model.Receipt, error)
 	Rollback(context.Context, string, string) (model.Receipt, error)
 	Publish(context.Context, int) (model.PublicationReport, error)
@@ -51,7 +51,19 @@ func (h *handler) ListCatalog(ctx context.Context, req *connect.Request[continui
 }
 
 func (h *handler) Search(ctx context.Context, req *connect.Request[continuityv1.SearchRequest]) (*connect.Response[continuityv1.SearchResponse], error) {
-	matches, truncated, total, distinct, err := h.service.Search(ctx, req.Msg.GetQuery(), req.Msg.GetLifecycleState(), req.Msg.GetAgentType(), req.Msg.GetCwd(), req.Msg.GetCreatedAfter(), req.Msg.GetSessionId(), req.Msg.GetAgentSessionId(), req.Msg.GetTitle(), req.Msg.GetTopicSummary(), int(req.Msg.GetLimit()))
+	m := req.Msg
+	options := model.SearchOptions{
+		Query: m.GetQuery(), Role: m.GetRole(), State: m.GetLifecycleState(), AgentType: m.GetAgentType(), CWD: m.GetCwd(),
+		SessionID: m.GetSessionId(), AgentSessionID: m.GetAgentSessionId(), Title: m.GetTitle(), TopicSummary: m.GetTopicSummary(), Limit: int(m.GetLimit()),
+	}
+	if after := strings.TrimSpace(m.GetCreatedAfter()); after != "" {
+		parsed, err := time.Parse(time.RFC3339, after)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("created_after must be RFC3339: %w", err))
+		}
+		options.CreatedAfter = parsed
+	}
+	matches, truncated, total, distinct, err := h.service.Search(ctx, options)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}

@@ -10,6 +10,7 @@ import { selectors } from "../../consts/selectors";
 import { backlogService } from "../../services/backlog-service";
 import type { PendingQuestion, BacklogKind } from "../../types";
 import { QuestionAnswer, ReviewQuestionView } from "./question-renderers";
+import { ProgressFill } from "../ui/progress-fill";
 
 export type StepperCompletionResult = Record<string, never>;
 
@@ -147,7 +148,7 @@ export function InlineQuestionStepper({
           disabled={isFirst}
           onClick={goBack}
           className={cn(
-            "flex items-center gap-0.5 rounded-md px-2 py-1 text-xs text-slate-400 transition-colors hover:text-slate-200",
+            "flex items-center gap-0.5 rounded-md px-2 py-1 text-xs text-app-muted-foreground transition-colors hover:text-slate-200",
             isFirst && "opacity-30 cursor-not-allowed",
           )}
         >
@@ -171,7 +172,7 @@ export function InlineQuestionStepper({
           disabled={isSaving}
           onClick={isLast ? finish : advance}
           className={cn(
-            "flex items-center gap-0.5 rounded-md px-2 py-1 text-xs text-slate-400 transition-colors hover:text-slate-200",
+            "flex items-center gap-0.5 rounded-md px-2 py-1 text-xs text-app-muted-foreground transition-colors hover:text-slate-200",
             isSaving && "opacity-50 cursor-not-allowed",
           )}
         >
@@ -191,11 +192,8 @@ export function InlineQuestionStepper({
         data-testid={selectors.questionStepper.progress}
         className="relative -mx-3 -mb-3 mt-2 flex h-6 items-center overflow-hidden rounded-b-lg bg-slate-900/60"
       >
-        <div
-          className="absolute inset-y-0 left-0 bg-cyan-500/20 transition-all duration-300"
-          style={{ width: `${((currentIndex + 1) / total) * 100}%` }}
-        />
-        <span className="relative z-10 mx-auto text-[10px] font-medium text-slate-400">
+        <ProgressFill value={((currentIndex + 1) / total) * 100} className="absolute inset-y-0 left-0 duration-300" fillClassName="text-cyan-500/20" />
+        <span className="relative z-10 mx-auto text-[10px] font-medium text-app-muted-foreground">
           {currentIndex + 1} of {total}
         </span>
       </div>

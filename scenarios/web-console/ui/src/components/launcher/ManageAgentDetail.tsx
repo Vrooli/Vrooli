@@ -6,10 +6,10 @@
  */
 import { Fragment, useEffect, useState } from "react";
 import { Check, CircleAlert, Loader2, TriangleAlert } from "lucide-react";
-import { Alert } from "@vrooli/react-component-library/Alert";
+import { Alert } from "@vrooli/react-component-library/Alert/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Card, CardContent } from "@vrooli/react-component-library/Card/1";
-import { StatusBadge } from "@vrooli/react-component-library/StatusBadge";
+import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 import type { GetRoleModelChoicesResponse } from "@vrooli/proto-types/web-console/v1/modelselection/model_selection_pb";
 import { useTranslation } from "react-i18next";
 

@@ -3,9 +3,12 @@ package inference
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -211,7 +214,11 @@ func (c *GatewayClient) EmbedBatch(ctx context.Context, task EmbeddingTask, text
 	}
 	ctx, cancel := context.WithTimeout(ctx, EmbeddingTimeout+time.Duration(len(texts))*time.Second)
 	defer cancel()
-	resp, err := c.batch.Embed(ctx, connect.NewRequest(&inferencev1.EmbedRequest{
+	requestID, err := newEmbeddingRequestID()
+	if err != nil {
+		return nil, err
+	}
+	request := connect.NewRequest(&inferencev1.EmbedRequest{
 		Role:  EmbeddingRole,
 		Texts: inputs,
 		// The typed embedding RPC refuses a request without an explicit
@@ -220,21 +227,66 @@ func (c *GatewayClient) EmbedBatch(ctx context.Context, task EmbeddingTask, text
 		Profile:           sharedv1.Profile_PROFILE_LOCAL_ONLY,
 		PrivacyClass:      sharedv1.PrivacyClass_PRIVACY_CLASS_INTERNAL,
 		PrivacyProvenance: privacyProvenance,
-	}))
+	})
+	request.Header().Set("X-Vrooli-Request-ID", requestID)
+	resp, err := c.batch.Embed(ctx, request)
 	if err != nil {
-		return nil, fmt.Errorf("ai-gateway embed batch: %w", err)
+		code := connectFailureCode(err)
+		log.Printf("source_ledger_inference request_id=%s boundary=ai-gateway stage=transport code=%s", requestID, code)
+		return nil, inferenceBoundaryError{requestID: requestID, boundary: "ai-gateway", stage: "transport", code: code, cause: err}
 	}
 	if e := resp.Msg.GetError(); e != nil {
-		return nil, fmt.Errorf("ai-gateway embed batch: %s", e.GetMessage())
+		code := e.GetCode().String()
+		log.Printf("source_ledger_inference request_id=%s boundary=ai-gateway stage=response code=%s", requestID, code)
+		return nil, inferenceBoundaryError{requestID: requestID, boundary: "ai-gateway", stage: "response", code: code}
 	}
 	if len(resp.Msg.GetVectors()) != len(texts) {
-		return nil, fmt.Errorf("ai-gateway embed batch returned %d vectors for %d texts", len(resp.Msg.GetVectors()), len(texts))
+		log.Printf("source_ledger_inference request_id=%s boundary=source-ledger stage=response code=vector_count_mismatch", requestID)
+		return nil, inferenceBoundaryError{requestID: requestID, boundary: "source-ledger", stage: "response", code: "vector_count_mismatch"}
 	}
 	out := make([][]float64, len(texts))
 	for i, v := range resp.Msg.GetVectors() {
 		out[i] = v.GetValues()
 	}
+	if !background {
+		log.Printf("source_ledger_inference request_id=%s boundary=ai-gateway stage=complete code=ok", requestID)
+	}
 	return out, nil
+}
+
+type inferenceBoundaryError struct {
+	requestID string
+	boundary  string
+	stage     string
+	code      string
+	cause     error
+}
+
+func (e inferenceBoundaryError) Error() string {
+	return fmt.Sprintf("inference request_id=%s boundary=%s stage=%s code=%s", e.requestID, e.boundary, e.stage, e.code)
+}
+
+func (e inferenceBoundaryError) Unwrap() error { return e.cause }
+
+func newEmbeddingRequestID() (string, error) {
+	var id [8]byte
+	if _, err := rand.Read(id[:]); err != nil {
+		return "", fmt.Errorf("generate inference request id: %w", err)
+	}
+	return "req-" + hex.EncodeToString(id[:]), nil
+}
+
+func connectFailureCode(err error) string {
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return "DEADLINE_EXCEEDED"
+	case errors.Is(err, context.Canceled):
+		return "CANCELED"
+	}
+	if code := connect.CodeOf(err); code != connect.CodeUnknown {
+		return code.String()
+	}
+	return "TRANSPORT"
 }
 
 // acquireBackground reserves the shared low-priority slot before checking

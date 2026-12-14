@@ -1,10 +1,11 @@
+import { packetUrl, useNotificationHubLink } from "../../hooks/useNotificationHubLink";
 import { useTranslation } from "react-i18next";
 import { ExternalLink } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { DescriptionList } from "@vrooli/react-component-library/DescriptionList/1";
 import { Cluster } from "@vrooli/react-component-library/Cluster/1";
+import { Inline } from "@vrooli/react-component-library/Inline/1";
 import { Link } from "@vrooli/react-component-library/Link/1";
 import { Stack } from "@vrooli/react-component-library/Stack/1";
-import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 import { Text } from "@vrooli/react-component-library/Text/1";
 import type { ApprovalDecision } from "../../api/approvals";
 import { strings } from "../../consts/strings";
@@ -22,8 +23,7 @@ import ApprovalLinkedText from "./ApprovalLinkedText";
  * has no bespoke panel the generic panel renders the event type, any ask-level
  * explanation, and the context link.
  *
- * The hub's Ask carries two optional, source-neutral explanations. They are
- * shown independently so either can be omitted without hiding the other.
+ * The decision brief shows the producer's purpose above this evidence slot.
  */
 export default function ApprovalContextPanel({
   decision,
@@ -34,6 +34,10 @@ export default function ApprovalContextPanel({
 }) {
   const { t } = useTranslation();
 
+  const hasPacket = !!decision.hasExplainer || !!decision.questionCount;
+  const hub = useNotificationHubLink(hasPacket);
+  const packet = hasPacket ? packetUrl(hub.data, decision.id) : null;
+
   const label =
     decision.source === "deployment-manager"
       ? t(strings.approvals.contextReleaseLabel)
@@ -41,11 +45,13 @@ export default function ApprovalContextPanel({
         ? t(strings.approvals.contextRunLabel)
         : t(strings.approvals.contextGenericLabel);
 
-  const rows: Array<{ term: string; detail: string }> = [];
-  if (decision.kind) rows.push({ term: "Kind", detail: decision.kind });
-  if (decision.sourceEventType) rows.push({ term: "Event", detail: decision.sourceEventType });
-  if (decision.createdAt) rows.push({ term: "Raised", detail: decision.createdAt });
-  if (decision.deadline) rows.push({ term: "Deadline", detail: decision.deadline });
+  const rows = [
+    { term: t(strings.approvals.metaId), detail: decision.id },
+    { term: t(strings.approvals.metaKind), detail: decision.kind },
+    { term: t(strings.approvals.metaEvent), detail: decision.sourceEventType },
+    { term: t(strings.approvals.metaRaised), detail: decision.createdAt },
+    { term: t(strings.approvals.metaDeadline), detail: decision.deadline },
+  ].filter(row => row.detail);
 
   // Defense-in-depth: only link an http(s)/root-relative context_url. A
   // javascript:/data:/protocol-relative payload is rendered as inert text, never
@@ -53,54 +59,47 @@ export default function ApprovalContextPanel({
   // on its own so the UI never trusts the string.)
   const linkHref = safeContextUrl(contextUrl);
 
+  if (!hasPacket && !decision.technicalDetails && rows.length === 0 && !contextUrl) return null;
+
   return (
-    <Card variant="inset" data-testid="approval-context-panel" data-source={decision.source}>
-      <CardHeader><CardTitle>{label}</CardTitle></CardHeader>
-      <CardContent>
-        <Stack gap="sm">
-          <Cluster gap="xs">
-            <StatusBadge tone="info">{sourceLabel(decision.source)}</StatusBadge>
-            {decision.kind && <StatusBadge>{decision.kind}</StatusBadge>}
-          </Cluster>
-          {rows.length > 0 && (
-            <dl>
-              {rows.map((row) => (
-                <div key={row.term}>
-                  <Text as="dt" textStyle="label" tone="muted">{row.term}</Text>
-                  <Text as="dd" textStyle="body" balance>{row.detail}</Text>
-                </div>
-              ))}
-            </dl>
-          )}
-          {decision.bigPicture && (
-            <details>
-              <summary><Text as="span" textStyle="label">{t(strings.approvals.bigPicture)}</Text></summary>
-              <ApprovalLinkedText content={decision.bigPicture} />
-            </details>
-          )}
-          {decision.technicalDetails && (
-            <details>
-              <summary><Text as="span" textStyle="label">{t(strings.approvals.technicalDetails)}</Text></summary>
-              <ApprovalLinkedText content={decision.technicalDetails} />
-            </details>
-          )}
-          {linkHref ? (
-            <Link
-              data-testid="approval-context-link"
-              href={linkHref}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {t(strings.approvals.openContext, { source: sourceLabel(decision.source) })}
-              <ExternalLink aria-hidden="true" />
-            </Link>
-          ) : contextUrl ? (
-            // A context_url that is not a safe http(s)/root-relative link is shown as
-            // inert text so the operator still sees it, but it is never clickable.
-            <Text as="p" textStyle="caption" tone="muted" data-testid="approval-context-link-inert">{contextUrl}</Text>
-          ) : null}
-        </Stack>
-      </CardContent>
-    </Card>
+    <Stack gap="sm" data-testid="approval-context-panel" data-source={decision.source}>
+      {packet && (
+        <Link href={packet} target="_blank" rel="noreferrer">
+          <Inline align="center" gap="2xs">
+            <span>{t(strings.approvals.openPacket)}</span>
+            <ExternalLink size={14} aria-hidden="true" />
+          </Inline>
+        </Link>
+      )}
+      {(contextUrl || decision.technicalDetails) && <Cluster gap="sm">
+        <Text as="h4" textStyle="heading">{label}</Text>
+        {linkHref ? (
+          <Link
+            data-testid="approval-context-link"
+            href={linkHref}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Inline align="center" gap="2xs">
+              <span>{t(strings.approvals.openContext, { source: sourceLabel(decision.source) })}</span>
+              <ExternalLink size={14} aria-hidden="true" />
+            </Inline>
+          </Link>
+        ) : contextUrl ? (
+          <Text as="p" textStyle="caption" tone="muted" data-testid="approval-context-link-inert">{contextUrl}</Text>
+        ) : null}
+      </Cluster>}
+      {decision.technicalDetails && <ApprovalLinkedText content={decision.technicalDetails} />}
+      {rows.length > 0 && (
+        <details>
+          <summary><Text as="span" textStyle="label">{t(strings.approvals.technicalDetails)}</Text></summary>
+          <DescriptionList
+            appearance="plain"
+            density="compact"
+            entries={rows.map(({ term, detail }) => ({ term, description: detail }))}
+          />
+        </details>
+      )}
+    </Stack>
   );
 }

@@ -76,6 +76,13 @@ func (s *AgentService) GetRoleCatalog(ctx context.Context) (*apipb.GetRolePolicy
 	return s.client.GetRolePolicyCatalog(ctx)
 }
 
+func (s *AgentService) ListProfiles(ctx context.Context) (*apipb.ListProfilesResponse, error) {
+	if !s.enabled {
+		return nil, fmt.Errorf("agent-manager not enabled")
+	}
+	return s.client.ListProfiles(ctx)
+}
+
 func (s *AgentService) GetRun(ctx context.Context, runID string) (*domainpb.Run, error) {
 	if !s.enabled {
 		return nil, fmt.Errorf("agent-manager not enabled")

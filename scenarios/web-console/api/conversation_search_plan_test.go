@@ -108,7 +108,7 @@ func TestSessionSearchIsDrivenByTheSessionIndexAndMatchesTheOracle(t *testing.T)
 		}
 		rows.Close()
 		joined := strings.Join(plan, "\n")
-		if !strings.Contains(joined, "SEARCH e USING INDEX idx_conversation_events_session_sequence (session_id=?") || strings.Contains(joined, "SEARCH e USING INTEGER PRIMARY KEY") {
+		if !strings.Contains(joined, "SEARCH e USING INDEX sqlite_autoindex_conversation_events_") || !strings.Contains(joined, "(session_id=?") || strings.Contains(joined, "SEARCH e USING INTEGER PRIMARY KEY") {
 			t.Fatalf("%+v: session search is not driven by the session index:\n%s", q, joined)
 		}
 	}

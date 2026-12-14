@@ -3,10 +3,12 @@ package runs
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
 
+	"test-genie/internal/orchestrator"
 	"test-genie/internal/orchestrator/phases"
 	sharedruns "test-genie/internal/shared/runs"
 
@@ -42,15 +44,37 @@ func (s *Service) CheckFreshness(ctx context.Context, req *connect.Request[runsp
 	}
 
 	requested := freshness.NormalizePhases(req.Msg.GetPhases())
-	defaulted := len(requested) == 0
-	if defaulted {
-		requested = phases.FreshnessRequired()
+	if len(requested) == 0 {
+		// Only discard explicit non-applicability. Adaptive omissions (e.g.
+		// budget) do not excuse required evidence.
+		if s.planner == nil {
+			return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("freshness requires a phase planner"))
+		}
+		plan := orchestrator.SuiteExecutionRequest{ScenarioName: req.Msg.GetTarget(), Preset: phases.PresetQuick.String()}
+		if strings.Contains(plan.ScenarioName, ":") {
+			plan.Target = plan.ScenarioName
+		}
+		preview, err := s.planner.Preview(ctx, plan)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("resolve phase applicability: %w", err))
+		}
+		if preview == nil {
+			return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("phase planner returned no preview"))
+		}
+		requested = slices.DeleteFunc(phases.FreshnessRequired(), func(name string) bool {
+			for _, phase := range preview.NotApplicablePhases {
+				if phase.Name == name {
+					return true
+				}
+			}
+			return false
+		})
 	}
 
 	report := freshness.Check(records, digest, requested)
 	resp := toFreshnessResponse(report)
 	resp.Target = strings.TrimSpace(req.Msg.GetTarget())
-	resp.SuggestedCommand = freshness.SuggestedCommand(resp.Target, report.Phases, defaulted)
+	resp.SuggestedCommand = freshness.SuggestedCommand(resp.Target, report.Phases, false)
 	return connect.NewResponse(resp), nil
 }
 

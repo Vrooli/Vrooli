@@ -26,6 +26,7 @@ type ConversationRepository interface {
 	ListSession(ctx context.Context, sessionID string) (ConversationSessionState, error)
 	ListSessionPage(ctx context.Context, sessionID string, query ConversationPageQuery) (ConversationSessionState, bool, error)
 	CountSessionEvents(ctx context.Context, sessionID string) (int64, error)
+	SessionEventCounts(context.Context, []string) (map[string]int64, error)
 	SessionStorageBytes(ctx context.Context, sessionID string) (int64, error)
 	SearchSession(ctx context.Context, sessionID string, query ConversationSearchQuery) (ConversationSearchResult, error)
 	SearchArchived(ctx context.Context, filter ArchivedConversationSearchFilter) (ArchivedConversationSearchResult, error)
@@ -84,6 +85,7 @@ type ConversationSearchMatch struct {
 type ArchivedConversationSearchFilter struct {
 	ConversationSearchQuery
 	AgentType    string
+	Harnesses    []string
 	CreatedAfter time.Time
 }
 
@@ -113,6 +115,17 @@ func (r *SQLConversationRepository) AppendEvent(ctx context.Context, event Conve
 	}
 	defer tx.Rollback() //nolint:errcheck
 
+	event, err = appendConversationEventTx(ctx, tx, event)
+	if err != nil {
+		return ConversationEvent{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return ConversationEvent{}, fmt.Errorf("commit event: %w", err)
+	}
+	return event, nil
+}
+
+func appendConversationEventTx(ctx context.Context, tx *sql.Tx, event ConversationEvent) (ConversationEvent, error) {
 	now := formatTime(event.CreatedAt)
 	if now == "" {
 		now = formatTime(time.Now())
@@ -176,9 +189,6 @@ func (r *SQLConversationRepository) AppendEvent(ctx context.Context, event Conve
 		return ConversationEvent{}, fmt.Errorf("insert event: %w", err)
 	}
 
-	if err := tx.Commit(); err != nil {
-		return ConversationEvent{}, fmt.Errorf("commit event: %w", err)
-	}
 	return event, nil
 }
 
@@ -232,10 +242,16 @@ func catalogNewProjection(ctx context.Context, tx *sql.Tx, sessionID, now string
 }
 
 func (r *SQLConversationRepository) UpdateNativeEventOccurredAt(ctx context.Context, sessionID string, provenance *NativeProvenance, occurredAt time.Time) (bool, error) {
+	return updateNativeOccurrence(ctx, r.db, sessionID, provenance, occurredAt)
+}
+
+func updateNativeOccurrence(ctx context.Context, db interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, sessionID string, provenance *NativeProvenance, occurredAt time.Time) (bool, error) {
 	if provenance == nil || occurredAt.IsZero() {
 		return false, nil
 	}
-	result, err := r.db.ExecContext(ctx, `UPDATE conversation_events SET occurred_at = ? WHERE session_id = ? AND native_provenance_json = ?`, formatOccurredAt(occurredAt), sessionID, nativeProvenanceJSON(provenance))
+	result, err := db.ExecContext(ctx, `UPDATE conversation_events SET occurred_at = ? WHERE session_id = ? AND native_provenance_json = ?`, formatOccurredAt(occurredAt), sessionID, nativeProvenanceJSON(provenance))
 	if err != nil {
 		return false, fmt.Errorf("update native occurrence timestamp: %w", err)
 	}
@@ -267,10 +283,14 @@ const findNativeEventByIdentityQuery = `
 	LIMIT 1`
 
 func (r *SQLConversationRepository) FindNativeEvent(ctx context.Context, sessionID string, provenance *NativeProvenance) (ConversationEvent, bool, error) {
+	return findNativeEvent(ctx, r.db, sessionID, provenance)
+}
+
+func findNativeEvent(ctx context.Context, db dbx.Querier, sessionID string, provenance *NativeProvenance) (ConversationEvent, bool, error) {
 	if provenance == nil {
 		return ConversationEvent{}, false, nil
 	}
-	event, err := scanConversationEvent(r.db.QueryRowContext(ctx, findNativeEventByIdentityQuery, sessionID, nativeProvenanceJSON(provenance)))
+	event, err := scanConversationEvent(db.QueryRowContext(ctx, findNativeEventByIdentityQuery, sessionID, nativeProvenanceJSON(provenance)))
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return ConversationEvent{}, false, nil
@@ -562,21 +582,20 @@ func (r *SQLConversationRepository) SearchArchived(ctx context.Context, filter A
 		scanOrder: "julianday(COALESCE(e.occurred_at, e.created_at)) DESC, e.session_id DESC, e.sequence DESC, e.id DESC",
 		ftsDriven: true,
 	}
+	agents := filter.Harnesses
 	if filter.AgentType != "" {
-		if source := nativeArchiveSourceForAgentType(filter.AgentType); source != "" {
-			scope.where = append(scope.where, "(s.agent_type = ? OR e.source = ?)")
-			scope.args = append(scope.args, filter.AgentType, source)
-		} else {
-			scope.where = append(scope.where, "s.agent_type = ?")
-			scope.args = append(scope.args, filter.AgentType)
-		}
+		agents = []string{filter.AgentType}
+	}
+	if len(agents) > 0 {
+		scope.joins += " LEFT JOIN conversation_catalog c ON c.session_id = e.session_id"
+		predicate, args := continuity.EventAgentFilter(agents, true, true)
+		scope.where = append(scope.where, predicate)
+		scope.args = append(scope.args, args...)
 	}
 	if !filter.CreatedAfter.IsZero() {
-		// Native occurred_at is persisted at fixed-width UTC precision and remains
-		// indexable. Legacy/non-native created_at values are variable-width RFC3339Nano,
-		// so use SQLite's time parser to avoid fractional-second lexical misordering.
-		scope.where = append(scope.where, `((e.source IN ('claude_archive','codex_archive','grok_archive','opencode_archive','gemini-cli_archive','qwen-code_archive','cursor_archive') AND e.occurred_at >= ?) OR (e.source NOT IN ('claude_archive','codex_archive','grok_archive','opencode_archive','gemini-cli_archive','qwen-code_archive','cursor_archive') AND julianday(e.created_at) >= julianday(?)))`)
-		scope.args = append(scope.args, formatOccurredAt(filter.CreatedAfter), formatTime(filter.CreatedAfter))
+		predicate, args := continuity.EventTimeFilter(filter.CreatedAfter)
+		scope.where = append(scope.where, predicate)
+		scope.args = append(scope.args, args...)
 	}
 	q := filter.ConversationSearchQuery
 	if q.Limit <= 0 || q.Limit > 500 {
@@ -605,10 +624,6 @@ func (r *SQLConversationRepository) SearchArchived(ctx context.Context, filter A
 		})
 	}
 	return result, nil
-}
-
-func nativeArchiveSourceForAgentType(agentType string) string {
-	return continuity.NativeArchiveSourceForAgentType(agentType)
 }
 
 func (r *SQLConversationRepository) ListSessionRange(ctx context.Context, sessionID string, from, to int64) ([]ConversationEvent, error) {
@@ -901,23 +916,19 @@ func (r *SQLConversationRepository) CopySession(ctx context.Context, oldID, newI
 	}
 
 	now := formatTime(time.Now())
-	destSeen := lastSeen
-	destListened := lastListened
-	if destSessionExists {
-		destSeen = maxInt64(destSeen, lastSeq+destLastSeen)
-		destListened = maxInt64(destListened, lastSeq+destLastListened)
-	}
+	destSeen := recoveredCursor(lastSeq, lastSeen, destLastSeq, destLastSeen)
+	destListened := recoveredCursor(lastSeq, lastListened, destLastSeq, destLastListened)
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO conversation_sessions (
 			session_id, last_sequence, last_seen_sequence, last_listened_sequence, created_at, updated_at
 		)
 		VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT(session_id) DO UPDATE SET
-			last_sequence = MAX(conversation_sessions.last_sequence, excluded.last_sequence),
-			last_seen_sequence = MAX(conversation_sessions.last_seen_sequence, excluded.last_seen_sequence),
-			last_listened_sequence = MAX(conversation_sessions.last_listened_sequence, excluded.last_listened_sequence),
+			last_sequence = excluded.last_sequence,
+			last_seen_sequence = excluded.last_seen_sequence,
+			last_listened_sequence = excluded.last_listened_sequence,
 			updated_at = excluded.updated_at`,
-		newID, lastSeq, lastSeen, lastListened, now, now,
+		newID, lastSeq+destLastSeq, destSeen, destListened, now, now,
 	); err != nil {
 		return fmt.Errorf("ensure destination session: %w", err)
 	}
@@ -959,29 +970,17 @@ func (r *SQLConversationRepository) CopySession(ctx context.Context, oldID, newI
 			return fmt.Errorf("place replacement events after copied history: %w", err)
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `
-		UPDATE conversation_sessions
-		SET last_sequence = MAX(last_sequence, ?),
-		    last_seen_sequence = MAX(last_seen_sequence, ?),
-		    last_listened_sequence = MAX(last_listened_sequence, ?),
-		    updated_at = ?
-		WHERE session_id = ?`,
-		lastSeq+destLastSeq,
-		destSeen,
-		destListened,
-		now, newID,
-	); err != nil {
-		return fmt.Errorf("update destination conversation cursor: %w", err)
-	}
-
 	return tx.Commit()
 }
 
-func maxInt64(a, b int64) int64 {
-	if a > b {
-		return a
+// Cursors represent a contiguous prefix. A pane can acknowledge its own
+// startup output before the copy, but that cannot acknowledge unread history.
+// Bound both cursors to their original tails so the next reply stays unread.
+func recoveredCursor(sourceTail, sourceCursor, replacementTail, replacementCursor int64) int64 {
+	if sourceCursor < sourceTail {
+		return sourceCursor
 	}
-	return b
+	return sourceTail + min(replacementTail, replacementCursor)
 }
 
 type InMemoryConversationRepository struct {
@@ -1326,6 +1325,7 @@ func (r *InMemoryConversationRepository) DeleteSession(_ context.Context, sessio
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.sessions, sessionID)
+	delete(r.threads, sessionID)
 	return nil
 }
 
@@ -1389,11 +1389,17 @@ func (r *InMemoryConversationRepository) CopySession(_ context.Context, oldID, n
 	history = append(history, dst.events...)
 	dst.events = history
 	dst.nextSequence = src.nextSequence + destLastSeq
-	if seen := src.nextSequence + dst.cursor.LastSeenSequence; seen > src.cursor.LastSeenSequence {
-		dst.cursor.LastSeenSequence = seen
-	}
-	if listened := src.nextSequence + dst.cursor.LastListenedSequence; listened > src.cursor.LastListenedSequence {
-		dst.cursor.LastListenedSequence = listened
+	dst.cursor.LastSeenSequence = recoveredCursor(src.nextSequence, src.cursor.LastSeenSequence, destLastSeq, dst.cursor.LastSeenSequence)
+	dst.cursor.LastListenedSequence = recoveredCursor(src.nextSequence, src.cursor.LastListenedSequence, destLastSeq, dst.cursor.LastListenedSequence)
+	if threads := r.threads[oldID]; len(threads) > 0 {
+		if r.threads[newID] == nil {
+			r.threads[newID] = make(map[string]ConversationThread, len(threads))
+		}
+		for id, thread := range threads {
+			if _, exists := r.threads[newID][id]; !exists {
+				r.threads[newID][id] = thread
+			}
+		}
 	}
 	return nil
 }
@@ -1616,4 +1622,72 @@ func updateConversationEventState(ctx context.Context, tx *sql.Tx, event Convers
 
 func newConversationEventID() string {
 	return uuid.New().String()
+}
+
+// SessionEventCounts uses bounded parameter lists and the session index.
+// A missing key represents a session with no transcript events.
+func (r *SQLConversationRepository) SessionEventCounts(ctx context.Context, ids []string) (map[string]int64, error) {
+	counts := make(map[string]int64, len(ids))
+	for batch := range slices.Chunk(ids, 500) {
+		args := make([]any, len(batch))
+		for i, id := range batch {
+			args[i] = id
+		}
+		params := strings.Repeat("?,", len(batch)-1) + "?"
+		rows, err := r.db.QueryContext(ctx, "SELECT session_id, retained FROM conversation_event_counts WHERE session_id IN ("+params+") AND retained > 0", args...)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var id string
+			var count int64
+			if err := rows.Scan(&id, &count); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			counts[id] = count
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+	}
+	return counts, nil
+}
+
+func (r *InMemoryConversationRepository) SessionEventCounts(_ context.Context, ids []string) (map[string]int64, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	counts := make(map[string]int64, len(ids))
+	for _, id := range ids {
+		if session := r.sessions[id]; session != nil {
+			counts[id] = int64(len(session.events))
+		}
+	}
+	return counts, nil
+}
+
+// A hook row may represent exactly one native transcript block.
+func (r *SQLConversationRepository) bindClaudeHook(ctx context.Context, sessionID, eventID string, p *NativeProvenance) (bool, error) {
+	result, err := r.db.ExecContext(ctx, `UPDATE conversation_events SET native_provenance_json=? WHERE session_id=? AND id=? AND source='claude_hook' AND native_provenance_json IS NULL`, nativeProvenanceJSON(p), sessionID, eventID)
+	if err != nil {
+		return false, err
+	}
+	n, err := result.RowsAffected()
+	return n == 1, err
+}
+func (r *InMemoryConversationRepository) bindClaudeHook(_ context.Context, sessionID, eventID string, p *NativeProvenance) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	session, ok := r.sessions[sessionID]
+	if !ok {
+		return false, nil
+	}
+	for i := range session.events {
+		ev := &session.events[i]
+		if ev.ID == eventID && ev.Source == "claude_hook" && ev.NativeProvenance == nil {
+			ev.NativeProvenance = p
+			return true, nil
+		}
+	}
+	return false, nil
 }

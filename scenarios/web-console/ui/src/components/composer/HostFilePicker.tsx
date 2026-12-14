@@ -14,7 +14,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ArrowLeft, Check, FileText, Folder, Loader2, RotateCw, ScanEye } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { FullPageDrawer } from "@vrooli/react-component-library/FullPageDrawer/1";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 
 import { resolveSessionPath, sessionPreviewSource } from "../../api/filePreview";

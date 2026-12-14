@@ -3,12 +3,49 @@ package evidence
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"test-genie/internal/requirements/types"
+	sharedartifacts "test-genie/internal/shared/artifacts"
+	sharedruns "test-genie/internal/shared/runs"
 )
+
+// LoadRunPhaseResults loads observations for one explicit retained run. Unlike
+// LoadPhaseResults, this does not follow the mutable latest-run manifest.
+func LoadRunPhaseResults(ctx context.Context, reader Reader, artifactRoot, runID string) (types.EvidenceMap, error) {
+	if !sharedruns.ValidRunID(runID) {
+		return nil, fmt.Errorf("invalid run ID %q", runID)
+	}
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	default:
+	}
+	dir := sharedartifacts.RunPhaseResultsDir(artifactRoot, runID)
+	if _, err := reader.ReadDir(dir); err != nil {
+		return nil, err
+	}
+	entries, err := reader.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	results := make(types.EvidenceMap)
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+		path := filepath.Join(dir, entry.Name())
+		loaded, err := loadPhaseResultFile(ctx, reader, path)
+		if err != nil {
+			return nil, fmt.Errorf("load run phase result %s: %w", entry.Name(), err)
+		}
+		results.Merge(loaded)
+	}
+	return results, nil
+}
 
 // phaseResultFile represents the structure of a phase result JSON file.
 type phaseResultFile struct {

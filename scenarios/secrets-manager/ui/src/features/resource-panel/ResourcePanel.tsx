@@ -1,5 +1,7 @@
 import { ChevronDown } from "lucide-react";
-import { Button } from '@vrooli/react-component-library/Button/2.2.14';
+import { SelectControl } from "../../components/ui/select-control";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Button } from '@vrooli/react-component-library/Button/2';
 import { SecretDetail } from "./SecretDetail";
 import { VulnerabilityList } from "./VulnerabilityList";
 import type { ResourceDetail, UpdateResourceSecretPayload, ScenarioSecretOverride } from "../../lib/api";
@@ -87,81 +89,81 @@ export const ResourcePanel = ({
   const resourcesWithIssues = sortedResources.filter(r => r.secrets_missing > 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/80 px-4 py-10">
-      <div className="w-full max-w-5xl rounded-3xl border border-white/10 bg-slate-950/95 p-6 shadow-2xl shadow-emerald-500/20 max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-app-background/80 px-4 py-10">
+      <div className="w-full max-w-5xl rounded-3xl border border-app-foreground/10 bg-app-surface/95 p-6 shadow-2xl shadow-emerald-500/20 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-xs uppercase tracking-[0.3em] text-emerald-300">Resource Workbench</p>
+            <p className="text-xs uppercase tracking-[0.3em] text-app-success">Resource Workbench</p>
             <div className="mt-1 flex items-center gap-3">
               <div className="relative">
-                <select
+                <SelectControl
                   value={activeResource}
                   onChange={(e) => onSwitchResource(e.target.value)}
-                  className="appearance-none rounded-xl border border-white/20 bg-slate-800 py-2 pl-4 pr-10 text-2xl font-semibold text-white hover:border-white/40 focus:border-emerald-500/60 focus:outline-none [&_option]:bg-slate-800 [&_option]:text-white [&_option]:text-base [&_option]:font-normal"
+                  className="appearance-none rounded-xl border border-app-foreground/20 bg-app-surface py-2 pl-4 pr-10 text-2xl font-semibold text-app-foreground hover:border-app-foreground/40 focus:border-app-success/60 focus:outline-none [&_option]:bg-app-surface [&_option]:text-app-foreground [&_option]:text-base [&_option]:font-normal"
                 >
                   {sortedResources.map((resource) => (
                     <option key={resource.resource_name} value={resource.resource_name}>
                       {resource.resource_name} {resource.secrets_missing > 0 ? `(${resource.secrets_missing} missing)` : ""}
                     </option>
                   ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-white/60" />
+                </SelectControl>
+                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-app-foreground/60" />
               </div>
               {resourcesWithIssues.length > 1 && (
-                <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs text-amber-200">
+                <span className="rounded-full border border-app-warning/30 bg-app-warning/10 px-3 py-1 text-xs text-app-warning">
                   {currentResourceIdx + 1} of {resourcesWithIssues.length} needing attention
                 </span>
               )}
             </div>
-            <p className="mt-1 text-sm text-white/60">
+            <p className="mt-1 text-sm text-app-foreground/60">
               {resourceDetail?.valid_secrets ?? 0}/{resourceDetail?.total_secrets ?? 0} secrets valid · Missing {resourceDetail?.missing_secrets ?? 0}
             </p>
           </div>
-          <Button variant="ghost" onClick={onClose} className="text-white/70">
+          <Button variant="ghost" onClick={onClose} className="text-app-foreground/70">
             Close
           </Button>
         </div>
         <div className="mt-6 grid gap-6 lg:grid-cols-[1.2fr,1fr]">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h4 className="text-sm uppercase tracking-[0.3em] text-white/60">Secrets</h4>
+              <h4 className="text-sm uppercase tracking-[0.3em] text-app-foreground/60">Secrets</h4>
               {isFetching ? (
-                <span className="text-xs text-white/40">Syncing…</span>
+                <span className="text-xs text-app-foreground/40">Syncing…</span>
               ) : null}
             </div>
-            <div className="space-y-2 rounded-2xl border border-white/10 bg-black/30 p-3 max-h-[55vh] overflow-y-auto">
+            <div className="space-y-2 rounded-2xl border border-app-foreground/10 bg-app-background/30 p-3 max-h-[55vh] overflow-y-auto">
               {isLoading || !resourceDetail ? (
-                <p className="text-sm text-white/60">Loading secrets…</p>
+                <p className="text-sm text-app-foreground/60">Loading secrets…</p>
               ) : resourceDetail.secrets.length ? (
                 resourceDetail.secrets.map((secret) => (
-                  <button
+                  <RclButton
                     key={secret.id}
                     onClick={() => onSelectSecret(secret.secret_key)}
                     className={`w-full rounded-xl border px-3 py-2 text-left ${
                       selectedSecretKey === secret.secret_key
-                        ? "border-emerald-500/60 bg-emerald-500/10"
-                        : "border-white/10 bg-white/5"
+                        ? "border-app-success/60 bg-app-success/10"
+                        : "border-app-foreground/10 bg-app-foreground/5"
                     }`}
                   >
-                    <p className="font-mono text-xs text-white">{secret.secret_key}</p>
-                    <p className="text-[11px] text-white/60">{secret.description || secret.secret_type}</p>
-                    <div className="mt-2 flex items-center justify-between text-[11px] text-white/60">
+                    <p className="font-mono text-xs text-app-foreground">{secret.secret_key}</p>
+                    <p className="text-[11px] text-app-foreground/60">{secret.description || secret.secret_type}</p>
+                    <div className="mt-2 flex items-center justify-between text-[11px] text-app-foreground/60">
                       <span>
                         {secret.classification} · {secret.required ? "Required" : "Optional"}
                       </span>
                       <span>{secret.validation_state}</span>
                     </div>
-                  </button>
+                  </RclButton>
                 ))
               ) : (
-                <div className="space-y-2 rounded-xl border border-dashed border-white/20 bg-white/5 p-3 text-sm text-white/70">
-                  <p className="font-semibold text-white">No secrets were returned for this resource.</p>
-                  <p className="text-white/70">
+                <div className="space-y-2 rounded-xl border border-dashed border-app-foreground/20 bg-app-foreground/5 p-3 text-sm text-app-foreground/70">
+                  <p className="font-semibold text-app-foreground">No secrets were returned for this resource.</p>
+                  <p className="text-app-foreground/70">
                     Credentials are declared by descriptors in <code>resources/{activeResource}/resource.json</code>.
                     Refresh this view after updating the manifest or provisioning a declared credential through onboarding or the
                     <code>vrooli credentials</code> control-plane command.
                   </p>
-                  <p className="text-white/70">
+                  <p className="text-app-foreground/70">
                     Do not add a resource-private secrets file or a remote secret path as a runtime fallback. The native authority
                     resolves configured values only into the target process.
                   </p>
@@ -190,7 +192,7 @@ export const ResourcePanel = ({
               onSetStrategyDescription={onSetStrategyDescription}
               onSetOverrideReason={onSetOverrideReason}
               onSetIsOverrideMode={onSetIsOverrideMode}
-            />
+             />
             <VulnerabilityList
               vulnerabilities={resourceDetail?.open_vulnerabilities ?? []}
               onUpdateStatus={onUpdateVulnerabilityStatus}

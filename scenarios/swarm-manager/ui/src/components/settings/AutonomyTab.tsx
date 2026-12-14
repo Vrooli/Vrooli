@@ -28,14 +28,14 @@ export function AutonomyTab({ form, patch, transitions = [], stats }: AutonomyTa
     <div className="space-y-4" data-testid="settings-autonomy-tab">
       <Card padding="sm">
         <h3 className="font-medium text-slate-100">Autonomy gates</h3>
-        <p className="mt-1 text-sm text-slate-400">
+        <p className="mt-1 text-sm text-app-muted-foreground">
           Every gate is declared by the transition it controls. Automatic mode is only available
           when the transition policy accepts the operator&apos;s configured override.
         </p>
       </Card>
 
       {gates.length === 0 ? (
-        <Card padding="sm"><p className="text-sm text-slate-400">No declared human gates found.</p></Card>
+        <Card padding="sm"><p className="text-sm text-app-muted-foreground">No declared human gates found.</p></Card>
       ) : gates.map(({ transition, gate }) => {
         const mode = normalizeGateMode(form.autonomyGateModes[gate.id] ?? gate.mode ?? gate.defaultMode);
         const evidence = stats?.agent.recommendation_acceptance_by_gate?.[gate.id];
@@ -63,7 +63,7 @@ export function AutonomyTab({ form, patch, transitions = [], stats }: AutonomyTa
                 />
               </div>
             </div>
-            <div className="mt-3 grid gap-2 text-xs text-slate-400 sm:grid-cols-3">
+            <div className="mt-3 grid gap-2 text-xs text-app-muted-foreground sm:grid-cols-3">
               <span>Attributed sample: {sample}</span>
               <span>Acceptance: {(rate * 100).toFixed(0)}% · Threshold: {(threshold * 100).toFixed(0)}%</span>
               <span className={readiness === "ready" ? "text-emerald-300" : "text-amber-300"}>

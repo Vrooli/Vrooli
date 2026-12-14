@@ -37,9 +37,9 @@ const appRoot = rootEl;
 const queryClient = new QueryClient();
 
 async function bootstrap() {
-  const [{ default: App }, { ErrorBoundary }, { onProfilerRender }] = await Promise.all([
+  const [{ default: App }, { AppErrorBoundary }, { onProfilerRender }] = await Promise.all([
     import("./App"),
-    import("./components/ErrorBoundary"),
+    import("./components/AppErrorBoundary"),
     import("./lib/profiler"),
     import("./i18n"),
   ]);
@@ -56,7 +56,7 @@ async function bootstrap() {
               call useTranslation. A render-time crash inside QueryClient
               itself would escape this boundary, but that failure mode is
               covered by react-query's own tests, not application logic. */}
-          <ErrorBoundary>
+          <AppErrorBoundary>
             {/* Top-level Profiler boundary. Inert in regular prod (react-dom strips
                 the profiling hook); emits user_timing entries via onProfilerRender
                 when the perf-build channel is active. See lib/profiler.ts. Add
@@ -65,7 +65,7 @@ async function bootstrap() {
             <React.Profiler id="App" onRender={onProfilerRender}>
               <App />
             </React.Profiler>
-          </ErrorBoundary>
+          </AppErrorBoundary>
         </QueryClientProvider>
   </SpatialNavProvider>
 </React.StrictMode>

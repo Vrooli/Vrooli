@@ -34,13 +34,13 @@ import { isHexColor } from "./paneColor";
  * chrome regions results.
  *
  * Fallback chain: detected rendered bg → owner pane's configured theme
- * background → app default (vars removed, CSS falls back to the slate token).
+ * background → app default (vars removed, CSS falls back to the brand token).
  */
 
-// Default meta theme-color when no tint is active. Matches the slate body
-// background (rgb(--wc-surface-header) = #0f172a) shown behind the notch, so
+// Default meta theme-color when no tint is active. Matches the brand body
+// background (rgb(--wc-surface-header) = #102039) shown behind the notch, so
 // the OS status bar stays consistent with the un-tinted chrome.
-const DEFAULT_THEME_COLOR = "#0f172a";
+const DEFAULT_THEME_COLOR = "#102039";
 
 export interface ChromeConfig {
   /** Adaptive chrome is on AND the layout has a single focused pane. */
@@ -112,8 +112,8 @@ function apply(): void {
 export const chromeTheme = {
   /**
    * Set the (low-frequency) owner/enable/fallback config. Called from an
-   * effect in the layout shell when the display mode, focused pane, the
-   * adaptive setting, or the owner's configured theme changes.
+   * effect in the layout shell when the focused pane, adaptive setting, or
+   * owner's configured theme changes.
    */
   setConfig(next: ChromeConfig): void {
     config = next;

@@ -54,7 +54,7 @@ export interface WorkspaceHeaderProps {
  * buttons in the sidebar header (`SidebarHeader`).
  */
 const ICON_BUTTON_CLASS =
-  "rounded p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50";
+  "rounded p-1.5 text-app-muted-foreground transition-colors hover:bg-app-surface-muted hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50";
 
 export function WorkspaceHeader({
   lens,

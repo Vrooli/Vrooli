@@ -44,7 +44,7 @@ export function SidebarEmptyState({
     >
       <Icon className="h-8 w-8" />
       <p
-        className="text-sm text-slate-400"
+        className="text-sm text-app-muted-foreground"
         data-testid={selectors.sidebar.emptyStateTitle}
       >
         {effectiveTitle}

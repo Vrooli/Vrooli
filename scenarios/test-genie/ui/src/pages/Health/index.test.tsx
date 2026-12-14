@@ -6,6 +6,7 @@ import { renderWithProviders as render } from "../../test-utils";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HealthPage } from "./index";
 import { selectors } from "../../consts/selectors";
+import { expectNoA11yViolations } from "@vrooli/api-base/testing";
 import * as api from "../../lib/api";
 import type { SelfHealth } from "../../lib/api";
 
@@ -40,7 +41,7 @@ describe("HealthPage", () => {
     });
     vi.spyOn(api, "getSelfHealth").mockResolvedValue(snapshot);
 
-    renderPage();
+    const { container } = renderPage();
 
     await waitFor(() => expect(screen.getByTestId(selectors.health.catalog)).toBeInTheDocument());
     expect(screen.getByTestId(selectors.health.conformance)).toBeInTheDocument();
@@ -48,6 +49,7 @@ describe("HealthPage", () => {
     expect(screen.getByText("proto-health")).toBeInTheDocument();
     expect(screen.getByText("performance")).toBeInTheDocument();
     expect(screen.queryByTestId(selectors.health.empty)).not.toBeInTheDocument();
+    await expectNoA11yViolations(container);
   });
 
   it("shows the empty-ledger fallback when no runs are recorded", async () => {

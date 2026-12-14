@@ -79,7 +79,7 @@ func TestRunPlanHumanRendersDisplayNameWithPhaseKey(t *testing.T) {
 		if r.URL.Path != "/api/v1/executions/plan" {
 			t.Fatalf("unexpected path %s", r.URL.Path)
 		}
-		fmt.Fprint(w, `{"scenarioName":"demo","phases":[{"name":"experience","displayName":"Experience","selectionStatus":"selected","provider":"ui-health","phaseClass":"runtime","runtimeClass":"execution"}]}`)
+		fmt.Fprint(w, `{"scenarioName":"demo","phases":[{"name":"experience","displayName":"Experience","optional":false,"selectionStatus":"selected","provider":"ui-health","phaseClass":"runtime","runtimeClass":"execution","policy":{"selection":"default_when_applicable","resultGating":"gating","unavailable":"fail","providerLifecycle":"observe_only"}}]}`)
 	})
 
 	var out bytes.Buffer
@@ -92,6 +92,11 @@ func TestRunPlanHumanRendersDisplayNameWithPhaseKey(t *testing.T) {
 	if !strings.Contains(out.String(), "provider=ui-health") || !strings.Contains(out.String(), "class=runtime/execution") {
 		t.Fatalf("expected planned phase provider and class metadata, got %s", out.String())
 	}
+	for _, want := range []string{"selected descriptor=required", "selection=default_when_applicable", "findings=gating", "unavailable=fail", "provider lifecycle=observe_only"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("expected %q in effective policy, got %s", want, out.String())
+		}
+	}
 }
 
 func TestRunPlanHumanRendersAdaptiveProfileAndOmissions(t *testing.T) {
@@ -102,6 +107,10 @@ func TestRunPlanHumanRendersAdaptiveProfileAndOmissions(t *testing.T) {
 		fmt.Fprint(w, `{
 			"scenarioName":"demo",
 			"presetUsed":"quick",
+			"phaseSetDigest":"phase-set:fixture",
+			"descriptorSnapshotDigest":"descriptor:fixture",
+			"configurationFingerprint":"configuration:fixture",
+			"warnings":["performance omitted under fleet policy"],
 			"profile":{"name":"quick","strategy":"budget_fast_feedback","budgetSeconds":180},
 			"summary":{"estimatedDurationSeconds":70},
 			"phases":[{"name":"structure","displayName":"Structure","selectionStatus":"selected","estimatedDurationSeconds":20,"estimateSource":"unknown","estimateUnknown":true,"selectionReasons":["selected_required"]}],
@@ -116,6 +125,11 @@ func TestRunPlanHumanRendersAdaptiveProfileAndOmissions(t *testing.T) {
 	text := out.String()
 	for _, want := range []string{
 		"profile: quick strategy=budget_fast_feedback budget=180s estimated=70s",
+		"coverage: 1 selected, 1 omitted, 0 not applicable",
+		"phase set: phase-set:fixture",
+		"descriptor snapshot: descriptor:fixture",
+		"execution configuration: configuration:fixture",
+		"warning: performance omitted under fleet policy",
 		"Structure (structure)",
 		"selected: selected_required",
 		"Performance (performance)",
@@ -123,6 +137,21 @@ func TestRunPlanHumanRendersAdaptiveProfileAndOmissions(t *testing.T) {
 	} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("expected output to contain %q, got %s", want, text)
+		}
+	}
+}
+
+func TestRunApplicabilityShowsOmittedPhaseAndReason(t *testing.T) {
+	api := testAPIClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `{"scenarioName":"demo","omittedPhases":[{"name":"performance","applicabilityStatus":"applies","selectionStatus":"omitted","omissionReasons":["fleet_default_disabled"]}]}`)
+	})
+	var out bytes.Buffer
+	if err := run(api, []string{"applicability", "demo"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"performance", "selection=omitted", "fleet_default_disabled"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("expected %q in %s", want, out.String())
 		}
 	}
 }

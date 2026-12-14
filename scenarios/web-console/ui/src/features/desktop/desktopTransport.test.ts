@@ -90,7 +90,7 @@ describe("desktop transport", () => {
   it("explains a desktop readiness failure through Bridge", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("nope", { status: 503 })));
     await expect(createDesktopSessionTransport().readiness({})).rejects.toThrow("Web Console could not reach this machine’s desktop service through Bridge.");
-    await expect(createBridgeInteractiveTransport().open({})).rejects.toThrow("desktop channel OpenChannel failed (503)");
+    await expect(createBridgeInteractiveTransport().open({})).rejects.toMatchObject({ status: 503, message: "Desktop channel OpenChannel failed" });
     vi.unstubAllGlobals();
   });
 
@@ -104,8 +104,8 @@ describe("desktop transport", () => {
     const transport = createDesktopSessionTransport();
     const request = { session: { sessionId: "expired" } };
     await expect(transport.close(request)).resolves.toEqual({ closed: false, alreadyAbsent: true });
-    await expect(transport.close(request)).rejects.toThrow("CloseSession failed (404)");
-    await expect(transport.close(request)).rejects.toThrow("CloseSession failed (400)");
+    await expect(transport.close(request)).rejects.toMatchObject({ status: 404, message: "Desktop CloseSession failed" });
+    await expect(transport.close(request)).rejects.toMatchObject({ status: 400, code: "failed_precondition", message: "target contract is incompatible" });
     await expect(transport.close(request)).rejects.toThrow("did not confirm desktop session closure");
     vi.unstubAllGlobals();
   });
@@ -131,7 +131,7 @@ describe("desktop transport", () => {
     const transport = createDesktopSessionTransport();
     await expect(transport.readFrame?.({})).rejects.toEqual(new DesktopPreviewPrivacyError("protected"));
     await expect(transport.readFrame?.({})).rejects.toMatchObject({ reason: "unknown" });
-    await expect(transport.readFrame?.({})).rejects.toThrow("ReadFrame failed (400)");
+    await expect(transport.readFrame?.({})).rejects.toMatchObject({ status: 400, code: "failed_precondition", message: "target contract is incompatible" });
     vi.unstubAllGlobals();
   });
 });

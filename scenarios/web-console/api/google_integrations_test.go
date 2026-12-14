@@ -32,12 +32,12 @@ func TestGoogleIntegrationProxyForwardsVerifiedIdentityAndFixedOperations(t *tes
 	tests := []struct {
 		name, method, target, body, wantPath string
 	}{
-		{"profile read", http.MethodGet, "/api/v1/integrations/google/client-profile?id=work", "", "/api/v1/google/client-profile?id=work"},
-		{"profile write", http.MethodPut, "/api/v1/integrations/google/client-profile", `{"id":"work"}`, "/api/v1/google/client-profile"},
-		{"start authorization", http.MethodPost, "/api/v1/integrations/google/oauth/start", `{"profile_id":"work"}`, "/api/v1/google/oauth/start"},
-		{"candidate list", http.MethodGet, "/api/v1/integrations/google/oauth/candidates?limit=20&extra=ignored", "", "/api/v1/google/oauth/candidates?limit=20"},
-		{"candidate read", http.MethodGet, "/api/v1/integrations/google/oauth/candidate?id=candidate-1", "", "/api/v1/google/oauth/candidate?id=candidate-1"},
-		{"candidate select", http.MethodPost, "/api/v1/integrations/google/oauth/candidate", `{"candidate_id":"candidate-1"}`, "/api/v1/google/oauth/candidate"},
+		{"profile read", http.MethodGet, "/api/v1/integrations/google/client-profile?id=work", "", "/api/v1/integrations/google/client-profile?id=work"},
+		{"profile write", http.MethodPut, "/api/v1/integrations/google/client-profile", `{"id":"work"}`, "/api/v1/integrations/google/client-profile"},
+		{"start authorization", http.MethodPost, "/api/v1/integrations/google/oauth/start", `{"profile_id":"work"}`, "/api/v1/integrations/google/oauth/start"},
+		{"candidate list", http.MethodGet, "/api/v1/integrations/google/oauth/candidates?limit=20&extra=ignored", "", "/api/v1/integrations/google/oauth/candidates?limit=20"},
+		{"candidate read", http.MethodGet, "/api/v1/integrations/google/oauth/candidate?id=candidate-1", "", "/api/v1/integrations/google/oauth/candidate?id=candidate-1"},
+		{"candidate select", http.MethodPost, "/api/v1/integrations/google/oauth/candidate", `{"candidate_id":"candidate-1"}`, "/api/v1/integrations/google/oauth/candidate"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"test-genie/internal/executionevidence"
+	"test-genie/internal/orchestrator/phasepolicy"
+	"test-genie/internal/orchestrator/phases"
 
 	architecturev1 "github.com/vrooli/vrooli/packages/proto/gen/go/architecture/v1"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
@@ -28,24 +30,28 @@ func TestWriteFindingsArtifact(t *testing.T) {
 	dir := t.TempDir()
 	runID := "run-abc"
 	completed := time.Date(2026, 6, 13, 12, 0, 0, 0, time.UTC)
+	gateApplied, gateNotApplied := true, false
 
 	results := []PhaseExecutionResult{
 		{
-			Name:          "structure",
-			Status:        "failed",
-			FindingSource: "structure",
+			Name:                   "structure",
+			Status:                 "failed",
+			FindingSource:          "structure",
+			ProviderGateApplied:    &gateApplied,
+			ProviderGateFindingIDs: []string{"afid:missing-field"},
 			Findings: []*architecturev1.ArchitectureFinding{
-				{Scenario: "web-search", Source: architecturev1.FindingSource_FINDING_SOURCE_STRUCTURE, Code: "missing_field", Locations: []string{".vrooli/endpoints.json"}, Evidence: []*architecturev1.Evidence{{Kind: "command.output", Summary: "--- FAIL: TestAPI", Locator: "go test ./..."}}},
+				{Scenario: "web-search", Source: architecturev1.FindingSource_FINDING_SOURCE_STRUCTURE, Code: "missing_field", StableId: "afid:missing-field", Severity: architecturev1.FindingSeverity_FINDING_SEVERITY_ERROR, Locations: []string{".vrooli/endpoints.json"}, Evidence: []*architecturev1.Evidence{{Kind: "command.output", Summary: "--- FAIL: TestAPI", Locator: "go test ./..."}}},
 			},
 		},
 		{
 			// A zero-finding phase that ran (passed) — must still appear, with
 			// its source, so reaudit knows the source was covered.
-			Name:          "quality",
-			Status:        "passed",
-			FindingSource: "standards",
-			Findings:      nil,
-			NativeDetail:  &anypb.Any{TypeUrl: "type.googleapis.com/future.provider.Report", Value: []byte{10, 3, 'r', 'u', 'n'}},
+			Name:                "quality",
+			Status:              "passed",
+			FindingSource:       "standards",
+			Findings:            nil,
+			ProviderGateApplied: &gateNotApplied,
+			NativeDetail:        &anypb.Any{TypeUrl: "type.googleapis.com/future.provider.Report", Value: []byte{10, 3, 'r', 'u', 'n'}},
 		},
 		{
 			// A non-producing phase carries no findingSource.
@@ -80,6 +86,12 @@ func TestWriteFindingsArtifact(t *testing.T) {
 		if len(art.Phases[1].Findings) != 0 {
 			t.Errorf("%s: quality phase should have empty findings, got %d", path, len(art.Phases[1].Findings))
 		}
+		if len(art.Phases[0].ProviderGateFindingIDs) != 1 || art.Phases[0].ProviderGateFindingIDs[0] != "afid:missing-field" {
+			t.Fatal("findings artifact lost exact gate occurrence")
+		}
+		if art.Phases[1].ProviderGateApplied == nil || *art.Phases[1].ProviderGateApplied || art.Phases[2].ProviderGateApplied != nil {
+			t.Fatal("findings artifact conflated an unapplied gate and missing gate evidence")
+		}
 		if art.Phases[2].FindingSource != "" {
 			t.Errorf("%s: non-producing unit phase should have no findingSource, got %q", path, art.Phases[2].FindingSource)
 		}
@@ -112,10 +124,107 @@ func TestWriteFindingsArtifact(t *testing.T) {
 	}
 }
 
+func TestMissingPlannedPhaseRemainsVisibleInRetainedEvidence(t *testing.T) {
+	dir := t.TempDir()
+	const runID = "missing-planned-phase"
+	defs := []phases.Definition{{Name: "structure"}, {Name: "unit"}}
+	results := recordMissingPhaseResults([]PhaseExecutionResult{{Name: "structure", Status: phaseStatusPassed}}, defs)
+	verdict := computeSuiteVerdict(results, defs)
+	views := buildPhaseResultViews("", results)
+	if summary := summarizePhaseViews(views); verdict != SuiteVerdictPartial || summary.Total != 2 || summary.Skipped != 1 {
+		t.Fatalf("missing phase not counted: verdict=%s summary=%+v", verdict, summary)
+	}
+	completed := time.Now()
+	if err := (&SuiteOrchestrator{}).writeFindingsArtifact(dir, "demo", runID, verdict, completed, views); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeEvidenceManifest(dir, runID, "demo", verdict, completed, views); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(sharedartifacts.RunDir(dir, runID), executionevidence.ManifestFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest executionevidence.Manifest
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	if len(manifest.Phases) != 2 {
+		t.Fatalf("manifest phase count = %d, want 2", len(manifest.Phases))
+	}
+	missing := manifest.Phases[1]
+	if missing.Name != "unit" || missing.Status != phaseStatusMissing || missing.Findings != nil || missing.ObservationCount != nil {
+		t.Fatalf("missing phase read as observed evidence: %+v", missing)
+	}
+}
+
+func TestTerminalProjectionFailsWhenAnyPhaseFails(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status string
+		want   string
+	}{
+		{name: "failed phase", status: phaseStatusFailed, want: SuiteVerdictFail},
+		{name: "clean phase", status: phaseStatusPassed, want: SuiteVerdictPass},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			const runID = "terminal-projection"
+			completed := time.Now().UTC()
+			definition := phases.Definition{Name: "measures", Policy: phasepolicy.AdvisoryProviderPolicy()}
+			phaseResults := []PhaseExecutionResult{{Name: "measures", Status: tc.status}}
+			views := buildPhaseResultViews("", phaseResults)
+			summary := summarizePhaseViews(views)
+			verdict := projectTerminalVerdict(computeSuiteVerdict(phaseResults, []phases.Definition{definition}), summary)
+			result := &SuiteExecutionResult{
+				RunID: runID, ScenarioName: "fixture", CompletedAt: completed,
+				Verdict: verdict, Success: suiteVerdictIsSuccessful(verdict, false),
+				Phases: phaseResults, PhaseSummary: summary,
+			}
+			if summary.Failed > 0 && (result.Verdict == SuiteVerdictPass || result.Success) {
+				t.Fatalf("failed phase projected as passing terminal response: %+v", result)
+			}
+			if summary.Failed == 0 && result.Verdict != SuiteVerdictPass {
+				t.Fatalf("clean phase lost PASS: %+v", result)
+			}
+			if result.Verdict != tc.want {
+				t.Fatalf("terminal verdict = %q, want %q", result.Verdict, tc.want)
+			}
+			output, err := json.Marshal(result)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var response SuiteExecutionResult
+			if err := json.Unmarshal(output, &response); err != nil {
+				t.Fatal(err)
+			}
+			if response.Verdict != tc.want || response.Success != (tc.want == SuiteVerdictPass) {
+				t.Fatalf("execute output verdict/success = %q/%t, want %q/%t", response.Verdict, response.Success, tc.want, tc.want == SuiteVerdictPass)
+			}
+			if err := (&SuiteOrchestrator{}).writeFindingsArtifact(dir, "fixture", runID, result.Verdict, completed, views); err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(sharedartifacts.RunFindingsArtifactPath(dir, runID))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var artifact findingsArtifact
+			if err := json.Unmarshal(data, &artifact); err != nil {
+				t.Fatal(err)
+			}
+			if artifact.Verdict != tc.want {
+				t.Fatalf("saved findings verdict = %q, want %q", artifact.Verdict, tc.want)
+			}
+		})
+	}
+}
+
 func TestWriteFindingsArtifactPreservesSanitizedRuntimeFailureStage(t *testing.T) {
 	dir := t.TempDir()
 	runID := "run-ex6-runtime-stage"
 	payload := []byte(`{"schemaVersion":1,"stage":"get_execution_timeline","correlationId":"2d6ae1c9-36ab-4e02-b6a7-8382f8f7c09d","executionId":"78fffc0f-a6c4-4f46-9f0e-1a1c3a630ac1","transportKind":"connect_error","connectCode":"unavailable"}`)
+	capture := []byte(`{"executionId":"78fffc0f-a6c4-4f46-9f0e-1a1c3a630ac1","profile":"mobile","requestedWidth":390,"requestedHeight":844,"observedWidth":390,"observedHeight":844,"screenshotSha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`)
+	const captureLocator = "bas-execution:78fffc0f-a6c4-4f46-9f0e-1a1c3a630ac1"
 	results := []PhaseExecutionResult{{
 		Name:          "experience",
 		Status:        "not_evaluated",
@@ -131,6 +240,14 @@ func TestWriteFindingsArtifactPreservesSanitizedRuntimeFailureStage(t *testing.T
 			}},
 		}},
 	}}
+	results[0].Findings = append(results[0].Findings, &architecturev1.ArchitectureFinding{
+		Scenario: "web-console",
+		Source:   architecturev1.FindingSource_FINDING_SOURCE_UI,
+		Code:     "runtime_render_broken",
+		Evidence: []*architecturev1.Evidence{{
+			Kind: "ui_health_runtime_capture.v1", Locator: captureLocator, Payload: capture,
+		}},
+	})
 	views := buildPhaseResultViews("", results)
 	o := &SuiteOrchestrator{}
 	completed := time.Date(2026, 11, 23, 21, 0, 0, 0, time.UTC)
@@ -145,12 +262,16 @@ func TestWriteFindingsArtifactPreservesSanitizedRuntimeFailureStage(t *testing.T
 	if err := json.Unmarshal(raw, &artifact); err != nil {
 		t.Fatal(err)
 	}
-	if len(artifact.Phases) != 1 || len(artifact.Phases[0].Findings) != 1 || len(artifact.Phases[0].Findings[0].GetEvidence()) != 1 {
+	if len(artifact.Phases) != 1 || len(artifact.Phases[0].Findings) != 2 || len(artifact.Phases[0].Findings[0].GetEvidence()) != 1 {
 		t.Fatalf("runtime failure evidence shape = %+v", artifact.Phases)
 	}
 	evidence := artifact.Phases[0].Findings[0].GetEvidence()[0]
 	if evidence.GetKind() != "ui_health_runtime_unavailable.v1" || !reflect.DeepEqual(evidence.GetPayload(), payload) {
 		t.Fatalf("typed runtime failure evidence changed: %+v", evidence)
+	}
+	evidence = artifact.Phases[0].Findings[1].GetEvidence()[0]
+	if evidence.GetKind() != "ui_health_runtime_capture.v1" || evidence.GetLocator() != captureLocator || !reflect.DeepEqual(evidence.GetPayload(), capture) {
+		t.Fatalf("typed runtime capture evidence changed: %+v", evidence)
 	}
 	for _, secret := range []string{"private.example", "secret=", "token="} {
 		if strings.Contains(string(raw), secret) {
@@ -170,6 +291,12 @@ func TestWriteFindingsArtifactPreservesSanitizedRuntimeFailureStage(t *testing.T
 	}
 	if err := manifest.Validate(); err != nil {
 		t.Fatalf("validate runtime evidence manifest: %v", err)
+	}
+	captures := manifest.Phases[0].RuntimeCaptures
+	if len(captures) != 1 || captures[0].GetExecutionId() != "78fffc0f-a6c4-4f46-9f0e-1a1c3a630ac1" ||
+		captures[0].GetViewportProfile() != "mobile" || captures[0].GetObservedWidth() != 390 ||
+		!reflect.DeepEqual(captures[0].GetFindingCodes(), []string{"runtime_render_broken"}) {
+		t.Fatalf("manifest capture summary = %+v", captures)
 	}
 	if manifest.Findings.RelativePath != sharedartifacts.FindingsArtifactFile {
 		t.Fatalf("findings manifest reference = %+v", manifest.Findings)

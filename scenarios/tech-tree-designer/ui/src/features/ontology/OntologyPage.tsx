@@ -20,6 +20,8 @@ import { Button } from "@vrooli/react-component-library/Button/2";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 
@@ -255,7 +257,7 @@ export function OntologyPage() {
           <section className="rounded-lg border border-app-border bg-app-surface p-4">
             <div className="flex items-center gap-2">
               <Search aria-hidden className="h-4 w-4 text-app-muted-foreground" />
-              <input
+              <RclInput
                 value={filter}
                 onChange={(event) => setFilter(event.target.value)}
                 placeholder={t(strings.ontology.tree.filterPlaceholder)}
@@ -286,7 +288,7 @@ export function OntologyPage() {
             <h3 className="text-sm font-semibold">{t(strings.ontology.focus.title)}</h3>
             <div className="mt-3 space-y-2">
               {(focusQuery.data?.items ?? []).map((item) => (
-                <button
+                <RclButton
                   key={`${item.reason}-${item.capabilityId}-${item.capabilitySlug}`}
                   type="button"
                   onClick={() => item.capabilityId && setSelectedId(item.capabilityId)}
@@ -299,7 +301,7 @@ export function OntologyPage() {
                   <p className="mt-1 text-xs text-app-muted-foreground">
                     {t(strings.ontology.focus.score, { score: item.score.toFixed(1), dependents: item.downstreamDependents })}
                   </p>
-                </button>
+                </RclButton>
               ))}
               {!focusQuery.isLoading && (focusQuery.data?.items.length ?? 0) === 0 && (
                 <p className="text-sm text-app-muted-foreground">{t(strings.ontology.focus.empty)}</p>
@@ -338,7 +340,7 @@ export function OntologyPage() {
                 void linkMutation.mutateAsync();
               }}
             >
-              <input
+              <RclInput
                 value={scenarioSlug}
                 onChange={(event) => setScenarioSlug(event.target.value)}
                 placeholder={t(strings.ontology.fulfillment.placeholder)}
@@ -353,14 +355,14 @@ export function OntologyPage() {
             <div className="mt-4 flex flex-wrap gap-2">
               {(fulfillmentByCapability.get(selectedCapability?.id ?? "") ?? []).map((fulfillment) => (
                 <span key={`${fulfillment.capabilityId}-${fulfillment.scenarioSlug}`} className="inline-flex items-center gap-2 rounded-full bg-app-background px-3 py-1 text-xs text-app-muted-foreground">
-                  <button
+                  <RclButton
                     type="button"
                     onClick={() => setScenarioSlug(fulfillment.scenarioSlug)}
                     className="max-w-52 truncate text-left hover:text-app-foreground"
                   >
                     {fulfillment.scenarioSlug}
-                  </button>
-                  <button
+                  </RclButton>
+                  <RclButton
                     type="button"
                     onClick={() => void unlinkMutation.mutateAsync({
                       capabilityId: fulfillment.capabilityId,
@@ -371,7 +373,7 @@ export function OntologyPage() {
                     disabled={unlinkMutation.isPending}
                   >
                     <X aria-hidden className="h-3 w-3" />
-                  </button>
+                  </RclButton>
                 </span>
               ))}
             </div>
@@ -382,7 +384,7 @@ export function OntologyPage() {
               <h3 className="text-sm font-semibold">{t(strings.ontology.coverage.title)}</h3>
               <div className="flex rounded-md border border-app-border p-1">
                 {(["ontology", "implementation", "overlay"] as const).map((mode) => (
-                  <button
+                  <RclButton
                     key={mode}
                     type="button"
                     onClick={() => setView(mode)}
@@ -392,7 +394,7 @@ export function OntologyPage() {
                     ].join(" ")}
                   >
                     {mode}
-                  </button>
+                  </RclButton>
                 ))}
               </div>
             </div>
@@ -576,15 +578,15 @@ function CapabilityBranch({
   return (
     <div>
       <div className="flex items-center gap-2 py-1" style={{ paddingLeft: depth * 14 }}>
-        <button
+        <RclButton
           type="button"
           onClick={() => setOpen((value) => !value)}
           className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-xs text-app-muted-foreground hover:bg-app-background"
           aria-label={open ? "Collapse capability" : "Expand capability"}
         >
           {childNodes.length ? (open ? "-" : "+") : ""}
-        </button>
-        <button
+        </RclButton>
+        <RclButton
           type="button"
           onClick={() => onSelect(capability.id)}
           className={[
@@ -594,7 +596,7 @@ function CapabilityBranch({
         >
           <span className="block truncate font-medium">{capability.name || capability.slug}</span>
           <span className="block truncate text-xs text-app-muted-foreground">{capability.slug}</span>
-        </button>
+        </RclButton>
         <span className={[
           "h-2.5 w-2.5 rounded-full",
           state === CoverageState.BUILT ? "bg-emerald-400" : state === CoverageState.IN_FLIGHT ? "bg-amber-400" : "bg-slate-500",

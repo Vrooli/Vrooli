@@ -10,7 +10,7 @@ import { useWorkspaceSync } from "../hooks/useWorkspaceSync";
 import { DEFAULT_THEME_ID } from "../consts/config";
 import { cn } from "../lib/classnames";
 import { strings } from "../consts/strings";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";

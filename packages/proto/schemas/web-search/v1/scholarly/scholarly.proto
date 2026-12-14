@@ -20,7 +20,8 @@ service ScholarlyService {
 
 message SearchPapersRequest {
   string query = 1;
-  // The default queries arXiv, OpenAlex, and Delphi.
+  // Omitted selects arXiv, OpenAlex, and Delphi. Explicit choices are arxiv,
+  // openalex, delphi, crossref, or datacite.
   string provider = 2;
   // Caps the combined results at 1–20. Defaults to 10.
   int32 limit = 3;
@@ -34,6 +35,7 @@ message SearchPapersRequest {
 message LookupPaperRequest {
   string id = 1;
   // Defaults to arXiv for arXiv identifiers and OpenAlex for DOI identifiers.
+  // DOI lookups may also explicitly select crossref or datacite.
   string provider = 2;
 }
 
@@ -79,7 +81,7 @@ message PaperCandidate {
   string provider_id = 3;
   string canonical_url = 4;
   google.protobuf.Timestamp retrieved_at = 5;
-  // One of paper, proof_registry, submission, problem, or webpage.
+  // One of paper, dataset, software, proof_registry, submission, problem, or webpage.
   string kind = 6;
   string source = 7;
   string title = 8;

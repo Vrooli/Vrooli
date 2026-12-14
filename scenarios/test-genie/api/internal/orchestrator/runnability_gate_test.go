@@ -46,6 +46,11 @@ func TestComputeSuiteVerdict(t *testing.T) {
 		want    string
 	}{
 		{
+			name:    "missing selected required result → PARTIAL",
+			results: []PhaseExecutionResult{{Name: "structure", Status: phaseStatusPassed}},
+			want:    SuiteVerdictPartial,
+		},
+		{
 			name: "all passed → PASS",
 			results: []PhaseExecutionResult{
 				{Name: "structure", Status: phaseStatusPassed},
@@ -87,6 +92,7 @@ func TestComputeSuiteVerdict(t *testing.T) {
 			results: []PhaseExecutionResult{
 				{Name: "structure", Status: phaseStatusPassed},
 				{Name: "performance", Status: phaseStatusSkipped},
+				{Name: "unit", Status: phaseStatusPassed},
 			},
 			want: SuiteVerdictPass,
 		},
@@ -94,6 +100,8 @@ func TestComputeSuiteVerdict(t *testing.T) {
 			name: "advisory failure stays PASS",
 			results: []PhaseExecutionResult{
 				{Name: "measures", Status: phaseStatusFailed},
+				{Name: "structure", Status: phaseStatusPassed},
+				{Name: "unit", Status: phaseStatusPassed},
 			},
 			want: SuiteVerdictPass,
 		},
@@ -108,17 +116,20 @@ func TestComputeSuiteVerdict(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := computeSuiteVerdict(tc.results, defs)
+			got := computeSuiteVerdict(recordMissingPhaseResults(tc.results, defs), defs)
 			if got != tc.want {
 				t.Fatalf("computeSuiteVerdict = %q, want %q", got, tc.want)
 			}
 			wantSuccess := tc.want == SuiteVerdictPass || tc.want == SuiteVerdictPartial
-			if success := suiteVerdictIsSuccessful(got); success != wantSuccess {
+			if success := suiteVerdictIsSuccessful(got, false); success != wantSuccess {
 				t.Fatalf("suite verdict %q success = %t, want %t", got, success, wantSuccess)
+			}
+			if success := suiteVerdictIsSuccessful(got, true); success != (tc.want == SuiteVerdictPass) {
+				t.Fatalf("gate-quality verdict %q success = %t", got, success)
 			}
 		})
 	}
-	if suiteVerdictIsSuccessful(SuiteVerdictNotEvaluated) {
+	if suiteVerdictIsSuccessful(SuiteVerdictNotEvaluated, false) {
 		t.Fatal("NOT_EVALUATED must never project to success")
 	}
 }
@@ -132,7 +143,7 @@ func TestCanonicalExperienceNotEvaluatedCannotProduceSuccessfulSuite(t *testing.
 	if verdict != SuiteVerdictNotEvaluated {
 		t.Fatalf("canonical experience NOT_EVALUATED produced suite verdict %q", verdict)
 	}
-	if suiteVerdictIsSuccessful(verdict) {
+	if suiteVerdictIsSuccessful(verdict, false) {
 		t.Fatal("canonical experience NOT_EVALUATED must never produce a successful suite")
 	}
 }

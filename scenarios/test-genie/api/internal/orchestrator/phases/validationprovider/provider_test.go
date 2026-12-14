@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -216,6 +217,34 @@ func TestRunSendsScenarioPath(t *testing.T) {
 	}
 	if cap.got.GetPhase() != "proto" {
 		t.Fatalf("phase = %q, want proto", cap.got.GetPhase())
+	}
+}
+
+func TestRunSendsExternalEvidenceInputs(t *testing.T) {
+	cap := &capturingClient{resp: &scenariovalidationv1.ValidateScenarioResponse{
+		Scenario: "demo", Status: scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED, Assessment: testAssessment(""),
+	}}
+	installProviderClient(t, "http://provider", cap)
+	provider := testProvider(false)
+	provider.ProviderScenario = "unit-health"
+	provider.Phase = "unit"
+	provider.RepositoryRoot = "/repo"
+	provider.ExternalInputs = []*scenariovalidationv1.ExternalInputRoot{{
+		Name: "gateway-api", Path: "scenarios/ai-gateway/api", Inputs: []string{"**/*.go", "go.mod", "go.sum"}, Files: []string{"handler.go"},
+	}}
+	Run(context.Background(), provider, "demo", "/repo/scenarios/demo")
+	if cap.got.GetRepositoryRoot() != "/repo" {
+		t.Fatalf("repository root = %q", cap.got.GetRepositoryRoot())
+	}
+	got := cap.got.GetExternalInputs()
+	if len(got) != 1 || got[0].GetName() != "gateway-api" || got[0].GetPath() != "scenarios/ai-gateway/api" {
+		t.Fatalf("external inputs = %v", got)
+	}
+	if !reflect.DeepEqual(got[0].GetInputs(), []string{"**/*.go", "go.mod", "go.sum"}) {
+		t.Fatalf("external input globs = %v", got[0].GetInputs())
+	}
+	if !reflect.DeepEqual(got[0].GetFiles(), []string{"handler.go"}) {
+		t.Fatalf("exact external input files = %v", got[0].GetFiles())
 	}
 }
 
@@ -1068,6 +1097,9 @@ func TestArchitectureGatePolicyMatrix(t *testing.T) {
 			if got.Success != tt.wantSuccess {
 				t.Fatalf("Success = %t, want %t (error %v)", got.Success, tt.wantSuccess, got.Error)
 			}
+			if got.GateApplied == nil || *got.GateApplied != !tt.wantSuccess {
+				t.Fatalf("gate receipt = %v, want applied=%t", got.GateApplied, !tt.wantSuccess)
+			}
 			if got.Summary.GateMode != tt.wantMode || got.Summary.AuthorityConfidence != tt.wantConfidence || got.Summary.GatedBlockers != tt.wantGated {
 				t.Fatalf("gate summary = %+v", got.Summary)
 			}
@@ -1115,4 +1147,22 @@ func hasObservationType(observations []shared.Observation, want shared.Observati
 		}
 	}
 	return false
+}
+
+func TestGateableFindingsRequireExactCanonicalOccurrence(t *testing.T) {
+	native := &auditv1.AuditRunResponse{Findings: []*auditv1.ConflictSummary{{
+		Type: "placement", StableId: "afid:gated",
+		Severity: cartosharedv1.Severity_SEVERITY_ERROR, FindingClass: cartosharedv1.FindingClass_FINDING_CLASS_DETERMINISTIC,
+	}}}
+	gated := &architecturev1.ArchitectureFinding{StableId: "afid:gated", Severity: architecturev1.FindingSeverity_FINDING_SEVERITY_ERROR}
+	count, ids := gateableFindings(native, []*architecturev1.ArchitectureFinding{gated})
+	if count != 1 || len(ids) != 1 || ids[0] != gated.GetStableId() {
+		t.Fatalf("exact match did not retain attribution: %d, %v", count, ids)
+	}
+	for _, findings := range [][]*architecturev1.ArchitectureFinding{nil, {gated, gated}} {
+		count, ids = gateableFindings(native, findings)
+		if count != 1 || len(ids) != 0 {
+			t.Fatalf("ambiguous attribution changed gate count or claimed identity: %d, %v", count, ids)
+		}
+	}
 }

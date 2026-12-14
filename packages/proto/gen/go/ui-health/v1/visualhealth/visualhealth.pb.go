@@ -1153,10 +1153,12 @@ func (x *StepVerdict) GetMetrics() []*VisualMetric {
 }
 
 type AnalyzeArtifactsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Scenario      string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
-	RunId         string                 `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	Steps         []*VisualStepArtifact  `protobuf:"bytes,3,rep,name=steps,proto3" json:"steps,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Scenario string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	RunId    string                 `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	Steps    []*VisualStepArtifact  `protobuf:"bytes,3,rep,name=steps,proto3" json:"steps,omitempty"`
+	// Evaluate only the shared geometry rules against layout_json.
+	GeometryOnly  bool `protobuf:"varint,4,opt,name=geometry_only,json=geometryOnly,proto3" json:"geometry_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1212,13 +1214,22 @@ func (x *AnalyzeArtifactsRequest) GetSteps() []*VisualStepArtifact {
 	return nil
 }
 
+func (x *AnalyzeArtifactsRequest) GetGeometryOnly() bool {
+	if x != nil {
+		return x.GeometryOnly
+	}
+	return false
+}
+
 type AnalyzeArtifactsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Scenario      string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
-	RunId         string                 `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	Verdict       string                 `protobuf:"bytes,3,opt,name=verdict,proto3" json:"verdict,omitempty"`
-	Steps         []*StepVerdict         `protobuf:"bytes,4,rep,name=steps,proto3" json:"steps,omitempty"`
-	Findings      []*VisualFinding       `protobuf:"bytes,5,rep,name=findings,proto3" json:"findings,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Scenario string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	RunId    string                 `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	Verdict  string                 `protobuf:"bytes,3,opt,name=verdict,proto3" json:"verdict,omitempty"`
+	Steps    []*StepVerdict         `protobuf:"bytes,4,rep,name=steps,proto3" json:"steps,omitempty"`
+	Findings []*VisualFinding       `protobuf:"bytes,5,rep,name=findings,proto3" json:"findings,omitempty"`
+	// Confirms the requested scope so clients can detect older analyzers.
+	GeometryOnly  bool `protobuf:"varint,6,opt,name=geometry_only,json=geometryOnly,proto3" json:"geometry_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1286,6 +1297,13 @@ func (x *AnalyzeArtifactsResponse) GetFindings() []*VisualFinding {
 		return x.Findings
 	}
 	return nil
+}
+
+func (x *AnalyzeArtifactsResponse) GetGeometryOnly() bool {
+	if x != nil {
+		return x.GeometryOnly
+	}
+	return false
 }
 
 type CompareArtifact struct {
@@ -1794,17 +1812,19 @@ const file_ui_health_v1_visualhealth_visualhealth_proto_rawDesc = "" +
 	"\astep_id\x18\x01 \x01(\tR\x06stepId\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12K\n" +
 	"\bfindings\x18\x03 \x03(\v2/.vrooli.ui_health.v1.visualhealth.VisualFindingR\bfindings\x12H\n" +
-	"\ametrics\x18\x04 \x03(\v2..vrooli.ui_health.v1.visualhealth.VisualMetricR\ametrics\"\x98\x01\n" +
+	"\ametrics\x18\x04 \x03(\v2..vrooli.ui_health.v1.visualhealth.VisualMetricR\ametrics\"\xbd\x01\n" +
 	"\x17AnalyzeArtifactsRequest\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12J\n" +
-	"\x05steps\x18\x03 \x03(\v24.vrooli.ui_health.v1.visualhealth.VisualStepArtifactR\x05steps\"\xf9\x01\n" +
+	"\x05steps\x18\x03 \x03(\v24.vrooli.ui_health.v1.visualhealth.VisualStepArtifactR\x05steps\x12#\n" +
+	"\rgeometry_only\x18\x04 \x01(\bR\fgeometryOnly\"\x9e\x02\n" +
 	"\x18AnalyzeArtifactsResponse\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x18\n" +
 	"\averdict\x18\x03 \x01(\tR\averdict\x12C\n" +
 	"\x05steps\x18\x04 \x03(\v2-.vrooli.ui_health.v1.visualhealth.StepVerdictR\x05steps\x12K\n" +
-	"\bfindings\x18\x05 \x03(\v2/.vrooli.ui_health.v1.visualhealth.VisualFindingR\bfindings\"\xb8\x01\n" +
+	"\bfindings\x18\x05 \x03(\v2/.vrooli.ui_health.v1.visualhealth.VisualFindingR\bfindings\x12#\n" +
+	"\rgeometry_only\x18\x06 \x01(\bR\fgeometryOnly\"\xb8\x01\n" +
 	"\x0fCompareArtifact\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\tR\x04page\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12T\n" +

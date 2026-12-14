@@ -9,7 +9,8 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { ToastProvider } from "../components/ui/toast-provider";
+import { ToastManagerProvider } from "@vrooli/react-component-library/ToastManager/1";
+import { Toast } from "@vrooli/react-component-library/Toast/1";
 import { ApiError } from "../lib/api-client";
 import { useActionMutation, type ActionMutationOptions } from "./useActionMutation";
 
@@ -22,7 +23,7 @@ function createClient() {
 function Wrapper({ children, client }: { children: ReactNode; client: QueryClient }) {
   return (
     <QueryClientProvider client={client}>
-      <ToastProvider>{children}</ToastProvider>
+      <ToastManagerProvider>{children}<Toast /></ToastManagerProvider>
     </QueryClientProvider>
   );
 }

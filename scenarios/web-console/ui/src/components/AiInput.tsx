@@ -3,7 +3,7 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { Sparkles, Send, Copy, Play, Loader2, AlertCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { AIGenerationError, AI_PRIVACY_CONSENT_SOURCE_SESSION_KEY, generateAICommand } from "../api/ai";
 import { strings } from "../consts/strings";

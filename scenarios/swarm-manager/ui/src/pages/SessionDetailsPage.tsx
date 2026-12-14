@@ -45,7 +45,7 @@ import { useAgentSessionEvents } from "../hooks/useAgentSessionEvents";
 import { useAgentSessionPolling } from "../hooks/useAgentSessionPolling";
 import { useAppBack } from "../app/routes/useAppBack";
 import { backlogDetailPath, detailPathFromNodeId, goalDetailPath } from "../app/routes/route-paths";
-import { useIsMobile } from "../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import type { AgentSession, AgentSessionArtifact, AgentSessionProposal, CreatableAgentSessionKind } from "../types";
 
 /**
@@ -68,7 +68,7 @@ export function SessionDetailsPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const navigate = useNavigate();
   const closeDetail = useAppBack();
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 768px)");
   const desktopLayoutRef = useRef<HTMLDivElement>(null);
 	const pendingContextOwnerRef = useRef<string | undefined>(undefined);
 
@@ -514,7 +514,7 @@ export function SessionDetailsPage() {
   ];
 
 	const primaryAction = session.status === "draft" ? (
-		<label className="flex items-center gap-2 text-xs text-slate-400">
+		<label className="flex items-center gap-2 text-xs text-app-muted-foreground">
 			<span>Session kind</span>
 			<select
 				aria-label="Session kind"

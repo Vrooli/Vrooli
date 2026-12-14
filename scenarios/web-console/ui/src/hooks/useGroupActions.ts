@@ -14,7 +14,7 @@ export const UNDO_WINDOW_MS = 10_000;
 
 /**
  * Shared tab-group operations, each pairing the local store mutation with its
- * backend sync. One implementation serves the Manage Groups drawer, TabBar,
+ * backend sync. One implementation serves the Manage Groups drawer, sidebar,
  * SessionSidebar, and launcher, so group lifecycle rules stay in one place.
  */
 export function useGroupActions() {

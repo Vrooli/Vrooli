@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Clock3, ImageOff, Images } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Pressable } from "@vrooli/react-component-library/Pressable";
-import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog";
-import { Slider } from "@vrooli/react-component-library/Slider";
+import { Pressable } from "@vrooli/react-component-library/Pressable/1";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
+import { Slider } from "@vrooli/react-component-library/Slider/1";
 import { useTranslation } from "react-i18next";
 import { strings } from "../../consts/strings";
 import { requireSuccessfulResponse } from "../../lib/errors";

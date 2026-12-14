@@ -18,10 +18,14 @@ describe("ComposerStateChip", () => {
     useConversationStore.setState({ sessions: {} });
   });
 
+  it.each(["working", "idle"] as const)("keeps %s out of the composer", (state) => {
+    useSessionActivityStore.setState({ activities: { s1: activity({ state }) } });
+    render(<ComposerStateChip sessionId="s1" />);
+    expect(screen.queryByTestId("composer-state-chip")).toBeNull();
+  });
+
   it.each([
-    ["idle", 0, "idle", strings.sessionAttention.idle],
     ["idle", 1, "done", strings.sessionAttention.done],
-    ["working", 0, "working", strings.sessionAttention.working],
     ["waiting", 0, "needs-you", strings.sessionAttention.needsYou],
     ["unknown", 0, "unknown", strings.sessionAttention.unknown],
   ] as const)("[REQ:P0-017f] names %s with %i unread as %s", (activityState, unreadCount, expected, label) => {

@@ -85,7 +85,7 @@ const STATUS_COLORS: Record<string, StatusChipColors> = {
   },
   cancelled: {
     background: "bg-slate-700/40",
-    text: "text-slate-400",
+    text: "text-app-muted-foreground",
     dot: "bg-slate-500",
   },
 };
@@ -164,8 +164,8 @@ export function ActivityRow({
     <div
       className={cn(
         "group flex items-center justify-between gap-3 rounded-lg border border-white/5 bg-slate-900/50 px-3 py-2 transition-colors",
-        href && !isStopping && "cursor-pointer hover:border-cyan-500/40 hover:bg-slate-800/60",
-        selected && "border-cyan-500/60 bg-slate-800/40",
+        href && !isStopping && "cursor-pointer hover:border-cyan-500/40 hover:bg-app-surface-muted/60",
+        selected && "border-cyan-500/60 bg-app-surface-muted/40",
         isStopping && "opacity-60",
         className,
       )}
@@ -219,7 +219,7 @@ export function ActivityRow({
             </span>
           )}
         </div>
-        <p className="mt-0.5 truncate text-[11px] text-slate-400">
+        <p className="mt-0.5 truncate text-[11px] text-app-muted-foreground">
           {activitySubtitle(row)}
         </p>
       </div>
@@ -227,14 +227,14 @@ export function ActivityRow({
         {showLane && row.lane && palette && (
           <span
             className={cn(
-              "rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-medium",
+              "rounded-full bg-app-surface-muted px-2 py-0.5 text-[10px] font-medium",
               palette.text,
             )}
           >
             {laneLabel(row.lane)}
           </span>
         )}
-        <span className="text-[11px] tabular-nums text-slate-400">
+        <span className="text-[11px] tabular-nums text-app-muted-foreground">
           {formatRuntime(row.runtimeSeconds)}
         </span>
       </div>

@@ -1005,7 +1005,7 @@ func (p *PasswordManager) createGrant(ctx context.Context, workspace, actor stri
 		return grantRecord{}, errors.New("at least one grant operation is required")
 	}
 	for _, operation := range input.Operations {
-		if !supportedGrantOperations[operation] {
+		if !supportedGrantOperations[operation] && !recordCountPermission.MatchString(operation) {
 			return grantRecord{}, fmt.Errorf("unsupported grant operation %q", operation)
 		}
 	}
@@ -1457,7 +1457,9 @@ type passwordManagerHandlers struct {
 }
 
 func newPasswordManagerHandlers(db *database.RoutedDB) *passwordManagerHandlers {
-	return &passwordManagerHandlers{manager: newPasswordManager(db)}
+	manager := newPasswordManager(db)
+	manager.SetTrustedBrowserExecutor(newBrowserDriverExecutor())
+	return &passwordManagerHandlers{manager: manager}
 }
 
 func (h *passwordManagerHandlers) RegisterRoutes(r *mux.Router) {

@@ -25,6 +25,7 @@ import (
 	"test-genie/internal/orchestrator/runnability"
 	"test-genie/internal/orchestrator/targetruntime"
 	workspacepkg "test-genie/internal/orchestrator/workspace"
+	"test-genie/internal/shared"
 	sharedartifacts "test-genie/internal/shared/artifacts"
 	sharedruns "test-genie/internal/shared/runs"
 
@@ -87,7 +88,8 @@ type maintenanceWindowOutageBroker struct {
 	owners       []string
 }
 
-func (b *maintenanceWindowOutageBroker) Acquire(_ context.Context, owner string, _, _ int64) (sharedcapacity.Lease, sharedcapacity.Verdict, error) {
+func (b *maintenanceWindowOutageBroker) Admit(_ context.Context, work sharedcapacity.Work) (sharedcapacity.RenewableLease, sharedcapacity.Verdict, error) {
+	owner := work.OwnerID
 	b.owners = append(b.owners, owner)
 	if owner == b.blockedOwner && !b.denied {
 		b.denied = true
@@ -1260,7 +1262,8 @@ func TestSuiteOrchestratorPreviewExecutionUsesConfiguredTimeouts(t *testing.T) {
     "performance": {"enabled": false}
   },
   "presets": {
-    "focused": ["unit", "performance"]
+    "focused": ["unit", "performance"],
+    "architecture-audit": ["performance"]
   }
 }`
 		if err := os.WriteFile(filepath.Join(scenarioDir, ".vrooli", "testing.json"), []byte(testingConfig), 0o644); err != nil {
@@ -1288,8 +1291,38 @@ func TestSuiteOrchestratorPreviewExecutionUsesConfiguredTimeouts(t *testing.T) {
 		if preview.Phases[0].Name != "unit" {
 			t.Fatalf("expected unit phase, got %#v", preview.Phases[0])
 		}
+		disabled, ok := plannedPhase(preview.OmittedPhases, "performance")
+		if !ok || len(disabled.OmissionReasons) != 1 || disabled.OmissionReasons[0] != "scenario_config_disabled" {
+			t.Fatalf("expected scenario-disabled omission, got %#v", preview.OmittedPhases)
+		}
+
+		if reasons := preview.Phases[0].SelectionReasons; len(reasons) != 1 || reasons[0] != "preset_selection" {
+			t.Fatalf("expected preset selection reason, got %v", reasons)
+		}
 		if preview.Phases[0].TimeoutSeconds != 25 {
 			t.Fatalf("expected configured timeout 25s, got %d", preview.Phases[0].TimeoutSeconds)
+		}
+		_, err = orchestrator.PreviewExecution(SuiteExecutionRequest{
+			ScenarioName: "demo",
+			Preset:       "focused",
+			Skip:         []string{"unit"},
+		})
+		if !shared.IsValidationError(err) || !strings.Contains(err.Error(), "Phase 'unit' was skipped by request.") {
+			t.Fatalf("empty selection must identify its skip, got %v", err)
+		}
+		_, err = orchestrator.PreviewExecution(SuiteExecutionRequest{
+			ScenarioName: "demo",
+			Preset:       "architecture-audit",
+		})
+		if !shared.IsValidationError(err) || !strings.Contains(err.Error(), "has no enabled, applicable phases") {
+			t.Fatalf("filtered preset must fail closed instead of inheriting the default, got %v", err)
+		}
+		_, err = orchestrator.PreviewExecution(SuiteExecutionRequest{
+			ScenarioName: "demo",
+			Phases:       []string{"performance"},
+		})
+		if !shared.IsValidationError(err) || !strings.Contains(err.Error(), "phase 'performance' is disabled in .vrooli/testing.json") {
+			t.Fatalf("expected the requested phase to name its configuration block, got %v", err)
 		}
 	})
 }
@@ -1353,6 +1386,76 @@ func TestSuiteOrchestratorPreviewExecutionAppliesDescriptorApplicability(t *test
 			t.Fatalf("provider readiness = %q, want required_when_applicable", search.ProviderReadiness)
 		}
 	})
+}
+
+func TestSuiteOrchestratorPreviewRespectsLaunchVideoMediaTargetApplicability(t *testing.T) {
+	repoRoot := t.TempDir()
+	scenariosRoot := filepath.Join(repoRoot, "scenarios")
+	imageToolsDir := createScenarioLayout(t, scenariosRoot, "image-tools")
+	promptManagerDir := createScenarioLayout(t, scenariosRoot, "prompt-manager")
+	writeTestGenieDescriptor(t, scenariosRoot, "unit-health", testPhaseDescriptor("unit-health", "unit", `"applicability":{"default":"applies"}`))
+	packOrderPath := filepath.Join(promptManagerDir, "store", "skills", "_pack-order.json")
+	if err := os.MkdirAll(filepath.Dir(packOrderPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(packOrderPath, []byte(`{"activePacks":["fixture"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fixtureSkill := filepath.Join(promptManagerDir, "store", "skills", "packs", "fixture", "test", "skill.json")
+	if err := os.MkdirAll(filepath.Dir(fixtureSkill), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(fixtureSkill, []byte(`{"id":"test"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	descriptorPath := filepath.Join(sourceRepoRoot(), "scenarios", "prompt-manager", ".vrooli", "test-genie-launch-video-media.json")
+	descriptor, err := os.ReadFile(descriptorPath)
+	if err != nil {
+		t.Fatalf("read launch-video-media provider descriptor: %v", err)
+	}
+	writeTestGenieDescriptor(t, scenariosRoot, "prompt-manager", string(descriptor))
+
+	marker := "store/skills/packs/core/launch-video/scripts/test_production_gate_corpus.py"
+	markerPath := filepath.Join(promptManagerDir, filepath.FromSlash(marker))
+	if err := os.MkdirAll(filepath.Dir(markerPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(markerPath, []byte("package fixture\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if fileExists(filepath.Join(imageToolsDir, filepath.FromSlash(marker))) {
+		t.Fatal("image-tools fixture unexpectedly has prompt-manager's launch-video marker")
+	}
+
+	orchestrator, err := NewSuiteOrchestrator(scenariosRoot)
+	if err != nil {
+		t.Fatalf("create suite orchestrator: %v", err)
+	}
+
+	imageTools, err := orchestrator.PreviewExecution(SuiteExecutionRequest{ScenarioName: "image-tools", Preset: "comprehensive"})
+	if err != nil {
+		t.Fatalf("preview image-tools suite: %v", err)
+	}
+	if hasPlannedPhase(imageTools.Phases, "launch-video-media") {
+		t.Fatal("image-tools selected the prompt-manager-only launch-video-media phase")
+	}
+	notApplicable, ok := plannedPhase(imageTools.NotApplicablePhases, "launch-video-media")
+	if !ok || notApplicable.ApplicabilityStatus != "not_applicable" {
+		t.Fatalf("image-tools phase result = %#v, want explicit not_applicable", notApplicable)
+	}
+
+	promptManager, err := orchestrator.PreviewExecution(SuiteExecutionRequest{
+		ScenarioName: "prompt-manager",
+		Phases:       []string{"launch-video-media"},
+	})
+	if err != nil {
+		t.Fatalf("preview explicit prompt-manager media phase: %v", err)
+	}
+	selected, ok := plannedPhase(promptManager.Phases, "launch-video-media")
+	if !ok || selected.ApplicabilityStatus != "applies" {
+		t.Fatalf("prompt-manager phase result = %#v, want selected and applicable", selected)
+	}
 }
 
 func TestSuiteOrchestratorPlansBrowserPhasesForUISurfaces(t *testing.T) {
@@ -1819,14 +1922,26 @@ func TestSuiteOrchestratorFailFastStopsExecution(t *testing.T) {
 		if result.Phases[0].Name != "portability" || result.Phases[0].Status != "passed" {
 			t.Fatalf("unexpected portability phase result: %#v", result.Phases[0])
 		}
-		for _, prerequisite := range result.Phases[:len(result.Phases)-1] {
-			if prerequisite.Status != "passed" {
-				t.Fatalf("fail-fast ran a prerequisite that did not pass: %#v", prerequisite)
+		structureIndex := -1
+		for index, phase := range result.Phases {
+			if phase.Name == "structure" {
+				structureIndex = index
+				if phase.Status != "failed" {
+					t.Fatalf("unexpected structure phase result: %#v", phase)
+				}
+				break
+			}
+			if phase.Status != "passed" {
+				t.Fatalf("fail-fast ran a prerequisite that did not pass: %#v", phase)
 			}
 		}
-		last := result.Phases[len(result.Phases)-1]
-		if last.Name != "structure" || last.Status != "failed" {
-			t.Fatalf("unexpected terminal structure phase result: %#v", last)
+		if structureIndex < 0 {
+			t.Fatalf("structure failure was not retained: %#v", result.Phases)
+		}
+		for _, notRun := range result.Phases[structureIndex+1:] {
+			if notRun.Status != phaseStatusMissing {
+				t.Fatalf("fail-fast executed %s after structure failed: %#v", notRun.Name, notRun)
+			}
 		}
 	})
 }
@@ -2291,6 +2406,21 @@ func TestSelectPhases(t *testing.T) {
 			t.Fatalf("expected explicit notice for unit, got %#v", notices)
 		}
 	})
+
+	t.Run("does not record an override for an explicitly skipped phase", func(t *testing.T) {
+		toggles := PhaseToggleConfig{Phases: map[string]PhaseToggle{"unit": {Disabled: true}}}
+		selected, _, notices, err := selectPhases(defs, presets, SuiteExecutionRequest{
+			Phases: []string{"unit", "structure"},
+			Skip:   []string{"unit"},
+		}, toggles)
+		if err != nil || len(selected) != 1 || selected[0].Name.String() != "structure" {
+			t.Fatalf("selection = %#v, err = %v", selected, err)
+		}
+		if len(notices.Explicit) != 0 || len(notices.Skipped) != 1 || !notices.Skipped[0].Requested {
+			t.Fatalf("expected only a request skip, got %#v", notices)
+		}
+	})
+
 }
 
 func TestValidateTestingConfigPhasesReportsUnknownKeys(t *testing.T) {

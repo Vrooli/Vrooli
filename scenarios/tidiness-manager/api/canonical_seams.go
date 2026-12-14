@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -355,8 +356,15 @@ func seamTreeRoot(scanRoot string) string {
 }
 
 func ScanSeams(treeRoot string, seams []Seam) ([]SeamHit, error) {
+	return scanSeams(context.Background(), treeRoot, seams)
+}
+
+func scanSeams(ctx context.Context, treeRoot string, seams []Seam) ([]SeamHit, error) {
 	if len(seams) == 0 {
 		return []SeamHit{}, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	compiled := make([]compiledSeam, 0, len(seams))
 	for _, seam := range seams {
@@ -377,19 +385,24 @@ func ScanSeams(treeRoot string, seams []Seam) ([]SeamHit, error) {
 	if err != nil {
 		return nil, err
 	}
-	absenceHits, err := scanAbsenceSeams(treeRoot, files, compiled)
+	internalSourceRoot := filepath.Join(treeRoot, "internal")
+	if filepath.Base(filepath.Clean(treeRoot)) == "internal" {
+		internalSourceRoot = treeRoot
+	}
+	sources := seamSourceCache{cacheRoot: internalSourceRoot, contents: make(map[string][]byte)}
+	absenceHits, err := scanAbsenceSeams(treeRoot, files, compiled, &sources)
 	if err != nil {
 		return nil, err
 	}
-	declarationPackages, err := collectDeclarationPackages(files, compiled)
+	declarationPackages, err := collectDeclarationPackages(files, compiled, &sources)
 	if err != nil {
 		return nil, err
 	}
-	shapeGroups, err := collectShapeGroups(files, compiled)
+	shapeGroups, err := collectShapeGroups(files, compiled, &sources)
 	if err != nil {
 		return nil, err
 	}
-	brokeredHits, err := scanCodeFactsSeams(treeRoot, compiled)
+	brokeredHits, err := scanCodeFactsSeams(ctx, treeRoot, compiled)
 	if err != nil {
 		return nil, err
 	}
@@ -408,7 +421,7 @@ func ScanSeams(treeRoot string, seams []Seam) ([]SeamHit, error) {
 			return nil
 		}
 		fset := token.NewFileSet()
-		file, err := parser.ParseFile(fset, path, nil, parser.ParseComments)
+		file, err := sources.parseFile(fset, path, parser.ParseComments)
 		if err != nil {
 			if vanishedDuringScan(err) {
 				return nil
@@ -900,7 +913,7 @@ func jsonFieldNameFromAST(field *ast.Field) string {
 	return ""
 }
 
-func collectShapeGroups(files []seamTreeFile, seams []compiledSeam) (map[string]map[string]int, error) {
+func collectShapeGroups(files []seamTreeFile, seams []compiledSeam, sources *seamSourceCache) (map[string]map[string]int, error) {
 	groups := make(map[string]map[string]int)
 	for _, candidate := range seams {
 		if candidate.seam.Bypass.Kind != "shape" || (candidate.seam.Bypass.ShapeKind != "interface_method_set" && candidate.seam.Bypass.ShapeKind != "struct_field_set") {
@@ -921,7 +934,7 @@ func collectShapeGroups(files []seamTreeFile, seams []compiledSeam) (map[string]
 		if len(fileApplicable) == 0 {
 			return nil
 		}
-		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		file, err := sources.parseFile(token.NewFileSet(), path, 0)
 		if err != nil {
 			if vanishedDuringScan(err) {
 				return nil
@@ -1061,7 +1074,7 @@ func functionHasErrorBoundary(function *ast.FuncDecl) bool {
 	return hasErrorCall
 }
 
-func scanAbsenceSeams(treeRoot string, files []seamTreeFile, seams []compiledSeam) ([]SeamHit, error) {
+func scanAbsenceSeams(treeRoot string, files []seamTreeFile, seams []compiledSeam, sources *seamSourceCache) ([]SeamHit, error) {
 	var hits []SeamHit
 	for _, candidate := range seams {
 		if candidate.seam.Bypass.Kind != "absence" {
@@ -1106,7 +1119,7 @@ func scanAbsenceSeams(treeRoot string, files []seamTreeFile, seams []compiledSea
 			}
 			present, err := requiredTargetPresent(treeRoot, candidate.seam.Bypass.RequirePresent)
 			if candidate.seam.Bypass.RequirePresent == "__json_contract_assertion__" {
-				present, err = jsonContractAssertionPresent(treeRoot, rel)
+				present, err = jsonContractAssertionPresent(treeRoot, rel, sources)
 			}
 			if strings.ContainsAny(candidate.seam.Bypass.RequirePresent, "*?[") || (strings.HasPrefix(candidate.seam.Bypass.RequireFor, "scenarios/") && !strings.Contains(candidate.seam.Bypass.RequirePresent, "/")) {
 				present, err = requiredSiblingPresent(treeRoot, rel, candidate.seam.Bypass.RequirePresent)
@@ -1170,12 +1183,12 @@ func isExecutableArtifact(path string) (bool, error) {
 // jsonContractAssertionPresent enforces the credentials JSON contract
 // convention. A source function that writes JSON must be named in a contract
 // test; an unrelated test file is not sufficient evidence for a new command.
-func jsonContractAssertionPresent(treeRoot, rel string) (bool, error) {
+func jsonContractAssertionPresent(treeRoot, rel string, sources *seamSourceCache) (bool, error) {
 	if strings.HasSuffix(rel, "_test.go") {
 		return true, nil
 	}
 	path := filepath.Join(treeRoot, filepath.FromSlash(rel))
-	file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+	file, err := sources.parseFile(token.NewFileSet(), path, 0)
 	if err != nil {
 		return false, fmt.Errorf("parse JSON contract source %s: %w", rel, err)
 	}
@@ -1210,7 +1223,7 @@ func jsonContractAssertionPresent(treeRoot, rel string) (bool, error) {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), "_test.go") {
 			continue
 		}
-		data, readErr := os.ReadFile(filepath.Join(filepath.Dir(path), entry.Name()))
+		data, readErr := sources.readFile(filepath.Join(filepath.Dir(path), entry.Name()))
 		if readErr != nil {
 			return false, fmt.Errorf("read JSON contract test %s: %w", entry.Name(), readErr)
 		}
@@ -1270,7 +1283,7 @@ func requiredTargetPresent(treeRoot, target string) (bool, error) {
 // collectDeclarationPackages computes repetition against package identities,
 // rather than directory names. This keeps a declaration seam stable when code
 // moves between folders within the same Go package.
-func collectDeclarationPackages(files []seamTreeFile, seams []compiledSeam) (map[string]map[string]struct{}, error) {
+func collectDeclarationPackages(files []seamTreeFile, seams []compiledSeam, sources *seamSourceCache) (map[string]map[string]struct{}, error) {
 	packages := make(map[string]map[string]struct{})
 	err := forEachSeamGoFile(files, func(path, rel string) error {
 		applicable := make([]compiledSeam, 0)
@@ -1283,7 +1296,7 @@ func collectDeclarationPackages(files []seamTreeFile, seams []compiledSeam) (map
 			return nil
 		}
 		fset := token.NewFileSet()
-		file, err := parser.ParseFile(fset, path, nil, 0)
+		file, err := sources.parseFile(fset, path, 0)
 		if err != nil {
 			if vanishedDuringScan(err) {
 				return nil

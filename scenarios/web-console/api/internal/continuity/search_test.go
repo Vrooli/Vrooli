@@ -40,6 +40,30 @@ func TestSearchLocalFindsEventsAcrossLifecycleStates(t *testing.T) {
 	}
 }
 
+func TestSearchLocalFiltersRoleBeforeLimitAndCounts(t *testing.T) {
+	db := newContinuityTestDB(t, ":memory:")
+	execContinuitySQL(t, db, []string{
+		`CREATE TABLE sessions(id TEXT PRIMARY KEY, archived_at TEXT, status TEXT, agent_type TEXT, cwd TEXT)`,
+		`CREATE TABLE conversation_events(id TEXT PRIMARY KEY, session_id TEXT, sequence INTEGER, role TEXT, created_at TEXT, occurred_at TEXT, text TEXT)`,
+		`CREATE VIRTUAL TABLE conversation_events_fts USING fts5(text, content='conversation_events', content_rowid='rowid')`,
+		`INSERT INTO sessions VALUES ('live','','live','codex','/workspace/live'),('arch','2026-01-01','live','claude','/workspace/archive')`,
+		`INSERT INTO conversation_events VALUES ('mine','arch',1,'user','2025-12-31',NULL,'matching evidence')`,
+		`WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<101)
+ INSERT INTO conversation_events SELECT 'reply-'||n,'live',n,'assistant','2026-01-01',NULL,'matching evidence' FROM seq`,
+		`INSERT INTO conversation_events_fts(rowid,text) SELECT rowid,text FROM conversation_events`,
+	})
+	options := SearchOptions{Query: "matching evidence", State: "any", Limit: 100}
+	rows, truncated, count, sessions, err := SearchLocalWithOptions(context.Background(), db, options)
+	if err != nil || !truncated || len(rows) != 100 || count != 102 || sessions != 2 || rows[99].Role != "assistant" {
+		t.Fatalf("unfiltered page: rows=%d truncated=%t count=%d sessions=%d err=%v", len(rows), truncated, count, sessions, err)
+	}
+	options.Role = "user"
+	rows, truncated, count, sessions, err = SearchLocalWithOptions(context.Background(), db, options)
+	if err != nil || truncated || len(rows) != 1 || count != 1 || sessions != 1 || rows[0].EventID != "mine" {
+		t.Fatalf("user page: rows=%v truncated=%t count=%d sessions=%d err=%v", rows, truncated, count, sessions, err)
+	}
+}
+
 func TestSearchLocalHarnessFilterFindsNativeArchiveWithoutSessionMetadata(t *testing.T) {
 	db := newContinuityTestDB(t, ":memory:")
 	execContinuitySQL(t, db, []string{

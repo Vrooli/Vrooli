@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { newRequestId } from "../../lib/requestId";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { setFor, type ByAgent } from "./agentState";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { AgentUpdateResponse } from "@vrooli/proto-types/web-console/v1/capabilities/capabilities_pb";
 import { capabilitiesClient } from "../../api/capabilities";
@@ -60,12 +62,6 @@ function decode(value: AgentUpdateResponse): AgentUpdate {
   };
 }
 
-type ByAgent<T> = Record<string, T>;
-
-function setFor<T>(setter: Dispatch<SetStateAction<Record<string, ByAgent<T>>>>, targetId: string, change: (current: ByAgent<T>) => ByAgent<T>) {
-  setter((all) => ({ ...all, [targetId]: change(all[targetId] ?? {}) }));
-}
-
 const EMPTY_UPDATES: ByAgent<AgentUpdate | null> = {};
 const EMPTY_RUNS: ByAgent<AgentActionRun> = {};
 
@@ -75,10 +71,12 @@ const EMPTY_RUNS: ByAgent<AgentActionRun> = {};
  * action can outlast the operator's look at it: a run on one machine neither blocks
  * the same agent on another nor reports into its panel, and returning shows it.
  */
-export function useAgentUpdates(open: boolean, targetId: string, agentKey: string) {
+export function useAgentUpdates(open: boolean, targetId: string, agentKey: string, onChange?: (target: string) => void | Promise<void>) {
   const [updatesByTarget, setUpdatesByTarget] = useState<Record<string, ByAgent<AgentUpdate | null>>>({});
   const [loading, setLoading] = useState(false);
   const [runsByTarget, setRunsByTarget] = useState<Record<string, ByAgent<AgentActionRun>>>({});
+  // Only the latest observation for this machine and agent may update the card.
+  const reads = useRef(new Map<string, symbol>());
   const running = useRef(new Set<string>());
   const updatesRef = useRef(updatesByTarget);
   updatesRef.current = updatesByTarget;
@@ -89,6 +87,9 @@ export function useAgentUpdates(open: boolean, targetId: string, agentKey: strin
   }, [open]);
 
   const check = useCallback(async (checkTarget: string, agentId: string, signal?: AbortSignal) => {
+    const key = JSON.stringify([checkTarget, agentId]);
+    const read = Symbol();
+    reads.current.set(key, read);
     let update: AgentUpdate | null = null;
     try {
       const value = await capabilitiesClient.agentUpdate({ targetId: checkTarget, agentId }, { signal });
@@ -98,6 +99,8 @@ export function useAgentUpdates(open: boolean, targetId: string, agentKey: strin
         logActionFailure("capabilities.agent_update.get", error, { target_id: checkTarget, agent_id: agentId });
       }
     }
+    if (reads.current.get(key) !== read) return;
+    reads.current.delete(key);
     if (!signal?.aborted) setFor(setUpdatesByTarget, checkTarget, (current) => ({ ...current, [agentId]: update }));
   }, []);
 
@@ -120,14 +123,16 @@ export function useAgentUpdates(open: boolean, targetId: string, agentKey: strin
     running.current.add(key);
     // One key belongs to this operator intent, not to one transport attempt.
     // Bridge persists it and returns the same receipt if a dropped response is retried.
-    const idempotencyKey = crypto.randomUUID();
+    const idempotencyKey = newRequestId();
     const previous = updatesRef.current[runTarget]?.[agentId]?.installed ?? "";
     setFor<AgentActionRun>(setRunsByTarget, runTarget, (current) => ({ ...current, [agentId]: { phase: "running", action } }));
     let next: AgentActionRun | null = null;
     for (let attempt = 1; next === null; attempt += 1) {
       try {
         const response = await capabilitiesClient.runAgentUpdateAction({ targetId: runTarget, agentId, action, idempotencyKey, ...(cleanupPlanId ? { cleanupPlanId } : {}) }, { timeoutMs: ACTION_TIMEOUT_MS });
-        const observed = response.update ? decode(response.update) : null;
+        const observed = response.update?.targetId === runTarget && response.update.agentId === agentId
+          ? decode(response.update) : null;
+        if (observed) reads.current.delete(key);
         if (observed) setFor(setUpdatesByTarget, runTarget, (current) => ({ ...current, [agentId]: observed }));
         // A check that came back is simply the new state; nothing to announce.
         next = response.success
@@ -158,7 +163,16 @@ export function useAgentUpdates(open: boolean, targetId: string, agentKey: strin
     setFor(setRunsByTarget, runTarget, (current) => (finished.phase === "done" && action === "retry"
       ? Object.fromEntries(Object.entries(current).filter(([id]) => id !== agentId))
       : { ...current, [agentId]: finished }));
-  }, [check, targetId]);
+    // A change can complete after Back or a machine switch. Re-read readiness
+    // even on uncertain outcomes. A receipt alone never enables recovery.
+    if (onChange && ["install", "use_managed_copy", "link_managed_copy", "update", "rollback", "uninstall"].includes(action)) {
+      try {
+        await onChange(runTarget);
+      } catch (error) {
+        logActionFailure("targets.catalog.load", error, { target_id: runTarget });
+      }
+    }
+  }, [check, targetId, onChange]);
 
   /** Looks again from the source. Failure stays on the harness's page. */
   const retryCheck = useCallback((agentId: string) => { void run(agentId, "retry"); }, [run]);

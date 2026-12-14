@@ -13,6 +13,16 @@ import TopSafeArea from "../TopSafeArea";
  * the hit element and carries the colour.
  */
 describe("TopSafeArea as the iOS top edge bar", () => {
+  it("keeps a non-painting standalone edge above sheets even when the header is covered", () => {
+    const css = readFileSync(resolve(__dirname, "../../styles.css"), "utf8");
+    const app = readFileSync(resolve(__dirname, "../../App.tsx"), "utf8");
+    expect(app).toContain('<div className="wc-ios-status-sample" aria-hidden="true" />');
+    const rule = css.split("@media (display-mode: standalone)").pop()?.split(".wc-ios-status-sample {")[1]?.split("}")[0];
+    for (const declaration of ["position: fixed", "height: 11px", "pointer-events: none", "background-clip: text", "var(--wc-chrome-color", "z-index: 2147483647"]) {
+      expect(rule).toContain(declaration);
+    }
+  });
+
   it("is a sticky bar whose first child is the status strip", () => {
     render(
       <TopSafeArea testId="edge">

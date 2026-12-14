@@ -50,7 +50,7 @@ function Sparkline({
     })
     .join(" ");
   const last = values[values.length - 1] ?? 0;
-  const stroke = tone === "positive" ? "var(--color-app-primary)" : "var(--color-app-destructive)";
+  const stroke = tone === "positive" ? "var(--color-primary)" : "var(--color-danger)";
 
   return (
     <div className="flex flex-col gap-1">

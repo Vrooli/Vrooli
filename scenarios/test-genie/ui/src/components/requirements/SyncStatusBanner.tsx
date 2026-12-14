@@ -5,6 +5,7 @@ import { formatRelative } from "../../lib/formatters";
 import { selectors } from "../../consts/selectors";
 import type { SyncStatus } from "../../lib/api";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 interface SyncStatusBannerProps {
   syncStatus: SyncStatus | null;
   onSync: () => void;
@@ -50,7 +51,7 @@ export function SyncStatusBanner({ syncStatus, onSync, isSyncing, lastSyncSucces
         )}
       </div>
 
-      <button
+      <Button
         type="button"
         onClick={onSync}
         disabled={isSyncing}
@@ -68,7 +69,7 @@ export function SyncStatusBanner({ syncStatus, onSync, isSyncing, lastSyncSucces
           <RefreshCw className={cn("h-4 w-4", isSyncing && "animate-spin")} />
         )}
         <span>{isSyncing ? "Syncing..." : showSuccess ? "Synced" : "Sync"}</span>
-      </button>
+      </Button>
     </div>
   );
 }

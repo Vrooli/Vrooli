@@ -67,7 +67,8 @@ Use `test-genie runs experience-age --scenario <slug>` to inspect the latest
 stored `experience` verdict against the current UI source tree. It prints the
 stored result, evaluation time, run ID, and freshness state. Exit 0 means a
 current passed verdict; exit 1 means never-run, stale, or current failed; exit 2
-means the age or verdict cannot be compared safely.
+means the age or verdict cannot be compared safely, including when the returned
+summary identifies a different scenario.
 
 For a pending run, `runs status` is a nonblocking snapshot that prints one
 canonical `runs wait --json --timeout=…` command. Its JSON response adds

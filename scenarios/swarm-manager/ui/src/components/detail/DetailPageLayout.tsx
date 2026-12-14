@@ -40,7 +40,7 @@ export function DetailPageLayout({
   return (
     <div
       className={cn(
-        "flex flex-col bg-slate-950 text-slate-50",
+        "flex flex-col bg-slate-950 text-app-foreground",
         fullBleed ? "h-full overflow-hidden" : "min-h-full",
         className,
       )}

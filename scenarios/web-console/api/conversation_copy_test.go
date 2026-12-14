@@ -211,3 +211,83 @@ func TestSQLConversationRepository_PreservesOptionalNativeProvenance(t *testing.
 		t.Fatalf("native provenance = %+v, want %+v", got.NativeProvenance, want)
 	}
 }
+
+// A replacement can already have output (or an empty cursor) by the time
+// recovery copies history. Neither is evidence that the old replies were read.
+func TestCopySessionRepeatedRecoveryPreservesUnreadAndThreads(t *testing.T) {
+	type repository interface {
+		ConversationRepository
+		conversationProjector
+		conversationThreadStore
+	}
+	for name, repo := range map[string]repository{"sqlite": NewSQLConversationRepository(setupTestDB(t)), "memory": NewInMemoryConversationRepository()} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			appendRow := func(session, id, thread string) {
+				t.Helper()
+				if _, err := repo.AppendEvent(ctx, ConversationEvent{ID: id, SessionID: session, Role: ConversationRoleAssistant, Kind: "message", Text: id, ThreadID: thread, Source: "test"}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			appendRow("original", "read", "")
+			appendRow("original", "unread", "")
+			appendRow("original", "worker", "agent-1")
+			if err := repo.UpsertThread(ctx, "original", ConversationThread{ThreadID: "agent-1", Kind: "subagent", Label: "Reviewer"}); err != nil {
+				t.Fatal(err)
+			}
+			seen := int64(1)
+			if _, err := repo.UpdateCursor(ctx, "original", conversationCursorPatch{seenSequence: &seen}); err != nil {
+				t.Fatal(err)
+			}
+			source := "original"
+			for i, target := range []string{"first", "second"} {
+				appendRow(target, "startup-"+target, "")
+				if err := repo.CopySession(ctx, source, target); err != nil {
+					t.Fatal(err)
+				}
+				appendRow(target, "live-"+target, "")
+				page, err := repo.ListProjectionPage(ctx, target, ConversationProjectionQuery{Limit: 1})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if page.State.Cursor.LastSeenSequence != 1 || page.State.Cursor.LastListenedSequence != 0 {
+					t.Errorf("%s recovery advanced cursor: %+v", target, page.State.Cursor)
+				}
+				if page.Unread == nil || page.Unread.FirstSequence != 2 || page.Unread.Count != int64(3+2*i) {
+					t.Errorf("%s unread receipt: %+v", target, page.Unread)
+				} else if event, ok, err := repo.GetEvent(ctx, target, page.Unread.FirstEventID); err != nil || !ok || event.Text != "unread" {
+					t.Errorf("%s lost first unread event: %+v %v", target, event, err)
+				}
+				threads, err := repo.ListThreadSummaries(ctx, target)
+				if err != nil || len(threads) != 1 || threads[0].Label != "Reviewer" {
+					t.Errorf("%s missing thread: %+v %v", target, threads, err)
+				}
+				source = target
+			}
+		})
+	}
+}
+
+func TestCopySessionMergesOnlyContiguousAcknowledgements(t *testing.T) {
+	for name, repo := range map[string]ConversationRepository{"sqlite": NewSQLConversationRepository(setupTestDB(t)), "memory": NewInMemoryConversationRepository()} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			appendCopyTestEvent(t, repo, "source", "a", "seen and heard", ConversationRoleAssistant)
+			appendCopyTestEvent(t, repo, "source", "b", "seen only", ConversationRoleAssistant)
+			appendCopyTestEvent(t, repo, "destination", "c", "startup", ConversationRoleAssistant)
+			one, two := int64(1), int64(2)
+			for id, patch := range map[string]conversationCursorPatch{"source": {seenSequence: &two, listenedSequence: &one}, "destination": {seenSequence: &one, listenedSequence: &one}} {
+				if _, err := repo.UpdateCursor(ctx, id, patch); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := repo.CopySession(ctx, "source", "destination"); err != nil {
+				t.Fatal(err)
+			}
+			got, err := repo.SessionCursor(ctx, "destination")
+			if err != nil || got.LastSeenSequence != 3 || got.LastListenedSequence != 1 {
+				t.Fatalf("merged cursor: %+v %v", got, err)
+			}
+		})
+	}
+}

@@ -1,16 +1,4 @@
-import { type Config } from "tailwindcss";
+import profile from "./tailwind.profile.json";
+import { scenarioTailwindConfig } from "../../../packages/react-component-library/tooling/scenario-tailwind-preset.mjs";
 
-export default {
-  content: ["./index.html", "./src/**/*.{ts,tsx}"],
-  theme: {
-    extend: {},
-    screens: {
-      'sm': '640px',   // Mobile landscape / small tablets
-      'md': '768px',   // Tablets
-      'lg': '1024px',  // Desktop / laptop
-      'xl': '1280px',  // Large desktop
-      '2xl': '1536px', // Extra large desktop
-    }
-  },
-  plugins: []
-} satisfies Config;
+export default scenarioTailwindConfig(profile);

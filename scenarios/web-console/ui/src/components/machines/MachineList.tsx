@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { CheckCircle2, Laptop, Loader2, Plus, RefreshCw, Server, WifiOff } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { strings } from "../../consts/strings";
 import { machineTestID } from "./testids";
 import type { Fleet, JoinRequest, Machine } from "../../api/machines";

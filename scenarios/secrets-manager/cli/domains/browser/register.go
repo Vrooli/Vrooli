@@ -38,6 +38,7 @@ type browserResult struct {
 	ExposureClass  string   `json:"exposure_class,omitempty"`
 	ExpiresAt      string   `json:"expires_at,omitempty"`
 	ClearedFields  []string `json:"cleared_fields,omitempty"`
+	RecordCount    *int     `json:"record_count,omitempty"`
 	OperationClass string   `json:"operation_class,omitempty"`
 }
 
@@ -58,6 +59,9 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) cliapp.SubcommandGroup 
 
 func open(core *cliapp.ScenarioApp) func(cliapp.OperationContext) (browserResult, error) {
 	return func(ctx cliapp.OperationContext) (browserResult, error) {
+		if (ctx.Flag("grant-id") != "" || ctx.Flag("item-id") != "" || ctx.Flag("account") != "") && (ctx.Flag("grant-id") == "" || ctx.Flag("item-id") == "" || ctx.Flag("account") == "") {
+			return browserResult{}, fmt.Errorf("specify --grant-id, --item-id and --account together or omit all three for an exact run grant")
+		}
 		selectors := map[string]string{}
 		if err := json.Unmarshal([]byte(ctx.Flag("selectors")), &selectors); err != nil || len(selectors) == 0 {
 			return browserResult{}, fmt.Errorf("--selectors must be a non-empty JSON object mapping username, password, or totp to CSS selectors")
@@ -89,9 +93,9 @@ func act(core *cliapp.ScenarioApp) func(cliapp.OperationContext) (browserResult,
 	return func(ctx cliapp.OperationContext) (browserResult, error) {
 		action := strings.TrimSpace(ctx.Flag("action"))
 		switch action {
-		case "fill", "clear", "submit", "confirm":
+		case "fill", "clear", "submit", "confirm", "count-records":
 		default:
-			return browserResult{}, fmt.Errorf("--action must be one of fill, clear, submit, or confirm")
+			return browserResult{}, fmt.Errorf("--action must be one of fill, clear, submit, confirm, or count-records")
 		}
 		sessionID, err := sessionPath(ctx.Flag("session-id"))
 		if err != nil {
@@ -145,7 +149,9 @@ func report(_ cliapp.OperationContext, result browserResult) cliapp.MutationRepo
 		status = "accepted"
 	}
 	resultLine := fmt.Sprintf("Protected browser operation %s (%s).", operation, status)
-	if strings.Contains(operation, "uncertain") {
+	if operation == "protected_record_count" && result.RecordCount != nil {
+		resultLine = fmt.Sprintf("%d records.", *result.RecordCount)
+	} else if strings.Contains(operation, "uncertain") {
 		resultLine += " The receipt is uncertain; do not infer login success."
 	} else if strings.Contains(operation, "matched") {
 		resultLine += " The marker matched; this receipt is not independent authentication proof."

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/cli-core/cliapp"
 	"github.com/vrooli/cli-core/cliutil"
 )
 
@@ -22,8 +23,24 @@ type experienceAgeReport struct {
 	LastUIChangeAt       *string `json:"lastUIChangeAt,omitempty"`
 }
 
-// runExperienceAge reads the stored verdict summary. It never treats an
-// absent or unrecognized freshness state as current.
+func experienceAgeAction(apiClient *cliutil.APIClient) cliapp.PrimitiveHandler {
+	return cliapp.ActionWithExit(
+		func(ctx cliapp.OperationContext) (experienceAgeReport, error) {
+			scenario := ctx.Flag("scenario")
+			if strings.TrimSpace(scenario) == "" {
+				scenario = ctx.Positional("scenario_arg")
+			}
+			return readExperienceAge(apiClient, scenario)
+		},
+		func(_ cliapp.OperationContext, report experienceAgeReport) cliapp.MutationReport {
+			return cliapp.MutationReport{Result: report.lines()}
+		},
+		func(_ cliapp.OperationContext, report experienceAgeReport) error {
+			return experienceAgeExit(report.ExperienceFreshness, report.LastExperienceStatus)
+		},
+	)
+}
+
 func runExperienceAge(apiClient *cliutil.APIClient, args []string, w io.Writer) error {
 	fs := flag.NewFlagSet("runs experience-age", flag.ContinueOnError)
 	fs.SetOutput(w)
@@ -35,50 +52,63 @@ func runExperienceAge(apiClient *cliutil.APIClient, args []string, w io.Writer) 
 	if len(fs.Args()) == 1 && strings.TrimSpace(*scenario) == "" {
 		*scenario = fs.Args()[0]
 	}
-	scen, err := requireScenario(*scenario)
+	report, err := readExperienceAge(apiClient, *scenario)
 	if err != nil {
 		return err
 	}
+	if *jsonOut {
+		if err := cliapp.PrintJSON(w, report); err != nil {
+			return err
+		}
+	} else {
+		fmt.Fprintln(w, strings.Join(report.lines(), "\n"))
+	}
+	return experienceAgeExit(report.ExperienceFreshness, report.LastExperienceStatus)
+}
+
+func readExperienceAge(apiClient *cliutil.APIClient, scenario string) (experienceAgeReport, error) {
+	var report experienceAgeReport
+	scen, err := requireScenario(scenario)
+	if err != nil {
+		return report, err
+	}
 	if apiClient == nil {
-		return errors.New("test-genie API base URL is not configured")
+		return report, errors.New("test-genie API base URL is not configured")
 	}
 	body, err := apiClient.Get("/api/v1/scenarios/"+url.PathEscape(scen), nil)
 	if err != nil {
-		return err
+		return report, err
 	}
-	var report experienceAgeReport
 	if err := json.Unmarshal(body, &report); err != nil {
-		return fmt.Errorf("decode scenario verdict summary: %w", err)
+		return report, fmt.Errorf("decode scenario verdict summary: %w", err)
 	}
-	if report.ScenarioName == "" {
-		return errors.New("scenario summary response did not identify the scenario")
+	if report.ScenarioName != scen {
+		return report, &exitErr{code: exitNotComparable, err: fmt.Errorf("scenario summary identified %q, expected %q", report.ScenarioName, scen)}
 	}
 	if err := validateExperienceAgeReport(report); err != nil {
-		return &exitErr{code: exitNotComparable, err: err}
+		return report, &exitErr{code: exitNotComparable, err: err}
 	}
-	if *jsonOut {
-		encoded, err := json.MarshalIndent(report, "", "  ")
-		if err != nil {
-			return err
-		}
-		fmt.Fprintln(w, string(encoded))
+	return report, nil
+}
+
+func (report experienceAgeReport) lines() []string {
+	lines := []string{
+		"Scenario: " + report.ScenarioName,
+		"Experience verdict freshness: " + formatExperienceFreshness(report.ExperienceFreshness),
+	}
+	if report.LastExperienceAt == nil {
+		lines = append(lines, "Stored verdict: never run")
 	} else {
-		fmt.Fprintf(w, "Scenario: %s\n", report.ScenarioName)
-		fmt.Fprintf(w, "Experience verdict freshness: %s\n", formatExperienceFreshness(report.ExperienceFreshness))
-		if report.LastExperienceAt == nil {
-			fmt.Fprintln(w, "Stored verdict: never run")
-		} else {
-			fmt.Fprintf(w, "Stored verdict: %s · evaluated %s", displayStatus(report.LastExperienceStatus), *report.LastExperienceAt)
-			if report.LastExperienceRunID != "" {
-				fmt.Fprintf(w, " · run %s", report.LastExperienceRunID)
-			}
-			fmt.Fprintln(w)
+		verdict := fmt.Sprintf("Stored verdict: %s · evaluated %s", displayStatus(report.LastExperienceStatus), *report.LastExperienceAt)
+		if report.LastExperienceRunID != "" {
+			verdict += " · run " + report.LastExperienceRunID
 		}
-		if report.LastUIChangeAt != nil {
-			fmt.Fprintf(w, "Latest UI source change: %s\n", *report.LastUIChangeAt)
-		}
+		lines = append(lines, verdict)
 	}
-	return experienceAgeExit(report.ExperienceFreshness, report.LastExperienceStatus)
+	if report.LastUIChangeAt != nil {
+		lines = append(lines, "Latest UI source change: "+*report.LastUIChangeAt)
+	}
+	return lines
 }
 
 func validateExperienceAgeReport(report experienceAgeReport) error {

@@ -31,12 +31,12 @@ export function RecordCard({ record, score, highlight }: RecordCardProps) {
     >
       <div className="flex items-center gap-2">
         <span className={`rounded px-2 py-0.5 text-xs ${kindClass}`}>{record.kind}</span>
-        <span className="text-xs text-slate-400">{record.scenario}</span>
+        <span className="text-xs text-app-muted-foreground">{record.scenario}</span>
         {record.stub ? (
           <span className="rounded bg-amber-900/60 px-2 py-0.5 text-xs text-amber-200">stub</span>
         ) : null}
         {record.supersededBy ? (
-          <span className="rounded bg-slate-800 px-2 py-0.5 text-xs text-slate-400">superseded</span>
+          <span className="rounded bg-app-surface-muted px-2 py-0.5 text-xs text-app-muted-foreground">superseded</span>
         ) : null}
         {typeof score === "number" ? (
           <span className="ml-auto text-xs text-slate-500">score {score.toFixed(2)}</span>
@@ -46,7 +46,7 @@ export function RecordCard({ record, score, highlight }: RecordCardProps) {
         {record.trigger || <span className="italic text-slate-500">no trigger</span>}
       </div>
       {record.backlogRef ? (
-        <div className="mt-1 text-xs text-slate-400">backlog: {record.backlogRef}</div>
+        <div className="mt-1 text-xs text-app-muted-foreground">backlog: {record.backlogRef}</div>
       ) : null}
     </Link>
   );

@@ -23,7 +23,7 @@ export function FocusEmptyState() {
         <p className="text-sm font-medium text-slate-100">
           Nothing needs your attention!
         </p>
-        <p className="mt-1 text-xs text-slate-400">
+        <p className="mt-1 text-xs text-app-muted-foreground">
           You're all caught up.
         </p>
         <div className="mt-4 flex items-center justify-center gap-2">

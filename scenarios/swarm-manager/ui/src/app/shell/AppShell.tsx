@@ -16,7 +16,7 @@ import { useAgentSessionPolling } from "../../hooks/useAgentSessionPolling";
 import { useCapturePolling } from "../../hooks/useCapturePolling";
 import { useStorePolling } from "../../hooks/useStorePolling";
 import { useResizablePanel } from "@vrooli/react-component-library/useResizablePanel/1";
-import { useIsMobile } from "../../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { BacklogItemsProvider } from "../../components/backlog/backlog-items-context";
 import { AppShellContext } from "./AppShellContext";
 import { detailPathFromNodeId, graphPath } from "../routes/route-paths";
@@ -25,7 +25,7 @@ export function AppShell() {
   const navigate = useNavigate();
   const shellRef = useRef<HTMLDivElement>(null);
   const sidebarAsideRef = useRef<HTMLElement>(null);
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 768px)");
   const [showSettingsDrawer, setShowSettingsDrawer] = useState(false);
   const [showCapturePanel, setShowCapturePanel] = useState(false);
 
@@ -168,7 +168,7 @@ export function AppShell() {
     <Profiler id="AppShell" onRender={onProfilerRender}>
       <AppShellContext.Provider value={shellContext}>
         <BacklogItemsProvider items={backlogItems}>
-          <div ref={shellRef} className="flex h-screen min-w-0 bg-slate-950 text-slate-50">
+          <div ref={shellRef} className="flex h-screen min-w-0 bg-slate-950 text-app-foreground">
             <Profiler id="Sidebar" onRender={onProfilerRender}>
               <Sidebar
                 onItemClick={handleSidebarItemClick}

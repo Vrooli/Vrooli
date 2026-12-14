@@ -3,6 +3,7 @@ package inference
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -312,13 +313,23 @@ func TestEmbedWhenIdleYieldsToForegroundCalls(t *testing.T) {
 
 type fakeBatchEmbed struct {
 	inferenceconnect.InferenceServiceClient
-	texts    [][]string
-	requests []*inferencev1.EmbedRequest
+	texts        [][]string
+	requests     []*inferencev1.EmbedRequest
+	requestIDs   []string
+	responseErr  *inferencev1.InferenceError
+	transportErr error
 }
 
 func (f *fakeBatchEmbed) Embed(_ context.Context, req *connect.Request[inferencev1.EmbedRequest]) (*connect.Response[inferencev1.EmbedResponse], error) {
 	f.texts = append(f.texts, req.Msg.GetTexts())
 	f.requests = append(f.requests, req.Msg)
+	f.requestIDs = append(f.requestIDs, req.Header().Get("X-Vrooli-Request-ID"))
+	if f.transportErr != nil {
+		return nil, f.transportErr
+	}
+	if f.responseErr != nil {
+		return connect.NewResponse(&inferencev1.EmbedResponse{Error: f.responseErr}), nil
+	}
 	resp := &inferencev1.EmbedResponse{}
 	for range req.Msg.GetTexts() {
 		resp.Vectors = append(resp.Vectors, &inferencev1.EmbeddingVector{Values: []float64{1}})
@@ -398,6 +409,7 @@ func TestEmbedBatchSendsOneCallAndYieldsToForeground(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, vecs, 1)
 	require.Equal(t, []string{queryPrefix + "q"}, batch.texts[0])
+	require.Regexp(t, `^req-[0-9a-f]{16}$`, batch.requestIDs[0])
 	// The gateway refuses a typed embedding without these three fields.
 	require.Equal(t, sharedv1.Profile_PROFILE_LOCAL_ONLY, batch.requests[0].GetProfile())
 	require.Equal(t, sharedv1.PrivacyClass_PRIVACY_CLASS_INTERNAL, batch.requests[0].GetPrivacyClass())
@@ -413,6 +425,28 @@ func TestEmbedBatchSendsOneCallAndYieldsToForeground(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, vecs, 2)
 	require.Equal(t, []string{documentPrefix + "a", documentPrefix + "b"}, batch.texts[1])
+}
+
+func TestEmbedBatchKeepsOpaqueRequestIDAndStableRedactedFailure(t *testing.T) {
+	batch := &fakeBatchEmbed{responseErr: &inferencev1.InferenceError{
+		Code:    inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_INVALID_REQUEST,
+		Message: "PRIVATE_TEXT_SENTINEL",
+	}}
+	client := NewGatewayClient(&outcomeRouting{}).WithBatchEmbedding(batch)
+	_, err := client.EmbedBatch(context.Background(), EmbeddingQuery, []string{"synthetic query"}, false)
+	require.Error(t, err)
+	require.Regexp(t, `request_id=req-[0-9a-f]{16} boundary=ai-gateway stage=response code=INFERENCE_ERROR_CODE_INVALID_REQUEST`, err.Error())
+	require.NotContains(t, err.Error(), "PRIVATE_TEXT_SENTINEL")
+	require.Regexp(t, `^req-[0-9a-f]{16}$`, batch.requestIDs[0])
+}
+
+func TestEmbedBatchClassifiesTransportFailureWithoutProviderText(t *testing.T) {
+	batch := &fakeBatchEmbed{transportErr: connect.NewError(connect.CodeUnavailable, errors.New("PRIVATE_TEXT_SENTINEL"))}
+	client := NewGatewayClient(&outcomeRouting{}).WithBatchEmbedding(batch)
+	_, err := client.EmbedBatch(context.Background(), EmbeddingQuery, []string{"synthetic query"}, false)
+	require.Error(t, err)
+	require.Regexp(t, `request_id=req-[0-9a-f]{16} boundary=ai-gateway stage=transport code=unavailable`, err.Error())
+	require.NotContains(t, err.Error(), "PRIVATE_TEXT_SENTINEL")
 }
 
 func TestBackgroundBatchCallsAreSerialized(t *testing.T) {

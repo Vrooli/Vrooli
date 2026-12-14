@@ -198,7 +198,7 @@ export const SCENARIO_STATUSES: ScenarioStatus[] = ["running", "stopped", "error
  */
 export const SCENARIO_STATUS_COLORS: Record<ScenarioStatus, string> = {
   running: "text-green-400",
-  stopped: "text-slate-400",
+  stopped: "text-app-muted-foreground",
   error: "text-red-400",
   unknown: "text-slate-500",
 };
@@ -218,7 +218,7 @@ export const REVIEW_CLASSIFICATION_COLORS: Record<string, string> = {
   ready: "bg-emerald-500/20 text-emerald-400",
   ready_with_notes: "bg-amber-500/20 text-amber-400",
   needs_work: "bg-red-500/20 text-red-400",
-  not_assessable: "bg-slate-500/20 text-slate-400",
+  not_assessable: "bg-slate-500/20 text-app-muted-foreground",
 };
 
 // ============================================================================

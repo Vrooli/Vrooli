@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 var (
@@ -68,33 +70,7 @@ func StartManagedWithEnv(ctx context.Context, executable, ownerID, clientName, c
 // StartManagedWithToolCatalog registers the immutable owner-selected catalog
 // at thread creation. Callback execution requires a separate admission owner.
 func StartManagedWithToolCatalog(ctx context.Context, executable, ownerID, clientName, clientVersion, cwd string, env []string, tools DynamicToolCatalog, args ...string) (*ManagedOwner, error) {
-	// The provider is owned by the Web Console session, not by the HTTP/RPC
-	// request that created it. A request context is normally canceled as soon
-	// as Create returns; binding exec.CommandContext to it would silently kill
-	// the managed app-server immediately after a successful handshake.
-	client, err := StartInDirWithEnv(context.WithoutCancel(ctx), executable, cwd, env, args...)
-	if err != nil {
-		return nil, err
-	}
-	if err := client.Initialize(ctx, clientName, clientVersion); err != nil {
-		_ = client.Close()
-		return nil, err
-	}
-	thread, err := client.startThread(ctx, cwd, tools)
-	if err != nil || strings.TrimSpace(thread.ID()) == "" {
-		_ = client.Close()
-		if err != nil {
-			return nil, err
-		}
-		return nil, ErrMissingThread
-	}
-	owner, err := NewManagedOwner(client, ownerID, thread.ID())
-	if err != nil {
-		_ = client.Close()
-		return nil, err
-	}
-	owner.dynamicTools = tools
-	return owner, nil
+	return openManagedThread(ctx, executable, cwd, ownerID, clientName, clientVersion, "", env, tools, args...)
 }
 
 func ResumeManagedInDirWithEnv(ctx context.Context, executable, cwd, ownerID, clientName, clientVersion, threadID string, env []string, args ...string) (*ManagedOwner, error) {
@@ -108,28 +84,65 @@ func ResumeManagedInDirWithToolCatalog(ctx context.Context, executable, cwd, own
 	if strings.TrimSpace(threadID) == "" {
 		return nil, ErrMissingThread
 	}
+	return openManagedThread(ctx, executable, cwd, ownerID, clientName, clientVersion, threadID, env, tools, args...)
+}
+
+// Limit the handshake even during startup recovery, where the parent context
+// spans every session. A successful provider belongs to the pane and must
+// survive cancellation of the initiating request.
+const managedHandshakeTimeout = 45 * time.Second
+
+func openManagedThread(parent context.Context, executable, cwd, ownerID, clientName, clientVersion, resumeID string, env []string, tools DynamicToolCatalog, args ...string) (*ManagedOwner, error) {
+	ctx, cancel := context.WithTimeout(parent, managedHandshakeTimeout)
+	defer cancel()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	client, err := StartInDirWithEnv(context.WithoutCancel(ctx), executable, cwd, env, args...)
 	if err != nil {
 		return nil, err
 	}
-	if err := client.Initialize(ctx, clientName, clientVersion); err != nil {
-		_ = client.Close()
-		return nil, err
-	}
-	thread, err := client.ResumeThread(ctx, threadID)
-	if err != nil || thread.ID() != threadID {
-		_ = client.Close()
-		if err != nil {
-			return nil, err
+
+	// Call may block writing to a provider that never reads stdin. Close
+	// alone also waits for EOF, so bound both operations during startup.
+	abort := context.AfterFunc(ctx, func() {
+		_ = client.cmd.Process.Kill()
+		_ = client.stdin.Close()
+		if out, ok := client.stdout.(io.Closer); ok {
+			_ = out.Close()
 		}
-		return nil, ErrInvalidFork
-	}
-	owner, err := NewManagedOwner(client, ownerID, threadID)
-	if err != nil {
+	})
+	fail := func(err error) (*ManagedOwner, error) {
 		_ = client.Close()
+		abort()
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		return nil, err
 	}
-	owner.dynamicTools = tools
+	if err := client.Initialize(ctx, clientName, clientVersion); err != nil {
+		return fail(err)
+	}
+	var thread ThreadStartResult
+	if resumeID == "" {
+		thread, err = client.startThread(ctx, cwd, tools)
+	} else {
+		thread, err = client.ResumeThread(ctx, resumeID)
+	}
+	if err != nil {
+		return fail(err)
+	}
+	if resumeID != "" && thread.ID() != resumeID {
+		return fail(ErrInvalidFork)
+	}
+	owner, err := NewManagedOwnerWithToolCatalog(client, ownerID, thread.ID(), tools)
+	if err != nil {
+		return fail(err)
+	}
+	if !abort() {
+		_ = client.Close()
+		return nil, ctx.Err()
+	}
 	return owner, nil
 }
 

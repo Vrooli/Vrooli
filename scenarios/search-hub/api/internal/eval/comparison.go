@@ -11,6 +11,7 @@ import (
 	"time"
 
 	aisearch "github.com/vrooli/ai-go/search"
+	"github.com/vrooli/api-core/schedule"
 	evalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/eval"
 	"github.com/vrooli/vrooli/packages/proto/searcheval"
 	"google.golang.org/protobuf/proto"
@@ -54,7 +55,7 @@ func hasSearchHubWorkloadCase(suite *evalv1.EvalSuite) bool {
 		return false
 	}
 	for _, c := range suite.GetCases() {
-		if isExcludedEvaluationCase(c) || strings.TrimSpace(c.GetQuery()) == "" {
+		if IsExcludedEvaluationCase(c) || strings.TrimSpace(c.GetQuery()) == "" {
 			continue
 		}
 		return true
@@ -164,7 +165,7 @@ func reviewedPositiveCaseIDs(suite *evalv1.EvalSuite) []string {
 	}
 	ids := make([]string, 0, len(suite.GetCases()))
 	for _, c := range suite.GetCases() {
-		if isExcludedEvaluationCase(c) || !positiveProtoCase(c) || (composed && c.GetExpectedProviderId() == "") {
+		if IsExcludedEvaluationCase(c) || !positiveProtoCase(c) || (composed && c.GetExpectedProviderId() == "") {
 			continue
 		}
 		ids = append(ids, c.GetCaseId())
@@ -173,11 +174,39 @@ func reviewedPositiveCaseIDs(suite *evalv1.EvalSuite) []string {
 	return ids
 }
 
-// isExcludedEvaluationCase keeps candidates and machine-generated cases out of
+func (e IdentityEvidenceReaders) comparisonIdentity(ctx context.Context, suite *evalv1.EvalSuite, snapshot *evalv1.ConfigSnapshot, denominator evaluationDenominator, clock schedule.Clock, resolveCaller bool) *evalv1.EvaluationIdentity {
+	caller := CallerIdentity{}
+	if resolveCaller && e.Caller != nil {
+		if resolved, err := e.Caller.ResolveCallerIdentity(ctx, suite); err == nil {
+			caller = resolved
+		}
+	}
+	var validation *CorpusValidationRecord
+	if e.Validation != nil {
+		validation, _ = e.Validation.LatestCorpusValidation(ctx, suite.GetSuiteId())
+	}
+	identity := BuildComparisonIdentity(suite, snapshot, caller, validation, clock.Now())
+	if denominator.snapshot != nil {
+		identity = BindFixedDenominatorIdentity(identity, denominator.snapshot)
+	}
+	return identity
+}
+
+func excludedCaseResult(c *evalv1.EvalCase, candidateReason string) *evalv1.CaseResult {
+	if !IsExcludedEvaluationCase(c) {
+		return nil
+	}
+	if slices.Contains(c.GetTags(), aisearch.TagGenerated) {
+		candidateReason = "generated case excluded until owner review"
+	}
+	return &evalv1.CaseResult{CaseId: c.GetCaseId(), Outcome: "n/a", OutcomeReason: candidateReason}
+}
+
+// IsExcludedEvaluationCase keeps candidates and machine-generated cases out of
 // every evaluation denominator until an owner explicitly reviews generated
 // labels by adding TagHeldout. The heldout tag is the durable review/provenance
 // fact carried in the owner-controlled corpus bytes.
-func isExcludedEvaluationCase(c *evalv1.EvalCase) bool {
+func IsExcludedEvaluationCase(c *evalv1.EvalCase) bool {
 	if c == nil || c.GetStatus() == "candidate" {
 		return true
 	}
@@ -419,4 +448,59 @@ func uniqueCaseIDs(ids []string) bool {
 func containsIdentityCase(ids []string, want string) bool {
 	index := sort.SearchStrings(ids, want)
 	return index < len(ids) && ids[index] == want
+}
+
+// IsGradeableOutcome recognizes quality observations in current and stored runs.
+func IsGradeableOutcome(outcome string) bool {
+	switch outcome {
+	case "met", "below_expectation", "above_expectation", "unexpected_hit", "answered_by_sibling", "misrouted", "no_result", "thin_margin":
+		return true
+	default:
+		return false
+	}
+}
+
+// IncompletePositiveRun returns the promotion diagnostic for missing, repeated
+// or ungraded evidence. Router strategy comparisons also bind the exact case
+// IDs to the run identity, while sweep validates identity separately.
+func IncompletePositiveRun(run *evalv1.EvalRun, want []string, bindCaseIDs bool) string {
+	if run == nil {
+		return "run is missing"
+	}
+	if run.GetDegraded() {
+		return "run is degraded: " + run.GetDegradedReason()
+	}
+	seen := make(map[string]bool, len(want))
+	for _, id := range want {
+		seen[id] = false
+	}
+	for _, result := range run.GetResults() {
+		id := result.GetCaseId()
+		alreadySeen, expected := seen[id]
+		if result == nil || !expected {
+			continue
+		}
+		if alreadySeen {
+			if bindCaseIDs {
+				return "duplicate result for case " + id
+			}
+			return "duplicate result for fixed-denominator case " + id
+		}
+		seen[id] = true
+		if !IsGradeableOutcome(result.GetOutcome()) {
+			if bindCaseIDs {
+				return fmt.Sprintf("case %s has non-gradeable outcome %q", id, result.GetOutcome())
+			}
+			return "fixed-denominator case " + id + " has non-gradeable outcome " + result.GetOutcome()
+		}
+	}
+	for _, id := range want {
+		if !seen[id] {
+			return "missing fixed-denominator case " + id
+		}
+	}
+	if bindCaseIDs && !slices.Equal(want, run.GetComparisonIdentity().GetDenominatorCaseIds()) {
+		return "run identity does not bind the fixed positive case IDs"
+	}
+	return ""
 }

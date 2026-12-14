@@ -75,7 +75,7 @@ func TestChangedWarnsOnStaleScenario(t *testing.T) {
 
 	var buf bytes.Buffer
 	renderChangedAdvisory(&buf, advisory)
-	if !strings.Contains(buf.String(), "test-genie hasn't run [unit] since the latest changes in demo") {
+	if !strings.Contains(buf.String(), "Test Genie lacks passing evidence for [unit] on the current tree of demo") {
 		t.Errorf("unexpected rendering: %q", buf.String())
 	}
 	if !strings.Contains(buf.String(), "Run: test-genie execute demo --preset quick") {
@@ -92,7 +92,7 @@ func TestChangedExitCodeAndJSON(t *testing.T) {
 	}})
 
 	var buf bytes.Buffer
-	err := runFreshness(nil, []string{"--changed", "--json"}, &buf)
+	err := runFreshnessChanged(nil, true, &buf)
 	var ee *exitErr
 	if !errors.As(err, &ee) || ee.ExitCode() != exitRegression {
 		t.Fatalf("stale change-set must exit %d, got %v", exitRegression, err)
@@ -118,7 +118,7 @@ func TestChangedSilentWhenFresh(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	if err := runFreshness(nil, []string{"--changed"}, &buf); err != nil {
+	if err := runFreshnessChanged(nil, false, &buf); err != nil {
 		t.Fatalf("fresh change-set must exit clean, got %v", err)
 	}
 }
@@ -137,7 +137,7 @@ func TestChangedDegradesSilentlyWhenTestGenieDown(t *testing.T) {
 
 	// The command must still exit 0: skipped is not a failure.
 	var buf bytes.Buffer
-	if err := runFreshness(nil, []string{"--changed"}, &buf); err != nil {
+	if err := runFreshnessChanged(nil, false, &buf); err != nil {
 		t.Fatalf("degraded check must exit clean, got %v", err)
 	}
 	if !strings.Contains(buf.String(), "skipped") {
@@ -191,17 +191,22 @@ func TestChangedTruncatesLargeChangeSets(t *testing.T) {
 	if !advisory.Truncated || len(advisory.Scenarios) != maxChangedScenarios {
 		t.Fatalf("expected truncation to %d scenarios: %+v", maxChangedScenarios, advisory)
 	}
+	var buf bytes.Buffer
+	renderChangedAdvisory(&buf, advisory)
+	if !strings.Contains(buf.String(), "only the first few were checked") {
+		t.Fatalf("missing sample scope: %q", buf.String())
+	}
 }
 
-func TestChangedRejectsScenarioAndPhases(t *testing.T) {
+func TestFreshnessChangedRejectsScenarioAndPhases(t *testing.T) {
 	var buf bytes.Buffer
-	if err := runFreshness(nil, []string{"--changed", "--scenario", "demo"}, &buf); err == nil {
-		t.Fatal("expected error combining --changed with --scenario")
+	if err := runFreshnessChangedCommand(nil, []string{"--scenario", "demo"}, &buf); err == nil {
+		t.Fatal("expected error for a scenario flag on freshness-changed")
 	}
-	if err := runFreshness(nil, []string{"--changed", "--phases", "unit"}, &buf); err == nil {
-		t.Fatal("expected error combining --changed with --phases")
+	if err := runFreshnessChangedCommand(nil, []string{"--phases", "unit"}, &buf); err == nil {
+		t.Fatal("expected error for phases flag on freshness-changed")
 	}
-	if err := runFreshness(nil, []string{"--changed", "demo"}, &buf); err == nil {
-		t.Fatal("expected error combining --changed with a positional scenario")
+	if err := runFreshnessChangedCommand(nil, []string{"demo"}, &buf); err == nil {
+		t.Fatal("expected error for a positional scenario on freshness-changed")
 	}
 }

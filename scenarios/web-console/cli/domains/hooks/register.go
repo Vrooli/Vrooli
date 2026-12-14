@@ -157,32 +157,26 @@ func (r *registrar) register(args []string) error {
 		fmt.Fprintln(r.stderr, "tts-hook: Run 'web-console hooks register' manually after the API starts.")
 		return err
 	}
-	stopCommand := strings.Join([]string{
-		"web-console", "hooks", "dispatch", "--event", shellQuote(stopEvent),
-		"--url", shellQuote("http://localhost:" + strconv.Itoa(apiPort) + "/api/v1/hooks/stop"),
-		"--token", shellQuote(hookToken),
-	}, " ")
-	if err := r.reconcile(resourceCLI, stopEvent, stopID, stopCommand, 30, "Stop", apiPort); err != nil {
-		return err
+	base := "http://localhost:" + strconv.Itoa(apiPort) + "/api/v1/hooks/"
+	for _, hook := range captureHooks {
+		command := strings.Join([]string{
+			"web-console", "hooks", "dispatch", "--event", shellQuote(hook.event),
+			"--url", shellQuote(base + hook.route), "--token", shellQuote(hookToken),
+		}, " ")
+		if err := r.reconcile(resourceCLI, hook.event, hook.id, command, hook.timeout, hook.event, apiPort); err != nil {
+			return err
+		}
 	}
+	return nil
+}
 
-	promptCommand := strings.Join([]string{
-		"web-console", "hooks", "dispatch", "--event", shellQuote(promptEvent),
-		"--url", shellQuote("http://localhost:" + strconv.Itoa(apiPort) + "/api/v1/hooks/prompt-submit"),
-		"--token", shellQuote(hookToken),
-	}, " ")
-	if err := r.reconcile(resourceCLI, promptEvent, promptID, promptCommand, 10, "UserPromptSubmit", apiPort); err != nil {
-		return err
-	}
-
-	// Notification reports permission and question dialogs, so a session
-	// reads as waiting on the user the moment Claude asks.
-	notifyCommand := strings.Join([]string{
-		"web-console", "hooks", "dispatch", "--event", shellQuote(notifyEvent),
-		"--url", shellQuote("http://localhost:" + strconv.Itoa(apiPort) + "/api/v1/hooks/notification"),
-		"--token", shellQuote(hookToken),
-	}, " ")
-	return r.reconcile(resourceCLI, notifyEvent, notifyID, notifyCommand, 10, "Notification", apiPort)
+var captureHooks = [...]struct {
+	event, id, route string
+	timeout          int
+}{
+	{stopEvent, stopID, "stop", 30},
+	{promptEvent, promptID, "prompt-submit", 10},
+	{notifyEvent, notifyID, "notification", 10},
 }
 
 func (r *registrar) remove(args []string) error {
@@ -199,15 +193,11 @@ func (r *registrar) remove(args []string) error {
 	if err != nil {
 		return err
 	}
-	for _, hook := range []struct{ event, id, label string }{
-		{stopEvent, stopID, "Stop"},
-		{promptEvent, promptID, "UserPromptSubmit"},
-		{notifyEvent, notifyID, "Notification"},
-	} {
+	for _, hook := range captureHooks {
 		if _, err := r.run(context.Background(), resourceCLI, "hooks", "remove", "--event", hook.event, "--id", hook.id, "--scope", hookScope); err != nil {
-			return fmt.Errorf("tts-hook: deregister %s hook: %w", hook.label, err)
+			return fmt.Errorf("tts-hook: deregister %s hook: %w", hook.event, err)
 		}
-		fmt.Fprintf(r.stdout, "tts-hook: deregistered %s hook\n", hook.label)
+		fmt.Fprintf(r.stdout, "tts-hook: deregistered %s hook\n", hook.event)
 	}
 	return nil
 }

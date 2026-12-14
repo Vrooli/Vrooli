@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { X, GripVertical, ChevronDown } from "lucide-react";
-import { Button } from '@vrooli/react-component-library/Button/2.2.14';
+import { Button } from '@vrooli/react-component-library/Button/2';
 
 interface TutorialOverlayProps {
   title: string;
@@ -76,36 +77,36 @@ export const TutorialOverlay = ({
 
   return (
     <div
-      className="fixed z-50 w-[360px] rounded-2xl border border-emerald-400/40 bg-slate-900/95 shadow-2xl shadow-emerald-500/20 backdrop-blur"
+      className="fixed z-50 w-[360px] rounded-2xl border border-app-success/40 bg-app-surface/95 shadow-2xl shadow-emerald-500/20 backdrop-blur"
       style={{ left: position.x, top: position.y }}
     >
       <div
-        className="flex items-center justify-between border-b border-white/10 px-3 py-2 cursor-move"
+        className="flex items-center justify-between border-b border-app-foreground/10 px-3 py-2 cursor-move"
         onMouseDown={startDrag}
       >
         <div className="flex items-center gap-2">
-          <GripVertical className="h-4 w-4 text-emerald-300" />
+          <GripVertical className="h-4 w-4 text-app-success" />
           <div className="relative">
-            <button
+            <RclButton
               type="button"
-              className="flex items-center gap-2 rounded-md border border-transparent px-1 py-0.5 text-left transition hover:border-emerald-400/40"
+              className="flex items-center gap-2 rounded-md border border-transparent px-1 py-0.5 text-left transition hover:border-app-success/40"
               onClick={() => setShowTutorialMenu((open) => !open)}
               disabled={tutorials.length === 0}
             >
               <div>
-                <p className="text-xs uppercase tracking-[0.3em] text-emerald-200">Tutorial</p>
-                <p className="text-sm font-semibold text-white">{title}</p>
+                <p className="text-xs uppercase tracking-[0.3em] text-app-success">Tutorial</p>
+                <p className="text-sm font-semibold text-app-foreground">{title}</p>
               </div>
-              {tutorials.length > 0 ? <ChevronDown className="h-4 w-4 text-emerald-200" /> : null}
-            </button>
+              {tutorials.length > 0 ? <ChevronDown className="h-4 w-4 text-app-success"  /> : null}
+            </RclButton>
             {showTutorialMenu && tutorials.length > 0 ? (
-              <div className="absolute left-0 top-full z-10 mt-2 w-56 rounded-xl border border-white/10 bg-slate-900 shadow-lg">
+              <div className="absolute left-0 top-full z-10 mt-2 w-56 rounded-xl border border-app-foreground/10 bg-app-surface shadow-lg">
                 {tutorials.map((tutorial) => (
-                  <button
+                  <RclButton
                     key={tutorial.id}
                     type="button"
-                    className={`block w-full px-3 py-2 text-left text-sm transition hover:bg-white/5 ${
-                      tutorial.id === activeTutorialId ? "text-emerald-200" : "text-white/80"
+                    className={`block w-full px-3 py-2 text-left text-sm transition hover:bg-app-foreground/5 ${
+                      tutorial.id === activeTutorialId ? "text-app-success" : "text-app-foreground/80"
                     }`}
                     onClick={() => {
                       setShowTutorialMenu(false);
@@ -113,23 +114,23 @@ export const TutorialOverlay = ({
                     }}
                   >
                     {tutorial.label}
-                  </button>
+                  </RclButton>
                 ))}
               </div>
             ) : null}
           </div>
         </div>
         <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close tutorial">
-          <X className="h-4 w-4 text-white/70" />
+          <X className="h-4 w-4 text-app-foreground/70"  />
         </Button>
       </div>
 
       <div className="space-y-3 px-4 py-3">
-        {subtitle ? <p className="text-xs text-white/60">{subtitle}</p> : null}
-        <div className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white/70">
+        {subtitle ? <p className="text-xs text-app-foreground/60">{subtitle}</p> : null}
+        <div className="rounded-xl border border-app-foreground/10 bg-app-background/40 px-3 py-2 text-xs text-app-foreground/70">
           {content}
         </div>
-        <div className="flex items-center justify-between text-xs text-white/60">
+        <div className="flex items-center justify-between text-xs text-app-foreground/60">
           <span>{stepLabel}</span>
           <div className="space-x-2">
             {onBack ? (

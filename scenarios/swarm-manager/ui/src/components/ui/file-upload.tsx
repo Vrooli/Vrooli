@@ -175,7 +175,7 @@ export function FileUpload({
           "relative rounded-lg border-2 border-dashed transition-colors cursor-pointer",
           isDragging
             ? "border-cyan-400 bg-cyan-400/10"
-            : "border-slate-600 hover:border-slate-500 hover:bg-slate-800/30"
+            : "border-slate-600 hover:border-slate-500 hover:bg-app-surface-muted/30"
         )}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
@@ -217,7 +217,7 @@ export function FileUpload({
               <button
                 type="button"
                 onClick={clearCompleted}
-                className="text-xs text-slate-500 hover:text-slate-400"
+                className="text-xs text-slate-500 hover:text-app-muted-foreground"
                 data-testid="file-upload-clear"
               >
                 Clear completed
@@ -233,7 +233,7 @@ export function FileUpload({
                 upload.status === "success" && "border-green-500/30 bg-green-500/10",
                 upload.status === "error" && "border-red-500/30 bg-red-500/10",
                 upload.status === "uploading" && "border-cyan-500/30 bg-cyan-500/10",
-                upload.status === "pending" && "border-slate-600 bg-slate-800/30"
+                upload.status === "pending" && "border-slate-600 bg-app-surface-muted/30"
               )}
               data-testid={`file-upload-item-${index}`}
             >

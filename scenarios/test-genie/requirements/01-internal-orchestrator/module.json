@@ -172,7 +172,7 @@
       "status": "in_progress",
       "prd_ref": "OT-P0-003",
       "criticality": "P0",
-      "description": "When Test Genie admits validation work, it shall use the versioned freshness-go input manifest so relevant scenario, dependency, configuration, and toolchain changes alter identity; commit, branch, dirty/index state, mtime, checkout location, and unrelated edits shall not alter identity; unresolved or mutating required inputs shall reject admission.",
+      "description": "When Test Genie admits validation work, it shall use the versioned freshness-go input manifest so relevant scenario, declared external dependency, configuration, and toolchain changes alter identity; commit, branch, dirty/index state, mtime, checkout location, and unrelated edits shall not alter identity; unresolved or mutating required inputs shall reject admission.",
       "validation": [
         {
           "type": "test",
@@ -180,6 +180,20 @@
           "phase": "unit",
           "status": "implemented",
           "notes": "Proves deterministic composition, attribution independence, scoped dependency invalidation, portable path handling, strict unresolved-input failures, mid-read mutation rejection, safe exact-byte caching, golden fixtures, cancellation, and tamper-detecting round trips."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/orchestrator/phasecacheidentity/identity_test.go::TestDeclaredExternalCacheDependencyChangesIdentityAndMutationCheck",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Proves target-declared external source roots change cache identity and are rechecked before a phase result can be stored."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/orchestrator/phasecacheidentity/go_module_inputs_test.go::TestGoModuleInputRootsIncludeLocalReplaceSources",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Uses go list -deps -test to prove edits in a local Go replacement module change the cache identity."
         }
       ]
     },

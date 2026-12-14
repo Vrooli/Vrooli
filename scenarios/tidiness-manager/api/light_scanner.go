@@ -226,12 +226,14 @@ func (ls *LightScanner) collectScanFacts(ctx context.Context) ([]FileMetric, *fa
 	// package patterns to the declared roots.
 	if filepath.Base(filepath.Clean(ls.scenarioPath)) == "internal" {
 		target = &facts.CodeTarget{
-			Kind: facts.TargetKind_TARGET_KIND_CONTROL_PLANE, RepoRoot: filepath.Dir(filepath.Clean(ls.scenarioPath)),
+			Kind:           facts.TargetKind_TARGET_KIND_CONTROL_PLANE,
+			RepoRoot:       filepath.Dir(filepath.Clean(ls.scenarioPath)),
+			Path:           ls.scenarioPath,
 			LanguageFilter: []string{"go", "typescript", "javascript"},
 		}
 	}
 	report, err := currentCodeFactsWithFamilies(ctx, ls.codeFacts, target, []facts.FactFamily{
-		facts.FactFamily_FACT_FAMILY_SYMBOLS, facts.FactFamily_FACT_FAMILY_FILE_METRICS,
+		facts.FactFamily_FACT_FAMILY_FILE_METRICS,
 	})
 	if err != nil {
 		return nil, nil, err
@@ -245,7 +247,7 @@ func (ls *LightScanner) collectScanFacts(ctx context.Context) ([]FileMetric, *fa
 
 func (ls *LightScanner) collectLanguageMetricsFromFacts(languages map[Language]*LanguageInfo, inventory []FileMetric, report *facts.CodeFactsReport, factsErr error) map[Language]*LanguageMetrics {
 	result := make(map[Language]*LanguageMetrics)
-	index := factgraph.NewIndex(report)
+	index := factgraph.NewFileIndex(report)
 	graphMetrics := graphFileMetricsFromIndex(index)
 	filesByLanguage := make(map[string][]string, len(languages))
 	for language, info := range languages {
@@ -427,6 +429,10 @@ func (ls *LightScanner) fileMetricsFromReport(report *facts.CodeFactsReport) ([]
 func (ls *LightScanner) fileMetricsFromFacts(sourceFacts []*facts.GenericFact, warnings []*facts.Warning) ([]FileMetric, error) {
 	for _, warning := range warnings {
 		code, message := warning.GetCode(), warning.GetMessage()
+		// Code Facts measures the current file even when its catalog hash is stale.
+		if code == "file_metrics_stale_catalog" {
+			continue
+		}
 		fileMetricUnsupported := code == "phase_6_contract_only" && strings.Contains(message, "FILE_METRICS")
 		if strings.HasPrefix(code, "file_metrics_") || fileMetricUnsupported {
 			return nil, fmt.Errorf("Code Facts file metrics unavailable: %s", warning.GetMessage())
@@ -450,18 +456,21 @@ func (ls *LightScanner) fileMetricsFromFacts(sourceFacts []*facts.GenericFact, w
 			return nil, fmt.Errorf("Code Facts returned unsupported lexical metrics for %q: version %q", path, attrs["lexical_metrics_version"])
 		}
 		metric := FileMetric{Path: path, Lines: lines, Extension: attrs["file_extension"], Language: attrs["language"]}
-		for key, destination := range map[string]*int{
-			"code_lines": &metric.CodeLines, "comment_lines": &metric.CommentLines,
-			"todo_count": &metric.TodoCount, "fixme_count": &metric.FixmeCount, "hack_count": &metric.HackCount,
-			"as_any_count": &metric.AsAnyCount, "as_type_assertion_count": &metric.AsTypeAssertionCount,
-			"ts_ignore_count": &metric.TsIgnoreCount, "non_null_assertion_count": &metric.NonNullAssertionCount,
-			"fallback_import_count": &metric.FallbackImportCount, "fallback_function_count": &metric.FallbackFunctionCount,
+		for _, counter := range [...]struct {
+			key         string
+			destination *int
+		}{
+			{"code_lines", &metric.CodeLines}, {"comment_lines", &metric.CommentLines},
+			{"todo_count", &metric.TodoCount}, {"fixme_count", &metric.FixmeCount}, {"hack_count", &metric.HackCount},
+			{"as_any_count", &metric.AsAnyCount}, {"as_type_assertion_count", &metric.AsTypeAssertionCount},
+			{"ts_ignore_count", &metric.TsIgnoreCount}, {"non_null_assertion_count", &metric.NonNullAssertionCount},
+			{"fallback_import_count", &metric.FallbackImportCount}, {"fallback_function_count", &metric.FallbackFunctionCount},
 		} {
-			value, parseErr := strconv.Atoi(attrs[key])
+			value, parseErr := strconv.Atoi(attrs[counter.key])
 			if parseErr != nil || value < 0 {
-				return nil, fmt.Errorf("Code Facts returned invalid %s for %q: %q", key, path, attrs[key])
+				return nil, fmt.Errorf("Code Facts returned invalid %s for %q: %q", counter.key, path, attrs[counter.key])
 			}
-			*destination = value
+			*counter.destination = value
 		}
 		if attrs["test_classification_version"] != "1" {
 			return nil, fmt.Errorf("Code Facts returned unsupported test classification for %q: version %q", path, attrs["test_classification_version"])
@@ -510,12 +519,23 @@ func (ls *LightScanner) getPreviousScans(ctx context.Context, db *sql.DB) (map[s
 	return previousScans, nil
 }
 
+// Control-plane graph and catalog paths are repository-relative. Keep those
+// identities for graph joins, but resolve target-local globs and files under internal.
+func targetRelativePath(root, file string) string {
+	file = filepath.ToSlash(file)
+	if filepath.Base(filepath.Clean(root)) == "internal" {
+		return strings.TrimPrefix(file, "internal/")
+	}
+	return file
+}
+
 func (ls *LightScanner) isExcluded(relPath string) bool {
 	if ls == nil || len(ls.excludes) == 0 {
 		return false
 	}
+	relPath = targetRelativePath(ls.scenarioPath, relPath)
 	for _, pattern := range ls.excludes {
-		candidate := filepath.ToSlash(relPath)
+		candidate := relPath
 		for candidate != "" && candidate != "." {
 			matched, err := repocontract.MatchRepoGlob(pattern, candidate)
 			if err == nil && matched {

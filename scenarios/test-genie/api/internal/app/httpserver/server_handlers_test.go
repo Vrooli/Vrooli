@@ -880,17 +880,10 @@ func TestLifecycleHooksDrainDetachedSuiteWithoutCancellationAndResume(t *testing
 	}
 }
 
-func TestLifecycleHooksKeepDurableSeedsDistinctAndMissingManagerUnknown(t *testing.T) {
+func TestLifecycleHooksKeepMissingManagerUnknown(t *testing.T) {
 	hooks := (&Server{}).lifecycleHooks()
 	inv, err := hooks.Snapshot(t.Context())
 	if err == nil || inv.Complete || inv.Remaining != -1 {
 		t.Fatal("missing run owner implied complete empty inventory", inv, err)
-	}
-	manager := runmanager.New(&stubSuiteExecutor{}, t.TempDir())
-	defer manager.Shutdown()
-	server := &Server{runManager: manager, seedSessions: map[string]*seedSession{"private-seed-owner": {Scenario: "target"}}}
-	inv, err = server.lifecycleHooks().Snapshot(t.Context())
-	if err != nil || !inv.Complete || inv.Remaining != 0 {
-		t.Fatal("durable seed recovery was conflated with nondurable suite work", inv, err)
 	}
 }

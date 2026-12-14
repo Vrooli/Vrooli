@@ -15,7 +15,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { GripVertical, X } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { useModalBehavior } from '../../hooks/useModalBehavior'
-import { useIsMobile } from '../../hooks/useMediaQuery'
+import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1';
 import { useSpatialScope, useGamepad } from "@vrooli/iframe-bridge/react";
 import { BottomSheet } from './bottom-sheet'
 
@@ -50,7 +50,7 @@ export function FloatingPanel({
   const dragOffset = useRef({ x: 0, y: 0 })
   const panelRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
-  const isMobile = useIsMobile()
+  const isMobile = useMediaQuery("(max-width: 768px)")
 
   // Escape to close (no scroll lock, no click-outside for non-modal panels).
   // On mobile the shared BottomSheet (via Dialog) owns all dismiss behavior.
@@ -148,7 +148,10 @@ export function FloatingPanel({
         isDragging && 'select-none cursor-grabbing',
         className,
       )}
-      style={{ left: position.x, top: position.y }}
+      style={{
+        left: String(position.x) + "px",
+        top: String(position.y) + "px",
+      }}
       role="dialog"
       aria-modal="false"
       aria-labelledby={titleId}
@@ -162,7 +165,7 @@ export function FloatingPanel({
         )}
         onMouseDown={handleDragStart}
       >
-        <GripVertical className="h-4 w-4 text-slate-400" />
+        <GripVertical className="h-4 w-4 text-app-muted-foreground" />
         <h2 id={titleId} className="text-sm font-semibold text-slate-100">
           {title}
         </h2>
@@ -173,7 +176,7 @@ export function FloatingPanel({
             onClose()
           }}
           onMouseDown={(e) => e.stopPropagation()}
-          className="ml-auto p-1 rounded text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors"
+          className="ml-auto p-1 rounded text-app-muted-foreground hover:text-slate-200 hover:bg-app-surface-muted transition-colors"
           aria-label="Close panel"
         >
           <X className="h-4 w-4" />

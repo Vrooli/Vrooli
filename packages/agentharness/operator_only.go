@@ -50,9 +50,15 @@ func rootUpdateOperatorCommand(args []string) string {
 	}
 	switch words[2] {
 	case "rebaseline":
-		// This exact form obtains a fresh verified-human Hub decision for the
-		// qualified images before the transition. Other forms remain operator-only.
-		if len(args) == 5 && args[3] != "" && !strings.HasPrefix(args[3], "-") && args[4] == "--hub" {
+		// A forced rebaseline is an explicitly supported recoverable operation:
+		// the CLI requires compensating controls before effects and restores the
+		// snapshot on failure. Keep the removed Hub syntax out of that path.
+		forced, unsupportedHub := false, false
+		for _, arg := range args {
+			forced = forced || arg == "--force"
+			unsupportedHub = unsupportedHub || arg == "--hub"
+		}
+		if forced && !unsupportedHub {
 			return ""
 		}
 		return "`vrooli runtime update rebaseline` crosses a root persistent-state contract change without automatic rollback; that is the operator's decision"

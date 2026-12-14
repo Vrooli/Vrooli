@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { AlertTriangle, CheckCircle2, MoreHorizontal } from "lucide-react";
 import type { StatusTone } from "@vrooli/react-component-library/StatusBadge/1";
 import { IconButton } from "@vrooli/react-component-library/IconButton/3";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import type { JoinRequest, Machine } from "../../api/machines";
 import { strings } from "../../consts/strings";
 import { humanAge } from "../machines/age";

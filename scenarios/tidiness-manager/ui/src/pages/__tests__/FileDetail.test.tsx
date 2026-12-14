@@ -51,7 +51,7 @@ describe("FileDetail", () => {
     // Check for spinner with status role
     const spinner = screen.getByRole("status");
     expect(spinner).toBeInTheDocument();
-    expect(spinner).toHaveAttribute("data-testid", "spinner");
+    expect(spinner).toHaveAttribute("data-testid", "primitives.spinner");
   });
 
   // [REQ:TM-UI-003] Test error state

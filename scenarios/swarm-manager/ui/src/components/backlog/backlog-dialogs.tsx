@@ -40,6 +40,7 @@ export function BacklogDialogs({
 
   return (
     <>
+      {handlers.deleteDialog}
       {item && (
         <BacklogFormDialog
           isOpen={ui.showEdit}

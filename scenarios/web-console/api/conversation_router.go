@@ -110,6 +110,11 @@ func (s *Server) AppendUserAt(ctx context.Context, promptText, targetSessionID, 
 // the session agent's own replies are summarised for playback; tool rows,
 // injected context and subagent threads never reach the summariser.
 func (s *Server) AppendTranscriptAt(ctx context.Context, role ConversationRole, text, targetSessionID, source string, occurredAt time.Time, class *agenttranscript.Classification) ConversationAppendResult {
+	return s.appendTranscript(ctx, role, text, targetSessionID, source, occurredAt, class, nil)
+}
+
+// Both capture paths publish and schedule speech only for newly stored rows.
+func (s *Server) appendTranscript(ctx context.Context, role ConversationRole, text, targetSessionID, source string, occurredAt time.Time, class *agenttranscript.Classification, native *NativeProvenance) ConversationAppendResult {
 	if strings.TrimSpace(targetSessionID) == "" {
 		result := conversationAppendFailure("conversation_target_missing", "No web-console terminal session was identified for this conversation event", source, "")
 		if role == ConversationRoleAssistant {
@@ -126,7 +131,13 @@ func (s *Server) AppendTranscriptAt(ctx context.Context, role ConversationRole, 
 		return result
 	}
 
-	event, result := s.conversations.AppendClassifiedEvent(ctx, targetSessionID, source, role, text, occurredAt, class)
+	var event ConversationEvent
+	var result ConversationAppendResult
+	if native != nil {
+		event, result = s.conversations.appendClassifiedNativeEvent(ctx, targetSessionID, source, string(role), text, native, occurredAt, class)
+	} else {
+		event, result = s.conversations.AppendClassifiedEvent(ctx, targetSessionID, source, role, text, occurredAt, class)
+	}
 	if result.Appended && !result.Duplicate {
 		// Publish to the global event channel immediately so the text lands in
 		// every subscribed client with no delay — audio is handled separately

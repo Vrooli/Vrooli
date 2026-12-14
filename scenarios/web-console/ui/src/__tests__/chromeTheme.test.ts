@@ -25,7 +25,7 @@ describe("chromeTheme controller", () => {
   it("does nothing visible until enabled (default chrome)", () => {
     chromeTheme.setConfig({ enabled: false, ownerSessionId: null, fallbackColor: null });
     expect(chromeColorVar()).toBe("");
-    expect(metaContent()).toBe("#0f172a");
+    expect(metaContent()).toBe("#102039");
   });
 
   it("applies the owner's fallback color when no detection has arrived", () => {
@@ -67,7 +67,7 @@ describe("chromeTheme controller", () => {
       expect(tokenVar(name)).toBe("");
     }
     expect(document.documentElement.dataset.wcAdaptiveChrome).toBeUndefined();
-    expect(metaContent()).toBe("#0f172a");
+    expect(metaContent()).toBe("#102039");
   });
 
   it("uses the derived secondary text as chrome foreground for light and dark tints", () => {

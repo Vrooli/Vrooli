@@ -141,7 +141,7 @@ func (a *conversationAdapter) SearchArchived(ctx context.Context, filter convers
 		createdAfter = parsed
 	}
 	found, err := a.srv.conversations.SearchArchived(ctx, ArchivedConversationSearchFilter{
-		ConversationSearchQuery: repoSearchQuery(filter.SearchQuery), AgentType: filter.AgentType, CreatedAfter: createdAfter,
+		ConversationSearchQuery: repoSearchQuery(filter.SearchQuery), AgentType: filter.AgentType, Harnesses: filter.Harnesses, CreatedAfter: createdAfter,
 	})
 	if err != nil {
 		return conversationH.ArchivedSearchResult{}, err

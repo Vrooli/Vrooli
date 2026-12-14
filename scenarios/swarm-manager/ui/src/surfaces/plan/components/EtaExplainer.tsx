@@ -29,12 +29,12 @@ function InputCell({ label, value }: { label: string; value: ReactNode }) {
 
 export function EtaExplainerContent({ band }: { band: EtaExplainerBand }) {
   const basisCopy = BASIS_DESCRIPTIONS[band.basis] ?? BASIS_DESCRIPTIONS.mixed;
-  const confidenceTone = CONFIDENCE_TONE[band.confidence] ?? "text-slate-400";
+  const confidenceTone = CONFIDENCE_TONE[band.confidence] ?? "text-app-muted-foreground";
   return (
     <div className="space-y-3" data-testid="eta-explainer">
-      <p className="text-slate-400">The completion band comes from a Monte-Carlo simulation over the remaining work. Each trial draws a duration per pending item from its effort-class distribution, then takes <span className="font-medium text-slate-200">max(longest dependency chain, total work ÷ execute lanes)</span>. <span className="font-medium text-slate-200">p50</span> and <span className="font-medium text-slate-200">p80</span> are the 50th and 80th percentiles across those trials.</p>
+      <p className="text-app-muted-foreground">The completion band comes from a Monte-Carlo simulation over the remaining work. Each trial draws a duration per pending item from its effort-class distribution, then takes <span className="font-medium text-slate-200">max(longest dependency chain, total work ÷ execute lanes)</span>. <span className="font-medium text-slate-200">p50</span> and <span className="font-medium text-slate-200">p80</span> are the 50th and 80th percentiles across those trials.</p>
       <dl className="grid grid-cols-2 gap-2"><InputCell label="p50" value={band.p50Label} /><InputCell label="p80" value={band.p80Label} /><InputCell label="Remaining" value={`${band.remainingItems.toLocaleString()} items`} /><InputCell label="Execute lanes" value={band.laneCapacity} /></dl>
-      <div className="rounded border border-slate-800 bg-slate-950/40 p-2"><p className="text-slate-300">Basis: <span className="font-medium text-slate-100">{band.basisLabel}</span>{" · "}<span className={cn("font-medium capitalize", confidenceTone)}>{band.confidence} confidence</span></p><p className="mt-1 text-slate-400">{basisCopy}</p></div>
+      <div className="rounded border border-slate-800 bg-slate-950/40 p-2"><p className="text-slate-300">Basis: <span className="font-medium text-slate-100">{band.basisLabel}</span>{" · "}<span className={cn("font-medium capitalize", confidenceTone)}>{band.confidence} confidence</span></p><p className="mt-1 text-app-muted-foreground">{basisCopy}</p></div>
     </div>
   );
 }

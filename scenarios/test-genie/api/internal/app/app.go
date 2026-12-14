@@ -45,7 +45,6 @@ func NewServer() (*httpserver.Server, error) {
 		RemediationService:  deps.RemediationService,
 		RemediationLauncher: deps.RemediationLauncher,
 		RequirementsSyncer:  deps.RequirementsSyncer,
-		PlaybooksClaims:     deps.PlaybooksClaims,
 		EligibilityService:  deps.EligibilityService,
 		RunsService:         deps.RunsService,
 		ValidationService:   deps.ValidationService,

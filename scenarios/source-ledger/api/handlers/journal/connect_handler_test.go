@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
 
+	"source-ledger/internal/classification"
 	internaljournal "source-ledger/internal/journal"
 	"source-ledger/internal/policy"
 	"source-ledger/internal/testutil/mocks"
@@ -117,6 +118,15 @@ func TestConnectHandlerValidatesAndMapsMissingEntry(t *testing.T) {
 	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 	_, err = h.GetEntry(context.Background(), connect.NewRequest(&journalv1.GetEntryRequest{Id: "missing"}))
 	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+}
+
+func TestListClassificationNoticesRejectsUnknownCategory(t *testing.T) {
+	h := newHandler(t)
+	h.classifier = classification.NewService(nil, nil, []classification.Category{{ID: "known-category"}})
+	_, err := h.ListClassificationNotices(context.Background(), connect.NewRequest(
+		&journalv1.ListClassificationNoticesRequest{Scope: "agent-memory", CategoryId: "unknown-category", Limit: 100},
+	))
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 }
 
 func TestGetImportedEntryByScopedStableIdentity(t *testing.T) {

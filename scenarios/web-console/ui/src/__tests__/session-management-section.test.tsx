@@ -56,7 +56,6 @@ const mockStoreState = {
   setActivePane: vi.fn(),
   setPaneColor: vi.fn(),
   renamePaneById: vi.fn(),
-  resetLayout: vi.fn(),
   setSidebarView: vi.fn(),
 };
 

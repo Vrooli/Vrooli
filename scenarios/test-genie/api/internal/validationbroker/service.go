@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -49,6 +50,12 @@ type EvidenceDeclarationResolver interface {
 	ResolveEvidenceProducer(context.Context, string, string, string) (*validationv1.PinnedEvidenceProducer, error)
 }
 
+// QualificationReadinessReporter writes LPBS terminal evidence through the
+// existing Test Genie -> Deployment Manager owner direction.
+type QualificationReadinessReporter interface {
+	ReportEvidenceProduction(context.Context, *validationv1.ValidationReceipt, *validationv1.ValidationIntent) error
+}
+
 // RetainedEvidenceAdmission owns exact catalog verification and existing run
 // pin leases. A missing implementation must fail closed for bound evidence.
 type RetainedEvidenceAdmission interface {
@@ -78,17 +85,18 @@ func IsInvalidRetainedEvidence(err error) bool {
 // driven and a client context never owns producer work.
 type Service struct {
 	validationconnect.UnimplementedValidationServiceHandler
-	repo                 ReceiptRepository
-	aborter              WorkAborter
-	producer             WorkProducer
-	identity             IdentityResolver
-	evidenceDeclarations EvidenceDeclarationResolver
-	retainedEvidence     RetainedEvidenceAdmission
-	shadows              ShadowRepository
-	mu                   sync.Mutex
-	waiters              map[string]map[string]chan waitSignal
-	drivers              map[string]bool
-	reattachDelay        time.Duration
+	repo                   ReceiptRepository
+	aborter                WorkAborter
+	producer               WorkProducer
+	identity               IdentityResolver
+	evidenceDeclarations   EvidenceDeclarationResolver
+	retainedEvidence       RetainedEvidenceAdmission
+	qualificationReadiness QualificationReadinessReporter
+	shadows                ShadowRepository
+	mu                     sync.Mutex
+	waiters                map[string]map[string]chan waitSignal
+	drivers                map[string]bool
+	reattachDelay          time.Duration
 }
 
 type ShadowRepository interface {
@@ -115,6 +123,12 @@ func (s *Service) SetEvidenceDeclarationResolver(resolver EvidenceDeclarationRes
 
 func (s *Service) SetRetainedEvidenceAdmission(admission RetainedEvidenceAdmission) {
 	s.retainedEvidence = admission
+}
+
+func (s *Service) SetQualificationReadinessReporter(reporter QualificationReadinessReporter) {
+	if s != nil {
+		s.qualificationReadiness = reporter
+	}
 }
 
 // ResolveSourceIdentity is the read-only owner seam for workflows that need
@@ -185,6 +199,17 @@ func (s *Service) CreateValidation(ctx context.Context, req *connect.Request[val
 	if intent != nil {
 		intent = proto.Clone(intent).(*validationv1.ValidationIntent)
 	}
+	if intent != nil && intent.GetS2DCandidateArtifact() != nil {
+		if err := validateReleaseQualificationBinding(intent.GetReleaseQualification()); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+		if err := validateS2DCandidateArtifactBinding(intent.GetS2DCandidateArtifact(), intent.GetReleaseQualification()); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+	}
+	if intent != nil && intent.GetCloudTargetVerification() != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("cloud target verification is accepted only through CreateEvidenceProduction"))
+	}
 	if intent != nil && (intent.GetPurpose() == validationv1.ValidationPurpose_VALIDATION_PURPOSE_EVIDENCE_PRODUCTION || intent.GetPinnedEvidenceProducer() != nil) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("evidence production requires CreateEvidenceProduction"))
 	}
@@ -212,9 +237,29 @@ func (s *Service) CreateValidation(ctx context.Context, req *connect.Request[val
 }
 
 func (s *Service) CreateEvidenceProduction(ctx context.Context, req *connect.Request[validationv1.CreateEvidenceProductionRequest]) (*connect.Response[validationv1.CreateEvidenceProductionResponse], error) {
-	request := req.Msg
-	if request == nil {
+	if req == nil || req.Msg == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("evidence production request is required"))
+	}
+	request := req.Msg
+	if err := validateReleaseQualificationBinding(request.GetReleaseQualification()); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	if request.GetS2DCandidateArtifact() != nil {
+		if err := validateS2DCandidateArtifactBinding(request.GetS2DCandidateArtifact(), request.GetReleaseQualification()); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+	}
+	if request.GetCloudTargetVerification() != nil {
+		if err := validateCloudTargetVerification(request.GetCloudTargetVerification(), request.GetReleaseQualification(), request.GetExpectedCandidateIdentity(), request.GetS2DCandidateArtifact()); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+	}
+	qualification := request.GetReleaseQualification()
+	if qualification.GetScenario() != strings.TrimSpace(request.GetCandidateScenario()) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("release qualification scenario must match candidate_scenario"))
+	}
+	if request.GetExpectedCandidateIdentity() == nil || strings.TrimSpace(request.GetExpectedCandidateIdentity().GetCommit()) == "" || request.GetExpectedCandidateIdentity().GetCommit() != qualification.GetCandidateCommit() {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("release qualification candidate_commit must match expected candidate source identity"))
 	}
 	// Resolve a durable key before touching the mutable provider declaration or
 	// host containment. Replays compare only the original typed request.
@@ -224,6 +269,9 @@ func (s *Service) CreateEvidenceProduction(ctx context.Context, req *connect.Req
 			return nil, connectError(replayErr)
 		}
 		if receipt != nil {
+			if reportErr := s.reportTerminalQualification(ctx, receipt); reportErr != nil {
+				return nil, connect.NewError(connect.CodeUnavailable, reportErr)
+			}
 			return connect.NewResponse(&validationv1.CreateEvidenceProductionResponse{Receipt: receipt}), nil
 		}
 	}
@@ -242,6 +290,9 @@ func (s *Service) CreateEvidenceProduction(ctx context.Context, req *connect.Req
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
+	if request.GetCloudTargetVerification() != nil && (pinned.GetProvider() != request.GetCandidateScenario() || pinned.GetProducer() != "target-journey-verification") {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("cloud target verification requires the candidate scenario's pinned target-journey-verification producer"))
+	}
 	if err := execution.CheckEvidenceProducerContainment(ctx); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
@@ -255,23 +306,195 @@ func (s *Service) CreateEvidenceProduction(ctx context.Context, req *connect.Req
 	pinned.SourceIdentity = sourceIdentity.GetIdentity()
 	intent := &validationv1.ValidationIntent{
 		SchemaVersion: ReceiptSchemaVersion, IdempotencyKey: request.GetIdempotencyKey(), CallerScenario: request.GetCallerScenario(), CallerExecutionId: request.GetCallerExecutionId(), PlanId: request.GetPlanId(),
-		CandidateEvidence:      cloneCandidateEvidence(request.GetCandidateEvidence()),
-		Targets:                []*commonv1.ValidationTarget{{Kind: commonv1.ValidationTargetKind_VALIDATION_TARGET_KIND_SCENARIO, Id: request.GetCandidateScenario()}},
-		Purpose:                validationv1.ValidationPurpose_VALIDATION_PURPOSE_EVIDENCE_PRODUCTION,
-		RequiredStrength:       validationv1.ValidationStrength_VALIDATION_STRENGTH_TARGETED,
-		ExpectedIdentity:       proto.Clone(request.GetExpectedCandidateIdentity()).(*validationv1.SourceIdentity),
-		ContentInputs:          []*validationv1.ContentInputRoot{{Name: "candidate", Root: "scenarios/" + request.GetCandidateScenario(), Selections: []*validationv1.InputSelection{{Glob: "**", Required: true}}}},
-		EvidencePolicy:         &validationv1.EvidencePolicy{},
-		ReusePolicy:            &validationv1.ReusePolicy{Mode: validationv1.ReuseMode_REUSE_MODE_NEVER},
-		ConcurrencyPolicy:      &validationv1.ConcurrencyPolicy{Mode: validationv1.ConcurrencyMode_CONCURRENCY_MODE_EXCLUSIVE},
-		DeadlinePolicy:         &validationv1.DeadlinePolicy{MaximumAttempts: 1},
-		PinnedEvidenceProducer: pinned,
+		CandidateEvidence:       cloneCandidateEvidence(request.GetCandidateEvidence()),
+		ReleaseQualification:    cloneReleaseQualificationBinding(request.GetReleaseQualification()),
+		S2DCandidateArtifact:    cloneS2DCandidateArtifactBinding(request.GetS2DCandidateArtifact()),
+		CloudTargetVerification: cloneCloudTargetVerification(request.GetCloudTargetVerification()),
+		Targets:                 []*commonv1.ValidationTarget{{Kind: commonv1.ValidationTargetKind_VALIDATION_TARGET_KIND_SCENARIO, Id: request.GetCandidateScenario()}},
+		Purpose:                 validationv1.ValidationPurpose_VALIDATION_PURPOSE_EVIDENCE_PRODUCTION,
+		RequiredStrength:        validationv1.ValidationStrength_VALIDATION_STRENGTH_TARGETED,
+		ExpectedIdentity:        proto.Clone(request.GetExpectedCandidateIdentity()).(*validationv1.SourceIdentity),
+		ContentInputs:           []*validationv1.ContentInputRoot{{Name: "candidate", Root: "scenarios/" + request.GetCandidateScenario(), Selections: []*validationv1.InputSelection{{Glob: "**", Required: true}}}},
+		EvidencePolicy:          &validationv1.EvidencePolicy{},
+		ReusePolicy:             &validationv1.ReusePolicy{Mode: validationv1.ReuseMode_REUSE_MODE_NEVER},
+		ConcurrencyPolicy:       &validationv1.ConcurrencyPolicy{Mode: validationv1.ConcurrencyMode_CONCURRENCY_MODE_EXCLUSIVE},
+		DeadlinePolicy:          &validationv1.DeadlinePolicy{MaximumAttempts: 1},
+		PinnedEvidenceProducer:  pinned,
 	}
 	receipt, err := s.createValidation(ctx, intent)
 	if err != nil {
 		return nil, err
 	}
+	if err := s.reportTerminalQualification(ctx, receipt); err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, err)
+	}
 	return connect.NewResponse(&validationv1.CreateEvidenceProductionResponse{Receipt: receipt}), nil
+}
+
+func validateS2DCandidateArtifactBinding(binding *validationv1.S2DCandidateArtifactBinding, release *validationv1.ReleaseQualificationIdentity) error {
+	if binding == nil || release == nil || binding.GetQualification() == nil {
+		return errors.New("S2D candidate artifact, qualification, and release identity are required")
+	}
+	for name, value := range map[string]string{"object_id": binding.GetObjectId(), "target_artifact_digest": binding.GetTargetArtifactDigest(), "source_release_digest": binding.GetSourceReleaseDigest(), "target": binding.GetTarget(), "platform": binding.GetPlatform()} {
+		if strings.TrimSpace(value) == "" || value != strings.TrimSpace(value) {
+			return fmt.Errorf("S2D candidate artifact %s is required", name)
+		}
+		if name == "object_id" && strings.ContainsAny(value, "/\\?#") {
+			return errors.New("S2D object_id must be opaque and path-free")
+		}
+	}
+	digest := binding.GetTargetArtifactDigest()
+	if !validSHA256Digest(digest) {
+		return errors.New("S2D target artifact digest must be sha256:<64 lowercase hex characters>")
+	}
+	sourceDigest := binding.GetSourceReleaseDigest()
+	if len(sourceDigest) != 64 {
+		return errors.New("S2C source_release_digest must be 64 lowercase hexadecimal characters")
+	}
+	for _, c := range sourceDigest {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return errors.New("S2C source_release_digest must be 64 lowercase hexadecimal characters")
+		}
+	}
+	q := binding.GetQualification()
+	for name, value := range map[string]string{"scenario": q.GetScenario(), "profile_id": q.GetProfileId(), "candidate_commit": q.GetCandidateCommit(), "artifact_manifest_digest": q.GetArtifactManifestDigest(), "target": q.GetTarget(), "channel": q.GetChannel(), "candidate_id": q.GetCandidateId(), "destination_revision_id": q.GetDestinationRevisionId()} {
+		if strings.TrimSpace(value) == "" || value != strings.TrimSpace(value) {
+			return fmt.Errorf("S2D qualification %s is required", name)
+		}
+	}
+	if q.GetPolicyVersion() <= 0 || q.GetAuthorizationEpoch() == 0 || binding.GetTarget() != q.GetTarget() {
+		return errors.New("S2D candidate artifact target/platform and qualification identity are incomplete")
+	}
+	targetAdmitted := false
+	for _, target := range release.GetTargets() {
+		if target == binding.GetTarget() {
+			targetAdmitted = true
+			break
+		}
+	}
+	if !targetAdmitted {
+		return errors.New("S2D candidate artifact target is outside the admitted release targets")
+	}
+	if q.GetScenario() != release.GetScenario() || q.GetProfileId() != release.GetProfileId() || q.GetCandidateCommit() != release.GetCandidateCommit() || q.GetChannel() != release.GetChannel() || q.GetPolicyVersion() != release.GetPolicyVersion() || q.GetCandidateId() != release.GetCandidateId() || q.GetDestinationRevisionId() != release.GetDestinationRevisionId() || q.GetAuthorizationEpoch() != release.GetAuthorizationEpoch() {
+		return errors.New("S2D qualification identity differs from the admitted release qualification")
+	}
+	return nil
+}
+
+func validSHA256Digest(value string) bool {
+	if len(value) != len("sha256:")+64 || !strings.HasPrefix(value, "sha256:") {
+		return false
+	}
+	for _, c := range value[len("sha256:"):] {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+func cloneS2DCandidateArtifactBinding(value *validationv1.S2DCandidateArtifactBinding) *validationv1.S2DCandidateArtifactBinding {
+	if value == nil {
+		return nil
+	}
+	return proto.Clone(value).(*validationv1.S2DCandidateArtifactBinding)
+}
+
+func (s *Service) reportTerminalQualification(ctx context.Context, receipt *validationv1.ValidationReceipt) error {
+	if receipt == nil || !terminal(receipt.GetState()) || receipt.GetReleaseQualification().GetScenario() != "landing-page-business-suite" || receipt.GetCloudTargetVerification() != nil {
+		return nil
+	}
+	if s.qualificationReadiness == nil {
+		return errors.New("LPBS terminal qualification readiness reporter is unavailable")
+	}
+	intent, err := s.repo.GetIntent(ctx, receipt.GetReceiptId())
+	if err != nil {
+		return fmt.Errorf("load LPBS terminal qualification intent: %w", err)
+	}
+	if err := s.qualificationReadiness.ReportEvidenceProduction(ctx, receipt, intent); err != nil {
+		return err
+	}
+	return nil
+}
+
+func validateReleaseQualificationBinding(binding *validationv1.ReleaseQualificationIdentity) error {
+	if binding == nil {
+		return errors.New("release qualification identity is required")
+	}
+	for name, value := range map[string]string{
+		"scenario": binding.GetScenario(), "profile_id": binding.GetProfileId(),
+		"candidate_commit": binding.GetCandidateCommit(), "artifact_digest": binding.GetArtifactDigest(),
+		"channel": binding.GetChannel(), "candidate_id": binding.GetCandidateId(),
+		"destination_revision_id": binding.GetDestinationRevisionId(),
+	} {
+		if strings.TrimSpace(value) == "" {
+			return fmt.Errorf("release qualification identity %s is required", name)
+		}
+	}
+	if binding.GetPolicyVersion() <= 0 || binding.GetAuthorizationEpoch() == 0 || len(binding.GetTargets()) == 0 {
+		return errors.New("release qualification identity requires targets, positive policy_version, and authorization_epoch")
+	}
+	seen := make(map[string]struct{}, len(binding.GetTargets()))
+	for _, target := range binding.GetTargets() {
+		target = strings.TrimSpace(target)
+		if target == "" {
+			return errors.New("release qualification identity contains an empty target")
+		}
+		if _, ok := seen[target]; ok {
+			return fmt.Errorf("release qualification identity contains duplicate target %q", target)
+		}
+		seen[target] = struct{}{}
+	}
+	return nil
+}
+
+func validateCloudTargetVerification(binding *validationv1.CloudTargetVerification, release *validationv1.ReleaseQualificationIdentity, candidate *validationv1.SourceIdentity, artifact *validationv1.S2DCandidateArtifactBinding) error {
+	if binding == nil || release == nil || candidate == nil || artifact == nil {
+		return errors.New("cloud target verification requires candidate, release qualification, and S2D artifact identities")
+	}
+	if err := validateS2DCandidateArtifactBinding(artifact, release); err != nil {
+		return fmt.Errorf("cloud target verification candidate/release join: %w", err)
+	}
+	if strings.TrimSpace(binding.GetDeploymentId()) == "" || strings.TrimSpace(binding.GetTargetKey()) == "" {
+		return errors.New("cloud target verification deployment_id and target_key are required")
+	}
+	u, err := url.Parse(binding.GetHttpsOrigin())
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
+		return errors.New("cloud target verification requires an HTTPS origin without credentials, path, query, or fragment")
+	}
+	if binding.GetExpectedS2CReleaseDigest() == "" || binding.GetExpectedS2CReleaseDigest() != artifact.GetSourceReleaseDigest() {
+		return errors.New("cloud target verification S2C release digest must match the admitted S2D source_release_digest")
+	}
+	bundle := binding.GetExpectedDeployedBundleSha256()
+	if len(bundle) != 64 {
+		return errors.New("cloud target verification expected deployed bundle SHA256 must be 64 hexadecimal characters")
+	}
+	for _, c := range bundle {
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+			return errors.New("cloud target verification expected deployed bundle SHA256 must be lowercase hexadecimal")
+		}
+	}
+	if candidate.GetCommit() == "" || candidate.GetCommit() != release.GetCandidateCommit() {
+		return errors.New("cloud target verification candidate identity does not join release qualification")
+	}
+	found := false
+	for _, target := range release.GetTargets() {
+		if target == binding.GetTargetKey() {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return errors.New("cloud target verification target_key is outside release qualification targets")
+	}
+	return nil
+}
+
+func cloneCloudTargetVerification(value *validationv1.CloudTargetVerification) *validationv1.CloudTargetVerification {
+	if value == nil {
+		return nil
+	}
+	return proto.Clone(value).(*validationv1.CloudTargetVerification)
 }
 
 func (s *Service) createValidation(ctx context.Context, intent *validationv1.ValidationIntent) (*validationv1.ValidationReceipt, error) {
@@ -476,6 +699,9 @@ func (s *Service) GetValidation(ctx context.Context, req *connect.Request[valida
 	if err != nil {
 		return nil, connectError(err)
 	}
+	if err := s.reportTerminalQualification(ctx, receipt); err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, err)
+	}
 	return connect.NewResponse(&validationv1.GetValidationResponse{Receipt: receipt}), nil
 }
 
@@ -510,6 +736,9 @@ func (s *Service) WaitValidation(ctx context.Context, req *connect.Request[valid
 	}
 	afterRevision := req.Msg.GetAfterRevision()
 	if terminal(receipt.GetState()) || (afterRevision > 0 && receipt.GetRevision() > afterRevision) {
+		if err := s.reportTerminalQualification(ctx, receipt); err != nil {
+			return nil, connect.NewError(connect.CodeUnavailable, err)
+		}
 		return connect.NewResponse(&validationv1.WaitValidationResponse{Receipt: receipt}), nil
 	}
 	signal, err := s.registerWaiter(receiptID, waitID)
@@ -523,6 +752,9 @@ func (s *Service) WaitValidation(ctx context.Context, req *connect.Request[valid
 		return nil, connectError(err)
 	}
 	if terminal(receipt.GetState()) || (afterRevision > 0 && receipt.GetRevision() > afterRevision) {
+		if err := s.reportTerminalQualification(ctx, receipt); err != nil {
+			return nil, connect.NewError(connect.CodeUnavailable, err)
+		}
 		return connect.NewResponse(&validationv1.WaitValidationResponse{Receipt: receipt}), nil
 	}
 	waitFor := 30 * time.Second
@@ -550,6 +782,9 @@ func (s *Service) WaitValidation(ctx context.Context, req *connect.Request[valid
 		}
 		response.Receipt = receipt
 		if response.GetWaitCancelled() || response.GetTimedOut() || terminal(receipt.GetState()) || (afterRevision > 0 && receipt.GetRevision() > afterRevision) {
+			if err := s.reportTerminalQualification(context.WithoutCancel(ctx), receipt); err != nil {
+				return nil, connect.NewError(connect.CodeUnavailable, err)
+			}
 			return connect.NewResponse(response), nil
 		}
 		// With no revision cursor, WaitValidation is the terminal await used by
@@ -725,6 +960,9 @@ func (s *Service) Transition(ctx context.Context, receiptID string, next validat
 			}
 			if propagateErr != nil {
 				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("propagate terminal receipt: %w", propagateErr))
+			}
+			if reportErr := s.reportTerminalQualification(ctx, receipt); reportErr != nil {
+				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("report LPBS terminal qualification: %w", reportErr))
 			}
 			if cleanupErr != nil {
 				return receipt, cleanupErr

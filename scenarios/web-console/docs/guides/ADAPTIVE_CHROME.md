@@ -1,8 +1,8 @@
 # Adaptive App Chrome
 
 The web-console can tint its surrounding **chrome and content shell** — the iOS
-status-bar / notch region, the top app bar, the bottom mobile toolbar, the tab
-bar, the desktop sidebar, and token-driven content surfaces such as Messages —
+status-bar / notch region, the top app bar, the bottom mobile toolbar, the
+sidebar, and token-driven content surfaces such as Messages —
 to match the **background color actually displayed in the focused terminal
 pane**. When a full-screen TUI (e.g. the Grok interactive CLI) repaints the
 terminal interior, the shell follows, closing the visual seam between terminal
@@ -13,9 +13,8 @@ surface.
 
 ## When it applies
 
-- **Only in single-focus display modes** (`Tabs` and `Sidebar`), where exactly
-  one pane is visible. In `Grid` mode multiple panes are shown and no single pane
-  owns the chrome, so the default slate chrome is kept.
+- The focused pane owns the chrome while the workspace displays one active
+  pane. The sidebar remains available for session navigation.
 - Controlled by **Settings → Workspace → Adaptive chrome** (default **on**;
   persisted in the workspace store). Turn it off to keep the static slate chrome.
 
@@ -125,12 +124,12 @@ clearance as internal toolbar/drawer padding; tint layers supply color only.
   disqualifies it, and so does any box 10px or thinner. When no bar qualifies,
   the installed app draws its blurred scroll-edge effect over roughly the top
   40pt, header included.
-  - **Top:** `TopSafeArea` is the bar. It is `position: sticky` (which lays out
-    as before in the non-scrolling column) and its first child is the opaque
-    `StatusBarFill`, so WebKit extends the strip's colour under the status bar.
-    The fixed full-screen `body` cannot serve, because it is viewport-sized. A
-    top sliver did not serve either: at 4px it is below the 10px floor, and
-    restoring one on 2026-11-26 left the blur in place on the phone.
+  - **Top:** Installed iOS uses an empty fixed 11px element above overlays.
+    It follows the chrome colour, clips paint to empty text and passes touches
+    through. The sticky header alone still blurred on device (IMG_3321),
+    and a sheet can obscure it (IMG_3322). Keep the sticky header for tabs.
+    See [device examples](https://github.com/rexdotsh/ios-pwa-top-blur).
+    Confirm both states on a physical phone after a cold launch.
   - **Bottom:** a 4px fixed sliver remains while adaptive chrome is active. It
     sits **behind** app chrome (`z-index: 0`) so it never overpaints a bar that
     already reaches the edge.

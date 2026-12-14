@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Archive,
   ChevronDown,
@@ -7,7 +7,6 @@ import {
   Focus,
   FolderOpen,
   MoreVertical,
-  RotateCcw,
   TerminalSquare,
   Timer,
   Trash2,
@@ -28,7 +27,7 @@ import { getSessionDefaults, updateSessionDefaults } from "../../api/settings";
 import { fetchCapabilities } from "../../api/capabilities";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { cn } from "../../lib/classnames";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";
 import { Skeleton } from "@vrooli/react-component-library/Skeleton/1";
@@ -577,7 +576,6 @@ export default function SessionManagementSection({
   const setActivePane = useWorkspaceStore((state) => state.setActivePane);
   const setPaneColor = useWorkspaceStore((state) => state.setPaneColor);
   const renamePaneById = useWorkspaceStore((state) => state.renamePaneById);
-  const resetLayout = useWorkspaceStore((state) => state.resetLayout);
   const { syncActivePane, syncPaneOrder, syncPaneUpdate } = useWorkspaceSync();
 
   const [editingName, setEditingName] = useState<string | null>(null);
@@ -636,10 +634,7 @@ export default function SessionManagementSection({
     <>
       <SettingsList layout="aligned" variant="flush"
         density={isMobile ? "compact" : "comfortable"}
-        style={{
-          "--rcl-settings-section-gap": isMobile ? "1.25rem" : undefined,
-          "--rcl-settings-group-gap": isMobile ? "0.5rem" : undefined,
-        } as CSSProperties}
+        className={isMobile ? "[--rcl-settings-section-gap:1.25rem] [--rcl-settings-group-gap:0.5rem]" : undefined}
       >
         {!isMobile && (
           <SettingsList.Intro
@@ -664,16 +659,6 @@ export default function SessionManagementSection({
                   {t(strings.settings.sessionsSection.openTerminalsHint)}
                 </div>
               </div>
-              <Button
-                data-testid="sessions-reset-layout"
-                variant="secondary"
-                size="sm"
-                className="h-9 shrink-0 px-3 text-xs"
-                onClick={resetLayout}
-              >
-                <RotateCcw className="me-1 h-3 w-3" />
-                {t(strings.settings.sessionsSection.resetLayout)}
-              </Button>
             </div>
 
             {policyError && <div data-testid="sessions-policy-error"><ErrorBanner error={policyError} onDismiss={() => setPolicyError(null)} /></div>}

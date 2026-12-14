@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/vrooli/cli-core/agenttranscript"
+	"web-console/backends/claude"
 	"web-console/internal/dbx"
 )
 
@@ -55,6 +56,7 @@ func NativeArchiveRootsFromHome(home string) NativeArchiveRoots {
 		roots[format.Harness] = agenttranscript.HomeRootPaths(home, format.Harness)
 	}
 	if strings.TrimSpace(home) != "" {
+		roots[agenttranscript.HarnessClaude] = []string{claude.ProjectsRoot(home)}
 		dataHome := strings.TrimSpace(os.Getenv("XDG_DATA_HOME"))
 		if dataHome == "" {
 			dataHome = filepath.Join(home, ".local", "share")

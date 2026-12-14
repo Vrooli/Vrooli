@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"strings"
 	"sync"
 	"unsafe"
 
@@ -183,7 +182,10 @@ func defaultPTYFactory(spec pty.LaunchSpec) (pty.PTY, error) {
 		return nil, fmt.Errorf("create ConPTY process attributes: %w", err)
 	}
 	defer attrs.Delete()
-	if err := attrs.Update(windows.PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, unsafe.Pointer(&console), unsafe.Sizeof(console)); err != nil {
+	// This attribute takes the opaque HPCON itself, not the address of the
+	// local handle variable (Microsoft's Creating a Pseudoconsole Session).
+	hpc := *(*unsafe.Pointer)(unsafe.Pointer(&console))
+	if err := attrs.Update(windows.PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, hpc, unsafe.Sizeof(console)); err != nil {
 		windows.ClosePseudoConsole(console)
 		_ = windows.CloseHandle(inputWrite)
 		_ = windows.CloseHandle(outputRead)
@@ -197,14 +199,14 @@ func defaultPTYFactory(spec pty.LaunchSpec) (pty.PTY, error) {
 		_ = windows.CloseHandle(outputRead)
 		return nil, fmt.Errorf("encode shell command: %w", err)
 	}
-	environment, workingDir, err := prepareSessionEnvironment(buildSessionEnv(spec), resolveLaunchDir(spec))
+	environment, workingDir, err := prepareSessionEnvironment(buildBaseSessionEnv(spec), resolveLaunchDir(spec))
 	if err != nil {
 		windows.ClosePseudoConsole(console)
 		_ = windows.CloseHandle(inputWrite)
 		_ = windows.CloseHandle(outputRead)
 		return nil, fmt.Errorf("resolve ConPTY launch context: %w", err)
 	}
-	envBlock, err := windows.UTF16FromString(strings.Join(environment, "\x00") + "\x00")
+	envBlock, err := conPTYEnvironmentBlock(environment)
 	if err != nil {
 		windows.ClosePseudoConsole(console)
 		_ = windows.CloseHandle(inputWrite)
@@ -258,48 +260,3 @@ func resolveLaunchDir(spec pty.LaunchSpec) string {
 }
 
 func exitCodeOnce(*exec.Cmd) int { return -1 }
-
-func ensureTermEnv(env []string) []string {
-	const term = "TERM=xterm-256color"
-	for i, entry := range env {
-		if len(entry) >= 5 && entry[:5] == "TERM=" {
-			env[i] = term
-			return env
-		}
-	}
-	return append(env, term)
-}
-
-func filterServiceEnv(env []string) []string {
-	filtered := make([]string, 0, len(env))
-	for _, entry := range env {
-		name, _, ok := strings.Cut(entry, "=")
-		if ok && name == "VROOLI_AGENT_IDENTITY_TOKEN" {
-			continue
-		}
-		filtered = append(filtered, entry)
-	}
-	return filtered
-}
-
-func applySessionEnv(base []string, extra map[string]string) []string {
-	result := append([]string(nil), base...)
-	for name, value := range extra {
-		found := false
-		for i, entry := range result {
-			if len(entry) > len(name) && entry[:len(name)] == name && entry[len(name)] == '=' {
-				result[i] = name + "=" + value
-				found = true
-				break
-			}
-		}
-		if !found {
-			result = append(result, name+"="+value)
-		}
-	}
-	return result
-}
-
-func buildSessionEnv(spec pty.LaunchSpec) []string {
-	return applySessionEnv(ensureTermEnv(filterServiceEnv(os.Environ())), spec.Env)
-}

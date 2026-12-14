@@ -1,19 +1,16 @@
-import { CodingBackup } from "./CodingBackup";
-import { lazy, memo, Profiler, Suspense, useCallback, useEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { lazy, memo, Profiler, Suspense, useCallback, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { strings } from "../consts/strings";
-import { useConversationStore, getSessionUnreadCount } from "../stores/useConversationStore";
+import { CodingBackup } from "./CodingBackup";
 import { useMessagesViewStore, type PaneViewMode } from "../stores/useMessagesViewStore";
 import type { PaneMetadata } from "../stores/useWorkspaceStore";
-import { cn } from "../lib/classnames";
 import type { PlaybackFocusRequest, PlaybackVersion } from "../domains/tts-playback/types";
 import type { ConversationEvent } from "../api/conversation";
 import type { TerminalPaneHandle } from "./TerminalPane";
 import { ENTER_KEY } from "../consts/toolbar-keys";
 import { onProfilerRender } from "../lib/profiler";
-import ErrorBoundary from "./ErrorBoundary";
+import ErrorBoundary from "./AppErrorBoundary";
 import TerminalPane from "./TerminalPane";
-import TerminalHeader from "./TerminalHeader";
 const MessagesPane = lazy(() => import("./MessagesPane"));
 import type { PreviewSourceContext } from "@vrooli/file-viewer";
 import type { SummarizationLevel } from "./tts/PlaybackModeControl";
@@ -21,13 +18,7 @@ import type { SummarizationLevel } from "./tts/PlaybackModeControl";
 interface WorkspacePaneShellProps {
   onRestarted?: (sessionId: string) => void;
   paneMeta: PaneMetadata;
-  layoutMode: "grid" | "tabs";
-  gridColumn?: string;
-  gridRow?: string;
-  paneIndex?: number;
   isActive: boolean;
-  isBeingDragged?: boolean;
-  isDropTarget?: boolean;
   isVisible?: boolean;
   isTtsSpeaking: boolean;
   activeSpeakingEventId: string | null;
@@ -40,20 +31,14 @@ interface WorkspacePaneShellProps {
   onChangeLevel: (sessionId: string, eventId: string, level: SummarizationLevel) => void;
   selectedVersionForEvent: (sessionId: string, event: ConversationEvent) => PlaybackVersion;
   playbackFocusRequest: PlaybackFocusRequest | null;
-  onActivate: (sessionId: string) => void;
-  onRequestClose: (sessionId: string) => void;
   /** Open the handoff composer from this pane, with a payload. */
   onHandoff: (sessionId: string, payload: string) => void;
-  onPromoteScratchRun?: (sessionId: string) => void;
   /** Stage message text in the active live session's full-screen composer. */
   onSendToComposer?: (text: string) => void;
   onToggleView: (sessionId: string, viewMode: PaneViewMode) => void;
-  /** Notifies when this pane is mid view-switch so a shared toolbar button
-   *  (e.g. the tabs-mode floating toggle) can show a loading indicator. */
-  onOpenBrowserWorkspace?: (sessionID: string) => void;
+  /** Notifies when this pane is mid view-switch so the shared toolbar can show loading. */
   onViewSwitchPendingChange?: (sessionId: string, pending: boolean) => void;
   messagesToolbarTrailingAction?: ReactNode;
-  onStartArrangeDrag?: (paneId: string, e: ReactPointerEvent) => void;
   onTerminalExit: (sessionId: string) => void;
   onTerminalRef: (sessionId: string, handle: TerminalPaneHandle | null) => void;
   onVoiceStart?: () => void;
@@ -76,13 +61,7 @@ interface WorkspacePaneShellProps {
 function WorkspacePaneShell({
   onRestarted,
   paneMeta,
-  layoutMode,
-  gridColumn,
-  gridRow,
-  paneIndex,
   isActive,
-  isBeingDragged = false,
-  isDropTarget = false,
   isVisible = true,
   isTtsSpeaking,
   activeSpeakingEventId,
@@ -95,16 +74,11 @@ function WorkspacePaneShell({
   onChangeLevel,
   selectedVersionForEvent,
   playbackFocusRequest,
-  onActivate,
-  onRequestClose,
   onHandoff,
-  onPromoteScratchRun,
   onSendToComposer,
   onToggleView,
   onViewSwitchPendingChange,
-  onOpenBrowserWorkspace,
   messagesToolbarTrailingAction,
-  onStartArrangeDrag,
   onTerminalExit,
   onTerminalRef,
   onVoiceStart,
@@ -120,7 +94,7 @@ function WorkspacePaneShell({
   onRunCommand,
 }: WorkspacePaneShellProps) {
   const { t } = useTranslation();
-  const { sessionId, name, headerColor, supportsMessagesView } = paneMeta;
+  const { sessionId, supportsMessagesView } = paneMeta;
 
   const viewMode = useMessagesViewStore(
     useCallback(
@@ -135,21 +109,12 @@ function WorkspacePaneShell({
   // This selector re-runs on every conversation-store write, for every mounted
   // pane. The store already maintains the count, so read that instead of
   // filtering the whole event list each time.
-  const unreadCount = useConversationStore(
-    useCallback(
-      (state) => (supportsMessagesView ? getSessionUnreadCount(state, sessionId) : 0),
-      [sessionId, supportsMessagesView],
-    ),
-  );
-
   useEffect(() => {
     onViewSwitchPendingChange?.(sessionId, false);
     return () => onViewSwitchPendingChange?.(sessionId, false);
   }, [sessionId, onViewSwitchPendingChange]);
 
-  const wrapperStyle: CSSProperties | undefined = layoutMode === "grid"
-    ? { gridColumn, gridRow }
-    : { visibility: isVisible ? "visible" : "hidden" };
+  const wrapperStyle: CSSProperties = { visibility: isVisible ? "visible" : "hidden" };
 
   const handleToggleView = useCallback(() => {
     onToggleView(sessionId, viewMode);
@@ -185,44 +150,12 @@ function WorkspacePaneShell({
   return (
     <div
       key={sessionId}
-      data-testid={layoutMode === "grid" ? "terminal-pane-container" : `tab-pane-${sessionId}`}
-      data-session-id={layoutMode === "grid" ? sessionId : undefined}
-      data-pane-index={layoutMode === "grid" && paneIndex != null ? paneIndex : undefined}
-      {...(layoutMode === "grid" && isDropTarget ? { "data-drop-target": "" } : {})}
-      className={cn(
-        layoutMode === "grid"
-          ? "relative flex flex-col rounded border overflow-hidden min-w-0 min-h-0 select-none"
-          : "absolute inset-0 flex flex-col select-none",
-        layoutMode === "grid" && (
-          isActive ? "border-wc-accent" : "border-wc-default"
-        ),
-        layoutMode === "grid" && isBeingDragged && "opacity-40",
-        layoutMode === "grid" && isDropTarget && "ring-2 ring-blue-400/60 ring-inset",
-      )}
+      data-testid={`tab-pane-${sessionId}`}
+      className="absolute inset-0 flex flex-col select-none"
       style={wrapperStyle}
-      onClick={layoutMode === "grid" ? () => { onActivate(sessionId); } : undefined}
     >
-      {layoutMode !== "grid" && isActive && <CodingBackup sessionId={sessionId} onRestarted={onRestarted} />}
-      {layoutMode === "grid" && (
-        <TerminalHeader
-          onRestarted={onRestarted}
-          sessionId={sessionId}
-          name={name}
-          headerColor={headerColor}
-          isActive={isActive}
-          viewMode={viewMode}
-          unreadCount={unreadCount}
-          onClose={() => { onRequestClose(sessionId); }}
-          onFocus={() => { onActivate(sessionId); }}
-          onToggleView={supportsMessagesView ? handleToggleView : undefined}
-          isViewSwitchPending={false}
-          onHandoff={(id) => { onHandoff(id, ""); }}
-          onPromote={paneMeta.ephemeral ? onPromoteScratchRun : undefined}
-          onOpenBrowserWorkspace={onOpenBrowserWorkspace ? () => { onOpenBrowserWorkspace(sessionId); } : undefined}
-          onDragStart={onStartArrangeDrag}
-        />
-      )}
-      <div className="relative flex-1 min-h-0 overflow-hidden">
+      {isActive && <CodingBackup sessionId={sessionId} onRestarted={onRestarted} />}
+      <div data-testid="terminal-pane-container" data-session-id={sessionId} className="relative flex-1 min-h-0 overflow-hidden">
         <ErrorBoundary region="terminal">
           <Profiler id="TerminalPane" onRender={onProfilerRender}>
           <TerminalPane
@@ -282,15 +215,8 @@ function WorkspacePaneShell({
 }
 
 export default memo(WorkspacePaneShell, (prev, next) => (
-  prev.onOpenBrowserWorkspace === next.onOpenBrowserWorkspace
-  && prev.paneMeta === next.paneMeta
-  && prev.layoutMode === next.layoutMode
-  && prev.gridColumn === next.gridColumn
-  && prev.gridRow === next.gridRow
-  && prev.paneIndex === next.paneIndex
+  prev.paneMeta === next.paneMeta
   && prev.isActive === next.isActive
-  && prev.isBeingDragged === next.isBeingDragged
-  && prev.isDropTarget === next.isDropTarget
   && prev.isVisible === next.isVisible
   && prev.isTtsSpeaking === next.isTtsSpeaking
   && prev.activeSpeakingEventId === next.activeSpeakingEventId
@@ -298,8 +224,8 @@ export default memo(WorkspacePaneShell, (prev, next) => (
   && prev.summarizeLevel === next.summarizeLevel
   && prev.summarizingEventId === next.summarizingEventId
   && prev.playbackFocusRequest === next.playbackFocusRequest
-  // In tabs mode the return-to-terminal affordance is passed through the
-  // Messages toolbar.  It must participate in memo comparison: the Zustand
+  // The return-to-terminal affordance is passed through the Messages toolbar.
+  // It must participate in memo comparison: the Zustand
   // view-mode subscriber can re-render this shell before its parent supplies
   // the newly-created trailing action, otherwise the toolbar intermittently
   // retains the prior undefined prop.

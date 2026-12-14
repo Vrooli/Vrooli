@@ -12,7 +12,7 @@ This contract describes the visual and interaction rules for the Web Console's A
 
 ## Visual hierarchy and density
 
-Keep the active terminal or browser screen visually dominant. Use quiet slate chrome, clear pane boundaries, and restrained cyan emphasis for selection and primary technical actions. Avoid decorative gradients, ornamental cards around whole work surfaces, and extra chrome that competes with task content.
+Keep the active terminal or browser screen visually dominant. Use quiet marine-blue chrome, clear pane boundaries, and restrained chartreuse emphasis for selection and primary technical actions. Avoid decorative gradients, ornamental cards around whole work surfaces, and extra chrome that competes with task content.
 
 Use the spacing scale 4, 8, 12, 16, 24, 32, 40, 48, and 80px. Use the shared spacing tokens or existing semantic aliases; arbitrary values need a component-specific reason. Reserve framed surfaces for real objects such as dialogs, inspectors, and repeated records.
 
@@ -20,13 +20,13 @@ Choose one primary action for each surface. Place related secondary actions next
 
 ## Color and state
 
-Use the app's semantic color roles for background, surface, input, foreground, secondary and faint text, borders, accent, and status. The stable dark brand uses deep slate surfaces and cyan emphasis. Do not introduce raw palette utilities when a semantic token exists.
+Use the app's semantic color roles for background, surface, input, foreground, secondary and faint text, borders, accent, and status. The stable dark brand uses deep navy and marine-blue surfaces with chartreuse reserved for primary actions, selection, and focus. Do not introduce raw palette utilities when a semantic token exists.
 
 Use success, warning, error, and informational colors only for their meanings. A selected item or active control is not a success state. Pair every meaningful state color with readable text, an icon, shape, or position cue; color alone must not carry status. Check contrast in the actual surface, including translucent borders and adaptive terminal themes.
 
 ## Type and icons
 
-Use the system sans stack for interface text and the monospace stack for terminal content, paths, commands, hashes, logs, and other fixed-width data. Preserve terminal font-size and line-height controls. Use the existing roles: display 32/38px, title 24/30px, heading 18/24px, subtitle 15/20px, body 14/22px, small body/code 13/20px, label 12/16px, and caption 11/16px. Values are font-size/line-height. Keep 11px text to secondary metadata; do not use it for instructions, controls, or essential state.
+Use Plus Jakarta Sans with a system fallback for interface text and the monospace stack for terminal content, paths, commands, hashes, logs, and other fixed-width data. Preserve terminal font-size and line-height controls. Use the existing roles: display 32/38px, title 24/30px, heading 18/24px, subtitle 15/20px, body 14/22px, small body/code 13/20px, label 12/16px, and caption 11/16px. Values are font-size/line-height. Keep 11px text to secondary metadata; do not use it for instructions, controls, or essential state.
 
 Use the shared icon sizes 12, 16, 20, and 24px. Give icon-only controls an accessible name and a usable hit target. Do not shrink the hit area to match a compact glyph.
 
@@ -41,6 +41,8 @@ Use existing motion roles (120, 180, 280, and 400ms) for short feedback and spat
 ## Responsive workspace behavior
 
 Design and inspect at 390, 768, and 1440 CSS pixels, then check intermediate widths. Mobile is a complete workflow, not a read-only fallback. Side panels become drawers or route-level views; split work can become sequential tabs or panels while preserving context.
+
+On desktop, keep the Attention queue visible beside the selected item so operators can triage adjacent requests without leaving the decision. On a phone, use separate queue and detail views. Returning to the queue restores the active filter and scroll position. For a decision, show the scope, material change, and timing before the response controls when those details are available.
 
 Selecting a session with unread agent replies opens its Messages view so review starts at the work needing attention. Replies that arrive while the terminal is active turn its existing view action into a labeled unread-count action. Returning to the terminal keeps the same session and context. When Attention shows a waiting prompt, Review prompt opens the current prompt in Messages. Unread reply review opens the first unread reply reported for the session, loading its page when needed. If the session has a separate reading position, Return to reading place restores that message and its scroll offset. For a jump within an open Messages pane, it also restores the prior filters and order when they still include that message. The return remains available after a reload for the same 30-day window as other reading positions. Completing it saves the restored live position and clears the pending return together. Scrolling the archive leaves that position intact. If the page cannot load, Messages stays on the current reply and the return remains available to retry. New arrivals can be opened from the same controls while the original reading place remains saved. The new-message action restores the chronological transcript so filtered replies are visible. The active Messages list advances unread standing when that reply enters view. Terminal activation keeps unread reply standing available.
 

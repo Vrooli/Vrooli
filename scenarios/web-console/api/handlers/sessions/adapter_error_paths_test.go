@@ -56,6 +56,7 @@ func (emptySessionManager) Get(string) (*session.Session, bool)   { return nil, 
 func (emptySessionManager) List() []*session.Session              { return nil }
 func (emptySessionManager) Delete(context.Context, string) error  { return nil }
 func (emptySessionManager) Archive(context.Context, string) error { return nil }
+func (emptySessionManager) RecoveryBackend(backend.ID) backend.ID { return backend.Persistent }
 func (emptySessionManager) RecoveryProgress() session.RecoveryProgress {
 	return session.RecoveryProgress{InProgress: true, Total: 1, StartedAt: time.Now()}
 }

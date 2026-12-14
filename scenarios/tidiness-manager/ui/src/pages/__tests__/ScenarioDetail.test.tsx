@@ -6,7 +6,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import ScenarioDetail from '../ScenarioDetail';
 import * as api from '../../lib/api';
-import { ToastProvider } from '../../components/ui/toast';
+import { ToastManagerProvider } from '@vrooli/react-component-library/ToastManager/1';
+import { Toast } from '@vrooli/react-component-library/Toast/1';
 
 // [REQ:TM-UI-003] Scenario detail - file table
 // [REQ:TM-UI-004] Scenario detail - sortable columns
@@ -67,11 +68,12 @@ function renderScenarioDetail(scenarioName = 'test-scenario') {
   return renderWithProviders(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[`/scenario/${scenarioName}`]}>
-        <ToastProvider>
+        <ToastManagerProvider>
           <Routes>
             <Route path="/scenario/:scenarioName" element={<ScenarioDetail />} />
           </Routes>
-        </ToastProvider>
+          <Toast />
+        </ToastManagerProvider>
       </MemoryRouter>
     </QueryClientProvider>,
     { withoutRouter: true },
@@ -245,7 +247,7 @@ describe('ScenarioDetail', () => {
       await screen.findByText(/Code tidiness overview for test-scenario/i);
       await user.click(screen.getByTestId('run-light-scan-button'));
 
-      expect(await screen.findByTestId('light-scan-error')).toHaveTextContent('source provider unavailable');
+      expect(await screen.findByText('source provider unavailable')).toBeInTheDocument();
     });
   });
 
@@ -443,12 +445,11 @@ describe('ScenarioDetail', () => {
       renderScenarioDetail();
 
       // Should show loading state
-      expect(screen.getByTestId('spinner')).toBeInTheDocument();
-      expect(screen.getAllByText('Loading...').length).toBeGreaterThan(0);
+      expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
 
       // Wait for data to load
       await waitFor(() => {
-        expect(screen.queryByTestId('spinner')).not.toBeInTheDocument();
+        expect(screen.queryByRole('status', { name: 'Loading' })).not.toBeInTheDocument();
         expect(screen.getByText('test-scenario')).toBeInTheDocument();
       });
     });

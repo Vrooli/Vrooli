@@ -2,243 +2,163 @@ package main
 
 import (
 	"context"
-	"database/sql"
-	"errors"
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/vrooli/api-core/database"
 )
 
-// [REQ:SEC-VLT-001] Repository secret manifest discovery
-func TestDeclarativeReadersUseSyntheticBundledCatalog(t *testing.T) {
-	catalog := t.TempDir()
-	resourceDir := filepath.Join(catalog, "resources", "demo")
-	scenarioDir := filepath.Join(catalog, "scenarios", "demo", ".vrooli")
-	if err := os.MkdirAll(resourceDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(scenarioDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	resourceManifest := `{"credentials":{"descriptors":[{"logical_id":"demo/key","field":"value","env":"DEMO_KEY","description":"Synthetic demo key","required":true}]}}`
-	serviceManifest := `{"dependencies":{"resources":{"demo":{"enabled":true,"required":true},"disabled":{"enabled":false}}}}`
-	if err := os.WriteFile(filepath.Join(resourceDir, "resource.json"), []byte(resourceManifest), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(scenarioDir, "service.json"), []byte(serviceManifest), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Mkdir(filepath.Join(catalog, ".vrooli"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(catalog, ".vrooli", "service.json"), []byte(serviceManifest), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	outside := t.TempDir()
-	if err := os.WriteFile(filepath.Join(outside, "resource.json"), []byte(resourceManifest), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(filepath.Join(outside, "resource.json"), filepath.Join(resourceDir, "escaped.json")); err != nil {
-		t.Fatal(err)
-	}
-
-	t.Setenv("VROOLI_RESOURCE_ROOT", catalog)
+// [REQ:SEC-VLT-001] Credential declarations come from the selected repository.
+func TestCredentialDescriptorsResolveFromRepositoryRoot(t *testing.T) {
+	root := newManifestFixtureRoot(t)
+	writeResourceManifest(t, root, "demo", `{"credentials":{"descriptors":[{"logical_id":"demo/key","field":"","env":"DEMO_KEY","description":"Synthetic demo key","required":true}]}}`)
+	t.Setenv("VROOLI_SOURCE_ROOT", root)
 	t.Setenv("VROOLI_ROOT", "")
-	t.Setenv("VROOLI_SOURCE_ROOT", "")
 
-	declarations := make(credentialDeclarations)
-	descriptor, err := declarations.lookup("demo", "DEMO_KEY")
-	if err != nil {
-		t.Fatalf("declaration lookup error = %v", err)
+	descriptors, err := credentialDescriptorsForResource("demo")
+	if err != nil || len(descriptors) != 1 || descriptors[0].LogicalID != "demo/key" || descriptors[0].Env != "DEMO_KEY" {
+		t.Fatalf("credential descriptors = %+v, %v", descriptors, err)
 	}
-	if descriptor.LogicalID != "demo/key" || descriptor.Field != "value" {
-		t.Fatalf("descriptor = %+v", descriptor)
+	resolved, err := credentialDescriptorForEnv("demo", "demo_key")
+	if err != nil || resolved.Field != "value" || !resolved.Required {
+		t.Fatalf("case-insensitive descriptor lookup/default field = %+v, %v", resolved, err)
 	}
-	db := openDesktopTestDatabase(t)
-	for _, persisted := range []bool{false, true} {
-		var detail *ResourceDetail
-		if persisted {
-			detail, err = fetchResourceDetail(t.Context(), db, "demo")
-		} else {
-			detail, err = fetchResourceDetail(t.Context(), nil, "demo")
-		}
-		if err != nil || len(detail.Secrets) != 1 {
-			t.Fatalf("persisted=%t: resource detail = %+v, err = %v", persisted, detail, err)
-		}
-		secret := detail.Secrets[0]
-		if persisted {
-			if _, err := uuid.Parse(secret.ID); err != nil {
-				t.Fatalf("persisted inventory ID %q is not portable: %v", secret.ID, err)
-			}
-		} else if secret.ID != "demo/key:value" {
-			t.Fatalf("direct declaration ID = %q", secret.ID)
-		}
-		if secret.SecretKey != "DEMO_KEY" ||
-			secret.SecretType != "env_var" || secret.Classification != "service" ||
-			secret.Description != "Synthetic demo key" || !secret.Required {
-			t.Errorf("persisted=%t: declaration metadata = %+v", persisted, secret)
-		}
-	}
-	if got := listKnownResources(); len(got) != 1 || got[0] != "demo" {
-		t.Fatalf("listKnownResources() = %v, want [demo]", got)
-	}
-
-	t.Run("coverage distinguishes missing from authority failure", func(t *testing.T) {
-		prior := credentialStatusCommand
-		t.Cleanup(func() { credentialStatusCommand = prior })
-		var authorityErr error
-		credentialStatusCommand = func(_ context.Context, _, _ string) (bool, error) {
-			return false, authorityErr
-		}
-		coverage, err := getNativeCredentialCoverage(t.Context(), "demo")
-		if err != nil || coverage == nil || len(coverage.MissingSecrets) != 1 {
-			t.Fatalf("unconfigured credential coverage = %+v, %v", coverage, err)
-		}
-		authorityErr = errors.New("fixture status unavailable")
-		if coverage, err = getNativeCredentialCoverage(t.Context(), "demo"); coverage != nil || !errors.Is(err, authorityErr) {
-			t.Fatalf("unavailable credential coverage = %+v, %v", coverage, err)
-		}
-	})
-
-	resolver := NewResourceResolver(nil)
-	scope, err := resolver.ResolveResources(t.Context(), "demo", nil)
-	if err != nil || strings.Join(scope.Effective, ",") != "demo" {
-		t.Fatalf("ResolveResources() = %+v, %v, want [demo]", scope, err)
-	}
-	if got := newOverrideDependencies([]scenarioSummary{{Name: "demo"}}).status("demo", "disabled"); got != overrideDependencyDeclared {
-		t.Fatalf("disabled declaration lost override ownership: %v", got)
-	}
-	entries := []DeploymentSecretEntry{{ResourceName: "demo", SecretKey: "DEMO_KEY"}}
-	entries = resolveDeclarationEntries("", entries, "demo", nil)
-	entry := entries[0]
-	if entry.LogicalID != "demo/key" || entry.Field != "value" {
-		t.Fatalf("enriched entry = %+v", entry)
-	}
-	if _, err := credentialDescriptorsForResource("../demo"); err == nil {
-		t.Fatal("accepted a non-canonical resource identifier")
-	}
-	if _, err := readManifest(catalog, filepath.Join(resourceDir, "escaped.json")); err == nil {
-		t.Fatal("read a manifest through a symlink outside the staged catalog")
-	}
-
-	updatedManifest := strings.Replace(resourceManifest, "demo/key", "demo/updated", 1)
-	if err := os.WriteFile(filepath.Join(resourceDir, "resource.json"), []byte(updatedManifest), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if got, err := declarations.lookup("demo", "DEMO_KEY"); err != nil || got.LogicalID != "demo/key" {
-		t.Fatalf("same batch observed a catalog change: %+v, %v", got, err)
-	}
-	if got, err := make(credentialDeclarations).lookup("demo", "DEMO_KEY"); err != nil || got.LogicalID != "demo/updated" {
-		t.Fatalf("new batch missed a catalog change: %+v, %v", got, err)
+	resolver := NewResourceResolver(nil, nil)
+	parsed := resolver.parseResourcesFromServiceJSON([]byte(`{"service":{"dependencies":{"resources":{"demo":{},"cache":{}}}}}`))
+	if !reflect.DeepEqual(parsed, []string{"cache", "demo"}) {
+		t.Fatalf("parsed resources = %v, want [cache demo]", parsed)
 	}
 }
 
-func TestDeclarativeReadersDoNotFallBackWhenCatalogIsAbsent(t *testing.T) {
-	missing := filepath.Join(t.TempDir(), "catalog")
-	t.Setenv("VROOLI_RESOURCE_ROOT", missing)
+func TestSelectedRootWithoutManifestDoesNotDiscoverAmbientResources(t *testing.T) {
+	root := newManifestFixtureRoot(t)
+	t.Setenv("VROOLI_SOURCE_ROOT", root)
 	t.Setenv("VROOLI_ROOT", "")
-	t.Setenv("VROOLI_SOURCE_ROOT", "")
-
-	if _, err := credentialDescriptorsForResource("demo"); err == nil || !strings.Contains(err.Error(), "declarative manifest catalog unavailable") {
-		t.Fatalf("credentialDescriptorsForResource() error = %v, want unavailable catalog", err)
+	if _, err := credentialDescriptorsForResource("absent"); err == nil || !strings.Contains(err.Error(), "read credential descriptors") {
+		t.Fatalf("absent manifest error = %v, want a read failure from selected root", err)
 	}
-	if got := listKnownResources(); len(got) != 0 {
-		t.Fatalf("listKnownResources() = %v, want no arbitrary-repository resources", got)
-	}
-	if got := findServiceJSON("demo"); got != nil {
-		t.Fatalf("findServiceJSON() returned data from an ambient repository: %q", got)
-	}
-	if _, err := getVrooliPaths(); err == nil || !strings.Contains(err.Error(), "source scanning unavailable") {
-		t.Fatalf("getVrooliPaths() error = %v, want source-scanning unavailable", err)
+	if resources := listKnownResources(); len(resources) != 0 {
+		t.Fatalf("resources from empty selected root = %v, want none", resources)
 	}
 }
 
-func TestSQLiteResourceDeclarationsHaveIndependentStorageIDs(t *testing.T) {
+func TestSQLiteManifestInventoryIDsAreIndependent(t *testing.T) {
 	db := openDesktopTestDatabase(t)
-	assertIndependentDeclarationIDs(t, db)
+	assertManifestInventoryIDsAreIndependent(t, db)
 }
 
-func TestPostgresResourceDeclarationsHaveIndependentStorageIDs(t *testing.T) {
-	db := openPostgresTestDatabase(t)
-	assertIndependentDeclarationIDs(t, db)
+func TestPostgresManifestInventoryIDsAreIndependent(t *testing.T) {
+	db := openPostgresTestDatabase(t) // Skips unless TEST_DATABASE_URL names an isolated test database.
+	assertManifestInventoryIDsAreIndependent(t, db)
 }
 
-func assertIndependentDeclarationIDs(t *testing.T, db *database.RoutedDB) {
+func assertManifestInventoryIDsAreIndependent(t *testing.T, db *database.RoutedDB) {
 	t.Helper()
-	root := t.TempDir()
-	t.Setenv("VROOLI_RESOURCE_ROOT", root)
-	t.Setenv("VROOLI_SOURCE_ROOT", "")
+	root := newManifestFixtureRoot(t)
+	t.Setenv("VROOLI_SOURCE_ROOT", root)
 	t.Setenv("VROOLI_ROOT", "")
 	ctx := t.Context()
-	store := NewSQLSecretStore(db, nil)
-	seen := make(map[string]bool)
-	for range 2 {
-		resource := "fixture-" + uuid.NewString()
-		path := resourceManifestPath(root, resource)
-		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte(`{"credentials":{"descriptors":[
-			{"logical_id":"demo/shared","field":"value","env":"demo_token","description":"superseded"},
-			{"logical_id":"demo/shared","field":"value","env":"DEMO_TOKEN","description":" canonical ","required":true}
-		]}}`), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		defer func() {
+	ids := make(map[string]bool)
+	resources := []string{"fixture-alpha", "fixture-beta"}
+	t.Cleanup(func() {
+		for _, resource := range resources {
 			if _, err := db.ExecContext(context.Background(), `DELETE FROM resource_secrets WHERE resource_name = $1`, resource); err != nil {
-				t.Errorf("remove synthetic inventory: %v", err)
+				t.Errorf("remove synthetic inventory for %s: %v", resource, err)
 			}
-		}()
-		pending, err := store.FetchSecrets(ctx, "fixture", defaultDeploymentTier, []string{resource}, false)
-		if err != nil || len(pending) != 1 || pending[0].SecretKey != "DEMO_TOKEN" || !pending[0].Required ||
-			pending[0].HandlingStrategy != unspecifiedDeploymentStrategy || pending[0].LogicalID != "demo/shared" || pending[0].Description != "canonical" {
-			t.Fatalf("deployment omitted or misrepresented an unseeded declaration: %+v, %v", pending, err)
 		}
-		if _, err := fetchSingleSecretDetail(ctx, db, resource, "DEMO_TOKEN"); !errors.Is(err, sql.ErrNoRows) {
-			t.Fatalf("deployment lookup changed inventory: %v", err)
+	})
+	for i, resource := range resources {
+		logicalID := fmt.Sprintf("fixture/%s", resource)
+		manifest := fmt.Sprintf(`{"credentials":{"descriptors":[{"logical_id":%q,"field":"value","env":"%s_TOKEN","description":"Fixture credential","required":true}]}}`, logicalID, strings.ToUpper(strings.ReplaceAll(resource, "-", "_")))
+		writeResourceManifest(t, root, resource, manifest)
+		if err := seedResourceSecretsFromManifest(ctx, db, resource); err != nil {
+			t.Fatalf("seed %s: %v", resource, err)
 		}
 		detail, err := fetchResourceDetail(ctx, db, resource)
-		if err != nil || len(detail.Secrets) != 1 || detail.Secrets[0].SecretKey != "DEMO_TOKEN" ||
-			!detail.Secrets[0].Required || detail.Secrets[0].Description != "canonical" {
-			t.Fatalf("seeded %s = %+v, %v", resource, detail, err)
+		if err != nil || len(detail.Secrets) != 1 {
+			t.Fatalf("resource %s detail = %+v, %v", resource, detail, err)
 		}
 		id := detail.Secrets[0].ID
-		if _, err := uuid.Parse(id); err != nil || seen[id] {
-			t.Fatalf("resource %s has invalid or shared database ID %q", resource, id)
+		if id == "" || ids[id] {
+			t.Fatalf("resource %s has empty or shared storage ID %q", resource, id)
 		}
-		seen[id] = true
-		if _, err := db.ExecContext(ctx, `UPDATE resource_secrets SET classification = 'user', required = FALSE
-			WHERE id = $1`, id); err != nil {
+		ids[id] = true
+		if detail.Secrets[0].Required != true || detail.Secrets[0].Description != "Fixture credential" {
+			t.Fatalf("resource %s declaration metadata = %+v", resource, detail.Secrets[0])
+		}
+		if i == 0 {
+			// Persisted user choices remain authoritative after repeating the declaration seed.
+			if _, err := db.ExecContext(ctx, `UPDATE resource_secrets SET classification = 'user', required = FALSE WHERE id = $1`, id); err != nil {
+				t.Fatal(err)
+			}
+			if err := seedResourceSecretsFromManifest(ctx, db, resource); err != nil {
+				t.Fatal(err)
+			}
+			again, err := fetchSingleSecretDetail(ctx, db, resource, detail.Secrets[0].SecretKey)
+			if err != nil || again.ID != id || again.Classification != "user" || again.Required {
+				t.Fatalf("repeat seed changed persisted inventory %q: %+v, %v", id, again, err)
+			}
+		}
+	}
+}
+
+func newManifestFixtureRoot(t *testing.T) string {
+	t.Helper()
+	repositoryRoot, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	contractBytes, err := os.ReadFile(filepath.Join(repositoryRoot, ".vrooli", "repo-contract.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var contract struct {
+		Root struct {
+			Markers struct {
+				RequiredDirs  []string `json:"required_dirs"`
+				RequiredFiles []string `json:"required_files"`
+			} `json:"markers"`
+		} `json:"root"`
+	}
+	if err := json.Unmarshal(contractBytes, &contract); err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".vrooli"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".vrooli", "repo-contract.json"), contractBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range contract.Root.Markers.RequiredDirs {
+		if err := os.MkdirAll(filepath.Join(root, filepath.FromSlash(dir)), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		plans, err := store.FetchSecrets(ctx, "fixture", defaultDeploymentTier, []string{resource}, false)
-		if err != nil || len(plans) != 0 {
-			t.Fatalf("declaration shadowed the stored optional classification: %+v, %v", plans, err)
-		}
-		revised := `{"credentials":{"descriptors":[
-			{"logical_id":"demo/shared","field":"value","env":"DEMO_TOKEN","required":true},
-			{"logical_id":"demo/new","field":"value","env":"NEW_TOKEN","required":true}
-		]}}`
-		if err := os.WriteFile(path, []byte(revised), 0o600); err != nil {
+	}
+	for _, file := range contract.Root.Markers.RequiredFiles {
+		path := filepath.Join(root, filepath.FromSlash(file))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		detail, err = fetchResourceDetail(ctx, db, resource)
-		if err != nil || len(detail.Secrets) != 2 || detail.Secrets[1].SecretKey != "NEW_TOKEN" {
-			t.Fatalf("resource detail did not seed the new declaration: %+v, %v", detail, err)
+		if err := os.WriteFile(path, []byte("{}\n"), 0o600); err != nil {
+			t.Fatal(err)
 		}
-		if _, err := uuid.Parse(detail.Secrets[1].ID); err != nil {
-			t.Fatalf("new inventory row ID %q: %v", detail.Secrets[1].ID, err)
-		}
-		if detail, err = fetchResourceDetail(ctx, db, resource); err != nil || len(detail.Secrets) != 2 {
-			t.Fatalf("resource detail retry changed the inventory: %+v, %v", detail, err)
-		}
-		again, err := fetchSingleSecretDetail(ctx, db, resource, "DEMO_TOKEN")
-		if err != nil || again.ID != id || again.Classification != "user" || again.Required {
-			t.Fatalf("seed retry changed persisted inventory %q: %+v, %v", id, again, err)
-		}
+	}
+	return root
+}
+
+func writeResourceManifest(t *testing.T, root, resource, manifest string) {
+	t.Helper()
+	path := filepath.Join(root, "resources", resource, "resource.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(manifest), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -4,7 +4,7 @@
  * Written rather than installed: the scenario carries no drag-and-drop
  * library, dependency changes are governed, and the console already owns two
  * pointer-drag implementations (useDraggablePosition, the tab drag in
- * TerminalHeader). A list reorder over the same pointer events is smaller than
+ * the terminal header). A list reorder over the same pointer events is smaller than
  * the adapter a library would need.
  *
  * Two rules shape the API:

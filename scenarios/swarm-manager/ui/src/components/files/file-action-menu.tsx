@@ -70,7 +70,7 @@ export function useFileActionMenuRenderer({ onOpenActionDialog }: FileActionMenu
             <ActionMenuItemButton key={item.label} item={item} />
           ))}
           {isProtected && (
-            <p className="flex items-start gap-2 px-3 py-2 text-xs text-slate-400">
+            <p className="flex items-start gap-2 px-3 py-2 text-xs text-app-muted-foreground">
               <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
                 {`\`${fileService.protectedFile}\` is the canonical specification — readable here, but it cannot be renamed, moved, copied, or deleted.`}

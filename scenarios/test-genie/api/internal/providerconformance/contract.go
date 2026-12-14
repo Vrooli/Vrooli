@@ -10,20 +10,8 @@ import (
 	"github.com/vrooli/maturity-go/assessment"
 
 	"test-genie/internal/orchestrator/providerdescriptor"
+	"test-genie/internal/providerconformance/doccontract"
 )
-
-// RequiredDocHeadings is the fixed remediation-doc skeleton every phase's
-// docs.path target must contain (Phase Capability Contract). The headings are
-// the remediation question-space an agent walks when a finding fires; keeping
-// them uniform lets a doc-search topic resolve to the exact section with no
-// per-phase glue. See scenarios/test-genie/docs/concepts/phase-capability-contract.md.
-var RequiredDocHeadings = []string{
-	"North Star",
-	"The rungs and their gates",
-	"What each finding means",
-	"The canonical fix",
-	"How to verify",
-}
 
 // validateDocsSkeleton checks that a resolved docs.path target contains all of
 // the required H2 headings. Skeleton gaps are gating because doc-search topics
@@ -45,7 +33,7 @@ func validateDocsSkeleton(report *Report, resolvedPath, docsPath string) {
 		if !ok {
 			continue
 		}
-		for _, required := range RequiredDocHeadings {
+		for _, required := range doccontract.RequiredDocHeadings {
 			if strings.EqualFold(heading, required) {
 				present[required] = true
 			}
@@ -53,7 +41,7 @@ func validateDocsSkeleton(report *Report, resolvedPath, docsPath string) {
 	}
 
 	var missing []string
-	for _, required := range RequiredDocHeadings {
+	for _, required := range doccontract.RequiredDocHeadings {
 		if !present[required] {
 			missing = append(missing, required)
 		}

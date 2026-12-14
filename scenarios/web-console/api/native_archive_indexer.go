@@ -77,25 +77,26 @@ func (i *NativeArchiveIndexer) engineForSource(source *nativeArchiveSource) *tai
 	return tailer.New(tailer.Config{
 		Name:        "native-archive-index",
 		Source:      source,
-		Checkpoints: transcriptCheckpointAdapter{store: i.checkpoints},
+		Checkpoints: i.checkpoints,
 		// Native archives include years of immutable transcript files. The
 		// generic tailer defaults are tuned for a handful of active files; using
 		// them here rescanned every home root once a second and woke one reader
 		// per archive twice a second. New archives and appends are still picked
 		// up promptly without making the historical corpus a hot loop.
-		PollInterval:     time.Minute,
-		TailInterval:     5 * time.Second,
-		OneShotPerFile:   true,
+		PollInterval:   time.Minute,
+		TailInterval:   5 * time.Second,
+		OneShotPerFile: true,
+		// Projection writes are durable and deduplicated by native identity.
+		// Avoid a second SQLite transaction for every line during backfill.
+		CheckpointBatchSize: 64,
+		DispatchBatch: func(events []tailer.Event, sessionID string) bool {
+			return i.projectArchiveBatch(source, sessionID, events)
+		},
 		StopUndiscovered: true,
 		Logger:           i.logger,
 		Dispatch: func(event tailer.Event, sessionID string) bool {
 			return source.dispatchCurrent(event.Source, func(provenance *NativeProvenance) bool {
-				projectionSessionID := sessionID
-				if provenance.Provider == "cursor" {
-					projectionSessionID = cursorComposerSessionID(sessionID, provenance.SessionID)
-				}
-				_, result := i.conversations.AppendNativeEventAt(context.Background(), projectionSessionID, provenance.Provider+"_archive", event.Role, event.Text, provenance, event.OccurredAt)
-				return result.Appended
+				return appendArchiveEvent(i.conversations, sessionID, event, provenance)
 			})
 		},
 	})
@@ -225,6 +226,11 @@ func newNativeArchiveSource(files []NativeArchiveFile) (*nativeArchiveSource, er
 			return nil, fmt.Errorf("native archive path appears more than once: %s", file.Path)
 		}
 		source.byPath[file.Path] = file
+		// Checkpoints are keyed by source, not path. The tailer discards
+		// conflicting owners, so reject ambiguity before admitting a catalog.
+		if _, duplicate := source.activeKeys[file.SourceKey]; duplicate {
+			return nil, fmt.Errorf("duplicate native archive checkpoint key %q, provide a distinct SourceKey per file", file.SourceKey)
+		}
 		source.refs = append(source.refs, tailer.FileRef{Path: file.Path, SessionID: file.WebConsoleSessionID, SourceKey: file.SourceKey})
 		source.activeKeys[file.SourceKey] = struct{}{}
 	}

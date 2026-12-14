@@ -25,7 +25,8 @@ const (
 type SearchPapersRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Query string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
-	// The default queries arXiv, OpenAlex, and Delphi.
+	// Omitted selects arXiv, OpenAlex, and Delphi. Explicit choices are arxiv,
+	// openalex, delphi, crossref, or datacite.
 	Provider string `protobuf:"bytes,2,opt,name=provider,proto3" json:"provider,omitempty"`
 	// Caps the combined results at 1–20. Defaults to 10.
 	Limit int32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
@@ -114,6 +115,7 @@ type LookupPaperRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// Defaults to arXiv for arXiv identifiers and OpenAlex for DOI identifiers.
+	// DOI lookups may also explicitly select crossref or datacite.
 	Provider      string `protobuf:"bytes,2,opt,name=provider,proto3" json:"provider,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -464,7 +466,7 @@ type PaperCandidate struct {
 	ProviderId   string                 `protobuf:"bytes,3,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
 	CanonicalUrl string                 `protobuf:"bytes,4,opt,name=canonical_url,json=canonicalUrl,proto3" json:"canonical_url,omitempty"`
 	RetrievedAt  *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=retrieved_at,json=retrievedAt,proto3" json:"retrieved_at,omitempty"`
-	// One of paper, proof_registry, submission, problem, or webpage.
+	// One of paper, dataset, software, proof_registry, submission, problem, or webpage.
 	Kind     string   `protobuf:"bytes,6,opt,name=kind,proto3" json:"kind,omitempty"`
 	Source   string   `protobuf:"bytes,7,opt,name=source,proto3" json:"source,omitempty"`
 	Title    string   `protobuf:"bytes,8,opt,name=title,proto3" json:"title,omitempty"`

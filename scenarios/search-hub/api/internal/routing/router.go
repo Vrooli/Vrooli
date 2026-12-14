@@ -28,7 +28,6 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -202,10 +201,10 @@ func (e ErrInvalidQuery) Error() string { return e.Reason }
 // query emits a TelemetrySample; when nil, no telemetry is
 // recorded.
 type Deps struct {
-	LedgerIngress *LedgerIngress
-	Lister        ProviderLister
-	Resolver      URLResolver
-	Doer          httpc.Doer
+	Lister             ProviderLister
+	Resolver           URLResolver
+	Doer               httpc.Doer
+	ProviderExtensions []ProviderExtension
 	// Classifier is a deprecated test-only seam. Production wiring leaves it
 	// nil; automatic routing uses the strategy catalog below.
 	Classifier                Classifier
@@ -405,10 +404,10 @@ func (r *Router) Query(ctx context.Context, req *routingv1.QueryRequest) (*routi
 		qctx, cancelQuery = context.WithTimeout(ctx, r.deps.QueryTimeout)
 	}
 	defer cancelQuery()
-	var ledgerReads *ledgerReadSet
-	if r.deps.LedgerIngress != nil {
-		ledgerReads = &ledgerReadSet{}
-		qctx = context.WithValue(qctx, ledgerReadSetKey{}, ledgerReads)
+	for _, extension := range r.deps.ProviderExtensions {
+		if extension != nil {
+			qctx = extension.BeginQuery(qctx, query)
+		}
 	}
 	qctx, resolverCacheObservation := discovery.ObserveResolverCache(qctx)
 
@@ -515,15 +514,8 @@ func (r *Router) Query(ctx context.Context, req *routingv1.QueryRequest) (*routi
 		// (AutoRouteExternal) and the classifier judged the query web-shaped.
 		// External providers always stay reachable via the explicit path above.
 		autoCandidates, withheldExternal := partitionByScope(active)
-		if r.deps.LedgerIngress != nil {
-			parsed, _ := aisearch.ParseScope(scope)
-			permitted := func(provider *registryv1.ProviderDescriptor) bool {
-				id := provider.GetProviderId()
-				return !ledgerProvider(id) || ledgerCanSearch(qctx, id, parsed)
-			}
-			autoCandidates = slices.DeleteFunc(autoCandidates, func(provider *registryv1.ProviderDescriptor) bool { return !permitted(provider) })
-			withheldExternal = slices.DeleteFunc(withheldExternal, func(provider *registryv1.ProviderDescriptor) bool { return !permitted(provider) })
-		}
+		autoCandidates = r.filterExtensionAutomatic(qctx, autoCandidates, scope)
+		withheldExternal = r.filterExtensionAutomatic(qctx, withheldExternal, scope)
 		var qualityExplain []string
 		autoCandidates, qualityExplain = r.filterAutomatic(qctx, autoCandidates)
 		autoCandidates, demotionExplain := r.filterDemoted(autoCandidates)
@@ -893,17 +885,13 @@ func (r *Router) Query(ctx context.Context, req *routingv1.QueryRequest) (*routi
 		queryDeadlinePartial = partial && qctx.Err() != nil
 	}
 	cancelFanout()
-	if ledgerReads != nil {
-		r.fenceLedgerRelease(qctx, ledgerReads, groups, partStates)
-	}
+	r.finalizeProviderExtensions(qctx, groups, partStates)
 
 	var ranked []*routingv1.SearchHit
 	var reranked, rerankDegraded bool
 	var rerankReason, rerankLeg string
 	var rerankExplain []string
-	if r.deps.LedgerIngress != nil && slices.ContainsFunc(groups, func(group *routingv1.ProviderResultGroup) bool {
-		return ledgerProvider(group.GetProviderId()) && len(group.GetHits()) > 0
-	}) {
+	if r.mustPreserveProviderGrouping(groups) {
 		rerankExplain = []string{"Source Ledger evidence stays grouped by provider"}
 	} else if backgroundEvaluation || routingEvaluation {
 		rerankExplain = []string{"background evaluation: classifier and reranker bypassed to protect interactive latency"}
@@ -976,9 +964,7 @@ func (r *Router) Query(ctx context.Context, req *routingv1.QueryRequest) (*routi
 	// Phase-7 telemetry: record the query's outcome (best-effort; the recorder
 	// swallows its own errors so a telemetry failure never affects the query).
 	// LatencyMs is already stamped, so recording time is not counted.
-	if r.deps.Recorder != nil && (r.deps.LedgerIngress == nil || !slices.ContainsFunc(targets, func(provider *registryv1.ProviderDescriptor) bool {
-		return ledgerProvider(provider.GetProviderId())
-	})) {
+	if r.deps.Recorder != nil && r.allowProviderTelemetry(targets) {
 		sample := buildSample(query, targets, resp)
 		sample.AutoRoutedExternal = autoRoutedExternal
 		sample.Escalated = escalated
@@ -2051,10 +2037,10 @@ collect:
 
 func (r *Router) runProvider(ctx context.Context, target *registryv1.ProviderDescriptor, query string, limit int32, explicit bool, scope string, recordEvidence bool) *routingv1.ProviderResultGroup {
 	id := target.GetProviderId()
-	if r.deps.LedgerIngress != nil && ledgerProvider(id) {
+	if extension := r.providerExtension(id); extension != nil {
 		callCtx, cancel := context.WithTimeoutCause(ctx, r.deps.PerProviderTimeout, errProviderCallBudget)
 		defer cancel()
-		return r.callLedger(callCtx, target, query, limit, scope)
+		return extension.Search(callCtx, target, query, limit, scope)
 	}
 	var probeClaimed uint64
 	if !isFailureRecoveryProbe(ctx) {

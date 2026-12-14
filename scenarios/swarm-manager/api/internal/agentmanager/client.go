@@ -157,7 +157,11 @@ func (c *HTTPClient) CreateTask(ctx context.Context, task *domainpb.Task) (*doma
 	if e != nil {
 		return nil, e
 	}
-	v, e := a.CreateTask(ctx, req(&apipb.CreateTaskRequest{Task: task}))
+	q := req(&apipb.CreateTaskRequest{Task: task})
+	if authorization, serviceCaller := serviceCreateRunAuthorization(ctx); serviceCaller {
+		q.Header().Set("Authorization", authorization)
+	}
+	v, e := a.CreateTask(ctx, q)
 	if e != nil {
 		return nil, connectError(e)
 	}
@@ -167,21 +171,30 @@ func (c *HTTPClient) CreateTask(ctx context.Context, task *domainpb.Task) (*doma
 	return v.Msg.Task, nil
 }
 func (c *HTTPClient) CreateRun(ctx context.Context, r *apipb.CreateRunRequest) (*domainpb.Run, error) {
-	if e := owneridentity.RequireCreateRunCaller(ctx, time.Now(), true); e != nil {
-		return nil, e
+	authorization, serviceCaller := serviceCreateRunAuthorization(ctx)
+	var proof http.Header
+	if !serviceCaller {
+		if e := owneridentity.RequireCreateRunCaller(ctx, time.Now(), true); e != nil {
+			return nil, e
+		}
+		var proofErr error
+		proof, proofErr = owneridentity.CreateRunRequestHeaders(ctx, time.Now())
+		if proofErr != nil {
+			return nil, proofErr
+		}
 	}
 	a, e := c.connectClient(ctx)
 	if e != nil {
 		return nil, e
 	}
 	q := req(r)
-	proof, e := owneridentity.CreateRunRequestHeaders(ctx, time.Now())
-	if e != nil {
-		return nil, e
-	}
-	for k, vs := range proof {
-		for _, v := range vs {
-			q.Header().Add(k, v)
+	if serviceCaller {
+		q.Header().Set("Authorization", authorization)
+	} else {
+		for k, vs := range proof {
+			for _, v := range vs {
+				q.Header().Add(k, v)
+			}
 		}
 	}
 	v, e := a.CreateRun(ctx, q)

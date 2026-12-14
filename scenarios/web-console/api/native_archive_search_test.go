@@ -699,15 +699,12 @@ func nativeArchiveFixturePath(roots NativeArchiveRoots, harness, nativeID string
 
 type archiveFailOnceCheckpointStore struct {
 	mu      sync.Mutex
-	inner   AgentTranscriptCheckpointStore
+	inner   *SQLAgentTranscriptCheckpointStore
 	failOne bool
 }
 
 func (s *archiveFailOnceCheckpointStore) nativeArchiveCatalog() *nativeArchiveCatalog {
-	if provider, ok := s.inner.(interface{ nativeArchiveCatalog() *nativeArchiveCatalog }); ok {
-		return provider.nativeArchiveCatalog()
-	}
-	return newMemoryNativeArchiveCatalog()
+	return s.inner.nativeArchiveCatalog()
 }
 
 func (s *archiveFailOnceCheckpointStore) Get(ctx context.Context, source, key string) (AgentTranscriptCheckpoint, bool, error) {
@@ -715,6 +712,10 @@ func (s *archiveFailOnceCheckpointStore) Get(ctx context.Context, source, key st
 }
 
 func (s *archiveFailOnceCheckpointStore) Save(ctx context.Context, checkpoint AgentTranscriptCheckpoint) error {
+	return s.SaveBatch(ctx, []AgentTranscriptCheckpoint{checkpoint})
+}
+
+func (s *archiveFailOnceCheckpointStore) SaveBatch(ctx context.Context, checkpoints []AgentTranscriptCheckpoint) error {
 	s.mu.Lock()
 	if s.failOne {
 		s.failOne = false
@@ -722,7 +723,7 @@ func (s *archiveFailOnceCheckpointStore) Save(ctx context.Context, checkpoint Ag
 		return fmt.Errorf("injected checkpoint write failure")
 	}
 	s.mu.Unlock()
-	return s.inner.Save(ctx, checkpoint)
+	return s.inner.SaveBatch(ctx, checkpoints)
 }
 
 func (s *archiveFailOnceCheckpointStore) DeleteSession(ctx context.Context, sessionID string) error {

@@ -20,8 +20,10 @@ vi.mock("../hooks/useWorkspaceSync", () => ({
 }));
 
 const listArchivedSessions = vi.fn();
+const countArchivedSessions = vi.fn().mockResolvedValue(2);
 vi.mock("../api/sessions", () => ({
-  listArchivedSessions: () => listArchivedSessions(),
+  listArchivedSessions: (signal: AbortSignal) => listArchivedSessions(signal),
+  countArchivedSessions: (signal: AbortSignal) => countArchivedSessions(signal),
 }));
 
 const pane = (sessionId: string, headerColor: string): PaneMetadata => ({
@@ -47,6 +49,7 @@ const baseProps = {
   mobileOpen: false,
   onCloseMobile: vi.fn(),
   onActivatePane: vi.fn(),
+  onPromoteScratchRun: vi.fn(),
   onClosePane: vi.fn(),
   onDeletePanePermanently: vi.fn(),
   onNewTerminal: vi.fn(),
@@ -71,6 +74,17 @@ beforeEach(() => {
 });
 
 describe("SessionSidebar", () => {
+  it("shows the Keep in sidebar action for scratch panes", () => {
+    const scratch = { ...pane("scratch-a", "transparent"), ephemeral: true };
+    const items = buildWorkspaceNavigationItems({ panes: [scratch], groups: [], activePane: "scratch-a" });
+    const onPromoteScratchRun = vi.fn();
+
+    render(<SessionSidebar {...baseProps} onPromoteScratchRun={onPromoteScratchRun} buckets={asBuckets(items)} />);
+
+    fireEvent.click(screen.getByTestId("sidebar-session-promote-scratch-a"));
+    expect(onPromoteScratchRun).toHaveBeenCalledWith("scratch-a");
+  });
+
   it("shows server waiting activity in the session row", () => {
     useSessionActivityStore.setState({ activities: { a: {
       state: "waiting", source: "hook", confidence: 1, since: "2026-12-08T12:00:00Z", harness: "test",
@@ -138,10 +152,14 @@ describe("SessionSidebar", () => {
     render(<SessionSidebar {...baseProps} buckets={asBuckets(items)} />);
 
     expect(screen.getByTestId("sidebar-group-header-g1")).toBeInTheDocument();
+    expect(screen.getByTestId("sidebar-group-header-g1")).toHaveStyle({ backgroundColor: "#123456", color: "#ffffff" });
     expect(screen.getByTestId("sidebar-group-g1")).toHaveClass("min-h-11");
     expect(screen.getByTestId("sidebar-group-g1")).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByTestId("sidebar-session-a").closest("[data-group-id]")).toHaveAttribute("data-group-id", "g1");
     expect(screen.getByTestId("sidebar-session-b").closest("[data-group-id]")).toHaveAttribute("data-group-id", "g1");
+    expect(screen.getByTestId("sidebar-session-accent-b")).toHaveStyle({ backgroundColor: "#123456" });
+    expect(screen.getByTestId("sidebar-session-a")).toHaveClass("items-start");
+    expect(screen.getByTestId("sidebar-session-accent-a")).toHaveStyle({ backgroundColor: "#123456" });
     expect(screen.getByTestId("sidebar-session-c").closest("[data-group-id]")).toBeNull();
   });
 
@@ -167,6 +185,8 @@ describe("SessionSidebar", () => {
     expect(screen.queryByTestId("sidebar-origin-tabs")).not.toBeInTheDocument();
     expect(screen.getByTestId("sidebar-archive-footer")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId("sidebar-archive-footer")).toHaveTextContent("2"));
+    expect(countArchivedSessions).toHaveBeenCalledOnce();
+    expect(listArchivedSessions).not.toHaveBeenCalled();
   });
 
   it("filters the loaded shallow archive by name without another request", async () => {
@@ -181,6 +201,37 @@ describe("SessionSidebar", () => {
     expect(listArchivedSessions).toHaveBeenCalledTimes(1);
   });
 
+  it("searches beyond interruptions and the first viewport without mounting the full archive", async () => {
+    const sessions = Array.from({ length: 500 }, (_, i) => ({
+      id: String(i), pane_name: "Session " + i, archived_at: "2026-08-18T17:00:00Z", created_at: "",
+      agent_type: i === 499 ? "claude" : "codex", message_count: 8, cwd: i === 499 ? "/work/reporting" : "/work/project",
+      awaiting_recovery: i < 100, restore_state: "reopenable",
+    }));
+    listArchivedSessions.mockResolvedValue({ sessions, total: sessions.length });
+    const items = buildWorkspaceNavigationItems({ panes: [pane("a", "transparent")], groups: [], activePane: "a" });
+    const onOpenArchiveDrawer = vi.fn();
+    render(<SessionSidebar {...baseProps} onOpenArchiveDrawer={onOpenArchiveDrawer} buckets={asBuckets(items)} />);
+    fireEvent.click(screen.getByTestId("sidebar-archive-footer"));
+    await screen.findByTestId("sidebar-archive-session-100");
+    expect(screen.getAllByTestId(/^sidebar-archive-session-/).length).toBeLessThan(40);
+    fireEvent.change(screen.getByTestId("sidebar-archive-filter"), { target: { value: "reporting CLAUDE" } });
+    fireEvent.click(await screen.findByTestId("sidebar-archive-session-499"));
+    expect(onOpenArchiveDrawer).toHaveBeenCalledWith("499");
+    expect(listArchivedSessions).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers retry when the inventory is unavailable instead of claiming the archive is empty", async () => {
+    listArchivedSessions.mockRejectedValueOnce(new Error("offline"));
+    const items = buildWorkspaceNavigationItems({ panes: [pane("a", "transparent")], groups: [], activePane: "a" });
+    render(<SessionSidebar {...baseProps} buckets={asBuckets(items)} />);
+    fireEvent.click(screen.getByTestId("sidebar-archive-footer"));
+    const failure = await screen.findByRole("alert");
+    expect(failure).toHaveTextContent(strings.sessionSidebar.archiveLoadError);
+    expect(screen.queryByText(strings.sessionSidebar.archiveEmpty)).toBeNull();
+    fireEvent.click(within(failure).getByRole("button"));
+    expect(await screen.findByTestId("sidebar-archive-session-arc-1")).toBeInTheDocument();
+  });
+
   it("opens the full archive with the clicked sidebar session selected", async () => {
     const onOpenArchiveDrawer = vi.fn();
     const items = buildWorkspaceNavigationItems({ panes: [pane("a", "transparent")], groups: [], activePane: "a" });
@@ -192,16 +243,21 @@ describe("SessionSidebar", () => {
     expect(onOpenArchiveDrawer).toHaveBeenCalledWith("arc-1");
   });
 
-  it("leaves crash-orphan details to the archive drawer", async () => {
+  it("finds interrupted sessions and opens their details in the archive drawer", async () => {
     listArchivedSessions.mockResolvedValue({
       total: 1,
       sessions: [{ id: "crash", pane_name: "Crash orphan", archived_at: "2026-08-18T18:00:00Z", created_at: "", agent_type: "codex", message_count: 2, restore_state: "reopenable", awaiting_recovery: true }],
     });
     const items = buildWorkspaceNavigationItems({ panes: [pane("a", "transparent")], groups: [], activePane: "a" });
-    render(<SessionSidebar {...baseProps} buckets={asBuckets(items)} />);
+    const onOpenArchiveDrawer = vi.fn();
+    render(<SessionSidebar {...baseProps} onOpenArchiveDrawer={onOpenArchiveDrawer} buckets={asBuckets(items)} />);
     fireEvent.click(screen.getByTestId("sidebar-archive-footer"));
     await waitFor(() => expect(listArchivedSessions).toHaveBeenCalled());
-    expect(screen.queryByTestId("sidebar-archive-session-crash")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByTestId("sidebar-archive-filter"), { target: { value: "Crash codex" } });
+    const row = await screen.findByTestId("sidebar-archive-session-crash");
+    expect(row).toHaveTextContent(strings.archiveDrawer.interruptedAt);
+    fireEvent.click(row);
+    expect(onOpenArchiveDrawer).toHaveBeenCalledWith("crash");
     expect(screen.getByTestId("sidebar-archive-search-all")).toBeInTheDocument();
   });
 

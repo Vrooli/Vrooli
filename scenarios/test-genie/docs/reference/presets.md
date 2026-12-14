@@ -90,12 +90,13 @@ test-genie execute my-scenario --preset comprehensive
 | AI Conformance | Validates AI-using scenarios for provider-neutral routing, resource boundary hygiene, embedding metadata safety, and AI Gateway adoption readiness. | 90s |
 | Branding | Validates brand identity, design tokens, typography, logos, favicons, contrast, and applied brand markers through brand-manager. | 2m |
 | Skill Set | Validates scenario skill declarations and their reachable sources. | 90s |
+| Launch Video Media Gates | Consumes catalog-published LV3 production-gate evidence and verifies the synthetic planted-defect matrix plus exact score-A baseline. | 10m |
 | Monetization Conformance | Validates monetization trust boundaries, declarations, and meter admission/reporting posture. | 90s |
 | Search | Validates search-enabled scenarios through Search Hub's search maturity contract. | 90s |
 | Provider Conformance | Validates Test Genie phase-provider descriptors: descriptor structure, embedded maturity, policy safety, stale-file absence, and live provider-contract conformance. | 90s |
 | Stripe Test Outcomes | Reconciles the LPBS test-mode catalog against Stripe and executes payment outcome journeys with durable provider evidence. | 30m |
 | Cloud Production Health | Runs the CL3 owner contract suites and fails closed until staging and production showcase receipts exist. | 30m |
-| Component Tests | Runs version-pinned React component and hook contracts through the React Component Library provider. | 20m |
+| Component Tests | Runs version-pinned React component and hook contracts through the React Component Library provider. | 30m |
 | React Consumer Contracts | Runs the usage-contract fleet lint and downward-only per-contract ratchet across every React UI in the repository. | 10m |
 | Paid Credential Leak Proof | Uses synthetic canaries derived only from declared credential identity/field/scope metadata, runs LPBS and migrated service-owner identity contracts for audience, scope, source, versioned overlap, outage, restart and recovery, and scans every bounded subprocess output before returning metadata-only receipts. | 30m |
 | Agent Conformance | Validates that coding-agent consumers use Agent Manager through declared, portable role-based profiles. | 45s |
@@ -136,6 +137,7 @@ test-genie execute my-scenario --preset comprehensive
 | AI Conformance | Adaptive | Adaptive | No | Yes |
 | Branding | Adaptive | Adaptive | No | Yes |
 | Skill Set | Adaptive | Adaptive | No | Yes |
+| Launch Video Media Gates | Adaptive | Adaptive | No | Yes |
 | Monetization Conformance | Adaptive | Adaptive | No | Yes |
 | Search | Adaptive | Adaptive | No | Yes |
 | Provider Conformance | Adaptive | Adaptive | No | Yes |

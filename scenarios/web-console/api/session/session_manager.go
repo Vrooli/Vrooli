@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -216,7 +217,6 @@ func NewManager(factory pty.Factory, cfg config.Config) *Manager {
 		uploadDirFunc:        func() string { return "" },
 		envForSession:        func(string) map[string]string { return nil },
 		tmuxDiscoverFunc:     func() ([]string, error) { return nil, nil },
-		tmuxAttachFunc:       func(string) (pty.PTY, error) { return nil, nil },
 		applyTmuxOptionsFunc: func(string) {},
 		killTmuxSessionFunc:  func(string) {},
 	}
@@ -254,6 +254,19 @@ func (sm *Manager) SetUploadDirFunc(fn func() string) { sm.uploadDirFunc = fn }
 // (CODEX_HOME, etc.). Called once at startup by package main.
 func (sm *Manager) SetEnvForSessionFunc(fn func(sessionID string) map[string]string) {
 	sm.envForSession = fn
+}
+
+// RecoveryBackend keeps standard sessions local to the new process. If a
+// persisted tmux pane cannot be recreated here, the agent can still resume
+// from its native transcript in a standard PTY.
+func (sm *Manager) RecoveryBackend(previous backend.ID) backend.ID {
+	if previous == backend.Standard {
+		return backend.Standard
+	}
+	if sm.registry != nil {
+		return sm.registry.ResolveAuto()
+	}
+	return backend.Persistent
 }
 
 // SetRegistry sets the backend registry for backend-aware session creation.
@@ -299,22 +312,33 @@ func (sm *Manager) SetAgentDaemonStopper(stop func(context.Context, string)) {
 	sm.mu.Unlock()
 }
 
-// observeProcessExit records the runtime fact in the continuity projection
-// after the session store has preserved the metadata. It deliberately has no
-// retention or deletion policy; callers use it for both live exits and
-// startup/watchdog recovery paths that discover an already-gone process.
-// recordProcessExit marks a session whose PTY ended as awaiting recovery. A
-// persistent session whose attach PTY was closed by Shutdown has not exited:
-// its tmux session (and agent) keeps running and the next start reattaches it
-// from its row. Marking it orphaned there made the next start miss the row
-// and adopt the pane as unknown, overwriting its agent identity, label and
-// launch command.
-func (sm *Manager) recordProcessExit(sessionID string, bid backend.ID) {
+// A persistent PTY represents a tmux client. Losing that client is
+// inconclusive until the server confirms the pane disappeared. Leave a
+// detached live row for the watchdog when the inventory is unavailable.
+func (sm *Manager) recordProcessExit(sessionID string, bid backend.ID) bool {
 	sm.mu.RLock()
 	shutting := sm.shuttingDown
 	sm.mu.RUnlock()
-	if shutting && bid == backend.Persistent {
-		return
+	if bid == backend.Persistent {
+		if shutting {
+			return false
+		}
+		ids, err := sm.tmuxDiscoverFunc()
+		if err != nil {
+			log.Printf("session %s: cannot confirm tmux exit, preserving for retry: %v", sessionID, err)
+			return false
+		}
+		for _, id := range ids {
+			if id == sessionID {
+				return false
+			}
+		}
+		sm.mu.RLock()
+		replaced := sm.sessions[sessionID] != nil || sm.shuttingDown
+		sm.mu.RUnlock()
+		if replaced {
+			return false
+		}
 	}
 	if sm.store != nil {
 		if err := sm.store.MarkOrphaned(sm.lifecycleCtx, sessionID, time.Now().UTC()); err != nil {
@@ -327,6 +351,7 @@ func (sm *Manager) recordProcessExit(sessionID string, bid backend.ID) {
 	if !shutting {
 		sm.stopAgentDaemon(sessionID)
 	}
+	return true
 }
 
 // stopAgentDaemon ends the agent runtime behind a session whose terminal
@@ -557,6 +582,12 @@ func (sm *Manager) createWithRemote(ctx context.Context, shell string, cols, row
 		Env:           sm.envForSession(sessionID),
 		TmuxMouseMode: tmuxMouseMode,
 	}
+	if build, _ := ctx.Value(localLaunchEnvironmentKey{}).(LocalLaunchEnvironment); remote == nil && build != nil {
+		env := make(map[string]string, len(spec.Env)+1)
+		maps.Copy(env, spec.Env)
+		maps.Copy(env, build(sessionID))
+		spec.Env = env
+	}
 	if remote != nil {
 		spec.RemoteURL = remote.BaseURL
 		spec.RemoteNodeID = remote.NodeID
@@ -666,27 +697,32 @@ func (sm *Manager) createWithRemote(ctx context.Context, shell string, cols, row
 		}
 	}
 
-	// Auto-remove: when the PTY exits, clean up the session map entry and
-	// any upload temp directory so List()/Get() no longer return a terminated session.
-	go func() {
-		defer close(sess.cleanupDone)
-		<-sess.Done()
-		log.Printf("session %s: process exited (backend=%s)", sess.ID, bid)
-		sm.mu.Lock()
-		delete(sm.sessions, sess.ID)
-		sm.mu.Unlock()
-		// Process exit is not permission to destroy durable evidence. Preserve
-		// metadata for standard sessions as well; the continuity service decides
-		// when an operator has explicitly authorized permanent deletion.
-		sm.recordProcessExit(sess.ID, bid)
-		// Clean up session upload directory
-		uploadDir := filepath.Join(sess.uploadRoot, sess.ID)
-		if err := os.RemoveAll(uploadDir); err != nil && !os.IsNotExist(err) {
-			log.Printf("session %s: failed to clean up upload dir: %v", sess.ID, err)
-		}
-	}()
-
+	go sm.awaitProcessExit(sess)
 	return sess, nil
+}
+
+func (sm *Manager) awaitProcessExit(sess *Session) {
+	defer close(sess.cleanupDone)
+	<-sess.Done()
+	sm.mu.Lock()
+	if current := sm.sessions[sess.ID]; current != nil && current != sess {
+		sm.mu.Unlock()
+		return
+	}
+	delete(sm.sessions, sess.ID)
+	sm.mu.Unlock()
+	if sm.recordProcessExit(sess.ID, sess.Backend) {
+		cleanupSessionUploads(sess.uploadRoot, sess.ID)
+	}
+}
+
+func cleanupSessionUploads(root, id string) {
+	if root == "" || id == "." || !filepath.IsLocal(id) || filepath.Base(id) != id {
+		return
+	}
+	if err := os.RemoveAll(filepath.Join(root, id)); err != nil {
+		log.Printf("session %s: failed to clean up upload dir: %v", id, err)
+	}
 }
 
 // Get returns a session by ID.
@@ -732,7 +768,12 @@ func (sm *Manager) terminate(ctx context.Context, id string, preserveMetadata bo
 	delete(sm.sessions, id)
 	sm.mu.Unlock()
 
+	// Serialize intentional termination with the reader's attach handoff.
+	// The old client may have exited while a replacement was being opened.
+	sess.emuMu.Lock()
+	sess.closing = true
 	p := sess.currentPTY()
+	sess.emuMu.Unlock()
 	var cleanupErrs []error
 	if err := p.Kill(); err != nil {
 		cleanupErrs = append(cleanupErrs, fmt.Errorf("kill session process: %w", err))
@@ -749,10 +790,7 @@ func (sm *Manager) terminate(ctx context.Context, id string, preserveMetadata bo
 	if uploadRoot == "" {
 		uploadRoot = sm.uploadDirFunc()
 	}
-	uploadDir := filepath.Join(uploadRoot, id)
-	if err := os.RemoveAll(uploadDir); err != nil && !os.IsNotExist(err) {
-		log.Printf("session %s: failed to clean up upload dir on delete: %v", id, err)
-	}
+	cleanupSessionUploads(uploadRoot, id)
 	return errors.Join(cleanupErrs...)
 }
 

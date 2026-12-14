@@ -39,7 +39,7 @@ export function GoalDrainToggle() {
     <Card data-testid="settings-goal-drain">
       <div>
         <h3 className="text-lg font-medium text-slate-200">Goal-Directed Execution</h3>
-        <p className="mt-1 text-sm text-slate-400">
+        <p className="mt-1 text-sm text-app-muted-foreground">
           When enabled, swarm-manager continuously enqueues ready items from your goals (highest
           priority first) toward completion. Every enqueue still passes lane caps, preflight, the
           circuit breaker, and cost caps — this only automates the queueing, not the governance.
@@ -47,7 +47,7 @@ export function GoalDrainToggle() {
       </div>
       <div className="mt-4 border-t border-white/5 pt-4">
         <label className="block text-sm font-medium text-slate-300">Continuous auto-enqueue</label>
-        <p className="mt-1 text-xs text-slate-400">Default off. Turn on to let goals drain autonomously.</p>
+        <p className="mt-1 text-xs text-app-muted-foreground">Default off. Turn on to let goals drain autonomously.</p>
         <ToggleButtons
           value={enabled}
           options={[

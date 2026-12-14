@@ -67,6 +67,23 @@ type Policy struct {
 	Unavailable       UnavailablePolicy       `json:"unavailable"`
 }
 
+// RequiredByDefault reports whether a valid applicable phase is mandatory in a
+// default plan. Legacy zero policies remain required; malformed policies are
+// not classified as required.
+func (p Policy) RequiredByDefault() bool {
+	if p.IsZero() {
+		return true
+	}
+	return p.IsKnown() && p.ResultGating == ResultGatingGating && p.Unavailable == UnavailableFail && p.Selection == SelectionDefaultWhenApplicable
+}
+
+// IsKnown reports whether a policy is complete and valid. Legacy callers may
+// still apply RequiredByDefault to the zero value, but a frozen zero policy is
+// not evidence that a descriptor actually declared a policy.
+func (p Policy) IsKnown() bool {
+	return !p.IsZero() && p.validate(nil)
+}
+
 type ValidationError struct {
 	Code    string
 	Field   string
@@ -132,8 +149,19 @@ func (p Policy) IsZero() bool {
 
 func (p Policy) Validate() []ValidationError {
 	var out []ValidationError
-	add := func(code, field, message string) {
+	p.validate(func(code, field, message string) {
 		out = append(out, ValidationError{Code: code, Field: field, Message: message})
+	})
+	return out
+}
+
+func (p Policy) validate(report func(code, field, message string)) bool {
+	valid := true
+	add := func(code, field, message string) {
+		valid = false
+		if report != nil {
+			report(code, field, message)
+		}
 	}
 	if !oneOf(string(p.Selection), SelectionDefaultWhenApplicable, SelectionComprehensiveWhenApplicable, SelectionExplicitOnly, SelectionNeverByDefault) {
 		add("invalid_selection_policy", "selection", "unknown selection policy")
@@ -156,7 +184,7 @@ func (p Policy) Validate() []ValidationError {
 	if p.ProviderReadiness == ProviderReadinessNone && p.ProviderLifecycle != ProviderLifecycleNone {
 		add("unsafe_policy", "providerLifecycle", "providerLifecycle must be none when providerReadiness is none")
 	}
-	return out
+	return valid
 }
 
 func SuiteVerdictForExecution(results []ExecutionInput) string {
@@ -168,7 +196,12 @@ func SuiteVerdictForExecution(results []ExecutionInput) string {
 		if policy.IsZero() {
 			policy = RequiredProviderPolicy()
 		}
-		switch normalize(result.Status) {
+		status := canonicalExecutionStatus(result.Status)
+		if status == "" {
+			unknownStatus = true
+			continue
+		}
+		switch status {
 		case StatusNotEvaluated:
 			notEvaluated = true
 		case StatusFailed:
@@ -205,6 +238,25 @@ func SuiteVerdictForExecution(results []ExecutionInput) string {
 		return SuiteVerdictPartial
 	}
 	return SuiteVerdictPass
+}
+
+// IsKnownExecutionStatus reports whether a phase result belongs to the
+// execution contract. Receipts and replay inputs use the same vocabulary as
+// the suite verdict so an unknown status cannot be mistaken for clean evidence.
+func IsKnownExecutionStatus(status string) bool {
+	return canonicalExecutionStatus(status) != ""
+}
+
+func canonicalExecutionStatus(status string) string {
+	normalized := normalize(status)
+	switch normalized {
+	case StatusPassed, StatusFailed, StatusSkipped, StatusMissing,
+		StatusNotExecutable, StatusNotRun, StatusNotApplicable,
+		StatusProviderUnavailable, StatusNotEvaluated:
+		return normalized
+	default:
+		return ""
+	}
 }
 
 func normalize(value string) string {

@@ -16,9 +16,10 @@ import { useActionMutation } from "../hooks/useActionMutation";
 import { Info } from "lucide-react";
 import { UNSAFE_NavigationContext } from "react-router-dom";
 import { Button } from "@vrooli/react-component-library/Button/2";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { ErrorState } from "../components/ui/error-state";
 import { InlineLoadingIndicator, PageLoadingState } from "../components/ui/loading-states";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
+import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import { GeneralTab } from "../components/settings/GeneralTab";
 import { ExecutionTab } from "../components/settings/ExecutionTab";
 import { WorkshopTab } from "../components/settings/WorkshopTab";
@@ -45,18 +46,15 @@ function supportsNavigationBlock(
   return typeof (navigator as { block?: unknown }).block === "function";
 }
 
-function useNavigationBlocker(when: boolean, message: string) {
+function useNavigationBlocker(when: boolean) {
   const { navigator } = useContext(UNSAFE_NavigationContext);
   const whenRef = useRef(when);
-  const messageRef = useRef(message);
+  const [pendingNavigation, setPendingNavigation] = useState(false);
+  const resumeNavigationRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     whenRef.current = when;
   }, [when]);
-
-  useEffect(() => {
-    messageRef.current = message;
-  }, [message]);
 
   useEffect(() => {
     if (!supportsNavigationBlock(navigator)) {
@@ -69,14 +67,32 @@ function useNavigationBlocker(when: boolean, message: string) {
         return;
       }
 
-      if (window.confirm(messageRef.current)) {
-        unblock();
-        tx.retry();
-      }
+      resumeNavigationRef.current = () => { unblock(); tx.retry(); };
+      setPendingNavigation(true);
     });
 
     return unblock;
   }, [navigator]);
+
+  const close = () => {
+    resumeNavigationRef.current = null;
+    setPendingNavigation(false);
+  };
+  const dialog = (
+    <AlertDialog
+      open={pendingNavigation}
+      title="Leave without saving?"
+      description="You have unsaved settings changes. Leave without saving?"
+      confirmLabel="Leave page"
+      onCancel={close}
+      onConfirm={() => {
+        const resume = resumeNavigationRef.current;
+        close();
+        resume?.();
+      }}
+    />
+  );
+  return dialog;
 }
 
 export function SettingsPage() {
@@ -167,20 +183,7 @@ export function SettingsPage() {
     isDirtyRef.current = isDirty;
   }, [isDirty]);
 
-  useNavigationBlocker(
-    isDirty,
-    "You have unsaved settings changes. Leave without saving?"
-  );
-
-  useEffect(() => {
-    if (!isDirty) return;
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [isDirty]);
+  const navigationDialog = useNavigationBlocker(isDirty);
 
   useEffect(() => {
     return () => {
@@ -234,6 +237,7 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-6" data-testid={selectors.settings.page}>
+      {navigationDialog}
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-semibold">Settings</h2>
         {savedMessage ? (
@@ -259,11 +263,11 @@ export function SettingsPage() {
             <h3 id="integration-status-heading" className="font-medium text-slate-100">
               Integration status
             </h3>
-            <p className="mt-1 text-sm text-slate-400">
+            <p className="mt-1 text-sm text-app-muted-foreground">
               Dependencies used to start and observe Swarm Manager workflows.
             </p>
           </div>
-          {integrationsLoading && <span className="text-sm text-slate-400">Checking…</span>}
+          {integrationsLoading && <span className="text-sm text-app-muted-foreground">Checking…</span>}
         </div>
 
         {integrationsError ? (
@@ -277,7 +281,7 @@ export function SettingsPage() {
               <li key={integration.id} className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
                 <div>
                   <p className="font-medium text-slate-200">{integration.id}</p>
-                  <p className="mt-1 text-sm text-slate-400">{integration.degradedBehavior}</p>
+                  <p className="mt-1 text-sm text-app-muted-foreground">{integration.degradedBehavior}</p>
                   {integration.affectedTransitions.length > 0 && (
                     <p className="mt-1 text-xs text-slate-500">
                       Affects: {integration.affectedTransitions.join(", ")}
@@ -299,40 +303,38 @@ export function SettingsPage() {
         ) : null}
       </section>
 
-      <Tabs defaultValue="general" data-testid={selectors.settings.settingsTabs}>
-        <TabsList className="w-full">
-          <TabsTrigger value="general" data-testid={selectors.settings.tabGeneral}>General</TabsTrigger>
-          <TabsTrigger value="execution" data-testid={selectors.settings.tabExecution}>Execution</TabsTrigger>
-          <TabsTrigger value="workshop" data-testid={selectors.settings.tabWorkshop}>Plan Workshop</TabsTrigger>
-          <TabsTrigger value="review" data-testid={selectors.settings.tabReview}>Review</TabsTrigger>
-          <TabsTrigger value="audio" data-testid={selectors.settings.tabAudio}>Audio</TabsTrigger>
-          <TabsTrigger value="autonomy" data-testid="settings-tab-autonomy">Autonomy</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="general">
-          <GeneralTab form={form} patch={patch} onThemeChange={handleThemeChange} />
-        </TabsContent>
-
-        <TabsContent value="execution">
-          <ExecutionTab form={form} patch={patch} policyProjection={policyProjection} />
-        </TabsContent>
-
-        <TabsContent value="workshop">
-          <WorkshopTab />
-        </TabsContent>
-
-        <TabsContent value="review">
-          <ReviewTab form={form} patch={patch} policyProjection={policyProjection} />
-        </TabsContent>
-
-        <TabsContent value="audio">
-          <AudioTab />
-        </TabsContent>
-
-        <TabsContent value="autonomy">
-          <AutonomyTab form={form} patch={patch} transitions={transitionCatalog} stats={stats} />
-        </TabsContent>
-      </Tabs>
+      <Tabs
+        items={[
+          { id: "general", label: "General" },
+          { id: "execution", label: "Execution" },
+          { id: "workshop", label: "Plan Workshop" },
+          { id: "review", label: "Review" },
+          { id: "audio", label: "Audio" },
+          { id: "autonomy", label: "Autonomy" },
+        ]}
+        defaultActive="general"
+        ariaLabel="Settings sections"
+        testId={selectors.settings.settingsTabs}
+        itemTestId={(id) => {
+          switch (id) {
+            case "general": return selectors.settings.tabGeneral;
+            case "execution": return selectors.settings.tabExecution;
+            case "workshop": return selectors.settings.tabWorkshop;
+            case "review": return selectors.settings.tabReview;
+            case "audio": return selectors.settings.tabAudio;
+            case "autonomy": return "settings-tab-autonomy";
+            default: return undefined;
+          }
+        }}
+        panels={{
+          general: <div className="mt-2"><GeneralTab form={form} patch={patch} onThemeChange={handleThemeChange} /></div>,
+          execution: <div className="mt-2"><ExecutionTab form={form} patch={patch} policyProjection={policyProjection} /></div>,
+          workshop: <div className="mt-2"><WorkshopTab /></div>,
+          review: <div className="mt-2"><ReviewTab form={form} patch={patch} policyProjection={policyProjection} /></div>,
+          audio: <div className="mt-2"><AudioTab /></div>,
+          autonomy: <div className="mt-2"><AutonomyTab form={form} patch={patch} transitions={transitionCatalog} stats={stats} /></div>,
+        }}
+      />
 
       <div className="flex justify-end">
         <Button

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"web-console/backends/grok"
+	"path/filepath"
 	"web-console/internal/tailer"
 )
 
@@ -57,14 +57,18 @@ func TestGrokTranscriptSourceEmitsToolCallsAndResultsAtTurnBoundary(t *testing.T
 		[]byte(`{"method":"session/update","params":{"sessionId":"local-target","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"done"}}}}`),
 		[]byte(`{"method":"session/update","params":{"sessionId":"local-target","update":{"sessionUpdate":"turn_completed"}}}`),
 	}
-	source := &grokTranscriptSource{turns: make(map[string]grok.TurnAccumulator)}
+	source := &grokTranscriptSource{}
 	var events []tailer.Event
 	for _, line := range lines {
-		got, err := source.DecodeLine("local-transcript", line)
+		got, err := source.DecodeLine(filepath.Join("local-target", "updates.jsonl"), line)
 		if err != nil {
 			t.Fatal(err)
 		}
-		events = append(events, got...)
+		for _, event := range got {
+			if !event.Ignored {
+				events = append(events, event)
+			}
+		}
 	}
 	if len(events) != 4 || !strings.Contains(events[1].Text, "grok-call") || !strings.Contains(events[2].Text, "/operator-owned") {
 		t.Fatalf("Grok emitted selectable tool span incorrectly: %#v", events)

@@ -141,6 +141,36 @@ function countInto(work: ConversationWorkSpan, kind: ConversationEvent["kind"], 
   return next;
 }
 
+/**
+ * The page and the session-wide thread index are separate reads. Keep the
+ * live tail when a delayed index predates it, but use the server's identity
+ * and original anchor. A caught-up index supplies authoritative counts.
+ */
+export function mergeThreadSummaries(
+  current: ConversationThreadSummary[] | undefined,
+  snapshot: ConversationThreadSummary[] | undefined,
+): ConversationThreadSummary[] | undefined {
+  if (!snapshot || !current?.length) return snapshot ?? current;
+  const byId = new Map(snapshot.map(thread => [thread.threadId, thread]));
+  for (const live of current) {
+    const saved = byId.get(live.threadId);
+    if (!saved) {
+      byId.set(live.threadId, live);
+    } else if (live.lastSequence > saved.lastSequence) {
+      // During first load the live summary can describe only the new rows.
+      const separate = live.firstSequence > saved.lastSequence;
+      byId.set(live.threadId, {
+        ...saved,
+        lastSequence: live.lastSequence,
+        endedAt: live.endedAt ?? saved.endedAt,
+        messageCount: separate ? saved.messageCount + live.messageCount : Math.max(saved.messageCount, live.messageCount),
+        workCount: separate ? saved.workCount + live.workCount : Math.max(saved.workCount, live.workCount),
+      });
+    }
+  }
+  return [...byId.values()];
+}
+
 /** Counts a live row of another thread into that thread's summary (adding it when it is new). */
 export function foldThreadRow(threads: readonly ConversationThreadSummary[], incoming: ConversationEvent): ConversationThreadSummary[] {
   const threadId = incoming.threadId;
@@ -162,9 +192,9 @@ export function foldThreadRow(threads: readonly ConversationThreadSummary[], inc
       ...(at ? { startedAt: at, endedAt: at } : {}),
     }];
   }
-  return threads.map((thread, position) => (position !== index ? thread : {
+  return threads.map((thread, position) => (position !== index || incoming.sequence <= thread.lastSequence ? thread : {
     ...thread,
-    lastSequence: Math.max(thread.lastSequence, incoming.sequence),
+    lastSequence: incoming.sequence,
     messageCount: thread.messageCount + (conversation ? 1 : 0),
     workCount: thread.workCount + (conversation ? 0 : 1),
     ...(at && (!thread.endedAt || at > thread.endedAt) ? { endedAt: at } : {}),

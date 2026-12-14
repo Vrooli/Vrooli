@@ -9,7 +9,7 @@ import { useRef, useState, useLayoutEffect, type ReactNode, type RefObject } fro
 import { createPortal } from 'react-dom'
 import { cn } from '../../lib/utils'
 import { useModalBehavior } from '../../hooks/useModalBehavior'
-import { useIsMobile } from '../../hooks/useMediaQuery'
+import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1';
 import { BottomSheet } from './bottom-sheet'
 
 type PopoverPlacement = 'bottom-start' | 'bottom-end' | 'top-start' | 'top-end'
@@ -64,7 +64,7 @@ export function Popover({
   mobileTitle,
   testId,
 }: PopoverProps) {
-  const isMobile = useIsMobile()
+  const isMobile = useMediaQuery("(max-width: 768px)")
   const asSheet = mobileSheet && isMobile
   const menuRef = useRef<HTMLDivElement>(null)
   // Measure-then-reveal: the anchored node is measured while hidden, then its
@@ -141,9 +141,10 @@ export function Popover({
         'fixed z-50 min-w-[180px] overflow-visible rounded-md',
         'bg-slate-900 border border-white/10 shadow-lg',
         'animate-in fade-in-0 zoom-in-95 duration-100',
+        !positioned && 'invisible',
         className,
       )}
-      style={{ ...positionStyle, visibility: positioned ? undefined : 'hidden' }}
+      style={positionStyle}
       data-testid={testId}
     >
       {children}

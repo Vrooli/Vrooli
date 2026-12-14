@@ -32,7 +32,7 @@ function ScenarioSummaryCardImpl({ scenario }: ScenarioSummaryCardProps) {
         </span>
       </div>
       {scenario.description && (
-        <p className="mt-1 line-clamp-2 text-[11px] text-slate-400">{scenario.description}</p>
+        <p className="mt-1 line-clamp-2 text-[11px] text-app-muted-foreground">{scenario.description}</p>
       )}
       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
         <span className="font-mono">{scenario.name}</span>

@@ -1,5 +1,6 @@
+import { newRequestId } from "../lib/requestId";
 import { createClient } from "@connectrpc/connect";
-import { ArchiveRestoreState, SessionsService, SessionOrigin, type SessionActivity } from "@vrooli/proto-types/web-console/v1/sessions/sessions_pb";
+import { ArchiveRestoreState, SessionsService, SessionOrigin, type SessionActivity, type RecoverableSession as ProtoRecoverable } from "@vrooli/proto-types/web-console/v1/sessions/sessions_pb";
 import type { Target } from "@vrooli/proto-types/web-console/v1/shared/target_pb";
 import { buildWsUrl } from "@vrooli/api-base";
 
@@ -14,7 +15,7 @@ export const sessionsClient = createClient(SessionsService, transport);
 
 /** Stable key format for one UI create intent; retries must reuse the key. */
 export function newSessionIdempotencyKey(): string {
-  return `ui-session-${globalThis.crypto.randomUUID()}`;
+  return `ui-session-${newRequestId()}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -106,6 +107,7 @@ export interface RecoverableSession {
 	owner?: string;
 	display_label?: string;
   agent_session_id?: string;
+  live_session_id?: string;
   launch_command?: string;
   cwd?: string;
   last_rollout_path?: string;
@@ -132,6 +134,7 @@ export interface ArchivedSession {
   created_at: string;
   agent_type: AgentType;
   agent_session_id?: string;
+  live_session_id?: string;
   cwd?: string;
   pane_name: string;
   header_color?: string;
@@ -139,6 +142,7 @@ export interface ArchivedSession {
   message_count: number;
   restore_state: ArchivedRestoreState;
   restore_state_reason?: string;
+  agent_missing?: boolean;
   awaiting_recovery?: boolean;
   /** Why a policy archived the session (idle or expired); absent when manual. */
   archive_note?: string;
@@ -179,27 +183,6 @@ type ProtoSession = {
   trackingDegraded?: boolean;
   target?: Target;
   activity?: SessionActivity;
-};
-
-type ProtoRecoverable = {
-  id: string;
-  backend: string;
-  shell: string;
-  cols: number;
-  rows: number;
-  createdAt: string;
-  orphanedAt: string;
-  lastActivityAt: string;
-  agentType: string;
-  agentSessionId: string;
-  launchCommand: string;
-  cwd: string;
-  lastRolloutPath: string;
-  recoverable: boolean;
-  notRecoverableReason: string;
-  paneName: string;
-  headerColor: string;
-  groupName: string;
 };
 
 type ProtoPolicyView = {
@@ -273,6 +256,7 @@ function decodeRecoverable(r: ProtoRecoverable): RecoverableSession {
     last_activity_at: r.lastActivityAt || undefined,
     agent_type: (r.agentType || undefined) as AgentType | undefined,
     agent_session_id: r.agentSessionId || undefined,
+    live_session_id: r.liveSessionId || undefined,
     launch_command: r.launchCommand || undefined,
     cwd: r.cwd || undefined,
     last_rollout_path: r.lastRolloutPath || undefined,
@@ -424,8 +408,13 @@ export async function unarchiveSession(id: string): Promise<void> {
   window.dispatchEvent(new CustomEvent("web-console:archive-changed"));
 }
 
-export async function listArchivedSessions(): Promise<{ sessions: ArchivedSession[]; total: number }> {
-  const response = await sessionsClient.listArchived({});
+export async function countArchivedSessions(signal?: AbortSignal): Promise<number> {
+  const response = await sessionsClient.listArchived({ countOnly: true }, { signal });
+  return response.total;
+}
+
+export async function listArchivedSessions(signal?: AbortSignal): Promise<{ sessions: ArchivedSession[]; total: number }> {
+  const response = await sessionsClient.listArchived({}, { signal });
   return {
     sessions: response.sessions.map((session) => ({
       id: session.id,
@@ -433,12 +422,14 @@ export async function listArchivedSessions(): Promise<{ sessions: ArchivedSessio
       created_at: session.createdAt,
       agent_type: (session.agentType || "none") as AgentType,
       agent_session_id: session.agentSessionId || undefined,
+      live_session_id: session.liveSessionId || undefined,
       cwd: session.cwd || undefined,
-      pane_name: session.paneName || session.id.slice(0, 8),
+      pane_name: session.paneName,
       header_color: session.headerColor || undefined,
       group_name: session.groupName || undefined,
       message_count: Number(session.messageCount),
       restore_state: restoreStateName(session.restoreState),
+      agent_missing: session.agentMissing,
       restore_state_reason: session.restoreStateReason || undefined,
       awaiting_recovery: session.awaitingRecovery,
       archive_note: session.archiveNote || undefined,
@@ -493,8 +484,14 @@ export async function pruneArchive(apply: boolean): Promise<ArchivePrunePlan> {
   };
 }
 
-export async function listRecoverableSessions(): Promise<RecoverableSession[]> {
-  const resp = await sessionsClient.listRecoverable({});
+export async function countRecoverableSessions(signal?: AbortSignal): Promise<number> {
+  const response = await sessionsClient.listRecoverable({ countOnly: true }, { signal });
+  // Older servers ignore countOnly and return the full inventory.
+  return response.total || response.sessions.length;
+}
+
+export async function listRecoverableSessions(signal?: AbortSignal): Promise<RecoverableSession[]> {
+  const resp = await sessionsClient.listRecoverable({}, { signal });
   return resp.sessions.map(decodeRecoverable);
 }
 
@@ -561,7 +558,7 @@ export function buildSessionWsUrl(sessionId: string, device?: { id: string; labe
   // Browser WebSocket does not allow custom request headers. Carry the
   // correlation ID in the URL so the UI proxy can return it on pre-upgrade
   // failures and forward it as X-Request-ID to the API.
-  const query = new URLSearchParams({ request_id: globalThis.crypto.randomUUID() });
+  const query = new URLSearchParams({ request_id: newRequestId() });
   if (device) {
     query.set("deviceId", device.id);
     query.set("deviceLabel", device.label);

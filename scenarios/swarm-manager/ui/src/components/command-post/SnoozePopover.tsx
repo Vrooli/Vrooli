@@ -36,7 +36,7 @@ export function SnoozePopover({ itemKey, onSnooze, children }: SnoozePopoverProp
         ref={buttonRef}
         type="button"
         onClick={handleOpen}
-        className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-700/50 hover:text-slate-200"
+        className="rounded p-1 text-app-muted-foreground transition-colors hover:bg-slate-700/50 hover:text-slate-200"
         aria-label="Snooze"
         data-testid="snooze-trigger"
       >
@@ -51,7 +51,7 @@ export function SnoozePopover({ itemKey, onSnooze, children }: SnoozePopoverProp
         className="w-40 p-1"
         testId="snooze-popover"
       >
-        <p className="px-2 py-1 text-xs font-medium text-slate-400">Snooze for...</p>
+        <p className="px-2 py-1 text-xs font-medium text-app-muted-foreground">Snooze for...</p>
         {SNOOZE_PRESETS.map((preset) => (
           <button
             key={preset.label}
@@ -64,7 +64,7 @@ export function SnoozePopover({ itemKey, onSnooze, children }: SnoozePopoverProp
             className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-sm text-slate-200 hover:bg-slate-700"
             data-testid={`snooze-preset-${preset.label.toLowerCase().replace(/\s/g, "-")}`}
           >
-            <Clock className="h-3.5 w-3.5 text-slate-400" />
+            <Clock className="h-3.5 w-3.5 text-app-muted-foreground" />
             {preset.label}
           </button>
         ))}

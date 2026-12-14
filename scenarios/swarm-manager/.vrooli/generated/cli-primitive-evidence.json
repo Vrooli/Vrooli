@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "swarm-manager",
   "generator": "v1.0.0",
-  "manifest_hash": "3d2481a4d4c29757339339adc9ad233aae91d3b1b7104f50df89247e556bf8b4",
+  "manifest_hash": "c29dd991511ef3fbc91607f32b22dbceeee6a1ee7b2f27ba8a2b3bc60a341cad",
   "commands": [
     {
       "path": "agent-manager metrics-sandbox-adoption",
@@ -396,6 +396,13 @@
       "group": "execution",
       "command": "retry",
       "binding": "."
+    },
+    {
+      "path": "execution snapshot",
+      "group": "execution",
+      "command": "snapshot",
+      "binding": "ExecutionService.ListExecutions",
+      "observed_primitive": "proto_list"
     },
     {
       "path": "execution start",

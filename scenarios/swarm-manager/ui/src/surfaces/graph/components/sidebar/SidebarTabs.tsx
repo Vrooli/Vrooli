@@ -9,7 +9,6 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CompactTabBar, type CompactTabItem } from "../../../../components/ui/compact-tab-bar";
-import { Tooltip } from "../../../../components/ui/tooltip";
 import { groupActionItems } from "../../../../lib/command-post-utils";
 import { nextActionService } from "../../../../services/next-action-service";
 import type { FeedbackItem, MaturityItem } from "../../../../lib/attention";
@@ -59,15 +58,14 @@ function AttentionBadge({ tab, count }: { tab: BadgedTab; count: number }) {
   const { className, describe } = BADGES[tab];
   const description = describe(count);
   return (
-    <Tooltip content={description}>
-      <span
+    <span
         className={`ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold ${className}`}
         data-testid={`sidebar-tab-${tab}-badge`}
+        title={description}
       >
         <span aria-hidden="true">{count > 99 ? "99+" : count}</span>
         <span className="sr-only">{description}</span>
-      </span>
-    </Tooltip>
+    </span>
   );
 }
 

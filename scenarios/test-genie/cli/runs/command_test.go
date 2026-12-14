@@ -22,7 +22,7 @@ type fakeClient struct {
 	compare   *runspb.CompareRunsResponse
 	freshness *runspb.CheckFreshnessResponse
 	// freshnessFn, when set, overrides the canned freshness response with a
-	// per-scenario answer (used by the --changed fan-out tests).
+	// per-scenario answer (used by the change-set fan-out tests).
 	freshnessFn func(scenario string) (*runspb.CheckFreshnessResponse, error)
 }
 

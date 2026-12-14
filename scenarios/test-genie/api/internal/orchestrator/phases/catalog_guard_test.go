@@ -80,16 +80,19 @@ func TestMergePresetsPrecedenceAndFiltering(t *testing.T) {
 		Name("docs").String():      {},
 	}
 	defaults := map[string][]string{
-		"quick": {"structure", "unit"},
-		"full":  {"structure", "docs"},
+		"quick":    {"structure", "unit"},
+		"full":     {"structure", "docs"},
+		"shadowed": {"unit"},
 	}
 	fileOverrides := map[string][]string{
-		"quick": {"docs", "missing", "docs"},
-		"file":  {"unit"},
+		"quick":    {"docs", "missing", "docs"},
+		"file":     {"unit"},
+		"shadowed": {"unit"},
 	}
 	configOverrides := map[string][]string{
-		"quick": {"structure"},
-		"file":  {},
+		"quick":    {"structure"},
+		"file":     {},
+		"shadowed": {"disabled-or-inapplicable"},
 	}
 
 	got := MergePresets(defaults, fileOverrides, configOverrides, allowed)
@@ -102,6 +105,10 @@ func TestMergePresetsPrecedenceAndFiltering(t *testing.T) {
 	if phases := strings.Join(got["full"], ","); phases != "structure,docs" {
 		t.Fatalf("full preset = %q, want defaults to fill missing preset", phases)
 	}
+	if phases, ok := got["shadowed"]; !ok || len(phases) != 0 {
+		t.Fatalf("filtered override should keep its preset name without inheriting enabled phases: %v", got)
+	}
+
 }
 
 func TestCuratedPresetsIncludeProto(t *testing.T) {

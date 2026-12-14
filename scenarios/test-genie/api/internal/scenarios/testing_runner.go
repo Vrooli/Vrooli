@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/vrooli/envkit-go"
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 // TestingRunner executes scenario testing commands described by TestingCapabilities.
@@ -133,7 +134,10 @@ func createGoWorkDir(prefix string) (string, error) {
 	base := strings.TrimSpace(os.Getenv("VROOLI_HOME"))
 	if base == "" {
 		if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
-			base = filepath.Join(home, ".vrooli")
+			base, err = repocontract.VrooliUserRoot(home)
+			if err != nil {
+				return "", fmt.Errorf("resolve Go workspace root: %w", err)
+			}
 		} else {
 			base = os.TempDir()
 		}

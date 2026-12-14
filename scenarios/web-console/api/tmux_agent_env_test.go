@@ -3,6 +3,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -95,5 +97,72 @@ func TestTerminalInheritsEnvFollowsTheForeignScenarioBoundary(t *testing.T) {
 		if (len(filtered) == 1) != want {
 			t.Errorf("filterServiceEnv keeps %q = %v, want %v", name, len(filtered) == 1, want)
 		}
+	}
+}
+
+func TestReconcileTmuxSeparatesLegacyPaneFromOperatorSettings(t *testing.T) {
+	requireTmux(t)
+	dir, err := os.MkdirTemp("/tmp", "wc-env-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Remove(dir) })
+	socket := filepath.Join(dir, "tmux.sock")
+	t.Setenv("WC_TMUX_SOCKET", socket)
+	if resolveTmuxSocket() != socket {
+		t.Fatal("expected fixture socket")
+	}
+	const pane = "wc-first"
+	if err := tmuxCmd("new-session", "-d", "-s", pane, "sleep 60").Run(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tmuxCmd("kill-session", "-t", "="+pane).Run() })
+	stale := map[string]string{
+		"WC_WEB_CONSOLE_SESSION_ID": "first", "WC_SESSION_STATE_ROOT": "/fixture",
+		"CODEX_HOME": "/fixture/codex/first", "WC_CODEX_SESSIONS_DIR": "/fixture/codex/first/sessions",
+		"WC_OPENCODE_BINARY": "fixture-binary", cliutil.HumanOwnerDelegationEnv: "fixture-delegation",
+		cliutil.ModelSourceEnvironment: "fixture-source", "VROOLI_CODING_SESSION_KEY": "fixture-session",
+		"WC_RESTART_SUMMARY": "previous\nturn",
+	}
+	keep := map[string]string{"GROK_HOME": "/profiles/user", "OPENAI_API_KEY": "fixture-byok", "CLAUDE_CONFIG_DIR": "/profiles/claude"}
+	for _, values := range []map[string]string{stale, keep} {
+		for name, value := range values {
+			if err := tmuxCmd("set-environment", "-g", name, value).Run(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := tmuxCmd("set-environment", "-t", pane, cliutil.ModelSourceEnvironment, "bound-source").Run(); err != nil {
+		t.Fatal(err)
+	}
+	reconcileTmuxGlobalEnvironment()
+	out, err := tmuxCmd("show-environment", "-g").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := strings.Split(string(out), "\n")
+	for key := range stale {
+		if sessionEnvironmentValue(entries, key) != "" {
+			t.Errorf("legacy pane variable %s survived globally", key)
+		}
+	}
+	for key, value := range keep {
+		if sessionEnvironmentValue(entries, key) != value {
+			t.Errorf("operator %s changed", key)
+		}
+	}
+	for name, value := range map[string]string{agentProcessSessionEnvKey: "second", "WC_SESSION_STATE_ROOT": "/fixture", "GROK_HOME": "/fixture/grok/second"} {
+		if err := tmuxCmd("set-environment", "-g", name, value).Run(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reconcileTmuxGlobalEnvironment()
+	out, err = tmuxCmd("show-environment", "-g").Output()
+	if err != nil || sessionEnvironmentValue(strings.Split(string(out), "\n"), "GROK_HOME") != "" {
+		t.Fatal("managed Grok home survived globally")
+	}
+	bound, err := tmuxCmd("show-environment", "-t", pane, cliutil.ModelSourceEnvironment).Output()
+	if err != nil || strings.TrimSpace(string(bound)) != cliutil.ModelSourceEnvironment+"=bound-source" {
+		t.Fatal("existing pane binding changed")
 	}
 }

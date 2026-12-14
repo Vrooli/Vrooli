@@ -1,5 +1,5 @@
 import { Home, Radio, Settings } from "lucide-react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { AppShell as LibraryAppShell } from "@vrooli/react-component-library/AppShell/2";
 
 import { selectors } from "../consts/selectors";
@@ -7,6 +7,7 @@ import { strings } from "../consts/strings";
 import { useTheme, type ThemeChoice } from "../theme/ThemeProvider";
 import { useTranslation } from "../i18n";
 import { NAV_ITEMS } from "./navItems";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 const THEME_CHOICES: readonly ThemeChoice[] = ["light", "dark", "system"];
 
@@ -41,19 +42,14 @@ export function AppShell() {
       utility={(
         <label data-testid={selectors.theme.switcher} className="flex items-center gap-2 text-xs text-app-muted-foreground">
           <span className="sr-only">{t(strings.theme.switcherLabel)}</span>
-          <select
+          <RclSelect options={[...THEME_CHOICES.map((theme) => ({ value: String(theme), label: String(t(strings.theme.choice[theme])) }))]}
             value={choice}
-            onChange={event => setTheme(event.target.value as ThemeChoice)}
+            onValueChange={selectedValue => setTheme(selectedValue as ThemeChoice)}
             data-testid={selectors.theme.select}
             aria-label={t(strings.theme.switcherLabel)}
             className="min-h-11 rounded-control border border-app-border bg-app-surface px-2 py-1 text-app-foreground"
-          >
-            {THEME_CHOICES.map(theme => <option key={theme} value={theme}>{t(strings.theme.choice[theme])}</option>)}
-          </select>
+          ></RclSelect>
         </label>
-      )}
-      renderLink={(item, { href, children, ...props }) => (
-        <NavLink to={href} end={item.id === "brand" || NAV_ITEMS.find(entry => entry.key === item.id)?.end} {...props}>{children}</NavLink>
       )}
       onNavigate={item => navigate(item.href)}
       navigationLabel={t(strings.layout.sidebarLabel)}

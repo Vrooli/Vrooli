@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"test-genie/internal/artifactreader"
 	"test-genie/internal/execution"
 	"test-genie/internal/orchestrator"
 	"test-genie/internal/runmanager"
@@ -532,7 +533,32 @@ func evidenceProducerStartOptions(current *validationv1.ValidationReceipt, inten
 		}
 	}
 	request := orchestrator.SuiteExecutionRequest{ScenarioName: pin.GetProvider(), RunID: runID, ValidationRun: true, RetainForEvidence: true, RetentionReason: "declared evidence producer receipt " + current.GetReceiptId()}
-	input := execution.SuiteExecutionInput{Request: request, EvidenceProducer: &execution.EvidenceProducerCommand{Provider: pin.GetProvider(), Name: pin.GetProducer(), Argv: argv, WorkingDirectory: pin.GetWorkingDirectory(), OutputRoot: pin.GetOutputRoot(), Timeout: time.Duration(pin.GetTimeoutMilliseconds()) * time.Millisecond, MaximumOutputBytes: int64(pin.GetMaximumOutputBytes()), MutatesLifecycle: pin.GetMutatesLifecycle(), DescriptorDigest: pin.GetDescriptorDigest(), SourceIdentity: pin.GetSourceIdentity()}}
+	command := &execution.EvidenceProducerCommand{Provider: pin.GetProvider(), Name: pin.GetProducer(), Argv: argv, WorkingDirectory: pin.GetWorkingDirectory(), OutputRoot: pin.GetOutputRoot(), Timeout: time.Duration(pin.GetTimeoutMilliseconds()) * time.Millisecond, MaximumOutputBytes: int64(pin.GetMaximumOutputBytes()), MutatesLifecycle: pin.GetMutatesLifecycle(), DescriptorDigest: pin.GetDescriptorDigest(), SourceIdentity: pin.GetSourceIdentity()}
+	if target := intent.GetCloudTargetVerification(); target != nil {
+		command.CloudTargetVerification = map[string]string{
+			"TG_DEPLOYMENT_ID":                   target.GetDeploymentId(),
+			"TG_TARGET_KEY":                      target.GetTargetKey(),
+			"TG_HTTPS_ORIGIN":                    target.GetHttpsOrigin(),
+			"TG_EXPECTED_S2C_RELEASE_DIGEST":     target.GetExpectedS2CReleaseDigest(),
+			"TG_EXPECTED_DEPLOYED_BUNDLE_SHA256": target.GetExpectedDeployedBundleSha256(),
+		}
+	}
+	binding := intent.GetS2DCandidateArtifact()
+	lpbsJourney := pin.GetProvider() == "landing-page-business-suite" && pin.GetProducer() == "journey-qualification"
+	if lpbsJourney && binding == nil {
+		return runmanager.StartOptions{}, errors.New("LPBS journey qualification requires its admitted S2D candidate artifact")
+	}
+	if binding != nil && lpbsJourney {
+		if binding.GetSourceReleaseDigest() == "" {
+			return runmanager.StartOptions{}, errors.New("LPBS journey qualification requires its frozen S2C source release digest")
+		}
+		q := binding.GetQualification()
+		if q == nil {
+			return runmanager.StartOptions{}, errors.New("admitted S2D candidate qualification is missing")
+		}
+		command.S2DArtifact = &execution.S2DArtifactInput{ObjectID: binding.GetObjectId(), Digest: binding.GetTargetArtifactDigest(), SourceReleaseDigest: binding.GetSourceReleaseDigest(), Qualification: artifactreader.QualificationIdentity{Scenario: q.GetScenario(), ProfileID: q.GetProfileId(), CandidateCommit: q.GetCandidateCommit(), ArtifactManifestDigest: q.GetArtifactManifestDigest(), Target: q.GetTarget(), Channel: q.GetChannel(), PolicyVersion: q.GetPolicyVersion(), CandidateID: q.GetCandidateId(), DestinationRevisionID: q.GetDestinationRevisionId(), AuthorizationEpoch: q.GetAuthorizationEpoch()}}
+	}
+	input := execution.SuiteExecutionInput{Request: request, EvidenceProducer: command}
 	return runmanager.StartOptions{Input: input}, nil
 }
 

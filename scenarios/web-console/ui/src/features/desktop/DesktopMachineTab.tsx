@@ -1,3 +1,4 @@
+import { newRequestId } from "../../lib/requestId";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DesktopReadiness, DesktopSession } from "@vrooli/proto-types/device-control/v1/desktop/desktop_pb";
 import { DesktopPane, type DesktopPreviewChange } from "./DesktopPane";
@@ -65,9 +66,6 @@ function base64ToJson(value: unknown): RTCSessionDescriptionInit {
   return JSON.parse(new TextDecoder().decode(bytes)) as RTCSessionDescriptionInit;
 }
 
-function requestId(): string {
-  return globalThis.crypto.randomUUID();
-}
 
 export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; targetName?: string }) {
   const [readiness, setReadiness] = useState<DesktopReadiness>();
@@ -332,7 +330,7 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
     try {
       setError("");
       const clipboard = Boolean(ready?.clipboardAllowed);
-      const opened = await transport.open({ surface: SURFACE(nodeId), displayId: ready?.selectedDisplayId ?? "", ttlSeconds: sessionTtlSeconds, control, clipboard, requestId: requestId() });
+      const opened = await transport.open({ surface: SURFACE(nodeId), displayId: ready?.selectedDisplayId ?? "", ttlSeconds: sessionTtlSeconds, control, clipboard, requestId: newRequestId() });
       setClipboardGranted(clipboard);
       openedSession = opened;
       setSessionState(opened);
@@ -395,7 +393,7 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
         return;
       }
       const sessionId = opened.ref?.sessionId ?? "";
-      const channel = await bridge.open({ nodeId, surface: SURFACE(nodeId), sessionId, leaseId: opened.leaseId, leaseEpoch: opened.leaseEpoch, protocol: 1, role: control ? 1 : 2, takeover: false, ttlSeconds: sessionTtlSeconds, requestId: requestId() }) as JsonRecord;
+      const channel = await bridge.open({ nodeId, surface: SURFACE(nodeId), sessionId, leaseId: opened.leaseId, leaseEpoch: opened.leaseEpoch, protocol: 1, role: control ? 1 : 2, takeover: false, ttlSeconds: sessionTtlSeconds, requestId: newRequestId() }) as JsonRecord;
       const grant = channel.grant;
       openedGrant = grant as JsonRecord | undefined;
       channelGrantRef.current = grant as JsonRecord;
@@ -429,14 +427,14 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
         handoffRef.dispatch({ type: "owner-failed", owner: "device-control", message: connectionState === "failed" ? "Desktop transport failed." : "Desktop transport disconnected." });
       }, handleDataResponse);
       peerRef.current = peer;
-      const generation = requestId();
+      const generation = newRequestId();
       await peer.connect({
         sendOffer: async (offer) => {
-          const response = await bridge.signal({ grant, kind: OFFER, generation, payload: bytesToBase64(JSON.stringify(offer)), requestId: requestId() }) as JsonRecord;
+          const response = await bridge.signal({ grant, kind: OFFER, generation, payload: bytesToBase64(JSON.stringify(offer)), requestId: newRequestId() }) as JsonRecord;
           return base64ToJson(response.payload);
         },
         sendIce: async (candidate) => {
-          await bridge.signal({ grant, kind: ICE, generation, payload: bytesToBase64(JSON.stringify(candidate)), requestId: requestId() });
+          await bridge.signal({ grant, kind: ICE, generation, payload: bytesToBase64(JSON.stringify(candidate)), requestId: newRequestId() });
         },
       });
       setSessionState({ ...(sessionRef.current ?? opened), connectionState: "connected" });
@@ -500,7 +498,7 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
   const sendAction = async (lease: DesktopLease, action: DesktopInputAction) => {
     const active = currentInputSession(lease);
     await sendRequest("input", {
-      session: active.ref, leaseId: lease.id, leaseEpoch: lease.epoch, commandId: requestId(),
+      session: active.ref, leaseId: lease.id, leaseEpoch: lease.epoch, commandId: newRequestId(),
       displayId: active.selectedDisplayId, geometryRevision: active.geometryRevision, action,
     });
   };
@@ -648,7 +646,7 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
   const clipboardRequest = async (lease: DesktopLease, direction: number, text?: string) => {
     const active = currentInputSession(lease);
     if (!clipboardGranted || !readiness?.clipboardAllowed) throw new Error("The desktop clipboard is unavailable for this session.");
-    return sendRequest("clipboard", { session: active.ref, leaseId: lease.id, leaseEpoch: lease.epoch, direction, text, commandId: requestId() });
+    return sendRequest("clipboard", { session: active.ref, leaseId: lease.id, leaseEpoch: lease.epoch, direction, text, commandId: newRequestId() });
   };
 
   const typeDesktopText = async (text: string, useClipboard: boolean, privateEntry: boolean): Promise<boolean> => {

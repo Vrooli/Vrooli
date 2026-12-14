@@ -4,6 +4,8 @@ import (
 	"slices"
 	"sort"
 
+	internaleval "search-hub/internal/eval"
+
 	aisearch "github.com/vrooli/ai-go/search"
 	evalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/eval"
 )
@@ -20,9 +22,6 @@ import (
 // objective: it carries a positive expectation (an expected id or a top-K
 // requirement) and is not a negative/gibberish case.
 func isPositiveCase(c *evalv1.EvalCase) bool {
-	if slices.Contains(c.GetTags(), aisearch.TagGenerated) && !slices.Contains(c.GetTags(), aisearch.TagHeldout) {
-		return false
-	}
 	if c.GetExpectNoStrongHit() || slices.Contains(c.GetTags(), "gibberish") {
 		return false
 	}
@@ -34,7 +33,7 @@ func isPositiveCase(c *evalv1.EvalCase) bool {
 func positiveCaseIDs(suite *evalv1.EvalSuite) []string {
 	ids := make([]string, 0, len(suite.GetCases()))
 	for _, c := range suite.GetCases() {
-		if c.GetStatus() != "candidate" && isPositiveCase(c) {
+		if !internaleval.IsExcludedEvaluationCase(c) && isPositiveCase(c) {
 			ids = append(ids, c.GetCaseId())
 		}
 	}
@@ -73,7 +72,7 @@ func ownerHeldoutCaseIDs(suite *evalv1.EvalSuite) map[string]bool {
 func recallByCase(suite *evalv1.EvalSuite, run *evalv1.EvalRun) map[string]float64 {
 	positive := map[string]bool{}
 	for _, c := range suite.GetCases() {
-		if c.GetStatus() != "candidate" && isPositiveCase(c) {
+		if !internaleval.IsExcludedEvaluationCase(c) && isPositiveCase(c) {
 			positive[c.GetCaseId()] = true
 		}
 	}
@@ -92,34 +91,7 @@ func recallByCase(suite *evalv1.EvalSuite, run *evalv1.EvalRun) map[string]float
 }
 
 func completePositiveRun(suite *evalv1.EvalSuite, run *evalv1.EvalRun) string {
-	if run == nil {
-		return "run is missing"
-	}
-	if run.GetDegraded() {
-		return "run is degraded: " + run.GetDegradedReason()
-	}
-	want := positiveCaseIDs(suite)
-	seen := make(map[string]bool, len(want))
-	for _, result := range run.GetResults() {
-		if result == nil || !slices.Contains(want, result.GetCaseId()) {
-			continue
-		}
-		if seen[result.GetCaseId()] {
-			return "duplicate result for fixed-denominator case " + result.GetCaseId()
-		}
-		seen[result.GetCaseId()] = true
-		switch result.GetOutcome() {
-		case "met", "below_expectation", "above_expectation", "unexpected_hit", "answered_by_sibling", "misrouted", "no_result", "thin_margin":
-		default:
-			return "fixed-denominator case " + result.GetCaseId() + " has non-gradeable outcome " + result.GetOutcome()
-		}
-	}
-	for _, id := range want {
-		if !seen[id] {
-			return "missing fixed-denominator case " + id
-		}
-	}
-	return ""
+	return internaleval.IncompletePositiveRun(run, positiveCaseIDs(suite), false)
 }
 
 // meanOver returns the mean of recall[id] over the given ids (0 when ids is

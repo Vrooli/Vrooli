@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { strings } from "../consts/strings";
 import { copyText } from "../lib/clipboard";
 import { CopyIconButton } from "@vrooli/react-component-library/CopyIconButton/1";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { FullPageDrawer } from "@vrooli/react-component-library/FullPageDrawer/1";
 import { useMermaidSvg } from "@vrooli/file-viewer";
 import { MermaidZoomSurface, type MermaidZoomSurfaceHandle } from "./mermaid-viewer/MermaidZoomSurface";

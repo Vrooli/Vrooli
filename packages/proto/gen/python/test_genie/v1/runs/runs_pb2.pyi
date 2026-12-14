@@ -685,20 +685,66 @@ class RunInfo(_message.Message):
     def __init__(self, run_id: _Optional[str] = ..., target: _Optional[str] = ..., started_at: _Optional[str] = ..., completed_at: _Optional[str] = ..., status: _Optional[str] = ..., phases: _Optional[_Iterable[_Union[PhaseInfo, _Mapping]]] = ..., git_sha: _Optional[str] = ..., git_branch: _Optional[str] = ..., git_dirty: _Optional[bool] = ..., git_dirty_summary: _Optional[str] = ..., diagnostics: _Optional[_Union[DiagnosticsInfo, _Mapping]] = ..., pins: _Optional[_Iterable[_Union[PinInfo, _Mapping]]] = ..., tree_digest: _Optional[str] = ..., preset: _Optional[str] = ..., capture_profile: _Optional[str] = ..., planned_phases: _Optional[_Iterable[str]] = ..., phase_set_digest: _Optional[str] = ..., descriptor_snapshot_schema_version: _Optional[int] = ..., descriptor_snapshot_digest: _Optional[str] = ..., descriptor_snapshot: _Optional[_Union[RunDescriptorSnapshot, _Mapping]] = ..., execution_configuration_fingerprint: _Optional[str] = ..., gate_quality: _Optional[bool] = ..., evidence_tier: _Optional[str] = ..., source_scope: _Optional[str] = ..., source_stable: _Optional[bool] = ..., target_ref: _Optional[_Union[_validation_target_pb2.ValidationTarget, _Mapping]] = ...) -> None: ...
 
 class ListRunsRequest(_message.Message):
-    __slots__ = ("target", "status", "limit")
+    __slots__ = ("target", "status", "limit", "page_size", "cursor", "snapshot_fingerprint")
     TARGET_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
     LIMIT_FIELD_NUMBER: _ClassVar[int]
+    PAGE_SIZE_FIELD_NUMBER: _ClassVar[int]
+    CURSOR_FIELD_NUMBER: _ClassVar[int]
+    SNAPSHOT_FINGERPRINT_FIELD_NUMBER: _ClassVar[int]
     target: str
     status: str
     limit: int
-    def __init__(self, target: _Optional[str] = ..., status: _Optional[str] = ..., limit: _Optional[int] = ...) -> None: ...
+    page_size: int
+    cursor: str
+    snapshot_fingerprint: str
+    def __init__(self, target: _Optional[str] = ..., status: _Optional[str] = ..., limit: _Optional[int] = ..., page_size: _Optional[int] = ..., cursor: _Optional[str] = ..., snapshot_fingerprint: _Optional[str] = ...) -> None: ...
 
 class ListRunsResponse(_message.Message):
-    __slots__ = ("runs",)
+    __slots__ = ("runs", "next_cursor", "snapshot_fingerprint")
     RUNS_FIELD_NUMBER: _ClassVar[int]
+    NEXT_CURSOR_FIELD_NUMBER: _ClassVar[int]
+    SNAPSHOT_FINGERPRINT_FIELD_NUMBER: _ClassVar[int]
     runs: _containers.RepeatedCompositeFieldContainer[RunInfo]
-    def __init__(self, runs: _Optional[_Iterable[_Union[RunInfo, _Mapping]]] = ...) -> None: ...
+    next_cursor: str
+    snapshot_fingerprint: str
+    def __init__(self, runs: _Optional[_Iterable[_Union[RunInfo, _Mapping]]] = ..., next_cursor: _Optional[str] = ..., snapshot_fingerprint: _Optional[str] = ...) -> None: ...
+
+class ListDeletedRunsRequest(_message.Message):
+    __slots__ = ("target", "page_size", "cursor", "snapshot_fingerprint", "statuses")
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    PAGE_SIZE_FIELD_NUMBER: _ClassVar[int]
+    CURSOR_FIELD_NUMBER: _ClassVar[int]
+    SNAPSHOT_FINGERPRINT_FIELD_NUMBER: _ClassVar[int]
+    STATUSES_FIELD_NUMBER: _ClassVar[int]
+    target: str
+    page_size: int
+    cursor: str
+    snapshot_fingerprint: str
+    statuses: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, target: _Optional[str] = ..., page_size: _Optional[int] = ..., cursor: _Optional[str] = ..., snapshot_fingerprint: _Optional[str] = ..., statuses: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class DeletedRunInfo(_message.Message):
+    __slots__ = ("run_id", "reason", "deleted_at", "status")
+    RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    DELETED_AT_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    run_id: str
+    reason: str
+    deleted_at: str
+    status: str
+    def __init__(self, run_id: _Optional[str] = ..., reason: _Optional[str] = ..., deleted_at: _Optional[str] = ..., status: _Optional[str] = ...) -> None: ...
+
+class ListDeletedRunsResponse(_message.Message):
+    __slots__ = ("deleted_runs", "next_cursor", "snapshot_fingerprint")
+    DELETED_RUNS_FIELD_NUMBER: _ClassVar[int]
+    NEXT_CURSOR_FIELD_NUMBER: _ClassVar[int]
+    SNAPSHOT_FINGERPRINT_FIELD_NUMBER: _ClassVar[int]
+    deleted_runs: _containers.RepeatedCompositeFieldContainer[DeletedRunInfo]
+    next_cursor: str
+    snapshot_fingerprint: str
+    def __init__(self, deleted_runs: _Optional[_Iterable[_Union[DeletedRunInfo, _Mapping]]] = ..., next_cursor: _Optional[str] = ..., snapshot_fingerprint: _Optional[str] = ...) -> None: ...
 
 class GetRunRequest(_message.Message):
     __slots__ = ("target", "run_id")

@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Circle, Gamepad2, House, Minus, Plus, Tv, Undo2, VolumeX, X } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import type { DeviceControllerAction, TVRemoteProfile } from "./workspaceTargetAPI";
 import { usePhysicalGamepad } from "./usePhysicalGamepad";
 import "./FloatingTVRemote.css";

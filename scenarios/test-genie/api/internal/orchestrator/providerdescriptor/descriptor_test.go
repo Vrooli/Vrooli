@@ -35,6 +35,23 @@ func TestLoadValidDescriptor(t *testing.T) {
 	}
 }
 
+func TestRepositoryDiscoveryIgnoresHiddenScratchDirectories(t *testing.T) {
+	withSchema := func(body string) string {
+		return strings.Replace(body, "{\n  \"schemaVersion\"", "{\n  \"$schema\":\"https://vrooli.dev/schemas/test-genie-phase-descriptor.schema.json\",\n  \"schemaVersion\"", 1)
+	}
+	root, _ := writeSchemaFixtureDescriptors(t, map[string]string{
+		"search-hub/test-genie.json":                    withSchema(validDescriptor("search-hub", "search")),
+		".search-hub-book-facts.abc123/test-genie.json": withSchema(validDescriptor("search-hub", "search")),
+	})
+	loaded := Load(LoadOptions{RepoRoot: root})
+	if err := loaded.Err(); err != nil {
+		t.Fatalf("Load repository descriptors: %v", err)
+	}
+	if len(loaded.Descriptors) != 1 || loaded.Descriptors[0].Scenario != "search-hub" {
+		t.Fatalf("descriptors = %+v, want only search-hub", loaded.Descriptors)
+	}
+}
+
 func TestValidationEndpointVariantIsDeclaredAndValidated(t *testing.T) {
 	body := strings.Replace(validDescriptor("audio-tools", "soak"),
 		`"validation":{"contract":"scenario-validation/v1","includeExecution":true}`,

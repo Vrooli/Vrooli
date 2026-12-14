@@ -6,7 +6,7 @@ import { ScenarioDetailsPage } from "./ScenarioDetailsPage";
 import { useScenariosStore } from "../stores";
 import { createTestQueryClient, installMatchMediaMock, renderWithProviders } from "../test-utils";
 
-// jsdom doesn't provide matchMedia (needed by useIsMobile in DetailPageLayout).
+// jsdom doesn't provide matchMedia (needed by the shared media query in DetailPageLayout).
 beforeAll(() => {
   installMatchMediaMock();
 });

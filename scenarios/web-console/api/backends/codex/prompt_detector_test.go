@@ -225,3 +225,26 @@ func TestCodexGoalStalledTextOutsideVisibleFooterIsNotAnInterruption(t *testing.
 		})
 	}
 }
+
+func TestMissingCodexResumeAtShell(t *testing.T) {
+	const message = "No saved session found with ID 01928e12-1b98-7601-88a9-123456789012. Run `codex resume` without an ID to choose from existing sessions."
+	const shell = "\nuser@host:~/repo$ "
+	for _, width := range []int{24, 40, 80, 160} {
+		text := "Error: " + message
+		var rows []string
+		for len(text) > width {
+			rows = append(rows, strings.TrimRight(text[:width], " "))
+			text = text[width:]
+		}
+		screen := strings.Join(append(rows, text), "\n") + shell
+		got := DefaultPromptDetector().Analyze(stubView{text: screen, cursor: len(rows) + 1})
+		if got.Interruption == nil || got.Interruption.Kind != "agent_resume_failed" || strings.Contains(got.Interruption.Message, "01928") {
+			t.Fatalf("width %d: %+v", width, got)
+		}
+	}
+	for _, text := range []string{message + "\n› Ask Codex", "Quoted: " + message + shell, message + "\nother output" + shell, "Killed\nother output" + shell, strings.Replace(message, "resume", "fork", 1) + shell} {
+		if got := DefaultPromptDetector().Analyze(stubView{text: text, cursor: strings.Count(text, "\n")}); got.Interruption != nil {
+			t.Fatalf("unexpected interruption for %q", text)
+		}
+	}
+}

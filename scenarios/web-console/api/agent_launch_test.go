@@ -12,6 +12,8 @@ import (
 	"github.com/vrooli/cli-core/agentcatalog/harness"
 	"web-console/handlers/modelselection"
 	sessionsH "web-console/handlers/sessions"
+	"web-console/internal/sessions"
+	"web-console/internal/sessionstore"
 )
 
 func harnessFor(t *testing.T, id string) harness.Descriptor {
@@ -48,6 +50,15 @@ func TestComposableLaunchCommandSeparatesPlainStartsFromTheOperatorsOwn(t *testi
 	}
 	if !composableLaunchCommand(codex, "codex -c sandbox_mode=workspace-write") {
 		t.Error("a config override that is not the model still takes settings")
+	}
+}
+
+func TestComposeAgentLaunchRejectsProviderWithoutModel(t *testing.T) {
+	for _, source := range []string{"ollama", "vrooli-credits"} {
+		intent := sessionsH.AgentLaunch{AgentID: "opencode", Provider: source}
+		if command, err := (&Server{}).composeAgentLaunch(t.Context(), intent, "opencode", "local"); command != "" || !errors.Is(err, sessionsH.ErrInvalidArgument) {
+			t.Errorf("provider %s without model produced %q, %v", source, command, err)
+		}
 	}
 }
 
@@ -120,6 +131,14 @@ func TestComposeAgentLaunchCarriesModelScopedLimitsForEveryVerifiedReader(t *tes
 			got, err := (&Server{}).composeAgentLaunch(t.Context(), sessionsH.AgentLaunch{AgentID: tc.agent, Model: choice.Model, ContextLimitTokens: 300000}, tc.command, "local")
 			if err != nil || got != tc.want {
 				t.Fatalf("launch = %q, %v; want %q from %s for model %s", got, err, tc.want, choice.ContextWindowSource, choice.Model)
+			}
+			meta := sessionstore.Metadata{AgentType: sessionstore.Agent(tc.agent), AgentSessionID: "thread", LaunchCommand: got}
+			wantResume := sessions.BuildResumeCommand(meta)
+			for _, wrapper := range []string{"vrooli agent launch --runner=", "vrooli  agent launch --runner "} {
+				meta.LaunchCommand, err = (&Server{}).composeAgentLaunch(t.Context(), sessionsH.AgentLaunch{AgentID: tc.agent, Model: choice.Model, ContextLimitTokens: 300000}, wrapper+tc.agent, "local")
+				if err != nil || sessions.BuildResumeCommand(meta) != wantResume {
+					t.Errorf("resume from %q = %q, %v, want %q", meta.LaunchCommand, sessions.BuildResumeCommand(meta), err, wantResume)
+				}
 			}
 		})
 	}
@@ -212,6 +231,35 @@ func TestCheckContextLimitHoldsAnExplicitModelToItsOwnOptions(t *testing.T) {
 	}
 	if err := checkContextLimit(claude, policy, nil, 300000); err != nil {
 		t.Fatalf("with no explicit model, any offered limit stands: %v", err)
+	}
+}
+
+func TestOpenCodeResumeRetainsExplicitProvider(t *testing.T) {
+	useRepoPolicy(t, "opencode", nil)
+	server := &Server{}
+	policy := server.GetRoleModelChoices(t.Context(), "opencode", "local", "opencode")
+	for _, source := range []string{"ollama", "openrouter"} {
+		t.Run(source, func(t *testing.T) {
+			for _, choice := range policy.Choices {
+				if choice.Source != source {
+					continue
+				}
+				intent := sessionsH.AgentLaunch{AgentID: "opencode", Model: choice.Model, Provider: source}
+				for _, start := range []string{"opencode", "vrooli agent launch --runner opencode"} {
+					command, err := server.composeAgentLaunch(t.Context(), intent, start, "local")
+					if err != nil {
+						t.Fatal(err)
+					}
+					meta := sessionstore.Metadata{AgentType: sessionstore.AgentOpenCode, AgentSessionID: "ses_original", LaunchCommand: command}
+					want := "opencode --session ses_original -m " + choice.LaunchModel + "\n"
+					if got := sessions.BuildResumeCommand(meta); got != want {
+						t.Errorf("resume from %q = %q, want %q", command, got, want)
+					}
+				}
+				return
+			}
+			t.Fatalf("no %s offer in OpenCode policy", source)
+		})
 	}
 }
 

@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Chip } from "@vrooli/react-component-library/Chip";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
-import { Popover, PopoverContent, PopoverTrigger } from "@vrooli/react-component-library/Popover";
+import { Chip } from "@vrooli/react-component-library/Chip/1";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
+import { Popover, PopoverContent, PopoverTrigger } from "@vrooli/react-component-library/Popover/1";
 import { strings } from "../../consts/strings";
 import {
   type ContentFilter,

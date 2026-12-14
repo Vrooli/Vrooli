@@ -113,6 +113,30 @@ func TestLoader_LoadPhaseResults_WithFiles(t *testing.T) {
 	}
 }
 
+func TestLoadRunPhaseResultsUsesExplicitRunAndRejectsMalformedFiles(t *testing.T) {
+	const runID = "20261207-123456-a1b2c3d4"
+	reader := newMemReader()
+	dir := artifactpaths.RunPhaseResultsDir("/artifacts", runID)
+	reader.dirs[dir] = []fs.DirEntry{&memDirEntry{name: "unit.json"}}
+	reader.files[filepath.Join(dir, "unit.json")] = []byte(`{"phase":"unit","results":[{"requirement_id":"REQ-001","status":"passed"}]}`)
+
+	results, err := LoadRunPhaseResults(context.Background(), reader, "/artifacts", runID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := results["REQ-001"]; len(got) != 1 || got[0].Status != types.LivePassed {
+		t.Fatalf("explicit run observations = %+v", results)
+	}
+
+	reader.files[filepath.Join(dir, "unit.json")] = []byte("{")
+	if _, err := LoadRunPhaseResults(context.Background(), reader, "/artifacts", runID); err == nil {
+		t.Fatal("malformed retained phase result must be rejected")
+	}
+	if _, err := LoadRunPhaseResults(context.Background(), reader, "/artifacts", "../latest"); err == nil {
+		t.Fatal("invalid run ID must be rejected")
+	}
+}
+
 func TestLoader_LoadVitestEvidence_NoFile(t *testing.T) {
 	reader := newMemReader()
 	loader := New(reader)

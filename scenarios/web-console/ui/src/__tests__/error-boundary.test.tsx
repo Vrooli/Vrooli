@@ -1,7 +1,7 @@
 import { renderWithProviders as render } from "../test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, fireEvent } from "@testing-library/react";
-import ErrorBoundary from "../components/ErrorBoundary";
+import ErrorBoundary from "../components/AppErrorBoundary";
 import { strings } from "../consts/strings";
 
 // [REQ:P0-002d] Error Boundary — isolates runtime crashes to UI regions

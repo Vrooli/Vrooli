@@ -9,6 +9,11 @@ func TestPolicyValidation(t *testing.T) {
 		want string
 	}{
 		{
+			name: "zero policy is invalid for new descriptors",
+			in:   Policy{},
+			want: "invalid_selection_policy",
+		},
+		{
 			name: "valid required provider policy",
 			in:   RequiredProviderPolicy(),
 		},
@@ -48,6 +53,57 @@ func TestPolicyValidation(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestPolicyDisposition(t *testing.T) {
+	unknownReadiness := RequiredProviderPolicy()
+	unknownReadiness.ProviderReadiness = "future_readiness"
+	unknownLifecycle := RequiredProviderPolicy()
+	unknownLifecycle.ProviderLifecycle = "future_lifecycle"
+	unknownFreshness := RequiredProviderPolicy()
+	unknownFreshness.Freshness = "future_freshness"
+	unknownGating := RequiredProviderPolicy()
+	unknownGating.ResultGating = "future_gating"
+	unknownUnavailable := RequiredProviderPolicy()
+	unknownUnavailable.Unavailable = "future_unavailable"
+	unsafeLifecycle := RequiredProviderPolicy()
+	unsafeLifecycle.ProviderReadiness = ProviderReadinessNone
+	unsafeLifecycle.ProviderLifecycle = ProviderLifecycleStartIfNeeded
+	unsafeLifecycle.Freshness = FreshnessNone
+	tests := []struct {
+		name     string
+		policy   Policy
+		known    bool
+		required bool
+	}{
+		{name: "zero policy is unknown but keeps legacy required default", policy: Policy{}, required: true},
+		{name: "valid required policy", policy: RequiredProviderPolicy(), known: true, required: true},
+		{name: "valid optional policy", policy: BestEffortProviderPolicy(), known: true},
+		{name: "valid advisory policy", policy: AdvisoryProviderPolicy(), known: true},
+		{name: "unknown selection", policy: withSelection(RequiredProviderPolicy(), "future_selection")},
+		{name: "unknown provider readiness", policy: unknownReadiness},
+		{name: "unknown provider lifecycle", policy: unknownLifecycle},
+		{name: "unknown freshness", policy: unknownFreshness},
+		{name: "unknown result gating", policy: unknownGating},
+		{name: "unknown unavailable behavior", policy: unknownUnavailable},
+		{name: "partial policy", policy: Policy{Selection: SelectionExplicitOnly}},
+		{name: "unsafe lifecycle", policy: unsafeLifecycle},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.policy.IsKnown(); got != tc.known {
+				t.Fatalf("IsKnown() = %t, want %t", got, tc.known)
+			}
+			if got := tc.policy.RequiredByDefault(); got != tc.required {
+				t.Fatalf("RequiredByDefault() = %t, want %t", got, tc.required)
+			}
+		})
+	}
+}
+
+func withSelection(policy Policy, selection SelectionPolicy) Policy {
+	policy.Selection = selection
+	return policy
 }
 
 func TestSuiteVerdictForExecution(t *testing.T) {

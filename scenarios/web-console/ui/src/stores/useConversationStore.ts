@@ -3,7 +3,7 @@ import type { ConversationCursor, ConversationEvent, ConversationThreadSummary, 
 import type { MessageCaptureStatus } from "../api/messageCapture";
 import { UNKNOWN_CAPTURE } from "../api/messageCapture";
 import { echoMatches, type OutboxState, type SentEcho } from "../lib/echoMatch";
-import { firstSequence, foldLiveRow, foldThreadRow, isAgentReply, isConversationRow, mergeProjectedRows } from "../lib/conversationRows";
+import { firstSequence, foldLiveRow, foldThreadRow, isAgentReply, isConversationRow, mergeProjectedRows, mergeThreadSummaries } from "../lib/conversationRows";
 
 /**
  * How the last attempt to load this session's history ended. The Messages view
@@ -288,19 +288,21 @@ export const useConversationStore = create<ConversationStoreState & Conversation
       return {
         sessions: {
           ...state.sessions,
-          [sessionId]: { events, threads: page?.threads ?? existing?.threads, cursor, hydrated: true, ...sessionMetadata(events, cursor, page?.oldestSequence), ...unread(events), windowOldestSequence: page?.oldestSequence, hasOlder: page?.hasOlder, totalCount: page?.totalCount, capture, status: "loaded", error: undefined },
+          [sessionId]: { events, threads: mergeThreadSummaries(existing?.threads, page?.threads), cursor, hydrated: true, ...sessionMetadata(events, cursor, page?.oldestSequence), ...unread(events), windowOldestSequence: page?.oldestSequence, hasOlder: page?.hasOlder, totalCount: page?.totalCount, capture, status: "loaded", error: undefined },
         },
       };
     }
-    const seen = new Set(events.map((e) => e.id));
-    const extras = existing.events.filter((e) => !seen.has(e.id));
-    const merged = extras.length > 0
-      ? [...events, ...extras].sort((a, b) => a.sequence - b.sequence)
-      : events;
+    // A live work fragment may start midway through a server span and
+    // therefore carry a different id. Reconcile ranges as on reconnect.
+    const { events: merged } = mergeProjectedRows(events, existing.events);
+    const first = merged[0];
+    const oldest = first && page?.oldestSequence
+      ? Math.min(firstSequence(first), page.oldestSequence)
+      : page?.oldestSequence;
     return {
       sessions: {
         ...state.sessions,
-        [sessionId]: { events: merged, threads: page?.threads ?? existing.threads, cursor, hydrated: true, ...sessionMetadata(merged, cursor, page?.oldestSequence), ...unread(merged), windowOldestSequence: page?.oldestSequence, hasOlder: page?.hasOlder, totalCount: page?.totalCount, capture, status: "loaded", error: undefined },
+        [sessionId]: { events: merged, threads: mergeThreadSummaries(existing.threads, page?.threads), cursor, hydrated: true, ...sessionMetadata(merged, cursor, oldest), ...unread(merged), windowOldestSequence: oldest, hasOlder: oldest === 1 ? false : page?.hasOlder, totalCount: page?.totalCount, capture, status: "loaded", error: undefined },
       },
     };
   }),
@@ -346,7 +348,7 @@ export const useConversationStore = create<ConversationStoreState & Conversation
         ...state.sessions,
         [sessionId]: {
           events,
-          threads: page.threads ?? existing?.threads,
+          threads: mergeThreadSummaries(existing?.threads, page.threads),
           cursor,
           hydrated: true,
           ...sessionMetadata(events, cursor, page.oldestSequence),
@@ -372,7 +374,7 @@ export const useConversationStore = create<ConversationStoreState & Conversation
   }),
 
   appendEvent: (event) => set((state) => {
-    const existing = state.sessions[event.sessionId] ?? blankSession();
+    const existing = state.sessions[event.sessionId] ?? { ...blankSession(), hydrated: false };
     const knownEventIds = existing.knownEventIds ?? new Set(existing.events.map((candidate) => candidate.id));
     if (knownEventIds.has(event.id)) {
       return state;
@@ -450,7 +452,7 @@ export const useConversationStore = create<ConversationStoreState & Conversation
         [sessionId]: {
           ...existing,
           events: merged,
-          threads: threads ?? existing.threads,
+          threads: mergeThreadSummaries(existing.threads, threads),
           cursor,
           hydrated: true,
           status: "loaded",
@@ -484,7 +486,7 @@ export const useConversationStore = create<ConversationStoreState & Conversation
   }),
 
   updateCursor: (sessionId, cursor) => set((state) => {
-    const existing = state.sessions[sessionId] ?? blankSession();
+    const existing = state.sessions[sessionId] ?? { ...blankSession(), hydrated: false, status: "unloaded" as const };
     const nextCursor = newestCursor({
       lastSeenSequence: cursor.lastSeenSequence ?? 0,
       lastListenedSequence: cursor.lastListenedSequence ?? 0,
@@ -679,6 +681,15 @@ export function getFirstUnreadReply(session?: SessionConversationState): Pick<Co
     return covered + 1 >= earliest.sequence ? earliest : undefined;
   }
   return session?.events.find(event => isAgentReply(event) && event.sequence > session.cursor.lastSeenSequence);
+}
+
+/** Only preview the exact reply Messages will open. An unread receipt may
+ * refer to a position outside the loaded window, even with newer replies here. */
+export function getFirstUnreadReplyEvent(session?: SessionConversationState): ConversationEvent | undefined {
+  const target = getFirstUnreadReply(session);
+  if (!session || !target) return undefined;
+  return session.events.find(event => event.sequence === target.sequence &&
+    event.id === target.id && isAgentReply(event));
 }
 
 export function getSessionUnlistenedEvents(state: ConversationStoreState, sessionId: string): ConversationEvent[] {

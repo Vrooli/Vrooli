@@ -63,7 +63,7 @@ export function SessionPromptPreview({
         onClick={open}
         disabled={disabled}
         title="Show the prompt this message would send"
-        className="inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs text-app-muted-foreground transition-colors hover:bg-app-surface-muted hover:text-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
         data-testid="session-prompt-preview-open"
       >
         <Eye className="h-3.5 w-3.5" />
@@ -77,13 +77,13 @@ export function SessionPromptPreview({
         maxWidth="max-w-3xl"
         testId="session-prompt-preview"
       >
-        <p className="mb-3 text-xs text-slate-400">
+        <p className="mb-3 text-xs text-app-muted-foreground">
           {initial
             ? "The full initial prompt, including the stable doctrine bands and the startup brief."
             : "The continuation prompt. Stable bands are omitted — they are already in the conversation."}
         </p>
         {loading && (
-          <p className="flex items-center gap-2 text-sm text-slate-400">
+          <p className="flex items-center gap-2 text-sm text-app-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
             Assembling…
           </p>

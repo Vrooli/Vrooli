@@ -47,7 +47,7 @@ export interface PlanFilterDrawerProps {
 
 function FilterField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="flex flex-col gap-1 text-xs text-slate-400">
+    <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">
       <span className="font-medium uppercase tracking-wider">{label}</span>
       {children}
     </label>

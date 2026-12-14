@@ -31,7 +31,7 @@ describe("TabNav accessibility", () => {
     );
 
     expect(screen.getByText("2")).toBeInTheDocument();
-    expect(container.querySelector("button")?.className).toContain("border-emerald-400");
+    expect(container.querySelector("button")?.className).toContain("border-app-success");
     fireEvent.click(screen.getByRole("button", { name: /Resources/ }));
     expect(onChange).toHaveBeenCalledWith("resources");
 

@@ -283,3 +283,17 @@ func TestActivityClosedDetectorIgnoresEvents(t *testing.T) {
 		t.Fatalf("closed detector published %v", h.states())
 	}
 }
+
+func TestFailedResumeNeverOffersInputToShell(t *testing.T) {
+	h := newActivityHarness(t)
+	h.d.cfg.Answering = func(string, backend.PendingPrompt) (string, bool) { return "test", true }
+	h.detector.analysis = backend.PromptAnalysis{Confidence: 0.95, Interruption: &backend.ResumableInterruption{Kind: "agent_resume_failed", Message: "Missing conversation"}}
+	h.d.evaluate(true)
+	if len(h.published) != 1 {
+		t.Fatal(h.published)
+	}
+	got := h.published[0]
+	if got.State != ActivityWaiting || got.Answerable || got.Prompt == nil || got.Prompt.Kind != "agent_terminated" || len(got.Prompt.Options) != 0 || got.Prompt.Text != "Missing conversation" {
+		t.Fatalf("unexpected activity: %+v", got)
+	}
+}

@@ -61,8 +61,48 @@ class ApplicableLimit(_message.Message):
     default_value: int
     def __init__(self, kind: _Optional[_Union[LimitKind, str]] = ..., max_value: _Optional[int] = ..., unit: _Optional[str] = ..., provenance: _Optional[str] = ..., options: _Optional[_Iterable[int]] = ..., default_value: _Optional[int] = ...) -> None: ...
 
+class ModelEconomics(_message.Message):
+    __slots__ = ("input_price_per_million_usd", "output_price_per_million_usd", "cache_read_price_per_million_usd", "cache_write_price_per_million_usd", "price_source", "price_observed_at", "subscription_allowance_factor", "subscription_allowance_unit", "subscription_allowance_basis", "subscription_allowance_source", "subscription_allowance_observed_at", "quality_status", "quality_summary", "quality_source", "quality_observed_at", "quality_sample_count", "price_source_url", "subscription_allowance_source_url")
+    INPUT_PRICE_PER_MILLION_USD_FIELD_NUMBER: _ClassVar[int]
+    OUTPUT_PRICE_PER_MILLION_USD_FIELD_NUMBER: _ClassVar[int]
+    CACHE_READ_PRICE_PER_MILLION_USD_FIELD_NUMBER: _ClassVar[int]
+    CACHE_WRITE_PRICE_PER_MILLION_USD_FIELD_NUMBER: _ClassVar[int]
+    PRICE_SOURCE_FIELD_NUMBER: _ClassVar[int]
+    PRICE_OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    SUBSCRIPTION_ALLOWANCE_FACTOR_FIELD_NUMBER: _ClassVar[int]
+    SUBSCRIPTION_ALLOWANCE_UNIT_FIELD_NUMBER: _ClassVar[int]
+    SUBSCRIPTION_ALLOWANCE_BASIS_FIELD_NUMBER: _ClassVar[int]
+    SUBSCRIPTION_ALLOWANCE_SOURCE_FIELD_NUMBER: _ClassVar[int]
+    SUBSCRIPTION_ALLOWANCE_OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    QUALITY_STATUS_FIELD_NUMBER: _ClassVar[int]
+    QUALITY_SUMMARY_FIELD_NUMBER: _ClassVar[int]
+    QUALITY_SOURCE_FIELD_NUMBER: _ClassVar[int]
+    QUALITY_OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    QUALITY_SAMPLE_COUNT_FIELD_NUMBER: _ClassVar[int]
+    PRICE_SOURCE_URL_FIELD_NUMBER: _ClassVar[int]
+    SUBSCRIPTION_ALLOWANCE_SOURCE_URL_FIELD_NUMBER: _ClassVar[int]
+    input_price_per_million_usd: float
+    output_price_per_million_usd: float
+    cache_read_price_per_million_usd: float
+    cache_write_price_per_million_usd: float
+    price_source: str
+    price_observed_at: str
+    subscription_allowance_factor: float
+    subscription_allowance_unit: str
+    subscription_allowance_basis: str
+    subscription_allowance_source: str
+    subscription_allowance_observed_at: str
+    quality_status: str
+    quality_summary: str
+    quality_source: str
+    quality_observed_at: str
+    quality_sample_count: int
+    price_source_url: str
+    subscription_allowance_source_url: str
+    def __init__(self, input_price_per_million_usd: _Optional[float] = ..., output_price_per_million_usd: _Optional[float] = ..., cache_read_price_per_million_usd: _Optional[float] = ..., cache_write_price_per_million_usd: _Optional[float] = ..., price_source: _Optional[str] = ..., price_observed_at: _Optional[str] = ..., subscription_allowance_factor: _Optional[float] = ..., subscription_allowance_unit: _Optional[str] = ..., subscription_allowance_basis: _Optional[str] = ..., subscription_allowance_source: _Optional[str] = ..., subscription_allowance_observed_at: _Optional[str] = ..., quality_status: _Optional[str] = ..., quality_summary: _Optional[str] = ..., quality_source: _Optional[str] = ..., quality_observed_at: _Optional[str] = ..., quality_sample_count: _Optional[int] = ..., price_source_url: _Optional[str] = ..., subscription_allowance_source_url: _Optional[str] = ...) -> None: ...
+
 class RoleModelChoice(_message.Message):
-    __slots__ = ("model", "source", "provider", "launch_model", "effort", "source_label", "is_default", "context_window_tokens", "context_limit_tokens", "metered", "display_name", "policy_current", "context_window_source", "route_kind", "applicable_limit")
+    __slots__ = ("model", "source", "provider", "launch_model", "effort", "source_label", "is_default", "context_window_tokens", "context_limit_tokens", "metered", "display_name", "policy_current", "context_window_source", "route_kind", "applicable_limit", "economics")
     MODEL_FIELD_NUMBER: _ClassVar[int]
     SOURCE_FIELD_NUMBER: _ClassVar[int]
     PROVIDER_FIELD_NUMBER: _ClassVar[int]
@@ -78,6 +118,7 @@ class RoleModelChoice(_message.Message):
     CONTEXT_WINDOW_SOURCE_FIELD_NUMBER: _ClassVar[int]
     ROUTE_KIND_FIELD_NUMBER: _ClassVar[int]
     APPLICABLE_LIMIT_FIELD_NUMBER: _ClassVar[int]
+    ECONOMICS_FIELD_NUMBER: _ClassVar[int]
     model: str
     source: str
     provider: str
@@ -93,7 +134,8 @@ class RoleModelChoice(_message.Message):
     context_window_source: str
     route_kind: RouteKind
     applicable_limit: ApplicableLimit
-    def __init__(self, model: _Optional[str] = ..., source: _Optional[str] = ..., provider: _Optional[str] = ..., launch_model: _Optional[str] = ..., effort: _Optional[str] = ..., source_label: _Optional[str] = ..., is_default: _Optional[bool] = ..., context_window_tokens: _Optional[int] = ..., context_limit_tokens: _Optional[_Iterable[int]] = ..., metered: _Optional[bool] = ..., display_name: _Optional[str] = ..., policy_current: _Optional[bool] = ..., context_window_source: _Optional[str] = ..., route_kind: _Optional[_Union[RouteKind, str]] = ..., applicable_limit: _Optional[_Union[ApplicableLimit, _Mapping]] = ...) -> None: ...
+    economics: ModelEconomics
+    def __init__(self, model: _Optional[str] = ..., source: _Optional[str] = ..., provider: _Optional[str] = ..., launch_model: _Optional[str] = ..., effort: _Optional[str] = ..., source_label: _Optional[str] = ..., is_default: _Optional[bool] = ..., context_window_tokens: _Optional[int] = ..., context_limit_tokens: _Optional[_Iterable[int]] = ..., metered: _Optional[bool] = ..., display_name: _Optional[str] = ..., policy_current: _Optional[bool] = ..., context_window_source: _Optional[str] = ..., route_kind: _Optional[_Union[RouteKind, str]] = ..., applicable_limit: _Optional[_Union[ApplicableLimit, _Mapping]] = ..., economics: _Optional[_Union[ModelEconomics, _Mapping]] = ...) -> None: ...
 
 class GetRoleModelChoicesResponse(_message.Message):
     __slots__ = ("policy_status", "availability", "runner", "role", "provenance", "observed_at", "policy_digest", "choices", "detail", "model_flag", "catalog_stale", "operator_command", "command_literal", "source_configuration_supported")

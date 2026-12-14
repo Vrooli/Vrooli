@@ -54,6 +54,12 @@ export interface ApprovalOption {
  * the event type themselves.
  */
 export interface ApprovalDecision {
+  projectName?: string;
+  webConsoleSessionId?: string;
+  title?: string;
+  revision?: number;
+  hasExplainer?: boolean;
+  questionCount?: number;
   id: string;
   question: string;
   options: ApprovalOption[];
@@ -95,6 +101,12 @@ export interface ApprovalDecision {
 
 /** The facade's JSON row shape (snake_case), 1:1 with approvalView in Go. */
 interface ApprovalRowJSON {
+  project_name?: string;
+  web_console_session_id?: string;
+  title?: string;
+  revision?: number;
+  has_explainer?: boolean;
+  question_count?: number;
   id?: string;
   question?: string;
   options?: { key?: string; label?: string }[];
@@ -169,6 +181,9 @@ function deriveState(row: ApprovalRowJSON): ApprovalState {
 function toDecision(row: ApprovalRowJSON): ApprovalDecision {
   return {
     id: row.id ?? "",
+    title: row.title?.trim(),
+    projectName: row.project_name?.trim() || undefined,
+    webConsoleSessionId: row.web_console_session_id?.trim() || undefined,
     question: row.question ?? "",
     options: (row.options ?? []).map((o) => ({ key: o.key ?? "", label: o.label || (o.key ?? "") })),
     recommended: row.recommended ?? "",
@@ -190,6 +205,9 @@ function toDecision(row: ApprovalRowJSON): ApprovalDecision {
     defaultAppliedAt: row.default_applied_at ?? "",
     resolvedAt: row.resolved_at ?? "",
     createdAt: row.created_at ?? "",
+    revision: row.revision ?? 0,
+    hasExplainer: row.has_explainer === true,
+    questionCount: row.question_count ?? 0,
     updatedAt: row.updated_at ?? "",
     source: classifySource(row.source),
     sourceEventType: row.source_event_type ?? "",
@@ -225,11 +243,11 @@ export async function getApproval(askId: string): Promise<ApprovalDecision> {
  * other option all route through the facade's single answer route, which calls
  * notification-hub's Answer RPC with the operator's verified identity.
  */
-export async function answerApproval(askId: string, answer: string, note = ""): Promise<void> {
+export async function answerApproval(askId: string, answer: string, note: string, revision: number): Promise<void> {
   await authenticatedRestRequest("/api/v1/approvals/answer", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ask_id: askId, answer, note }),
+    body: JSON.stringify({ ask_id: askId, answer, note, revision }),
   }, "Approvals request failed");
 }
 

@@ -34,6 +34,10 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v
 service RunsService {
   // ListRuns enumerates runs for a scenario, newest-first.
   rpc ListRuns(ListRunsRequest) returns (ListRunsResponse);
+  // ListDeletedRuns enumerates stable run identities whose evidence was
+  // removed by retention or explicit DeleteRun. This history is separate from
+  // ListRuns, which continues to contain only active retained evidence.
+  rpc ListDeletedRuns(ListDeletedRunsRequest) returns (ListDeletedRunsResponse);
   // GetRun returns a single run record.
   rpc GetRun(GetRunRequest) returns (GetRunResponse);
   // DeleteRun removes a run's artifacts and index entry. Pinned runs require force.
@@ -624,10 +628,47 @@ message ListRunsRequest {
   string target = 1;
   string status = 2; // optional filter: passed | failed | ...
   int32 limit = 3; // 0 = all
+  // page_size opts into bounded keyset pagination. It is mutually exclusive
+  // with limit and capped by the owner. cursor is the last run_id returned by
+  // the preceding page; snapshot_fingerprint pins every page to one index view.
+  int32 page_size = 4;
+  string cursor = 5;
+  string snapshot_fingerprint = 6;
 }
 
 message ListRunsResponse {
   repeated RunInfo runs = 1;
+  // Present only when a bounded page has more rows. Pass this run ID as the
+  // next request cursor together with the same snapshot_fingerprint.
+  string next_cursor = 2;
+  // SHA-256 of the filtered run-index snapshot; page requests fail if it drifts.
+  string snapshot_fingerprint = 3;
+}
+
+message ListDeletedRunsRequest {
+  string target = 1;
+  // Required bounded page size, capped by the owner at 1000.
+  int32 page_size = 2;
+  string cursor = 3;
+  string snapshot_fingerprint = 4;
+  // Optional exact status filter. Empty returns the complete owner history.
+  // Problem-triage readers may request only failed and unknown statuses.
+  repeated string statuses = 5;
+}
+
+message DeletedRunInfo {
+  string run_id = 1;
+  // retention_policy | explicit | unknown (legacy tombstone).
+  string reason = 2;
+  string deleted_at = 3; // RFC3339 UTC
+  // Pre-deletion Test Genie run status, or unknown for legacy tombstones.
+  string status = 4;
+}
+
+message ListDeletedRunsResponse {
+  repeated DeletedRunInfo deleted_runs = 1;
+  string next_cursor = 2;
+  string snapshot_fingerprint = 3;
 }
 
 message GetRunRequest {

@@ -137,8 +137,35 @@ func computeSuiteVerdict(results []PhaseExecutionResult, defs []phases.Definitio
 	}
 }
 
-func suiteVerdictIsSuccessful(verdict string) bool {
-	return verdict == SuiteVerdictPass || verdict == SuiteVerdictPartial
+// projectTerminalVerdict keeps the public terminal verdict aligned with its
+// phase summary. Advisory policy may classify a phase failure as non-gating for
+// planning, but a terminal run with failed phases cannot be projected as PASS.
+func projectTerminalVerdict(verdict string, summary PhaseSummary) string {
+	if summary.Failed > 0 {
+		return SuiteVerdictFail
+	}
+	return verdict
+}
+
+// recordMissingPhaseResults makes absent planned results visible in the
+// verdict and the artifacts built from the same result list.
+func recordMissingPhaseResults(results []PhaseExecutionResult, defs []phases.Definition) []PhaseExecutionResult {
+	observed := make(map[string]bool, len(results))
+	for _, result := range results {
+		observed[phases.NormalizeKey(result.Name)] = true
+	}
+	for _, def := range defs {
+		if !observed[def.Name.Key()] {
+			results = append(results, PhaseExecutionResult{
+				Name: def.Name.String(), Status: phaseStatusMissing, Error: "No result was recorded for this planned phase.",
+			})
+		}
+	}
+	return results
+}
+
+func suiteVerdictIsSuccessful(verdict string, requireGateQuality bool) bool {
+	return verdict == SuiteVerdictPass || verdict == SuiteVerdictPartial && !requireGateQuality
 }
 
 func policyLookup(defs []phases.Definition) map[string]phasepolicy.Policy {

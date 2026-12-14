@@ -19,6 +19,15 @@ type FailureContract struct {
 	Retry       bool
 }
 
+var errLaunchDelivery = errors.New("The terminal could not accept the launch command. Check the session before trying again.")
+
+// Only fixed, public restore-state reasons may cross the RPC boundary.
+// Keep underlying ledger errors and filesystem details in the server log.
+type recoveryRefusal string
+
+func (r recoveryRefusal) Error() string { return string(r) }
+func (r recoveryRefusal) Unwrap() error { return ErrFailedPrecondition }
+
 func failureContract(err error, operation string, hasIdempotencyKey bool) FailureContract {
 	canRetry := operationRetryable(operation)
 	connectCode := connect.CodeInternal
@@ -71,6 +80,15 @@ func failureContract(err error, operation string, hasIdempotencyKey bool) Failur
 	retry := canRetry && (code == "dependency_unavailable" || code == "internal_error") ||
 		operation == "sessions.Create" && hasIdempotencyKey &&
 			(errors.Is(err, ErrResourceExhausted) || errors.Is(err, ErrTargetUnavailable))
+	// A failed write may have sent partial input. Never auto-replay it.
+	if operation == "sessions.Create" && errors.Is(err, errLaunchDelivery) {
+		definition.Message = errLaunchDelivery.Error()
+		retry = false
+	}
+	var refusal recoveryRefusal
+	if code == "session_state_conflict" && errors.As(err, &refusal) {
+		definition.Message = refusal.Error()
+	}
 	return FailureContract{
 		ConnectCode: connectCode,
 		Code:        code,

@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Switch } from "@vrooli/react-component-library/Switch";
-import { Slider } from "@vrooli/react-component-library/Slider";
+import { Switch } from "@vrooli/react-component-library/Switch/1";
+import { Slider } from "@vrooli/react-component-library/Slider/1";
 import { SettingsList, useSettingsRowLabelId, type SettingsListIntroProps } from "@vrooli/react-component-library/SettingsList/1";
 import { cn } from "../../lib/classnames";
 

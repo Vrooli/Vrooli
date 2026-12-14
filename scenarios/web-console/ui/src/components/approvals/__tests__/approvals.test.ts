@@ -1,3 +1,5 @@
+import { fetchScenarioLink } from "../../../api/notifications";
+vi.mock("../../../api/notifications", () => ({ fetchScenarioLink: vi.fn() }));
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -6,6 +8,7 @@ import type { ApprovalDecision } from "../../../api/approvals";
 import { parseApprovalsDeepLink, useApprovalsStore } from "../../../stores/useApprovalsStore";
 import {
   approveOptionKey,
+  currentChoice,
   isActionable,
   recommendedOption,
   relativeTime,
@@ -31,8 +34,10 @@ vi.mock("../../../api/approvals", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../api/approvals")>();
   return { ...actual, answerApproval: vi.fn(), getApproval: vi.fn() };
 });
-vi.mock("../../@vrooli/react-component-library/useMediaQuery/1", () => ({ useMediaQuery: () => false, useBreakpoint: () => true }));
+const mobile = vi.hoisted(() => vi.fn(() => false));
+vi.mock("@vrooli/react-component-library/useMediaQuery/1", () => ({ useMediaQuery: mobile, useBreakpoint: () => true }));
 afterEach(() => {
+  mobile.mockReset();
   vi.clearAllMocks();
   useApprovalsStore.setState({ pendingDeepLinkId: null, shouldOpenDrawer: false });
   useWorkspaceStore.setState({ panes: [], groups: [] });
@@ -140,7 +145,7 @@ describe("safeContextUrl", () => {
 });
 
 describe("ApprovalContextPanel", () => {
-  it("shows independent purpose and technical explanations as plain text", async () => {
+  it("shows producer evidence before the technical metadata disclosure", async () => {
     await setLocale("en");
     renderWithProviders(
       createElement(ApprovalContextPanel, {
@@ -152,9 +157,8 @@ describe("ApprovalContextPanel", () => {
       }),
     );
 
-    expect(screen.getByText("Protect the deployment window.")).toBeInTheDocument();
-    expect(screen.getByText("The image digest changed.")).toBeInTheDocument();
-    expect(screen.getByText("Why this matters")).toBeInTheDocument();
+    expect(screen.getByText("The image digest changed.")).toBeVisible();
+    expect(screen.getByText("Event")).not.toBeVisible();
     expect(screen.getByText("Technical details")).toBeInTheDocument();
   });
 });
@@ -177,6 +181,9 @@ describe("ApprovalsDrawer context interactions", () => {
     useWorkspaceStore.setState({ panes: [
       { ...waitingPane, sessionId: "unread-session", name: "Unread build", manuallyUnread: true },
       waitingPane,
+      ...Array.from({ length: 12 }, (_, index) => ({
+        ...waitingPane, sessionId: `later-${index}`, name: `Work ${index}`, manuallyUnread: true,
+      })),
     ], groups: [] });
     useSessionActivityStore.setState({ activities: { "blocked-session": {
       state: "waiting",
@@ -198,17 +205,27 @@ describe("ApprovalsDrawer context interactions", () => {
     const view = renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose, onActivateSession }));
 
     const row = await screen.findByTestId("attention-session-row-blocked-session");
-    expect(row).toHaveAttribute("data-attention-category", "needs-you");
+    expect(within(row).getByText("Needs you")).toBeVisible();
+    expect(row).toHaveTextContent("Needs you");
     const approval = screen.getByTestId("approval-row-approval-1");
+    expect(approval).toHaveTextContent("Pending");
     const unread = screen.getByTestId("attention-session-row-unread-session");
     expect(row.compareDocumentPosition(approval) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(approval.compareDocumentPosition(unread) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const list = screen.getByTestId("approvals-list");
-    list.scrollTop = 140;
-    fireEvent.scroll(list);
+    const getQueueViewport = () => {
+      const viewport = screen.getByTestId("approvals-list")
+        .querySelector<HTMLElement>("[data-rcl-virtual-list-viewport]");
+      if (!viewport) throw new Error("Attention queue viewport is missing");
+      return viewport;
+    };
+    const viewport = getQueueViewport();
+    viewport.scrollTop = 140;
+    fireEvent.scroll(viewport);
     await user.click(row);
     const detail = await screen.findByTestId("attention-session-detail");
-    expect(within(detail).getByText("Choose the package version")).toBeInTheDocument();
+    expect(screen.getByTestId("approvals-list")).toContainElement(row);
+    expect(screen.getByTestId("approvals-detail")).toContainElement(detail);
+    expect(within(detail).getByRole("heading", { name: "Choose the package version" })).toBeInTheDocument();
     expect(within(detail).getByText(/hook · test-harness/)).not.toBeVisible();
     await user.click(within(detail).getByText("Technical details"));
     expect(within(detail).getByText(/hook · test-harness/)).toBeVisible();
@@ -216,9 +233,72 @@ describe("ApprovalsDrawer context interactions", () => {
     expect(onActivateSession).toHaveBeenCalledWith("blocked-session", "prompt");
     expect(onClose).toHaveBeenCalledOnce();
     view.rerender(createElement(ApprovalsDrawer, { open: false, onClose, onActivateSession }));
-    list.scrollTop = 0;
+    await waitFor(() => { expect(screen.queryByTestId("approvals-list")).not.toBeInTheDocument(); });
     view.rerender(createElement(ApprovalsDrawer, { open: true, onClose, onActivateSession }));
-    expect(screen.getByTestId("approvals-list").scrollTop).toBe(140);
+    await waitFor(() => { expect(getQueueViewport().scrollTop).toBe(140); });
+  });
+
+  it("previews and searches the first unread reply without acknowledging it, then follows the live cursor", async () => {
+    await setLocale("en");
+    const user = userEvent.setup();
+    const onActivateSession = vi.fn();
+    const sessionId = "reader";
+    useWorkspaceStore.setState({ panes: [{
+      sessionId, name: "Release notes", groupId: null, supportsMessagesView: true,
+    } as PaneMetadata] });
+    vi.mocked(useApprovals).mockReturnValue({ data: [], isLoading: false, error: null } as never);
+    const store = useConversationStore.getState();
+    const reply = (sequence: number, text: string) => ({
+      id: "reply-" + sequence, sessionId, sequence, text, source: "claude_hook", role: "assistant",
+      speechParagraphs: [], summarized: false, createdAt: "now", deliveryState: "received", ttsState: "idle", consumptionState: "seen",
+    } as const);
+    const first = { ...reply(1, "Installer ready"), speechParagraphs: [] };
+    const second = { ...reply(2, "Manifest checked"), speechParagraphs: [] };
+    const cursor = { lastSeenSequence: 0, lastListenedSequence: 0 };
+    store.hydrateSession(sessionId, [second], cursor, {
+      oldestSequence: 2, hasOlder: true, totalCount: 2,
+      unreadReplies: { count: 2, firstSequence: 1, firstEventId: first.id, throughSequence: 2 },
+    });
+    renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn(), onActivateSession }));
+    const row = await screen.findByTestId("attention-session-row-reader");
+    expect(row).toHaveTextContent("2 unread replies");
+    expect(row).not.toHaveTextContent(second.text);
+    await act(async () => { store.prependEvents(sessionId, [first], { oldestSequence: 1, hasOlder: false, totalCount: 2 }); });
+    expect(row).toHaveTextContent(first.text);
+    const inspector = screen.getByTestId("approvals-detail");
+    expect(within(inspector).getByText(first.text)).toBeVisible();
+    expect(useConversationStore.getState().sessions.reader?.cursor.lastSeenSequence).toBe(0);
+    const search = screen.getByPlaceholderText("Search attention…");
+    await user.type(search, "Installer");
+    expect(screen.getByTestId("attention-session-row-reader")).toBeVisible();
+    await user.clear(search);
+    act(() => store.updateCursor(sessionId, { lastSeenSequence: 1 }));
+    expect(await within(inspector).findByText(second.text)).toBeVisible();
+    await user.click(within(inspector).getByRole("button", { name: "Open Messages" }));
+    expect(onActivateSession).toHaveBeenCalledWith(sessionId);
+  });
+
+  it("limits Needs you to pending decisions and prompts, then leaves a resolved session inspector", async () => {
+    await setLocale("en");
+    const user = userEvent.setup();
+    useWorkspaceStore.setState({ panes: [
+      { sessionId: "wait", name: "Release", groupId: null } as PaneMetadata,
+      { sessionId: "read", name: "Notes", groupId: null, manuallyUnread: true } as PaneMetadata,
+    ] });
+    useSessionActivityStore.setState({ activities: { wait: {
+      state: "waiting", source: "hook", confidence: 1, since: "now", harness: "codex",
+    } } });
+    vi.mocked(useApprovals).mockReturnValue({
+      data: [decision({ id: "ready", question: "Approve release?" })], isLoading: false, error: null,
+    } as never);
+    renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter by status" }), "needs-you");
+    expect(screen.queryByTestId("attention-session-row-read")).toBeNull();
+    expect(screen.getByTestId("attention-session-row-wait")).toBeVisible();
+    expect(screen.getByTestId("approval-row-ready")).toBeVisible();
+    expect(screen.getByTestId("attention-session-detail")).toBeVisible();
+    act(() => useSessionActivityStore.setState({ activities: {} }));
+    expect(await within(screen.getByTestId("approvals-detail")).findByText("Approve release?")).toBeVisible();
   });
 
   it("does not auto-select passive unread activity while pending approvals load", async () => {
@@ -241,6 +321,40 @@ describe("ApprovalsDrawer context interactions", () => {
     expect(await within(screen.getByTestId("approvals-detail")).findByText("Approve release?")).toBeVisible();
   });
 
+  it("uses one attention scope at a time and searches within it", async () => {
+    await setLocale("en");
+    const user = userEvent.setup();
+    vi.mocked(useApprovals).mockReturnValue({
+      data: [
+        decision({ id: "release", question: "Review release?" }),
+        decision({ id: "restore", question: "Restore confirmed", state: "answered" }),
+        decision({ id: "backup", question: "Backup confirmed", state: "answered" }),
+      ],
+      isLoading: false,
+      error: null,
+    } as never);
+    renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() }));
+
+    const scope = screen.getByRole("combobox", { name: "Filter by status" });
+    const list = within(screen.getByTestId("approvals-list"));
+    expect(scope).toHaveValue("pending");
+    expect(screen.getByTestId("approvals-list").querySelector("[data-rcl-virtual-list-viewport]")).toBeNull();
+    await waitFor(() => { expect(screen.getByRole("searchbox")).toHaveFocus(); });
+    expect(list.getByTestId("approval-row-release")).toBeVisible();
+    expect(list.queryByTestId("approval-row-restore")).not.toBeInTheDocument();
+
+    await user.selectOptions(scope, "resolved");
+    expect(scope).toHaveValue("resolved");
+    expect(list.queryByTestId("approval-row-release")).not.toBeInTheDocument();
+    expect(list.getByTestId("approval-row-restore")).toBeVisible();
+    expect(list.getByTestId("approval-row-backup")).toBeVisible();
+
+    await user.click(list.getByTestId("approval-row-restore"));
+    await user.type(screen.getByRole("searchbox"), "restore");
+    expect(list.getByTestId("approval-row-restore")).toBeVisible();
+    expect(list.queryByTestId("approval-row-backup")).not.toBeInTheDocument();
+  });
+
   it("renders safe links in the actual approval question detail", async () => {
     await setLocale("en");
     vi.mocked(useApprovals).mockReturnValue({
@@ -258,24 +372,129 @@ describe("ApprovalsDrawer context interactions", () => {
     expect(screen.queryByRole("link", { name: "unsafe" })).not.toBeInTheDocument();
   });
 
-  it("loads a deep-linked resolved decision outside the pending list", async () => {
+  it.each([false, true])("rechecks a direct decision outside the inbox before sending (revised=%s)", async (revised) => {
+    await setLocale("en");
+    const user = userEvent.setup();
+    const ask = decision({ id: "direct", revision: 1, reversible: true });
+    vi.mocked(useApprovals).mockReturnValue({ data: [], isLoading: false, error: null, refetch: vi.fn() } as never);
+    vi.mocked(getApproval).mockClear().mockResolvedValueOnce(ask).mockResolvedValueOnce({ ...ask, revision: revised ? 2 : 1 });
+    vi.mocked(answerApproval).mockClear().mockResolvedValue(undefined);
+    useApprovalsStore.getState().requestOpen(ask.id);
+    renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() }));
+    await user.click(await screen.findByTestId("approvals-answer-recommended"));
+    expect(getApproval).toHaveBeenCalledTimes(2);
+    if (revised) expect(await screen.findByText(/choice is no longer current/)).toBeVisible();
+    expect(answerApproval).toHaveBeenCalledTimes(revised ? 0 : 1);
+  });
+
+  it("opens the full Hub packet using the operator route and keeps the text brief", async () => {
+    await setLocale("en");
+    vi.mocked(fetchScenarioLink).mockResolvedValue("https://hub.example.com/proxy/");
+    const ask = decision({ id: "abc/1", hasExplainer: true, question: "Review the deployment?" });
+    vi.mocked(useApprovals).mockReturnValue({ data: [ask], isLoading: false, error: null, refetch: vi.fn() } as never);
+    renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() }));
+    expect(await screen.findByRole("link", { name: /Review full decision/ })).toHaveAttribute("href", "https://hub.example.com/proxy/asks/abc%2F1");
+    expect(screen.getByTestId("approval-question")).toHaveTextContent(ask.question);
+  });
+
+  it("only promotes the current Hub frame and keeps its draft mounted across view changes", async () => {
+    await setLocale("en");
+    const user = userEvent.setup();
+    const origin = "https://hub.example.com";
+    vi.mocked(fetchScenarioLink).mockResolvedValue(origin);
+    const ask = decision({ id: "packet", revision: 3, hasExplainer: true });
+    vi.mocked(useApprovals).mockReturnValue({ data: [ask], isLoading: false, error: null, refetch: vi.fn() } as never);
+    renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() }));
+    const frame = await screen.findByTitle("Interactive decision") as HTMLIFrameElement;
+    expect(frame.src).toBe(origin + "/embedded/asks/packet?revision=3");
+    const source = frame.contentWindow!;
+    const post = vi.spyOn(source, "postMessage");
+    const signal = (type: string, revision = 3, sender = source, from = origin) => {
+      fireEvent(window, new MessageEvent("message", { origin: from, source: sender, data: { type, revision, askId: ask.id } }));
+    };
+    signal("hub.packet.connect");
+    expect(post).toHaveBeenCalledWith({ type: "console.packet.mount", askId: ask.id, revision: 3, locale: "en" }, origin);
+    signal("hub.packet.ready", 2);
+    signal("hub.packet.ready", 3, window);
+    signal("hub.packet.ready", 3, source, "https://other.example.com");
+    expect(frame).not.toBeVisible();
+    signal("hub.packet.ready");
+    expect(frame).toBeVisible();
+    expect(screen.queryByTestId("approvals-answer-recommended")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Text view" }));
+    expect(frame).not.toBeVisible();
+    expect(screen.getByTestId("approval-question")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Interactive decision" }));
+    expect(frame.contentWindow).toBe(source);
+    expect(frame).toBeVisible();
+  });
+
+  it.each(["older", "newer"])("keeps the newest link when a late response arrives for %s", async (firstId) => {
+    await setLocale("en");
+    const user = userEvent.setup();
+    const latest = decision({ id: "newer", question: "Approve new plan?", revision: 2 });
+    let finish!: (row: ApprovalDecision) => void;
+    const pending = new Promise<ApprovalDecision>((resolve) => { finish = resolve; });
+    vi.mocked(useApprovals).mockReturnValue({ data: [], isLoading: false, error: null, refetch: vi.fn() } as never);
+    vi.mocked(getApproval).mockReturnValueOnce(pending).mockResolvedValueOnce(latest).mockResolvedValueOnce(latest);
+    vi.mocked(answerApproval).mockResolvedValueOnce(undefined);
+    useApprovalsStore.getState().requestOpen(firstId);
+    renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() }));
+    act(() => useApprovalsStore.getState().requestOpen(latest.id));
+    const detail = within(screen.getByTestId("approvals-detail"));
+    expect(await detail.findByText(latest.question)).toBeVisible();
+    await user.type(detail.getByTestId("approvals-note"), "Reviewed");
+    await act(async () => {
+      finish(decision({ id: firstId, question: "Old plan?", revision: 1 }));
+      await pending;
+    });
+    expect(detail.getByText(latest.question)).toBeVisible();
+    await user.click(detail.getByTestId("approvals-answer-recommended"));
+    expect(answerApproval).toHaveBeenCalledWith("newer", "yes", "Reviewed", 2);
+  });
+
+  it("returns from a missing mobile link to the pending list", async () => {
+    await setLocale("en");
+    mobile.mockReturnValue(true);
+    vi.mocked(useApprovals).mockReturnValue({ data: [decision({ id: "next" })], isLoading: false, error: null } as never);
+    vi.mocked(getApproval).mockRejectedValueOnce(new APIError(404, { code: "not_found", message: "Missing", category: "validation" }));
+    useApprovalsStore.getState().requestOpen("gone");
+    renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() }));
+    expect(await screen.findByText("This decision is no longer available.")).toBeVisible();
+    expect(screen.queryByTestId("approvals-answer-recommended")).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "View all" }));
+    expect(screen.getByRole("searchbox")).toBeVisible();
+    expect(screen.getByTestId("approval-row-next")).toBeVisible();
+  });
+
+  it.each([false, true])("loads a linked decision outside the pending list (retry=%s)", async (retry) => {
     await setLocale("en");
     const resolved = decision({ id: "history", question: "Previously decided?", state: "answered", answer: "yes", answerLabel: "Yes" });
     vi.mocked(useApprovals).mockReturnValue({ data: [], isLoading: false, error: null, refetch: vi.fn() } as never);
-    vi.mocked(getApproval).mockResolvedValue(resolved);
+    if (retry) vi.mocked(getApproval).mockRejectedValueOnce(new Error("Temporary outage"));
+    vi.mocked(getApproval).mockResolvedValueOnce(resolved);
     useApprovalsStore.getState().requestOpen("history");
     renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() }));
-    expect(await screen.findByText("Previously decided?")).toBeInTheDocument();
+    if (retry) {
+      await userEvent.setup().click(await screen.findByRole("button", { name: "Retry" }));
+    }
+    expect(await within(screen.getByTestId("approvals-detail")).findByText("Previously decided?")).toBeInTheDocument();
     expect(screen.getByTestId("approvals-resolved-note")).toBeInTheDocument();
     expect(screen.queryByTestId("approvals-answer-recommended")).not.toBeInTheDocument();
     expect(getApproval).toHaveBeenCalledWith("history");
+    expect(getApproval).toHaveBeenCalledTimes(retry ? 2 : 1);
   });
 
   it("offers a retry when the approvals service is unavailable", async () => {
     await setLocale("en");
     const user = userEvent.setup();
     const refetch = vi.fn();
-    vi.mocked(useApprovals).mockReturnValue({ data: [], isLoading: false, error: new APIError(503, { code: "notifications_unavailable", message: "Approvals service is unavailable", category: "dependency" }), refetch } as never);
+    vi.mocked(useApprovals).mockReturnValue({
+      data: [], isLoading: false,
+      error: new APIError(503, { code: "notifications_unavailable", message: "Approvals service is unavailable", category: "dependency" }),
+      failureInfo: { retry: true },
+      refetch,
+    } as never);
     renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() }));
     const unavailable = screen.getByTestId("approvals-unavailable");
     await user.click(within(unavailable).getByRole("button"));
@@ -334,16 +553,94 @@ describe("ApprovalsDrawer context interactions", () => {
     renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() }));
 
     await user.click(await screen.findByTestId("approvals-answer-recommended"));
-    await waitFor(() => expect(refetch).toHaveBeenCalled());
+    await waitFor(() => { expect(refetch).toHaveBeenCalled(); });
     expect(screen.queryByTestId("approvals-answer-recommended")).not.toBeInTheDocument();
     if (outcome === "resolved elsewhere") expect(screen.getByTestId("approvals-already-resolved")).toBeInTheDocument();
   });
 
-  it("keeps the selected decision and answer note while both disclosures toggle", async () => {
+  it("finds decisions by the project or a quiet originating pane without exposing session IDs", async () => {
+    await setLocale("en");
+    const user = userEvent.setup();
+    useWorkspaceStore.setState({
+      panes: [{ sessionId: "private-session", name: "Quiet pane", groupId: "g", supportsMessagesView: true,
+        manuallyUnread: false, headerColor: "", themeId: "default", fontSize: 14 }],
+      groups: [{ id: "g", name: "Desktop", color: "", isCollapsed: true }],
+    });
+    vi.mocked(useApprovals).mockReturnValue({
+      data: [
+        decision({ id: "linked", webConsoleSessionId: "private-session" }),
+        decision({ id: "named", webConsoleSessionId: "private-session", projectName: "Mobile" }),
+        decision({ id: "related", projectName: "Desktop" }),
+      ], isLoading: false, error: null,
+    } as never);
+    renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() }));
+    const list = within(screen.getByTestId("approvals-list"));
+    expect(list.getAllByTestId(/^approval-row-/).map(row => row.dataset.testid)).toEqual([
+      "approval-row-linked", "approval-row-related", "approval-row-named",
+    ]);
+    expect(list.getByRole("heading", { name: /^Desktop/ })).toBeVisible();
+    expect(list.getByTestId("approval-row-linked")).toHaveTextContent("Agent Manager");
+    expect(list.getByTestId("approval-row-linked")).not.toHaveTextContent("Pending");
+    expect(list.getByRole("heading", { name: /^Mobile/ })).toBeVisible();
+    expect(list.getByTestId("approval-row-named")).toHaveTextContent("Agent Manager");
+    expect(list.queryByText(/private-session/)).toBeNull();
+    const search = screen.getByRole("searchbox");
+    await user.type(search, "desktop");
+    expect(list.queryByTestId("approval-row-named")).toBeNull();
+    expect(list.getByTestId("approval-row-linked")).toBeVisible();
+    await user.clear(search);
+    await user.type(search, "mobile");
+    expect(list.getByTestId("approval-row-named")).toBeVisible();
+    expect(list.queryByTestId("approval-row-linked")).toBeNull();
+  });
+
+  it("uses an authored heading, preserves the complete question and searches both", async () => {
+    await setLocale("en");
+    const user = userEvent.setup();
+    const title = "Remove old builds";
+    const question = "Delete the 43 archived builds from staging and lose their logs permanently?";
+    vi.mocked(useApprovals).mockReturnValue({
+      data: [decision({ title, question, bigPicture: title, reversible: false })], isLoading: false, error: null,
+    } as never);
+    renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() }));
+    const detail = within(await screen.findByTestId("approvals-detail"));
+    expect(await detail.findByRole("heading", { name: title })).toBeVisible();
+    expect(detail.getAllByText(title)).toHaveLength(1);
+    const row = within(screen.getByTestId("approval-row-a"));
+    expect(row.getByText(question)).toBeVisible();
+    expect(row.getByText("Not reversible")).toBeVisible();
+    expect(detail.getByTestId("approval-question")).toHaveTextContent(question);
+    const search = screen.getByRole("searchbox");
+    for (const term of ["old builds", "staging", "agent-manager", "Agent Manager"]) {
+      await user.clear(search);
+      await user.type(search, term);
+      expect(screen.getByTestId("approval-row-a")).toHaveTextContent(title);
+    }
+  });
+
+  it("keeps long generated questions out of headings and preserves every word in the reader", async () => {
+    await setLocale("en");
+    const question = "Remove the archived builds from the staging environment? This permanently deletes the logs for all 43 builds and cannot be undone.";
+    const title = "Decision needed: Remove the archived builds…";
+    vi.mocked(useApprovals).mockReturnValue({
+      data: [decision({ title, question, source: "deployment-manager" })], isLoading: false, error: null,
+    } as never);
+    renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() }));
+    const detail = within(await screen.findByTestId("approvals-detail"));
+    expect(await detail.findByRole("heading", { name: "Deployment Manager" })).toBeVisible();
+    expect(detail.getAllByText(question)).toHaveLength(1);
+    expect(detail.getByTestId("approval-question")).not.toHaveAttribute("role", "heading");
+    const row = within(screen.getByTestId("approval-row-a"));
+    expect(row.getAllByText("Deployment Manager")).toHaveLength(1);
+    expect(row.getByText(question)).toBeVisible();
+    expect(row.queryByText("Not reversible")).toBeNull();
+  });
+
+  it("keeps the decision brief and answer note while technical metadata toggles", async () => {
     await setLocale("en");
     const user = userEvent.setup();
     const selectedDecision = decision({
-      id: "ask-context",
+      id: "ask-context", revision: 7,
       question: "Keep the release open?",
       bigPicture: "Protect the deployment window.",
       technicalDetails: "The image digest changed.",
@@ -354,37 +651,43 @@ describe("ApprovalsDrawer context interactions", () => {
       error: null,
       refetch: vi.fn().mockResolvedValue({}),
     } as never);
-    vi.mocked(answerApproval).mockResolvedValue(undefined);
+    vi.mocked(answerApproval).mockRejectedValueOnce(new APIError(409, { code: "approval_changed", message: "Changed", category: "validation" }));
     const { renderWithProviders: render } = await import("../../../test-utils");
     render(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() }));
 
     const detail = await screen.findByTestId("approvals-detail");
-    expect(within(detail).getByText("Keep the release open?")).toBeInTheDocument();
+    expect(within(detail).getByRole("heading", { name: "Keep the release open?" })).toBeVisible();
+    expect(within(detail).getByText("Protect the deployment window.")).toBeVisible();
+    expect(within(detail).getByText("The image digest changed.")).toBeVisible();
     const note = within(detail).getByTestId("approvals-note");
     await user.type(note, "inspect the rebuilt artifact");
-    for (const label of ["Why this matters", "Technical details"]) {
-      const summary = within(detail).getByText(label);
-      const disclosure = summary.closest("details");
-      expect(disclosure).not.toBeNull();
-      await user.click(summary);
-      expect(disclosure).toHaveProperty("open", true);
-      expect(note).toHaveValue("inspect the rebuilt artifact");
-      expect(within(detail).getByText("Keep the release open?")).toBeInTheDocument();
-      expect(answerApproval).not.toHaveBeenCalled();
-      await user.click(summary);
-      expect(disclosure).toHaveProperty("open", false);
-      expect(note).toHaveValue("inspect the rebuilt artifact");
-      expect(answerApproval).not.toHaveBeenCalled();
-    }
+    const summary = within(detail).getByText("Technical details");
+    const event = within(detail).getByText("Event");
+    expect(event).not.toBeVisible();
+    await user.click(summary);
+    expect(event).toBeVisible();
+    await user.click(summary);
+    expect(event).not.toBeVisible();
+    expect(note).toHaveValue("inspect the rebuilt artifact");
+    expect(answerApproval).not.toHaveBeenCalled();
 
     await user.click(within(detail).getByTestId("approvals-answer-recommended"));
-    await waitFor(() => expect(answerApproval).toHaveBeenCalledTimes(1));
-    expect(answerApproval).toHaveBeenCalledWith("ask-context", "yes", "inspect the rebuilt artifact");
+    await waitFor(() => { expect(answerApproval).toHaveBeenCalledTimes(1); });
+    expect(answerApproval).toHaveBeenCalledWith("ask-context", "yes", "inspect the rebuilt artifact", 7);
+    expect(await screen.findByText(/choice is no longer current/i)).toBeVisible();
+    expect(note).toHaveValue("inspect the rebuilt artifact");
+    expect(screen.queryByTestId("approvals-already-resolved")).toBeNull();
   });
 });
 
 describe("ApprovalsDrawer decision actions", () => {
-  it.each(["succeeds", "fails"])("keeps the next decision and draft when an earlier answer %s", async (outcome) => {
+  it.each([
+    ["desktop", "succeeds"], ["desktop", "fails"],
+    ["mobile", "succeeds"], ["mobile", "fails"], ["mobile", "conflicts"],
+  ])("keeps the next %s decision and draft when an earlier answer %s", async (viewport, outcome) => {
+    const narrow = viewport === "mobile";
+    mobile.mockReturnValue(narrow);
+    if (narrow) useApprovalsStore.setState({ pendingDeepLinkId: "first" });
     await setLocale("en");
     const user = userEvent.setup();
     const first = decision({ id: "first", question: "Approve the first plan?", urgency: "high" });
@@ -395,30 +698,74 @@ describe("ApprovalsDrawer decision actions", () => {
       throw new Error("The fixture answer has not started");
     };
     vi.mocked(answerApproval).mockImplementationOnce(() => new Promise<void>((resolve, reject) => {
-      finishAnswer = (error) => error ? reject(error) : resolve();
+      finishAnswer = (error) => {
+        if (error) reject(error);
+        else resolve();
+      };
     }));
     renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() }));
 
     const detail = within(screen.getByTestId("approvals-detail"));
     await user.type(detail.getByTestId("approvals-note"), "First review");
     await user.click(detail.getByTestId("approvals-answer-recommended"));
-    expect(answerApproval).toHaveBeenCalledWith("first", "yes", "First review");
-    await user.click(screen.getByTestId("approval-row-next"));
+    expect(answerApproval).toHaveBeenCalledWith("first", "yes", "First review", 0);
+    if (narrow) act(() => useApprovalsStore.setState({ pendingDeepLinkId: "next" }));
+    else await user.click(screen.getByTestId("approval-row-next"));
     await user.type(detail.getByTestId("approvals-note"), "Next review");
 
     await act(async () => {
-      finishAnswer(outcome === "fails" ? new Error("First answer failed") : undefined);
+      finishAnswer(outcome === "conflicts"
+        ? new APIError(409, { code: "approval_already_resolved", message: "Already resolved", category: "validation" })
+        : outcome === "fails" ? new Error("First answer failed") : undefined);
+      await Promise.resolve();
     });
+    if (narrow) expect(screen.queryByRole("searchbox")).toBeNull();
     expect(detail.getByText(next.question)).toBeInTheDocument();
     expect(detail.getByTestId("approvals-note")).toHaveValue("Next review");
     expect(detail.queryByText("First answer failed")).toBeNull();
     expect(detail.getByTestId("approvals-answer-recommended")).toBeEnabled();
   });
 
-  it("keeps the confirmation named and modal, and only submits after confirm", async () => {
+  it("refuses missing, ambiguous, revised or expired choices at submission", () => {
+    const ask = decision({});
+    const [choice] = ask.options;
+    if (!choice) throw new Error("Missing test choice");
+    expect(currentChoice([{ ...ask }], ask, choice.key)).toBe(true);
+    expect(currentChoice([], ask, choice.key)).toBe(false);
+    expect(currentChoice([ask, ask], ask, choice.key)).toBe(false);
+    expect(currentChoice([{ ...ask, updatedAt: "later" }], ask, choice.key)).toBe(false);
+    for (const invalid of [
+      { ...ask, options: [choice, choice] },
+      { ...ask, deadline: new Date(Date.now() - 1).toISOString() },
+      { ...ask, deadline: "invalid" },
+    ]) expect(currentChoice([invalid], invalid, choice.key)).toBe(false);
+  });
+
+  it("refuses a relabelled option after an inbox refresh during confirmation", async () => {
     await setLocale("en");
     const user = userEvent.setup();
     vi.mocked(answerApproval).mockClear();
+    const ask = decision({ reversible: false });
+    const inbox = { data: [ask], isLoading: false, error: null, refetch: vi.fn() };
+    vi.mocked(useApprovals).mockReturnValue(inbox as never);
+    const props = { open: true, onClose: vi.fn() };
+    const view = renderWithProviders(createElement(ApprovalsDrawer, props));
+    await user.click(await screen.findByTestId("approvals-answer-recommended"));
+    await screen.findByRole("alertdialog");
+    vi.mocked(useApprovals).mockReturnValue({ ...inbox, data: [{
+      ...ask, options: ask.options.map(option => ({ ...option, label: "Delete all" })),
+    }] } as never);
+    view.rerender(createElement(ApprovalsDrawer, props));
+    await user.click(screen.getByTestId("approvals-confirm-confirm"));
+    expect(answerApproval).not.toHaveBeenCalled();
+    expect(await screen.findByText(/choice is no longer current/)).toBeVisible();
+  });
+
+  it.each([false, true])("confirms irreversible decisions and preserves drafts on conflict (changed=%s)", async (changed) => {
+    await setLocale("en");
+    const user = userEvent.setup();
+    vi.mocked(answerApproval).mockClear();
+    if (changed) vi.mocked(answerApproval).mockRejectedValueOnce(new APIError(409, { code: "approval_changed", message: "Changed", category: "validation" }));
     const irreversibleDecision = decision({
       id: "irreversible-approval",
       question: "Delete the deployment record?",
@@ -452,9 +799,20 @@ describe("ApprovalsDrawer decision actions", () => {
 
     await user.click(answerButton);
     const reopenedDialog = await screen.findByRole("alertdialog");
+    await user.type(within(reopenedDialog).getByRole("textbox", { name: "Note (optional)" }), "Remove the outdated record");
     await user.click(within(reopenedDialog).getByTestId("approvals-confirm-confirm"));
-    await waitFor(() => expect(answerApproval).toHaveBeenCalledTimes(1));
-    expect(answerApproval).toHaveBeenCalledWith("irreversible-approval", "yes", "");
+    await waitFor(() => { expect(answerApproval).toHaveBeenCalledTimes(1); });
+    expect(answerApproval).toHaveBeenCalledWith("irreversible-approval", "yes", "Remove the outdated record", 0);
+    if (changed) {
+      expect(await screen.findByText(/choice is no longer current/)).toBeVisible();
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      await user.click(answerButton);
+      const retry = await screen.findByRole("alertdialog");
+      expect(within(retry).getByRole("textbox")).toHaveValue("Remove the outdated record");
+      expect(answerApproval).toHaveBeenCalledTimes(1);
+      return;
+    }
+    expect(await screen.findByText("You chose Yes")).toHaveAttribute("role", "status");
   });
 });
 

@@ -1,3 +1,5 @@
+//go:build !windows
+
 package main
 
 import (
@@ -178,11 +180,9 @@ func TestTmuxPTYFactory_PropagatesSessionEnvIntoPane(t *testing.T) {
 	if err != nil {
 		t.Fatalf("tmuxPTYFactory failed: %v", err)
 	}
-	defer func() { _ = p.Kill() }()
-	defer p.Close()
+	t.Cleanup(func() { _ = p.Kill(); _ = p.Close() })
 
 	sessionName := tmuxSessionPrefix + spec.SessionID
-	defer func() { _ = tmuxCmd("kill-session", "-t", sessionName).Run() }()
 
 	for _, want := range []string{
 		"WC_WEB_CONSOLE_SESSION_ID=test-env-propagation",
@@ -218,11 +218,9 @@ func TestTmuxPTYFactory_DisablesMouseMode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("tmuxPTYFactory failed: %v", err)
 	}
-	defer func() { _ = p.Kill() }()
-	defer p.Close()
+	t.Cleanup(func() { _ = p.Kill(); _ = p.Close() })
 
 	sessionName := tmuxSessionPrefix + spec.SessionID
-	defer func() { _ = tmuxCmd("kill-session", "-t", sessionName).Run() }()
 
 	// Query the tmux mouse option for this session
 	out, err := tmuxCmd("show-options", "-t", sessionName, "mouse").Output()
@@ -249,10 +247,8 @@ func TestTmuxPTYFactory_UsesRequestedMouseMode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("tmuxPTYFactory failed: %v", err)
 	}
-	defer func() { _ = p.Kill() }()
-	defer p.Close()
+	t.Cleanup(func() { _ = p.Kill(); _ = p.Close() })
 	sessionName := tmuxSessionPrefix + "test-mouse-mode-on"
-	defer func() { _ = tmuxCmd("kill-session", "-t", sessionName).Run() }()
 
 	out, err := tmuxCmd("show-options", "-t", sessionName, "mouse").Output()
 	if err != nil {
@@ -294,11 +290,9 @@ func TestTmuxPTYFactory_SetsHistoryLimit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("tmuxPTYFactory failed: %v", err)
 	}
-	defer func() { _ = p.Kill() }()
-	defer p.Close()
+	t.Cleanup(func() { _ = p.Kill(); _ = p.Close() })
 
 	sessionName := tmuxSessionPrefix + spec.SessionID
-	defer func() { _ = tmuxCmd("kill-session", "-t", sessionName).Run() }()
 
 	// Query the tmux history-limit for this session
 	out, err := tmuxCmd("show-options", "-t", sessionName, "history-limit").Output()
@@ -332,11 +326,9 @@ func TestTmuxPTYFactory_UsesResolvedWorkingDir(t *testing.T) {
 	if err != nil {
 		t.Fatalf("tmuxPTYFactory failed: %v", err)
 	}
-	defer func() { _ = p.Kill() }()
-	defer p.Close()
+	t.Cleanup(func() { _ = p.Kill(); _ = p.Close() })
 
 	sessionName := tmuxSessionPrefix + spec.SessionID
-	defer func() { _ = tmuxCmd("kill-session", "-t", sessionName).Run() }()
 
 	out, err := tmuxCmd("display-message", "-t", sessionName, "-p", "#{pane_current_path}").Output()
 	if err != nil {
@@ -365,10 +357,7 @@ func TestTmuxPTY_ProbeReady_HappyPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("tmuxPTYFactory failed: %v", err)
 	}
-	defer func() { _ = p.Kill() }()
-	defer p.Close()
-	sessionName := tmuxSessionPrefix + spec.SessionID
-	defer func() { _ = tmuxCmd("kill-session", "-t", sessionName).Run() }()
+	t.Cleanup(func() { _ = p.Kill(); _ = p.Close() })
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -748,4 +737,44 @@ func TestTmuxPTY_PaneInAltScreen_ReportsPaneNotClient(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestTmuxLaunchIsolation(t *testing.T) {
+	requireTmux(t)
+	t.Setenv("WC_RESTART_SUMMARY", "ambient")
+	dir := t.TempDir()
+	start := func(id string, env map[string]string) {
+		t.Helper()
+		p, err := tmuxPTYFactory(pty.LaunchSpec{SessionID: id, Shell: "/bin/sh", Cols: 100, Rows: 30, Env: env, WorkingDir: dir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = p.Kill(); _ = p.Close() })
+		// Inspect the actual shell, including what a second pane inherits.
+		command := `printf '%s|%s' "$WC_RESTART_SUMMARY" "$WC_TEST_PANE_ONLY" > ` + id + "\n"
+		if err := p.WriteInput([]byte(command), pty.KindKeystroke); err != nil {
+			t.Fatal(err)
+		}
+		for until := time.Now().Add(4 * time.Second); time.Now().Before(until); {
+			if data, err := os.ReadFile(filepath.Join(dir, id)); err == nil && len(data) > 0 {
+				if string(data) != env["WC_RESTART_SUMMARY"]+"|"+env["WC_TEST_PANE_ONLY"] {
+					t.Errorf("%s received the wrong launch environment", id)
+				}
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		t.Fatalf("no response from %s", id)
+	}
+	start("first", map[string]string{"WC_RESTART_SUMMARY": "previous\nturn", "WC_TEST_PANE_ONLY": "fixture"})
+	for _, scope := range [][]string{{"-g"}, {"-t", tmuxSessionPrefix + "first"}} {
+		out, err := tmuxCmd(append([]string{"show-environment"}, scope...)...).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(out), "WC_RESTART_SUMMARY=") {
+			t.Errorf("tmux retained restart text in %v", scope)
+		}
+	}
+	start("second", nil)
 }

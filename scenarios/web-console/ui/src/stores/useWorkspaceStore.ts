@@ -50,7 +50,6 @@ export interface PendingInputDraftEntry {
   held?: boolean;
 }
 
-export type DisplayMode = "grid" | "tabs" | "sidebar";
 export type PlusButtonBehavior = "launcher" | "new-terminal";
 /** Sidebar ordering: "manual" honors backend sort_order (drag-reorderable);
  *  the rest are view-only sorts that never write sort_order. */
@@ -133,12 +132,8 @@ export interface ApplyAppearanceOptions {
 
 interface WorkspaceState {
   panes: PaneMetadata[];
-  columnFractions: number[];
-  rowFractions: number[];
   activePane: string | null;
   appearanceModalPane: string | null;
-  isMinimapVisible: boolean;
-  displayMode: DisplayMode;
   /**
    * Mobile toolbar composition: which controls are shown, how large they are,
    * and how many rows they may occupy. Device-local — screen size belongs to
@@ -314,8 +309,6 @@ interface WorkspaceActions {
   setPaneTheme: (sessionId: string, themeId: string) => void;
   setPaneFontSize: (sessionId: string, size: number) => void;
   movePaneToIndex: (sessionId: string, newIndex: number) => void;
-  setColumnFractions: (fractions: number[]) => void;
-  setRowFractions: (fractions: number[]) => void;
   /**
    * Activate a pane. Returns true when this cleared the pane's manual unread
    * flag, so the caller knows to persist that alongside the active-pane save.
@@ -327,8 +320,6 @@ interface WorkspaceActions {
    */
   setActivePane: (sessionId: string | null) => boolean;
   setAppearanceModalPane: (sessionId: string | null) => void;
-  setMinimapVisible: (visible: boolean) => void;
-  setDisplayMode: (mode: DisplayMode) => void;
   /** Apply a preset wholesale, replacing every field it owns. */
   setToolbarPreset: (preset: Exclude<ToolbarPresetId, "custom">) => void;
   /** Change individual fields. Any such edit moves the prefs to "custom". */
@@ -366,7 +357,6 @@ interface WorkspaceActions {
   setPlusButtonBehavior: (behavior: PlusButtonBehavior) => void;
   setCloseGroupTarget: (groupId: string | null) => void;
   setLastGroupTemplateId: (templateId: string | null) => void;
-  resetLayout: () => void;
   addRecentCombo: (comboId: string) => void;
   /** Record an explicitly-picked header color into recents (dedup, cap 6). */
   addRecentHeaderColor: (color: string) => void;
@@ -495,12 +485,8 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
   persist(
     (set, get) => ({
       panes: [],
-      columnFractions: [],
-      rowFractions: [],
       activePane: null,
       appearanceModalPane: null,
-      isMinimapVisible: true,
-      displayMode: "sidebar",
       toolbarPrefs: DEFAULT_TOOLBAR_PREFS,
       settingsModalOpen: false,
       settingsInitialTab: null,
@@ -716,8 +702,6 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
           };
         }),
 
-      setColumnFractions: (fractions) => set({ columnFractions: fractions }),
-      setRowFractions: (fractions) => set({ rowFractions: fractions }),
       setActivePane: (sessionId) => {
         const previous = get().activePane;
         if (previous === sessionId) return false;
@@ -748,8 +732,6 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
           ),
         })),
       setAppearanceModalPane: (sessionId) => set({ appearanceModalPane: sessionId }),
-      setMinimapVisible: (visible) => set({ isMinimapVisible: visible }),
-      setDisplayMode: (mode) => set({ displayMode: mode }),
       setToolbarPreset: (preset) => set({ toolbarPrefs: toolbarPrefsFromPreset(preset) }),
       updateToolbarPrefs: (patch) =>
         set((state) => ({
@@ -797,8 +779,6 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
       setCloseGroupTarget: (groupId) => set({ closeGroupTarget: groupId }),
       setLastGroupTemplateId: (templateId) => set({ lastGroupTemplateId: templateId }),
 
-      resetLayout: () =>
-        set({ columnFractions: [], rowFractions: [] }),
       toggleModifier: (key) =>
         set((state) => ({ modifiers: { ...state.modifiers, [key]: !state.modifiers[key] } })),
       clearModifiers: () =>
@@ -914,9 +894,18 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
     }),
     {
       name: "wc-workspace",
-      version: 24,
+      version: 25,
       migrate: (persisted, version) => {
-        const state = persisted as Record<string, unknown>;
+        const legacyState = persisted as Record<string, unknown>;
+        const {
+          displayMode: _displayMode,
+          columnFractions: _columnFractions,
+          rowFractions: _rowFractions,
+          isMinimapVisible: _isMinimapVisible,
+          ...state
+        } = legacyState;
+        // The workspace now has one navigation model. Ignore old mode, pane
+        // grid tracks, and minimap state so every installation hydrates cleanly.
         if (version < 1) {
           // Alt+Space is intercepted by Linux window managers before
           // reaching the browser — migrate to a shortcut that works.
@@ -1012,10 +1001,6 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
         return state as unknown as WorkspaceState & WorkspaceActions;
       },
       partialize: (state) => ({
-        columnFractions: state.columnFractions,
-        rowFractions: state.rowFractions,
-        isMinimapVisible: state.isMinimapVisible,
-        displayMode: state.displayMode,
         toolbarPrefs: state.toolbarPrefs,
         voiceEnabled: state.voiceEnabled,
         agentVoiceMode: state.agentVoiceMode,

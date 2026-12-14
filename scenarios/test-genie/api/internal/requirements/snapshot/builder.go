@@ -24,9 +24,10 @@ type Writer = filesystem.Writer
 // Snapshot represents a point-in-time view of requirements.
 type Snapshot struct {
 	// Metadata
-	GeneratedAt  time.Time `json:"generated_at"`
-	ScenarioName string    `json:"scenario_name,omitempty"`
-	Version      string    `json:"version,omitempty"`
+	GeneratedAt  time.Time      `json:"generated_at"`
+	ScenarioName string         `json:"scenario_name,omitempty"`
+	Version      string         `json:"version,omitempty"`
+	Suite        *SuiteEvidence `json:"suite,omitempty"`
 
 	// Summary statistics
 	Summary SnapshotSummary `json:"summary"`
@@ -36,6 +37,21 @@ type Snapshot struct {
 
 	// Module breakdown
 	Modules []ModuleSnapshot `json:"modules"`
+}
+
+// SuiteEvidence binds this derived view to the exact completed suite and
+// source tree that produced its execution observations.
+type SuiteEvidence struct {
+	RunID       string       `json:"run_id"`
+	CompletedAt time.Time    `json:"completed_at"`
+	TreeDigest  string       `json:"tree_digest"`
+	Phases      []SuitePhase `json:"phases,omitempty"`
+}
+
+// SuitePhase records the terminal status of one phase in the source suite.
+type SuitePhase struct {
+	Name   string `json:"name"`
+	Status string `json:"status"`
 }
 
 // SnapshotSummary contains high-level statistics.

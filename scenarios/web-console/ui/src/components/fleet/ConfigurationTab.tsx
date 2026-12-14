@@ -9,7 +9,7 @@ import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 import { GeneratedForm } from "@vrooli/react-component-library/GeneratedForm/1";
 import { VerdictSummary } from "@vrooli/react-component-library/VerdictSummary/1";
 import { toGeneratedFields, type OperatorInput } from "@vrooli/react-component-library/ValidationAdapter/1";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { strings } from "../../consts/strings";
 import { logActionFailure } from "../../lib/errors";
 import { machineHealth, machineIssues } from "../machines/MachineList";

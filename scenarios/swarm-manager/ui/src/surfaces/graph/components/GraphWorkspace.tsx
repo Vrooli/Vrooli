@@ -117,7 +117,7 @@ export function GraphWorkspace() {
 
   return (
     <>
-    <div className="flex h-full min-h-0 flex-col bg-slate-950 text-slate-50" data-testid="graph-workspace">
+    <div className="flex h-full min-h-0 flex-col bg-slate-950 text-app-foreground" data-testid="graph-workspace">
       {/* Unified header shared by both surfaces. */}
       <WorkspaceHeader
         lens={urlLens}

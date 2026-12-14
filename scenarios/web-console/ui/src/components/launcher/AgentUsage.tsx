@@ -28,7 +28,7 @@ function useWindowText() {
 function UsageBar({ percent, tone, label }: { percent: number; tone: UsageTone; label: string }) {
   return (
     <span data-wc-rcl-theme className="flex">
-      <Progress value={percent} size="sm" tone={BAR_TONE[tone]} showValue={false} label={label} data-usage-tone={tone} style={{ minInlineSize: 0, width: "100%" }} />
+      <Progress value={percent} size="sm" tone={BAR_TONE[tone]} showValue={false} label={label} data-usage-tone={tone} className="!min-w-0 w-full" />
     </span>
   );
 }
@@ -92,8 +92,8 @@ export function CardUsage({ usage, loading, slots, declared }: CardUsageProps) {
     used = Math.min(declared, slots);
     content = Array.from({ length: used }, (_, index) => (
       <span key={index} aria-hidden data-usage-row="placeholder" className={cn("grid content-start", ROW_HEIGHT)}>
-        <Skeleton style={{ blockSize: 9, marginBlockStart: 3 }} />
-        <Skeleton style={{ blockSize: 4, marginBlockStart: 4 }} />
+        <Skeleton className="mt-[3px] h-[9px]" />
+        <Skeleton className="mt-1 h-1" />
       </span>
     ));
   } else {

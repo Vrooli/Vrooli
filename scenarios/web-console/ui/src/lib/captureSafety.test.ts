@@ -43,7 +43,21 @@ describe("assessCapture", () => {
 describe("governedRewrite", () => {
   it("rewrites a bare agent command into its governed form, keeping the arguments", () => {
     expect(governedRewrite("codex --yolo", "codex")).toBe("vrooli agent launch --runner codex --arg=--yolo");
-    expect(governedRewrite("grok --resume abc", "grok")).toBe("vrooli agent launch --runner grok --arg=--resume --arg=abc");
+    expect(governedRewrite("grok", "grok")).toBe("vrooli agent launch --runner grok");
+  });
+
+  it.each([
+    ["grok --resume abc", "grok"],
+    ["codex resume abc", "codex"],
+    ["run-custom codex", "codex"],
+    ["codex --yolo && echo done", "codex"],
+    ["codex --no-alt-screen 'fix the parser'", "codex"],
+    ["grok", "codex"],
+    ["echo vrooli-agent-launcher --agent codex", "codex"],
+    ["vrooli agent launch --runner grok", "codex"],
+  ])("preserves the operator's command %s", (command, agent) => {
+    expect(assessCapture(command, agent).verdict).toBe("path-dependent");
+    expect(governedRewrite(command, agent)).toBeNull();
   });
 
   // Offering a rewrite for something already governed, start-independent, or

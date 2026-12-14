@@ -1,6 +1,28 @@
 {
   "$schema": "../../../.vrooli/schemas/service.schema.json",
   "version": "1.0.0",
+  "authentication": {
+    "version": 1,
+    "profile": "scenario_authenticator",
+    "provider": "scenario-authenticator",
+    "resource": "seo-optimizer",
+    "protected_routes": [
+      "/api/v1/due-work",
+      "/api/v1/due-work/items"
+    ],
+    "capabilities": [
+      {
+        "id": "seo-optimizer:read",
+        "effect": "read",
+        "agent_eligible": false
+      },
+      {
+        "id": "seo-optimizer:write",
+        "effect": "write",
+        "agent_eligible": false
+      }
+    ]
+  },
   "storage": {
     "entries": {
       "data": {

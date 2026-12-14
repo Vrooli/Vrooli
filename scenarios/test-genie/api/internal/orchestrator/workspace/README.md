@@ -120,6 +120,12 @@ artifactDir, err := workspace.EnsureArtifactDir()
 
 The `LoadTestingConfig()` function (`testing_config.go`) parses `.vrooli/testing.json` to customize phase behavior per scenario.
 
+The unit section may also define an argv-only `admission` command with a
+required timeout from 1 to 120 seconds. The orchestrator carries this policy to
+the unit phase runner, which executes it from the scenario root before
+delegating to Unit Health. No shell is inserted between the configured argv
+and the process.
+
 ```go
 config, err := workspace.LoadTestingConfig("/path/to/scenario")
 if err != nil {

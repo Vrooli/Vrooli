@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { GripVertical, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { Sortable } from "@vrooli/react-component-library/Sortable/1";
 
 import {
@@ -14,7 +14,7 @@ import { strings } from "../../consts/strings";
 import { cn } from "../../lib/classnames";
 import { toErrorInfo, type ErrorInfo } from "../../lib/errors";
 import { useGroupTemplateMutations, useGroupTemplates } from "../../hooks/useGroupTemplates";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import ErrorBanner from "../ErrorBanner";
 
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";

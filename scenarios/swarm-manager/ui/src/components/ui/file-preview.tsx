@@ -87,7 +87,7 @@ export function FilePreview({
   return (
     <div
       className={cn(
-        "rounded-lg border border-white/10 bg-slate-800/30 overflow-hidden flex flex-col",
+        "rounded-lg border border-white/10 bg-app-surface-muted/30 overflow-hidden flex flex-col",
         className,
       )}
       data-testid={testId ?? "file-preview"}

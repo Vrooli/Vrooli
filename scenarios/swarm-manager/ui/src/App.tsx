@@ -96,7 +96,7 @@ export default function App() {
       <BrowserRouter basename={basename}>
         <Suspense
           fallback={
-            <div className="flex h-screen items-center justify-center bg-slate-950 text-slate-400">
+            <div className="flex h-screen items-center justify-center bg-slate-950 text-app-muted-foreground">
               Loading...
             </div>
           }

@@ -30,6 +30,10 @@ func (agentManagerConnectFake) GetRolePolicyCatalog(_ context.Context, _ *connec
 	return connect.NewResponse(&apipb.GetRolePolicyCatalogResponse{}), nil
 }
 
+func (agentManagerConnectFake) ListProfiles(_ context.Context, _ *connect.Request[apipb.ListProfilesRequest]) (*connect.Response[apipb.ListProfilesResponse], error) {
+	return connect.NewResponse(&apipb.ListProfilesResponse{Profiles: []*domainpb.AgentProfile{{ProfileKey: "demo/fixer"}}, Total: 1}), nil
+}
+
 func (agentManagerConnectFake) CreateTask(_ context.Context, req *connect.Request[apipb.CreateTaskRequest]) (*connect.Response[apipb.CreateTaskResponse], error) {
 	return connect.NewResponse(&apipb.CreateTaskResponse{Task: req.Msg.GetTask()}), nil
 }
@@ -96,6 +100,10 @@ func TestAgentManagerClientUsesGeneratedConnectProcedures(t *testing.T) {
 	}
 	if _, err := client.GetRolePolicyCatalog(ctx); err != nil {
 		t.Fatalf("GetRolePolicyCatalog() = %v", err)
+	}
+	listedProfiles, err := client.ListProfiles(ctx)
+	if err != nil || listedProfiles.GetTotal() != 1 || len(listedProfiles.GetProfiles()) != 1 || listedProfiles.GetProfiles()[0].GetProfileKey() != "demo/fixer" {
+		t.Fatalf("ListProfiles() = %+v, %v", listedProfiles, err)
 	}
 
 	task, err := client.CreateTask(ctx, &domainpb.Task{Title: "Connect task"})

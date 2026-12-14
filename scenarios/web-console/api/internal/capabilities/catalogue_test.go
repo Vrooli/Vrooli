@@ -23,6 +23,20 @@ func TestKnownCatalogueExplainsEveryIntegration(t *testing.T) {
 	}
 }
 
+func TestIntegrationHubManifestProjectionDeclaresStartRecovery(t *testing.T) {
+	t.Setenv("WEB_CONSOLE_SERVICE_MANIFEST", "../../../.vrooli/service.json")
+	for _, def := range KnownForPlatform("linux") {
+		if def.ID != "integration-hub" {
+			continue
+		}
+		if def.DependencySlug != "integration-hub" || def.ActionKind != ActionKindScenarioStart || def.ActionLabel != "Start Integration Hub" || def.OperatorCommand != "vrooli scenario start integration-hub --json" {
+			t.Fatalf("Integration Hub projection = %+v", def)
+		}
+		return
+	}
+	t.Fatal("Integration Hub dependency missing from projected catalogue")
+}
+
 func TestKnownCatalogueHasLiveCheckerForEveryDeclaredIntegration(t *testing.T) {
 	want := map[string]DependencyKind{
 		"audio-tools":                DependencyScenario,

@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { CollapsibleRegion } from "@vrooli/react-component-library/CollapsibleRegion";
+import { Presence } from "@vrooli/react-component-library/Presence/1";
 import { Spinner } from "@vrooli/react-component-library/Spinner";
 import { getConversationWork, type ConversationEvent, type ConversationWorkSpan } from "../../api/conversation";
 import { strings } from "../../consts/strings";
@@ -111,7 +111,7 @@ function WorkSpanRowImpl({ sessionId, event, previousAt, nextAt, expanded, onTog
           ))}
         </span>
       </button>
-      <CollapsibleRegion open={expanded}>
+      <Presence present={expanded} initial={false} duration="quick">
         <div id={regionId} data-testid={`work-rows-${event.id}`} className="mt-1 rounded-lg border border-wc-default/50 bg-wc-surface-input/15 pb-1.5 ps-3 pe-2">
           {load.state === "loading" && (
             <div className="flex items-center gap-2 py-1 text-[12px] text-wc-text-faint">
@@ -138,7 +138,7 @@ function WorkSpanRowImpl({ sessionId, event, previousAt, nextAt, expanded, onTog
             </ol>
           )}
         </div>
-      </CollapsibleRegion>
+      </Presence>
     </div>
   );
 }

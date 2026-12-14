@@ -6,7 +6,13 @@
  */
 
 import { FileText, Search, X } from "lucide-react";
-import { Input } from "../ui/input";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import {
+  InputGroup,
+  InputGroupAction,
+  InputGroupAdornment,
+  InputGroupField,
+} from "@vrooli/react-component-library/InputGroup/1";
 import type { BacklogFile } from "../../types";
 
 export interface FileSearchInputProps {
@@ -19,27 +25,30 @@ export function FileSearchInput({ fileSearch, onFileSearchChange }: FileSearchIn
   const hasSearch = fileSearch.trim().length > 0;
 
   return (
-    <Input
-      type="text"
-      size="sm"
-      value={fileSearch}
-      onChange={(event) => onFileSearchChange(event.target.value)}
-      placeholder="Search files"
-      aria-label="Search files"
-      leftIcon={<Search className="h-4 w-4" />}
-      rightSlot={
-        hasSearch ? (
+    <InputGroup>
+      <InputGroupAdornment side="leading"><Search aria-hidden className="h-4 w-4" /></InputGroupAdornment>
+      <InputGroupField>
+        <Input
+          type="text"
+          value={fileSearch}
+          onChange={(event) => onFileSearchChange(event.target.value)}
+          placeholder="Search files"
+          aria-label="Search files"
+        />
+      </InputGroupField>
+      {hasSearch && (
+        <InputGroupAction>
           <button
             type="button"
             onClick={() => onFileSearchChange("")}
-            className="rounded-full p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+            className="rounded-full p-1 text-app-muted-foreground hover:bg-app-surface-muted hover:text-slate-200"
             aria-label="Clear search"
           >
             <X className="h-4 w-4" />
           </button>
-        ) : null
-      }
-    />
+        </InputGroupAction>
+      )}
+    </InputGroup>
   );
 }
 
@@ -60,9 +69,9 @@ export function RecentFilesList({ recentFiles, onFileSelect }: RecentFilesListPr
           key={file.path}
           type="button"
           onClick={() => onFileSelect(file)}
-          className="flex w-full items-center gap-2 rounded-lg border border-white/10 bg-slate-800/40 px-3 py-2 text-left text-sm text-slate-200 hover:border-cyan-500/50 hover:bg-slate-800/70"
+          className="flex w-full items-center gap-2 rounded-lg border border-white/10 bg-app-surface-muted/40 px-3 py-2 text-left text-sm text-slate-200 hover:border-cyan-500/50 hover:bg-app-surface-muted/70"
         >
-          <FileText className="h-4 w-4 shrink-0 text-slate-400" />
+          <FileText className="h-4 w-4 shrink-0 text-app-muted-foreground" />
           <span className="truncate">{file.name}</span>
         </button>
       ))}
@@ -88,9 +97,9 @@ export function FileSearchResultsList({
             key={file.path}
             type="button"
             onClick={() => onFileSelect(file)}
-            className="flex w-full items-center gap-2 rounded-lg border border-white/10 bg-slate-800/40 px-3 py-2 text-left text-sm text-slate-200 hover:border-cyan-500/50 hover:bg-slate-800/70"
+            className="flex w-full items-center gap-2 rounded-lg border border-white/10 bg-app-surface-muted/40 px-3 py-2 text-left text-sm text-slate-200 hover:border-cyan-500/50 hover:bg-app-surface-muted/70"
           >
-            <FileText className="h-4 w-4 shrink-0 text-slate-400" />
+            <FileText className="h-4 w-4 shrink-0 text-app-muted-foreground" />
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="truncate">{file.name}</span>
               <span className="truncate text-xs text-slate-500">{file.path}</span>
@@ -102,7 +111,7 @@ export function FileSearchResultsList({
   }
 
   return (
-    <div className="rounded-lg border border-white/10 bg-slate-800/30 p-6 text-center text-sm text-slate-500">
+    <div className="rounded-lg border border-white/10 bg-app-surface-muted/30 p-6 text-center text-sm text-slate-500">
       No files match &quot;{fileSearch.trim()}&quot;.
     </div>
   );

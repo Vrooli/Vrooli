@@ -36,6 +36,7 @@ import (
 	evalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/eval"
 	routingconnect "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/routing/routing_v1connect"
 
+	"search-hub/handlers/routing/sourceledger"
 	internalregistry "search-hub/internal/registry"
 	internalrouting "search-hub/internal/routing"
 )
@@ -116,7 +117,7 @@ func newRouterWithDescriptionIndex(db *database.RoutedDB, clk schedule.Clock, lo
 	store := internalregistry.NewSQLiteStore(db, clk)
 	router := internalrouting.NewRouter(internalrouting.Deps{
 		Lister:                    store,
-		LedgerIngress:             internalrouting.NewLedgerIngress(),
+		ProviderExtensions:        []internalrouting.ProviderExtension{sourceledger.New(newScenarioResolver())},
 		Resolver:                  newScenarioResolver(),
 		Doer:                      httpc.NewDefault(),
 		Reranker:                  internalrouting.NewDefaultRerankerChain(),

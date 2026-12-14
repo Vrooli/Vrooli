@@ -1,5 +1,5 @@
 import type { RemediationJob } from "../../lib/api";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 interface RemediationJobDetailsProps {
   job: RemediationJob;

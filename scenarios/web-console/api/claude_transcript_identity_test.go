@@ -440,3 +440,29 @@ func BenchmarkClaudeIdentityDiscoveryHistoricalDirectory(b *testing.B) {
 		}
 	}
 }
+
+func TestResolverRejectsCollidingClaudeProjectKey(t *testing.T) {
+	home := t.TempDir()
+	started := time.Now().Add(-time.Minute)
+	cwd := "/work/repo.one"
+	wrong := "/work/repo_one"
+	path := writeTranscript(t, claudeProjectDir(home, wrong), "other", started.Add(time.Second), time.Now())
+	if filepath.Dir(path) != claudeProjectDir(home, cwd) {
+		t.Fatal("expected colliding project keys")
+	}
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.NewEncoder(file).Encode(map[string]string{"cwd": wrong}); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store := &identityStoreStub{rows: []sessionstore.Metadata{{ID: "pane", Status: sessionstore.StatusLive, AgentType: sessionstore.AgentClaude, CWD: cwd}}}
+	resolver := newResolverForTest(t, home, store, []agentProcess{{PID: 42, SessionID: "pane", WorkingDir: cwd, StartedAt: started}})
+	if n := resolver.Resolve(context.Background()); n != 0 {
+		t.Fatal("adopted another project's transcript")
+	}
+}

@@ -32,34 +32,34 @@ export interface LanePalette {
 
 const LANE_PALETTES: Record<OperationsLane, LanePalette> = {
   investigate: {
-    bar: "bg-cyan-500",
-    barWarning: "bg-amber-500",
+    bar: "text-cyan-500",
+    barWarning: "text-amber-500",
     track: "bg-cyan-500/10",
     text: "text-cyan-300",
   },
   execute: {
-    bar: "bg-emerald-500",
-    barWarning: "bg-amber-500",
+    bar: "text-emerald-500",
+    barWarning: "text-amber-500",
     track: "bg-emerald-500/10",
     text: "text-emerald-300",
   },
   review: {
-    bar: "bg-sky-500",
-    barWarning: "bg-amber-500",
+    bar: "text-sky-500",
+    barWarning: "text-amber-500",
     track: "bg-sky-500/10",
     text: "text-sky-300",
   },
   reconcile: {
-    bar: "bg-violet-500",
-    barWarning: "bg-amber-500",
+    bar: "text-violet-500",
+    barWarning: "text-amber-500",
     track: "bg-violet-500/10",
     text: "text-violet-300",
   },
 };
 
 const FALLBACK_LANE_PALETTE: LanePalette = {
-  bar: "bg-slate-500",
-  barWarning: "bg-amber-500",
+  bar: "text-slate-500",
+  barWarning: "text-amber-500",
   track: "bg-slate-700/40",
   text: "text-slate-300",
 };

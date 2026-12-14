@@ -45,6 +45,7 @@ vi.mock("../hooks/useSessionManager", () => ({
   useSessionManager: () => ({
     panes: hookState.panes,
     isHydrated: true,
+    hasSessionBaseline: true,
     isCreating: false,
     createError: null,
     hydrationError: null,
@@ -119,9 +120,7 @@ vi.mock("../components/TerminalPane", () => ({
     return <div ref={ref} data-testid={`mock-terminal-${sessionId}`} />;
   }),
 }));
-vi.mock("../components/TerminalHeader", () => ({ default: vi.fn(() => null) }));
 vi.mock("../components/SettingsModal", () => ({ default: vi.fn(() => null) }));
-vi.mock("../components/WorkspaceMinimap", () => ({ default: vi.fn(() => null) }));
 vi.mock("../components/MobileToolbar", () => ({
   default: forwardRef<HTMLDivElement>(function MockMobileToolbar(_props, ref) {
     return <div ref={ref} />;

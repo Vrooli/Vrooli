@@ -69,8 +69,9 @@ func KnownForPlatform(goos string) []Def {
 		path = findServiceManifest()
 	}
 	overlays := map[string]capabilityregistry.Overlay{
-		"audio-tools":   {ID: "audio-tools", Features: append([]string(nil), audioFeatures...), Platform: capabilityregistry.PlatformVerdict{Support: capabilityregistry.PlatformDegraded, Reason: "optional audio capability depends on the selected provider and host media path"}, ActionKind: ActionKindScenarioStart, ActionLabel: "Start Audio Tools", OperatorCommand: "vrooli scenario start audio-tools --json"},
-		"vrooli-bridge": {ID: "vrooli-bridge", Name: "Remote Terminals", Features: []string{"remote_terminal"}, ActionKind: ActionKindScenarioStart, ActionLabel: "Start Bridge", OperatorCommand: "vrooli scenario start vrooli-bridge --json"},
+		"audio-tools":     {ID: "audio-tools", Features: append([]string(nil), audioFeatures...), Platform: capabilityregistry.PlatformVerdict{Support: capabilityregistry.PlatformDegraded, Reason: "optional audio capability depends on the selected provider and host media path"}, ActionKind: ActionKindScenarioStart, ActionLabel: "Start Audio Tools", OperatorCommand: "vrooli scenario start audio-tools --json"},
+		"vrooli-bridge":   {ID: "vrooli-bridge", Name: "Remote Terminals", Features: []string{"remote_terminal"}, ActionKind: ActionKindScenarioStart, ActionLabel: "Start Bridge", OperatorCommand: "vrooli scenario start vrooli-bridge --json"},
+		"integration-hub": {ID: "integration-hub", ActionKind: ActionKindScenarioStart, ActionLabel: "Start Integration Hub", OperatorCommand: "vrooli scenario start integration-hub --json"},
 	}
 	// An overlay must name a manifest dependency, so a harness this service does
 	// not declare gets none rather than failing the whole catalogue.

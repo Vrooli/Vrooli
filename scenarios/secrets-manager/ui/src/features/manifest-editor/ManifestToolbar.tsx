@@ -1,6 +1,9 @@
 import { useState, useEffect } from "react";
+import { SelectControl } from "../../components/ui/select-control";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { Search, Filter, Copy, Save, Download, X, AlertTriangle } from "lucide-react";
-import { Button } from '@vrooli/react-component-library/Button/2.2.14';
+import { Button } from '@vrooli/react-component-library/Button/2';
 import type { FilterMode } from "./types";
 
 interface ManifestToolbarProps {
@@ -72,31 +75,31 @@ export function ManifestToolbar({
   const displayError = copyError || localCopyError;
 
   return (
-    <div className="flex items-center gap-3 border-b border-white/10 bg-black/30 px-4 py-3">
+    <div className="flex items-center gap-3 border-b border-app-foreground/10 bg-app-background/30 px-4 py-3">
       <div className="relative flex-1 max-w-xs">
-        <input
+        <RclInput
           type="text"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Search secrets..."
-          className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 pr-9 text-sm text-white placeholder:text-white/40"
+          className="w-full rounded-xl border border-app-foreground/10 bg-app-foreground/5 px-3 py-1.5 pr-9 text-sm text-app-foreground placeholder:text-app-foreground/40"
         />
-        <Search className="pointer-events-none absolute right-3 top-2 h-4 w-4 text-white/40" />
+        <Search className="pointer-events-none absolute right-3 top-2 h-4 w-4 text-app-foreground/40" />
       </div>
 
-      <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-1 py-1">
-        <Filter className="h-4 w-4 text-white/40 ml-2" />
-        <select
+      <div className="flex items-center gap-1 rounded-xl border border-app-foreground/10 bg-app-foreground/5 px-1 py-1">
+        <Filter className="h-4 w-4 text-app-foreground/40 ml-2" />
+        <SelectControl
           value={filter}
           onChange={(e) => onFilterChange(e.target.value as FilterMode)}
-          className="bg-transparent text-xs text-white/80 focus:outline-none [&_option]:bg-slate-800 [&_option]:text-white"
+          className="bg-transparent text-xs text-app-foreground/80 focus:outline-none [&_option]:bg-app-surface [&_option]:text-app-foreground"
         >
           {FILTER_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
               {opt.label}
             </option>
           ))}
-        </select>
+        </SelectControl>
       </div>
 
       <div className="ml-auto flex items-center gap-2">
@@ -113,24 +116,24 @@ export function ManifestToolbar({
               {isCopying ? "Copying..." : "Copy from tier"}
             </Button>
             {showCopyDropdown && (
-              <div className="absolute right-0 top-full mt-1 z-50 min-w-[180px] rounded-xl border border-white/10 bg-slate-800 py-1 shadow-lg">
-                <p className="px-3 py-1.5 text-[10px] uppercase tracking-wider text-white/50">
+              <div className="absolute right-0 top-full mt-1 z-50 min-w-[180px] rounded-xl border border-app-foreground/10 bg-app-surface py-1 shadow-lg">
+                <p className="px-3 py-1.5 text-[10px] uppercase tracking-wider text-app-foreground/50">
                   Copy overrides from:
                 </p>
                 {otherTiers.map((tier) => (
-                  <button
+                  <RclButton
                     key={tier}
                     onClick={() => handleCopyFromTier(tier)}
-                    className="w-full px-3 py-1.5 text-left text-xs text-white/80 hover:bg-white/10"
+                    className="w-full px-3 py-1.5 text-left text-xs text-app-foreground/80 hover:bg-app-foreground/10"
                   >
                     {tier}
-                  </button>
+                  </RclButton>
                 ))}
               </div>
             )}
             {displayError && (
-              <div className="absolute right-0 top-full mt-1 z-50 flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-1 text-xs text-red-200">
-                <AlertTriangle className="h-3 w-3" />
+              <div className="absolute right-0 top-full mt-1 z-50 flex items-center gap-1.5 rounded-lg border border-app-danger/30 bg-app-danger/10 px-2 py-1 text-xs text-app-danger">
+                <AlertTriangle className="h-3 w-3"  />
                 {displayError}
               </div>
             )}
@@ -151,7 +154,7 @@ export function ManifestToolbar({
           size="sm"
           onClick={onClose}
           aria-label="Close manifest editor"
-          className="text-white/60 hover:text-white"
+          className="text-app-foreground/60 hover:text-app-foreground"
         >
           <X className="h-4 w-4" />
         </Button>

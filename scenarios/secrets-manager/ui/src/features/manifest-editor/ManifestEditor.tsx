@@ -69,12 +69,12 @@ export function ManifestEditor({
   const pendingEdit = selectedSecretKey ? editor.pendingOverrides.get(selectedSecretKey) : undefined;
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-slate-900/95">
-      <div className="flex items-center gap-3 border-b border-white/10 bg-black/30 px-4 py-3">
-        <FileEdit className="h-5 w-5 text-emerald-400" />
+    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-app-foreground/10 bg-app-surface/95">
+      <div className="flex items-center gap-3 border-b border-app-foreground/10 bg-app-background/30 px-4 py-3">
+        <FileEdit className="h-5 w-5 text-app-success" />
         <div>
-          <h2 className="text-sm font-medium text-white">Manifest Editor</h2>
-          <p className="text-xs text-white/50">
+          <h2 className="text-sm font-medium text-app-foreground">Manifest Editor</h2>
+          <p className="text-xs text-app-foreground/50">
             {scenario} / {tier}
           </p>
         </div>
@@ -98,7 +98,7 @@ export function ManifestEditor({
       />
 
       <div className="flex flex-1 min-h-0">
-        <div className="w-[40%] min-w-[280px] max-w-[400px] overflow-y-auto border-r border-white/10">
+        <div className="w-[40%] min-w-[280px] max-w-[400px] overflow-y-auto border-r border-app-foreground/10">
           <ResourceTree
             groups={editor.resources}
             expandedResources={editor.expandedResources}

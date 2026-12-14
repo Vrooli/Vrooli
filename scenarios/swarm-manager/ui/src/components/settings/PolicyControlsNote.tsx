@@ -46,7 +46,7 @@ export function PolicyControlsNote({ fields, projection }: PolicyControlsNotePro
         <ul className="mt-1.5 space-y-0.5">
           {classified.map((c) => (
             <li key={c.field} className="text-[11px] text-slate-500">
-              <code className="text-slate-400">{c.field}</code>
+              <code className="text-app-muted-foreground">{c.field}</code>
               {" → "}
               <code className="text-indigo-300/80">{c.control}</code>
               {c.role === "dormant" ? <span className="ml-1 text-amber-400/80">(dormant — no runtime reader)</span> : null}

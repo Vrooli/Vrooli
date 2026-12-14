@@ -7,7 +7,7 @@ import (
 
 	"github.com/vrooli/maturity-go/assessment"
 
-	"test-genie/internal/providerconformance"
+	"test-genie/internal/providerconformance/doccontract"
 )
 
 // TestScaffoldDocHasEverySkeletonHeading proves the scaffolded remediation doc
@@ -15,7 +15,7 @@ import (
 // output passes the doc-skeleton check by construction.
 func TestScaffoldDocHasEverySkeletonHeading(t *testing.T) {
 	doc := scaffoldDoc("contracts")
-	for _, heading := range providerconformance.RequiredDocHeadings {
+	for _, heading := range doccontract.RequiredDocHeadings {
 		if !strings.Contains(doc, "## "+heading+"\n") {
 			t.Errorf("scaffold doc missing required H2 heading %q\n---\n%s", heading, doc)
 		}

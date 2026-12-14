@@ -1,5 +1,5 @@
 import { renderWithProviders as render } from "../test-utils";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { screen, fireEvent, within } from "@testing-library/react";
 import SettingsModal from "../components/SettingsModal";
 import { setDesktopViewport, setMobileViewport } from "../test-utils/viewport";
@@ -62,7 +62,11 @@ vi.mock("../components/settings/IntegrationsSection", () => ({
 }));
 
 describe("SettingsModal", () => {
+  // The drawer restores page scroll during Testing Library cleanup.
+  afterAll(() => { vi.unstubAllGlobals(); });
+
   beforeEach(() => {
+    vi.stubGlobal("scrollTo", vi.fn());
     vi.clearAllMocks();
     localStorage.removeItem("wc-settings-location-v2");
     localStorage.removeItem("wc-settings-active-tab");
@@ -93,9 +97,10 @@ describe("SettingsModal", () => {
       expect(group).toHaveAccessibleName();
       return within(group).getAllByRole("tab").map((tab) => tab.getAttribute("data-testid"));
     });
-    expect(groupedTabIds).toHaveLength(14);
-    expect(new Set(groupedTabIds).size).toBe(14);
+    expect(groupedTabIds).toHaveLength(15);
+    expect(new Set(groupedTabIds).size).toBe(15);
     expect(groupedTabIds).toContain("settings-tab-deployments");
+    expect(groupedTabIds).toContain("settings-tab-phone");
   });
 
   it("switches sections when a desktop tab is clicked", () => {
@@ -233,9 +238,9 @@ describe("SettingsModal", () => {
     // in from. The surface reaches the edge; the safe area is padding inside.
     expect(sheet).toContain("inset-block-end: 0");
     expect(sheet).toContain(
-      "inset-block-start: calc(var(--rcl-safe-top, 0px) + var(--overlay-drawer-top-gap))",
+      "inset-block-start: calc(var(--rcl-safe-top, 0px) + min(var(--overlay-drawer-top-gap), var(--space-sm)))",
     );
-    expect(sheet).toContain("padding-block-end: var(--wc-safe-bottom, 0px)");
+    expect(sheet).toMatch(/\.rcl-full-page-drawer__content\s*\{[^}]*padding-block-end: var\(--rcl-safe-bottom, 0px\)/);
   });
 
   it("keeps mobile category navigation keyboard reachable", () => {

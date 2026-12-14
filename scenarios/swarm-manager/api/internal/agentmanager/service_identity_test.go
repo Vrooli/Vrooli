@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/servicetoken"
@@ -94,5 +95,48 @@ func TestDefaultSwarmServiceIdentityScopeAndCredentialPath(t *testing.T) {
 	}
 	if serviceTokenRefreshMargin <= 0 || servicetoken.DefaultRefreshMargin <= 0 {
 		t.Fatal("service token must refresh before expiry")
+	}
+}
+
+func TestSwarmServiceTokenRequiresExactAgentManagerIdentity(t *testing.T) {
+	now := time.Date(2026, 12, 12, 23, 0, 0, 0, time.UTC)
+	valid := servicetoken.Exchanged{
+		AccessToken: "fixture-access-token",
+		ExpiresAt:   now.Add(time.Hour),
+		Subject:     swarmServicePrincipal,
+		Audience:    swarmServiceAudience,
+		Scopes:      []string{swarmServiceScope},
+	}
+	for _, tc := range []struct {
+		name    string
+		modify  func(*servicetoken.Exchanged)
+		wantErr bool
+	}{
+		{name: "exact identity accepted"},
+		{name: "wrong subject", modify: func(e *servicetoken.Exchanged) { e.Subject = "other-service" }, wantErr: true},
+		{name: "wrong audience", modify: func(e *servicetoken.Exchanged) { e.Audience = "scenario-authenticator:other" }, wantErr: true},
+		{name: "extra scope", modify: func(e *servicetoken.Exchanged) { e.Scopes = append(e.Scopes, "agent-manager:admin") }, wantErr: true},
+		{name: "missing scope", modify: func(e *servicetoken.Exchanged) { e.Scopes = nil }, wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result := valid
+			result.Scopes = append([]string(nil), valid.Scopes...)
+			if tc.modify != nil {
+				tc.modify(&result)
+			}
+			tokens := newServiceTokens(
+				func(context.Context) (string, error) { return "fixture-credential", nil },
+				servicetoken.WithClock(func() time.Time { return now }),
+				servicetoken.WithExchanger(func(context.Context, string) (servicetoken.Exchanged, error) { return result, nil }),
+			)
+			_, err := tokens.Token(context.Background())
+			if tc.wantErr {
+				if !errors.Is(err, servicetoken.ErrIdentityMismatch) {
+					t.Fatalf("Token error = %v, want identity mismatch", err)
+				}
+			} else if err != nil {
+				t.Fatalf("Token: %v", err)
+			}
+		})
 	}
 }

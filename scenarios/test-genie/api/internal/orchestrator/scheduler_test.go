@@ -42,7 +42,7 @@ type schedulerBrokerStub struct {
 	acquires   int
 }
 
-func (s *schedulerBrokerStub) Acquire(context.Context, string, int64, int64) (sharedcapacity.Lease, sharedcapacity.Verdict, error) {
+func (s *schedulerBrokerStub) Admit(context.Context, sharedcapacity.Work) (sharedcapacity.RenewableLease, sharedcapacity.Verdict, error) {
 	s.acquires++
 	if s.granted < s.grantCount {
 		s.granted++
@@ -53,7 +53,8 @@ func (s *schedulerBrokerStub) Acquire(context.Context, string, int64, int64) (sh
 
 type stubLease struct{}
 
-func (stubLease) Release(context.Context) error { return nil }
+func (stubLease) Heartbeat(context.Context) error { return nil }
+func (stubLease) Release(context.Context) error   { return nil }
 
 func batchAllEligible() phasebatch.Policy {
 	return phasebatch.Policy{AdmissionEnabled: true}

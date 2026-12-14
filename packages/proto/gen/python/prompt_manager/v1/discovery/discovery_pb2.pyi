@@ -206,7 +206,7 @@ class GetSkillUsageRequest(_message.Message):
     def __init__(self, since: _Optional[str] = ..., outcomes: _Optional[bool] = ...) -> None: ...
 
 class SkillUsageRow(_message.Message):
-    __slots__ = ("skill_id", "returned", "reads", "demand_reads", "via_discovery", "reads_by_caller_kind", "conversion_rate", "last_read_at", "projected", "reads_with_run", "succeeded_runs", "failed_runs", "outcome_coverage")
+    __slots__ = ("skill_id", "returned", "reads", "demand_reads", "via_discovery", "reads_by_caller_kind", "conversion_rate", "last_read_at", "projected", "reads_with_run", "succeeded_runs", "failed_runs", "outcome_coverage", "catalog_status", "catalog_pack", "lifecycle_action", "retired_at")
     class ReadsByCallerKindEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -227,6 +227,10 @@ class SkillUsageRow(_message.Message):
     SUCCEEDED_RUNS_FIELD_NUMBER: _ClassVar[int]
     FAILED_RUNS_FIELD_NUMBER: _ClassVar[int]
     OUTCOME_COVERAGE_FIELD_NUMBER: _ClassVar[int]
+    CATALOG_STATUS_FIELD_NUMBER: _ClassVar[int]
+    CATALOG_PACK_FIELD_NUMBER: _ClassVar[int]
+    LIFECYCLE_ACTION_FIELD_NUMBER: _ClassVar[int]
+    RETIRED_AT_FIELD_NUMBER: _ClassVar[int]
     skill_id: str
     returned: int
     reads: int
@@ -240,17 +244,23 @@ class SkillUsageRow(_message.Message):
     succeeded_runs: int
     failed_runs: int
     outcome_coverage: float
-    def __init__(self, skill_id: _Optional[str] = ..., returned: _Optional[int] = ..., reads: _Optional[int] = ..., demand_reads: _Optional[int] = ..., via_discovery: _Optional[int] = ..., reads_by_caller_kind: _Optional[_Mapping[str, int]] = ..., conversion_rate: _Optional[float] = ..., last_read_at: _Optional[str] = ..., projected: _Optional[bool] = ..., reads_with_run: _Optional[int] = ..., succeeded_runs: _Optional[int] = ..., failed_runs: _Optional[int] = ..., outcome_coverage: _Optional[float] = ...) -> None: ...
+    catalog_status: str
+    catalog_pack: str
+    lifecycle_action: str
+    retired_at: str
+    def __init__(self, skill_id: _Optional[str] = ..., returned: _Optional[int] = ..., reads: _Optional[int] = ..., demand_reads: _Optional[int] = ..., via_discovery: _Optional[int] = ..., reads_by_caller_kind: _Optional[_Mapping[str, int]] = ..., conversion_rate: _Optional[float] = ..., last_read_at: _Optional[str] = ..., projected: _Optional[bool] = ..., reads_with_run: _Optional[int] = ..., succeeded_runs: _Optional[int] = ..., failed_runs: _Optional[int] = ..., outcome_coverage: _Optional[float] = ..., catalog_status: _Optional[str] = ..., catalog_pack: _Optional[str] = ..., lifecycle_action: _Optional[str] = ..., retired_at: _Optional[str] = ...) -> None: ...
 
 class GetSkillUsageResponse(_message.Message):
-    __slots__ = ("since", "unread", "rows")
+    __slots__ = ("since", "unread", "rows", "catalog_status")
     SINCE_FIELD_NUMBER: _ClassVar[int]
     UNREAD_FIELD_NUMBER: _ClassVar[int]
     ROWS_FIELD_NUMBER: _ClassVar[int]
+    CATALOG_STATUS_FIELD_NUMBER: _ClassVar[int]
     since: str
     unread: _containers.RepeatedScalarFieldContainer[str]
     rows: _containers.RepeatedCompositeFieldContainer[SkillUsageRow]
-    def __init__(self, since: _Optional[str] = ..., unread: _Optional[_Iterable[str]] = ..., rows: _Optional[_Iterable[_Union[SkillUsageRow, _Mapping]]] = ...) -> None: ...
+    catalog_status: str
+    def __init__(self, since: _Optional[str] = ..., unread: _Optional[_Iterable[str]] = ..., rows: _Optional[_Iterable[_Union[SkillUsageRow, _Mapping]]] = ..., catalog_status: _Optional[str] = ...) -> None: ...
 
 class ValidateSkillSetRequest(_message.Message):
     __slots__ = ("scenario",)

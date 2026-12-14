@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as ai from "../ai";
+import * as auth from "../../lib/auth";
+import { API_BASE } from "../client";
 import * as capabilities from "../capabilities";
 import * as conversation from "../conversation";
 import * as filePreview from "../filePreview";
@@ -15,8 +17,47 @@ describe("Connect client wrappers", () => {
   beforeEach(() => vi.restoreAllMocks());
   afterEach(() => vi.unstubAllGlobals());
 
+  it("requests only counts for badges and supports older recovery servers", async () => {
+    const { signal } = new AbortController();
+    const archive = vi.spyOn(sessions.sessionsClient, "listArchived").mockResolvedValue({ total: 153, sessions: [] } as never);
+    const interrupted = vi.spyOn(sessions.sessionsClient, "listRecoverable")
+      .mockResolvedValueOnce({ total: 28, sessions: [] } as never)
+      .mockResolvedValueOnce({ total: 0, sessions: [{ id: "legacy" }] } as never);
+    expect(await sessions.countArchivedSessions(signal)).toBe(153);
+    expect(await sessions.countRecoverableSessions(signal)).toBe(28);
+    expect(archive).toHaveBeenCalledWith({ countOnly: true }, { signal });
+    expect(interrupted).toHaveBeenCalledWith({ countOnly: true }, { signal });
+    expect(await sessions.countRecoverableSessions()).toBe(1);
+  });
+
+  it("keeps anonymous command generation available without secure-context APIs", async () => {
+    vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
+    vi.spyOn(auth, "getAccessToken").mockResolvedValue(null);
+    const send = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) =>
+      Response.json({ command: "ls", provider: "local" }));
+    vi.stubGlobal("fetch", send);
+    await expect(ai.generateAICommand("list")).resolves.toMatchObject({ provider: "local" });
+    const headers = new Headers(send.mock.calls[0]![1]?.headers);
+    expect(headers.get("X-Idempotency-Key")).toHaveLength(36);
+    expect(headers.has("X-Vrooli-AI-Source")).toBe(false);
+  });
+
+  it("explains unavailable retry protection before sending scoped requests", async () => {
+    vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
+    vi.spyOn(auth, "getAccessToken").mockResolvedValue("synthetic");
+    const send = vi.fn();
+    vi.stubGlobal("fetch", send);
+    const suggest = vi.spyOn(ai.aiClient, "suggest");
+    await expect(ai.generateAICommand("list")).rejects.toThrow(/HTTPS or localhost/);
+    await expect(ai.generateAISuggestions("list")).rejects.toThrow(/HTTPS or localhost/);
+    expect(send).not.toHaveBeenCalled();
+    expect(suggest).not.toHaveBeenCalled();
+  });
+
   it("maps AI generation, suggestions, config and health", async () => {
-    const fetch = vi.fn(async (url: RequestInfo | URL) => String(url) === "/api/v1/ai/generate"
+    vi.spyOn(auth, "getAccessToken").mockResolvedValue(null);
+    const endpoint = new URL("/api/v1/ai/generate", API_BASE).href;
+    const fetch = vi.fn(async (url: RequestInfo | URL) => String(url) === endpoint
       ? Response.json({ command: "ls", provider: "local" })
       : new Response(null, { status: 401 }));
     vi.stubGlobal("fetch", fetch);
@@ -25,7 +66,7 @@ describe("Connect client wrappers", () => {
     vi.spyOn(ai.aiClient, "updateConfig").mockResolvedValue({ providers: [{ name: "local", enabled: false, priority: 2, timeoutSec: 8, maxRetries: 1 }], health: [] } as never);
     vi.spyOn(ai.aiClient, "getHealth").mockResolvedValue({ health: [{ name: "local", available: false, lastCheck: "now", lastLatency: "1ms", errorCount: 2n, successCount: 0n, errorRate: 1 }] } as never);
     await expect(ai.generateAICommand("list", undefined)).resolves.toEqual({ command: "ls", provider: "local" });
-    expect(fetch).toHaveBeenCalledWith("/api/v1/ai/generate", expect.objectContaining({ method: "POST" }));
+    expect(fetch).toHaveBeenCalledWith(endpoint, expect.objectContaining({ method: "POST" }));
     await expect(ai.generateAISuggestions("where", "ctx")).resolves.toEqual({ commands: ["pwd"], provider: "local" });
     await expect(ai.getAIConfig()).resolves.toMatchObject({ providers: [{ timeout_sec: 5, max_retries: 2 }], health: [{ error_count: 1, last_check: undefined }] });
     await ai.updateAIConfig({ name: "local", enabled: false, priority: 2, timeout_sec: 8, max_retries: 1 });
@@ -68,7 +109,7 @@ describe("Connect client wrappers", () => {
     await expect(conversation.getAllConversationEvents("s1")).resolves.toMatchObject([
       { id: "e2", sequence: 2 }, { id: "e5", sequence: 5 }, { id: "e8", sequence: 8 }, { id: "e10", sequence: 10 },
     ]);
-    expect(get).toHaveBeenNthCalledWith(2, expect.objectContaining({ beforeSequence: 8n }));
+    expect(get).toHaveBeenNthCalledWith(2, expect.objectContaining({ beforeSequence: 8n }), { timeoutMs: 30_000 });
   });
 
   it("reads ranges larger than the API event cap as ordered bounded calls", async () => {
@@ -81,8 +122,8 @@ describe("Connect client wrappers", () => {
       sessionId: "s1",
       events: [{ id: "first", sequence: 1 }, { id: "last", sequence: 5002 }],
     });
-    expect(getRange).toHaveBeenNthCalledWith(1, { sessionId: "s1", fromSequence: 1n, toSequence: 5000n });
-    expect(getRange).toHaveBeenNthCalledWith(2, { sessionId: "s1", fromSequence: 5001n, toSequence: 5002n });
+    expect(getRange).toHaveBeenNthCalledWith(1, { sessionId: "s1", fromSequence: 1n, toSequence: 5000n }, { timeoutMs: 30_000 });
+    expect(getRange).toHaveBeenNthCalledWith(2, { sessionId: "s1", fromSequence: 5001n, toSequence: 5002n }, { timeoutMs: 30_000 });
   });
 
   it("maps workspace requests and responses", async () => {
@@ -183,7 +224,7 @@ describe("Connect client wrappers", () => {
     await sessions.archiveSession("remote:r");
     await sessions.unarchiveSession("s1");
     await sessions.unarchiveSession("remote:r");
-    await expect(sessions.listArchivedSessions()).resolves.toMatchObject({ sessions: [{ pane_name: "a", restore_state: "reopenable" }] });
+    await expect(sessions.listArchivedSessions()).resolves.toMatchObject({ sessions: [{ pane_name: "", restore_state: "reopenable" }] });
     await expect(sessions.getArchiveRetention()).resolves.toMatchObject({ policy: { max_bytes: 5 }, stats: { total_bytes: 7 } });
     await expect(sessions.pruneArchive(false)).resolves.toMatchObject({ dry_run: true, reclaimed_bytes: 2048, actions: [{ session_id: "a", kind: "transcript" }] });
     await expect(sessions.listRecoverableSessions()).resolves.toMatchObject([{ id: "r", recoverable: true }]);
@@ -195,15 +236,15 @@ describe("Connect client wrappers", () => {
 
     vi.spyOn(sessions.sessionsClient, "list").mockResolvedValueOnce({ sessions: [], recovery: undefined } as never);
     await expect(sessions.listSessionsWithRecovery()).resolves.toMatchObject({ sessions: [], recovery: { in_progress: false, total: 0, adopted: 0 } });
-    vi.spyOn(sessions.sessionsClient, "listRecoverable").mockResolvedValueOnce({ sessions: [{ id: "empty", backend: "", shell: "", cols: 0, rows: 0, createdAt: "", orphanedAt: "", lastActivityAt: "", agentType: "", agentSessionId: "", launchCommand: "", cwd: "", lastRolloutPath: "", recoverable: false, notRecoverableReason: "", paneName: "", headerColor: "", groupName: "" }] } as never);
-    await expect(sessions.listRecoverableSessions()).resolves.toEqual([{ id: "empty", recoverable: false }]);
+    vi.spyOn(sessions.sessionsClient, "listRecoverable").mockResolvedValueOnce({ sessions: [{ id: "empty", liveSessionId: "live", backend: "", shell: "", cols: 0, rows: 0, createdAt: "", orphanedAt: "", lastActivityAt: "", agentType: "", agentSessionId: "", launchCommand: "", cwd: "", lastRolloutPath: "", recoverable: false, notRecoverableReason: "", paneName: "", headerColor: "", groupName: "" }] } as never);
+    await expect(sessions.listRecoverableSessions()).resolves.toEqual([{ id: "empty", live_session_id: "live", recoverable: false }]);
     vi.spyOn(sessions.sessionsClient, "getPolicy").mockResolvedValueOnce({ policy: { sessionId: "s1", hasExpiry: false } } as never);
     await expect(sessions.getSessionPolicy("s1")).resolves.toEqual({ session_id: "s1", policy: { mode: "never" } });
     vi.spyOn(sessions.sessionsClient, "listArchived").mockResolvedValueOnce({ sessions: [
-      { id: "r", archivedAt: "", createdAt: "", agentType: "", agentSessionId: "", cwd: "", paneName: "", headerColor: "", groupName: "", messageCount: 0n, restoreState: ArchiveRestoreState.READ_ONLY, restoreStateReason: "reason", awaitingRecovery: false },
+      { id: "r", liveSessionId: "live", archivedAt: "", createdAt: "", agentType: "", agentSessionId: "", cwd: "", paneName: "", headerColor: "", groupName: "", messageCount: 0n, restoreState: ArchiveRestoreState.READ_ONLY, restoreStateReason: "reason", awaitingRecovery: false },
       { id: "n", archivedAt: "", createdAt: "", agentType: "", agentSessionId: "", cwd: "", paneName: "", headerColor: "", groupName: "", messageCount: 0n, restoreState: ArchiveRestoreState.NOTHING_TO_RESTORE, restoreStateReason: "", awaitingRecovery: false },
     ], total: 2 } as never);
-    await expect(sessions.listArchivedSessions()).resolves.toMatchObject({ sessions: [{ restore_state: "read_only" }, { restore_state: "nothing_to_restore" }] });
+    await expect(sessions.listArchivedSessions()).resolves.toMatchObject({ sessions: [{ restore_state: "read_only", live_session_id: "live" }, { restore_state: "nothing_to_restore" }] });
   });
 
   it("decodes target catalogs and file preview pages", async () => {

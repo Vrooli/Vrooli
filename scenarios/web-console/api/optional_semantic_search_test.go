@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	conversationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/conversation"
@@ -72,6 +73,7 @@ func TestOptionalSemanticSearchConnectJSONContractAndCoverage(t *testing.T) {
 		Mode    string `json:"mode"`
 		Filters struct {
 			Harnesses []string `json:"harnesses"`
+			Roles     []string `json:"roles"`
 		} `json:"filters"`
 		PageSize int32 `json:"pageSize"`
 	}
@@ -90,11 +92,11 @@ func TestOptionalSemanticSearchConnectJSONContractAndCoverage(t *testing.T) {
 	}))
 	defer server.Close()
 	client := &connectJSONSemanticSearchClient{http: server.Client(), baseURL: server.URL}
-	got, err := runOptionalSemanticSearch(context.Background(), client, semanticArchiveSearchRequest{Query: "find a design choice", Limit: 10})
+	got, err := runOptionalSemanticSearch(context.Background(), client, semanticArchiveSearchRequest{Query: "find a design choice", Role: "user", Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if request.Query != "find a design choice" || request.Mode != "CONVERSATION_SEARCH_MODE_SEMANTIC" || request.PageSize != 10 || len(request.Filters.Harnesses) != 6 {
+	if !reflect.DeepEqual(request.Filters.Roles, []string{"user"}) || request.Query != "find a design choice" || request.Mode != "CONVERSATION_SEARCH_MODE_SEMANTIC" || request.PageSize != 10 || !reflect.DeepEqual(request.Filters.Harnesses, []string{"claude", "codex", "grok", "opencode", "gemini-cli", "qwen-code", "antigravity", "cursor"}) {
 		t.Fatalf("wire request = %+v", request)
 	}
 	if len(got.Hits) != 1 || got.Coverage.SemanticRatio != 1 || uint64(got.Coverage.SemanticDocuments) != 12 || uint64(got.TookMs) != 2 {
@@ -129,10 +131,16 @@ func TestSemanticSearchDropsHitsOutsideRequestedHarnessFilter(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := NewConversationStoreWithRepository(NewSQLConversationRepository(db))
-	if _, appended := store.AppendNativeEvent(ctx, "generated-filter-session", "synthetic-seed", "assistant", "generated local archive match", &NativeProvenance{
+	when := time.Date(2021, 1, 2, 3, 4, 5, 0, time.UTC)
+	if _, appended := store.AppendNativeEventAt(ctx, "generated-filter-session", "synthetic-seed", "assistant", "generated local archive match", &NativeProvenance{
 		Provider: "claude", SessionID: "generated-filter-session", TurnID: "generated-filter-turn", MessageID: "generated:filter-local",
-	}); !appended.Appended {
+	}, when); !appended.Appended {
 		t.Fatalf("append generated local evidence: %+v", appended)
+	}
+	for _, agent := range []string{"codex", "cursor"} {
+		if _, appended := store.AppendNativeEvent(ctx, agent, agent+"_archive", "assistant", "generated local archive match", &NativeProvenance{Provider: agent, SessionID: agent, TurnID: agent, MessageID: agent}); !appended.Appended {
+			t.Fatal(appended)
+		}
 	}
 	client := &fakeSemanticSearchClient{result: &semanticArchiveSearchResult{Coverage: &semanticArchiveSearchCoverage{SemanticDocuments: 1, SemanticRatio: 1}, Hits: []*semanticArchiveSearchHit{
 		{StableHitID: "generated:conflicting-harness", Harness: "codex", SourceSession: "generated-claude-session", Provenance: &semanticArchiveSourceIdentity{Harness: "claude", SourceSessionID: "generated-claude-session"}},
@@ -151,11 +159,38 @@ func TestSemanticSearchDropsHitsOutsideRequestedHarnessFilter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(response.GetLocal().GetMatches()) == 0 {
-		t.Fatal("semantic filtering discarded local Web Console results")
+	if hits := response.GetLocal().GetMatches(); len(hits) != 1 || hits[0].SessionId != "generated-filter-session" || hits[0].OccurredAt != when.Format(time.RFC3339) || response.GetLocal().TotalMatches != 1 {
+		t.Fatalf("local provider filter or occurrence date lost: %+v", response.GetLocal())
 	}
 	if len(response.GetSemanticHits()) != 2 || response.GetSemanticHits()[0].GetStableHitId() != "generated:claude-hit" || response.GetSemanticHits()[1].GetStableHitId() != "generated:claude-hit-2" {
 		t.Fatalf("semantic results escaped source consistency, filter, deduplication, or page-size contract: %+v", response.GetSemanticHits())
+	}
+}
+
+func TestSemanticRoleFilterAppliesToBothSources(t *testing.T) {
+	ctx := context.Background()
+	db := setupTestDB(t)
+	if err := ensureConversationFTS(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	store := NewConversationStoreWithRepository(NewSQLConversationRepository(db))
+	for _, role := range []string{"user", "assistant"} {
+		if _, appended := store.AppendNativeEvent(ctx, "local", "claude_archive", role, "matching evidence", &NativeProvenance{Provider: "claude", SessionID: "local", TurnID: role, MessageID: role}); !appended.Appended {
+			t.Fatal(appended)
+		}
+	}
+	client := &fakeSemanticSearchClient{result: &semanticArchiveSearchResult{Coverage: &semanticArchiveSearchCoverage{SemanticDocuments: 2}, Hits: []*semanticArchiveSearchHit{
+		{StableHitID: "other", Harness: "claude", SourceSession: "remote", Role: "assistant"},
+		{StableHitID: "mine", Harness: "claude", SourceSession: "remote", Role: "user"},
+	}}}
+	adapter := newConversationAdapter(&Server{conversations: store})
+	adapter.semanticClientFactory = func(context.Context) (semanticSearchClient, error) { return client, nil }
+	response, err := adapter.SearchSemantic(ctx, &conversationv1.SearchSemanticRequest{Query: "matching evidence", Role: "user", Limit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if client.request.Role != "user" || len(response.SemanticHits) != 1 || response.SemanticHits[0].StableHitId != "mine" || response.Local.TotalMatches != 1 || len(response.Local.Matches) != 1 || response.Local.Matches[0].Role != "user" {
+		t.Fatalf("role filter lost: %+v", response)
 	}
 }
 

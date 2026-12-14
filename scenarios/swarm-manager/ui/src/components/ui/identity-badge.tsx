@@ -65,7 +65,7 @@ export const IdentityBadge = memo(function IdentityBadge({ value, agentManagerUi
   const label = value === "operator" ? "operator" : value;
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-full bg-slate-500/15 px-2 py-0.5 text-[10px] font-medium text-slate-400"
+      className="inline-flex items-center gap-1 rounded-full bg-slate-500/15 px-2 py-0.5 text-[10px] font-medium text-app-muted-foreground"
       title={`Source: ${value}`}
     >
       <User className="h-3 w-3" />

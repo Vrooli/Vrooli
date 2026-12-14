@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2, Pause, Play, X } from "lucide-react";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import type { ConversationEvent } from "../../api/conversation";
 import { strings } from "../../consts/strings";
 import { usePlaybackTransport } from "../../domains/tts-playback/transport";
@@ -147,7 +147,7 @@ export function PlaybackPill(props: PlaybackPillProps) {
           {/* The hairline's hit zone is taller than the line: a drag along it seeks. */}
           <div ref={progressRef} data-testid="pill-progress" aria-hidden="true" className="absolute inset-x-4 bottom-0 h-3">
             <div className="absolute inset-x-0 bottom-0 h-0.5 bg-wc-text-muted/20">
-              <div data-testid="pill-progress-fill" className="h-full bg-wc-accent" style={{ width: `${(progress * 100).toFixed(1)}%` }} />
+              <svg aria-hidden="true" className="h-full w-full text-wc-accent" viewBox="0 0 100 1" preserveAspectRatio="none"><rect data-testid="pill-progress-fill" fill="currentColor" width={`${(progress * 100).toFixed(1)}%`} height="1" /></svg>
             </div>
           </div>
         </>

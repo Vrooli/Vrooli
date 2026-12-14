@@ -14,6 +14,9 @@ import "encoding/json"
 // Server identifies a running OpenCode server and which HTTP API it speaks.
 // OpenCode 2 uses /api routes, a new event envelope, and HTTP Basic auth.
 type Server struct {
+	// Done closes when a locally owned capture process exits. Remote servers
+	// have no process handle and leave it nil.
+	Done     <-chan struct{} `json:"-"`
 	URL      string
 	Password string
 	Major    int

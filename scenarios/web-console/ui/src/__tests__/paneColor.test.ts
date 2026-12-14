@@ -4,6 +4,7 @@ import {
   relativeLuminance,
   isLightColor,
   isHexColor,
+  contrastingTextColor,
   parsePaneColor,
   serializePaneColor,
   paneColorStyle,
@@ -88,11 +89,11 @@ describe("paneColorStyle", () => {
     expect(paneColorStyle("#ff6b6b", "header")).toEqual({ backgroundColor: "#ff6b6b" });
   });
 
-  it("returns stacked bands for the bar variant with two colors", () => {
+  it("returns a diagonal stripe for the bar variant with two colors", () => {
     const style = paneColorStyle("#ff6b6b|#4dabf7", "bar");
-    expect(style?.backgroundImage).toContain("linear-gradient(180deg");
-    expect(style?.backgroundImage).toContain("#ff6b6b 0 50%");
-    expect(style?.backgroundImage).toContain("#4dabf7 50% 100%");
+    expect(style?.backgroundImage).toContain("repeating-linear-gradient(45deg");
+    expect(style?.backgroundImage).toContain("#ff6b6b 0 3px");
+    expect(style?.backgroundImage).toContain("#4dabf7 3px 6px");
   });
 
   it("returns a candy-cane for the header variant with two colors", () => {
@@ -165,6 +166,14 @@ describe("relativeLuminance / isLightColor", () => {
   });
   it("treats invalid input as dark (0 luminance)", () => {
     expect(relativeLuminance("nope")).toBe(0);
+  });
+});
+
+describe("contrastingTextColor", () => {
+  it("chooses the stronger black or white contrast for colored surfaces", () => {
+    expect(contrastingTextColor("#808080")).toBe("#000000");
+    expect(contrastingTextColor("#123456")).toBe("#ffffff");
+    expect(contrastingTextColor("invalid")).toBe("#ffffff");
   });
 });
 

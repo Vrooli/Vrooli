@@ -14,18 +14,22 @@ import {
   getCommercialContext,
   getSubscriptionSummary,
   getConnections,
-  isUnauthenticatedResponse,
+  checkProvider,
   isCommercialContentVisible,
   removeOpenRouterKey,
   safeCommercialDestination,
   testOpenRouterKey,
   type ManagedConnection,
 } from "../api/monetization";
+import { APIError } from "../lib/errors";
 import { getAccessToken } from "../lib/auth";
 import { PrivateBrowserLaunch } from "../features/desktop/PrivateBrowserLaunch";
+import KeyControls from "./KeyControls";
+import PublicMCPChecks from "./PublicMCPChecks";
 import GoogleAccountSetup from "./GoogleAccountSetup";
+import OptionalDependencies from "./OptionalDependencies";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2.0.14";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import {
   IntegrationsOverview,
   type IntegrationGroup,
@@ -41,6 +45,9 @@ interface IntegrationsPanelProps {
 }
 
 const P = strings.integrationsPanel;
+type ProviderStatusMessage = typeof P.providerAccepted | typeof P.providerRejected | typeof P.providerPermissionDenied |
+  typeof P.providerBillingRequired | typeof P.providerRateLimited | typeof P.providerQuotaExhausted |
+  typeof P.providerUnavailable | typeof P.providerUnexpectedResponse;
 
 function initialsOf(name: string): string {
   const words = name.replace(/[^A-Za-z0-9 ]+/g, " ").trim().split(/\s+/);
@@ -114,13 +121,13 @@ function ConnectionActions({ supportedActions }: { supportedActions: string[] })
           size="sm"
           variant="ghost"
           disabled={busy}
-          onClick={() => setConfirmRemove(true)}
+          onClick={() => { setConfirmRemove(true); }}
         >
           {removeMutation.isPending ? t(P.removingConnection) : t(P.removeConnection)}
         </Button>
       )}
       {message && <span role="status" className="text-sm text-wc-text-muted">{message}</span>}
-      <AlertDialog open={confirmRemove} title={t(P.removeConnection)} description={t(P.connectionRemoveConfirm)} destructive busy={removeMutation.isPending} onCancel={() => setConfirmRemove(false)} onConfirm={() => { setMessage(undefined); removeMutation.mutate(undefined, { onSettled: () => setConfirmRemove(false) }); }} confirmLabel={t(P.removeConnection)} cancelLabel="Cancel" />
+      <AlertDialog open={confirmRemove} title={t(P.removeConnection)} description={t(P.connectionRemoveConfirm)} destructive busy={removeMutation.isPending} onCancel={() => { setConfirmRemove(false); }} onConfirm={() => { setMessage(undefined); removeMutation.mutate(undefined, { onSettled: () => { setConfirmRemove(false); } }); }} confirmLabel={t(P.removeConnection)} cancelLabel={t(P.keyCancel)} />
     </div>
   );
 }
@@ -168,8 +175,13 @@ function dependencyDetails(
   const canRun = unavailable && (cap.dependencyKind === "scenario"
     ? cap.actionKind === "scenario_start" || cap.actionKind === "scenario_restart"
     : cap.actionKind === "operator_command");
+  const unsupportedAction = unavailable && !missing && !canRun
+    ? cap.operatorCommand
+      ? t(P.unsupportedActionCommand, { command: cap.operatorCommand })
+      : t(P.unsupportedActionUnavailable)
+    : undefined;
   return {
-    ...(unavailable && !missing ? { problem: { title: t(P.genericProblemTitle, { name: humanize(cap.name) }), description: cap.message || cap.description } } : {}),
+    ...(unavailable && !missing ? { problem: { title: t(P.genericProblemTitle, { name: humanize(cap.name) }), description: [cap.message || cap.description, unsupportedAction].filter(Boolean).join(" ") } } : {}),
     ...(missing ? {status: "missing" as const} : {}),
     action: canRun ? { label: cap.actionLabel || t(P.startAction), pendingLabel: t(P.actionRunning), pending: pendingId === cap.id, onRun: () => { run(cap); } } : undefined,
     inlineAction: cap.dependencyKind === "resource",
@@ -178,30 +190,98 @@ function dependencyDetails(
   };
 }
 
+function ProviderCheck({ id, connector, destination, state }: {
+  id: string;
+  connector: string;
+  destination: string;
+  state?: string;
+}) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const check = useActionMutation({
+    mutationFn: () => checkProvider(id, connector),
+    // A response can be lost after Hub has recorded the result. Always
+    // reread the account and never replay a provider request automatically.
+    onSettled: () => client.invalidateQueries({ queryKey: ["integration-connections"] }),
+    retry: false,
+    meta: { operation: "integrations.provider.check" },
+  });
+  const statusKey = state ? ({
+    accepted: P.providerAccepted,
+    rejected: P.providerRejected,
+    permission_denied: P.providerPermissionDenied,
+    billing_required: P.providerBillingRequired,
+    rate_limited: P.providerRateLimited,
+    quota_exhausted: P.providerQuotaExhausted,
+    unavailable: P.providerUnavailable,
+    unexpected_response: P.providerUnexpectedResponse,
+  } as Record<string, ProviderStatusMessage>)[state] : undefined;
+
+  return (
+    <div className="grid gap-2 break-words">
+      <p className="text-sm [overflow-wrap:anywhere]">{t(P.checkDestination, { destination })}</p>
+      <Button type="button" size="sm" variant="secondary" disabled={check.isPending} onClick={() => { check.mutate(); }}>
+        {check.isPending ? t(P.testingConnection) : t(P.checkProvider)}
+      </Button>
+      {check.isError && <p role="alert">{t(P.connectionTestUnavailable)}</p>}
+      {!check.isPending && !check.isError && state && state !== "unchecked" && state !== "stale" && (
+        <p role="status">{t(statusKey ?? P.providerFailed)}</p>
+      )}
+    </div>
+  );
+}
+
 function accountItem(connection: ManagedConnection, t: TFunction, locale: string): IntegrationItem {
-  const mapped = ACCOUNT_STATUS[connection.status];
+  const key = Boolean(connection.connector_id && connection.connector_id !== "gmail");
+  const saved = key && connection.status === "connected";
+  const unchecked = saved && (!connection.provider_state || connection.provider_state === "unchecked");
+  const storageDue = saved && connection.freshness !== "fresh";
+  const providerIssue = saved && !unchecked && connection.provider_state !== "accepted";
+  const checkDue = unchecked && Boolean(connection.provider_check);
+  const problem = storageDue || providerIssue;
+  const guidance = [
+    storageDue ? t(P.keyStorageDue) : undefined,
+    checkDue ? t(P.providerUnchecked) : undefined,
+    providerIssue || !saved ? connection.next_action : undefined,
+  ].filter(Boolean).join(" ");
+  const mapped = ACCOUNT_STATUS[problem ? "needs_attention" : connection.status];
+  const managed = key && Boolean(connection.supported_actions?.length);
+  const showControls = !key && connection.provider.toLowerCase() === "openrouter" && supportsCredentialActions(connection.supported_actions);
   const name = connection.connection_name || humanize(connection.provider);
   const verified = formatTime(connection.last_verified_at, locale);
-  const subtitle = [connection.account_label, verified ? t(P.accountVerified, { time: verified }) : undefined].filter(Boolean).join(" · ");
-  const hasProblem = mapped.status === "limited" || mapped.status === "off";
+  const providerChecked = formatTime(connection.provider_checked_at, locale);
+  const subtitle = [connection.account_label, verified ? t(key ? P.keyChecked : P.accountVerified, { time: verified }) : undefined, providerChecked ? t(P.providerChecked, { time: providerChecked }) : undefined].filter(Boolean).join(" · ");
+  const hasProblem = checkDue || mapped.status === "limited" || mapped.status === "off";
   return {
     id: `account:${connection.id}`,
     name,
     subtitle: subtitle || undefined,
     provider: humanize(connection.provider),
     initials: initialsOf(connection.provider),
-    status: mapped.status,
-    statusLabel: t(P.accountStatus[mapped.label]),
-    problem: hasProblem ? { title: t(P.accountProblem, { name }), description: connection.next_action } : undefined,
+    status: unchecked && !problem ? "unknown" : mapped.status,
+    statusLabel: unchecked && !problem ? t(P.keySaved) : t(P.accountStatus[mapped.label]),
+    problem: hasProblem ? { title: t(P.accountProblem, { name }), description: guidance || undefined } : undefined,
     facts: [
+      ...(connection.provider_state === "accepted" && connection.next_action ? [{ label: t(P.checkProvider), value: connection.next_action }] : []),
       ...(connection.scopes?.length ? [{ label: t(P.facts.scopes), value: connection.scopes.join(", ") }] : []),
       ...(connection.bindings?.length ? [{ label: t(P.facts.usedBy), value: connection.bindings.join(", ") }] : []),
       ...(connection.freshness ? [{ label: t(P.facts.freshness), value: connection.freshness }] : []),
     ],
-    detail:
-      connection.provider.toLowerCase() === "openrouter" && supportsCredentialActions(connection.supported_actions) ? (
-        <ConnectionActions supportedActions={connection.supported_actions ?? []} />
-      ) : undefined,
+    detail: (connection.provider_check && connection.connector_id) || managed || showControls ? (
+      <div className="grid gap-3">
+        {connection.provider_check && connection.connector_id && (
+          <ProviderCheck
+            key={`provider:${connection.id}:${connection.connector_id}`}
+            id={connection.id}
+            connector={connection.connector_id}
+            destination={connection.provider_check}
+            state={connection.provider_state}
+          />
+        )}
+        {managed && <KeyControls key={connection.id} connection={connection} />}
+        {showControls && <ConnectionActions supportedActions={connection.supported_actions ?? []} />}
+      </div>
+    ) : undefined,
     selectable: true,
   };
 }
@@ -212,70 +292,6 @@ const OVERVIEW_STRING_KEYS = [
   "statusUnknown", "featuresTitle", "featureUnavailable", "technicalDetails", "emptyGroup",
 ] as const satisfies readonly (keyof IntegrationsOverviewStrings & keyof typeof P.overview)[];
 
-interface OptionalComponent {
-  entry: { id: string; owner: string; version: string; size: number; standalone_url?: string; provides: { id: string }[] };
-}
-interface ComponentStatus { catalog_error?: string; available: OptionalComponent[]; installed: { signed: OptionalComponent; state: string; reason?: string }[] }
-
-function OptionalDependencies({ open }: { open: boolean }) {
-  const queryClient = useQueryClient();
-  const bridge = window.desktop?.components;
-  const getBridge = () => {
-    if (!bridge) throw new Error("Desktop component bridge is unavailable");
-    return bridge;
-  };
-  const [outcome, setOutcome] = useState<string>();
-  const [removing, setRemoving] = useState<string>();
-  const catalog = useActionQuery({ queryKey: ["desktop-components"], queryFn: async () => await getBridge().list() as ComponentStatus, enabled: open && Boolean(bridge), retry: false, meta: { operation: "integrations.desktop_components.list" } });
-  const refresh = () => { void queryClient.invalidateQueries({ queryKey: ["desktop-components"] }); };
-  const install = useActionMutation({
-    mutationFn: (id: string) => getBridge().install(id),
-    onSuccess: () => { setOutcome("Ready for the next time you open the app."); refresh(); },
-    onError: () => { setOutcome("The dependency could not be added or updated. Your current installation is unchanged."); },
-    meta: { operation: "integrations.desktop_component.install" },
-  });
-  const remove = useActionMutation({
-    mutationFn: ({ id, keepData }: { id: string; keepData: boolean }) => getBridge().remove(id, keepData),
-    onSuccess: (_, { keepData }) => { setRemoving(undefined); setOutcome(keepData ? "Dependency removed. Its saved data was kept." : "Dependency and its saved data removed."); refresh(); },
-    onError: () => { setOutcome("The dependency could not be removed. Please try again."); },
-    meta: { operation: "integrations.desktop_component.remove" },
-  });
-  const catalogError = catalog.data?.catalog_error;
-  if (!bridge || (!catalog.isError && !catalog.data?.available.length && !catalog.data?.installed.length)) return null;
-  const entries = [...(catalog.data?.available ?? [])];
-  for (const row of catalog.data?.installed ?? []) if (!entries.some(item => item.entry.id === row.signed.entry.id)) entries.push(row.signed);
-  return <section aria-label="Optional dependencies" className="mt-4 rounded-xl border border-wc-border p-4">
-    <h3 className="m-0 text-base font-semibold">Optional dependencies</h3>
-    <p className="mt-1 text-sm text-wc-text-muted">Add the features you need. Added or updated dependencies start when you next open the app.</p>
-    {(catalog.isError || catalogError) && <p role="alert">{catalogError ?? "The dependency catalog is unavailable."}</p>}
-    {entries.map((component) => {
-      const installed = catalog.data?.installed.find((row) => row.signed.entry.id === component.entry.id);
-      const available = catalog.data?.available.some(row => row.entry.id === component.entry.id);
-      const update = installed && installed.signed.entry.version !== component.entry.version;
-      const busy = install.isPending || remove.isPending;
-      return <div key={component.entry.id} data-testid={`optional-component-${component.entry.id}`} className="flex flex-wrap items-center justify-between gap-3 border-t border-wc-border py-3">
-        <div><strong>{humanize(component.entry.owner)}</strong><p className="m-0 text-sm text-wc-text-muted">Version {installed?.signed.entry.version ?? component.entry.version} · {(component.entry.size / 1048576).toFixed(1)} MB</p><p className="m-0 text-sm">{component.entry.provides.map((feature) => humanize(feature.id)).join(", ")}</p>{installed?.reason && <p className="m-0 text-sm">{installed.reason}</p>}</div>
-        <div className="flex flex-wrap items-center gap-2">
-          {installed ? <><span role="status" className="text-sm">{installed.state === "pending_next_start" ? "Added · starts next time" : humanize(installed.state)}</span>
-            {available && (update || installed.state === "needs_update") && <Button type="button" size="sm" disabled={busy} onClick={() => { install.mutate(component.entry.id); }}>{install.isPending ? "Updating…" : `Update to ${component.entry.version}`}</Button>}
-            <Button type="button" size="sm" disabled={busy} onClick={() => { setRemoving(component.entry.id); }}>Remove</Button>
-          </> : <Button type="button" size="sm" disabled={busy} onClick={() => { install.mutate(component.entry.id); }}>{install.isPending ? "Adding…" : "Add to this app"}</Button>}
-          {component.entry.standalone_url && <a className="text-sm underline underline-offset-4" href={component.entry.standalone_url} target="_blank" rel="noopener noreferrer">Get the full app</a>}
-        </div>
-        {removing === component.entry.id && <div role="group" aria-label="Remove dependency" className="w-full rounded-lg border border-wc-border p-3">
-          <p className="mt-0 text-sm">Remove {humanize(component.entry.owner)} from this app? Choose what happens to its saved data.</p>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" disabled={busy} onClick={() => { remove.mutate({ id: component.entry.id, keepData: true }); }}>Remove and keep data</Button>
-            <Button size="sm" disabled={busy} onClick={() => { remove.mutate({ id: component.entry.id, keepData: false }); }}>Remove and delete data</Button>
-            <Button size="sm" disabled={busy} onClick={() => { setRemoving(undefined); }}>Cancel</Button>
-          </div>
-        </div>}
-      </div>;
-    })}
-    {outcome && <p role="status" className="text-sm">{outcome}</p>}
-  </section>;
-}
-
 export default function IntegrationsPanel({ open, header }: IntegrationsPanelProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
@@ -284,8 +300,15 @@ export default function IntegrationsPanel({ open, header }: IntegrationsPanelPro
     queryKey: ["integration-connections"],
     queryFn: getConnections,
     enabled: open,
-    staleTime: 30_000,
+    staleTime: 0,
+    gcTime: 0,
     retry: false,
+    // Refresh only Hub metadata. Expiry and rotation can occur while the
+    // settings panel is open. Leave signed-out and legacy sessions alone.
+    refetchInterval: ({ state }) => {
+      if (state.error instanceof APIError && [401, 403].includes(state.error.status)) return false;
+      return state.data?.key_connectors?.length ? 60_000 : false;
+    },
     meta: { operation: "integrations.connections.list" },
   });
   // Resolve auth through the existing owner when the tab opens. This also
@@ -348,7 +371,7 @@ export default function IntegrationsPanel({ open, header }: IntegrationsPanelPro
   };
 
   const groups: IntegrationGroup[] = useMemo(() => {
-    const accounts = (connections.data?.connections ?? []).map((connection) => accountItem(connection, t, locale));
+    const accounts = connections.isError ? [] : (connections.data?.connections ?? []).map((connection) => accountItem(connection, t, locale));
     const result: IntegrationGroup[] = [
       {
         id: "accounts",
@@ -356,7 +379,7 @@ export default function IntegrationsPanel({ open, header }: IntegrationsPanelPro
         items: accounts,
         width: "half",
         emptyText: connections.isError
-          ? (isUnauthenticatedResponse(connections.error) ? t(P.accountsEmpty) : t(P.accountsUnavailable))
+          ? (connections.error instanceof APIError && [401, 403].includes(connections.error.status) ? t(P.ownerRequired) : t(P.accountsUnavailable))
           : connections.isLoading ? t(P.accountsLoading) : t(P.accountsEmpty),
       },
       { id: "funding", label: t(P.modelSource), items: [{
@@ -409,11 +432,13 @@ export default function IntegrationsPanel({ open, header }: IntegrationsPanelPro
     <div data-testid="integrations-panel">
       <PrivateBrowserLaunch open={open} />
       <OptionalDependencies open={open} />
+      {open && <PublicMCPChecks />}
       <div className="mb-3 flex justify-end">
         <Button type="button" size="sm" onClick={() => { setGoogleSetupOpen((value) => !value); }} aria-expanded={googleSetupOpen} aria-controls="google-account-setup">
           {t(P.googleSetup.connectGoogle)}
         </Button>
       </div>
+      {open && !connections.isError && Boolean(connections.data?.key_connectors?.length) && <KeyControls connectors={connections.data?.key_connectors} />}
       {googleSetupOpen && <GoogleAccountSetup onClose={() => { setGoogleSetupOpen(false); }} />}
       <IntegrationsOverview
         header={header}
@@ -431,6 +456,7 @@ export default function IntegrationsPanel({ open, header }: IntegrationsPanelPro
         onRefresh={() => {
           void queryClient.invalidateQueries({ queryKey: ["capabilities"] });
           void queryClient.invalidateQueries({ queryKey: ["integration-connections"] });
+          void queryClient.invalidateQueries({ queryKey: ["integration-mcp-checks"] });
         }}
         strings={overviewStrings}
         locale={locale}

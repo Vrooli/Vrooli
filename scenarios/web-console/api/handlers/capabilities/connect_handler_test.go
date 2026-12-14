@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -303,6 +304,34 @@ func TestAdapterRejectsLifecycleActionForHealthyCapability(t *testing.T) {
 	})
 	if err == nil || runner.calls != 0 {
 		t.Fatalf("RunAction error=%v calls=%d, want rejection without lifecycle invocation", err, runner.calls)
+	}
+}
+
+type scenarioLifecycleRunner struct{ calls [][]string }
+
+func (r *scenarioLifecycleRunner) Run(_ context.Context, name string, args ...string) (internalcaps.CommandResult, error) {
+	r.calls = append(r.calls, append([]string{name}, args...))
+	return internalcaps.CommandResult{Stdout: []byte(`{"success":true,"verdict":"healthy","exit_code":0}`), ExitCode: 0}, nil
+}
+
+func TestAdapterStartsUnavailableIntegrationHubDependency(t *testing.T) {
+	checker := &adapterResultChecker{result: internalcaps.CheckResult{
+		Status: internalcaps.StatusUnavailable, Message: "scenario is not available: integration-hub",
+		ReasonCode: "scenario_not_reachable", ActionKind: internalcaps.ActionKindScenarioStart,
+	}}
+	registry := internalcaps.NewRegistry(internalcaps.Known, map[string]internalcaps.Checker{"integration-hub": checker}, 0)
+	runner := &scenarioLifecycleRunner{}
+	adapter := &Adapter{Registry: registry, ActionRunner: runner, CLIPath: "vrooli"}
+	result, err := adapter.RunAction(context.Background(), ActionRequest{CapabilityID: "integration-hub", ActionKind: string(internalcaps.ActionKindScenarioStart)})
+	if err != nil {
+		t.Fatalf("RunAction: %v", err)
+	}
+	if !result.Success || len(runner.calls) != 2 {
+		t.Fatalf("result=%+v calls=%v, want start and wait", result, runner.calls)
+	}
+	want := [][]string{{"vrooli", "scenario", "start", "integration-hub", "--json", "--timeout", "180"}, {"vrooli", "scenario", "wait", "integration-hub", "--json", "--timeout", "180"}}
+	if !reflect.DeepEqual(runner.calls, want) {
+		t.Fatalf("lifecycle calls = %v, want %v", runner.calls, want)
 	}
 }
 

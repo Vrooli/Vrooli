@@ -97,7 +97,7 @@ describe("PromptsPage", () => {
       expect(screen.getByTestId("prompts-usage-matrix")).toBeInTheDocument();
       expect(screen.getByTestId("prompts-binding-map")).toBeInTheDocument();
     });
-    expect(screen.getByTestId("prompts-viewer-panel")).not.toBeVisible();
+    expect(screen.queryByTestId("prompts-viewer-panel")).toBeNull();
     expect(screen.getByText("Capture")).toBeInTheDocument();
     expect(screen.getByText("Backlog")).toBeInTheDocument();
     expect(screen.getByText("Execution")).toBeInTheDocument();
@@ -116,5 +116,27 @@ describe("PromptsPage", () => {
       expect(screen.getAllByTestId("prompts-skills-list").length).toBeGreaterThan(0);
       expect(screen.getByTestId("prompts-editor")).toBeInTheDocument();
     });
+  });
+
+  it("uses RCL arrow-key tab navigation and mounts only the selected panel", async () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <PromptsPage />
+      </QueryClientProvider>,
+      { withoutQueryClient: true },
+    );
+
+    const catalogTab = await screen.findByRole("tab", { name: "Prompt Catalog" });
+    const viewerTab = screen.getByRole("tab", { name: "Skills Viewer" });
+    expect(catalogTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel")).toContainElement(screen.getByTestId("prompts-map-panel"));
+    expect(screen.queryByTestId("prompts-viewer-panel")).toBeNull();
+
+    catalogTab.focus();
+    fireEvent.keyDown(catalogTab, { key: "ArrowRight" });
+
+    await waitFor(() => expect(viewerTab).toHaveAttribute("aria-selected", "true"));
+    expect(viewerTab).toHaveFocus();
+    expect(screen.getByRole("tabpanel")).toContainElement(screen.getByTestId("prompts-viewer-panel"));
   });
 });

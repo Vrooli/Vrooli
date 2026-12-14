@@ -142,7 +142,7 @@ export function ErrorDiagnostics({
       <button
         type="button"
         className={cn(
-          "mx-auto flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-slate-400 transition-colors hover:bg-slate-800/60 hover:text-slate-200",
+          "mx-auto flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-app-muted-foreground transition-colors hover:bg-app-surface-muted/60 hover:text-slate-200",
           labelSize,
         )}
         onClick={() => setExpanded((v) => !v)}
@@ -232,7 +232,7 @@ export function ErrorDiagnostics({
             {componentStack ? (
               <pre
                 className={cn(
-                  "mt-0.5 overflow-auto whitespace-pre-wrap rounded-md bg-slate-900/80 p-2 font-mono text-slate-400",
+                  "mt-0.5 overflow-auto whitespace-pre-wrap rounded-md bg-slate-900/80 p-2 font-mono text-app-muted-foreground",
                   textSize,
                   stackMaxHeight,
                 )}
@@ -256,7 +256,7 @@ export function ErrorDiagnostics({
               Timestamp
             </span>
             <p
-              className={cn("mt-0.5 font-mono text-slate-400", textSize)}
+              className={cn("mt-0.5 font-mono text-app-muted-foreground", textSize)}
               data-testid={selectors.errorBoundary.timestamp}
             >
               {timestamp}
@@ -269,7 +269,7 @@ export function ErrorDiagnostics({
               User Agent
             </span>
             <p
-              className={cn("mt-0.5 break-all text-slate-400", textSize)}
+              className={cn("mt-0.5 break-all text-app-muted-foreground", textSize)}
               data-testid={selectors.errorBoundary.userAgent}
             >
               {navigator.userAgent}

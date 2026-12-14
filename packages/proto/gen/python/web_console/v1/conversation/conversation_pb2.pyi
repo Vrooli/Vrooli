@@ -161,14 +161,16 @@ class SearchArchivedResponse(_message.Message):
     def __init__(self, matches: _Optional[_Iterable[_Union[ArchivedSearchMatch, _Mapping]]] = ..., truncated: _Optional[bool] = ..., total_matches: _Optional[int] = ..., distinct_sessions: _Optional[int] = ..., error: _Optional[str] = ...) -> None: ...
 
 class SearchSemanticRequest(_message.Message):
-    __slots__ = ("query", "harnesses", "limit")
+    __slots__ = ("query", "harnesses", "limit", "role")
     QUERY_FIELD_NUMBER: _ClassVar[int]
     HARNESSES_FIELD_NUMBER: _ClassVar[int]
     LIMIT_FIELD_NUMBER: _ClassVar[int]
+    ROLE_FIELD_NUMBER: _ClassVar[int]
     query: str
     harnesses: _containers.RepeatedScalarFieldContainer[str]
     limit: int
-    def __init__(self, query: _Optional[str] = ..., harnesses: _Optional[_Iterable[str]] = ..., limit: _Optional[int] = ...) -> None: ...
+    role: str
+    def __init__(self, query: _Optional[str] = ..., harnesses: _Optional[_Iterable[str]] = ..., limit: _Optional[int] = ..., role: _Optional[str] = ...) -> None: ...
 
 class SemanticSearchHit(_message.Message):
     __slots__ = ("stable_hit_id", "run_id", "event_id", "role", "occurred_at", "snippet", "harness", "source_session_id", "weak")

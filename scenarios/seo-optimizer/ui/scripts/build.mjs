@@ -11,7 +11,7 @@ const requestedOutDir = process.argv.find((arg) => arg.startsWith("--outDir="))?
     return index >= 0 ? process.argv[index + 1] : null;
   })();
 const dist = requestedOutDir ? resolve(uiRoot, requestedOutDir) : join(uiRoot, "dist");
-const assets = ["index.html", "styles.css", "script.js", "bridge-init.js"];
+const assets = ["index.html", "styles.css", "script.js", "bridge-init.js", "due-work.html", "due-work.css", "due-work.js"];
 
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });

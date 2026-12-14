@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strings"
 
 	"github.com/vrooli/vrooli/resources/claude-code/cli/internal/configcli"
 	"github.com/vrooli/vrooli/resources/claude-code/cli/internal/effort"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/vrooli/agentharness"
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/cli-core/mcpcatalog"
 	agentinstall "github.com/vrooli/vrooli/packages/resource-agent-install"
 )
 
@@ -27,11 +29,45 @@ const (
 )
 
 func runClaude(args []string) error {
+	var selected []string
+	for len(args) > 0 && args[0] != "--" {
+		arg := args[0]
+		args = args[1:]
+		if arg == "--mcp" {
+			if len(args) == 0 || strings.TrimSpace(args[0]) == "" {
+				return fmt.Errorf("--mcp requires a catalog server ID")
+			}
+			selected = append(selected, args[0])
+			args = args[1:]
+			continue
+		}
+		return fmt.Errorf("unknown resource-claude-code run option %q (runner arguments go after --)", arg)
+	}
 	if len(args) > 0 && args[0] == "--" {
 		args = args[1:]
+	} else if len(selected) > 0 {
+		return fmt.Errorf("runner arguments must follow --")
 	}
 	if len(args) == 0 {
 		return fmt.Errorf("claude arguments are required")
+	}
+	var cleanup func() error
+	catalogPath, err := mcpcatalog.DefaultConfigPath()
+	if err != nil {
+		return err
+	}
+	catalog, err := mcpcatalog.Load(catalogPath)
+	if err != nil {
+		return err
+	}
+	plan, err := catalog.PrepareLaunch("claude", selected)
+	if err != nil {
+		return err
+	}
+	args = append(args, plan.Args...)
+	cleanup = plan.Cleanup
+	if cleanup != nil {
+		defer func() { _ = cleanup() }()
 	}
 	path := os.Getenv("CLAUDE_CODE_PATH")
 	if path == "" {
@@ -72,7 +108,7 @@ func newApp() (*cliapp.ResourceApp, error) {
 		CommandGroups: []cliapp.CommandGroup{{Title: "Execution", Commands: []cliapp.Command{{
 			Name:        "run",
 			Description: "Run the resource-owned Claude Code executable",
-			Usage:       "resource-claude-code run -- <claude arguments>",
+			Usage:       "resource-claude-code run [--mcp <id>]... -- <claude arguments> (omitting --mcp selects none)",
 			Run:         runClaude,
 		}}}},
 		Groups: func(install agentinstall.Spec) ([]cliapp.SubcommandGroup, error) {

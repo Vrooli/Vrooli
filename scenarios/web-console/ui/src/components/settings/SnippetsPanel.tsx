@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pin, PinOff, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 
 import type { SnippetDTO } from "../../api/snippets";
@@ -12,7 +12,7 @@ import { useSnippets } from "../../hooks/useSnippets";
 import { cn } from "../../lib/classnames";
 import { SnippetBodyEditor } from "../snippets/SnippetBodyEditor";
 import { SnippetSaveSheet } from "../snippets/SnippetSaveSheet";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";
 import { SettingsIntro } from "./primitives";

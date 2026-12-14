@@ -644,7 +644,7 @@ func TestListArchivedCollapsesLineageAtNewestRow(t *testing.T) { // [REQ:REQ-P0-
 	if err := store.Save(ctx, sessionstore.Metadata{ID: "old", AgentType: sessionstore.AgentCodex, RecoveredInto: "new", ArchivedAt: archivedOld}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Save(ctx, sessionstore.Metadata{ID: "new", AgentType: sessionstore.AgentCodex, ArchivedAt: archivedNew, LastRolloutPath: "/history/new"}); err != nil {
+	if err := store.Save(ctx, sessionstore.Metadata{ID: "new", AgentType: sessionstore.AgentCodex, AgentSessionID: "thread-new", ArchivedAt: archivedNew, LastRolloutPath: "/history/new"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, result := srv.conversations.AppendAssistantEvent(ctx, "new", "test", "newest transcript"); !result.Appended {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { listRecoverableSessions } from "../../api/sessions";
+import { countRecoverableSessions } from "../../api/sessions";
 import { createFailureSequenceReporter } from "../../lib/errors";
 import { useSessionRecovery } from "../../hooks/useSessionRecovery";
 import { crashRecoveryBanner, sessionRecoveryBanner } from "./descriptors";
@@ -31,18 +31,19 @@ export function useCrashRecoveryBanner(onOpenArchive: () => void): MaybeBanner {
   const failureReporter = useRef(createFailureSequenceReporter("sessions.recoverable.list"));
 
   useEffect(() => {
-    let generation = 0;
-    let active = true;
+    let current: AbortController | undefined;
     const refresh = () => {
-      const request = ++generation;
-      void listRecoverableSessions()
-        .then((rows) => {
-          if (!active || request !== generation) return;
+      current?.abort();
+      current = new AbortController();
+      const { signal } = current;
+      void countRecoverableSessions(signal)
+        .then((total) => {
+          if (signal.aborted) return;
           failureReporter.current.reset();
-          setCount(rows.length);
+          setCount(total);
         })
         .catch((cause: unknown) => {
-          if (!active || request !== generation) return;
+          if (signal.aborted) return;
           failureReporter.current.report(cause);
           setCount(0);
         });
@@ -50,7 +51,7 @@ export function useCrashRecoveryBanner(onOpenArchive: () => void): MaybeBanner {
     refresh();
     window.addEventListener("web-console:recoverable-changed", refresh);
     return () => {
-      active = false;
+      current?.abort();
       window.removeEventListener("web-console:recoverable-changed", refresh);
     };
   }, []);

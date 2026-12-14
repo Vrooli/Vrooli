@@ -138,7 +138,7 @@ describe("completeWebAuthCallback", () => {
     expect(sessionStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
     await expect(reloadedAuth.getAccessToken()).resolves.toBe("reacquired");
     expect(reloadedAuth.getWebAccessToken()).toBe("reacquired");
-    expect(authRequest).toHaveBeenCalledWith("/api/v1/auth/subscription/access-token", { method: "GET" });
+    expect(authRequest).toHaveBeenCalledWith("/api/v1/auth/subscription/access-token", { method: "GET", signal: expect.any(AbortSignal) });
   });
 
   it("reacquires a new access token after the in-memory token expires", async () => {
@@ -157,7 +157,22 @@ describe("completeWebAuthCallback", () => {
     authRequest.mockResolvedValueOnce({ access_token: "second", expires_at: new Date(now + 3_600_000).toISOString() });
     await expect(getAccessToken()).resolves.toBe("second");
     expect(authRequest).toHaveBeenCalledTimes(2);
-    expect(authRequest).toHaveBeenLastCalledWith("/api/v1/auth/subscription/access-token", { method: "GET" });
+    expect(authRequest).toHaveBeenLastCalledWith("/api/v1/auth/subscription/access-token", { method: "GET", signal: expect.any(AbortSignal) });
+  });
+
+  it("releases all callers of a stalled refresh and allows one fresh retry", async () => {
+    vi.resetModules();
+    const auth = await import("./auth");
+    vi.useFakeTimers();
+    authRequest.mockImplementationOnce((_, { signal }: RequestInit) => new Promise((_, reject) => {
+      signal?.addEventListener("abort", () => reject(signal.reason));
+    })).mockResolvedValueOnce({ access_token: "recovered", expires_at: "2099-01-01T00:00:00Z" });
+    const pending = Promise.allSettled([auth.getAccessToken(), auth.getAccessToken()]);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect((await pending).map(result => result.status)).toEqual(["rejected", "rejected"]);
+    expect(authRequest).toHaveBeenCalledTimes(1);
+    await expect(Promise.all([auth.getAccessToken(), auth.getAccessToken()])).resolves.toEqual(["recovered", "recovered"]);
+    expect(authRequest).toHaveBeenCalledTimes(2);
   });
 
   it("deduplicates concurrent reacquisition for current API consumers", async () => {

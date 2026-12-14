@@ -104,7 +104,7 @@ export function GoalPicker({
               setOpen(false);
             }}
             className={cn(
-              "flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-xs transition-colors hover:bg-slate-800",
+              "flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-xs transition-colors hover:bg-app-surface-muted",
               !goal ? "text-cyan-400" : "text-slate-300",
             )}
             role="option"
@@ -122,7 +122,7 @@ export function GoalPicker({
               <button
                 type="button"
                 onClick={() => setShowCreateGoal(true)}
-                className="inline-flex items-center gap-1.5 rounded border border-slate-700 px-2 py-1 text-xs font-medium text-slate-200 transition-colors hover:border-slate-500 hover:bg-slate-800"
+                className="inline-flex items-center gap-1.5 rounded border border-slate-700 px-2 py-1 text-xs font-medium text-slate-200 transition-colors hover:border-slate-500 hover:bg-app-surface-muted"
                 data-testid="plan-goal-picker-create"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden />
@@ -135,7 +135,7 @@ export function GoalPicker({
             <div
               key={g.goal.name}
               className={cn(
-                "flex items-center gap-1 rounded px-2 py-1.5 text-xs transition-colors hover:bg-slate-800",
+                "flex items-center gap-1 rounded px-2 py-1.5 text-xs transition-colors hover:bg-app-surface-muted",
                 g.goal.name === goal ? "text-cyan-400" : "text-slate-300",
               )}
               data-testid={`plan-goal-option-${g.goal.name}`}

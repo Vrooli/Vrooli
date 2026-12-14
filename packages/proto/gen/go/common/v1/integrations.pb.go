@@ -1624,6 +1624,7 @@ type Connection struct {
 	NextAction             string                 `protobuf:"bytes,13,opt,name=next_action,json=nextAction,proto3" json:"next_action,omitempty"`
 	SupportedActions       []ConnectionActionKind `protobuf:"varint,14,rep,packed,name=supported_actions,json=supportedActions,proto3,enum=common.v1.integrations.ConnectionActionKind" json:"supported_actions,omitempty"`
 	CredentialAuthorityRef string                 `protobuf:"bytes,15,opt,name=credential_authority_ref,json=credentialAuthorityRef,proto3" json:"credential_authority_ref,omitempty"`
+	ProviderCheckedAt      string                 `protobuf:"bytes,16,opt,name=provider_checked_at,json=providerCheckedAt,proto3" json:"provider_checked_at,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -1759,6 +1760,13 @@ func (x *Connection) GetSupportedActions() []ConnectionActionKind {
 func (x *Connection) GetCredentialAuthorityRef() string {
 	if x != nil {
 		return x.CredentialAuthorityRef
+	}
+	return ""
+}
+
+func (x *Connection) GetProviderCheckedAt() string {
+	if x != nil {
+		return x.ProviderCheckedAt
 	}
 	return ""
 }
@@ -2200,7 +2208,7 @@ const file_common_v1_integrations_proto_rawDesc = "" +
 	"\x11ConnectionBinding\x12#\n" +
 	"\rscenario_slug\x18\x01 \x01(\tR\fscenarioSlug\x12#\n" +
 	"\rscenario_name\x18\x02 \x01(\tR\fscenarioName\x12\x18\n" +
-	"\acontext\x18\x03 \x01(\tR\acontext\"\xc2\x05\n" +
+	"\acontext\x18\x03 \x01(\tR\acontext\"\xf2\x05\n" +
 	"\n" +
 	"Connection\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
@@ -2220,7 +2228,8 @@ const file_common_v1_integrations_proto_rawDesc = "" +
 	"\vnext_action\x18\r \x01(\tR\n" +
 	"nextAction\x12Y\n" +
 	"\x11supported_actions\x18\x0e \x03(\x0e2,.common.v1.integrations.ConnectionActionKindR\x10supportedActions\x128\n" +
-	"\x18credential_authority_ref\x18\x0f \x01(\tR\x16credentialAuthorityRef\";\n" +
+	"\x18credential_authority_ref\x18\x0f \x01(\tR\x16credentialAuthorityRef\x12.\n" +
+	"\x13provider_checked_at\x18\x10 \x01(\tR\x11providerCheckedAt\";\n" +
 	"\x16ListConnectionsRequest\x12!\n" +
 	"\fconnector_id\x18\x01 \x01(\tR\vconnectorId\"\x82\x01\n" +
 	"\x17ListConnectionsResponse\x12D\n" +

@@ -1,10 +1,10 @@
-import { LayoutGrid, LayoutList, PanelLeft, PanelRight } from "lucide-react";
+import { PanelLeft, PanelRight } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useWakeLockStatus } from "../../stores/useWakeLockStatus";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { strings } from "../../consts/strings";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { SettingsSlider, SettingsToggle, SettingsIntro } from "./primitives";
 import LocaleSwitcher from "../LocaleSwitcher";
 import ToolbarCustomizer from "./ToolbarCustomizer";
@@ -29,10 +29,6 @@ const STATUS_HINT_CLASSES: Record<string, string | undefined> = {
 
 export default function WorkspaceSection() {
   const { t } = useTranslation();
-  const isMinimapVisible = useWorkspaceStore((state) => state.isMinimapVisible);
-  const setMinimapVisible = useWorkspaceStore((state) => state.setMinimapVisible);
-  const displayMode = useWorkspaceStore((state) => state.displayMode);
-  const setDisplayMode = useWorkspaceStore((state) => state.setDisplayMode);
   const keepScreenAwake = useWorkspaceStore((state) => state.keepScreenAwake);
   const setKeepScreenAwake = useWorkspaceStore((state) => state.setKeepScreenAwake);
   const handedness = useWorkspaceStore((state) => state.handedness);
@@ -77,46 +73,6 @@ export default function WorkspaceSection() {
             Browser capabilities unavailable in this context: {unavailableCapabilities}.
           </p>
         )}
-        <SettingsList.Row
-          label={t(strings.settings.workspaceSection.paneLayoutLabel)}
-          hint={t(strings.settings.workspaceSection.paneLayoutHint)} control="compact">{(
-            <ButtonGroup variant="segmented" collapse="never" label={t(strings.settings.workspaceSection.paneLayoutLabel)}>
-              <Button
-                data-testid="display-mode-grid"
-                aria-pressed={displayMode === "grid"}
-                variant="ghost"
-                shape="square"
-                size="lg"
-                onClick={() => setDisplayMode("grid")}
-              >
-                <LayoutGrid className="me-1 h-3.5 w-3.5" />
-                {t(strings.settings.workspaceSection.grid)}
-              </Button>
-              <Button
-                data-testid="display-mode-tabs"
-                aria-pressed={displayMode === "tabs"}
-                variant="ghost"
-                shape="square"
-                size="lg"
-                onClick={() => setDisplayMode("tabs")}
-              >
-                <LayoutList className="me-1 h-3.5 w-3.5" />
-                {t(strings.settings.workspaceSection.tabs)}
-              </Button>
-              <Button
-                data-testid="display-mode-sidebar"
-                aria-pressed={displayMode === "sidebar"}
-                variant="ghost"
-                shape="square"
-                size="lg"
-                onClick={() => setDisplayMode("sidebar")}
-              >
-                <PanelLeft className="me-1 h-3.5 w-3.5" />
-                {t(strings.settings.workspaceSection.sidebar)}
-              </Button>
-            </ButtonGroup>
-          )}</SettingsList.Row>
-
         {/* Which edge drawers open from, and therefore which way their
             gestures run. This is a reach preference, not a language one: it
             moves the drawer without mirroring any text. Changing the interface
@@ -158,17 +114,6 @@ export default function WorkspaceSection() {
           <ToolbarCustomizer />
         </SettingsList.Row>
 
-        {displayMode === "grid" && (
-          <SettingsList.Row
-            label={t(strings.settings.workspaceSection.minimapLabel)}
-            hint={t(strings.settings.workspaceSection.minimapHint)} control="compact">{(
-              <SettingsToggle
-                testId="minimap-toggle"
-                checked={isMinimapVisible}
-                onCheckedChange={setMinimapVisible}
-              />
-            )}</SettingsList.Row>
-        )}
       </SettingsList.Group>
       <SettingsList.Group label={t("settings.workspaceSection.appearanceAndScrolling", { defaultValue: "Appearance & scrolling" })}>
         <SettingsList.Row

@@ -57,10 +57,10 @@ function InputCell({ label, value }: { label: string; value: ReactNode }) {
 
 export function EtaExplainerContent({ band }: { band: EtaExplainerBand }) {
   const basisCopy = BASIS_DESCRIPTIONS[band.basis] ?? BASIS_DESCRIPTIONS.mixed;
-  const confidenceTone = CONFIDENCE_TONE[band.confidence] ?? "text-slate-400";
+  const confidenceTone = CONFIDENCE_TONE[band.confidence] ?? "text-app-muted-foreground";
   return (
     <div className="space-y-3" data-testid="eta-explainer">
-      <p className="text-slate-400">
+      <p className="text-app-muted-foreground">
         The completion band comes from a Monte-Carlo simulation over the remaining
         work. Each trial draws a duration per pending item from its effort-class
         distribution, then takes
@@ -86,7 +86,7 @@ export function EtaExplainerContent({ band }: { band: EtaExplainerBand }) {
             {band.confidence} confidence
           </span>
         </p>
-        <p className="mt-1 text-slate-400">{basisCopy}</p>
+        <p className="mt-1 text-app-muted-foreground">{basisCopy}</p>
       </div>
     </div>
   );

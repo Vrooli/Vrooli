@@ -70,11 +70,12 @@ to Sol. No automatic model/provider fallback.
 
 Discovery, upstream checks and managed launches use the same PATH-respecting
 resolver behind the Vrooli shim, including user-local installations.
-`resource-codex update` uses the existing installer and verifies the selected
-executable/version after installation. `resource.json` acquisition is the sole
-provisioning pin; `resource-codex install-direct` restores that pinned release,
-with its checksum validation. Retain the previous manifest and executable when
-updating an unpinned installation so its exact rollback remains available.
+Both `resource-codex update` and the native `codex update` command delegate to
+`vrooli resource update codex`. That lifecycle installs a separately verified
+version, switches the managed link atomically, and retains prior versions for
+rollback and already-running sessions. `resource-codex install-direct` restores
+the pinned acquisition release; it is the provisioning path, not the update
+path.
 
 The existing Agent Manager model-policy scheduler checks daily (override with
 `AGENT_MANAGER_MODEL_POLICY_DRIFT_INTERVAL`), retains reporting/persistence

@@ -78,7 +78,7 @@ export function SessionInspector({
           className={cn(presentation === "card" && "my-1")}
         />
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h3 className="text-xs font-medium uppercase tracking-wide text-slate-400">Inspector</h3>
+          <h3 className="text-xs font-medium uppercase tracking-wide text-app-muted-foreground">Inspector</h3>
           <Button
             variant="ghost"
             size="icon"

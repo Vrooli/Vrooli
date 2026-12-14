@@ -6,7 +6,6 @@ import (
 	"test-genie/cli/health"
 	"test-genie/cli/internal/deps"
 	phasecmd "test-genie/cli/phases"
-	"test-genie/cli/playbooksseed"
 	"test-genie/cli/providercontract"
 	"test-genie/cli/registry"
 	"test-genie/cli/requirements"
@@ -67,12 +66,6 @@ func Register(runtime deps.Runtime) cliapp.CommandGroup {
 				NeedsAPI:    true,
 				Description: "Fleet-wide health over stored runs: fleet status [--json] [--roster] (as-of stamped, most-errored first)",
 				Run:         func(args []string) error { return fleet.Run(runtime.APIClient, args) },
-			},
-			{
-				Name:        "playbooks-seed",
-				NeedsAPI:    true,
-				Description: "Manage playbooks seed lifecycle (apply/cleanup)",
-				Run:         func(args []string) error { return playbooksseed.Run(runtime.Seed, args) },
 			},
 		},
 	}

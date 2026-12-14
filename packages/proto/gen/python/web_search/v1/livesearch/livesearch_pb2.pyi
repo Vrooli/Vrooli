@@ -7,6 +7,20 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
 
+class SearchBoundRequest(_message.Message):
+    __slots__ = ("query", "limit", "synthesize", "connection", "provider")
+    QUERY_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
+    SYNTHESIZE_FIELD_NUMBER: _ClassVar[int]
+    CONNECTION_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_FIELD_NUMBER: _ClassVar[int]
+    query: str
+    limit: int
+    synthesize: bool
+    connection: str
+    provider: str
+    def __init__(self, query: _Optional[str] = ..., limit: _Optional[int] = ..., synthesize: _Optional[bool] = ..., connection: _Optional[str] = ..., provider: _Optional[str] = ...) -> None: ...
+
 class SearchRequest(_message.Message):
     __slots__ = ("query", "limit", "synthesize")
     QUERY_FIELD_NUMBER: _ClassVar[int]

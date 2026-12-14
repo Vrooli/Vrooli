@@ -30,26 +30,27 @@ type managedCodexEntry struct {
 }
 
 type managedCodexRegistry struct {
-	mu           sync.RWMutex
-	lifecycleMu  sync.Mutex
-	stopping     atomic.Bool
-	stopRecovery context.CancelFunc
-	recoveryDone chan struct{}
-	shutdownDone chan struct{}
-	shutdownErr  error
-	launches     sync.WaitGroup
-	watchers     sync.WaitGroup
-	store        sessionstore.Store
-	intents      *codexRecoveryIntents
-	entries      map[string]managedCodexEntry
-	retired      map[string]bool
-	register     func(context.Context, string, *codex.ManagedOwner, string, string, string) error
-	eventSink    func(string, codex.NativeEvent)
-	reviewOwner  managedReviewOwnerClient
-	startReview  func(context.Context, string, string, string, string, string, []string, codex.DynamicToolCatalog, ...string) (*codex.ManagedOwner, error)
-	resumeReview func(context.Context, string, string, string, string, string, string, []string, codex.DynamicToolCatalog, ...string) (*codex.ManagedOwner, error)
-	start        func(context.Context, string, string, string, string, string, []string, []string) (*codex.ManagedOwner, error)
-	resume       func(context.Context, string, string, string, string, string, string, []string, []string) (*codex.ManagedOwner, error)
+	mu             sync.RWMutex
+	lifecycleMu    sync.Mutex
+	stopping       atomic.Bool
+	stopRecovery   context.CancelFunc
+	recoveryDone   chan struct{}
+	shutdownDone   chan struct{}
+	shutdownErr    error
+	launches       sync.WaitGroup
+	watchers       sync.WaitGroup
+	store          sessionstore.Store
+	intents        *codexRecoveryIntents
+	entries        map[string]managedCodexEntry
+	retired        map[string]bool
+	register       func(context.Context, string, *codex.ManagedOwner, string, string, string) error
+	eventSink      func(string, codex.NativeEvent)
+	captureChanged func(string)
+	reviewOwner    managedReviewOwnerClient
+	startReview    func(context.Context, string, string, string, string, string, []string, codex.DynamicToolCatalog, ...string) (*codex.ManagedOwner, error)
+	resumeReview   func(context.Context, string, string, string, string, string, string, []string, codex.DynamicToolCatalog, ...string) (*codex.ManagedOwner, error)
+	start          func(context.Context, string, string, string, string, string, []string, []string) (*codex.ManagedOwner, error)
+	resume         func(context.Context, string, string, string, string, string, string, []string, []string) (*codex.ManagedOwner, error)
 }
 
 func newManagedCodexRegistry(store sessionstore.Store) *managedCodexRegistry {
@@ -169,9 +170,9 @@ func (r *managedCodexRegistry) watch(id string, owner *codex.ManagedOwner) {
 				if mapped {
 					switch {
 					case event.Kind == "turn/started" && owner.MarkTurnStarted(event.ThreadID, event.TurnID):
-						r.recordTurnActivity(id, sessionstore.NativeTurnActive, "")
+						r.recordTurnActivity(id, owner, sessionstore.NativeTurnActive, "")
 					case event.Kind == "turn/completed" && owner.MarkTurnCompleted(event.ThreadID, event.TurnID):
-						r.recordTurnActivity(id, sessionstore.NativeTurnIdle, owner.LastVerifiedTurnID())
+						r.recordTurnActivity(id, owner, sessionstore.NativeTurnIdle, owner.LastVerifiedTurnID())
 					}
 					r.eventSink(id, event)
 				}
@@ -253,9 +254,23 @@ func (r *managedCodexRegistry) markUnavailable(id string, owner *codex.ManagedOw
 			log.Printf("persist unavailable managed Codex session %s: %v", id, err)
 		}
 	}
+	if changed && r.captureChanged != nil {
+		r.captureChanged(id)
+	}
 }
 
-func (r *managedCodexRegistry) recordTurnActivity(id string, activity sessionstore.NativeTurnActivity, completedTurnID string) {
+func (r *managedCodexRegistry) recordTurnActivity(id string, owner *codex.ManagedOwner, activity sessionstore.NativeTurnActivity, completedTurnID string) {
+	r.mu.Lock()
+	entry, current := r.entries[id]
+	if !current || entry.owner != owner {
+		r.mu.Unlock()
+		return
+	}
+	if completedTurnID != "" {
+		entry.session.LastVerifiedTurnID = completedTurnID
+		r.entries[id] = entry
+	}
+	r.mu.Unlock()
 	if r.store == nil {
 		return
 	}
@@ -512,6 +527,16 @@ func (r *managedCodexRegistry) ReadThreadStates(ctx context.Context, meta sessio
 		return nil, err
 	}
 	return owner.ReadNativeThreadStates(ctx, ids)
+}
+
+func (r *managedCodexRegistry) capturesThread(meta sessionstore.Metadata) bool {
+	if r == nil || r.stopping.Load() || r.eventSink == nil {
+		return false
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	_, err := r.currentNativeOwnerLocked(meta)
+	return err == nil
 }
 
 func (r *managedCodexRegistry) currentNativeOwnerLocked(meta sessionstore.Metadata) (*codex.ManagedOwner, error) {
@@ -812,7 +837,15 @@ func (r *managedCodexRegistry) Recover(ctx context.Context) error {
 			}
 			continue
 		}
-		s := sessionsH.Session{ID: meta.ID, CreateFingerprint: meta.CreateFingerprint, CreatedAt: meta.Created.UTC().Format(time.RFC3339), Cols: int(meta.Cols), Rows: int(meta.Rows), Backend: string(backend.Persistent), SurvivesRestart: true, Origin: string(meta.Origin), Owner: meta.Owner, DisplayLabel: meta.DisplayLabel, LaunchMode: string(meta.LaunchMode), ControlMode: string(sessionstore.ControlModeNativeCapable), NativeOwner: owner.OwnerID(), NativeTransport: meta.NativeTransport, ProviderVersion: version, NativeThreadID: owner.ThreadID()}
+		s := sessionsH.Session{
+			ID: meta.ID, CreateFingerprint: meta.CreateFingerprint, CreatedAt: meta.Created.UTC().Format(time.RFC3339),
+			Cols: int(meta.Cols), Rows: int(meta.Rows), Backend: string(backend.Persistent), SurvivesRestart: true,
+			Origin: string(meta.Origin), Owner: meta.Owner, DisplayLabel: meta.DisplayLabel,
+			LaunchMode: string(meta.LaunchMode), ControlMode: string(sessionstore.ControlModeNativeCapable),
+			NativeOwner: owner.OwnerID(), NativeTransport: meta.NativeTransport, ProviderVersion: version,
+			NativeThreadID: owner.ThreadID(), LastVerifiedTurnID: owner.LastVerifiedTurnID(),
+			ForkedFromNativeSession: meta.ForkedFromNativeSession,
+		}
 		r.mu.Lock()
 		r.entries[meta.ID] = managedCodexEntry{session: s, owner: owner, reviewKey: reviewKey}
 		r.mu.Unlock()

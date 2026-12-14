@@ -6,14 +6,16 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/vrooli/vrooli/packages/capabilityprobe"
+	opencodeversion "github.com/vrooli/vrooli/packages/opencode-version"
 	"web-console/backends/opencode"
 )
 
@@ -30,55 +32,181 @@ type openCodeCaptureTarget struct {
 // V1 pane stays on V1 after an upgrade, so a single capture server built from
 // the globally selected binary would silently hide it.
 type OpenCodeWatcherGroup struct {
-	server   *Server
-	captures []*OpenCodeWatcher
+	server     *Server
+	mu         sync.RWMutex
+	captures   []*OpenCodeWatcher
+	discovered bool
+	refresh    chan struct{}
+	cancel     context.CancelFunc
+	done       chan struct{}
+	start      sync.Once
+	discover   func(context.Context) ([]openCodeCaptureTarget, error)
+	spawn      func(context.Context, string, int) (opencode.Server, func(), error)
 }
 
 func NewOpenCodeWatcherGroup(server *Server) *OpenCodeWatcherGroup {
-	targets := discoverOpenCodeCaptureTargets()
-	group := &OpenCodeWatcherGroup{server: server}
-	if len(targets) == 0 {
-		// Preserve the historical PATH-based fallback when no managed install
-		// is discoverable (for example a source-only test host).
-		group.captures = append(group.captures, NewOpenCodeWatcher(server))
-		return group
+	return &OpenCodeWatcherGroup{
+		server:   server,
+		refresh:  make(chan struct{}, 1),
+		done:     make(chan struct{}),
+		discover: discoverOpenCodeCaptureTargets,
+		spawn:    spawnOpenCodeServeForPath,
 	}
-	for _, target := range targets {
-		target := target
-		w := NewOpenCodeWatcher(server)
-		w.major = target.Major
-		w.startServer = func() (opencode.Server, func(), error) {
-			return spawnOpenCodeServeForPath(target.Path)
-		}
-		group.captures = append(group.captures, w)
-	}
-	return group
 }
 
 func (g *OpenCodeWatcherGroup) Start() {
 	if g == nil {
 		return
 	}
-	for _, capture := range g.captures {
-		capture.Start()
-	}
+	g.start.Do(func() {
+		ctx, cancel := context.WithCancel(context.Background())
+		g.cancel = cancel
+		go g.run(ctx)
+	})
 }
 
 func (g *OpenCodeWatcherGroup) Stop() {
 	if g == nil {
 		return
 	}
-	for _, capture := range g.captures {
-		capture.Stop()
+	g.start.Do(func() {}) // Stop before Start also prevents a late start.
+	if g.cancel != nil {
+		g.cancel()
+		<-g.done
+	}
+}
+
+func (g *OpenCodeWatcherGroup) requestRefresh() {
+	if g == nil {
+		return
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.discovered = false
+	select {
+	case g.refresh <- struct{}{}:
+	default:
+	}
+}
+
+// A failed or incomplete scan cannot establish that a major is missing.
+func (s *Server) installedOpenCodeMajors() map[int]bool {
+	g := s.opencodeWatcher
+	if g == nil || os.Getenv("VROOLI_DESKTOP_MODE") != "true" {
+		return nil
+	}
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	if !g.discovered {
+		return nil
+	}
+	installed := make(map[int]bool)
+	for _, w := range g.captures {
+		if w.target.Path != "" {
+			installed[w.major] = true
+		}
+	}
+	return installed
+}
+
+func (g *OpenCodeWatcherGroup) snapshot() []*OpenCodeWatcher {
+	if g == nil {
+		return nil
+	}
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	// Published entries are immutable and the group only appends.
+	return g.captures
+}
+
+func (g *OpenCodeWatcherGroup) run(ctx context.Context) {
+	defer close(g.done)
+	// External installations can change without a Web Console action.
+	retry := 2 * time.Second
+	for ctx.Err() == nil {
+		targets, err := g.discover(ctx)
+		if ctx.Err() != nil {
+			break
+		}
+		g.refreshTargets(targets, err == nil)
+		delay := 5 * time.Minute
+		if err != nil {
+			// A launcher may be temporarily unavailable during an update.
+			delay = retry
+			retry = min(2*retry, time.Minute)
+		} else {
+			retry = 2 * time.Second
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(delay):
+		case <-g.refresh:
+		}
+	}
+	for _, w := range g.snapshot() {
+		w.Stop()
+	}
+}
+
+// Only the supervisor writes. Keep healthy readers and their pending requests
+// across upgrades. On removal, park retries until a matching binary returns.
+func (g *OpenCodeWatcherGroup) refreshTargets(targets []openCodeCaptureTarget, complete bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	// Only the discovery loop consumes refresh, after applying its scan.
+	// A queued installation change invalidates even a successful in-flight scan.
+	g.discovered = complete && len(g.refresh) == 0
+	available := make(map[int]openCodeCaptureTarget)
+	for _, target := range targets {
+		available[target.Major] = target
+	}
+	for _, w := range g.captures {
+		next := available[w.major]
+		delete(available, w.major)
+		if w.target != next {
+			w.target = next
+			select {
+			case w.targetChanged <- struct{}{}:
+			default:
+			}
+		}
+	}
+	for _, target := range targets {
+		if _, newMajor := available[target.Major]; !newMajor {
+			continue
+		}
+		delete(available, target.Major)
+		w := NewOpenCodeWatcher(g.server)
+		w.major = target.Major
+		w.target = target
+		w.targetChanged = make(chan struct{}, 1)
+		w.startServer = func(ctx context.Context) (opencode.Server, func(), error) {
+			for {
+				g.mu.RLock()
+				path := w.target.Path
+				g.mu.RUnlock()
+				if path != "" {
+					return g.spawn(ctx, path, w.major)
+				}
+				select {
+				case <-ctx.Done():
+					return opencode.Server{}, nil, ctx.Err()
+				case <-w.targetChanged:
+				}
+			}
+		}
+		g.captures = append(g.captures, w)
+		w.Start()
 	}
 }
 
 func (g *OpenCodeWatcherGroup) nativeClient() opencode.Client {
-	if g == nil || len(g.captures) == 0 {
+	captures := g.snapshot()
+	if len(captures) == 0 {
 		return nil
 	}
-	if len(g.captures) == 1 {
-		return g.captures[0].nativeClient()
+	if len(captures) == 1 {
+		return captures[0].nativeClient()
 	}
 	return &routingOpenCodeClient{group: g}
 }
@@ -87,7 +215,7 @@ func (g *OpenCodeWatcherGroup) reconcileNativeSession(ctx context.Context, nativ
 	if g == nil {
 		return
 	}
-	for _, capture := range g.captures {
+	for _, capture := range g.snapshot() {
 		if capture.ownsNativeSession(nativeSessionID) || capture.ownsWebSession(webSessionID) {
 			capture.reconcileNativeSession(ctx, nativeSessionID, webSessionID)
 			return
@@ -95,17 +223,18 @@ func (g *OpenCodeWatcherGroup) reconcileNativeSession(ctx context.Context, nativ
 	}
 	// Attribution may not have reached this pane yet. Try each capture; the
 	// server that owns the native session answers, the other logs a miss.
-	for _, capture := range g.captures {
+	for _, capture := range g.snapshot() {
 		capture.reconcileNativeSession(ctx, nativeSessionID, webSessionID)
 	}
 }
 
 func (g *OpenCodeWatcherGroup) ReplyPermission(ctx context.Context, sessionID, reply string) error {
-	if g == nil || len(g.captures) == 0 {
+	captures := g.snapshot()
+	if len(captures) == 0 {
 		return errors.New("OpenCode capture is not running")
 	}
 	var firstErr error
-	for _, capture := range g.captures {
+	for _, capture := range captures {
 		err := capture.ReplyPermission(ctx, sessionID, reply)
 		if err == nil {
 			return nil
@@ -124,7 +253,7 @@ func (g *OpenCodeWatcherGroup) captureForNativeSession(nativeSessionID string) *
 	if g == nil {
 		return nil
 	}
-	for _, capture := range g.captures {
+	for _, capture := range g.snapshot() {
 		if capture.ownsNativeSession(nativeSessionID) {
 			return capture
 		}
@@ -150,7 +279,7 @@ func (c *routingOpenCodeClient) firstClient() opencode.Client {
 	if c == nil || c.group == nil {
 		return nil
 	}
-	for _, capture := range c.group.captures {
+	for _, capture := range c.group.snapshot() {
 		if client := capture.nativeClient(); client != nil {
 			return client
 		}
@@ -171,9 +300,10 @@ func (c *routingOpenCodeClient) SessionMessages(ctx context.Context, sessionID s
 		if client := owner.nativeClient(); client != nil {
 			return client.SessionMessages(ctx, sessionID)
 		}
+		return nil, errors.New("the owning OpenCode server is reconnecting")
 	}
 	var firstErr error
-	for _, capture := range c.group.captures {
+	for _, capture := range c.group.snapshot() {
 		client := capture.nativeClient()
 		if client == nil {
 			continue
@@ -235,9 +365,10 @@ func (c *routingOpenCodeClient) routeBySession(sessionID string, run func(openco
 		if client := owner.nativeClient(); client != nil {
 			return run(client)
 		}
+		return errors.New("the owning OpenCode server is reconnecting")
 	}
 	var firstErr error
-	for _, capture := range c.group.captures {
+	for _, capture := range c.group.snapshot() {
 		client := capture.nativeClient()
 		if client == nil {
 			continue
@@ -256,10 +387,10 @@ func (c *routingOpenCodeClient) routeBySession(sessionID string, run func(openco
 	return firstErr
 }
 
-// discoverOpenCodeCaptureTargets finds the newest managed install for each
+// managedOpenCodeTargets finds the newest managed install for each
 // major. It understands both the historical flat cli/<version>-<os>-<arch>
 // layout and the channel-scoped cli/<channel>/<version>-<os>-<arch> layout.
-func discoverOpenCodeCaptureTargets() []openCodeCaptureTarget {
+func managedOpenCodeTargets() map[int]openCodeCaptureTarget {
 	byMajor := map[int]openCodeCaptureTarget{}
 	for _, dataDir := range openCodeDataDirs() {
 		cliRoot := filepath.Join(dataDir, "cli")
@@ -282,19 +413,29 @@ func discoverOpenCodeCaptureTargets() []openCodeCaptureTarget {
 			}
 		}
 	}
+	return byMajor
+}
+
+func discoverOpenCodeCaptureTargets(ctx context.Context) ([]openCodeCaptureTarget, error) {
+	var probeErr error
+	byMajor := managedOpenCodeTargets()
+	// A portable installation on PATH can coexist with a managed version
+	// from another major. Each database needs its own capture process.
+	if byMajor[1].Path == "" || byMajor[2].Path == "" {
+		if path, err := capabilityprobe.ManagedLookPath("opencode"); err == nil {
+			version, err := probeOpenCodeVersion(ctx, path, "", capabilityprobe.ManagedEnviron())
+			probeErr = err
+			if major := providerMajor(version); major > 0 && byMajor[major].Path == "" {
+				byMajor[major] = openCodeCaptureTarget{Path: path, Major: major, Version: version}
+			}
+		}
+	}
 	targets := make([]openCodeCaptureTarget, 0, len(byMajor))
 	for _, target := range byMajor {
 		targets = append(targets, target)
 	}
-	if len(targets) == 0 {
-		if path, err := exec.LookPath("opencode"); err == nil {
-			if major := openCodeMajorForPath(path); major > 0 {
-				targets = append(targets, openCodeCaptureTarget{Path: path, Major: major})
-			}
-		}
-	}
 	sort.Slice(targets, func(i, j int) bool { return targets[i].Major < targets[j].Major })
-	return targets
+	return targets, probeErr
 }
 
 func openCodeDataDirs() []string {
@@ -385,32 +526,7 @@ func majorFromOpenCodeVersion(version string) int {
 }
 
 func providerMajor(version string) int {
-	match := opencodeVersionRE.FindStringSubmatch(strings.TrimSpace(version))
-	if match == nil {
-		return 0
-	}
-	major, err := strconv.Atoi(match[1])
-	if err != nil || major < 1 {
-		return 0
-	}
-	return major
-}
-
-func openCodeMajorForPath(path string) int {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, path, "--version").Output()
-	if err != nil {
-		return 0
-	}
-	match := opencodeVersionRE.FindStringSubmatch(string(out))
-	if match == nil {
-		return 0
-	}
-	major, err := strconv.Atoi(match[1])
-	if err != nil || major < 1 {
-		return 0
-	}
+	major, _ := opencodeversion.ParseMajor(version)
 	return major
 }
 
@@ -474,11 +590,15 @@ func findOpenCodeExecutable(prefix string) string {
 			}
 			return nil
 		}
-		if entry.Name() != "opencode" || filepath.Base(filepath.Dir(path)) != "bin" {
+		nameMatches := entry.Name() == "opencode"
+		if runtime.GOOS == "windows" {
+			nameMatches = strings.EqualFold(entry.Name(), "opencode.exe")
+		}
+		if !nameMatches || filepath.Base(filepath.Dir(path)) != "bin" {
 			return nil
 		}
 		info, infoErr := entry.Info()
-		if infoErr != nil || !info.Mode().IsRegular() || info.Mode()&0o111 == 0 {
+		if infoErr != nil || !info.Mode().IsRegular() || (runtime.GOOS != "windows" && info.Mode()&0o111 == 0) {
 			return nil
 		}
 		found = path

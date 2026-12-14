@@ -133,7 +133,7 @@ function StatusChipWithPopover({
             key={s}
             type="button"
             onClick={(e) => handleSelect(s, e)}
-            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs uppercase tracking-wider text-slate-300 transition-colors hover:bg-slate-800"
+            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs uppercase tracking-wider text-slate-300 transition-colors hover:bg-app-surface-muted"
             data-testid={`dep-status-option-${s}`}
           >
             <span
@@ -141,7 +141,7 @@ function StatusChipWithPopover({
             />
             <span className="flex-1">{formatBacklogStatus(s)}</span>
             {s === dep.status ? (
-              <Check className="h-3 w-3 text-slate-400" />
+              <Check className="h-3 w-3 text-app-muted-foreground" />
             ) : null}
           </button>
         ))}
@@ -178,7 +178,7 @@ function DependencyRow({
 
   return (
     <div
-      className="group flex flex-wrap items-center gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-slate-800/60"
+      className="group flex flex-wrap items-center gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-app-surface-muted/60"
       data-testid={`dep-row-${dep.kind}-${dep.name}`}
     >
       <button

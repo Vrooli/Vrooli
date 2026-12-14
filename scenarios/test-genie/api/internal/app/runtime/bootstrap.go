@@ -19,13 +19,13 @@ import (
 	appelig "test-genie/internal/app/eligibility"
 	apprun "test-genie/internal/app/runs"
 	appvalidation "test-genie/internal/app/validation"
+	"test-genie/internal/artifactreader"
 	"test-genie/internal/dbexec"
 	"test-genie/internal/eligibility"
 	"test-genie/internal/execution"
 	"test-genie/internal/frozenreplay"
 	"test-genie/internal/orchestrator"
 	"test-genie/internal/orchestrator/phases"
-	"test-genie/internal/playbooksclaims"
 	"test-genie/internal/remediation"
 	"test-genie/internal/requirements"
 	"test-genie/internal/runmanager"
@@ -33,6 +33,7 @@ import (
 	"test-genie/internal/selfhealthsnapshots"
 	sharedartifacts "test-genie/internal/shared/artifacts"
 	sharedruns "test-genie/internal/shared/runs"
+	"test-genie/internal/sourcebundle"
 	"test-genie/internal/validationbroker"
 
 	"github.com/vrooli/api-core/database"
@@ -65,7 +66,6 @@ type Bootstrapped struct {
 	RemediationService  *remediation.Service
 	RemediationLauncher remediation.Launcher
 	RequirementsSyncer  *RequirementsSyncerAdapter
-	PlaybooksClaims     *playbooksclaims.Service
 	EligibilityService  *appelig.Service
 	RunsService         *apprun.Service
 	ValidationService   *appvalidation.Service
@@ -147,6 +147,9 @@ func BuildDependencies(cfg *Config) (*Bootstrapped, error) {
 	scenarioService := scenarios.NewScenarioDirectoryService(scenarioRepo, scenarioLister, cfg.ScenariosRoot)
 
 	executionSvc := execution.NewSuiteExecutionService(runner, executionRepo)
+	executionSvc.SetCandidateArtifactReader(artifactreader.NewDefaultClient())
+	executionSvc.SetCandidateSourceBundleReader(sourcebundle.NewDefaultClient())
+	executionSvc.SetCandidateSourceDependencyInstaller(execution.OfflinePNPMInstaller{})
 	var readinessReporter *execution.DeploymentManagerReadinessReporter
 	configuredReporter, reporterErr := execution.NewConfiguredDeploymentManagerReadinessReporter(context.Background())
 	if reporterErr != nil {
@@ -178,13 +181,6 @@ func BuildDependencies(cfg *Config) (*Bootstrapped, error) {
 	} else if swept > 0 {
 		log.Printf("[test-genie] startup sweep: marked %d orphaned in-progress run(s) aborted", swept)
 	}
-
-	claimsRepo := playbooksclaims.NewSqliteRepository(db)
-	if err := playbooksclaims.Migrate(context.Background(), db); err != nil {
-		return nil, fmt.Errorf("migrate playbooks claims storage: %w", err)
-	}
-	claimsService := playbooksclaims.NewService(playbooksclaims.Config{Repo: claimsRepo})
-	runner.SetClaims(claimsService)
 
 	// Construct the routed-test-db eligibility checker once at process startup
 	// for the Connect EligibilityService handler.
@@ -228,6 +224,7 @@ func BuildDependencies(cfg *Config) (*Bootstrapped, error) {
 	receiptRepo := validationbroker.NewRepository(db)
 	receiptService := validationbroker.NewService(receiptRepo, runProducer)
 	receiptService.SetProducer(runProducer)
+	receiptService.SetQualificationReadinessReporter(readinessReporter)
 	receiptService.SetIdentityResolver(identityResolver)
 	receiptService.SetEvidenceDeclarationResolver(validationbroker.DescriptorEvidenceResolver{RepoRoot: repoRoot})
 	receiptService.SetRetainedEvidenceAdmission(runArtifactEvidenceAdmission{runs: runsService})
@@ -317,7 +314,6 @@ func BuildDependencies(cfg *Config) (*Bootstrapped, error) {
 		RemediationService:  remediationService,
 		RemediationLauncher: remediationLauncher,
 		RequirementsSyncer:  reqSyncer,
-		PlaybooksClaims:     claimsService,
 		EligibilityService:  eligibilityService,
 		RunsService:         runsService,
 		ValidationService:   validationService,

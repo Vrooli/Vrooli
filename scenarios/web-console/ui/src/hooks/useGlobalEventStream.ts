@@ -7,7 +7,9 @@ import { useMessagesViewStore } from "../stores/useMessagesViewStore";
 import { useLiveStreamStore } from "../stores/useLiveStreamStore";
 import { useSessionActivityStore } from "../stores/useSessionActivityStore";
 import { decodeActivityPayload, type SessionActivityPayload } from "../api/sessionActivity";
-import { refreshConversationSession } from "./useConversationSession";
+import type { RepairReason } from "./conversationRepairQueue";
+import { useConversationHydration } from "./useConversationHydration";
+import { repairConversationSession } from "./useConversationSession";
 import { decodeClassification, isConversationRow } from "../lib/conversationRows";
 
 /**
@@ -20,10 +22,9 @@ import { decodeClassification, isConversationRow } from "../lib/conversationRows
  * badges keep updating even when their terminal is unmounted (the core enabler
  * for unmounting offscreen sessions — see the multi-session perf overhaul).
  *
- * Dispatch is idempotent by the monotonic global event id: the browser's native
- * EventSource reconnect replays missed events via `Last-Event-ID`, and the
- * server may overlap one event on reconnect, so we dedupe to never double-apply.
- * `appendEvent`/`updateEvent` also dedupe by event id as belt-and-suspenders.
+ * The hub replays events strictly after Last-Event-ID. Global ids are local to
+ * a server process. Across connections the conversation store deduplicates
+ * messages by durable event id.
  */
 
 interface GlobalEventEnvelopeBase {
@@ -38,7 +39,7 @@ interface GlobalEventEnvelopeBase {
 // per case without any cast.
 type GlobalEventEnvelope =
   | (GlobalEventEnvelopeBase & {
-      kind: "conversation_event" | "conversation_event_update" | "conversation_out_of_sync";
+      kind: "conversation_event" | "conversation_event_update" | "conversation_out_of_sync" | "conversation_capture_changed";
       payload: ConversationEventPayload;
     })
   | (GlobalEventEnvelopeBase & {
@@ -118,6 +119,8 @@ export interface DeviceLifecycleHandlers {
 }
 
 export interface UseGlobalEventStreamOptions extends SessionLifecycleHandlers, DeviceLifecycleHandlers {
+  activeSessionId?: string | null;
+  sessionIds?: string[];
   /** Surface an auto-summarize failure for the active pane (banner + retry). */
   onSummarizeError?: (sessionId: string, eventId: string, message: string) => void;
   /** Test seam: inject a fake EventSource factory. */
@@ -145,8 +148,11 @@ function sessionFromStatusPayload(sessionId: string, p: SessionStatusPayload): S
 }
 
 /** Builds the same-origin SSE endpoint URL (honors proxy/api-base resolution). */
+// Three missed 15s pulses tolerate jitter without leaving a silent stream open indefinitely.
+const STREAM_SILENCE_MS = 45_000;
+
 export function buildEventStreamUrl(): string {
-  return `${API_BASE_WITH_SUFFIX}/events/stream`;
+  return `${API_BASE_WITH_SUFFIX}/events/stream?heartbeat=event`;
 }
 
 const SEEN_ID_LIMIT = 4096;
@@ -166,6 +172,7 @@ export function dispatchGlobalEvent(
   onSummarizeError?: (sessionId: string, eventId: string, message: string) => void,
   lifecycle?: SessionLifecycleHandlers,
   deviceLifecycle?: DeviceLifecycleHandlers,
+  requestRepair: (id: string, reason?: RepairReason) => void = id => { void repairConversationSession(id); },
 ): void {
   const store = useConversationStore.getState();
   const { session_id: sessionId } = envelope;
@@ -175,7 +182,19 @@ export function dispatchGlobalEvent(
   switch (envelope.kind) {
     case "conversation_event": {
       const event = toConversationEvent(sessionId, envelope.sequence, envelope.payload);
-      if (event) store.appendEvent(event);
+      if (!event) break;
+      const before = store.sessions[sessionId];
+      store.appendEvent(event);
+      // A live reply can arrive after all initial reads failed. It restores
+      // neither the missing history nor the page boundary and capture state.
+      // Never load an unopened pane simply because it received an event.
+      const after = useConversationStore.getState().sessions[sessionId];
+      if (before?.error?.retryable && (!before.hydrated || after?.hasSequenceGap) &&
+          (after?.maxSequence ?? 0) > (before.maxSequence ?? 0)) {
+        requestRepair(sessionId, "live-progress");
+      } else if (before?.hydrated && !before.hasSequenceGap && after?.hasSequenceGap) {
+        requestRepair(sessionId);
+      }
       break;
     }
     case "conversation_event_update": {
@@ -190,12 +209,20 @@ export function dispatchGlobalEvent(
       if (payload.summarizeError) onSummarizeError?.(sessionId, eventId, payload.summarizeError);
       break;
     }
+    case "conversation_capture_changed": {
+      // Finish an in-flight read before checking again. Its snapshot can
+      // predate this transition even if it arrives after the notification.
+      const session = store.sessions[sessionId];
+      if (session?.hydrated || session?.status === "loading") requestRepair(sessionId);
+      else if (session?.error?.retryable) requestRepair(sessionId, "live-progress");
+      break;
+    }
     case "conversation_out_of_sync": {
       if (sessionId) {
-        void refreshConversationSession(sessionId);
+        requestRepair(sessionId);
       } else {
         // Whole-stream gap: refetch every session we currently track.
-        for (const id of Object.keys(store.sessions)) void refreshConversationSession(id);
+        for (const id of Object.keys(store.sessions)) requestRepair(id, "stream-gap");
       }
       break;
     }
@@ -261,6 +288,7 @@ function toConversationEvent(
 }
 
 export function useGlobalEventStream(options: UseGlobalEventStreamOptions = {}): void {
+  const queue = useConversationHydration(options.sessionIds, options.activeSessionId);
   const { onSummarizeError, onSessionCreated, onSessionEnded, onDeviceStatus, createEventSource } = options;
   // Keep the latest callbacks in refs so re-creating them doesn't tear down and
   // re-open the SSE connection.
@@ -274,11 +302,12 @@ export function useGlobalEventStream(options: UseGlobalEventStreamOptions = {}):
   useEffect(() => {
     if (typeof EventSource === "undefined" && !createEventSource) return;
 
+    if (!queue.current) return;
+    const repairs = queue.current;
     const url = buildEventStreamUrl();
     const { setStatus } = useLiveStreamStore.getState();
 
-    // Dedupe by monotonic global id across reconnect replays. Shared across
-    // reconnects so a replayed backlog is not re-applied after every drop.
+    // Bound duplicate delivery within a single connection.
     const seen = new Set<number>();
     const order: number[] = [];
     const markSeen = (id: number): boolean => {
@@ -292,24 +321,32 @@ export function useGlobalEventStream(options: UseGlobalEventStreamOptions = {}):
       return true;
     };
 
+    let lastActivity = 0;
+    let replayCursor = "";
     const handle = (raw: MessageEvent) => {
+      lastActivity = Date.now();
       let envelope: GlobalEventEnvelope;
       try {
         envelope = JSON.parse(raw.data as string) as GlobalEventEnvelope;
       } catch {
         return;
       }
-      // Dedupe only real (monotonic, >0) global ids across reconnect replays.
+      // Dedupe only real (monotonic, >0) global ids.
       // out-of-sync nudges are advisory and intentionally carry id:0 — they must
       // always be processed, never deduped against a prior nudge.
       if (typeof envelope.id === "number" && envelope.id > 0 && !markSeen(envelope.id)) return;
-      dispatchGlobalEvent(envelope, onSummarizeErrorRef.current, lifecycleRef.current, deviceLifecycleRef.current);
+      if (raw.lastEventId && envelope.id > 0) replayCursor = raw.lastEventId;
+      if (envelope.kind === "session_status" && envelope.payload.action === "deleted") {
+        repairs.forget(envelope.session_id);
+      }
+      dispatchGlobalEvent(envelope, onSummarizeErrorRef.current, lifecycleRef.current, deviceLifecycleRef.current, repairs.request);
     };
 
     const kinds = [
       "conversation_event",
       "conversation_event_update",
       "conversation_out_of_sync",
+      "conversation_capture_changed",
       "session_status",
       "device_status",
       "session_activity",
@@ -320,9 +357,44 @@ export function useGlobalEventStream(options: UseGlobalEventStreamOptions = {}):
     let attempt = 0;
     let disposed = false;
 
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
+    const disarm = () => {
+      clearTimeout(watchdog);
+      watchdog = undefined;
+    };
+    // Give native retries two silence intervals. Repeated error events must
+    // not extend the deadline forever. connect() closes the old source first.
+    const watchHandshake = () => {
+      disarm();
+      watchdog = setTimeout(() => {
+        watchdog = undefined;
+        if (disposed || document.hidden || source?.readyState !== 0) return;
+        setStatus("reconnecting");
+        connect();
+      }, 2 * STREAM_SILENCE_MS);
+    };
+    const checkSilence = () => {
+      watchdog = undefined;
+      if (disposed || document.hidden || source?.readyState !== 1) return;
+      const remaining = STREAM_SILENCE_MS - (Date.now() - lastActivity);
+      if (remaining > 0) {
+        watchdog = setTimeout(checkSilence, remaining);
+        return;
+      }
+      setStatus("reconnecting");
+      connect();
+    };
+    // Older servers only send comments. Arm after a real pulse so quiet
+    // conversations on those servers do not trigger periodic reconnects.
+    const heartbeat = () => {
+      lastActivity = Date.now();
+      if (watchdog === undefined) watchdog = setTimeout(checkSilence, STREAM_SILENCE_MS);
+    };
     const teardown = () => {
+      disarm();
       if (!source) return;
       for (const kind of kinds) source.removeEventListener(kind, handle as EventListener);
+      source.removeEventListener("heartbeat", heartbeat);
       source.onopen = null;
       source.onerror = null;
       source.close();
@@ -346,11 +418,22 @@ export function useGlobalEventStream(options: UseGlobalEventStreamOptions = {}):
     function connect(): void {
       if (disposed) return;
       teardown();
-      const next = createEventSource ? createEventSource(url) : new EventSource(url);
+      const target = replayCursor ? url + "&last_event_id=" + encodeURIComponent(replayCursor) : url;
+      const next = createEventSource ? createEventSource(target) : new EventSource(target);
+      next.addEventListener("heartbeat", heartbeat);
       source = next;
+      let connecting = true;
+      watchHandshake();
       for (const kind of kinds) next.addEventListener(kind, handle as EventListener);
 
       next.onopen = () => {
+        connecting = false;
+        disarm();
+        // Native EventSource also reopens the same object after a restart.
+        // A fresh hub numbers new messages from 1 again.
+        lastActivity = Date.now();
+        seen.clear();
+        order.length = 0;
         attempt = 0;
         setStatus("open");
         // A reconnect may have missed events entirely. Refetching every tracked
@@ -358,7 +441,7 @@ export function useGlobalEventStream(options: UseGlobalEventStreamOptions = {}):
         // applied to the case where the notice itself was what we missed. Each
         // refetch is gap-aware, so this is cheap when nothing was missed.
         for (const id of Object.keys(useConversationStore.getState().sessions)) {
-          void refreshConversationSession(id);
+          repairs.request(id, "stream-gap");
         }
       };
 
@@ -368,7 +451,13 @@ export function useGlobalEventStream(options: UseGlobalEventStreamOptions = {}):
         // else means it is still retrying on its own and we must not stack a
         // second connection on top of it.
         setStatus("reconnecting");
-        if (next.readyState === 2) scheduleReconnect();
+        if (next.readyState === 2) {
+          disarm();
+          scheduleReconnect();
+        } else if (!connecting) {
+          connecting = true;
+          watchHandshake();
+        }
       };
     }
 
@@ -377,7 +466,8 @@ export function useGlobalEventStream(options: UseGlobalEventStreamOptions = {}):
     // stream into a reconnect the moment the user looks at the page again.
     const onVisible = () => {
       if (document.hidden || disposed) return;
-      if (useLiveStreamStore.getState().status === "open") return;
+      if (useLiveStreamStore.getState().status === "open" && Date.now() - lastActivity < STREAM_SILENCE_MS) return;
+      setStatus("reconnecting");
       if (retryTimer) {
         clearTimeout(retryTimer);
         retryTimer = null;
@@ -399,5 +489,5 @@ export function useGlobalEventStream(options: UseGlobalEventStreamOptions = {}):
       teardown();
       useLiveStreamStore.getState().setStatus("closed");
     };
-  }, [createEventSource]);
+  }, [createEventSource, queue]);
 }

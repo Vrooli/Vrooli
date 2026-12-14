@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/cli-core/agentcatalog"
 	modelselectionv1 "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/modelselection"
 	"google.golang.org/protobuf/proto"
 )
@@ -70,5 +71,31 @@ func TestRouteKindAndApplicableLimitSurviveTheOwnerWireContract(t *testing.T) {
 		if choice.GetRouteKind() != routeKindToProto(kinds[i].route) || choice.GetApplicableLimit().GetKind() != limitKindToProto(kinds[i].limit) || choice.GetApplicableLimit().GetProvenance() != "typed owner fixture" || choice.GetApplicableLimit().GetDefaultValue() != 1000 || len(choice.GetApplicableLimit().GetOptions()) != 2 {
 			t.Fatalf("route/limit did not survive wire encoding: %+v", choice)
 		}
+	}
+}
+
+func TestEconomicsSurviveTheOwnerWireContract(t *testing.T) {
+	input := 0.018
+	output := 0.45
+	allowance := 3.0
+	service := fixedService{result: Result{Choices: []Choice{{
+		Model:     "deepseek-v4.1-flash-1214",
+		Economics: &agentcatalog.ModelEconomics{InputPricePerMillionUSD: &input, OutputPricePerMillionUSD: &output, PriceSource: "OpenRouter model catalog", SubscriptionAllowanceFactor: &allowance, SubscriptionAllowanceUnit: "included plan usage", QualityStatus: "untested"},
+	}}}}
+	response, err := (&handler{service: service}).GetRoleModelChoices(context.Background(), connect.NewRequest(&modelselectionv1.GetRoleModelChoicesRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wire, err := proto.Marshal(response.Msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded modelselectionv1.GetRoleModelChoicesResponse
+	if err := proto.Unmarshal(wire, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	economics := decoded.GetChoices()[0].GetEconomics()
+	if economics == nil || economics.GetInputPricePerMillionUsd() != 0.018 || economics.GetOutputPricePerMillionUsd() != 0.45 || economics.GetSubscriptionAllowanceFactor() != 3 || economics.GetQualityStatus() != "untested" {
+		t.Fatalf("economics did not survive wire encoding: %+v", economics)
 	}
 }

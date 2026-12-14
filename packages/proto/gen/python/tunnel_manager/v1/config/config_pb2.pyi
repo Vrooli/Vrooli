@@ -566,12 +566,14 @@ class GetAccessStatusResponse(_message.Message):
     def __init__(self, status: _Optional[_Union[AccessStatus, _Mapping]] = ...) -> None: ...
 
 class GetAuthenticationBindingRequest(_message.Message):
-    __slots__ = ("scenario", "hostname")
+    __slots__ = ("scenario", "hostname", "preview_lease")
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     HOSTNAME_FIELD_NUMBER: _ClassVar[int]
+    PREVIEW_LEASE_FIELD_NUMBER: _ClassVar[int]
     scenario: str
     hostname: str
-    def __init__(self, scenario: _Optional[str] = ..., hostname: _Optional[str] = ...) -> None: ...
+    preview_lease: bool
+    def __init__(self, scenario: _Optional[str] = ..., hostname: _Optional[str] = ..., preview_lease: _Optional[bool] = ...) -> None: ...
 
 class AuthenticationBinding(_message.Message):
     __slots__ = ("team_domain", "audience", "recovery_url")

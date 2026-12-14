@@ -7,7 +7,7 @@ import type { AutoFilerStatusResponse } from "@vrooli/proto-types/swarm-manager/
 import { RefreshCw } from "lucide-react";
 import { Card } from "../ui/card-adapter";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "../ui/input";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { selectors } from "../../consts/selectors";
 import { DEFAULT_SETTINGS } from "../../services/settings-service";
 import { autoFilerService } from "../../services";
@@ -87,7 +87,7 @@ export function ExecutionTab({ form, patch, policyProjection }: ExecutionTabProp
               <h3 className="text-lg font-medium text-slate-200">Execution Defaults</h3>
               <PolicyControlsBadge />
             </div>
-            <p className="mt-1 text-sm text-slate-400">Default mode used when queue requests omit explicit values.</p>
+            <p className="mt-1 text-sm text-app-muted-foreground">Default mode used when queue requests omit explicit values.</p>
             <PolicyControlsNote fields={EXECUTION_POLICY_FIELDS} projection={policyProjection} />
           </div>
           <button className="text-xs text-slate-500 hover:text-slate-300" onClick={() => patch({
@@ -110,7 +110,7 @@ export function ExecutionTab({ form, patch, policyProjection }: ExecutionTabProp
           </div>
           <div className="border-t border-white/5 pt-4">
             <label className="block text-sm font-medium text-slate-300">Auto-Fixup</label>
-            <p className="mt-1 text-xs text-slate-400">When enabled, automatically re-runs execution when review finds issues.</p>
+            <p className="mt-1 text-xs text-app-muted-foreground">When enabled, automatically re-runs execution when review finds issues.</p>
             <ToggleButtons
               value={form.autoFixup}
               options={[
@@ -123,7 +123,7 @@ export function ExecutionTab({ form, patch, policyProjection }: ExecutionTabProp
           {form.autoFixup && (
             <div>
               <label className="block text-sm font-medium text-slate-300">Max Fixup Attempts</label>
-              <p className="mt-1 text-xs text-slate-400">Maximum number of automatic fix-up attempts (0-5).</p>
+              <p className="mt-1 text-xs text-app-muted-foreground">Maximum number of automatic fix-up attempts (0-5).</p>
               <Input
                 type="number"
                 min={0}
@@ -142,7 +142,7 @@ export function ExecutionTab({ form, patch, policyProjection }: ExecutionTabProp
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-lg font-medium text-slate-200">Governance</h3>
-            <p className="mt-1 text-sm text-slate-400">Concurrency limits, queue depth, circuit breaker, and cost controls.</p>
+            <p className="mt-1 text-sm text-app-muted-foreground">Concurrency limits, queue depth, circuit breaker, and cost controls.</p>
           </div>
           <button className="text-xs text-slate-500 hover:text-slate-300" onClick={() => patch({
             laneConcurrencyLimits: { ...DEFAULT_SETTINGS.laneConcurrencyLimits },
@@ -156,7 +156,7 @@ export function ExecutionTab({ form, patch, policyProjection }: ExecutionTabProp
         <div className="mt-4 space-y-4">
           <div>
             <label className="block text-sm font-medium text-slate-300">Lane Concurrency Limits</label>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-app-muted-foreground">
               Per-phase-kind concurrency caps (each 1-50). Lanes mirror the
               Operations Center columns: <em>investigate</em> covers
               workshop / clarify / classify / research, <em>execute</em>
@@ -167,7 +167,7 @@ export function ExecutionTab({ form, patch, policyProjection }: ExecutionTabProp
             <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
               {(["investigate", "execute", "review", "reconcile"] as const).map((lane) => (
                 <div key={lane}>
-                  <label className="block text-xs font-medium capitalize text-slate-400">{lane}</label>
+                  <label className="block text-xs font-medium capitalize text-app-muted-foreground">{lane}</label>
                   <Input
                     type="number"
                     min={1}
@@ -190,7 +190,7 @@ export function ExecutionTab({ form, patch, policyProjection }: ExecutionTabProp
           </div>
           <div className="border-t border-white/5 pt-4">
             <label className="block text-sm font-medium text-slate-300">Max Queue Depth</label>
-            <p className="mt-1 text-xs text-slate-400">Maximum pending items in queue (0 = unlimited, max 100).</p>
+            <p className="mt-1 text-xs text-app-muted-foreground">Maximum pending items in queue (0 = unlimited, max 100).</p>
             <Input
               type="number"
               min={0}
@@ -202,7 +202,7 @@ export function ExecutionTab({ form, patch, policyProjection }: ExecutionTabProp
           </div>
           <div className="border-t border-white/5 pt-4">
             <label className="block text-sm font-medium text-slate-300">Circuit Breaker Threshold</label>
-            <p className="mt-1 text-xs text-slate-400">Consecutive failures before circuit trips (1-10).</p>
+            <p className="mt-1 text-xs text-app-muted-foreground">Consecutive failures before circuit trips (1-10).</p>
             <Input
               type="number"
               min={1}
@@ -214,7 +214,7 @@ export function ExecutionTab({ form, patch, policyProjection }: ExecutionTabProp
           </div>
           <div className="border-t border-white/5 pt-4">
             <label className="block text-sm font-medium text-slate-300">Circuit Breaker Cooldown (minutes)</label>
-            <p className="mt-1 text-xs text-slate-400">Time before auto-reset after trip (5-1440).</p>
+            <p className="mt-1 text-xs text-app-muted-foreground">Time before auto-reset after trip (5-1440).</p>
             <Input
               type="number"
               min={5}
@@ -226,7 +226,7 @@ export function ExecutionTab({ form, patch, policyProjection }: ExecutionTabProp
           </div>
           <div className="border-t border-white/5 pt-4">
             <label className="block text-sm font-medium text-slate-300">Cost Cap Per Run ($)</label>
-            <p className="mt-1 text-xs text-slate-400">Estimated cost cap per execution (0 = unlimited).</p>
+            <p className="mt-1 text-xs text-app-muted-foreground">Estimated cost cap per execution (0 = unlimited).</p>
             <Input
               type="number"
               min={0}
@@ -238,7 +238,7 @@ export function ExecutionTab({ form, patch, policyProjection }: ExecutionTabProp
           </div>
           <div className="border-t border-white/5 pt-4">
             <label className="block text-sm font-medium text-slate-300">Cost Per Turn Estimate ($)</label>
-            <p className="mt-1 text-xs text-slate-400">Estimated cost per agent turn for cap calculation (0.00-5.00).</p>
+            <p className="mt-1 text-xs text-app-muted-foreground">Estimated cost per agent turn for cap calculation (0.00-5.00).</p>
             <Input
               type="number"
               min={0}
@@ -257,7 +257,7 @@ export function ExecutionTab({ form, patch, policyProjection }: ExecutionTabProp
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-lg font-medium text-slate-200">Fix-Before-Feature Gate</h3>
-            <p className="mt-1 text-sm text-slate-400">
+            <p className="mt-1 text-sm text-app-muted-foreground">
               When a feature item is queued onto a scenario that already has open
               fix/chore work, advise or block until that work is cleared.
             </p>
@@ -269,7 +269,7 @@ export function ExecutionTab({ form, patch, policyProjection }: ExecutionTabProp
         <div className="mt-4 space-y-4">
           <div>
             <label className="block text-sm font-medium text-slate-300">Gate Mode</label>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-app-muted-foreground">
               <em>off</em> ignores open fix work; <em>suggest</em> attaches a
               non-blocking advisory; <em>block</em> adds a forceable blocking
               reason that can be overridden with an explicit force.
@@ -292,7 +292,7 @@ export function ExecutionTab({ form, patch, policyProjection }: ExecutionTabProp
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-lg font-medium text-slate-200">Backlog Auto-Filer</h3>
-            <p className="mt-1 text-sm text-slate-400">Governed automatic filing for maintenance findings.</p>
+            <p className="mt-1 text-sm text-app-muted-foreground">Governed automatic filing for maintenance findings.</p>
           </div>
           <button className="text-xs text-slate-500 hover:text-slate-300" onClick={() => patch({
             autoFiler: { ...DEFAULT_SETTINGS.autoFiler },
@@ -469,7 +469,7 @@ export function ExecutionTab({ form, patch, policyProjection }: ExecutionTabProp
               <h3 className="text-lg font-medium text-slate-200">Agent Behavior</h3>
               <PolicyControlsBadge />
             </div>
-            <p className="mt-1 text-sm text-slate-400">Controls for spawned agent runs.</p>
+            <p className="mt-1 text-sm text-app-muted-foreground">Controls for spawned agent runs.</p>
             <PolicyControlsNote fields={AGENT_POLICY_FIELDS} projection={policyProjection} />
           </div>
           <button className="text-xs text-slate-500 hover:text-slate-300" onClick={() => patch({
@@ -480,7 +480,7 @@ export function ExecutionTab({ form, patch, policyProjection }: ExecutionTabProp
         <div className="mt-4 space-y-4">
           <div>
             <label className="block text-sm font-medium text-slate-300">Max Turns</label>
-            <p className="mt-1 text-xs text-slate-400">Maximum conversation turns per agent run (5-1000).</p>
+            <p className="mt-1 text-xs text-app-muted-foreground">Maximum conversation turns per agent run (5-1000).</p>
             <Input
               type="number"
               min={5}
@@ -492,7 +492,7 @@ export function ExecutionTab({ form, patch, policyProjection }: ExecutionTabProp
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-300">Timeout (minutes)</label>
-            <p className="mt-1 text-xs text-slate-400">Maximum wall-clock time before automatic cancellation (1-60).</p>
+            <p className="mt-1 text-xs text-app-muted-foreground">Maximum wall-clock time before automatic cancellation (1-60).</p>
             <Input
               type="number"
               min={1}

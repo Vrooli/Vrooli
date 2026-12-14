@@ -40,7 +40,21 @@ func (adapterConversationErrorStub) DeleteSession(context.Context, string) error
 	return context.DeadlineExceeded
 }
 
+type disconnectAtDismissal struct {
+	sessionstore.Store
+	cancel context.CancelFunc
+}
+
+func (s disconnectAtDismissal) MarkDismissed(ctx context.Context, id, replacement string) error {
+	s.cancel()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return s.Store.MarkDismissed(ctx, id, replacement)
+}
+
 type failOnceCopyConversationStub struct {
+	cancel context.CancelFunc
 	adapterConversationStub
 	calls int
 }
@@ -48,6 +62,10 @@ type failOnceCopyConversationStub struct {
 func (s *failOnceCopyConversationStub) CopySession(context.Context, string, string) error {
 	s.calls++
 	if s.calls == 1 {
+		if s.cancel != nil {
+			s.cancel()
+			return nil // A completed copy may race the client disconnect.
+		}
 		return errors.New("injected conversation copy race")
 	}
 	return nil
@@ -121,8 +139,8 @@ func (s adapterCatalogStub) List(context.Context, string, int) ([]continuity.Cat
 	return s.records, false, s.err
 }
 
-func (s adapterCatalogStub) ListAll(ctx context.Context, state string) ([]continuity.CatalogRecord, error) {
-	records, _, err := s.List(ctx, state, 0)
+func (s adapterCatalogStub) ListArchiveOnly(ctx context.Context) ([]continuity.CatalogRecord, error) {
+	records, _, err := s.List(ctx, "", 0)
 	return records, err
 }
 
@@ -536,6 +554,11 @@ func TestAdapterRecoverRefusalWritesReceipt(t *testing.T) {
 }
 
 func TestAdapterRecoverArchivedWritesArchivedSourceReceipt(t *testing.T) {
+	t.Run("connected", func(t *testing.T) { testArchivedWritesArchivedSourceReceipt(t, false) })
+	t.Run("disconnected", func(t *testing.T) { testArchivedWritesArchivedSourceReceipt(t, true) })
+}
+
+func testArchivedWritesArchivedSourceReceipt(t *testing.T, disconnect bool) {
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -570,12 +593,21 @@ func TestAdapterRecoverArchivedWritesArchivedSourceReceipt(t *testing.T) {
 	if err := store.MarkArchived(ctx, oldID, time.Now().UTC(), ""); err != nil {
 		t.Fatal(err)
 	}
-	result, err := a.Recover(ctx, RecoverInput{ID: oldID, IdempotencyKey: "recover-archived-1"})
+	request, cancel := context.WithCancel(ctx)
+	defer cancel()
+	if disconnect {
+		a.Store = disconnectAtDismissal{Store: store, cancel: cancel}
+	}
+	result, err := a.Recover(request, RecoverInput{ID: oldID, IdempotencyKey: "recover-archived-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if result.NewSessionID == "" {
 		t.Fatalf("recovery result = %+v", result)
+	}
+	source, err := store.Get(ctx, oldID)
+	if err != nil || source.RecoveredInto != result.NewSessionID {
+		t.Fatalf("source replacement = %q, err = %v", source.RecoveredInto, err)
 	}
 	receipt, err := continuity.NewSQLLedger(db).Get(ctx, "recover-archived-1")
 	if err != nil {
@@ -591,6 +623,12 @@ func TestAdapterRecoverArchivedWritesArchivedSourceReceipt(t *testing.T) {
 	// dismissed by recovery. The durable receipt must still replay the minted
 	// replacement instead of attempting a second recovery.
 	fresh := &Adapter{Store: store, LifecycleLedger: continuity.NewSQLLedger(db)}
+	if wrong, err := fresh.Recover(ctx, RecoverInput{ID: "another-session", IdempotencyKey: "recover-archived-1"}); !errors.Is(err, ErrIdempotencyConflict) || wrong.NewSessionID != "" {
+		t.Fatalf("reused recovery key returned another session: %+v, err=%v", wrong, err)
+	}
+	if err := fresh.DismissRecoverable(ctx, oldID); !errors.Is(err, ErrIdempotencyConflict) {
+		t.Fatalf("dismiss replayed a recovery: %v", err)
+	}
 	replayed, err := fresh.Recover(ctx, RecoverInput{ID: oldID, IdempotencyKey: "recover-archived-1"})
 	if err != nil {
 		t.Fatalf("durable recovery replay: %v", err)
@@ -601,6 +639,11 @@ func TestAdapterRecoverArchivedWritesArchivedSourceReceipt(t *testing.T) {
 }
 
 func TestAdapterRecoverRetriesFailedReceipt(t *testing.T) {
+	t.Run("connected", func(t *testing.T) { testRetriesFailedReceipt(t, false) })
+	t.Run("disconnected", func(t *testing.T) { testRetriesFailedReceipt(t, true) })
+}
+
+func testRetriesFailedReceipt(t *testing.T, disconnect bool) {
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -635,8 +678,15 @@ func TestAdapterRecoverRetriesFailedReceipt(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := RecoverInput{ID: created.ID, IdempotencyKey: "recover-retry-after-copy-failure"}
-	if _, err := a.Recover(ctx, input); !errors.Is(err, ErrInternal) {
-		t.Fatalf("first recovery = %v, want injected copy failure", err)
+	request, cancel := context.WithCancel(ctx)
+	defer cancel()
+	want := ErrInternal
+	if disconnect {
+		conversations.cancel = cancel
+		want = context.Canceled
+	}
+	if _, err := a.Recover(request, input); !errors.Is(err, want) {
+		t.Fatalf("first recovery = %v, want %v", err, want)
 	}
 	ledger := continuity.NewSQLLedger(db)
 	receipt, err := ledger.Get(ctx, "recover-retry-after-copy-failure")
@@ -647,6 +697,9 @@ func TestAdapterRecoverRetriesFailedReceipt(t *testing.T) {
 		t.Fatalf("first attempt receipt = %+v, want failed", receipt)
 	}
 
+	if _, _, err := a.beginLifecycleReceipt(ctx, "dismiss", created.ID, continuity.StateRecoverable, continuity.StateArchived); !errors.Is(err, ErrIdempotencyConflict) {
+		t.Fatalf("wrong command reopened failed recovery receipt: %v", err)
+	}
 	recovered, err := a.Recover(ctx, input)
 	if err != nil {
 		t.Fatalf("retry recovery: %v", err)
@@ -813,7 +866,7 @@ func TestAdapterListArchivedIncludesCatalogOnlyEvidence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 1 || rows[0].ID != "catalog-only" {
+	if len(rows) != 1 || rows[0].ID != "catalog-only" || rows[0].PaneName != "Recovered catalog evidence" {
 		t.Fatalf("catalog-only archive rows = %+v", rows)
 	}
 	if rows[0].RestoreState != RestoreStateReadOnly || rows[0].MessageCount != 2 {
@@ -836,13 +889,17 @@ func TestAdapterListArchivedSurfacesCatalogFailure(t *testing.T) {
 func TestAdapterRecoverableListingAndDismissal(t *testing.T) {
 	ctx := context.Background()
 	store := sessionstore.NewInMemory()
-	if err := store.Save(ctx, sessionstore.Metadata{ID: "recoverable", Status: sessionstore.StatusAwaitingRecovery, Detached: true, AgentType: sessionstore.AgentCodex, Created: time.Now().UTC()}); err != nil {
+	if err := store.Save(ctx, sessionstore.Metadata{ID: "recoverable", Status: sessionstore.StatusAwaitingRecovery, Detached: true, AgentType: sessionstore.AgentCodex, NativeThreadID: "native-thread", Created: time.Now().UTC()}); err != nil {
 		t.Fatal(err)
 	}
 	a := &Adapter{Store: store, Manager: emptySessionManager{}, Workspace: workspace.NewMemStore()}
 	rows, err := a.ListRecoverable(ctx)
 	if err != nil || len(rows) != 1 || !rows[0].Recoverable {
 		t.Fatalf("recoverable = %+v, err=%v", rows, err)
+	}
+	archive, err := a.ListArchived(ctx)
+	if err != nil || len(archive) != 1 || !archive[0].AwaitingRecovery || archive[0].RestoreState != RestoreStateReopenable {
+		t.Fatalf("interrupted native session missing from archive recovery: %+v, err=%v", archive, err)
 	}
 	if err := a.DismissRecoverable(ctx, "recoverable"); err != nil {
 		t.Fatal(err)
@@ -1183,5 +1240,100 @@ func TestAdapterNativeArchiveMissingMetadataDoesNotClaimRetirement(t *testing.T)
 	}
 	if _, err := native.Get(t.Context(), "native-without-row"); err != nil {
 		t.Fatalf("unknown archive discarded retained native owner: %v", err)
+	}
+}
+
+func (adapterConversationStub) SessionEventCounts(_ context.Context, ids []string) (map[string]int64, error) {
+	counts := make(map[string]int64)
+	for _, id := range ids {
+		counts[id] = 2
+	}
+	return counts, nil
+}
+func (emptyConversationStub) SessionEventCounts(context.Context, []string) (map[string]int64, error) {
+	return nil, nil
+}
+
+func TestArchiveCatalogDoesNotResurrectLiveOrRecoveredSessions(t *testing.T) {
+	ctx := context.Background()
+	store := sessionstore.NewInMemory()
+	for _, row := range []sessionstore.Metadata{
+		{ID: "live", Status: sessionstore.StatusLive},
+		{ID: "old", Status: sessionstore.StatusDismissed, RecoveredInto: "live"},
+	} {
+		if err := store.Save(ctx, row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := Adapter{Store: store, ContinuityCatalog: adapterCatalogStub{records: []continuity.CatalogRecord{
+		{SessionID: "live"}, {SessionID: "old"}, {SessionID: "transcript"},
+	}}}
+	rows, err := a.ListArchived(ctx)
+	if err != nil || len(rows) != 1 || rows[0].ID != "transcript" {
+		t.Fatalf("rows=%+v err=%v", rows, err)
+	}
+}
+
+func TestInterruptedGrokWithoutTranscriptIsReadOnlyInBothLists(t *testing.T) {
+	ctx := context.Background()
+	store := sessionstore.NewInMemory()
+	if err := store.Save(ctx, sessionstore.Metadata{
+		ID: "grok", Status: sessionstore.StatusAwaitingRecovery, Detached: true,
+		AgentType: sessionstore.AgentGrok, AgentSessionID: "thread", Created: time.Now().UTC(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a := &Adapter{Store: store, Manager: emptySessionManager{}, Workspace: workspace.NewMemStore()}
+	archive, err := a.ListArchived(ctx)
+	if err != nil || len(archive) != 1 || archive[0].RestoreState != RestoreStateReadOnly || archive[0].AgentMissing || archive[0].RestoreStateReason != missingGrokHistory {
+		t.Fatalf("archive = %+v, err=%v", archive, err)
+	}
+	rows, err := a.ListRecoverable(ctx)
+	if err != nil || len(rows) != 1 || rows[0].Recoverable || rows[0].NotRecoverable != missingGrokHistory {
+		t.Fatalf("recoverable = %+v, err=%v", rows, err)
+	}
+}
+
+func TestRecoveryRechecksMissingAgentBeforeCreatingShell(t *testing.T) {
+	ctx := context.Background()
+	store := sessionstore.NewInMemory()
+	for _, id := range []string{"first", "second"} {
+		if err := store.Save(ctx, sessionstore.Metadata{
+			ID: id, Status: sessionstore.StatusAwaitingRecovery, Detached: true,
+			AgentType: sessionstore.AgentClaude, AgentSessionID: id, Created: time.Now().UTC(),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	installed, calls := true, 0
+	a := &Adapter{Store: store, Manager: emptySessionManager{}, Workspace: workspace.NewMemStore(),
+		RecoveryCommandAvailable: func(binary string) bool {
+			if binary != "claude" {
+				t.Fatal(binary)
+			}
+			calls++
+			return installed
+		},
+	}
+	list, err := a.ListArchived(ctx)
+	if err != nil || len(list) != 2 || calls != 1 || list[0].RestoreState != RestoreStateReopenable {
+		t.Fatalf("list=%+v calls=%d err=%v", list, calls, err)
+	}
+	installed = false
+	if _, err := a.Recover(ctx, RecoverInput{ID: "first"}); !errors.Is(err, ErrFailedPrecondition) || calls != 2 {
+		t.Fatalf("recover=%v calls=%d", err, calls)
+	}
+	list, err = a.ListArchived(ctx)
+	if err != nil || len(list) != 2 || calls != 3 || !archivedToProto(list[0]).AgentMissing || !list[1].AgentMissing || list[0].RestoreState != RestoreStateReadOnly || list[1].RestoreState != RestoreStateReadOnly {
+		t.Fatalf("list=%+v calls=%d err=%v", list, calls, err)
+	}
+	rows, err := a.ListRecoverable(ctx)
+	if err != nil || len(rows) != 2 || rows[0].Recoverable || rows[0].NotRecoverable == "" || rows[0].NotRecoverable != list[0].RestoreStateReason {
+		t.Fatalf("rows=%+v err=%v", rows, err)
+	}
+	installed = true
+	rows, err = a.ListRecoverable(ctx)
+	if err != nil || len(rows) != 2 || !rows[0].Recoverable {
+		t.Fatalf("rows=%+v err=%v", rows, err)
 	}
 }

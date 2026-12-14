@@ -6,7 +6,7 @@ import { useLiveStreamStore } from "../stores/useLiveStreamStore";
 
 const { mockRefresh } = vi.hoisted(() => ({ mockRefresh: vi.fn().mockResolvedValue({ ok: true, addedEvents: 0 }) }));
 vi.mock("../hooks/useConversationSession", () => ({
-  refreshConversationSession: mockRefresh,
+  repairConversationSession: mockRefresh,
 }));
 
 /**
@@ -37,6 +37,9 @@ class FakeEventSource {
   }
   close() { this.closed = true; }
 
+  emit(type: string, data = "{}", lastEventId = "") {
+    for (const listener of this.listeners[type] ?? []) listener(new MessageEvent(type, { data, lastEventId }));
+  }
   open() {
     this.readyState = 1;
     this.onopen?.(new Event("open"));
@@ -49,13 +52,14 @@ class FakeEventSource {
 
 beforeEach(() => {
   FakeEventSource.instances = [];
-  mockRefresh.mockClear();
+  mockRefresh.mockReset().mockResolvedValue({ ok: true, addedEvents: 0 });
   useConversationStore.setState({ sessions: {} });
   useLiveStreamStore.setState({ status: "connecting", connectedGeneration: 0 });
   vi.useFakeTimers();
 });
 
 afterEach(() => {
+  Object.defineProperty(document, "hidden", { configurable: true, value: false });
   vi.useRealTimers();
 });
 
@@ -74,6 +78,62 @@ describe("live stream reconnection", () => {
     expect(mockRefresh).toHaveBeenCalledWith("s1");
   });
 
+  it("replaces a silent open stream and requests replay from the last real event", () => {
+    renderHook(() => { useGlobalEventStream({ createEventSource }); });
+    const source = FakeEventSource.instances[0]!;
+    expect(source.url).toContain("heartbeat=event");
+    act(() => {
+      source.open();
+      source.emit("heartbeat");
+      vi.advanceTimersByTime(30_000);
+      source.emit("session_activity", JSON.stringify({ id: 71, kind: "session_activity", session_id: "quiet", payload: {} }), "71");
+      vi.advanceTimersByTime(44_999);
+    });
+    expect(FakeEventSource.instances).toHaveLength(1);
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(source.closed).toBe(true);
+    expect(useLiveStreamStore.getState().status).toBe("reconnecting");
+    expect(FakeEventSource.instances[1]?.url).toContain("&last_event_id=71");
+    act(() => { FakeEventSource.instances[1]?.open(); });
+    expect(useLiveStreamStore.getState().status).toBe("open");
+  });
+
+  it("keeps quiet streams with regular pulses and older comment-only servers connected", () => {
+    const { unmount } = renderHook(() => { useGlobalEventStream({ createEventSource }); });
+    const source = FakeEventSource.instances[0]!;
+    act(() => {
+      source.open();
+      vi.advanceTimersByTime(120_000);
+      for (let i = 0; i < 8; i++) {
+        source.emit("heartbeat");
+        vi.advanceTimersByTime(15_000);
+      }
+    });
+    expect(FakeEventSource.instances).toHaveLength(1);
+    unmount();
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(FakeEventSource.instances).toHaveLength(1);
+    expect(source.listeners.heartbeat).toHaveLength(0);
+  });
+
+  it("waits for foreground before replacing an apparently open suspended stream", () => {
+    renderHook(() => { useGlobalEventStream({ createEventSource }); });
+    const source = FakeEventSource.instances[0]!;
+    act(() => {
+      source.open();
+      source.emit("heartbeat");
+      Object.defineProperty(document, "hidden", { configurable: true, value: true });
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(FakeEventSource.instances).toHaveLength(1);
+    act(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, value: false });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(source.closed).toBe(true);
+    expect(FakeEventSource.instances).toHaveLength(2);
+  });
+
   it("does not stack a second connection while the browser is still retrying", () => {
     renderHook(() => { useGlobalEventStream({ createEventSource }); });
 
@@ -82,6 +142,31 @@ describe("live stream reconnection", () => {
 
     expect(useLiveStreamStore.getState().status).toBe("reconnecting");
     expect(FakeEventSource.instances).toHaveLength(1);
+  });
+
+  it.each(["initial", "retry"])("retires a stalled %s handshake and stops the deadline on open", (phase) => {
+    renderHook(() => { useGlobalEventStream({ createEventSource }); });
+    const first = FakeEventSource.instances[0]!;
+    if (phase === "retry") {
+      act(() => {
+        first.open();
+        vi.advanceTimersByTime(100_000);
+        first.fail(CONNECTING);
+      });
+    }
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+      first.fail(CONNECTING);
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(first.closed).toBe(true);
+    expect(FakeEventSource.instances).toHaveLength(2);
+    act(() => {
+      FakeEventSource.instances[1]!.open();
+      vi.advanceTimersByTime(180_000);
+    });
+    expect(useLiveStreamStore.getState().status).toBe("open");
+    expect(FakeEventSource.instances).toHaveLength(2);
   });
 
   it("reopens the stream itself once the browser gives up", () => {

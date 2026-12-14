@@ -97,6 +97,16 @@ func TestBrowserCredentialJourneyThroughProtectedDriver(t *testing.T) { // [REQ:
 			http.Redirect(w, r, "/account", http.StatusSeeOther)
 			return
 		}
+		if r.URL.Path == "/api/tasks/pending" {
+			cookie, err := r.Cookie("fixture_auth")
+			if err != nil || cookie.Value != "fixture-private-cookie" || r.Method != http.MethodGet {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`[{"title":"fixture-private-account-data"},{"title":"fixture-private-account-data"}]`))
+			return
+		}
 		if r.URL.Path == "/account" {
 			cookie, err := r.Cookie("fixture_auth")
 			if err != nil || cookie.Value != "fixture-private-cookie" {
@@ -150,7 +160,7 @@ document.querySelector('#password').addEventListener('input', event => {
 	agent := "agent-run:" + runID
 	grant, err := manager.createGrant(ctx, "workspace-a", "owner-a", createGrantInput{
 		VaultID: fixtureGrant.VaultID, ItemID: item.ID, PrincipalType: "agent", PrincipalID: agent,
-		SelectorMode: "current_snapshot", Members: []string{agent}, Operations: []string{"inject", "use"},
+		SelectorMode: "current_snapshot", Members: []string{agent}, Operations: []string{"inject", "count_records:/api/tasks/pending"},
 		Target: page.URL, ExpiresAt: time.Now().Add(time.Minute),
 	})
 	if err != nil {
@@ -212,7 +222,10 @@ document.querySelector('#password').addEventListener('input', event => {
 	perform("browser/sessions", startInput, "foreign-workspace-proof", http.StatusUnauthorized)
 	perform("browser/sessions", startInput, "unbound-workspace-proof", http.StatusUnauthorized)
 	performForWorkspace("browser/sessions", startInput, proof, "workspace-b", http.StatusUnauthorized)
-	started := perform("browser/sessions", startInput, proof, http.StatusCreated)
+	automatic := startInput
+	automatic.GrantID, automatic.ItemID, automatic.Account = "", "", ""
+	perform("browser/sessions", automatic, "other-proof", http.StatusForbidden)
+	started := perform("browser/sessions", automatic, proof, http.StatusCreated)
 	var session struct {
 		ID         string `json:"session_id"`
 		DocumentID string `json:"document_id"`
@@ -227,6 +240,7 @@ document.querySelector('#password').addEventListener('input', event => {
 	}()
 
 	actions := "browser/sessions/" + session.ID + "/actions"
+	perform(actions, browserActionInput{Action: "count-records"}, proof, http.StatusForbidden)
 	perform(actions, browserActionInput{Action: "confirm"}, proof, http.StatusForbidden)
 	perform(actions, browserActionInput{Action: "submit"}, proof, http.StatusForbidden)
 	perform(actions, browserActionInput{Action: "fill"}, "other-proof", http.StatusForbidden)
@@ -300,6 +314,11 @@ document.querySelector('#password').addEventListener('input', event => {
 		}
 	}
 	perform(actions, browserActionInput{Action: "submit"}, proof, http.StatusForbidden)
+	summary := perform(actions, browserActionInput{Action: "count-records"}, proof, http.StatusOK)
+	var taskReceipt browserActionResult
+	if err := json.Unmarshal(summary, &taskReceipt); err != nil || taskReceipt.RecordCount == nil || *taskReceipt.RecordCount != 2 || taskReceipt.OperationClass != "protected_record_count" {
+		t.Fatal("missing record count")
+	}
 	startInput.DurationSeconds = 2
 	var idle struct {
 		ID string `json:"session_id"`

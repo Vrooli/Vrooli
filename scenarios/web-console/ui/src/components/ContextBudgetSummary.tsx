@@ -24,7 +24,7 @@ export function ContextBudgetSummary({ row }: { row: CompactCandidate }) {
       data-window-tokens={limitRecord.modelWindowTokens ?? "unknown"} data-window-source={limitRecord.modelWindowSource}
       data-compaction-tokens={limitRecord.compactionPointTokens ?? "unknown"} data-compaction-source={limitRecord.compactionPointSource}>
       {limitRecord.modelWindowTokens !== null && budget.progressPercent !== null ? <div role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, budget.progressPercent)} aria-label={`${budget.model ?? row.harness} context window usage`} className="h-1.5 overflow-hidden rounded bg-wc-default">
-        <div className="h-full rounded bg-wc-accent" style={{ width: `${Math.min(100, budget.progressPercent)}%` }} />
+        <svg aria-hidden="true" className="h-full w-full text-wc-accent" viewBox="0 0 100 1" preserveAspectRatio="none"><rect fill="currentColor" width={`${String(Math.min(100, budget.progressPercent))}%`} height="1" /></svg>
       </div> : null}
       <p>{limitRecord.model ? `${limitRecord.model}${limitRecord.modelSource ? ` · ${limitRecord.modelSource}` : ""} · ` : ""}{budget.usedTokens !== null ? `${t(strings.launcher.contextBudgetUsed)} ${shown(budget.usedTokens)} · ` : ""}{shown(limitRecord.modelWindowTokens)} {limitRecord.modelWindowSource !== "unknown" ? `· ${limitRecord.modelWindowSource}` : ""}</p>
       <p>{limitRecord.compactionPointTokens !== null ? `${t(strings.launcher.contextBudgetCompactsAt, { count: kTokens(limitRecord.compactionPointTokens) })}K` : t(strings.launcher.contextBudgetCompactionUnknown)}

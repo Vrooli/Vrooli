@@ -4,6 +4,147 @@
   "description": "Typed Secrets Manager broker commands for bounded credential use.",
   "groups": [
     {
+      "name": "browser",
+      "description": "Protected browser login with an authorized credential",
+      "commands": [
+        {
+          "name": "open",
+          "description": "Use the unique run grant for this origin or specify grant, item and account together",
+          "flags": [
+            {
+              "name": "grant-id",
+              "required": false,
+              "description": "Grant id"
+            },
+            {
+              "name": "item-id",
+              "required": false,
+              "description": "Item id"
+            },
+            {
+              "name": "account",
+              "required": false,
+              "description": "Username on the stored login"
+            },
+            {
+              "name": "origin",
+              "required": true,
+              "description": "Exact authorized HTTP(S) origin"
+            },
+            {
+              "name": "target-url",
+              "required": true,
+              "description": "Login URL on the authorized origin"
+            },
+            {
+              "name": "selectors",
+              "required": true,
+              "description": "JSON object mapping credential field names to CSS selectors"
+            },
+            {
+              "name": "submit-selector",
+              "required": false,
+              "description": "Submit selector"
+            },
+            {
+              "name": "success-selector",
+              "required": false,
+              "description": "Success selector"
+            },
+            {
+              "name": "duration-seconds",
+              "required": false,
+              "description": "Duration seconds"
+            },
+            {
+              "name": "workspace",
+              "required": false,
+              "description": "Workspace"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "browser.open"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "act",
+          "description": "Manage a protected login or count records with explicit permission",
+          "flags": [
+            {
+              "name": "session-id",
+              "required": true,
+              "description": "Session id"
+            },
+            {
+              "name": "action",
+              "required": true,
+              "description": "One of fill, clear, submit, confirm or count-records"
+            },
+            {
+              "name": "workspace",
+              "required": false,
+              "description": "Workspace"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "browser.act"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "close",
+          "description": "Close the protected browser session",
+          "flags": [
+            {
+              "name": "session-id",
+              "required": true,
+              "description": "Session id"
+            },
+            {
+              "name": "workspace",
+              "required": false,
+              "description": "Workspace"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "browser.close"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        }
+      ]
+    },
+    {
       "name": "broker",
       "description": "Grant-bound credential broker operations",
       "commands": [

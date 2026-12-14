@@ -33,6 +33,8 @@ export function ComposerStateChip({ sessionId, className }: { sessionId: string 
   const unreadCount = useConversationStore((state) => sessionId ? getSessionUnreadCount(state, sessionId) : 0);
   if (!sessionId) return null;
   const state = sessionAttentionState(activity?.state, unreadCount, activity?.confidence);
+  // Messages owns the ongoing work timer and last-output status.
+  if (state === "working" || state === "idle") return null;
   const label = t(LABEL[state]);
   return (
     <span

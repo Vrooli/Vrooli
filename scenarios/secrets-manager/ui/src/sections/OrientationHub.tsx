@@ -1,5 +1,6 @@
 import { Compass, Map } from "lucide-react";
-import { Button } from '@vrooli/react-component-library/Button/2.2.14';
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Button } from '@vrooli/react-component-library/Button/2';
 import { Skeleton } from "../components/ui/LoadingStates";
 import type { JourneyId } from "../features/journeys/journeySteps";
 
@@ -52,43 +53,43 @@ export const OrientationHub = ({
     <section className="grid gap-6 lg:grid-cols-[1fr,2fr]">
       {/* LEFT SIDE: Journey Navigation (Primary - F-pattern) */}
       <div className="space-y-4">
-        <div className="rounded-3xl border border-white/10 bg-white/5 p-4">
+        <div className="rounded-3xl border border-app-foreground/10 bg-app-foreground/5 p-4">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-semibold uppercase tracking-[0.3em] text-white/70">Journeys</h3>
-            <Compass className="h-4 w-4 text-white/60" />
+            <h3 className="text-sm font-semibold uppercase tracking-[0.3em] text-app-foreground/70">Journeys</h3>
+            <Compass className="h-4 w-4 text-app-foreground/60" />
           </div>
           <div className="grid gap-3">
             {journeyCards.map((card) => (
-              <button
+              <RclButton
                 key={card.id}
                 onClick={() => onJourneySelect(card.id as JourneyId)}
-                className={`w-full rounded-2xl border px-4 py-3 text-left transition hover:border-white/40 ${
-                  activeJourney === card.id ? "border-emerald-400 bg-emerald-500/10" : "border-white/10 bg-black/30"
+                className={`w-full rounded-2xl border px-4 py-3 text-left transition hover:border-app-foreground/40 ${
+                  activeJourney === card.id ? "border-app-success bg-app-success/10" : "border-app-foreground/10 bg-app-background/30"
                 }`}
               >
-                <div className="flex items-center justify-between text-xs uppercase tracking-[0.2em] text-white/60">
+                <div className="flex items-center justify-between text-xs uppercase tracking-[0.2em] text-app-foreground/60">
                   <span>{card.badge}</span>
                   <span>{card.primers[0]}</span>
                 </div>
-                <p className="mt-1 text-base font-semibold text-white">{card.title}</p>
-                <p className="text-sm text-white/60">{card.description}</p>
-              </button>
+                <p className="mt-1 text-base font-semibold text-app-foreground">{card.title}</p>
+                <p className="text-sm text-app-foreground/60">{card.description}</p>
+              </RclButton>
             ))}
           </div>
         </div>
       </div>
       {/* RIGHT SIDE: Journey Content (Secondary) */}
-      <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
+      <div className="rounded-3xl border border-app-foreground/10 bg-app-foreground/5 p-6">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-xs uppercase tracking-[0.3em] text-emerald-300">Guided Journey</p>
-            <h2 className="mt-1 text-2xl font-semibold text-white">
+            <p className="text-xs uppercase tracking-[0.3em] text-app-success">Guided Journey</p>
+            <h2 className="mt-1 text-2xl font-semibold text-app-foreground">
               {activeJourney ? activeJourneyCard?.title || "Journey" : "Get Started"}
             </h2>
           </div>
-          <div className="rounded-full border border-white/10 px-3 py-1 text-xs text-white/70">
+          <div className="rounded-full border border-app-foreground/10 px-3 py-1 text-xs text-app-foreground/70">
             {isLoading ? (
-              <Skeleton className="h-3 w-16" variant="text" />
+              <Skeleton className="h-3 w-16" variant="text"  />
             ) : (
               <>Updated {updatedAt ? new Date(updatedAt).toLocaleTimeString() : "—"}</>
             )}
@@ -96,10 +97,10 @@ export const OrientationHub = ({
         </div>
         {!activeJourney || journeySteps.length === 0 ? (
           <div className="mt-6">
-            <p className="text-white/70">Select a journey from the left to begin your guided experience.</p>
-            <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4">
-              <p className="text-sm text-white/60">
-                💡 <strong className="text-white">Tip:</strong> Start with the Orientation journey to get familiar with your security posture.
+            <p className="text-app-foreground/70">Select a journey from the left to begin your guided experience.</p>
+            <div className="mt-4 rounded-2xl border border-app-foreground/10 bg-app-foreground/5 p-4">
+              <p className="text-sm text-app-foreground/60">
+                💡 <strong className="text-app-foreground">Tip:</strong> Start with the Orientation journey to get familiar with your security posture.
               </p>
             </div>
           </div>
@@ -107,21 +108,21 @@ export const OrientationHub = ({
           <div className="mt-6 space-y-4">
             {isOrientation ? (
               <div className="flex items-center justify-between">
-                <p className="text-xs text-white/50">
+                <p className="text-xs text-app-foreground/50">
                   Step {journeyStep + 1} of {journeySteps.length}
                 </p>
-                <Map className="h-4 w-4 text-white/40" />
+                <Map className="h-4 w-4 text-app-foreground/40" />
               </div>
             ) : null}
             <div>
-              <h3 className="text-xl font-semibold text-white">{activeStep?.title}</h3>
-              <p className="mt-1 text-sm text-white/60">{activeStep?.description}</p>
+              <h3 className="text-xl font-semibold text-app-foreground">{activeStep?.title}</h3>
+              <p className="mt-1 text-sm text-app-foreground/60">{activeStep?.description}</p>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+            <div className="rounded-2xl border border-app-foreground/10 bg-app-background/20 p-4">
               {activeStep?.content}
             </div>
             {isOrientation ? (
-              <div className="flex items-center justify-between pt-4 border-t border-white/10">
+              <div className="flex items-center justify-between pt-4 border-t border-app-foreground/10">
                 <Button
                   variant="ghost"
                   size="sm"

@@ -409,9 +409,11 @@ func (s *Store) IsDemoted(key string) bool {
 // provenance can differ between correct runs; status, finding identities, and
 // the provider's maturity standing cannot.
 type normalizedVerdict struct {
-	Status     string
-	FindingSet []string
-	Standing   string
+	Status                 string
+	FindingSet             []string
+	Standing               string
+	ProviderGate           string
+	ProviderGateFindingIDs []string
 }
 
 // Equivalent compares the normalized validation verdict rather than the
@@ -444,6 +446,13 @@ func Diff(cached, fresh phases.ExecutionResult) string {
 	}
 	if before.Standing != after.Standing {
 		parts = append(parts, "maturity standing changed")
+	}
+
+	if before.ProviderGate != after.ProviderGate {
+		parts = append(parts, fmt.Sprintf("provider gate %s -> %s", before.ProviderGate, after.ProviderGate))
+	}
+	if !reflect.DeepEqual(before.ProviderGateFindingIDs, after.ProviderGateFindingIDs) {
+		parts = append(parts, "provider gate finding attribution changed")
 	}
 
 	added, removed := diffSets(before.FindingSet, after.FindingSet)
@@ -519,7 +528,15 @@ func quoteOrNone(s string) string {
 }
 
 func normalized(result phases.ExecutionResult) normalizedVerdict {
-	verdict := normalizedVerdict{Status: strings.TrimSpace(result.Status), Standing: assessmentStanding(result)}
+	verdict := normalizedVerdict{Status: strings.TrimSpace(result.Status), Standing: assessmentStanding(result), ProviderGate: "unrecorded"}
+	if result.ProviderGateApplied != nil {
+		verdict.ProviderGate = "not applied"
+		if *result.ProviderGateApplied {
+			verdict.ProviderGate = "applied"
+		}
+	}
+	verdict.ProviderGateFindingIDs = append([]string(nil), result.ProviderGateFindingIDs...)
+	sort.Strings(verdict.ProviderGateFindingIDs)
 	for _, finding := range result.Findings {
 		if finding == nil {
 			continue

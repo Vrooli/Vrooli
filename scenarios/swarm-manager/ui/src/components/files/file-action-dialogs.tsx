@@ -8,7 +8,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Drawer } from "../ui/drawer";
 import { ConfirmDialog } from "../ui/confirm-dialog";
-import { Input } from "../ui/input";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { useFileService } from "../../contexts/FileServiceContext";
 import type { FileActionType } from "./entity-file-browser";
 import type { BacklogFile } from "../../types";
@@ -56,7 +56,7 @@ export function FileActionDialogs({
           <div className="space-y-4 p-4">
             <div className="text-sm text-slate-300">
               <p className="text-xs uppercase tracking-wide text-slate-500">Source</p>
-              <p className="mt-1 break-all rounded-lg bg-slate-800/60 px-3 py-2">{activeAction.target.path}</p>
+              <p className="mt-1 break-all rounded-lg bg-app-surface-muted/60 px-3 py-2">{activeAction.target.path}</p>
             </div>
             <div className="space-y-2">
               <label className="text-xs uppercase tracking-wide text-slate-500">

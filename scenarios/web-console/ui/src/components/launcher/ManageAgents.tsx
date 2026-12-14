@@ -8,9 +8,9 @@ import { useCallback, useRef } from "react";
 import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { FullPageDrawer } from "@vrooli/react-component-library/FullPageDrawer/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
-import { Card } from "@vrooli/react-component-library/Card";
-import { Switch } from "@vrooli/react-component-library/Switch";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
+import { Card } from "@vrooli/react-component-library/Card/1";
+import { Switch } from "@vrooli/react-component-library/Switch/1";
 import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import { useTranslation } from "react-i18next";
 
@@ -36,6 +36,7 @@ import { useListReorder } from "./useListReorder";
 export type ManagePage = "list" | { agentId: string } | null;
 
 export interface ManageAgentsProps {
+  returnLabel?: string;
   page: ManagePage;
   onPage: (page: ManagePage) => void;
   returnFocusRef: React.RefObject<HTMLButtonElement | null>;
@@ -68,7 +69,7 @@ export function ManageAgents(props: ManageAgentsProps) {
   const hidden = prefs?.hiddenAgentIds ?? [];
   const detail = page !== null && page !== "list" ? cards.find((card) => card.agentID === page.agentId) ?? null : null;
   const close = () => { onPage(null); reorder.reset(); };
-  const back = () => { if (detail) onPage("list"); else close(); };
+  const back = () => { if (detail && !props.returnLabel) onPage("list"); else close(); };
 
   const stateOf = (card: AgentCard) => harnessState(card, updates.updates[card.agentID], updates.loading);
   const ready = cards.filter((card) => stateOf(card) === "update_ready" && harnessAction("update_ready", updates.updates[card.agentID]) === "update");
@@ -86,8 +87,8 @@ export function ManageAgents(props: ManageAgentsProps) {
   const items = reordering ? reorder.items : cards;
   return (
     <FullPageDrawer avoidKeyboard open={page !== null} onClose={close} title={detail ? detail.label : t(strings.launcher.manageAgents)}
-      closeLabel={t(strings.launcher.backToLauncher)} centerTitle returnFocusRef={returnFocusRef} testId="launcher-agent-management" panelClassName="wc-rcl-theme wc-launcher-panel md:mx-auto md:max-w-3xl"
-      headerLeading={<IconButton data-testid="launcher-management-back" aria-label={detail ? t(strings.launcher.backToManage) : t(strings.launcher.backToLauncher)} onClick={back}><ChevronLeft aria-hidden className="rtl:rotate-180" /></IconButton>}>
+      closeLabel={props.returnLabel ?? t(strings.launcher.backToLauncher)} centerTitle returnFocusRef={returnFocusRef} testId="launcher-agent-management" panelClassName="wc-rcl-theme wc-launcher-panel md:mx-auto md:max-w-3xl"
+      headerLeading={<IconButton data-testid="launcher-management-back" aria-label={props.returnLabel ?? (detail ? t(strings.launcher.backToManage) : t(strings.launcher.backToLauncher))} onClick={back}><ChevronLeft aria-hidden className="rtl:rotate-180" /></IconButton>}>
       {detail ? (
         <ManageAgentDetail card={detail} targetId={target.id} targetKind={target.kind} updates={updates} usage={usages[detail.agentID]} usageLoading={usageLoading}
           declared={declaredWindows(detail.agentID)} installs={installs} canInstall={canInstall} />

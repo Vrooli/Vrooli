@@ -71,11 +71,14 @@ func TestManifestCatalogsLocalSubcommandTreesAndArgumentShapes(t *testing.T) {
 		t.Fatalf("parse manifest: %v", err)
 	}
 	want := map[string]map[string][]string{
+		"policy": {
+			"replay": []string{"scenario", "run-id", "proposal", "json"},
+			"budget": []string{"miss-limit", "confidence", "cohorts", "looks", "illustrative-pairs", "observed-pairs", "observed-misses", "json"},
+		},
 		"registry":          {"build": []string{"scenario", "q"}},
 		"requirements":      {"sync": []string{"dir", "scenario", "command"}},
 		"phases":            {"list": []string{"json"}, "inspect": []string{"phase", "json"}, "applicability": []string{"target", "phase", "preset", "json"}, "plan": []string{"target", "preset", "phase", "skip", "json"}, "scaffold": []string{"phase", "provider", "docs-out", "maturity-out"}},
 		"fleet":             {"status": []string{"json", "window-days", "roster"}},
-		"playbooks-seed":    {"apply": []string{"scenario", "retain"}, "cleanup": []string{"scenario", "token"}},
 		"provider-contract": {"check": []string{"phase_or_provider", "scenario", "restart", "no-restart", "timeout", "json"}, "scan": []string{"phase_or_provider", "json", "target", "timeout", "restart"}},
 	}
 	for groupName, commands := range want {
@@ -119,7 +122,7 @@ func TestManifestCatalogsLocalSubcommandTreesAndArgumentShapes(t *testing.T) {
 			}
 		}
 	}
-	for _, flatCommand := range []string{"registry", "requirements", "provider-contract", "phases", "fleet", "playbooks-seed"} {
+	for _, flatCommand := range []string{"registry", "requirements", "provider-contract", "phases", "fleet"} {
 		group := m.FindGroup("runtime-root")
 		for _, command := range group.Commands {
 			if command.Name == flatCommand {

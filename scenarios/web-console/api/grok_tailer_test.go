@@ -221,3 +221,108 @@ func TestGrokTailer_CapturesAgentInfoFromSummary(t *testing.T) {
 	}
 	t.Fatal("agent info was not captured from summary.json")
 }
+
+func grokChunk(id, kind, text string) string {
+	return fmt.Sprintf(`{"method":"session/update","params":{"sessionId":%q,"update":{"sessionUpdate":%q,"content":{"type":"text","text":%q}}}}`+"\n", id, kind, text)
+}
+
+func TestGrokStreamRestartMidTurn(t *testing.T) {
+	t.Setenv("WC_SESSION_STATE_ROOT", t.TempDir())
+	srv, sess := newCodexTailerTestServer(t)
+	srv.agentCheckpointStore = NewInMemoryAgentTranscriptCheckpointStore()
+	path, f := newGrokTranscript(t, sess.ID, "thread")
+	if _, err := f.WriteString(grokChunk("thread", "user_message_chunk", "question") + grokChunk("thread", "agent_message_chunk", "first ") + "{}\n"); err != nil {
+		t.Fatal(err)
+	}
+	reader := NewGrokTailer(srv)
+	reader.scanForNewFiles()
+	reader.Stop()
+	if cp, ok, err := srv.agentCheckpointStore.Get(context.Background(), grokSource, path); err != nil || ok && cp.Cursor != "0" {
+		t.Fatalf("checkpoint skipped unpublished turn: %+v %v", cp, err)
+	}
+	if _, err := f.WriteString(grokChunk("thread", "agent_message_chunk", "second") + grokChunk("thread", "turn_completed", "")); err != nil {
+		t.Fatal(err)
+	}
+	next := NewGrokTailer(srv)
+	defer next.Stop()
+	next.scanForNewFiles()
+	events := waitForEventCount(t, srv.conversations, sess.ID, 2, 3*time.Second).Events
+	if len(events) != 2 || events[0].Text != "question" || events[1].Text != "first second" {
+		t.Fatal(events)
+	}
+}
+
+func TestGrokStreamChunks(t *testing.T) {
+	source := &grokTranscriptSource{}
+	path := filepath.Join(t.TempDir(), "thread", "updates.jsonl")
+	// The second chunk can be read on a different goroutine after a rescan.
+	ready := make(chan struct{})
+	release := make(chan struct{})
+	defer close(release)
+	go func() {
+		_, _ = source.DecodeLine(path, []byte(grokChunk("thread", "agent_message_chunk", "one")))
+		close(ready)
+		<-release
+	}()
+	<-ready
+	for _, line := range []string{grokChunk("foreign", "agent_message_chunk", "unrelated"), grokChunk("foreign", "turn_completed", ""), grokChunk("thread", "agent_message_chunk", "two")} {
+		if events, err := source.DecodeLine(path, []byte(line)); err != nil || len(events) != 1 || !events[0].Ignored || events[0].Commit {
+			t.Fatalf("unexpected intermediate events: %+v %v", events, err)
+		}
+	}
+	events, err := source.DecodeLine(path, []byte(grokChunk("thread", "turn_completed", "")))
+	if err != nil || len(events) != 1 || events[0].Text != "onetwo" {
+		t.Fatalf("%+v %v", events, err)
+	}
+}
+
+// A lost cursor must neither duplicate committed turns nor collapse deliberate
+// repeats. Rebuild the store to discard the process-local text dedup cache.
+func TestGrokTailerRepeatedTurnsAndLostCheckpoint(t *testing.T) {
+	t.Setenv("WC_SESSION_STATE_ROOT", t.TempDir())
+	srv, sess := newCodexTailerTestServer(t)
+	db := setupTestDB(t)
+	_, f := newGrokTranscript(t, sess.ID, "thread")
+	for range 2 {
+		grokTurn(t, f, "thread", "continue", "done")
+	}
+	ctx := context.Background()
+	id := sess.ID
+	for pass := range 3 {
+		if pass == 2 {
+			replacement, err := srv.sessions.Create(ctx, "", 80, 24, "", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			id = replacement.ID
+			if err := srv.conversations.CopySession(ctx, sess.ID, id); err != nil {
+				t.Fatal(err)
+			}
+			_, copied := newGrokTranscript(t, id, "thread")
+			// Replay two copied turns followed by one more intentional repeat.
+			for range 3 {
+				grokTurn(t, copied, "thread", "continue", "done")
+			}
+		}
+
+		srv.conversations = NewConversationStoreWithRepository(NewSQLConversationRepository(db))
+		srv.agentCheckpointStore = NewInMemoryAgentTranscriptCheckpointStore()
+		reader := NewGrokTailer(srv)
+		reader.scanForNewFiles()
+		reader.Stop()
+		events := srv.conversations.ListSession(ctx, id).Events
+		wantCount := 4
+		if pass == 2 {
+			wantCount = 6
+		}
+		if len(events) != wantCount {
+			t.Fatalf("pass %d: expected %d messages, got %d", pass, wantCount, len(events))
+		}
+		for i := range events {
+			want := []string{"continue", "done"}[i%2]
+			if events[i].Text != want {
+				t.Fatalf("message %d: %q", i, events[i].Text)
+			}
+		}
+	}
+}

@@ -9,10 +9,10 @@ import {
 import { strings } from "../../consts/strings";
 import { toErrorInfo, type ErrorInfo } from "../../lib/errors";
 import { useHandoffRuleMutations, useHandoffRules } from "../../hooks/useHandoffRules";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import ErrorBanner from "../ErrorBanner";
 
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";
 import { SettingsIntro } from "./primitives";
 

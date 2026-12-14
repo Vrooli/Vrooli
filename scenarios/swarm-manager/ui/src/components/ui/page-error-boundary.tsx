@@ -124,7 +124,7 @@ export class PageErrorBoundary extends Component<PageErrorBoundaryProps, PageErr
             <h2 className="mt-4 text-xl font-semibold text-slate-100">
               {isStaleChunk ? "A new version is available" : `${pageName} encountered an error`}
             </h2>
-            <p className="mt-2 text-slate-400">
+            <p className="mt-2 text-app-muted-foreground">
               {isStaleChunk
                 ? "Swarm Manager was updated while this tab was open. Reload to pick up the new version."
                 : "Something went wrong while loading this page. You can try again or navigate to a different section."}

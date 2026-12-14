@@ -11,7 +11,10 @@ import (
 )
 
 const (
-	swarmServiceCredentialIdentity = "scenario-authenticator/service-principal/swarm-manager/agent-manager"
+	swarmServicePrincipal          = "swarm-manager"
+	swarmServiceAudience           = "scenario-authenticator:agent-manager"
+	swarmServiceScope              = "agent-manager:write"
+	swarmServiceCredentialIdentity = "scenario-authenticator/service-principal/" + swarmServicePrincipal + "/agent-manager"
 	swarmServiceCredentialField    = "credential"
 	serviceTokenRefreshMargin      = 2 * time.Minute
 )
@@ -44,11 +47,16 @@ func serviceCreateRunAuthorization(ctx context.Context) (string, bool) {
 }
 
 func defaultServiceTokens() *servicetoken.Tokens {
+	return newServiceTokens(credentialauthority.ServiceCredential(swarmServiceCredentialIdentity, swarmServiceCredentialField))
+}
+
+func newServiceTokens(credential servicetoken.CredentialSource, options ...servicetoken.Option) *servicetoken.Tokens {
 	return servicetoken.New(servicetoken.Config{
 		Name:          "swarm-manager agent-manager",
-		Credential:    credentialauthority.ServiceCredential(swarmServiceCredentialIdentity, swarmServiceCredentialField),
+		Credential:    credential,
+		Expect:        servicetoken.ExpectIdentity(swarmServicePrincipal, swarmServiceAudience, swarmServiceScope),
 		RefreshMargin: serviceTokenRefreshMargin,
-	})
+	}, options...)
 }
 
 var errServiceIdentityUnavailable = errors.New("swarm-manager service identity unavailable")

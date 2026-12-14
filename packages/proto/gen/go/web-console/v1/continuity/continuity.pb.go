@@ -887,8 +887,10 @@ type SearchRequest struct {
 	AgentSessionId string                 `protobuf:"bytes,8,opt,name=agent_session_id,json=agentSessionId,proto3" json:"agent_session_id,omitempty"`
 	Title          string                 `protobuf:"bytes,9,opt,name=title,proto3" json:"title,omitempty"`
 	TopicSummary   string                 `protobuf:"bytes,10,opt,name=topic_summary,json=topicSummary,proto3" json:"topic_summary,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Applied before ranking, counts and pagination. Empty includes every role.
+	Role          string `protobuf:"bytes,11,opt,name=role,proto3" json:"role,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SearchRequest) Reset() {
@@ -987,6 +989,13 @@ func (x *SearchRequest) GetTitle() string {
 func (x *SearchRequest) GetTopicSummary() string {
 	if x != nil {
 		return x.TopicSummary
+	}
+	return ""
+}
+
+func (x *SearchRequest) GetRole() string {
+	if x != nil {
+		return x.Role
 	}
 	return ""
 }
@@ -1624,7 +1633,7 @@ const file_web_console_v1_continuity_continuity_proto_rawDesc = "" +
 	"\aaliases\x18\x0f \x03(\v2..vrooli.web_console.v1.continuity.CatalogAliasR\aaliases\"~\n" +
 	"\x13ListCatalogResponse\x12I\n" +
 	"\arecords\x18\x01 \x03(\v2/.vrooli.web_console.v1.continuity.CatalogRecordR\arecords\x12\x1c\n" +
-	"\ttruncated\x18\x02 \x01(\bR\ttruncated\"\xbe\x02\n" +
+	"\ttruncated\x18\x02 \x01(\bR\ttruncated\"\xd2\x02\n" +
 	"\rSearchRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12#\n" +
 	"\rcreated_after\x18\x02 \x01(\tR\fcreatedAfter\x12\x1d\n" +
@@ -1638,7 +1647,8 @@ const file_web_console_v1_continuity_continuity_proto_rawDesc = "" +
 	"\x10agent_session_id\x18\b \x01(\tR\x0eagentSessionId\x12\x14\n" +
 	"\x05title\x18\t \x01(\tR\x05title\x12#\n" +
 	"\rtopic_summary\x18\n" +
-	" \x01(\tR\ftopicSummary\"\xfa\x01\n" +
+	" \x01(\tR\ftopicSummary\x12\x12\n" +
+	"\x04role\x18\v \x01(\tR\x04role\"\xfa\x01\n" +
 	"\vSearchMatch\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12\x1d\n" +
 	"\n" +

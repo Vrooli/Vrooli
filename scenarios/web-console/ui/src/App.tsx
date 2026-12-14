@@ -1,3 +1,4 @@
+import { usePhoneInstall } from "./components/usePhoneInstall";
 // DOC: docs/concepts/ARCHITECTURE.md#system-layers
 import { lazy, Profiler, Suspense, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -6,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { fetchHealth } from "./api/health";
 import { HEALTH_RETRY_COUNT, HEALTH_RETRY_DELAY_MS } from "./consts/config";
 import { HandednessProvider } from "@vrooli/react-component-library/useHandedness";
-import ErrorBoundary from "./components/ErrorBoundary";
+import ErrorBoundary from "./components/AppErrorBoundary";
 import { useWorkspaceStore } from "./stores/useWorkspaceStore";
 import {
   audioUnavailableBanner,
@@ -117,7 +118,9 @@ export default function App() {
    * notch and told Workspace to skip it via a `topSafeAreaReserved` prop — and
    * nothing arbitrated between them. One region, one owner, one arbitration.
    */
+  const install = usePhoneInstall();
   const appBanners: MaybeBanner[] = [
+    install.banner,
     showBanner &&
       connectionBanner(t, {
         retrying: isFetching,
@@ -136,9 +139,9 @@ export default function App() {
     // applied on top of it by the library and is not this setting's concern.
     <HandednessProvider value={handedness}>
     <ErrorBoundary region="app">
-      {/* The top edge needs no sliver: `TopSafeArea` is the sticky edge bar
-          iOS 26 samples there, and a strip 10px or thinner is ignored by
-          WebKit's sampler anyway (docs/guides/ADAPTIVE_CHROME.md). */}
+      {install.guide}
+      {/* Keep the installed app's edge sample independent of sheets and header layout. */}
+      <div className="wc-ios-status-sample" aria-hidden="true" />
       <div className="wc-ios-tint-edge wc-ios-tint-edge-bottom" aria-hidden="true" />
 
       {/* Always render workspace — even during initial load or error */}

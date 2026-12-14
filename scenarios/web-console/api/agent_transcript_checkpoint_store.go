@@ -8,18 +8,13 @@ import (
 	"time"
 
 	"web-console/internal/dbx"
+	"web-console/internal/tailer"
 )
 
 // AgentTranscriptCheckpoint is a per-source ingestion cursor for all agent
 // transcript adapters. Cursor is an opaque, source-defined string: a byte
 // offset for append-only JSONL, or a JSON high-water mark for reconciliation.
-type AgentTranscriptCheckpoint struct {
-	Source    string
-	SourceKey string
-	SessionID string // owning web-console session id
-	Cursor    string
-	UpdatedAt time.Time
-}
+type AgentTranscriptCheckpoint = tailer.Checkpoint
 
 // AgentTranscriptCheckpointStore persists ingestion cursors keyed by
 // (source, source_key). Both a SQLite-backed (production) and in-memory (test)
@@ -68,18 +63,45 @@ func (s *SQLAgentTranscriptCheckpointStore) Get(ctx context.Context, source, sou
 	return cp, true, nil
 }
 
-func (s *SQLAgentTranscriptCheckpointStore) Save(ctx context.Context, checkpoint AgentTranscriptCheckpoint) error {
-	updatedAt := checkpoint.UpdatedAt
-	if updatedAt.IsZero() {
-		updatedAt = time.Now().UTC()
-	}
-	_, err := s.db.ExecContext(ctx, `
+const upsertTranscriptCheckpoint = `
 		INSERT INTO agent_transcript_checkpoints (source, source_key, web_console_session_id, cursor, updated_at)
 		VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT(source, source_key) DO UPDATE SET
 			web_console_session_id = excluded.web_console_session_id,
 			cursor = excluded.cursor,
-			updated_at = excluded.updated_at`,
+			updated_at = excluded.updated_at`
+
+func (s *SQLAgentTranscriptCheckpointStore) SaveBatch(ctx context.Context, checkpoints []AgentTranscriptCheckpoint) error {
+	if len(checkpoints) == 1 {
+		return s.Save(ctx, checkpoints[0])
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	stmt, err := tx.PrepareContext(ctx, upsertTranscriptCheckpoint)
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+	for _, cp := range checkpoints {
+		if cp.UpdatedAt.IsZero() {
+			cp.UpdatedAt = time.Now().UTC()
+		}
+		if _, err := stmt.ExecContext(ctx, cp.Source, cp.SourceKey, cp.SessionID, cp.Cursor, formatTime(cp.UpdatedAt)); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *SQLAgentTranscriptCheckpointStore) Save(ctx context.Context, checkpoint AgentTranscriptCheckpoint) error {
+	updatedAt := checkpoint.UpdatedAt
+	if updatedAt.IsZero() {
+		updatedAt = time.Now().UTC()
+	}
+	_, err := s.db.ExecContext(ctx, upsertTranscriptCheckpoint,
 		checkpoint.Source,
 		checkpoint.SourceKey,
 		checkpoint.SessionID,

@@ -19,8 +19,9 @@ describe("small API domain wrappers", () => {
 
     await expect(continuity.getContinuityHealth()).resolves.toEqual({ orphanConversations: 7, orphanCheckpoints: 8, orphanWorkspacePanes: 9, uncatalogedConversations: 10 });
     await expect(continuity.getContinuityReceipt("op")).resolves.toMatchObject({ operationId: "op", completedAt: "b" });
-    await expect(continuity.searchLocalContinuity("x", { after: "a", agentType: "codex", cwd: "/tmp", state: "active", limit: 4, sessionId: "s", agentSessionId: "as", title: "t", topicSummary: "summary" })).resolves.toMatchObject({ matches: [{ sequence: 4 }], totalMatches: 1 });
-    expect(search).toHaveBeenCalledWith(expect.objectContaining({ query: "x", createdAfter: "a", lifecycleState: "active", limit: 4, topicSummary: "summary" }));
+    const { signal } = new AbortController();
+    await expect(continuity.searchLocalContinuity("x", { signal, role: "user", after: "a", agentType: "codex", cwd: "/tmp", state: "active", limit: 4, sessionId: "s", agentSessionId: "as", title: "t", topicSummary: "summary" })).resolves.toMatchObject({ matches: [{ sequence: 4 }], totalMatches: 1 });
+    expect(search).toHaveBeenCalledWith(expect.objectContaining({ query: "x", role: "user", createdAfter: "a", lifecycleState: "active", limit: 4, topicSummary: "summary" }), { signal });
   });
 
   it("maps group-template defaults, role modes, upserts, and deletes", async () => {

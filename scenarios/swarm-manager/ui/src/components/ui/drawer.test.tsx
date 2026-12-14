@@ -3,7 +3,7 @@ import { screen, fireEvent } from "@testing-library/react";
 import { renderWithProviders as renderWithCanonicalProviders } from "../../test-utils/renderWithProviders";
 import { Drawer } from "./drawer";
 
-// jsdom doesn't provide matchMedia (needed by useIsMobile).
+// jsdom doesn't provide matchMedia (needed by the shared media query).
 beforeAll(() => {
   Object.defineProperty(window, "matchMedia", {
     writable: true,

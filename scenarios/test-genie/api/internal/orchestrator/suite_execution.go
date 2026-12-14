@@ -31,7 +31,6 @@ import (
 	"test-genie/internal/orchestrator/requirements"
 	"test-genie/internal/orchestrator/runnability"
 	"test-genie/internal/orchestrator/targetruntime"
-	"test-genie/internal/playbooksclaims"
 	"test-genie/internal/selfidentity"
 	"test-genie/internal/shared"
 	sharedevidence "test-genie/internal/shared/evidence"
@@ -128,7 +127,6 @@ type SuiteOrchestrator struct {
 	phaseToggles  *phaseToggleStore
 	newRuntime    func(name, scenarioDir string) *targetruntime.Manager
 	readiness     *providerreadiness.Manager
-	claims        *playbooksclaims.Service
 	demand        demand.LeaseClient
 	capacity      PhaseCapacityBroker
 	costEstimator PhaseCostEstimator
@@ -139,7 +137,7 @@ type SuiteOrchestrator struct {
 // Implementations own the shared host ledger; the orchestrator only decides
 // whether a measured phase may join a concurrent batch.
 type PhaseCapacityBroker interface {
-	Acquire(context.Context, string, int64, int64) (sharedcapacity.Lease, sharedcapacity.Verdict, error)
+	Admit(context.Context, sharedcapacity.Work) (sharedcapacity.RenewableLease, sharedcapacity.Verdict, error)
 }
 
 // PhaseCostEstimator supplies reliable historical sizing for admission.
@@ -160,15 +158,6 @@ type PhaseDurationEstimator interface {
 // reason; it does not infer freshness from elapsed test time.
 type PhaseCalibrationPlanner interface {
 	CalibrationDecision(context.Context, string, []string, string) (forceSerial bool, reason string)
-}
-
-// SetClaims wires the playbooks-claims service used by the playbooks phase
-// to guard against concurrent runs against the same scenario.
-func (o *SuiteOrchestrator) SetClaims(svc *playbooksclaims.Service) {
-	if o == nil {
-		return
-	}
-	o.claims = svc
 }
 
 // SetDemandLeaseClient wires the control-plane demand transport used to keep
@@ -1187,18 +1176,17 @@ func (o *SuiteOrchestrator) finalizeExecution(
 	result := prepared.result
 	result.RunID = prepared.runID
 	result.CompletedAt = time.Now().UTC()
-	// The explicit verdict supersedes the binary flag. PARTIAL remains a
-	// successful runnability outcome, but NOT_EVALUATED is non-passing even when
-	// another phase is merely partial.
-	result.Verdict = computeSuiteVerdict(phaseResults, prepared.plan.Selected)
-	if result.FailureReason != "" {
-		result.Verdict = SuiteVerdictFail
-	}
-	result.Success = suiteVerdictIsSuccessful(result.Verdict)
-	_ = anyFailure // verdict derives failure from phase statuses (skips ≠ failures)
+	phaseResults = recordMissingPhaseResults(phaseResults, prepared.plan.Selected)
 	result.Phases = phaseResults
 	resultViews := buildPhaseResultViews(prepared.runLogDir, phaseResults)
 	result.PhaseSummary = summarizePhaseViews(resultViews)
+	// PARTIAL is useful diagnostic evidence but cannot satisfy a gate-quality request.
+	result.Verdict = projectTerminalVerdict(computeSuiteVerdict(phaseResults, prepared.plan.Selected), result.PhaseSummary)
+	if result.FailureReason != "" {
+		result.Verdict = SuiteVerdictFail
+	}
+	result.Success = suiteVerdictIsSuccessful(result.Verdict, req.RequireGateQuality)
+	_ = anyFailure // verdict derives failure from phase statuses (skips ≠ failures)
 	result.WarningSummary = buildWarningSummaryFromViews(prepared.env.RunID, resultViews)
 	// A run may spend long enough executing that another agent changes relevant
 	// inputs. That does not invalidate any stored baseline; it simply means this
@@ -1364,6 +1352,7 @@ func CompactTerminalSnapshot(result *SuiteExecutionResult) *SuiteExecutionResult
 			Name:                 phase.Name,
 			Status:               phase.Status,
 			DurationSeconds:      phase.DurationSeconds,
+			DurationMilliseconds: phase.DurationMilliseconds,
 			Error:                phase.Error,
 			Classification:       phase.Classification,
 			ClassificationSource: phase.ClassificationSource,
@@ -2001,15 +1990,19 @@ func selectPhases(defs []phases.Definition, presets map[string][]string, req Sui
 				notices.Skipped = append(notices.Skipped, phaseDisableNotice{Name: def.Name.String(), Toggle: toggle})
 				continue
 			}
-			if toggle, disabled := isDisabled(def.Name.Key()); disabled && explicitRequest {
-				notices.Explicit = append(notices.Explicit, phaseDisableNotice{Name: def.Name.String(), Toggle: toggle})
-			}
 			resolved = append(resolved, def)
 		}
 	}
 
 	filtered, requestedSkipNotices := applySkipFilters(resolved, req.Skip)
 	notices.Skipped = append(notices.Skipped, requestedSkipNotices...)
+	if len(req.Phases) > 0 {
+		for _, def := range filtered {
+			if toggle, disabled := isDisabled(def.Name.Key()); disabled {
+				notices.Explicit = append(notices.Explicit, phaseDisableNotice{Name: def.Name.String(), Toggle: toggle})
+			}
+		}
+	}
 	return filtered, presetUsed, notices, nil
 }
 
@@ -2144,24 +2137,26 @@ func (o *SuiteOrchestrator) completePhaseRun(
 	}
 
 	result := PhaseExecutionResult{
-		Name:                 run.definition.Name.String(),
-		Status:               status,
-		StartedAt:            run.start.UTC(),
-		CompletedAt:          time.Now().UTC(),
-		DurationSeconds:      duration,
-		DurationMilliseconds: durationMs,
-		LogPath:              displayLogPath,
-		Error:                errMsg,
-		Classification:       classification,
-		ClassificationSource: classificationSource,
-		Remediation:          remediation,
-		Observations:         report.Observations,
-		Findings:             report.Findings,
-		Assessment:           report.Assessment,
-		NativeDetail:         report.NativeDetail,
-		Metrics:              report.Metrics,
-		PhasePresentation:    report.PhasePresentation,
-		FindingsSummary:      report.FindingsSummary,
+		Name:                   run.definition.Name.String(),
+		Status:                 status,
+		StartedAt:              run.start.UTC(),
+		CompletedAt:            time.Now().UTC(),
+		DurationSeconds:        duration,
+		DurationMilliseconds:   durationMs,
+		LogPath:                displayLogPath,
+		Error:                  errMsg,
+		Classification:         classification,
+		ClassificationSource:   classificationSource,
+		Remediation:            remediation,
+		Observations:           report.Observations,
+		Findings:               report.Findings,
+		Assessment:             report.Assessment,
+		NativeDetail:           report.NativeDetail,
+		ProviderGateApplied:    report.ProviderGateApplied,
+		ProviderGateFindingIDs: report.ProviderGateFindingIDs,
+		Metrics:                report.Metrics,
+		PhasePresentation:      report.PhasePresentation,
+		FindingsSummary:        report.FindingsSummary,
 	}
 	if status == phaseStatusFailed && classification == phases.FailureClassTimeout {
 		result.Findings = append(result.Findings, &architecturev1.ArchitectureFinding{
@@ -2257,7 +2252,9 @@ type findingsArtifactPhase struct {
 	Assessment    *commonv1.MaturityAssessment          `json:"assessment,omitempty"`
 	// NativeDetail is the original typed protobuf envelope, not interpreted or
 	// filtered by Test Genie. Consumers decode its type_url and value together.
-	NativeDetail *anypb.Any `json:"nativeDetail,omitempty"`
+	NativeDetail           *anypb.Any `json:"nativeDetail,omitempty"`
+	ProviderGateApplied    *bool      `json:"providerGateApplied,omitempty"`
+	ProviderGateFindingIDs []string   `json:"providerGateFindingIds,omitempty"`
 	// PhasePresentation + FindingsSummary carry the per-phase standing (Phase
 	// Capability Contract) so `test-genie runs findings <run-id>` renders the same
 	// standing on demand. Additive and omitempty — architecture-cartographer's
@@ -2283,16 +2280,18 @@ func (o *SuiteOrchestrator) writeFindingsArtifact(scenarioDir, scenario, runID, 
 	}
 	for _, res := range results {
 		artifact.Phases = append(artifact.Phases, findingsArtifactPhase{
-			Name:              res.Name,
-			Status:            res.Status,
-			FindingSource:     res.FindingSource,
-			Findings:          res.Findings,
-			Assessment:        res.Assessment,
-			NativeDetail:      res.NativeDetail,
-			PhasePresentation: res.PhasePresentation,
-			FindingsSummary:   res.FindingsSummary,
-			CacheHit:          res.CacheHit,
-			CacheSourceRunID:  res.CacheSourceRunID,
+			Name:                   res.Name,
+			Status:                 res.Status,
+			FindingSource:          res.FindingSource,
+			Findings:               res.Findings,
+			Assessment:             res.Assessment,
+			NativeDetail:           res.NativeDetail,
+			ProviderGateApplied:    res.ProviderGateApplied,
+			ProviderGateFindingIDs: res.ProviderGateFindingIDs,
+			PhasePresentation:      res.PhasePresentation,
+			FindingsSummary:        res.FindingsSummary,
+			CacheHit:               res.CacheHit,
+			CacheSourceRunID:       res.CacheSourceRunID,
 		})
 	}
 	writer := sharedartifacts.NewBaseWriter(scenarioDir, filepath.Base(scenarioDir), runID)
@@ -2345,6 +2344,9 @@ func writeEvidenceManifest(scenarioDir, runID, scenario, verdict string, complet
 		if phase.FindingCount > 0 || result.NativeDetail != nil {
 			phase.Findings = &findings
 		}
+		if result.Name == "experience" {
+			phase.RuntimeCaptures, phase.RuntimeCapturesTruncated = runtimeCaptureSummary(result.Findings)
+		}
 		manifest.Phases = append(manifest.Phases, phase)
 	}
 	return writer.WriteManifest(manifest)
@@ -2363,23 +2365,25 @@ func updateLatestPointer(latestDir, linkName, target string) error {
 }
 
 type phaseResultView struct {
-	Name                 string
-	Status               string
-	DurationSeconds      int
-	DurationMilliseconds int64
-	ObservationCount     *uint32
-	LogPath              string
-	LogAbs               string
-	Observations         []phases.Observation
-	FindingSource        string
-	Findings             []*architecturev1.ArchitectureFinding
-	Assessment           *commonv1.MaturityAssessment
-	NativeDetail         *anypb.Any
-	PhasePresentation    *commonv1.PhasePresentation
-	FindingsSummary      *runspb.PhaseFindingsSummary
-	Metrics              *commonv1.ExecutionMetrics
-	CacheHit             bool
-	CacheSourceRunID     string
+	Name                   string
+	Status                 string
+	DurationSeconds        int
+	DurationMilliseconds   int64
+	ObservationCount       *uint32
+	LogPath                string
+	LogAbs                 string
+	Observations           []phases.Observation
+	FindingSource          string
+	Findings               []*architecturev1.ArchitectureFinding
+	Assessment             *commonv1.MaturityAssessment
+	NativeDetail           *anypb.Any
+	ProviderGateApplied    *bool
+	ProviderGateFindingIDs []string
+	PhasePresentation      *commonv1.PhasePresentation
+	FindingsSummary        *runspb.PhaseFindingsSummary
+	Metrics                *commonv1.ExecutionMetrics
+	CacheHit               bool
+	CacheSourceRunID       string
 }
 
 func (r phaseResultView) ObservationCountValue() (uint32, bool) {
@@ -2409,23 +2413,25 @@ func buildPhaseResultViews(runLogDir string, results []PhaseExecutionResult) []p
 			retainedObservationCount = &observationCount
 		}
 		views = append(views, phaseResultView{
-			Name:                 result.Name,
-			Status:               result.Status,
-			DurationSeconds:      result.DurationSeconds,
-			DurationMilliseconds: result.DurationMilliseconds,
-			ObservationCount:     retainedObservationCount,
-			LogPath:              result.LogPath,
-			LogAbs:               phaseLogPath(runLogDir, name),
-			Observations:         result.Observations,
-			FindingSource:        result.FindingSource,
-			Findings:             findings,
-			Assessment:           result.Assessment,
-			NativeDetail:         result.NativeDetail,
-			PhasePresentation:    result.PhasePresentation,
-			FindingsSummary:      result.FindingsSummary,
-			Metrics:              result.Metrics,
-			CacheHit:             result.CacheHit,
-			CacheSourceRunID:     result.CacheSourceRunID,
+			Name:                   result.Name,
+			Status:                 result.Status,
+			DurationSeconds:        result.DurationSeconds,
+			DurationMilliseconds:   result.DurationMilliseconds,
+			ObservationCount:       retainedObservationCount,
+			LogPath:                result.LogPath,
+			LogAbs:                 phaseLogPath(runLogDir, name),
+			Observations:           result.Observations,
+			FindingSource:          result.FindingSource,
+			Findings:               findings,
+			Assessment:             result.Assessment,
+			NativeDetail:           result.NativeDetail,
+			ProviderGateApplied:    result.ProviderGateApplied,
+			ProviderGateFindingIDs: result.ProviderGateFindingIDs,
+			PhasePresentation:      result.PhasePresentation,
+			FindingsSummary:        result.FindingsSummary,
+			Metrics:                result.Metrics,
+			CacheHit:               result.CacheHit,
+			CacheSourceRunID:       result.CacheSourceRunID,
 		})
 	}
 	return views
@@ -2534,7 +2540,7 @@ func summarizePhaseViews(phases []phaseResultView) PhaseSummary {
 			summary.Passed++
 		case phaseStatusFailed, phaseStatusProviderUnavailable:
 			summary.Failed++
-		case phaseStatusSkipped:
+		case phaseStatusSkipped, phaseStatusMissing, phaseStatusNotExecutable, phaseStatusNotRun:
 			summary.Skipped++
 		case phaseStatusNotEvaluated:
 			summary.NotEvaluated++
@@ -2611,36 +2617,9 @@ func descriptorFromRegistryEntry(entry phaseregistry.Entry) phases.Descriptor {
 	if !ok {
 		return phases.Descriptor{}
 	}
-	provider := ""
-	if spec.Delegated != nil {
-		provider = spec.Delegated.ProviderScenario
-	}
-	return phases.Descriptor{
-		Name:                  spec.Name.String(),
-		DisplayName:           spec.DisplayName,
-		Optional:              spec.Optional,
-		Description:           spec.Description,
-		Source:                spec.Source,
-		Provider:              provider,
-		DefaultTimeoutSeconds: int(spec.DefaultTimeout.Seconds()),
-		DocPath:               spec.Doc,
-		DescriptorPath:        entry.Descriptor.Path,
-		SkipEnvVar:            spec.SkipEnvVar,
-		Comparable:            spec.Comparable(),
-		Advisory:              spec.Advisory,
-		ArtifactBacked:        spec.ArtifactBacked,
-		NonComparable:         spec.NonComparable,
-		Policy:                spec.Policy,
-		Runnability:           spec.Capabilities,
-		FindingSource:         findingid.SourceToken(spec.FindingSource),
-		ProfileMembership:     append([]string(nil), spec.ProfileMembership...),
-		FreshnessRequirement:  spec.FreshnessRequirement,
-		PhaseClass:            spec.PhaseClass,
-		RuntimeClass:          spec.RuntimeClass,
-		Concurrency:           spec.Concurrency,
-		Determinism:           spec.Determinism,
-		Dimensions:            append([]string(nil), spec.Dimensions...),
-	}
+	descriptor := spec.Descriptor()
+	descriptor.DescriptorPath = entry.Descriptor.Path
+	return descriptor
 }
 
 // GlobalPhaseToggles returns the persisted global phase toggle configuration.
@@ -2654,49 +2633,22 @@ func (o *SuiteOrchestrator) GlobalPhaseToggles() (PhaseToggleConfig, error) {
 // SaveGlobalPhaseToggles persists the provided toggle configuration, preserving
 // the original AddedAt timestamp when a phase remains disabled.
 func (o *SuiteOrchestrator) SaveGlobalPhaseToggles(cfg PhaseToggleConfig) (PhaseToggleConfig, error) {
-	if o == nil || o.phaseToggles == nil {
+	if o == nil {
 		return normalizePhaseToggleConfig(cfg, time.Now().UTC()), nil
 	}
-	current, err := o.phaseToggles.Load()
-	if err != nil {
-		return PhaseToggleConfig{}, err
-	}
-
-	now := time.Now().UTC()
-	normalized := normalizePhaseToggleConfig(cfg, now)
-	if normalized.Phases == nil {
-		normalized.Phases = map[string]PhaseToggle{}
-	}
-
-	for name, existing := range current.Phases {
-		updated, ok := normalized.Phases[name]
-		if !ok {
-			// Missing entries mean "enabled by default"—skip
-			continue
-		}
-		if updated.Disabled && updated.AddedAt.IsZero() {
-			if !existing.AddedAt.IsZero() {
-				updated.AddedAt = existing.AddedAt
-			} else {
-				updated.AddedAt = now
-			}
-		}
-		normalized.Phases[name] = updated
-	}
-
-	return o.phaseToggles.Save(normalized)
+	return o.phaseToggles.Save(cfg)
 }
 
-func (o *SuiteOrchestrator) applyTestingConfig(defs []phases.Definition, cfg *workspacepkg.Config) []phases.Definition {
+func (o *SuiteOrchestrator) applyTestingConfig(defs []phases.Definition, cfg *workspacepkg.Config) (configured, disabled []phases.Definition) {
 	if cfg == nil || len(cfg.Phases) == 0 {
-		return defs
+		return defs, nil
 	}
-	var configured []phases.Definition
 	for _, def := range defs {
 		name := def.Name.Key()
 		settings, ok := cfg.Phases[name]
 		if ok {
 			if settings.Enabled != nil && !*settings.Enabled {
+				disabled = append(disabled, def)
 				continue
 			}
 			if settings.Timeout > 0 {
@@ -2705,7 +2657,7 @@ func (o *SuiteOrchestrator) applyTestingConfig(defs []phases.Definition, cfg *wo
 		}
 		configured = append(configured, def)
 	}
-	return configured
+	return configured, disabled
 }
 
 func buildCommandHistory(req SuiteExecutionRequest, plan *phasePlan) []string {
@@ -2818,11 +2770,14 @@ func resolveDesiredPhaseList(req SuiteExecutionRequest, presets map[string][]str
 	if name == "" {
 		return nil, "", shared.NewValidationError(fmt.Sprintf("preset '%s' is not defined", req.Preset))
 	}
-	phases, ok := presets[name]
+	phaseNames, ok := presets[name]
 	if !ok {
 		return nil, "", shared.NewValidationError(fmt.Sprintf("preset '%s' is not defined", req.Preset))
 	}
-	return phases, name, nil
+	if len(phaseNames) == 0 {
+		return nil, "", shared.NewValidationError(fmt.Sprintf("preset '%s' has no enabled, applicable phases", req.Preset))
+	}
+	return phaseNames, name, nil
 }
 
 func applySkipFilters(selected []phases.Definition, skip []string) ([]phases.Definition, []phaseDisableNotice) {
@@ -2875,7 +2830,7 @@ func buildPhaseWarningMap(plan *phasePlan) map[string][]phases.Observation {
 
 func formatSkipWarning(notice phaseDisableNotice) string {
 	if notice.EnvVar != "" {
-		return fmt.Sprintf("Phase '%s' is disabled via %s=1 and was skipped by default.", notice.Name, notice.EnvVar)
+		return fmt.Sprintf("Phase '%s' is disabled via %s=1.", notice.Name, notice.EnvVar)
 	}
 	if notice.Requested {
 		return fmt.Sprintf("Phase '%s' was skipped by request.", notice.Name)

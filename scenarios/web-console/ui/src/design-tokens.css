@@ -5,29 +5,40 @@
  * consumed as Tailwind RGB triples in styles.css is generated from these
  * values by scripts/project-design-tokens.mjs.
  */
-:root {
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("./fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+/* Match the specificity of BaseStyles’ explicit and OS dark selectors. */
+:root,
+html:root[data-resolved-theme="dark"],
+html:root:not([data-resolved-theme="light"]) {
   /* Core identity colors (hex SSOT). */
-  --color-background: #020617; /* slate-950 — app base */
-  --color-foreground: #f8fafc; /* slate-50  — primary text */
-  --color-surface-input: #1e293b;
+  --color-background: #0b1a2e;
+  --color-foreground: #edf3fd;
+  --color-surface-input: #1a304c;
   /* Muted metadata must still meet normal-text contrast on dark surfaces;
    * hierarchy comes from role size and weight, not low-contrast colour. */
-  --color-text-secondary: #e2e8f0;
-  --color-text-faint: #94a3b8;
-  --color-primary: #22d3ee;    /* cyan-400  — brand accent */
-  --color-primary-foreground: #0f172a; /* slate-900 — text on primary */
+  --color-text-secondary: #cbd9ec;
+  --color-text-faint: #b4c6de;
+  --color-primary: #d9ff56;
+  --color-primary-foreground: #172104;
   /* Stable dark chrome uses explicit semantic alpha tokens. Adaptive chrome
    * still derives its own border tones from the active terminal palette. */
-  --color-border-default: #ffffff;
-  --color-border-default-alpha: 0.1;
-  --color-border-hover: #ffffff;
-  --color-border-hover-alpha: 0.3;
-  --color-accent-border: #06b6d2;
+  --color-border-default: #354861;
+  --color-border-default-alpha: 1;
+  --color-border-hover: #607895;
+  --color-border-hover-alpha: 1;
+  --color-accent-border: #d9ff56;
   --color-accent-border-alpha: 0.4;
-  --color-accent-active: #0e7490;
+  --color-accent-active: #395031;
   --color-accent-active-alpha: 0.4;
-  --color-surface: #0f172a;    /* slate-900 — raised surface */
-  --color-accent: #22d3ee;     /* cyan-400 */
+  --color-surface: #102039;
+  --color-accent: var(--color-primary);
   /* ── Follower device frame ──
    * The silhouette drawn around a session another device is driving. The
    * enclosure reads as an object rather than an outline, so it needs a body,
@@ -72,11 +83,7 @@
    * washes its vent face the way a leading device lights its screen. */
   --wc-machine-face-live: color-mix(in srgb, var(--color-primary) 14%, var(--wc-device-screen));
 
-  /* Typography. A system-font stack (no bundled webfont): we render with the
-   * platform UI typeface rather than shipping a custom font. If the brand later
-   * adopts a bundled typeface, self-host it (@font-face + woff2) and lead with
-   * it here. */
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 
   /* ── Contract tokens for adopted React Component Library components ──
@@ -101,20 +108,22 @@
    * `scenarios/react-component-library/ui/src/design-tokens.css`.
    */
   --color-border: rgb(var(--wc-border-default));
+  --color-border-subtle: color-mix(in srgb, var(--color-border) 55%, var(--color-surface));
   /* Field surface. web-console distinguishes a panel (slate-900) from an
    * input (slate-800); the library's --color-surface is the panel, so
    * before this token existed every adopted field had to override it at
    * the call site. Mapped once here instead. */
   --color-field: rgb(var(--wc-surface-input));
   --color-muted-foreground: rgb(var(--wc-text-muted));
-  --color-surface-muted: rgb(var(--wc-surface-input));
+  --color-surface-muted: #10253e;
+  --color-surface-sunken: var(--color-background);
   --color-focus: rgb(var(--wc-accent));
   --color-danger: rgb(var(--wc-error-detail));
   --color-warning: #f59e0b;
   --color-info: #38bdf8;
   --color-success: #22c55e;
 
-  --radius-control: 0.375rem;
+  --radius-control: 0.25rem;
   --radius-panel: 0.5rem;
   --radius-pill: 9999px;
 
@@ -199,12 +208,13 @@
   --color-danger-foreground-inverse: var(--color-primary-foreground);
   --color-danger-subtle: color-mix(in srgb, var(--color-danger) 12%, var(--color-surface));
   --color-info-foreground: color-mix(in srgb, var(--color-info) 68%, var(--color-foreground));
+  --color-primary-hover: color-mix(in srgb, var(--color-primary) 86%, var(--color-foreground));
   --color-primary-strong: var(--color-primary);
   --color-primary-text: color-mix(in srgb, var(--color-primary) 76%, var(--color-foreground));
-  --color-scrim: rgba(15, 23, 42, 0.72);
-  --color-shell: #020617;
+  --color-scrim: rgb(3 11 23 / 0.77);
+  --color-shell: var(--color-background);
   --color-success-foreground: color-mix(in srgb, var(--color-success) 68%, var(--color-foreground));
-  --color-surface-raised: #172033;
+  --color-surface-raised: #10253e;
   --color-warning-foreground: color-mix(in srgb, var(--color-warning) 72%, var(--color-foreground));
   --color-warning-subtle: color-mix(in srgb, var(--color-warning) 16%, var(--color-surface));
   --control-height: 2.75rem;
@@ -224,7 +234,7 @@
   --elev-subtle: 0 1px 2px rgba(9, 18, 22, .06);
   --font-size-lg: 18px;
   --font-size-sm: 14px;
-  --glow-primary: rgba(51,214,255,.5);
+  --glow-primary: color-mix(in srgb, var(--color-primary) 50%, transparent);
   --opacity-scrim: 0.72;
   --overlay-dialog-lg: 48rem;
   --overlay-dialog-md: 32rem;
@@ -242,8 +252,8 @@
   --radius-lg: 0.75rem;
   --radius-md: 0.5rem;
   --radius-none: 0;
-  --radius-overlay: 1rem;
-  --radius-sheet: 1rem;
+  --radius-overlay: 0.5rem;
+  --radius-sheet: 0.5rem;
   --radius-sm: 0.25rem;
   --radius-xl: 1.25rem;
   --space-4xl: 80px;
@@ -256,8 +266,9 @@
   --text-caption-size: 11px;
   --text-code: 500 0.8125rem/1.25rem var(--font-mono);
   --text-display: 700 var(--text-display-size) / var(--text-display-line) var(--font-sans);
-  --text-display-line: 38px;
-  --text-display-size: 32px;
+  --text-display-line: 1.12;
+  --text-display-size: clamp(1.875rem, 3.4vw, 3rem);
+  --layout-content: 54rem;
   --text-heading: 600 var(--text-heading-size) / var(--text-heading-line) var(--font-sans);
   --text-heading-line: 24px;
   --text-heading-size: 18px;
@@ -296,7 +307,7 @@
  * Keeping this mapping in the consumer-owned token file means composition
  * tests exercise web-console's real cascade instead of a catalog-side copy. */
 :root[data-resolved-theme="light"] {
-  --wc-surface-base: 248 250 252;
+  --wc-surface-base: 245 248 253;
   --wc-surface-raised: 255 255 255;
   --wc-surface-input: 226 232 240;
   --wc-text-primary: 15 23 42;
@@ -305,17 +316,17 @@
   --wc-text-faint: 71 85 105;
   --wc-border-default: 203 213 225;
   --wc-border-hover: 148 163 184;
-  --wc-accent: 14 116 144;
+  --wc-accent: 63 91 17;
   --wc-accent-fg: 255 255 255;
-  --wc-accent-border: 14 116 144 / 0.45;
-  --wc-accent-active: 207 250 254;
+  --wc-accent-border: 63 91 17 / 0.45;
+  --wc-accent-active: 231 240 210;
   --wc-error-text: 153 27 27;
   --wc-error-detail: 185 28 28;
   --wc-error-border: 185 28 28 / 0.35;
   --wc-error-surface: 254 226 226;
   --wc-success: 21 128 61;
   --wc-warning: 161 98 7;
-  --color-background: #f8fafc;
+  --color-background: #f5f8fd;
   --color-foreground: #0f172a;
   --color-surface: #ffffff;
   /* The :root mapping points at the dark --wc-surface-input, so the light
@@ -327,11 +338,11 @@
   --color-border: #cbd5e1;
   --color-border-strong: #94a3b8;
   --color-border-subtle: #e2e8f0;
-  --color-muted-foreground: #64748b;
-  --color-primary: #0891b2;
+  --color-muted-foreground: #495d75;
+  --color-primary: #3f5b11;
   --color-primary-foreground: #ffffff;
-  --color-accent: #0891b2;
-  --color-focus: #0891b2;
+  --color-accent: #3f5b11;
+  --color-focus: #3f5b11;
   --color-scrim: rgb(15 23 42 / 0.52);
   color-scheme: light;
 }

@@ -205,20 +205,39 @@ func (s *Server) executeAgentUpdateAction(ctx context.Context, target targetConn
 	outcome, err := s.invokeAgentUpdateCommand(window, target, targetID, command, args, agentID, action, actor, cleanupPlanID, idempotencyKey)
 	// The install may have changed whatever the error says.
 	s.agentUpdates.invalidate(targetID, agentID)
-	s.auditAgentUpdateAction(actor, targetID, agentID, action, outcome, err)
+	if targetID == "local" && agentID == "opencode" {
+		s.opencodeWatcher.requestRefresh()
+	}
+	defer func() { s.auditAgentUpdateAction(actor, targetID, agentID, action, outcome, err) }()
 	if err != nil {
 		return capsH.AgentUpdateActionResult{}, err
 	}
-	update, observeErr := s.observeAgentUpdateAfterAction(ctx, targetID, agentID)
-	if observeErr != nil {
-		return capsH.AgentUpdateActionResult{}, observeErr
+	update, err := s.observeAgentUpdateAfterAction(ctx, targetID, agentID)
+	if err != nil {
+		return capsH.AgentUpdateActionResult{}, err
 	}
-	success := outcome.Success
-	if action == "install" && success && update.State == agentStateMissing {
-		success = false
+	if action == "install" {
+		outcome = confirmAgentInstall(outcome, update)
+	}
+	return capsH.AgentUpdateActionResult{Success: outcome.Success, Message: outcome.Message, Update: agentUpdateResult(update), OperationID: outcome.OperationID, CleanupPlan: agentCleanupPlan(outcome.CleanupPlan)}, nil
+}
+
+// An installer exit code alone cannot confirm an install. Keep the operation
+// ID and the target's repair action when the follow-up check is inconclusive.
+func confirmAgentInstall(outcome agentUpdateCommandOutcome, update agentUpdate) agentUpdateCommandOutcome {
+	if !outcome.Success {
+		return outcome
+	}
+	switch update.State {
+	case agentStateFound, agentStateShadowed, agentStateUnlinked, agentStateNeedsSetup, agentStateUpdateReady, agentStateUpToDate:
+		return outcome
+	case agentStateMissing:
 		outcome.Message = "The installer finished, but this machine does not report the agent yet."
+	default:
+		outcome.Message = "The installer finished, but the machine could not confirm the installation. Check again before reinstalling."
 	}
-	return capsH.AgentUpdateActionResult{Success: success, Message: outcome.Message, Update: agentUpdateResult(update), OperationID: outcome.OperationID, CleanupPlan: agentCleanupPlan(outcome.CleanupPlan)}, nil
+	outcome.Success = false
+	return outcome
 }
 
 // agentUpdateCommandOutcome is what one verb run established.

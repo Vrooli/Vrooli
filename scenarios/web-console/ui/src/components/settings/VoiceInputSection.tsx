@@ -53,7 +53,7 @@ import {
   type AudioFeatures,
 } from "../../audio-integration";
 import { formatShortcutFromEvent } from "../../lib/shortcutParser";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import ErrorBanner from "../ErrorBanner";
 import { SettingsSlider, SettingsToggle, SettingsIntro } from "./primitives";
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";
@@ -1247,16 +1247,11 @@ export default function VoiceInputSection() {
                         {t(strings.settings.voiceInputSection.liveTestScore, { score: wakeWordTest.state.currentResult.score.toFixed(3) })}
                       </span>
                     </div>
-                    <div className="relative h-3 w-full rounded-full bg-wc-surface-overlay overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all ${wakeWordTest.state.currentResult.isMatch ? "bg-green-500/70" : "bg-red-500/70"}`}
-                        style={{ width: `${String(Math.min(wakeWordTest.state.currentResult.score * 100, 100))}%` }}
-                      />
-                      <div
-                        className="absolute top-0 h-full w-0.5 bg-wc-text-secondary"
-                        style={{ left: `${String(wakeWordThreshold * 100)}%` }}
-                        title={t(strings.settings.voiceInputSection.thresholdTooltip, { threshold: wakeWordThreshold.toFixed(2) })}
-                      />
+                    <div className="relative h-3 w-full overflow-hidden rounded-full bg-wc-surface-overlay">
+                      <svg aria-hidden="true" className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+                        <rect className={wakeWordTest.state.currentResult.isMatch ? "fill-green-500/70" : "fill-red-500/70"} width={`${String(Math.min(wakeWordTest.state.currentResult.score * 100, 100))}%`} height="100" />
+                        <line className="stroke-wc-text-secondary" strokeWidth="0.5" x1={`${String(wakeWordThreshold * 100)}%`} x2={`${String(wakeWordThreshold * 100)}%`} y1="0" y2="100"><title>{t(strings.settings.voiceInputSection.thresholdTooltip, { threshold: wakeWordThreshold.toFixed(2) })}</title></line>
+                      </svg>
                     </div>
                   </div>
                 )}
@@ -1270,15 +1265,11 @@ export default function VoiceInputSection() {
                           <span className={`w-9 font-medium ${attempt.isMatch ? "text-green-500" : "text-red-500"}`}>
                             {attempt.isMatch ? t(strings.settings.voiceInputSection.attemptPass) : t(strings.settings.voiceInputSection.attemptFail)}
                           </span>
-                          <div className="relative h-1.5 flex-1 rounded-full bg-wc-surface-overlay overflow-hidden">
-                            <div
-                              className={`h-full rounded-full ${attempt.isMatch ? "bg-green-500/60" : "bg-red-500/60"}`}
-                              style={{ width: `${String(Math.min(attempt.score * 100, 100))}%` }}
-                            />
-                            <div
-                              className="absolute top-0 h-full w-px bg-wc-text-faint"
-                              style={{ left: `${String(wakeWordThreshold * 100)}%` }}
-                            />
+                          <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-wc-surface-overlay">
+                            <svg aria-hidden="true" className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+                              <rect className={attempt.isMatch ? "fill-green-500/60" : "fill-red-500/60"} width={`${String(Math.min(attempt.score * 100, 100))}%`} height="100" />
+                              <line className="stroke-wc-text-faint" strokeWidth="1" x1={`${String(wakeWordThreshold * 100)}%`} x2={`${String(wakeWordThreshold * 100)}%`} y1="0" y2="100" />
+                            </svg>
                           </div>
                           <span className="w-10 text-end text-wc-text-faint">{attempt.score.toFixed(2)}</span>
                         </div>
@@ -1459,10 +1450,7 @@ export default function VoiceInputSection() {
                     aria-label={t(strings.settings.voiceInputSection.addVoiceProfile)}
                     aria-valuenow={Math.round(enrollmentLevel * 100)}
                   >
-                    <div
-                      className="h-full rounded-full bg-wc-accent transition-[width] duration-100"
-                      style={{ width: `${String(Math.min(enrollmentLevel * 100, 100))}%` }}
-                    />
+                    <svg aria-hidden="true" className="h-full w-full" viewBox="0 0 100 1" preserveAspectRatio="none"><rect className="fill-wc-accent transition-[width] duration-100" width={`${String(Math.min(enrollmentLevel * 100, 100))}%`} height="1" /></svg>
                   </div>
                 </>
               ) : (

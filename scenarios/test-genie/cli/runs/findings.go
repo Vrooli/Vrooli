@@ -55,6 +55,16 @@ func getRunFindingsReport(_ cliapp.OperationContext, msg *runspb.GetRunFindingsR
 	seenHint := map[string]bool{}
 	standings := 0
 	for _, p := range msg.GetPhases() {
+		if p.GetName() == "experience" {
+			results = append(results, runtimeCaptureLines(p)...)
+			for _, capture := range p.GetRuntimeCaptures() {
+				id := capture.GetExecutionId()
+				if id != "" && len(capture.GetFindingCodes()) > 0 {
+					hints = append(hints, fmt.Sprintf("browser-automation-studio executions timeline %q", id))
+					break
+				}
+			}
+		}
 		st := p.GetPhasePresentation()
 		if st == nil {
 			if historical := p.GetMaturityStanding(); historical != nil {
@@ -77,6 +87,41 @@ func getRunFindingsReport(_ cliapp.OperationContext, msg *runspb.GetRunFindingsR
 		results = append(results, "No phase declared a maturity standing for this run.")
 	}
 	return cliapp.ListReport{Summary: summary, ResultsHeading: "Standing", Results: results, RetrievalHints: hints}
+}
+
+func runtimeCaptureLines(phase *runspb.RunFindingsPhase) []string {
+	var lines []string
+	for _, capture := range phase.GetRuntimeCaptures() {
+		line := fmt.Sprintf("  %s capture: requested %d × %d", capture.GetViewportProfile(), capture.GetRequestedWidth(), capture.GetRequestedHeight())
+		if capture.GetObservedWidth() > 0 && capture.GetObservedHeight() > 0 {
+			line += fmt.Sprintf(", observed %d × %d", capture.GetObservedWidth(), capture.GetObservedHeight())
+		} else {
+			line += ", observed viewport unavailable"
+		}
+		if capture.GetExecutionId() != "" {
+			line += ", BAS execution " + capture.GetExecutionId()
+		} else {
+			line += ", BAS execution unavailable"
+		}
+		if capture.GetScreenshotSha256() != "" {
+			line += ", screenshot sha256:" + capture.GetScreenshotSha256()
+		}
+		lines = append(lines, line)
+		if codes := capture.GetFindingCodes(); len(codes) > 0 {
+			line := "    Findings: " + strings.Join(codes, ", ")
+			if capture.GetFindingCodesTruncated() {
+				line += " (more in the findings artifact)"
+			}
+			lines = append(lines, line)
+		}
+	}
+	if phase.GetRuntimeCapturesTruncated() {
+		lines = append(lines, "  Additional capture evidence is in the findings artifact.")
+	}
+	if len(lines) > 0 && phase.GetCacheSourceRunId() != "" {
+		lines = append([]string{"  Runtime capture evidence reused from " + phase.GetCacheSourceRunId()}, lines...)
+	}
+	return lines
 }
 
 // phaseStandingLines renders one phase's concise standing block. It suppresses

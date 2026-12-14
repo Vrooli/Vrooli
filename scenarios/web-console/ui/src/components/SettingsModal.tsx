@@ -1,3 +1,4 @@
+import PhoneSection from "./settings/PhoneSection";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentType } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,7 +10,7 @@ import { cn } from "../lib/classnames";
 import { strings } from "../consts/strings";
 import { FullPageDrawer } from "@vrooli/react-component-library/FullPageDrawer/1";
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { SearchField } from "./SearchField";
 import { PaneEmptyState } from "./PaneEmptyState";
@@ -35,7 +36,7 @@ import {
   SETTINGS_TAB_IDS,
   useSettingsTabs,
   type SettingsTabId,
-} from "./settings/tabs";
+} from "./settings/settingsTabRegistry";
 
 const TAB_STORAGE_KEY = "wc-settings-active-tab";
 const LOCATION_STORAGE_KEY = "wc-settings-location-v2";
@@ -90,6 +91,7 @@ type SettingsSectionComponent = ComponentType<{
 
 const SECTION_COMPONENTS: Record<SettingsTabId, SettingsSectionComponent> = {
   account: AccountSection as SettingsSectionComponent,
+  phone: PhoneSection as SettingsSectionComponent,
   devices: DevicesSection as SettingsSectionComponent,
   sessions: SessionManagementSection,
   workspace: WorkspaceSection as SettingsSectionComponent,
@@ -208,7 +210,7 @@ export default function SettingsModal({
     () => settingsTabs.find((tab) => tab.id === activeTab) ?? settingsTabs[0],
     [activeTab, settingsTabs],
   );
-  const Section = SECTION_COMPONENTS[activeTab];
+  const Section = SECTION_COMPONENTS[activeDefinition?.id ?? DEFAULT_SETTINGS_TAB];
 
   const close = () => {
     setSettingsModalOpen(false);

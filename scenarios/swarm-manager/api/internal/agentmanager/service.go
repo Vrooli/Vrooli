@@ -50,6 +50,7 @@ type Service interface {
 // AgentService implements the Service interface.
 type AgentService struct {
 	createCallerVerifier owneridentity.Validator
+	serviceTokens        ServiceTokenSource
 	client               *HTTPClient
 	profileName          string
 	profileKey           string
@@ -77,6 +78,7 @@ func NewAgentService(cfg AgentServiceConfig) *AgentService {
 	client := NewHTTPClientWithTimeout(cfg.Timeout)
 	return &AgentService{
 		createCallerVerifier: owneridentity.NewClient(owneridentity.Config{Resolver: discovery.NewResolver(discovery.ResolverConfig{})}),
+		serviceTokens:        defaultServiceTokens(),
 		client:               client,
 		profileName:          strings.TrimSpace(cfg.ProfileName),
 		profileKey:           strings.TrimSpace(cfg.ProfileKey),
@@ -214,4 +216,26 @@ func (s *AgentService) PrepareCreateRunCaller(ctx context.Context) (context.Cont
 		verifier = owneridentity.NewClient(owneridentity.Config{Resolver: discovery.NewResolver(discovery.ResolverConfig{})})
 	}
 	return owneridentity.AuthorizeBoundCreateRunCaller(ctx, verifier, time.Now())
+}
+
+// PrepareServiceCreateRunCaller prepares the distinct service-principal path
+// used by Swarm-owned goal execution. Agent Manager remains responsible for
+// verifying this identity and its standing run.create grant.
+func (s *AgentService) PrepareServiceCreateRunCaller(ctx context.Context) (context.Context, error) {
+	if s == nil {
+		return nil, errServiceIdentityUnavailable
+	}
+	tokens := s.serviceTokens
+	if tokens == nil {
+		tokens = defaultServiceTokens()
+	}
+	token, err := tokens.Token(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", errServiceIdentityUnavailable, err)
+	}
+	qualified := withServiceCreateRunCaller(ctx, token)
+	if _, ok := serviceCreateRunAuthorization(qualified); !ok {
+		return nil, errServiceIdentityUnavailable
+	}
+	return qualified, nil
 }

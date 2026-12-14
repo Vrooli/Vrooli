@@ -9,7 +9,6 @@ import (
 	"test-genie/internal/dbexec"
 	"test-genie/internal/execution"
 	"test-genie/internal/frozenreplay"
-	"test-genie/internal/playbooksclaims"
 	"test-genie/internal/remediation"
 	"test-genie/internal/selfhealthsnapshots"
 	"test-genie/internal/validationbroker"
@@ -24,7 +23,6 @@ func ApplySchema(db dbexec.Executor, includeSeed bool) error {
 	}{
 		{"execution", execution.Schema()},
 		{"frozenreplay", frozenreplay.Schema()},
-		{"playbooksclaims", playbooksclaims.Schema()},
 		{"remediation", remediation.Schema()},
 		{"selfhealthsnapshots", selfhealthsnapshots.Schema()},
 		{"validationbroker", validationbroker.Schema()},

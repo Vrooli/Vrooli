@@ -22,7 +22,7 @@ export function ColumnHeader({ title, count, subtitle, action, testId }: ColumnH
       <div className="flex items-center gap-2">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">{title}</h2>
         {count !== undefined && (
-          <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-400">
+          <span className="rounded-full bg-app-surface-muted px-2 py-0.5 text-xs text-app-muted-foreground">
             {count}
           </span>
         )}

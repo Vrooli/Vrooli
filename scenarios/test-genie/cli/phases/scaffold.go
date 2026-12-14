@@ -12,7 +12,7 @@ import (
 
 	"github.com/vrooli/maturity-go/assessment"
 
-	"test-genie/internal/providerconformance"
+	"test-genie/internal/providerconformance/doccontract"
 )
 
 // runScaffold implements `test-genie phases scaffold <phase>`, emitting the
@@ -72,7 +72,7 @@ func runScaffold(args []string, w io.Writer) error {
 }
 
 // scaffoldDoc builds the remediation doc with the required H2 skeleton headings
-// (the SSOT is providerconformance.RequiredDocHeadings) plus TODO prompts.
+// (the SSOT is doccontract.RequiredDocHeadings) plus TODO prompts.
 func scaffoldDoc(phase string) string {
 	var b strings.Builder
 	title := strings.ToUpper(phase[:1]) + phase[1:]
@@ -85,7 +85,7 @@ func scaffoldDoc(phase string) string {
 		"The canonical fix":         "TODO: for each class of finding, give the specific remediation an agent should apply.",
 		"How to verify":             "TODO: give the exact command(s) that confirm a rung was climbed.",
 	}
-	for _, heading := range providerconformance.RequiredDocHeadings {
+	for _, heading := range doccontract.RequiredDocHeadings {
 		fmt.Fprintf(&b, "\n## %s\n\n%s\n", heading, prompts[heading])
 	}
 	return b.String()

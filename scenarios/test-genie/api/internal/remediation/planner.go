@@ -73,6 +73,7 @@ func BuildPlan(e Evidence) Plan {
 				existing.Severity = raw.Severity
 			}
 			existing.Gating = existing.Gating || raw.Gating
+			existing.Triage = mergeTriage(existing.Triage, raw.Triage)
 			continue
 		}
 		copy := raw

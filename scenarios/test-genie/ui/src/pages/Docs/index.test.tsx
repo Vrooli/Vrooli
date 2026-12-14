@@ -57,7 +57,13 @@ describe("DocsPage", () => {
           content: "# Requirement Status Model\n\nA failed validation keeps a requirement visible as failed.",
         }));
       }
-      return Promise.resolve(jsonResponse({ content: "# Quickstart\n\nStart with a scenario test." }));
+      return Promise.resolve(jsonResponse({
+        content: [
+          "# Quickstart", "", "Start with a scenario test.", "",
+          "[Documentation](https://example.test/docs)", "", "```typescript",
+          "const ready = true;", "```", "", "long document text ".repeat(300),
+        ].join("\n"),
+      }));
     });
   });
 
@@ -70,6 +76,10 @@ describe("DocsPage", () => {
     renderDocsPage();
 
     expect(await screen.findByRole("heading", { name: "Quickstart" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Documentation" })).toHaveAttribute("href", "https://example.test/docs");
+    expect(screen.getByTestId("data-display.code-block")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
+    expect(document.body.textContent).toContain("long document text ".repeat(300));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining("/docs/content?path=QUICKSTART.md"),
       expect.any(Object),

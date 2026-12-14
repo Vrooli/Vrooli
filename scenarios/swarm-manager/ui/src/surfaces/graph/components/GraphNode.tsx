@@ -91,7 +91,11 @@ function GraphNodeComponent({ id, data }: NodeProps) {
             // Goal-membership tint — a fuchsia ring distinct from cyan selection.
             inGoal && !isSelected && !isClipped && "ring-2 ring-fuchsia-400/40",
           )}
-          style={{ width: dims.width, height: dims.height, ...clipStyle }}
+          style={{
+            width: String(dims.width) + "px",
+            height: String(dims.height) + "px",
+            clipPath: clipStyle?.clipPath,
+          }}
         >
           <div className="flex flex-col items-center gap-0.5 w-full px-3">
             {/* Entity type badge with icon */}
@@ -112,7 +116,7 @@ function GraphNodeComponent({ id, data }: NodeProps) {
 
             {/* Status text */}
             {nodeData.status && (
-              <span className="text-[8px] text-slate-400 truncate max-w-full">
+              <span className="text-[8px] text-app-muted-foreground truncate max-w-full">
                 {nodeData.status.replace(/_/g, " ")}
               </span>
             )}

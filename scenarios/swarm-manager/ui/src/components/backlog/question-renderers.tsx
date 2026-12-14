@@ -129,7 +129,7 @@ export function WorkshopQuestionView({ question, answer, disabled, onUpdate, act
                 ? "border-emerald-500/40 bg-emerald-500/10"
                 : opt.recommended
                   ? "border-cyan-500/30 bg-cyan-500/[0.03] hover:border-cyan-500/50"
-                  : "border-slate-600 bg-slate-800/50 hover:border-slate-500",
+                  : "border-slate-600 bg-app-surface-muted/50 hover:border-slate-500",
               disabled && "opacity-50 cursor-not-allowed",
             )}
           >
@@ -138,7 +138,7 @@ export function WorkshopQuestionView({ question, answer, disabled, onUpdate, act
                 "mt-0.5 shrink-0 rounded px-1 py-0.5 text-[9px] font-bold",
                 selected === opt.key
                   ? "bg-emerald-500/20 text-emerald-400"
-                  : "bg-slate-700 text-slate-400",
+                  : "bg-slate-700 text-app-muted-foreground",
               )}>
                 {opt.key}
               </span>
@@ -167,14 +167,14 @@ export function WorkshopQuestionView({ question, answer, disabled, onUpdate, act
             "w-full rounded-md border px-2 py-1.5 text-left transition-colors",
             isOther
               ? "border-emerald-500/40 bg-emerald-500/10"
-              : "border-slate-600 bg-slate-800/50 hover:border-slate-500",
+              : "border-slate-600 bg-app-surface-muted/50 hover:border-slate-500",
             disabled && "opacity-50 cursor-not-allowed",
           )}
         >
           <div className="flex min-w-0 items-start gap-1.5">
             <span className={cn(
               "mt-0.5 shrink-0 rounded px-1 py-0.5 text-[9px] font-bold",
-              isOther ? "bg-emerald-500/20 text-emerald-400" : "bg-slate-700 text-slate-400",
+              isOther ? "bg-emerald-500/20 text-emerald-400" : "bg-slate-700 text-app-muted-foreground",
             )}>
               ...
             </span>
@@ -183,7 +183,7 @@ export function WorkshopQuestionView({ question, answer, disabled, onUpdate, act
         </button>
         {isOther && (
           <textarea
-            className="w-full rounded-md border border-slate-600 bg-slate-800 px-2 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:border-slate-500 focus:outline-none"
+            className="w-full rounded-md border border-slate-600 bg-app-surface-muted px-2 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:border-slate-500 focus:outline-none"
             placeholder="Describe your alternative..."
             value={freeform}
             onChange={(e) => onUpdate({ selected: OTHER_KEY, freeform: e.target.value })}
@@ -196,7 +196,7 @@ export function WorkshopQuestionView({ question, answer, disabled, onUpdate, act
       {/* Notes — visible once any option is selected */}
       {isResolved && (
         <textarea
-          className="w-full rounded-md border border-slate-600 bg-slate-800 px-2 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:border-slate-500 focus:outline-none"
+          className="w-full rounded-md border border-slate-600 bg-app-surface-muted px-2 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:border-slate-500 focus:outline-none"
           placeholder="Notes (optional)..."
           value={notes}
           onChange={(e) => onUpdate({ selected, freeform: isOther ? freeform : undefined, notes: e.target.value })}
@@ -235,7 +235,7 @@ export function ReviewQuestionView({ question, answer, disabled, onUpdate, actio
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1">
-        <span className="mt-0.5 shrink-0 rounded bg-slate-700 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">
+        <span className="mt-0.5 shrink-0 rounded bg-slate-700 px-1.5 py-0.5 text-[10px] font-medium text-app-muted-foreground">
           {question.review_type === "requirement" ? "Req" : "Target"}
         </span>
         <div className="min-w-0 flex-1">
@@ -244,7 +244,7 @@ export function ReviewQuestionView({ question, answer, disabled, onUpdate, actio
             {question.criticality && (
               <span className={cn(
                 "rounded border px-1 py-0.5 text-[9px] font-medium",
-                CRITICALITY_COLORS[question.criticality] ?? "text-slate-400 border-slate-600 bg-slate-700/50",
+                CRITICALITY_COLORS[question.criticality] ?? "text-app-muted-foreground border-slate-600 bg-slate-700/50",
               )}>
                 {question.criticality}
               </span>
@@ -259,7 +259,7 @@ export function ReviewQuestionView({ question, answer, disabled, onUpdate, actio
       </div>
       <MarkdownBlock
         content={question.description}
-        className="text-[11px] leading-relaxed text-slate-400"
+        className="text-[11px] leading-relaxed text-app-muted-foreground"
       />
 
       {/* Approve / Flag buttons */}
@@ -273,7 +273,7 @@ export function ReviewQuestionView({ question, answer, disabled, onUpdate, actio
             "flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors",
             status === "approved"
               ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
-              : "border-slate-600 bg-slate-800/50 text-slate-400 hover:border-emerald-500/40 hover:text-emerald-400",
+              : "border-slate-600 bg-app-surface-muted/50 text-app-muted-foreground hover:border-emerald-500/40 hover:text-emerald-400",
             disabled && "opacity-50 cursor-not-allowed",
           )}
         >
@@ -289,7 +289,7 @@ export function ReviewQuestionView({ question, answer, disabled, onUpdate, actio
             "flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors",
             status === "flagged"
               ? "border-amber-500/40 bg-amber-500/10 text-amber-400"
-              : "border-slate-600 bg-slate-800/50 text-slate-400 hover:border-amber-500/40 hover:text-amber-400",
+              : "border-slate-600 bg-app-surface-muted/50 text-app-muted-foreground hover:border-amber-500/40 hover:text-amber-400",
             disabled && "opacity-50 cursor-not-allowed",
           )}
         >
@@ -301,7 +301,7 @@ export function ReviewQuestionView({ question, answer, disabled, onUpdate, actio
       {showComment && (
         <div>
           <textarea
-            className="w-full rounded-md border border-slate-600 bg-slate-800 px-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:border-slate-500 focus:outline-none"
+            className="w-full rounded-md border border-slate-600 bg-app-surface-muted px-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:border-slate-500 focus:outline-none"
             placeholder="Comment (optional)..."
             value={comment}
             onChange={(e) => onUpdate({ reviewStatus: "flagged", reviewComment: e.target.value })}

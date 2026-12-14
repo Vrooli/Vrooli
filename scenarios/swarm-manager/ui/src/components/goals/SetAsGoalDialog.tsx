@@ -51,7 +51,7 @@ export function SetAsGoalDialog({ isOpen, onClose, targetRef, targetTitle }: Set
       testId="set-as-goal-dialog"
     >
       <div className="space-y-4">
-        <p className="text-sm text-slate-400">
+        <p className="text-sm text-app-muted-foreground">
           Track work toward{" "}
           <span className="font-medium text-slate-200">{targetTitle}</span> — add it as a target
           of an existing goal, or create a new one.
@@ -70,7 +70,7 @@ export function SetAsGoalDialog({ isOpen, onClose, targetRef, targetTitle }: Set
                   onClick={() => handleAdd(g.goal.name)}
                   className={cn(
                     "flex w-full items-center justify-between rounded border border-slate-800 px-3 py-2 text-left text-sm transition-colors",
-                    already ? "text-slate-500" : "text-slate-200 hover:border-slate-700 hover:bg-slate-800/60",
+                    already ? "text-slate-500" : "text-slate-200 hover:border-slate-700 hover:bg-app-surface-muted/60",
                   )}
                   data-testid={`set-as-goal-add-${g.goal.name}`}
                 >

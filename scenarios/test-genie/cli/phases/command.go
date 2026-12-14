@@ -12,8 +12,8 @@ import (
 
 	"github.com/vrooli/cli-core/cliutil"
 
-	"test-genie/cli/execute"
 	"test-genie/cli/internal/apijson"
+	"test-genie/cli/internal/execute"
 )
 
 const usage = `usage: test-genie phases <list|inspect|applicability|plan|scaffold> ...
@@ -38,7 +38,7 @@ type phaseDescriptor struct {
 	DefaultTimeoutSeconds int            `json:"defaultTimeoutSeconds,omitempty"`
 	DocPath               string         `json:"docPath,omitempty"`
 	DescriptorPath        string         `json:"descriptorPath,omitempty"`
-	Policy                map[string]any `json:"policy,omitempty"`
+	Policy                phasePolicy    `json:"policy,omitempty"`
 	Runnability           map[string]any `json:"runnability,omitempty"`
 	FindingSource         string         `json:"findingSource,omitempty"`
 	ProfileMembership     []string       `json:"profileMembership,omitempty"`
@@ -166,6 +166,7 @@ func runApplicability(api *cliutil.APIClient, args []string, w io.Writer) error 
 		ScenarioName        string         `json:"scenarioName"`
 		Phase               plannedPhase   `json:"phase"`
 		Phases              []plannedPhase `json:"phases"`
+		OmittedPhases       []plannedPhase `json:"omittedPhases"`
 		NotApplicablePhases []plannedPhase `json:"notApplicablePhases"`
 		Warnings            []string       `json:"warnings"`
 	}
@@ -178,6 +179,9 @@ func runApplicability(api *cliutil.APIClient, args []string, w io.Writer) error 
 		return nil
 	}
 	for _, phase := range payload.Phases {
+		printPlannedPhase(w, phase)
+	}
+	for _, phase := range payload.OmittedPhases {
 		printPlannedPhase(w, phase)
 	}
 	for _, phase := range payload.NotApplicablePhases {
@@ -203,10 +207,10 @@ func runPlan(api *cliutil.APIClient, args []string, w io.Writer) error {
 		return errors.New(usage)
 	}
 	req := execute.Request{
-		Target:       strings.TrimSpace(rest[0]),
-		Preset:       strings.TrimSpace(*preset),
-		Phases:       cliutil.ParseCSV(*phaseCSV),
-		Skip:         cliutil.ParseCSV(*skipCSV),
+		Target: strings.TrimSpace(rest[0]),
+		Preset: strings.TrimSpace(*preset),
+		Phases: cliutil.ParseCSV(*phaseCSV),
+		Skip:   cliutil.ParseCSV(*skipCSV),
 	}
 	raw, err := api.Request("POST", "/api/v1/executions/plan", nil, req)
 	if err != nil {
@@ -217,13 +221,17 @@ func runPlan(api *cliutil.APIClient, args []string, w io.Writer) error {
 		return nil
 	}
 	var payload struct {
-		ScenarioName        string         `json:"scenarioName"`
-		PresetUsed          string         `json:"presetUsed"`
-		Profile             *profilePlan   `json:"profile,omitempty"`
-		Phases              []plannedPhase `json:"phases"`
-		OmittedPhases       []plannedPhase `json:"omittedPhases"`
-		NotApplicablePhases []plannedPhase `json:"notApplicablePhases"`
-		Summary             planSummary    `json:"summary"`
+		PhaseSetDigest           string         `json:"phaseSetDigest"`
+		DescriptorSnapshotDigest string         `json:"descriptorSnapshotDigest"`
+		ConfigurationFingerprint string         `json:"configurationFingerprint"`
+		Warnings                 []string       `json:"warnings"`
+		ScenarioName             string         `json:"scenarioName"`
+		PresetUsed               string         `json:"presetUsed"`
+		Profile                  *profilePlan   `json:"profile,omitempty"`
+		Phases                   []plannedPhase `json:"phases"`
+		OmittedPhases            []plannedPhase `json:"omittedPhases"`
+		NotApplicablePhases      []plannedPhase `json:"notApplicablePhases"`
+		Summary                  planSummary    `json:"summary"`
 	}
 	if err := json.Unmarshal(raw, &payload); err != nil {
 		return fmt.Errorf("parse execution plan: %w", err)
@@ -250,6 +258,20 @@ func runPlan(api *cliutil.APIClient, args []string, w io.Writer) error {
 			}
 		}
 	}
+	fmt.Fprintf(w, "  coverage: %d selected, %d omitted, %d not applicable\n",
+		len(payload.Phases), len(payload.OmittedPhases), len(payload.NotApplicablePhases))
+	for _, identity := range []struct{ label, value string }{
+		{"phase set", payload.PhaseSetDigest},
+		{"descriptor snapshot", payload.DescriptorSnapshotDigest},
+		{"execution configuration", payload.ConfigurationFingerprint},
+	} {
+		if identity.value != "" {
+			fmt.Fprintf(w, "  %s: %s\n", identity.label, identity.value)
+		}
+	}
+	for _, warning := range payload.Warnings {
+		fmt.Fprintf(w, "  warning: %s\n", warning)
+	}
 	for _, phase := range payload.Phases {
 		printPlannedPhase(w, phase)
 	}
@@ -269,39 +291,50 @@ type profilePlan struct {
 }
 
 type planSummary struct {
-	EstimatedDurationSeconds int `json:"estimatedDurationSeconds"`
-	BudgetFitMode string `json:"budgetFitMode,omitempty"`
-	BudgetExceededByRequired bool `json:"budgetExceededByRequired,omitempty"`
-	RequiredEstimatedDurationSeconds int `json:"requiredEstimatedDurationSeconds,omitempty"`
-	BudgetOverflowSeconds int `json:"budgetOverflowSeconds,omitempty"`
-	BudgetConditions []string `json:"budgetConditions,omitempty"`
+	EstimatedDurationSeconds         int      `json:"estimatedDurationSeconds"`
+	BudgetFitMode                    string   `json:"budgetFitMode,omitempty"`
+	BudgetExceededByRequired         bool     `json:"budgetExceededByRequired,omitempty"`
+	RequiredEstimatedDurationSeconds int      `json:"requiredEstimatedDurationSeconds,omitempty"`
+	BudgetOverflowSeconds            int      `json:"budgetOverflowSeconds,omitempty"`
+	BudgetConditions                 []string `json:"budgetConditions,omitempty"`
 }
 
 type plannedPhase struct {
-	Name                     string   `json:"name"`
-	DisplayName              string   `json:"displayName,omitempty"`
-	Description              string   `json:"description,omitempty"`
-	Provider                 string   `json:"provider,omitempty"`
-	Source                   string   `json:"source,omitempty"`
-	EstimatedDurationSeconds int      `json:"estimatedDurationSeconds,omitempty"`
-	EstimateSource           string   `json:"estimateSource,omitempty"`
-	EstimateUnknown          bool     `json:"estimateUnknown,omitempty"`
-	SelectionStatus          string   `json:"selectionStatus,omitempty"`
-	SelectionReasons         []string `json:"selectionReasons,omitempty"`
-	OmissionReasons          []string `json:"omissionReasons,omitempty"`
-	ApplicabilityStatus      string   `json:"applicabilityStatus,omitempty"`
-	ApplicabilityReasons     []reason `json:"applicabilityReasons,omitempty"`
-	ProviderReadiness        string   `json:"providerReadiness,omitempty"`
-	Freshness                string   `json:"freshness,omitempty"`
-	TimeoutSeconds           int      `json:"timeoutSeconds,omitempty"`
-	DocPath                  string   `json:"docPath,omitempty"`
-	DescriptorPath           string   `json:"descriptorPath,omitempty"`
-	FindingSource            string   `json:"findingSource,omitempty"`
-	ProfileMembership        []string `json:"profileMembership,omitempty"`
-	FreshnessRequirement     string   `json:"freshnessRequirement,omitempty"`
-	PhaseClass               string   `json:"phaseClass,omitempty"`
-	RuntimeClass             string   `json:"runtimeClass,omitempty"`
-	Dimensions               []string `json:"dimensions,omitempty"`
+	Name                     string      `json:"name"`
+	Optional                 *bool       `json:"optional"`
+	DisplayName              string      `json:"displayName,omitempty"`
+	Description              string      `json:"description,omitempty"`
+	Provider                 string      `json:"provider,omitempty"`
+	Source                   string      `json:"source,omitempty"`
+	EstimatedDurationSeconds int         `json:"estimatedDurationSeconds,omitempty"`
+	EstimateSource           string      `json:"estimateSource,omitempty"`
+	EstimateUnknown          bool        `json:"estimateUnknown,omitempty"`
+	SelectionStatus          string      `json:"selectionStatus,omitempty"`
+	SelectionReasons         []string    `json:"selectionReasons,omitempty"`
+	OmissionReasons          []string    `json:"omissionReasons,omitempty"`
+	ApplicabilityStatus      string      `json:"applicabilityStatus,omitempty"`
+	ApplicabilityReasons     []reason    `json:"applicabilityReasons,omitempty"`
+	ProviderReadiness        string      `json:"providerReadiness,omitempty"`
+	Freshness                string      `json:"freshness,omitempty"`
+	TimeoutSeconds           int         `json:"timeoutSeconds,omitempty"`
+	DocPath                  string      `json:"docPath,omitempty"`
+	DescriptorPath           string      `json:"descriptorPath,omitempty"`
+	FindingSource            string      `json:"findingSource,omitempty"`
+	ProfileMembership        []string    `json:"profileMembership,omitempty"`
+	FreshnessRequirement     string      `json:"freshnessRequirement,omitempty"`
+	PhaseClass               string      `json:"phaseClass,omitempty"`
+	RuntimeClass             string      `json:"runtimeClass,omitempty"`
+	Dimensions               []string    `json:"dimensions,omitempty"`
+	Policy                   phasePolicy `json:"policy,omitempty"`
+}
+
+type phasePolicy struct {
+	Selection         string `json:"selection,omitempty"`
+	ProviderReadiness string `json:"providerReadiness,omitempty"`
+	ProviderLifecycle string `json:"providerLifecycle,omitempty"`
+	Freshness         string `json:"freshness,omitempty"`
+	ResultGating      string `json:"resultGating,omitempty"`
+	Unavailable       string `json:"unavailable,omitempty"`
 }
 
 type reason struct {
@@ -341,6 +374,7 @@ func printPhase(w io.Writer, phase phaseDescriptor) {
 	if phase.DescriptorPath != "" {
 		fmt.Fprintf(w, "  descriptor: %s\n", phase.DescriptorPath)
 	}
+	printPhasePolicy(w, "  ", phase.Policy)
 }
 
 func printPlannedPhase(w io.Writer, phase plannedPhase) {
@@ -351,6 +385,13 @@ func printPlannedPhase(w io.Writer, phase plannedPhase) {
 	fmt.Fprintf(w, "  %-28s %s", phaseLabel(phase.Name, phase.DisplayName), status)
 	if phase.SelectionStatus != "" && phase.SelectionStatus != status {
 		fmt.Fprintf(w, " selection=%s", phase.SelectionStatus)
+	}
+	if phase.Optional != nil {
+		if *phase.Optional {
+			fmt.Fprint(w, " descriptor=optional")
+		} else {
+			fmt.Fprint(w, " descriptor=required")
+		}
 	}
 	if phase.ProviderReadiness != "" {
 		fmt.Fprintf(w, " readiness=%s", phase.ProviderReadiness)
@@ -374,6 +415,7 @@ func printPlannedPhase(w io.Writer, phase plannedPhase) {
 		}
 	}
 	fmt.Fprintln(w)
+	printPhasePolicy(w, "      ", phase.Policy)
 	for _, reason := range phase.SelectionReasons {
 		fmt.Fprintf(w, "      - selected: %s\n", reason)
 	}
@@ -382,6 +424,21 @@ func printPlannedPhase(w io.Writer, phase plannedPhase) {
 	}
 	for _, reason := range phase.ApplicabilityReasons {
 		fmt.Fprintf(w, "      - %s: %s\n", reason.Code, reason.Message)
+	}
+}
+
+func printPhasePolicy(w io.Writer, indent string, policy phasePolicy) {
+	var fields []string
+	for _, field := range []struct{ name, value string }{
+		{"selection", policy.Selection}, {"findings", policy.ResultGating}, {"unavailable", policy.Unavailable},
+		{"provider readiness", policy.ProviderReadiness}, {"provider lifecycle", policy.ProviderLifecycle}, {"freshness", policy.Freshness},
+	} {
+		if field.value != "" {
+			fields = append(fields, field.name+"="+field.value)
+		}
+	}
+	if len(fields) > 0 {
+		fmt.Fprintf(w, "%sPolicy · %s\n", indent, strings.Join(fields, " · "))
 	}
 }
 

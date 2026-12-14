@@ -4,7 +4,6 @@ import (
 	"test-genie/cli/domains"
 	"test-genie/cli/execute"
 	"test-genie/cli/internal/deps"
-	"test-genie/cli/playbooksseed"
 	"test-genie/cli/remediate"
 	"test-genie/cli/runlocal"
 	"test-genie/cli/status"
@@ -55,7 +54,6 @@ func NewApp() (*App, error) {
 				Remediate:  remediate.NewClient(core.APIClient),
 				Execute:    execute.NewClient(core.APIClient, core.HTTPClient),
 				RunLocal:   runlocal.NewClient(core.APIClient),
-				Seed:       playbooksseed.NewClient(core.APIClient),
 				Status:     status.NewClient(core.APIClient),
 				HTTPClient: core.HTTPClient,
 				APIClient:  core.APIClient,

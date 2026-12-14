@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// hubHeartbeatInterval is how often the SSE handler writes a comment line to
+// hubHeartbeatInterval is how often the SSE handler writes a heartbeat to
 // keep idle proxies (Cloudflare tunnel ~100s default) and load balancers from
 // reaping the connection. A package var so tests can shrink it.
 var hubHeartbeatInterval = 15 * time.Second
@@ -40,6 +40,13 @@ func (s *Server) handleEventStream(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
 
+	// EventSource hides comments. Opted-in clients use a named event to detect
+	// half-open connections. Omit id so it never replaces the replay cursor.
+	pulse := []byte(":hb\n\n")
+	observe := r.URL.Query().Get("heartbeat") == "event"
+	if observe {
+		pulse = []byte("event:heartbeat\ndata:{}\n\n")
+	}
 	lastEventID := parseLastEventID(r)
 
 	sub, replay, gap := s.hub.Subscribe(lastEventID)
@@ -50,24 +57,21 @@ func (s *Server) handleEventStream(w http.ResponseWriter, r *http.Request) {
 	default:
 	}
 
-	// On a gap, nudge the client to backfill the sessions it may have missed
-	// before we stream the (possibly partial) replay + live tail. Scope to the
-	// sessions currently retained; if we can't determine any, send one nudge
-	// with an empty session id meaning "refetch everything".
-	if gap {
-		var sessions []string
-		if !sub.resyncAll {
-			sessions = s.hub.RetainedSessionIDs()
-		}
-		if len(sessions) == 0 {
-			sessions = []string{""}
-		}
-		for _, sid := range sessions {
-			written, err := writeOutOfSyncFrame(w, sid)
+	// Advertise support immediately, even when there is no conversation traffic.
+	if observe {
+		if _, err := w.Write(pulse); err != nil {
 			logEventStreamWriteFailure(r, err)
-			if !written {
-				return
-			}
+			return
+		}
+	}
+
+	// A quiet session may have no entries left in the retained ring.
+	// Only the client knows every conversation that needs backfill.
+	if gap {
+		written, err := writeOutOfSyncFrame(w, "")
+		logEventStreamWriteFailure(r, err)
+		if !written {
+			return
 		}
 		flusher.Flush()
 	}
@@ -79,7 +83,9 @@ func (s *Server) handleEventStream(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if len(replay) > 0 {
+	// Flush headers even on an idle stream. EventSource starts its history
+	// repair on open, so subscribe before flushing to cover concurrent writes.
+	if !gap || len(replay) > 0 {
 		flusher.Flush()
 	}
 
@@ -100,15 +106,17 @@ func (s *Server) handleEventStream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			flusher.Flush()
-		case sid := <-sub.resync:
-			written, err := writeOutOfSyncFrame(w, sid)
-			logEventStreamWriteFailure(r, err)
-			if !written {
-				return
+		case <-sub.resync:
+			for _, sid := range s.hub.takeMissed(sub) {
+				written, err := writeOutOfSyncFrame(w, sid)
+				logEventStreamWriteFailure(r, err)
+				if !written {
+					return
+				}
 			}
 			flusher.Flush()
 		case <-heartbeat.C:
-			if _, err := w.Write([]byte(":hb\n\n")); err != nil {
+			if _, err := w.Write(pulse); err != nil {
 				logEventStreamWriteFailure(r, err)
 				return
 			}
@@ -143,9 +151,14 @@ func writeEnvelopeFrame(w http.ResponseWriter, env HubEnvelope) (bool, error) {
 		return true, err
 	}
 	var b strings.Builder
-	b.WriteString("id:")
-	b.WriteString(strconv.FormatInt(env.ID, 10))
-	b.WriteString("\nevent:")
+	// An SSE id of "0" would overwrite EventSource's Last-Event-ID. A
+	// recovery notice has no position in the replay ring, so omit the field.
+	if env.ID > 0 {
+		b.WriteString("id:")
+		b.WriteString(strconv.FormatInt(env.ID, 10))
+		b.WriteByte('\n')
+	}
+	b.WriteString("event:")
 	b.WriteString(env.Kind)
 	b.WriteString("\ndata:")
 	b.Write(data)
@@ -155,21 +168,13 @@ func writeEnvelopeFrame(w http.ResponseWriter, env HubEnvelope) (bool, error) {
 }
 
 // writeOutOfSyncFrame writes a conversation_out_of_sync frame for sessionID
-// (empty session id means "refetch all"). The id is 0 so it never advances the
-// client's Last-Event-ID cursor — it's an advisory nudge, not a stream entry.
+// (empty session id means "refetch all").
 func writeOutOfSyncFrame(w http.ResponseWriter, sessionID string) (bool, error) {
-	env := HubEnvelope{
+	return writeEnvelopeFrame(w, HubEnvelope{
 		SessionID: sessionID,
 		Kind:      HubKindConversationOutOfSync,
 		Payload:   struct{}{},
-	}
-	data, err := json.Marshal(env)
-	if err != nil {
-		return true, err
-	}
-	frame := "id:0\nevent:" + HubKindConversationOutOfSync + "\ndata:" + string(data) + "\n\n"
-	_, err = w.Write([]byte(frame))
-	return err == nil, err
+	})
 }
 
 func logEventStreamWriteFailure(r *http.Request, err error) {

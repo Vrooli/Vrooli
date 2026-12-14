@@ -30,7 +30,7 @@ describe("rollupTotal", () => {
 describe("RollupProgressBar", () => {
   it("renders nothing when total is 0", () => {
     const { container } = renderWithCanonicalProviders(<RollupProgressBar rollup={makeRollup()} />);
-    expect(container.firstChild).toBeNull();
+    expect(container.querySelector('[data-testid="rollup-progress-bar"]')).toBeNull();
   });
 
   it("renders segmented bar with correct segments", () => {
@@ -38,25 +38,23 @@ describe("RollupProgressBar", () => {
     const bar = screen.getByTestId("rollup-progress-bar");
     expect(bar).toBeDefined();
     // Two segments: completed and pending
-    const segments = bar.querySelectorAll("[title]");
-    expect(segments.length).toBe(2);
-    expect(segments[0]?.getAttribute("title")).toBe("5 completed");
-    expect(segments[1]?.getAttribute("title")).toBe("5 pending");
+    const segments = Array.from(bar.querySelectorAll("svg title"), (title) => title.textContent);
+    expect(segments).toEqual(["5 completed", "5 pending"]);
   });
 
   it("hides failed segment when count is 0", () => {
     renderWithCanonicalProviders(<RollupProgressBar rollup={makeRollup({ completed: 3, pending: 2 })} />);
     const bar = screen.getByTestId("rollup-progress-bar");
-    const titles = Array.from(bar.querySelectorAll("[title]")).map((el) => el.getAttribute("title"));
+    const titles = Array.from(bar.querySelectorAll("svg title"), (title) => title.textContent);
     expect(titles).not.toContain(expect.stringContaining("failed"));
   });
 
   it("shows numeric labels when showLabels is true", () => {
     renderWithCanonicalProviders(<RollupProgressBar rollup={makeRollup({ completed: 2, inProgress: 1, pending: 3 })} showLabels />);
-    expect(screen.getByText("2 completed")).toBeDefined();
-    expect(screen.getByText("1 in progress")).toBeDefined();
-    expect(screen.getByText("3 pending")).toBeDefined();
-    expect(screen.getByText("6 total")).toBeDefined();
+    expect(screen.getByText("2 completed", { selector: "span" })).toBeDefined();
+    expect(screen.getByText("1 in progress", { selector: "span" })).toBeDefined();
+    expect(screen.getByText("3 pending", { selector: "span" })).toBeDefined();
+    expect(screen.getByText("6 total", { selector: "span" })).toBeDefined();
   });
 
   it("hides failed label when showLabels is true but failed count is 0", () => {
@@ -66,7 +64,7 @@ describe("RollupProgressBar", () => {
 
   it("shows failed label when count > 0", () => {
     renderWithCanonicalProviders(<RollupProgressBar rollup={makeRollup({ failed: 2, pending: 1 })} showLabels />);
-    expect(screen.getByText("2 failed")).toBeDefined();
+    expect(screen.getByText("2 failed", { selector: "span" })).toBeDefined();
   });
 
   it("does not show labels by default", () => {
@@ -83,8 +81,8 @@ describe("RollupProgressBar", () => {
 
   it("renders archived completed work through the completed segment when supplied by the backend", () => {
     renderWithCanonicalProviders(<RollupProgressBar rollup={makeRollup({ completed: 3, archived: 4 })} showLabels />);
-    expect(screen.getByText("3 completed")).toBeDefined();
-    expect(screen.getByText("3 total")).toBeDefined();
+    expect(screen.getByText("3 completed", { selector: "span" })).toBeDefined();
+    expect(screen.getByText("3 total", { selector: "span" })).toBeDefined();
     expect(screen.queryByText(/archived/i)).toBeNull();
   });
 });

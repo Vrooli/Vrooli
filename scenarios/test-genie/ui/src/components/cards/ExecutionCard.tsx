@@ -1,5 +1,5 @@
 import type { SuiteExecutionResult } from "../../lib/api";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { StatusPill } from "./StatusPill";
 import { formatRelative, formatDuration } from "../../lib/formatters";
 

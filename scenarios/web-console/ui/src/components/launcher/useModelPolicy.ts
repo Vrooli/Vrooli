@@ -85,33 +85,36 @@ export function useModelPolicy(open: boolean, agentId: string | null, targetId: 
 
   useEffect(() => {
     if (!open || !agentId) return;
-    let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     const read = async () => {
       for (let attempt = 0; ; attempt += 1) {
         try {
-          return await modelSelectionClient.getRoleModelChoices({ agentId, targetId, launchCommand, businessAccountId });
+          signal.throwIfAborted();
+          return await modelSelectionClient.getRoleModelChoices({ agentId, targetId, launchCommand, businessAccountId }, { signal });
         } catch (error) {
           const failure = ConnectError.from(error);
           const transient = failure.code === Code.Unavailable || (failure.code === Code.Unknown && /failed to fetch|network.*(changed|error)|networkerror/i.test(failure.message));
-          if (cancelled || attempt >= 2 || !transient) throw error;
+          if (signal.aborted || attempt >= 2 || !transient) throw error;
           await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
         }
       }
     };
     void read()
       .then((response) => {
-        if (cancelled) return;
+        if (signal.aborted) return;
         basePolicy.current = { identity: baseIdentity, sourceConfigurationSupported: response.sourceConfigurationSupported, literal: response.commandLiteral };
-        const stored = storageKey ? readStoredChoice(storageKey) : null;
-        const explicitKey = stored && response.choices.some((choice) => roleChoiceKey(choice) === stored) ? stored : null;
+        // Keep an unmatched preference distinct from a first launch. Resolve
+        // only against the current catalog before displaying or sending it.
+        const explicitKey = storageKey ? readStoredChoice(storageKey) : null;
         setResolved({ identity: requestIdentity, policy: response, explicitKey, failed: false });
       })
       .catch((cause: unknown) => {
-        if (cancelled) return;
-        logActionFailure("launcher.model_choices.list", cause, { agent_id: agentId, target_id: targetId });
+        if (signal.aborted) return;
+        logActionFailure("launcher.model_choices.list", cause, { resource_id: agentId });
         setResolved({ identity: requestIdentity, policy: null, explicitKey: null, failed: true });
       });
-    return () => { cancelled = true; };
+    return () => controller.abort();
   }, [agentId, baseIdentity, businessAccountId, launchCommand, open, requestIdentity, storageKey, targetId]);
 
   const choose = useCallback((key: string | null) => {
@@ -140,12 +143,12 @@ export function useModelPolicy(open: boolean, agentId: string | null, targetId: 
   const explicitChoice = explicitKey === null ? undefined : choices.find((choice) => roleChoiceKey(choice) === explicitKey);
   const selectedChoice = explicitChoice ?? defaultChoice;
   const sources = useMemo(() => [...new Set(choices.map((choice) => choice.source))], [choices]);
-  const sourceChoices = choices.filter((choice) => choice.source === selectedChoice?.source);
 
   return {
     identity: requestIdentity,
-    policy, loading, failed, choices, sources, sourceChoices, stale, selectable,
+    policy, loading, failed, choices, sources, stale, selectable,
     declaredDefault, defaultBlocked, fallbackChoice, defaultChoice, explicitChoice, selectedChoice,
+    savedRouteUnavailable: selectable && !policy?.commandLiteral && Boolean(explicitKey && !explicitChoice),
     choose,
     usesVrooliCredits: open && !policy?.commandLiteral && selectedChoice?.source === VROOLI_CREDITS_SOURCE,
     /** The command runs as written, so no setting here can reach it. */
@@ -159,8 +162,16 @@ export function useModelPolicy(open: boolean, agentId: string | null, targetId: 
 
 export type ModelPolicyController = ReturnType<typeof useModelPolicy>;
 
+/** Usage modes name a model without a provider. Match the server's preference
+ * for unmetered routes. Account credits always require an explicit selection. */
+export function usageModelChoice(model: ModelPolicyController, id: string | undefined) {
+  if (!id) return undefined;
+  const offers = model.choices.filter(choice => choice.model === id && choice.source !== VROOLI_CREDITS_SOURCE);
+  return offers.find(choice => !choice.metered) ?? offers[0];
+}
+
 /** A name for a model a usage mode reports, from the list when the list knows it. */
 export function modelLabel(model: ModelPolicyController, catalogId: string | undefined): string | undefined {
   if (!catalogId) return undefined;
-  return model.choices.find((choice) => choice.model === catalogId)?.displayName ?? catalogId;
+  return usageModelChoice(model, catalogId)?.displayName ?? catalogId;
 }

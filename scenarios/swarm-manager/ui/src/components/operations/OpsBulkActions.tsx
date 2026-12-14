@@ -110,7 +110,7 @@ export function OpsBulkActions({ className }: OpsBulkActionsProps) {
 
       {visible && (
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-app-muted-foreground">
           {selectionSize > 0 ? (
             <>
               <span className="font-medium text-slate-200">

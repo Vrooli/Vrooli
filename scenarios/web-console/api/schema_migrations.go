@@ -68,6 +68,9 @@ func initSchemaWithProviders(ctx context.Context, db dbx.Handle, providers []dat
 	if err := applyColumnMigrations(ctx, db); err != nil {
 		return err
 	}
+	if err := ensureConversationSequenceIndex(ctx, db); err != nil {
+		return fmt.Errorf("migration: conversation sequence index: %w", err)
+	}
 	if err := ensureNativeEventIdentityIndex(ctx, db); err != nil {
 		return fmt.Errorf("migration: native event identity index: %w", err)
 	}
@@ -107,6 +110,25 @@ func initSchemaWithProviders(ctx context.Context, db dbx.Handle, providers []dat
 	}
 
 	return nil
+}
+
+// UNIQUE(session_id, sequence) already creates the ordered lookup. Only
+// retire the old secondary index if the constraint covers both columns.
+func ensureConversationSequenceIndex(ctx context.Context, db dbx.Handle) error {
+	var covered bool
+	if err := db.QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT 1 FROM pragma_index_list('conversation_events') i
+		WHERE i.origin = 'u' AND i.partial = 0 AND
+			(SELECT group_concat(name, ',' ORDER BY seqno) FROM pragma_index_info(i.name)) = 'session_id,sequence'
+	)`).Scan(&covered); err != nil {
+		return err
+	}
+	query := "CREATE INDEX IF NOT EXISTS idx_conversation_events_session_sequence ON conversation_events(session_id, sequence)"
+	if covered {
+		query = "DROP INDEX IF EXISTS idx_conversation_events_session_sequence"
+	}
+	_, err := db.ExecContext(ctx, query)
+	return err
 }
 
 // ensureNativeEventIdentityIndex runs after additive column migrations because
@@ -289,7 +311,6 @@ func applyColumnMigrations(ctx context.Context, db dbx.Handle) error {
 		`CREATE INDEX IF NOT EXISTS idx_sessions_status ON sessions(status)`,
 		`CREATE INDEX IF NOT EXISTS idx_sessions_agent ON sessions(agent_type, agent_session_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_sessions_origin ON sessions(origin)`,
-		`CREATE INDEX IF NOT EXISTS idx_conversation_events_session_sequence ON conversation_events(session_id, sequence)`,
 		`ALTER TABLE conversation_control_receipts ADD COLUMN request_fingerprint TEXT NOT NULL DEFAULT ''`,
 		`CREATE TABLE IF NOT EXISTS session_lifecycle_receipts (
 			operation_id TEXT PRIMARY KEY,

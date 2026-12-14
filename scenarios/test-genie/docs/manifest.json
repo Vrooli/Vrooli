@@ -195,17 +195,6 @@
           "completion": "required"
         },
         {
-          "path": "phases/ui-health/README.md",
-          "title": "Retired UI Health Phase Key",
-          "description": "Migration pointer from the retired ui-health phase key to the canonical experience phase.",
-          "docType": "phases-ui-health-readme",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "required"
-        },
-        {
           "path": "phases/dependencies/README.md",
           "title": "Dependencies Phase",
           "description": "Runtime and tool availability checks",
@@ -259,39 +248,6 @@
             "implemented"
           ],
           "completion": "required"
-        },
-        {
-          "path": "phases/playbooks/README.md",
-          "title": "Playbooks Alias",
-          "description": "Deprecated alias for the workflow phase",
-          "docType": "phases-playbooks-readme",
-          "maturity": "retired",
-          "requiredBy": [
-            "generated"
-          ],
-          "completion": "optional"
-        },
-        {
-          "path": "phases/playbooks/directory-structure.md",
-          "title": "Workflow Asset Layout Alias",
-          "description": "Deprecated redirect to workflow-health BAS asset layout guidance",
-          "docType": "directory-structure",
-          "maturity": "retired",
-          "requiredBy": [
-            "generated"
-          ],
-          "completion": "optional"
-        },
-        {
-          "path": "phases/playbooks/ui-automation-with-bas.md",
-          "title": "BAS Workflow Authoring Alias",
-          "description": "Deprecated redirect to workflow-health BAS authoring guidance",
-          "docType": "ui-automation-with-bas",
-          "maturity": "retired",
-          "requiredBy": [
-            "generated"
-          ],
-          "completion": "optional"
         },
         {
           "path": "phases/business/README.md",
@@ -656,6 +612,17 @@
           "title": "Phased Testing",
           "description": "Understanding the descriptor-backed phase architecture",
           "docType": "phased-testing",
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required"
+        },
+        {
+          "path": "guides/fleet-policy-shadow-replay.md",
+          "title": "Fleet Policy Shadow Replay",
+          "description": "Replay phase and finding dispositions against retained run artifacts",
+          "docType": "fleet-policy-shadow-replay",
           "maturity": "active",
           "requiredBy": [
             "implemented"

@@ -36,6 +36,9 @@ const (
 	// LiveSearchServiceSearchProcedure is the fully-qualified name of the LiveSearchService's Search
 	// RPC.
 	LiveSearchServiceSearchProcedure = "/vrooli.web_search.v1.livesearch.LiveSearchService/Search"
+	// LiveSearchServiceSearchBoundProcedure is the fully-qualified name of the LiveSearchService's
+	// SearchBound RPC.
+	LiveSearchServiceSearchBoundProcedure = "/vrooli.web_search.v1.livesearch.LiveSearchService/SearchBound"
 )
 
 // LiveSearchServiceClient is a client for the vrooli.web_search.v1.livesearch.LiveSearchService
@@ -46,6 +49,9 @@ type LiveSearchServiceClient interface {
 	// exhaustion the response is returned degraded (degraded=true) without
 	// hitting SearXNG.
 	Search(context.Context, *connect.Request[livesearch.SearchRequest]) (*connect.Response[livesearch.SearchResponse], error)
+	// SearchBound uses one explicitly selected owner connection. It shares the
+	// live search budget and never reads or writes the shared query cache.
+	SearchBound(context.Context, *connect.Request[livesearch.SearchBoundRequest]) (*connect.Response[livesearch.SearchResponse], error)
 }
 
 // NewLiveSearchServiceClient constructs a client for the
@@ -66,17 +72,29 @@ func NewLiveSearchServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(liveSearchServiceMethods.ByName("Search")),
 			connect.WithClientOptions(opts...),
 		),
+		searchBound: connect.NewClient[livesearch.SearchBoundRequest, livesearch.SearchResponse](
+			httpClient,
+			baseURL+LiveSearchServiceSearchBoundProcedure,
+			connect.WithSchema(liveSearchServiceMethods.ByName("SearchBound")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // liveSearchServiceClient implements LiveSearchServiceClient.
 type liveSearchServiceClient struct {
-	search *connect.Client[livesearch.SearchRequest, livesearch.SearchResponse]
+	search      *connect.Client[livesearch.SearchRequest, livesearch.SearchResponse]
+	searchBound *connect.Client[livesearch.SearchBoundRequest, livesearch.SearchResponse]
 }
 
 // Search calls vrooli.web_search.v1.livesearch.LiveSearchService.Search.
 func (c *liveSearchServiceClient) Search(ctx context.Context, req *connect.Request[livesearch.SearchRequest]) (*connect.Response[livesearch.SearchResponse], error) {
 	return c.search.CallUnary(ctx, req)
+}
+
+// SearchBound calls vrooli.web_search.v1.livesearch.LiveSearchService.SearchBound.
+func (c *liveSearchServiceClient) SearchBound(ctx context.Context, req *connect.Request[livesearch.SearchBoundRequest]) (*connect.Response[livesearch.SearchResponse], error) {
+	return c.searchBound.CallUnary(ctx, req)
 }
 
 // LiveSearchServiceHandler is an implementation of the
@@ -87,6 +105,9 @@ type LiveSearchServiceHandler interface {
 	// exhaustion the response is returned degraded (degraded=true) without
 	// hitting SearXNG.
 	Search(context.Context, *connect.Request[livesearch.SearchRequest]) (*connect.Response[livesearch.SearchResponse], error)
+	// SearchBound uses one explicitly selected owner connection. It shares the
+	// live search budget and never reads or writes the shared query cache.
+	SearchBound(context.Context, *connect.Request[livesearch.SearchBoundRequest]) (*connect.Response[livesearch.SearchResponse], error)
 }
 
 // NewLiveSearchServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -102,10 +123,18 @@ func NewLiveSearchServiceHandler(svc LiveSearchServiceHandler, opts ...connect.H
 		connect.WithSchema(liveSearchServiceMethods.ByName("Search")),
 		connect.WithHandlerOptions(opts...),
 	)
+	liveSearchServiceSearchBoundHandler := connect.NewUnaryHandler(
+		LiveSearchServiceSearchBoundProcedure,
+		svc.SearchBound,
+		connect.WithSchema(liveSearchServiceMethods.ByName("SearchBound")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.web_search.v1.livesearch.LiveSearchService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case LiveSearchServiceSearchProcedure:
 			liveSearchServiceSearchHandler.ServeHTTP(w, r)
+		case LiveSearchServiceSearchBoundProcedure:
+			liveSearchServiceSearchBoundHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -117,4 +146,8 @@ type UnimplementedLiveSearchServiceHandler struct{}
 
 func (UnimplementedLiveSearchServiceHandler) Search(context.Context, *connect.Request[livesearch.SearchRequest]) (*connect.Response[livesearch.SearchResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.web_search.v1.livesearch.LiveSearchService.Search is not implemented"))
+}
+
+func (UnimplementedLiveSearchServiceHandler) SearchBound(context.Context, *connect.Request[livesearch.SearchBoundRequest]) (*connect.Response[livesearch.SearchResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.web_search.v1.livesearch.LiveSearchService.SearchBound is not implemented"))
 }

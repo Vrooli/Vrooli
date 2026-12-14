@@ -109,10 +109,10 @@ export function PromptEditor({
             <InlineLoadingIndicator label="Loading prompt skill..." />
           ) : selectedSkill ? (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-slate-800/50 px-3 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-app-surface-muted/50 px-3 py-2">
                 <div>
                   <p className="font-mono text-sm text-cyan-300">{selectedSkill.id}</p>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-app-muted-foreground">
                     {formatUsageLabel(selectedSkill.usage_type)} {"\u2022"} {joinParts(selectedSkill.groups)} {"\u2022"}{" "}
                     Updated {selectedSkill.updated_at ? formatRelativeTime(selectedSkill.updated_at) : "unknown"} {"\u2022"}{" "}
                     {selectedSkill.impact_summary}
@@ -219,7 +219,7 @@ export function PromptEditor({
                       </div>
                     </div>
                   ) : (
-                    <div className="rounded-md border border-slate-700/60 bg-slate-900/30 p-3 text-xs text-slate-400">
+                    <div className="rounded-md border border-slate-700/60 bg-slate-900/30 p-3 text-xs text-app-muted-foreground">
                       Select a version to compare against your current draft.
                     </div>
                   )}
@@ -227,7 +227,7 @@ export function PromptEditor({
               </div>
             </>
           ) : (
-            <p className="p-4 text-sm text-slate-400">Select a prompt skill to inspect and edit.</p>
+            <p className="p-4 text-sm text-app-muted-foreground">Select a prompt skill to inspect and edit.</p>
           )}
         </div>
       </div>

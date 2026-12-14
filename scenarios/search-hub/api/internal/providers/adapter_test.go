@@ -131,6 +131,19 @@ func TestMapResultsSupportsIndexedArraySegmentsInNativeRankEvidence(t *testing.T
 	require.True(t, mapped.Degradations[0].Retryable)
 }
 
+func TestMapResponseCarriesProviderStringDegradedStages(t *testing.T) {
+	d := mappingDescriptor(registryv1.ScoreScale_SCORE_SCALE_RAW, "", "")
+	d.ResultMapping.DegradationsField = "degradedStages"
+	mapped, err := providers.MapResponse(d, []byte(`{"results":[],"degradedStages":["lexical_budget_exhausted","semantic"]}`))
+	require.NoError(t, err)
+	require.Len(t, mapped.Degradations, 2)
+	require.Equal(t, "lexical_budget_exhausted", mapped.Degradations[0].GetReason())
+	require.Equal(t, "provider", mapped.Degradations[0].GetLeg())
+	require.True(t, mapped.Degradations[0].GetRetryable())
+	require.Equal(t, "semantic", mapped.Degradations[1].GetReason())
+	require.False(t, mapped.Degradations[1].GetRetryable())
+}
+
 func TestMapResultsFilterField(t *testing.T) {
 	// One endpoint, two leaves: keep only kind == "surface".
 	d := mappingDescriptor(registryv1.ScoreScale_SCORE_SCALE_COSINE_0_1, "kind", "surface")

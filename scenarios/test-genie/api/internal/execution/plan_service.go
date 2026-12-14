@@ -67,6 +67,9 @@ func (s *ExecutionPlanService) Preview(ctx context.Context, req orchestrator.Sui
 		Phases:                   make([]PlannedPhase, 0, len(basePlan.Phases)),
 		NotApplicablePhases:      make([]PlannedPhase, 0, len(basePlan.NotApplicablePhases)),
 	}
+	for _, phase := range basePlan.OmittedPhases {
+		preview.OmittedPhases = append(preview.OmittedPhases, plannedPhaseWithEstimate(phase, profileplanner.Estimate{Unknown: true}))
+	}
 	if validationUsesComprehensiveCandidates(req) {
 		// The candidate plan is comprehensive because quick/smoke are adaptive
 		// profiles, but the validation request's original preset remains the
@@ -127,6 +130,7 @@ func (s *ExecutionPlanService) Preview(ctx context.Context, req orchestrator.Sui
 			}
 			previewPhase := plannedPhaseWithEstimate(phase, decision.Estimate)
 			previewPhase.SelectionStatus = "omitted"
+			previewPhase.SelectionReasons = nil
 			previewPhase.OmissionReasons = append([]string(nil), decision.Reasons...)
 			preview.OmittedPhases = append(preview.OmittedPhases, previewPhase)
 		}
@@ -400,6 +404,8 @@ func plannedPhaseWithEstimate(phase orchestrator.PlannedPhase, estimate profilep
 		EstimateLowConfidenceReason:    estimate.LowConfidenceReason,
 		EstimateUnknown:                estimate.Unknown,
 		SelectionStatus:                phase.SelectionStatus,
+		SelectionReasons:               append([]string(nil), phase.SelectionReasons...),
+		OmissionReasons:                append([]string(nil), phase.OmissionReasons...),
 		ApplicabilityStatus:            phase.ApplicabilityStatus,
 		ApplicabilityReasons:           append([]applicability.Reason(nil), phase.ApplicabilityReasons...),
 		ProviderReadiness:              phase.ProviderReadiness,

@@ -72,7 +72,7 @@ export function NoteEditor({ note, onSave, saving }: NoteEditorProps) {
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-1.5 text-xs font-medium text-slate-400">
+      <div className="flex items-center gap-1.5 text-xs font-medium text-app-muted-foreground">
         <StickyNote className="h-3.5 w-3.5 text-amber-400/70" />
         Personal Note
       </div>
@@ -99,7 +99,7 @@ export function NoteEditor({ note, onSave, saving }: NoteEditorProps) {
               {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : "Save"}
             </button>
             <button
-              className="rounded-md px-3 py-1 text-xs font-medium text-slate-400 hover:text-slate-200"
+              className="rounded-md px-3 py-1 text-xs font-medium text-app-muted-foreground hover:text-slate-200"
               onClick={handleCancel}
               disabled={busy}
             >

@@ -253,13 +253,13 @@ func scoreStrategyArm(suite *evalv1.EvalSuite, run *evalv1.EvalRun, routable map
 				arm.RoutableRouted++
 			}
 		}
-		if cr != nil && strategyGradeable(cr.GetOutcome()) && cr.GetExpectedRank() == 1 {
+		if cr != nil && internaleval.IsGradeableOutcome(cr.GetOutcome()) && cr.GetExpectedRank() == 1 {
 			arm.Top1++
 		}
-		if cr != nil && strategyGradeable(cr.GetOutcome()) && cr.GetExpectedRank() > 0 && cr.GetExpectedRank() <= 3 {
+		if cr != nil && internaleval.IsGradeableOutcome(cr.GetOutcome()) && cr.GetExpectedRank() > 0 && cr.GetExpectedRank() <= 3 {
 			arm.Top3++
 		}
-		if cr != nil && strategyGradeable(cr.GetOutcome()) && cr.GetExpectedRank() > 0 && cr.GetExpectedRank() <= 6 {
+		if cr != nil && internaleval.IsGradeableOutcome(cr.GetOutcome()) && cr.GetExpectedRank() > 0 && cr.GetExpectedRank() <= 6 {
 			arm.Top6++
 		}
 	}
@@ -281,15 +281,6 @@ func resultByCase(run *evalv1.EvalRun, id string) *evalv1.CaseResult {
 	return nil
 }
 
-func strategyGradeable(outcome string) bool {
-	switch outcome {
-	case "met", "below_expectation", "above_expectation", "unexpected_hit", "answered_by_sibling", "misrouted", "no_result", "thin_margin":
-		return true
-	default:
-		return false
-	}
-}
-
 func routingRecallByCase(suite *evalv1.EvalSuite, run *evalv1.EvalRun) map[string]float64 {
 	result := make(map[string]float64)
 	for _, c := range suite.GetCases() {
@@ -297,7 +288,7 @@ func routingRecallByCase(suite *evalv1.EvalSuite, run *evalv1.EvalRun) map[strin
 			continue
 		}
 		cr := resultByCase(run, c.GetCaseId())
-		if cr != nil && strategyGradeable(cr.GetOutcome()) && cr.GetProviderRouted() {
+		if cr != nil && internaleval.IsGradeableOutcome(cr.GetOutcome()) && cr.GetProviderRouted() {
 			result[c.GetCaseId()] = 1
 		} else {
 			result[c.GetCaseId()] = 0
@@ -307,10 +298,7 @@ func routingRecallByCase(suite *evalv1.EvalSuite, run *evalv1.EvalRun) map[strin
 }
 
 func isStrategyPositiveCase(c *evalv1.EvalCase) bool {
-	if c == nil || c.GetStatus() == "candidate" || c.GetExpectedProviderId() == "" || len(c.GetExpectIds()) == 0 {
-		return false
-	}
-	return !slices.Contains(c.GetTags(), aisearch.TagGenerated) || slices.Contains(c.GetTags(), aisearch.TagHeldout)
+	return !internaleval.IsExcludedEvaluationCase(c) && c.GetExpectedProviderId() != "" && len(c.GetExpectIds()) > 0
 }
 
 func strategySplit(suite *evalv1.EvalSuite) (tuning, heldout []string) {
@@ -430,35 +418,7 @@ func heldoutRoutingHolds(candidate, baseline map[string]float64, heldout []strin
 }
 
 func incompleteStrategyRun(suite *evalv1.EvalSuite, run *evalv1.EvalRun) string {
-	if run == nil {
-		return "run is missing"
-	}
-	if run.GetDegraded() {
-		return "run is degraded: " + run.GetDegradedReason()
-	}
-	want := strategyPositiveCaseIDs(suite)
-	seen := make(map[string]bool, len(want))
-	for _, result := range run.GetResults() {
-		if result == nil || !slices.Contains(want, result.GetCaseId()) {
-			continue
-		}
-		if seen[result.GetCaseId()] {
-			return "duplicate result for case " + result.GetCaseId()
-		}
-		seen[result.GetCaseId()] = true
-		if !strategyGradeable(result.GetOutcome()) {
-			return fmt.Sprintf("case %s has non-gradeable outcome %q", result.GetCaseId(), result.GetOutcome())
-		}
-	}
-	for _, id := range want {
-		if !seen[id] {
-			return "missing fixed-denominator case " + id
-		}
-	}
-	if !slices.Equal(want, run.GetComparisonIdentity().GetDenominatorCaseIds()) {
-		return "run identity does not bind the fixed positive case IDs"
-	}
-	return ""
+	return internaleval.IncompletePositiveRun(run, strategyPositiveCaseIDs(suite), true)
 }
 
 func strategyPositiveCaseIDs(suite *evalv1.EvalSuite) []string {

@@ -206,6 +206,11 @@ func (h *connectHandler) SearchArchived(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, h.classify(err, "conversation.SearchArchived", req.Header().Get("X-Request-ID"))
 	}
+	return connect.NewResponse(ArchivedSearchResultToProto(result)), nil
+}
+
+// ArchivedSearchResultToProto keeps local results identical across archive and semantic searches.
+func ArchivedSearchResultToProto(result ArchivedSearchResult) *conversationv1.SearchArchivedResponse {
 	matches := make([]*conversationv1.ArchivedSearchMatch, 0, len(result.Matches))
 	for _, match := range result.Matches {
 		matches = append(matches, &conversationv1.ArchivedSearchMatch{
@@ -213,10 +218,10 @@ func (h *connectHandler) SearchArchived(ctx context.Context, req *connect.Reques
 			Role: match.Role, CreatedAt: match.CreatedAt, OccurredAt: match.OccurredAt, Excerpt: match.Excerpt, Ranges: rangesToProto(match.Ranges),
 		})
 	}
-	return connect.NewResponse(&conversationv1.SearchArchivedResponse{
+	return &conversationv1.SearchArchivedResponse{
 		Matches: matches, Truncated: result.Truncated, TotalMatches: result.TotalMatches,
 		DistinctSessions: result.DistinctSessions, Error: result.Error,
-	}), nil
+	}
 }
 
 func (h *connectHandler) SearchSemantic(ctx context.Context, req *connect.Request[conversationv1.SearchSemanticRequest]) (*connect.Response[conversationv1.SearchSemanticResponse], error) {
@@ -231,12 +236,12 @@ func (h *connectHandler) SearchSemantic(ctx context.Context, req *connect.Reques
 		}
 		return connect.NewResponse(response), nil
 	}
-	local, err := h.SearchArchived(ctx, connect.NewRequest(&conversationv1.SearchArchivedRequest{Query: query, Limit: req.Msg.GetLimit()}))
+	local, err := h.deps.Service.SearchArchived(ctx, ArchivedSearchFilter{SearchQuery: SearchQuery{Query: query, Role: req.Msg.GetRole(), Limit: int(req.Msg.GetLimit())}, Harnesses: req.Msg.GetHarnesses()})
 	if err != nil {
-		return nil, err
+		return nil, h.classify(err, "conversation.SearchSemantic", req.Header().Get("X-Request-ID"))
 	}
 	return connect.NewResponse(&conversationv1.SearchSemanticResponse{
-		Local: local.Msg, SemanticError: "optional semantic search is unavailable",
+		Local: ArchivedSearchResultToProto(local), SemanticError: "optional semantic search is unavailable",
 	}), nil
 }
 

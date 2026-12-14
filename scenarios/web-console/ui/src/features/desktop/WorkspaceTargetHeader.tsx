@@ -1,8 +1,8 @@
 import type { ReactNode, RefObject } from "react";
 import { ArrowLeft, ChevronDown, Ellipsis, Globe, Loader2, PanelLeftClose, PanelLeftOpen, Smartphone, Tv, X } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@vrooli/react-component-library/Menu";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@vrooli/react-component-library/Menu/2";
 import { useTranslation } from "react-i18next";
 import { strings } from "../../consts/strings";
 import "./WorkspaceTargetHeader.css";

@@ -5,10 +5,12 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"io"
 	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/vrooli/cli-core/agenttranscript"
@@ -130,8 +132,11 @@ func ReadRolloutRoot(path string) (RolloutRoot, bool) {
 		return RolloutRoot{}, false
 	}
 	defer f.Close()
-	line, _ := bufio.NewReaderSize(f, 128*1024).ReadBytes('\n')
-	if len(line) == 0 {
+	// Inventory reads one header per eligible conversation. Grow only for
+	// long instructions, with the same ceiling as the shared JSONL scanner.
+	const maxHeaderBytes = 64 << 20
+	line, err := bufio.NewReader(io.LimitReader(f, maxHeaderBytes+1)).ReadBytes('\n')
+	if (err != nil && err != io.EOF) || len(line) > maxHeaderBytes {
 		return RolloutRoot{}, false
 	}
 	meta, ok := agenttranscript.ParseCodexRolloutSessionMeta(line)
@@ -149,19 +154,86 @@ func ReadRolloutRoot(path string) (RolloutRoot, bool) {
 	return root, true
 }
 
-// RootThreadID resolves a thread recorded for a session to the root thread of
-// its conversation, the one `codex resume` must open (and the one a goal is
-// set on). It returns threadID unchanged when no rollout for it is found.
-func RootThreadID(home, threadID string) string {
-	if threadID == "" {
-		return threadID
+// ResumeRoot verifies the recorded thread and, for a child, its parent.
+// Single launches stop at the first matching file.
+func ResumeRoot(home, threadID string) (string, string) {
+	return resumeRoot(threadID, func(id string) (RolloutRoot, string) {
+		var found RolloutRoot
+		var path string
+		walkRollouts(context.Background(), home, func(candidate string) bool {
+			if root, ok := matchingRoot(candidate, id); ok {
+				found, path = root, candidate
+				return false
+			}
+			return true
+		})
+		return found, path
+	})
+}
+
+func walkRollouts(ctx context.Context, home string, visit func(string) bool) {
+	_ = filepath.WalkDir(filepath.Join(home, "sessions"), func(path string, entry fs.DirEntry, err error) error {
+		if canceled := ctx.Err(); canceled != nil {
+			return canceled
+		}
+		if err != nil {
+			// Retention or a permissions change can remove access to one
+			// day mid-scan. Continue checking the remaining siblings.
+			return nil
+		}
+		if entry.Type().IsRegular() && strings.HasPrefix(entry.Name(), "rollout-") && strings.HasSuffix(entry.Name(), ".jsonl") && !visit(path) {
+			return filepath.SkipAll
+		}
+		return nil
+	})
+}
+
+// A filename is only a candidate. IDs may contain hyphens or glob characters.
+func matchingRoot(path, id string) (RolloutRoot, bool) {
+	if !strings.HasSuffix(filepath.Base(path), "-"+id+".jsonl") {
+		return RolloutRoot{}, false
 	}
-	matches, err := filepath.Glob(filepath.Join(home, "sessions", "*", "*", "*", "rollout-*-"+threadID+".jsonl"))
-	if err != nil || len(matches) == 0 {
-		return threadID
+	root, ok := ReadRolloutRoot(path)
+	return root, ok && root.ThreadID == id
+}
+
+func resumeRoot(id string, find func(string) (RolloutRoot, string)) (string, string) {
+	if id == "" {
+		return "", ""
 	}
-	if root, ok := ReadRolloutRoot(matches[0]); ok && root.ThreadID == threadID {
-		return root.RootID
+	root, path := find(id)
+	if root.SubAgent && root.RootID != "" && root.RootID != id {
+		root, path = find(root.RootID)
 	}
-	return threadID
+	if root.ThreadID == "" || root.SubAgent {
+		return "", ""
+	}
+	return root.ThreadID, path
+}
+
+// NewResumeLookup shares one lazy filename index across a single inventory
+// request. No transcript contents are retained. Only matching headers are read.
+func NewResumeLookup(ctx context.Context, home string) func(string) (string, string) {
+	var paths map[string][]string
+	suffix := func(name string) string { return name[strings.LastIndexByte(name, '-')+1:] }
+	find := func(id string) (RolloutRoot, string) {
+		if paths == nil {
+			paths = make(map[string][]string)
+			walkRollouts(ctx, home, func(path string) bool {
+				key := suffix(strings.TrimSuffix(filepath.Base(path), ".jsonl"))
+				paths[key] = append(paths[key], path)
+				return true
+			})
+		}
+		for _, path := range paths[suffix(id)] {
+			if ctx.Err() != nil {
+				break
+			}
+			if root, ok := matchingRoot(path, id); ok {
+				return root, path
+			}
+		}
+		return RolloutRoot{}, ""
+	}
+	return func(id string) (string, string) { return resumeRoot(id, find) }
 }

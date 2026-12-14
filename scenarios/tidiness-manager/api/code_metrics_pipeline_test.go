@@ -28,8 +28,8 @@ func TestLightScannerSharesOneCodeFactsResponseAcrossStructuralMetrics(t *testin
 		if request.Msg.GetIncludeGraphs() != true || !request.Msg.GetUseCache() {
 			t.Errorf("Code Facts request omitted graph/cache options: %+v", request.Msg)
 		}
-		if got := request.Msg.GetInclude(); len(got) != 2 || got[0] != facts.FactFamily_FACT_FAMILY_SYMBOLS || got[1] != facts.FactFamily_FACT_FAMILY_FILE_METRICS {
-			t.Errorf("requested families = %v, want symbols and file metrics", got)
+		if got := request.Msg.GetInclude(); len(got) != 1 || got[0] != facts.FactFamily_FACT_FAMILY_FILE_METRICS {
+			t.Errorf("requested families = %v, want file metrics only", got)
 		}
 		if got := request.Msg.GetTarget().GetLanguageFilter(); len(got) != 3 || got[0] != "go" || got[1] != "typescript" || got[2] != "javascript" {
 			t.Errorf("language filter = %v, want [go typescript javascript]", got)

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft } from "lucide-react";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Spinner } from "@vrooli/react-component-library/Spinner";
 import { MarkdownRenderer } from "@vrooli/file-viewer";
@@ -44,37 +44,68 @@ export function ThreadView({ sessionId, thread, fontSize, onClose, onLinkClick, 
   const { i18n } = useTranslation();
   const [events, setEvents] = useState<ConversationEvent[]>([]);
   const [load, setLoad] = useState<ThreadLoad>({ state: "loading" });
-  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [refreshFailure, setRefreshFailure] = useState<ErrorInfo | null>(null);
   const [olderFailure, setOlderFailure] = useState<ErrorInfo | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const scrollRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLElement>(null);
-  const firstLoad = useRef(true);
+  const refresh = useRef<() => void>(() => {});
+  const { threadId, lastSequence } = thread;
 
-  // The newest page, again whenever the thread gains rows.
+  // One reader per mounted session/thread. A burst only advances the requested
+  // position. Cancelling each pending read can starve a busy thread forever.
   useEffect(() => {
     let cancelled = false;
-    void getConversationSession(sessionId, { projection: "messages", threadId: thread.threadId, limit: PAGE_SIZE }).then((page) => {
-      if (cancelled) return;
-      setEvents((current) => mergeProjectedRows(current, page.events).events);
-      setLoad((current) => (current.state === "loaded" && !firstLoad.current
-        ? current
-        : { state: "loaded", hasOlder: page.hasMore ?? false, oldest: page.oldestSequence ?? 0 }));
-      if (firstLoad.current) {
-        firstLoad.current = false;
-        requestAnimationFrame(() => {
-          const el = scrollRef.current;
-          if (el) el.scrollTop = el.scrollHeight;
-        });
+    let busy = false;
+    let pending = false;
+    let through = 0;
+    let initial = true;
+    async function read() {
+      if (busy) {
+        pending = true;
+        return;
       }
-    }).catch((cause: unknown) => {
-      if (cancelled) return;
-      const error = logActionFailure("messages.thread.load", cause, { session_id: sessionId }, { retrySafeWhenUnclassified: true });
-      if (firstLoad.current) setLoad({ state: "failed", error });
-    });
+      busy = true;
+      setRefreshFailure(null);
+      try {
+        do {
+          pending = false;
+          const page = await getConversationSession(sessionId, {
+            projection: "messages", threadId, limit: PAGE_SIZE,
+            ...(through ? { sinceSequence: through } : {}),
+          });
+          if (cancelled) return;
+          const next = page.events.at(-1)?.sequence ?? 0;
+          // hasMore points backwards on the initial page and forwards on a delta.
+          const forward = through > 0 && page.hasMore;
+          if (forward && next <= through) throw new Error("Thread history stopped advancing.");
+          through = Math.max(through, next);
+          setEvents(current => mergeProjectedRows(current, page.events).events);
+          if (initial) {
+            initial = false;
+            setLoad({ state: "loaded", hasOlder: page.hasMore ?? false, oldest: page.oldestSequence ?? 0 });
+            requestAnimationFrame(() => {
+              const el = scrollRef.current;
+              if (!cancelled && el) el.scrollTop = el.scrollHeight;
+            });
+          }
+          if (forward) pending = true;
+        } while (pending);
+      } catch (cause) {
+        if (cancelled) return;
+        const error = logActionFailure("messages.thread.load", cause, { session_id: sessionId }, { retrySafeWhenUnclassified: true });
+        if (initial) setLoad({ state: "failed", error });
+        else setRefreshFailure(error);
+      } finally {
+        busy = false;
+      }
+    }
+    refresh.current = () => { void read(); };
     return () => { cancelled = true; };
-  }, [loadAttempt, sessionId, thread.threadId, thread.lastSequence]);
+  }, [sessionId, threadId]);
+
+  useEffect(() => { refresh.current(); }, [sessionId, threadId, lastSequence]);
 
   useEffect(() => { rootRef.current?.focus({ preventScroll: true }); }, []);
 
@@ -126,6 +157,10 @@ export function ThreadView({ sessionId, thread, fontSize, onClose, onLinkClick, 
           </div>
         </div>
       </header>
+      {refreshFailure && (
+        <ErrorBanner error={{ ...refreshFailure, message: t(strings.messagesPane.thread.loadFailed) }}
+          onRetry={refreshFailure.retry ? refresh.current : undefined} />
+      )}
       <div ref={scrollRef} data-testid="thread-scroll" className="min-h-0 flex-1 overflow-y-auto">
         {load.state === "loading" && (
           <div className="flex justify-center p-6"><Spinner label={t(strings.messagesPane.work.loading)} /></div>
@@ -134,7 +169,7 @@ export function ThreadView({ sessionId, thread, fontSize, onClose, onLinkClick, 
           <div className="p-4">
             <ErrorBanner
               error={{ ...load.error, message: t(strings.messagesPane.thread.loadFailed) }}
-              onRetry={load.error.retry ? () => { setLoad({ state: "loading" }); setLoadAttempt((attempt) => attempt + 1); } : undefined}
+              onRetry={load.error.retry ? () => { setLoad({ state: "loading" }); refresh.current(); } : undefined}
             />
           </div>
         )}

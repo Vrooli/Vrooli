@@ -28,6 +28,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 
 	handler "search-hub/handlers/routing"
+	"search-hub/handlers/routing/sourceledger"
 	internalrouting "search-hub/internal/routing"
 )
 
@@ -116,10 +117,11 @@ func TestLedgerFederationDistinguishesOwnerSocketFromSharedCallerProof(t *testin
 		_, _ = io.WriteString(w, `{"results":[{"name":"local-hit","description":"Local evidence","score":0.8}]}`)
 	}))
 	t.Cleanup(unrelated.Close)
+	resolver := apiTestResolver{urls: map[string]string{"source-ledger": sharedLedger.URL, "test": unrelated.URL}}
 	router := internalrouting.NewRouter(internalrouting.Deps{
 		Lister:   apiTestLister{providers: []*registryv1.ProviderDescriptor{ledgerProvider, localProvider}},
-		Resolver: apiTestResolver{urls: map[string]string{"source-ledger": sharedLedger.URL, "test": unrelated.URL}},
-		Doer:     unrelated.Client(), LedgerIngress: internalrouting.NewLedgerIngress(),
+		Resolver: resolver,
+		Doer:     unrelated.Client(), ProviderExtensions: []internalrouting.ProviderExtension{sourceledger.New(resolver)},
 		PerProviderTimeout: time.Second, QueryTimeout: 2 * time.Second,
 	})
 	path, routes := routingconnect.NewRoutingServiceHandler(handler.NewConnectHandler(handler.Deps{Router: router}))

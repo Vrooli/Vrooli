@@ -3,8 +3,9 @@ import { useTranslation } from "react-i18next";
 import { strings } from "../consts/strings";
 import { APIError, errorReference, logActionFailure } from "../lib/errors";
 import { ArrowDown, CheckSquare, SlidersHorizontal } from "lucide-react";
-import { useConversationStore, getFirstUnreadReply, getPendingOutbox, getSessionUnreadCount, getSessionConversationEvents, getSessionSlice, resolveConversationView } from "../stores/useConversationStore";
-import { loadConversationPageContaining, loadOlderConversationPage, refreshConversationSession } from "../hooks/useConversationSession";
+import { useConversationStore, getPendingOutbox, getSessionUnreadCount, getSessionConversationEvents, getSessionSlice, resolveConversationView } from "../stores/useConversationStore";
+import { CONVERSATION_RETRY_DELAYS_MS } from "../lib/conversationLoad";
+import { loadConversationPageContaining, loadOlderConversationPage, refreshConversationSession, repairConversationSession } from "../hooks/useConversationSession";
 import { useWorkspaceStore } from "../stores/useWorkspaceStore";
 import { useMessagesViewStore, type OpenReader } from "../stores/useMessagesViewStore";
 import { clampReaderFontSize, useTypographyPinch } from "@vrooli/file-viewer";
@@ -15,7 +16,7 @@ import { writeText } from "../lib/clipboard";
 import { CONVERSATION_SEARCH_KINDS, executeConversationControl, getAllConversationEvents, getConversationRange, preflightConversationControl, resolveConversationEvents, searchConversation, updateConversationCursor, type ConversationControlExecuteRequest, type ConversationControlPreflight, type ConversationEvent, type ConversationSearchMatch, type ConversationThreadSummary } from "../api/conversation";
 import { coversSequence, isAgentReply, isConversationRow, isEmptyWork, isHumanMessage, isWorkRow } from "../lib/conversationRows";
 import { cn } from "../lib/classnames";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { looksLikeFileReference } from "@vrooli/file-viewer/file-references";
 import { rewriteLocalhostUrlForProxy } from "../lib/terminalFileLinks";
@@ -176,7 +177,7 @@ export default function MessagesPane({
 }: MessagesPaneProps) {
   const { t } = useTranslation();
   const events = useConversationStore((state) => getSessionConversationEvents(state, sessionId));
-  const totalCount = useConversationStore((state) => state.sessions[sessionId]?.totalCount ?? events.length);
+  const totalCount = useConversationStore((state) => Math.max(state.sessions[sessionId]?.totalCount ?? 0, events.length));
   // The session slice is referentially stable, so deriving the view from it in
   // a memo avoids re-rendering the pane on every unrelated store write. The
   // view — not events.length — decides what this pane shows.
@@ -409,12 +410,17 @@ export default function MessagesPane({
     }
   }, [sessionId, showTransientNotice, t]);
 
+  // A search jump loads its own bounded window. A concurrent tail read
+  // can merge an unrelated page into it and displace the selected row.
+  const archiveJump = readOnly && !!focusEventId && !!focusSequence;
+
   // Refresh on pane mount (covers switching view mode back to messages). Also
   // refresh whenever the tab becomes visible again — the server may have
   // delivered events while the WS was background-throttled or dropped on a
   // full client buffer (conversation_out_of_sync also handles the latter, but
   // a missed signal can happen during reconnects).
   useEffect(() => {
+    if (archiveJump) return;
     void refreshConversationSession(sessionId);
     const onVisibility = () => {
       if (!document.hidden) {
@@ -427,7 +433,53 @@ export default function MessagesPane({
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", onVisibility);
     };
-  }, [sessionId]);
+  }, [sessionId, archiveJump]);
+
+  // Opening a saved thread can produce a provider acknowledgement without
+  // a new message. Recheck only while this live pane awaits that evidence.
+  const resumeReason = readOnly ? undefined : sessionSlice?.capture?.reasonCode;
+  const awaitingResume = resumeReason === "claude_resume_pending" || resumeReason === "codex_resume_pending" || resumeReason === "grok_resume_pending" ||
+    resumeReason === "opencode_resume_pending" || resumeReason === "opencode_capture_pending";
+  // Schedule from the last completed read so focus, reconnect and manual
+  // refreshes also suspend polling during I/O and reset it on success.
+  const resumeRetries = useRef(0);
+  const status = sessionSlice?.status;
+  const failure = sessionSlice?.error;
+  useEffect(() => {
+    resumeRetries.current = 0;
+  }, [sessionId, resumeReason]);
+  useEffect(() => {
+    if (resumeReason !== "codex_resume_pending" && resumeReason !== "opencode_capture_pending") return;
+    if (status !== "loaded" && status !== "failed") return;
+    if (status === "loaded") resumeRetries.current = 0;
+    const delay = status === "loaded" ? 3000 :
+      failure?.retryable ? CONVERSATION_RETRY_DELAYS_MS[resumeRetries.current] : undefined;
+    if (delay === undefined) return;
+    const timer = window.setTimeout(() => {
+      if (document.hidden) return; // visibilitychange refreshes on return
+      if (status === "failed") resumeRetries.current++;
+      void refreshConversationSession(sessionId);
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [resumeReason, sessionId, status, failure, sessionSlice?.capture]);
+
+  // Claude and Grok may stay silent until the next turn. A live append is a
+  // reason to recheck the provider identity, not proof of it on its own.
+  const newestSequence = events[events.length - 1]?.sequence;
+  const previousTail = useRef({ sessionId, newestSequence });
+  useEffect(() => {
+    const previous = previousTail.current;
+    previousTail.current = { sessionId, newestSequence };
+    if (previous.sessionId !== sessionId || newestSequence === undefined ||
+        newestSequence <= (previous.newestSequence ?? 0)) return;
+    if (awaitingResume || resumeReason === "claude_resume_unconfirmed" ||
+        resumeReason === "grok_resume_unconfirmed" || resumeReason === "codex_resume_unconfirmed" ||
+        resumeReason === "opencode_capture_unavailable") {
+      // A snapshot started before this reply can still report pending.
+      // Share one fresh read across all replies arriving during that request.
+      void repairConversationSession(sessionId);
+    }
+  }, [sessionId, newestSequence, resumeReason, awaitingResume]);
 
   const estimateMessageHeight = useCallback((index: number) => {
     const event = visibleEvents[index];
@@ -449,62 +501,28 @@ export default function MessagesPane({
   });
   const hasOpenReader = useMessagesViewStore((state) => Boolean(state.readers[sessionId]));
   const activeSession = useWorkspaceStore((state) => state.activePane === sessionId);
-  const nextUnreadReply = useMemo(() => {
-    if (readOnly || hasOpenReader || !activeSession || viewState.kind !== "messages" || !sessionSlice) return undefined;
-    return getFirstUnreadReply(sessionSlice);
-  }, [activeSession, hasOpenReader, readOnly, sessionSlice, viewState.kind]);
-  const nextUnreadVisible = nextUnreadReply && virtualItems.some(({ index }) => visibleEvents[index]?.id === nextUnreadReply.id);
+  // Opening the live conversation acknowledges its backlog, even when the
+  // first unread reply is thousands of rows outside the virtualized window.
+  const shownSequence = Math.max(sessionSlice?.maxSequence ?? 0, sessionSlice?.unreadReplies?.throughSequence ?? 0,
+    sessionSlice?.events.at(-1)?.sequence ?? 0);
+  const canAcknowledge = activeSession && !readOnly && !hasOpenReader && viewState.kind === "messages";
   useEffect(() => {
-    const root = scrollContainerRef.current;
-    const marker = root?.querySelector("[data-next-unread-reply]");
-    if (!root || !marker || !nextUnreadReply || !nextUnreadVisible || typeof IntersectionObserver === "undefined") return;
-    let settleTimer: number | undefined;
-    const markVisibleReply = () => {
-      const bounds = root.getBoundingClientRect();
-      const position = marker.getBoundingClientRect();
-      const viewportTop = window.visualViewport?.offsetTop ?? 0;
-      const viewportBottom = viewportTop + (window.visualViewport?.height ?? window.innerHeight);
-      if (document.hidden || !marker.isConnected || position.top < Math.max(bounds.top, viewportTop) ||
-          position.bottom > Math.min(bounds.bottom, viewportBottom) ||
-          useWorkspaceStore.getState().activePane !== sessionId || useMessagesViewStore.getState().readers[sessionId]) return;
+    if (!canAcknowledge || !shownSequence) return;
+    const acknowledge = () => {
+      if (document.hidden || useWorkspaceStore.getState().activePane !== sessionId) return;
       const store = useConversationStore.getState();
       const session = store.sessions[sessionId];
-      const firstUnread = getFirstUnreadReply(session);
-      if (firstUnread?.id !== nextUnreadReply.id || firstUnread.sequence !== nextUnreadReply.sequence) return;
-      const cursor = { lastSeenSequence: nextUnreadReply.sequence };
-      observer.disconnect();
+      if (!session || session.cursor.lastSeenSequence >= shownSequence || !getSessionUnreadCount(store, sessionId)) return;
+      const cursor = { lastSeenSequence: shownSequence };
       store.updateCursor(sessionId, cursor);
-      void updateConversationCursor(sessionId, cursor).then(() => {
-        const current = useConversationStore.getState();
-        if (getSessionUnreadCount(current, sessionId) > 0 && !getFirstUnreadReply(current.sessions[sessionId])) {
-          void refreshConversationSession(sessionId);
-        }
-      }).catch((cause: unknown) => {
-        // Like playback, preserve the locally observed cursor during a disconnect.
+      void updateConversationCursor(sessionId, cursor).catch((cause: unknown) => {
         logActionFailure("conversation.cursor.update", cause, { session_id: sessionId });
       });
     };
-    const observer = new IntersectionObserver(entries => {
-      if (!entries.some(entry => entry.target === marker)) return;
-      window.clearTimeout(settleTimer);
-      if (entries.some(entry => entry.target === marker && entry.isIntersecting)) {
-        // Page swaps and virtual measurements can expose a reply for one frame.
-        settleTimer = window.setTimeout(markVisibleReply, 280);
-      }
-    }, { root });
-    const observe = () => {
-      window.clearTimeout(settleTimer);
-      observer.disconnect();
-      if (!document.hidden) observer.observe(marker);
-    };
-    observe();
-    document.addEventListener("visibilitychange", observe);
-    return () => {
-      document.removeEventListener("visibilitychange", observe);
-      window.clearTimeout(settleTimer);
-      observer.disconnect();
-    };
-  }, [nextUnreadReply, nextUnreadVisible, sessionId]);
+    acknowledge();
+    document.addEventListener("visibilitychange", acknowledge);
+    return () => document.removeEventListener("visibilitychange", acknowledge);
+  }, [canAcknowledge, sessionId, shownSequence]);
   const isMeasuredRef = useRef(isMeasured);
   isMeasuredRef.current = isMeasured;
   const scrollToIndexRef = useRef(scrollToIndex);
@@ -1092,17 +1110,32 @@ export default function MessagesPane({
     }
   }, [focusAndScroll, searchActiveIndex, searchOpen, searchResults]);
 
+  // Resolve the scroll against the newly rendered window, without repeating
+  // the jump on every subsequent message, layout or filter change.
+  const revealFocus = useRef(focusAndScroll);
+  useLayoutEffect(() => { revealFocus.current = focusAndScroll; }, [focusAndScroll]);
   useEffect(() => {
     if (!focusEventId || !focusSequence) return;
     let cancelled = false;
     const reveal = async () => {
-      const present = useConversationStore.getState().sessions[sessionId]?.events.some((event) => event.id === focusEventId);
-      if (!present && !await loadConversationPageContaining(sessionId, focusSequence)) return;
-      if (!cancelled) requestAnimationFrame(() => { focusAndScroll(focusEventId); });
+      const store = useConversationStore.getState();
+      const session = store.sessions[sessionId];
+      if (archiveJump && !session) store.beginLoad(sessionId);
+      const present = session?.events.some(event => event.id === focusEventId);
+      if (!present && !await loadConversationPageContaining(sessionId, focusSequence)) {
+        if (archiveJump && !cancelled && useConversationStore.getState().sessions[sessionId]) {
+          showTransientNotice(t(strings.messagesPane.restoreFailed));
+          void refreshConversationSession(sessionId);
+        }
+        return;
+      }
+      if (!cancelled) requestAnimationFrame(() => {
+        if (!cancelled) revealFocus.current(focusEventId);
+      });
     };
     void reveal();
     return () => { cancelled = true; };
-  }, [focusEventId, focusSequence, focusAndScroll, sessionId]);
+  }, [archiveJump, focusEventId, focusSequence, sessionId, showTransientNotice, t]);
 
   const mountedAttention = useRef(attentionTarget);
   useLayoutEffect(() => {
@@ -1427,6 +1460,7 @@ export default function MessagesPane({
   return (
     <div
       data-testid={`messages-pane-${sessionId}`}
+      data-read-only={readOnly || undefined}
       data-messages-has-older={String(sessionSlice?.hasOlder ?? false)}
       data-messages-oldest={String(sessionSlice?.windowOldestSequence ?? "")}
       data-messages-loaded={String(events.length)}
@@ -1542,8 +1576,12 @@ export default function MessagesPane({
       <MessagesPaneStatusLine
         status={resolveMessagesPaneStatus({
           refreshError,
+          captureError: !readOnly && viewState.kind === "messages" && sessionSlice?.capture?.state === "unavailable"
+            ? sessionSlice.capture.summary || t(strings.messagesPane.state.unavailableBody)
+            : null,
           liveInterrupted,
           liveInterruptedText: t(strings.messagesPane.liveDisconnected),
+          pending: awaitingResume && viewState.kind === "messages" ? sessionSlice?.capture.summary : null,
           transient: transientNotice,
         })}
       />
@@ -1579,7 +1617,7 @@ export default function MessagesPane({
         // compensation is the single mechanism that keeps rows still, and two
         // mechanisms would each correct the same shift.
         className={cn(
-          "relative min-h-0 flex-1 overflow-auto [overflow-anchor:none]",
+          "wc-message-scroll relative min-h-0 flex-1 overflow-auto [overflow-anchor:none]",
           selectionMode && "pb-24",
         )}
       >
@@ -1621,12 +1659,9 @@ export default function MessagesPane({
                           ? "user"
                           : "assistant"
                   }
-                  className="wc-timeline-row absolute left-1/2 w-full max-w-[960px] -translate-x-1/2 md:-translate-x-[calc(50%+14px)]"
+                  className="wc-timeline-row absolute inset-x-0 mx-auto w-full max-w-[960px]"
                   style={{ top: `${String(start)}px` }}
                 >
-                  {event.id === nextUnreadReply?.id && (
-                    <span data-next-unread-reply aria-hidden="true" className="pointer-events-none absolute start-0 top-2 size-px" />
-                  )}
                   {isWorkRow(event) ? (
                     <WorkSpanRow
                       sessionId={sessionId}
@@ -1921,6 +1956,7 @@ export default function MessagesPane({
 
       {openThread && !readerEvent && (
         <ThreadView
+          key={JSON.stringify([sessionId, openThread.threadId])}
           sessionId={sessionId}
           thread={openThread}
           fontSize={renderedMessagesFontSize}

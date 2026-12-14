@@ -100,8 +100,32 @@ CREATE TABLE IF NOT EXISTS conversation_events (
     UNIQUE(session_id, sequence)
 );
 
-CREATE INDEX IF NOT EXISTS idx_conversation_events_session_sequence
-    ON conversation_events(session_id, sequence);
+-- Retention leaves holes in sequence numbers. Maintain the exact number of
+-- surviving rows for archive listings, including copied recovery history.
+CREATE TABLE IF NOT EXISTS conversation_event_counts (
+    session_id TEXT PRIMARY KEY REFERENCES conversation_sessions(session_id) ON DELETE CASCADE,
+    retained INTEGER NOT NULL CHECK (retained >= 0)
+) WITHOUT ROWID;
+
+CREATE TRIGGER IF NOT EXISTS conversation_count_insert AFTER INSERT ON conversation_events BEGIN
+    INSERT INTO conversation_event_counts(session_id, retained) VALUES (NEW.session_id, 1)
+    ON CONFLICT(session_id) DO UPDATE SET retained = retained + 1;
+END;
+CREATE TRIGGER IF NOT EXISTS conversation_count_delete AFTER DELETE ON conversation_events BEGIN
+    UPDATE conversation_event_counts SET retained = retained - 1 WHERE session_id = OLD.session_id;
+END;
+CREATE TRIGGER IF NOT EXISTS conversation_count_move AFTER UPDATE OF session_id ON conversation_events
+WHEN OLD.session_id <> NEW.session_id BEGIN
+    UPDATE conversation_event_counts SET retained = retained - 1 WHERE session_id = OLD.session_id;
+    INSERT INTO conversation_event_counts(session_id, retained) VALUES (NEW.session_id, 1)
+    ON CONFLICT(session_id) DO UPDATE SET retained = retained + 1;
+END;
+
+-- A schema replay counts only sessions predating the projection.
+INSERT INTO conversation_event_counts(session_id, retained)
+SELECT s.session_id, (SELECT COUNT(*) FROM conversation_events e WHERE e.session_id = s.session_id)
+FROM conversation_sessions s
+WHERE NOT EXISTS (SELECT 1 FROM conversation_event_counts c WHERE c.session_id = s.session_id);
 
 -- The agents whose traffic forms a thread inside a session: Codex subagents
 -- and approval reviews, Claude subagents and teammates. Rows reference a

@@ -4,13 +4,16 @@ import { useQuery } from "@tanstack/react-query";
 import type { QueryResponse } from "@vrooli/proto-types/search-hub/v1/routing/routing_pb";
 
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { listActiveProviders, runQuery, type SearchInput } from "../../api/search";
 import { FederationStatusBar } from "./FederationStatusBar";
 import { SearchResults } from "./SearchResults";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 /**
  * SearchPanel is the federated-search surface: a query box, type facets built
@@ -102,7 +105,7 @@ export function SearchPanel() {
             {availableTypes.map((type) => {
               const active = !expandAll && selectedTypes.includes(type);
               return (
-                <button
+                <RclButton
                   key={type}
                   type="button"
                   data-testid={selectors.search.typeFacet({ type })}
@@ -116,21 +119,13 @@ export function SearchPanel() {
                   }
                 >
                   {type}
-                </button>
+                </RclButton>
               );
             })}
           </fieldset>
         ) : null}
 
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            data-testid={selectors.search.expandToggle}
-            checked={expandAll}
-            onChange={(e) => setExpandAll(e.target.checked)}
-          />
-          {t(strings.search.expandLabel)}
-        </label>
+        <RclCheckbox className="flex items-center gap-2 text-sm" label={<>{t(strings.search.expandLabel)}</>} data-testid={selectors.search.expandToggle} checked={expandAll} onChange={(e) => setExpandAll(e.target.checked)} />
       </form>
 
       <FederationStatusBar />

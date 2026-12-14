@@ -123,15 +123,18 @@ func (r *Repository) Admit(ctx context.Context, input *validationv1.ValidationIn
 	}
 	now := r.now().UTC()
 	receipt := &validationv1.ValidationReceipt{
-		SchemaVersion:     ReceiptSchemaVersion,
-		ReceiptId:         uuid.NewString(),
-		IntentId:          intent.GetIntentId(),
-		State:             validationv1.ReceiptState_RECEIPT_STATE_ADMITTED,
-		ReasonCode:        validationv1.ValidationReasonCode_VALIDATION_REASON_CODE_NONE,
-		CreatedAt:         timestamppb.New(now),
-		UpdatedAt:         timestamppb.New(now),
-		Revision:          1,
-		CandidateEvidence: cloneCandidateEvidence(intent.GetCandidateEvidence()),
+		SchemaVersion:           ReceiptSchemaVersion,
+		ReceiptId:               uuid.NewString(),
+		IntentId:                intent.GetIntentId(),
+		State:                   validationv1.ReceiptState_RECEIPT_STATE_ADMITTED,
+		ReasonCode:              validationv1.ValidationReasonCode_VALIDATION_REASON_CODE_NONE,
+		CreatedAt:               timestamppb.New(now),
+		UpdatedAt:               timestamppb.New(now),
+		Revision:                1,
+		CandidateEvidence:       cloneCandidateEvidence(intent.GetCandidateEvidence()),
+		ReleaseQualification:    cloneReleaseQualificationBinding(intent.GetReleaseQualification()),
+		S2DCandidateArtifact:    cloneS2DCandidateArtifactBinding(intent.GetS2DCandidateArtifact()),
+		CloudTargetVerification: cloneCloudTargetVerification(intent.GetCloudTargetVerification()),
 	}
 	kind, producer := AdmissionNew, true
 	if compatible != nil {
@@ -214,7 +217,7 @@ func (r *Repository) FindEvidenceProductionReplay(ctx context.Context, request *
 	if stored.GetPurpose() != validationv1.ValidationPurpose_VALIDATION_PURPOSE_EVIDENCE_PRODUCTION || pin == nil || pin.GetProvider() != request.GetProvider() || pin.GetProducer() != request.GetProducer() || stored.GetCallerExecutionId() != request.GetCallerExecutionId() || stored.GetPlanId() != request.GetPlanId() || len(targets) != 1 || targets[0].GetId() != request.GetCandidateScenario() {
 		return nil, ErrIdempotencyKey
 	}
-	if !proto.Equal(request.GetExpectedCandidateIdentity(), stored.GetExpectedIdentity()) || !proto.Equal(request.GetCandidateEvidence(), stored.GetCandidateEvidence()) {
+	if !proto.Equal(request.GetExpectedCandidateIdentity(), stored.GetExpectedIdentity()) || !proto.Equal(request.GetCandidateEvidence(), stored.GetCandidateEvidence()) || !proto.Equal(request.GetReleaseQualification(), stored.GetReleaseQualification()) || !proto.Equal(request.GetS2DCandidateArtifact(), stored.GetS2DCandidateArtifact()) || !proto.Equal(request.GetCloudTargetVerification(), stored.GetCloudTargetVerification()) {
 		return nil, ErrIdempotencyKey
 	}
 	return decodeReceipt(receiptBytes)
@@ -975,6 +978,13 @@ func cloneIdentity(value *validationv1.SourceIdentity) *validationv1.SourceIdent
 		return nil
 	}
 	return proto.Clone(value).(*validationv1.SourceIdentity)
+}
+
+func cloneReleaseQualificationBinding(value *validationv1.ReleaseQualificationIdentity) *validationv1.ReleaseQualificationIdentity {
+	if value == nil {
+		return nil
+	}
+	return proto.Clone(value).(*validationv1.ReleaseQualificationIdentity)
 }
 
 func cloneChildren(values []*validationv1.ChildOperation) []*validationv1.ChildOperation {

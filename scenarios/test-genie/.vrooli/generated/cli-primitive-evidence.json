@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "test-genie",
   "generator": "v1.0.0",
-  "manifest_hash": "4903e4a3858e2abf9d4b9fc4eec919cfa7a76e0d6e58da1c67182d4a2d71ed50",
+  "manifest_hash": "d4fd1deb49a97367e1ddcc39220a166fe767d3a260f6cb7b6b2c036710b84f65",
   "commands": [
     {
       "path": "eligibility check",
@@ -35,6 +35,24 @@
       "binding": "FrozenReplayService.GetFrozenReplayReceipt",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
+    },
+    {
+      "path": "policy budget",
+      "group": "policy",
+      "command": "budget",
+      "binding": "."
+    },
+    {
+      "path": "policy pair-candidates",
+      "group": "policy",
+      "command": "pair-candidates",
+      "binding": "."
+    },
+    {
+      "path": "policy replay",
+      "group": "policy",
+      "command": "replay",
+      "binding": "."
     },
     {
       "path": "remediate cancel",
@@ -149,6 +167,14 @@
       "observed_primitive": "action"
     },
     {
+      "path": "runs experience-age",
+      "group": "runs",
+      "command": "experience-age",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
       "path": "runs findings",
       "group": "runs",
       "command": "findings",
@@ -178,6 +204,14 @@
       "binding": "RunsService.CheckFreshness",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
+    },
+    {
+      "path": "runs freshness-changed",
+      "group": "runs",
+      "command": "freshness-changed",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
     },
     {
       "path": "runs list",

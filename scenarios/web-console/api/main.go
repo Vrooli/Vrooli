@@ -139,6 +139,7 @@ type Server struct {
 	subscriptionResolver   *credentialclient.ConsumerSessionResolver
 	entitlements           *entitlementclient.Client
 	codexTailer            *CodexTailer
+	sharedCodexClaims      sync.Map // rollout path -> in-flight recovery
 	claudeTailer           *ClaudeTailer
 	grokTailer             *GrokTailer
 	opencodeWatcher        *OpenCodeWatcherGroup
@@ -325,6 +326,11 @@ func newServer(db *database.RoutedDB, boot string) *Server {
 		return continuityCatalog.UpdateLifecycleState(ctx, sessionID, internalContinuity.StateLive)
 	})
 
+	// Reconcile process-local terminals before the listener can accept new ones.
+	if err := interruptStandardAgents(context.Background(), readWrite); err != nil {
+		log.Printf("recovery: failed to reconcile standard agent terminals: %v", err)
+	}
+
 	// Resolve "auto" default backend now that the registry knows tmux availability.
 	if sessions.GetConfig().DefaultBackend == "auto" {
 		resolved := backendRegistry.ResolveAuto()
@@ -407,6 +413,7 @@ func newServer(db *database.RoutedDB, boot string) *Server {
 	srv.managedCodex.intents = &codexRecoveryIntents{db: db.Primary(), boot: boot}
 	srv.managedCodex.setRegistrar(srv.registerManagedCodexOwner)
 	srv.managedCodex.setEventSink(srv.captureManagedCodexEvent)
+	srv.managedCodex.captureChanged = srv.captureChanged
 	if pruner, ok := srv.conversations.repository.(conversationEventPruner); ok {
 		srv.conversationRetention = newConversationRetentionSweeper(
 			pruner,
@@ -713,7 +720,7 @@ func newCapabilityCheckers(ollamaURL, openrouterKey, bridgeURL, bridgeOwnerToken
 		},
 		"agent-manager":   &capabilities.ScenarioChecker{Slug: "agent-manager"},
 		"ai-gateway":      &capabilities.ScenarioChecker{Slug: "ai-gateway"},
-		"integration-hub": &capabilities.ScenarioChecker{Slug: "integration-hub"},
+		"integration-hub": &capabilities.ScenarioChecker{Slug: "integration-hub", ActionKind: capabilities.ActionKindScenarioStart, ActionLabel: "Start Integration Hub", OperatorCommand: "vrooli scenario start integration-hub --json"},
 		// notification-hub owns the operator's notification preferences and the
 		// approvals inbox the shared operator-decision rail surfaces. The approvals
 		// inbox makes it a hard runtime dependency, so it needs a live reachability
@@ -1131,6 +1138,12 @@ func (s *Server) expectedClaudeHookURL() string {
 }
 
 func (s *Server) getClaudeHookStatus() (bool, string, string, string) {
+	return s.checkClaudeHooks(false)
+}
+
+// Session identification needs only Stop. A broken notification route
+// affects activity reporting, but cannot prevent transcript discovery.
+func (s *Server) checkClaudeHooks(stopOnly bool) (bool, string, string, string) {
 	settingsPath := resolveClaudeProjectSettingsPath()
 	data, err := os.ReadFile(settingsPath)
 	if err != nil {
@@ -1156,53 +1169,62 @@ func (s *Server) getClaudeHookStatus() (bool, string, string, string) {
 		return false, "hook_invalid_json", "Claude project settings file is not valid JSON", settingsPath
 	}
 
-	expectedURL := s.expectedClaudeHookURL()
-	for _, group := range doc.Hooks["Stop"] {
-		for _, hook := range group.Hooks {
-			if hook.ID == "web-console-tts" {
+	// Keep the three delivery paths in sync with cli/domains/hooks/register.go.
+	base := strings.TrimSuffix(s.expectedClaudeHookURL(), "/stop")
+	for _, required := range []struct{ event, id, route string }{
+		{"Stop", "web-console-tts", "stop"},
+		{"UserPromptSubmit", "web-console-prompt", "prompt-submit"},
+		{"Notification", "web-console-activity", "notification"},
+	} {
+		if stopOnly && required.event != "Stop" {
+			continue
+		}
+		label := "Claude " + required.event + " hook"
+		found := false
+		for _, group := range doc.Hooks[required.event] {
+			for _, hook := range group.Hooks {
+				if hook.ID != required.id {
+					continue
+				}
+				found = true
+				url, token := hook.URL, hook.Headers["X-Hook-Token"]
 				switch hook.Type {
 				case "http":
-					if expectedURL != "" && hook.URL != expectedURL {
-						return false, "hook_stale", "Claude Stop hook exists but points to a different API URL", settingsPath
-					}
-					if token := strings.TrimSpace(hook.Headers["X-Hook-Token"]); token == "" || token != s.hookAuthToken {
-						return false, "hook_stale", "Claude Stop hook exists but has an outdated authentication token", settingsPath
-					}
 				case "command":
-					// Runnability is checked before shape. A hook whose target
-					// no longer exists fails on every turn while every
-					// string-level check still passes, which is exactly how
-					// message capture broke silently: the registered command
-					// pointed at a helper script that had been deleted.
-					if missing, reason := claudeHookCommandTargetMissing(hook.Command); missing {
-						return false, "hook_unrunnable", "Claude Stop hook is registered but cannot run: " + reason, settingsPath
+					if missing, _ := claudeHookCommandTargetMissing(hook.Command); missing {
+						// Never reflect settings text (including credentials) in status.
+						return false, "hook_unrunnable", label + " cannot run. Check the Web Console executable and hook script.", settingsPath
 					}
-					if !strings.Contains(hook.Command, "web-console") || !strings.Contains(hook.Command, "hooks dispatch") || !strings.Contains(hook.Command, "--event 'Stop'") {
-						return false, "hook_stale", "Claude Stop hook exists but uses an unexpected command", settingsPath
+					args := splitShellTokens(hook.Command)
+					if len(args) != 9 || !strings.EqualFold(strings.TrimSuffix(filepath.Base(args[0]), ".exe"), "web-console") ||
+						args[1] != "hooks" || args[2] != "dispatch" || args[3] != "--event" || args[4] != required.event ||
+						args[5] != "--url" || args[7] != "--token" {
+						return false, "hook_stale", label + " uses an unexpected command", settingsPath
 					}
-					if expectedURL != "" && !strings.Contains(hook.Command, expectedURL) {
-						return false, "hook_stale", "Claude Stop hook exists but points to a different API URL", settingsPath
-					}
-					if !strings.Contains(hook.Command, s.hookAuthToken) {
-						return false, "hook_stale", "Claude Stop hook exists but has an outdated authentication token", settingsPath
-					}
+					url, token = args[6], args[8]
 				default:
-					return false, "hook_stale", "Claude Stop hook exists but uses an unsupported hook type", settingsPath
+					return false, "hook_stale", label + " uses an unsupported hook type", settingsPath
 				}
-				notificationRegistered := false
-				for _, notifyGroup := range doc.Hooks["Notification"] {
-					for _, notifyHook := range notifyGroup.Hooks {
-						notificationRegistered = notificationRegistered || notifyHook.ID == "web-console-activity"
-					}
+				if url == "" || (base != "" && url != base+"/"+required.route) {
+					return false, "hook_stale", label + " points to a different API URL", settingsPath
 				}
-				if !notificationRegistered {
-					return false, "hook_stale", "Claude Stop hook is registered but the Notification hook (session activity) is not", settingsPath
+				if token == "" || token != s.hookAuthToken {
+					return false, "hook_stale", label + " has an outdated authentication token", settingsPath
 				}
-				return true, "hook_registered", "Claude Stop hook is registered", settingsPath
 			}
 		}
+		if !found {
+			code := "hook_stale"
+			if required.event == "Stop" {
+				code = "hook_missing"
+			}
+			return false, code, label + " is missing from project settings", settingsPath
+		}
 	}
-	return false, "hook_missing", "Claude Stop hook is not registered in project settings", settingsPath
+	if stopOnly {
+		return true, "hook_registered", "Claude Stop hook is registered", settingsPath
+	}
+	return true, "hook_registered", "Claude message and activity hooks are registered", settingsPath
 }
 
 // claudeHookCommandTargetMissing reports whether a registered hook command
@@ -1224,18 +1246,18 @@ func claudeHookCommandTargetMissing(command string) (bool, string) {
 	if missing, reason := executableTargetMissing(tokens[0]); missing {
 		return true, reason
 	}
-	if isShellInterpreter(tokens[0]) && len(tokens) > 1 {
-		script := tokens[1]
-		// Skip interpreter flags; the script path is the first bare argument.
-		for len(tokens) > 1 && strings.HasPrefix(script, "-") {
-			tokens = tokens[1:]
-			script = tokens[1]
-		}
-		if !strings.HasPrefix(script, "-") {
-			if _, err := os.Stat(script); os.IsNotExist(err) {
-				return true, "the script it runs no longer exists at " + script
+	if isShellInterpreter(tokens[0]) {
+		for _, script := range tokens[1:] {
+			if strings.HasPrefix(script, "-") {
+				continue
 			}
+			info, err := os.Stat(script)
+			if err != nil || !info.Mode().IsRegular() {
+				return true, "the hook script is unavailable"
+			}
+			return false, ""
 		}
+		return true, "the shell command has no script"
 	}
 	return false, ""
 }
@@ -1245,18 +1267,8 @@ func executableTargetMissing(word string) (bool, string) {
 	if word == "" {
 		return true, "the command is empty"
 	}
-	if strings.ContainsRune(word, os.PathSeparator) {
-		info, err := os.Stat(word)
-		if os.IsNotExist(err) {
-			return true, "no such file at " + word
-		}
-		if err == nil && info.Mode()&0o111 == 0 {
-			return true, word + " is not executable"
-		}
-		return false, ""
-	}
 	if _, err := exec.LookPath(word); err != nil {
-		return true, word + " is not on PATH"
+		return true, "the hook executable is unavailable"
 	}
 	return false, ""
 }

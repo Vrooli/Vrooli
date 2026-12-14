@@ -82,6 +82,15 @@ export function contrastRatioRgb(
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+/** Pick whichever neutral foreground has the stronger WCAG contrast. */
+export function contrastingTextColor(value: string | null | undefined): "#000000" | "#ffffff" {
+  const background = hexToRgb(value);
+  if (!background) return "#ffffff";
+  const black = { r: 0, g: 0, b: 0 };
+  const white = { r: 255, g: 255, b: 255 };
+  return contrastRatioRgb(background, black) >= contrastRatioRgb(background, white) ? "#000000" : "#ffffff";
+}
+
 /** True when a color is light enough that dark foreground text reads better. */
 export function isLightColor(value: string | null | undefined): boolean {
   return relativeLuminance(value) > 0.5;
@@ -133,12 +142,9 @@ export function nextGroupColor(existingColors: readonly string[]): string {
 /**
  * The accent a pane should render: its own color, else its group's.
  *
- * Panes that join a group now have the group color seeded onto them (see the
- * store's withGroupAssigned), so this fallback is only load-bearing for panes
- * grouped before that existed — but it must live in one place. It used to be
- * written inline in the sidebar row and nowhere else, which is why the same
- * grouped session showed the group color in the sidebar and no color at all in
- * the tab strip and the grid pane header.
+ * Panes that join a group have the group color seeded onto them (see the
+ * store's withGroupAssigned), so this fallback is only load-bearing for older
+ * saved panes. Keeping it here makes legacy grouped panes render consistently.
  */
 export function paneAccentStyle(
   headerColor: string | null | undefined,
@@ -153,8 +159,7 @@ export function paneAccentStyle(
 
 /**
  * Width-aware CSS for a pane accent.
- *   - `"bar"`    — the thin sidebar/tab accent: two stacked horizontal bands,
- *     legible even at ~6px.
+ *   - `"bar"`    — the thin sidebar accent: a diagonal repeating stripe.
  *   - `"header"` — the wide terminal header: a 45° candy-cane repeat.
  *
  * A single color renders as a solid `backgroundColor` in either variant.
@@ -167,12 +172,14 @@ export function paneColorStyle(
 ): CSSProperties | undefined {
   const { colors } = parsePaneColor(value);
   if (colors.length === 0) return undefined;
-  const [c1, c2] = colors;
+  const c1 = colors[0];
+  const c2 = colors[1];
+  if (!c1) return undefined;
   if (colors.length === 1 || !c2) {
     return { backgroundColor: c1 };
   }
   if (variant === "bar") {
-    return { backgroundImage: `linear-gradient(180deg, ${c1} 0 50%, ${c2} 50% 100%)` };
+    return { backgroundImage: `repeating-linear-gradient(45deg, ${c1} 0 3px, ${c2} 3px 6px)` };
   }
   return {
     backgroundImage: `repeating-linear-gradient(45deg, ${c1} 0 10px, ${c2} 10px 20px)`,

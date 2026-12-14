@@ -13,6 +13,7 @@
 export type MessagesPaneStatus =
   | { kind: "error"; text: string }
   | { kind: "disconnected"; text: string }
+  | { kind: "pending"; text: string }
   | { kind: "success"; text: string };
 
 /**
@@ -22,12 +23,16 @@ export type MessagesPaneStatus =
  */
 export function resolveMessagesPaneStatus(input: {
   refreshError: string | null;
+  captureError?: string | null;
   liveInterrupted: boolean;
   liveInterruptedText: string;
+  pending?: string | null;
   transient: string | null;
 }): MessagesPaneStatus | null {
   if (input.refreshError) return { kind: "error", text: input.refreshError };
+  if (input.captureError) return { kind: "error", text: input.captureError };
   if (input.liveInterrupted) return { kind: "disconnected", text: input.liveInterruptedText };
+  if (input.pending) return { kind: "pending", text: input.pending };
   if (input.transient) return { kind: "success", text: input.transient };
   return null;
 }

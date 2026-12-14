@@ -14,10 +14,10 @@ import (
 )
 
 const (
-	googleProfilePath    = "/api/v1/google/client-profile"
-	googleStartPath      = "/api/v1/google/oauth/start"
-	googleCandidatesPath = "/api/v1/google/oauth/candidates"
-	googleCandidatePath  = "/api/v1/google/oauth/candidate"
+	googleProfilePath    = "/api/v1/integrations/google/client-profile"
+	googleStartPath      = "/api/v1/integrations/google/oauth/start"
+	googleCandidatesPath = "/api/v1/integrations/google/oauth/candidates"
+	googleCandidatePath  = "/api/v1/integrations/google/oauth/candidate"
 	googleProxyBodyMax   = 8 << 10
 	googleProxyReplyMax  = 16 << 10
 )
@@ -34,6 +34,10 @@ func (s *Server) googleIntegrationProxyWithClient(w http.ResponseWriter, r *http
 	if !webConsoleSameOrigin(w, r) {
 		return
 	}
+	if delegatedHubRequest(r) {
+		writeGoogleIntegrationFailure(w, r, hubPath, "permission_denied", "Independent owner required", nil)
+		return
+	}
 	allowed := false
 	for _, method := range methods {
 		if r.Method == method {
@@ -46,7 +50,7 @@ func (s *Server) googleIntegrationProxyWithClient(w http.ResponseWriter, r *http
 		writeGoogleIntegrationFailure(w, r, hubPath, "method_not_allowed", "The request method is not supported", nil)
 		return
 	}
-	if s == nil || strings.TrimSpace(s.integrationHubURL) == "" {
+	if !s.hubAvailable() {
 		writeGoogleIntegrationFailure(w, r, hubPath, "dependency_unavailable", "Google account setup is temporarily unavailable", errors.New("Integration Hub URL is not configured"))
 		return
 	}
@@ -105,18 +109,14 @@ func (s *Server) googleIntegrationProxyWithClient(w http.ResponseWriter, r *http
 		writeGoogleIntegrationFailure(w, r, hubPath, "upstream_failed", "Google account setup is temporarily unavailable", errors.New("Integration Hub request could not be constructed"))
 		return
 	}
-	for _, name := range []string{"Authorization", "Cf-Access-Jwt-Assertion"} {
-		if value := strings.TrimSpace(r.Header.Get(name)); value != "" {
-			upstreamRequest.Header.Set(name, value)
-		}
-	}
+	hubHeaders(upstreamRequest.Header, r)
 	if body != nil {
 		upstreamRequest.Header.Set("Content-Type", "application/json")
 	}
 	ctx, cancel := contextWithHubTimeout(r)
 	defer cancel()
 	upstreamRequest = upstreamRequest.WithContext(ctx)
-	response, err := client.Do(upstreamRequest)
+	response, err := hubHTTPClient(client).Do(upstreamRequest)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {
 			writeGoogleIntegrationFailure(w, r, hubPath, "dependency_timeout", "Google account setup did not respond in time", errors.New("Integration Hub request timed out"))
@@ -126,6 +126,10 @@ func (s *Server) googleIntegrationProxyWithClient(w http.ResponseWriter, r *http
 		return
 	}
 	defer response.Body.Close()
+	if response.StatusCode >= 300 && response.StatusCode < 400 {
+		writeGoogleIntegrationFailure(w, r, hubPath, "upstream_failed", "Google account setup redirected unexpectedly", errors.New("unexpected redirect"))
+		return
+	}
 	responseBody, err := io.ReadAll(io.LimitReader(response.Body, googleProxyReplyMax+1))
 	if err != nil || len(responseBody) > googleProxyReplyMax {
 		cause := errors.New("Integration Hub response exceeded the configured limit")

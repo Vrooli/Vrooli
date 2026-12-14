@@ -18,7 +18,7 @@ import (
 
 // Broker is the host-capacity admission surface this package needs.
 type Broker interface {
-	Acquire(context.Context, string, int64, int64) (sharedcapacity.Lease, sharedcapacity.Verdict, error)
+	Admit(context.Context, sharedcapacity.Work) (sharedcapacity.RenewableLease, sharedcapacity.Verdict, error)
 }
 
 // Estimator supplies a phase's measured resource cost.
@@ -69,7 +69,7 @@ func Admit(ctx context.Context, deps Deps, scenario, runID string, batch []phase
 		ramBytes, cpuMilli, reliable := deps.Estimator.PhaseCostEstimate(ctx, scenario, phase.Name.Key())
 		fallback := false
 		var (
-			lease   sharedcapacity.Lease
+			lease   sharedcapacity.RenewableLease
 			verdict sharedcapacity.Verdict
 			err     error
 			reason  string
@@ -80,7 +80,7 @@ func Admit(ctx context.Context, deps Deps, scenario, runID string, batch []phase
 			fallback = true
 		}
 		ownerID := sharedcapacity.OwnerIDFor("test-genie", strings.TrimSpace(runID), phase.Name.Key())
-		lease, verdict, err = deps.Broker.Acquire(ctx, ownerID, ramBytes, cpuMilli)
+		lease, verdict, err = deps.Broker.Admit(ctx, sharedcapacity.Work{OwnerID: ownerID, Demand: sharedcapacity.Demand{RAMBytes: ramBytes, CPUMilli: cpuMilli}})
 		switch {
 		case err != nil:
 			reason = err.Error()

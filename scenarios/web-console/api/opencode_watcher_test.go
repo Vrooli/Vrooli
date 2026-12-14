@@ -124,13 +124,16 @@ func TestOpenCodeWatcherPreservesArchivedClaimsWithoutFetchingHistory(t *testing
 	if err := srv.sessionStore.MarkArchived(ctx, paneID, time.Now(), ""); err != nil {
 		t.Fatal(err)
 	}
-	w.loadExistingClaims()
 	client := &fakeOpenCodeClient{sessions: []opencode.Session{ocSession("ses_archived", "/work")}, messages: map[string][]opencode.MessageWithParts{"ses_archived": {ocUser(10, "retained provider message")}}}
 	w.reconcileAll(ctx, client)
 	if len(client.messageCalls) != 0 {
 		t.Fatalf("archived history fetched: %v", client.messageCalls)
 	}
-	if w.claimed["ses_archived"] != paneID {
+	if err := srv.sessionStore.Save(ctx, sessionstore.Metadata{ID: "unbound", AgentType: sessionstore.AgentOpenCode, CWD: "/work", Created: time.Now().Add(-time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	w.reconcileAll(ctx, client)
+	if len(client.messageCalls) != 0 || w.claimed["ses_archived"] != "" {
 		t.Fatal("archived native identity was released for reassignment")
 	}
 	if state := srv.conversations.ListSession(ctx, paneID); len(state.Events) != 1 || state.Events[0].Text != "already retained" {
@@ -300,7 +303,8 @@ func TestOpenCodeMajorVersion(t *testing.T) {
 		if err := os.WriteFile(path, []byte("#!/bin/sh\necho '"+version+"'\n"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if got := opencodeMajorVersion(path, dir, os.Environ()); got != want {
+		raw, err := probeOpenCodeVersion(context.Background(), path, dir, os.Environ())
+		if got := providerMajor(raw); err != nil || got != want {
 			t.Errorf("%q major = %d, want %d", version, got, want)
 		}
 	}
@@ -496,7 +500,7 @@ func TestOpenCodeWatcher_ReconnectsAndReconciles(t *testing.T) {
 		server:      srv,
 		checkpoints: srv.agentCheckpointStore,
 		claimed:     map[string]string{},
-		startServer: func() (opencode.Server, func(), error) {
+		startServer: func(context.Context) (opencode.Server, func(), error) {
 			return opencode.Server{URL: "http://127.0.0.1:0", Major: 1}, func() {}, nil
 		},
 		newClient:         func(opencode.Server) opencode.Client { return client },
@@ -533,7 +537,6 @@ func TestOpenCodeWatcher_RestoresClaimsAfterRestart(t *testing.T) {
 		checkpoints: srv.agentCheckpointStore,
 		claimed:     map[string]string{},
 	}
-	w.loadExistingClaims()
 
 	client := &fakeOpenCodeClient{
 		sessions: []opencode.Session{ocSession("ses_a", "/work")},
@@ -573,7 +576,9 @@ func TestOpenCodeWatcherKeepalivesDoNotFetchConversationHistory(t *testing.T) {
 		return ctx.Err()
 	}
 	client := &observedOpenCodeClient{fakeOpenCodeClient: fake, lists: make(chan struct{}, 1000)}
-	w := &OpenCodeWatcher{server: srv, checkpoints: srv.agentCheckpointStore, claimed: map[string]string{}, startServer: func() (opencode.Server, func(), error) { return opencode.Server{Major: 1}, func() {}, nil }, newClient: func(opencode.Server) opencode.Client { return client }, reconcileInterval: time.Hour, stopCh: make(chan struct{})}
+	w := &OpenCodeWatcher{server: srv, checkpoints: srv.agentCheckpointStore, claimed: map[string]string{}, startServer: func(context.Context) (opencode.Server, func(), error) {
+		return opencode.Server{Major: 1}, func() {}, nil
+	}, newClient: func(opencode.Server) opencode.Client { return client }, reconcileInterval: time.Hour, stopCh: make(chan struct{})}
 	w.Start()
 	t.Cleanup(w.Stop)
 	onEvent := <-callbacks
@@ -626,4 +631,222 @@ func TestOpenCodeCaptureServerDisablesOnlyItsOwnFileWatcher(t *testing.T) {
 	if !slices.Equal(flags, []string{"OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER=true"}) {
 		t.Fatalf("helper override is ambiguous: %+v", flags)
 	}
+}
+
+func TestOpenCodeRecoveredPaneOwnsCapture(t *testing.T) {
+	for _, restart := range []bool{false, true} {
+		t.Run(fmt.Sprintf("restart=%t", restart), func(t *testing.T) {
+			ctx := context.Background()
+			srv, w, old := newOpenCodeWatcherTest(t)
+			const native = "ses_exact"
+			const next = "recovered"
+			client := &fakeOpenCodeClient{sessions: []opencode.Session{ocSession(native, "/work")}, messages: map[string][]opencode.MessageWithParts{native: {ocUser(10, "before")}}}
+			w.reconcileAll(ctx, client)
+			if err := srv.sessionStore.Save(ctx, sessionstore.Metadata{ID: next, AgentType: sessionstore.AgentOpenCode, AgentSessionID: native, CWD: "/work", Status: sessionstore.StatusLive}); err != nil {
+				t.Fatal(err)
+			}
+			if err := srv.conversations.CopySession(ctx, old, next); err != nil {
+				t.Fatal(err)
+			}
+			// The source advanced after the copy. Its cursor must not hide this turn.
+			client.messages[native] = append(client.messages[native], ocUser(20, "during"))
+			calls := len(client.messageCalls)
+			w.reconcileAll(ctx, client)
+			if len(client.messageCalls) != calls {
+				t.Fatal("polled a conversation with two live owners")
+			}
+			// Simulate a read already in progress when the second pane appeared.
+			w.reconcileSession(ctx, client, native, old)
+			if err := srv.sessionStore.MarkDismissed(ctx, old, next); err != nil {
+				t.Fatal(err)
+			}
+			if restart {
+				w = &OpenCodeWatcher{server: srv, checkpoints: srv.agentCheckpointStore, claimed: map[string]string{}}
+			}
+			client.messages[native] = append(client.messages[native], ocUser(30, "after"))
+			w.reconcileAll(ctx, client)
+			w.reconcileAll(ctx, client)
+			// A delayed refresh from the old pane cannot reclaim the session.
+			w.reconcileSession(ctx, client, native, old)
+			if got := w.claimed[native]; got != next {
+				t.Fatalf("capture still bound to %q", got)
+			}
+			got := srv.conversations.ListSession(ctx, next).Events
+			if len(got) != 3 || got[0].Text != "before" || got[1].Text != "during" || got[2].Text != "after" {
+				t.Fatalf("recovered transcript: %+v", got)
+			}
+			if n := len(srv.conversations.ListSession(ctx, old).Events); n != 2 {
+				t.Fatalf("dismissed pane grew to %d events", n)
+			}
+		})
+	}
+}
+
+func TestOpenCodeWatcherRestartsCaptureAndReplaysOnlyMissingMessages(t *testing.T) {
+	srv, _, pane := newOpenCodeWatcherTest(t)
+	ctx := context.Background()
+	if err := srv.sessionStore.UpdateAgentInfo(ctx, pane, sessionstore.AgentInfo{AgentType: sessionstore.AgentOpenCode, AgentSessionID: "ses_a"}); err != nil {
+		t.Fatal(err)
+	}
+	died := make(chan struct{})
+	first := &fakeOpenCodeClient{messages: map[string][]opencode.MessageWithParts{"ses_a": {ocUser(10, "first")}}}
+	second := &fakeOpenCodeClient{messages: map[string][]opencode.MessageWithParts{"ses_a": {ocUser(10, "first"), ocUser(20, "while offline")}}}
+	w := NewOpenCodeWatcher(srv)
+	w.reconnectBackoff = time.Millisecond
+	w.reconcileInterval = time.Hour
+	attempts, stops := 0, 0
+	w.startServer = func(context.Context) (opencode.Server, func(), error) {
+		attempts++
+		stop := func() { stops++ }
+		switch attempts {
+		case 1:
+			return opencode.Server{}, nil, errors.New("startup failed")
+		case 2:
+			return opencode.Server{Major: 1, URL: "first", Done: died}, stop, nil
+		default:
+			return opencode.Server{Major: 1, URL: "second"}, stop, nil
+		}
+	}
+	w.newClient = func(server opencode.Server) opencode.Client {
+		if server.URL == "first" {
+			return first
+		}
+		return second
+	}
+	w.Start()
+	t.Cleanup(func() {
+		w.Stop()
+		if attempts != 3 || stops != 2 || w.nativeClient() != nil {
+			t.Errorf("attempts=%d stops=%d stale=%t", attempts, stops, w.nativeClient() != nil)
+		}
+	})
+	waitForEventCount(t, srv.conversations, pane, 1, 3*time.Second)
+	w.setPendingPermission(pane, "stale-request")
+	close(died)
+	state := waitForEventCount(t, srv.conversations, pane, 2, 3*time.Second)
+	if len(state.Events) != 2 || state.Events[0].Text != "first" || state.Events[1].Text != "while offline" || w.nativeClient() != second {
+		t.Fatalf("after restart: %+v", state.Events)
+	}
+	if err := w.ReplyPermission(ctx, pane, "once"); err == nil {
+		t.Fatal("old request survived capture exit")
+	}
+}
+
+func TestOpenCodeWatcherStopCancelsStartup(t *testing.T) {
+	srv, _, _ := newOpenCodeWatcherTest(t)
+	w := NewOpenCodeWatcher(srv)
+	started := make(chan struct{})
+	w.startServer = func(ctx context.Context) (opencode.Server, func(), error) {
+		close(started)
+		<-ctx.Done()
+		return opencode.Server{}, nil, ctx.Err()
+	}
+	w.Start()
+	<-started
+	stopped := make(chan struct{})
+	go func() { w.Stop(); close(stopped) }()
+	select {
+	case <-stopped:
+	case <-time.After(time.Second):
+		t.Fatal("shutdown stalled during capture startup")
+	}
+}
+
+func TestOpenCodeWatcherCaptureEvidence(t *testing.T) {
+	srv, w, pane := newOpenCodeWatcherTest(t)
+	srv.opencodeWatcher = &OpenCodeWatcherGroup{captures: []*OpenCodeWatcher{w}}
+	a := conversationAdapter{srv: srv}
+	ctx := context.Background()
+	meta, _ := srv.sessionStore.Get(ctx, pane)
+	meta.AgentSessionID = "ses_a"
+	meta.ProviderVersion = "2.3.2"
+	w.major = 2
+	client := &fakeOpenCodeClient{messages: map[string][]opencode.MessageWithParts{"ses_a": {ocUser(10, "old")}}}
+	check := func(reason string) {
+		t.Helper()
+		if status := a.diagnose(meta); status.ReasonCode != reason {
+			t.Fatalf("want %q got %+v", reason, status)
+		}
+	}
+	w.client = client
+	reconcile := func() { w.reconcileSession(ctx, client, "ses_a", pane) }
+	reconcile()
+	check("opencode_resume_pending")
+	client.messages["ses_a"] = append(client.messages["ses_a"], ocUser(time.Now().UnixMilli()+1, "new"))
+	reconcile()
+	check("")
+	w.client = nil
+	check("opencode_capture_pending")
+	w.client = client
+	meta.ProviderVersion = "1.19.5"
+	check("opencode_capture_pending")
+	meta.ProviderVersion = "2.3.2"
+	meta.ID = "replacement"
+	check("opencode_capture_unavailable")
+	meta.ID = pane
+	client.messages["ses_a"] = nil
+	reconcile()
+	check("opencode_resume_pending")
+	obs := w.observations["ses_a"]
+	obs.started = time.Now().Add(-time.Minute)
+	w.observations["ses_a"] = obs
+	check("opencode_capture_pending")
+}
+
+func TestOpenCodeWatcherMigratesTimestampCursorWithoutDuplicates(t *testing.T) {
+	srv, w, pane := newOpenCodeWatcherTest(t)
+	ctx := context.Background()
+	client := &fakeOpenCodeClient{messages: map[string][]opencode.MessageWithParts{"ses_a": {ocUser(10, "first")}}}
+	reconcile := func() { w.reconcileSession(ctx, client, "ses_a", pane) }
+	reconcile()
+	w.saveCursor("ses_a", pane, opencode.Cursor{LastUserCreated: 10})
+	missing := ocUser(10, "missing")
+	missing.Info.ID = "msg_other"
+	missing.Parts[0].ID = "part_other"
+	client.messages["ses_a"] = append(client.messages["ses_a"], missing)
+	reconcile()
+	reconcile()
+	got := srv.conversations.ListSession(ctx, pane).Events
+	if len(got) != 2 || got[0].Text != "first" || got[1].Text != "missing" || got[1].Sequence != 2 {
+		t.Fatalf("migration: %+v", got)
+	}
+}
+
+func TestOpenCodeWatcherSignalsSilentCaptureChanges(t *testing.T) {
+	srv, w, pane := newOpenCodeWatcherTest(t)
+	srv.hub = NewConversationHub()
+	sub, _, _ := srv.hub.Subscribe(0)
+	defer srv.hub.Unsubscribe(sub)
+	client := &fakeOpenCodeClient{messageErrors: make(map[string]error)}
+	w.client = client
+	check := func(want int) {
+		t.Helper()
+		if len(sub.events) != want {
+			t.Fatalf("got %d notifications, want %d", len(sub.events), want)
+		}
+		for range want {
+			event := <-sub.events
+			if event.Kind != HubKindConversationCaptureChanged || event.SessionID != pane {
+				t.Fatalf("unexpected event %+v", event)
+			}
+		}
+	}
+	reconcile := func() { w.reconcileSession(context.Background(), client, "ses_a", pane) }
+	reconcile()
+	reconcile()
+	check(1)
+	client.messageErrors["ses_a"] = errors.New("reader offline")
+	reconcile()
+	reconcile()
+	check(1)
+	delete(client.messageErrors, "ses_a")
+	reconcile()
+	check(1)
+	w.disconnectReader()
+	check(1)
+	reconcile() // late response from disconnected client
+	check(0)
+	w.client = &fakeOpenCodeClient{}
+	w.reconcileSession(context.Background(), w.client, "ses_a", pane)
+	check(1)
 }

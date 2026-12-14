@@ -48,9 +48,9 @@ function LoadingSkeleton() {
     <div className="space-y-1.5">
       {[1, 2, 3].map((i) => (
         <div key={i} className="animate-pulse rounded-lg border border-slate-800/80 bg-slate-900/50 p-2.5">
-          <div className="h-4 w-3/4 rounded bg-slate-800" />
-          <div className="mt-2 h-2 rounded bg-slate-800" />
-          <div className="mt-2 h-3 w-1/2 rounded bg-slate-800" />
+          <div className="h-4 w-3/4 rounded bg-app-surface-muted" />
+          <div className="mt-2 h-2 rounded bg-app-surface-muted" />
+          <div className="mt-2 h-3 w-1/2 rounded bg-app-surface-muted" />
         </div>
       ))}
     </div>
@@ -158,7 +158,7 @@ function GoalsTabImpl({
                 }}
                 disabled={goal.goal.priority >= MAX_PRIORITY || setPriority.isPending}
                 className={cn(
-                  "rounded border border-slate-700/60 p-1 text-slate-400 transition-colors hover:border-slate-500 hover:text-slate-200",
+                  "rounded border border-slate-700/60 p-1 text-app-muted-foreground transition-colors hover:border-slate-500 hover:text-slate-200",
                   "disabled:cursor-not-allowed disabled:opacity-40",
                 )}
                 aria-label={`Raise ${goal.goal.title} priority`}
@@ -174,7 +174,7 @@ function GoalsTabImpl({
                 }}
                 disabled={goal.goal.priority <= MIN_PRIORITY || setPriority.isPending}
                 className={cn(
-                  "rounded border border-slate-700/60 p-1 text-slate-400 transition-colors hover:border-slate-500 hover:text-slate-200",
+                  "rounded border border-slate-700/60 p-1 text-app-muted-foreground transition-colors hover:border-slate-500 hover:text-slate-200",
                   "disabled:cursor-not-allowed disabled:opacity-40",
                 )}
                 aria-label={`Lower ${goal.goal.title} priority`}

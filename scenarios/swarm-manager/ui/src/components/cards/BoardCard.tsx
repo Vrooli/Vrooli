@@ -75,7 +75,7 @@ export function BoardCard({
       onKeyDown={handleKeyDown}
       className={cn(
         "flex items-start gap-2 rounded-lg border border-slate-700/40 bg-slate-900/40 px-3 py-2",
-        interactive && "cursor-pointer transition-colors hover:bg-slate-800/60",
+        interactive && "cursor-pointer transition-colors hover:bg-app-surface-muted/60",
         dimmed && "opacity-50",
         highlighted && "border-cyan-400/70 ring-2 ring-cyan-400/60",
       )}

@@ -23,7 +23,7 @@ func TestManagedCodexShutdownPreservesObservedTurnActivity(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
 			store := sessionstore.NewInMemory()
-			row := sessionstore.Metadata{ID: "session", NativeThreadID: "thread",
+			row := sessionstore.Metadata{ID: "session", NativeThreadID: "thread", ForkedFromNativeSession: "parent",
 				LaunchMode: sessionstore.LaunchModeCodexAppServer, ControlMode: sessionstore.ControlModeNativeCapable,
 				LaunchDescriptorJSON: `{"agent":"codex","launchMode":"codex_app_server"}`}
 			if err := store.Save(ctx, row); err != nil {
@@ -63,6 +63,10 @@ func TestManagedCodexShutdownPreservesObservedTurnActivity(t *testing.T) {
 			send("turn/started")
 			if activity == sessionstore.NativeTurnIdle {
 				send("turn/completed")
+				live, err := r.Get(ctx, row.ID)
+				if err != nil || live.LastVerifiedTurnID != "turn" {
+					t.Fatalf("live boundary=%q, err=%v", live.LastVerifiedTurnID, err)
+				}
 			}
 			if err := r.Shutdown(ctx); err != nil {
 				t.Fatal(err)
@@ -91,6 +95,10 @@ func TestManagedCodexShutdownPreservesObservedTurnActivity(t *testing.T) {
 			}
 			if _, ok := boot.owner(row.ID); !ok || outbound.Len() != 0 {
 				t.Fatal("boot did not restore the exact session without submitting a turn")
+			}
+			listed, err := boot.List(ctx)
+			if err != nil || len(listed) != 1 || listed[0].LastVerifiedTurnID != got.LastVerifiedTurnID || listed[0].ForkedFromNativeSession != "parent" {
+				t.Fatalf("reloaded lineage=%+v, err=%v", listed, err)
 			}
 			if err := boot.Shutdown(ctx); err != nil {
 				t.Fatal(err)

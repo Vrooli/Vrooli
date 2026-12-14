@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "scenario-to-desktop",
-  "input_digest": "sha256:96784e00b117b8eda23f6761967a095f8a6862655a505797f110a6a9de5eca54",
+  "input_digest": "sha256:394e2ec80fdcb0e9f6eaec2af239db7dff60cfac0bba1175d773ce8b083f243f",
   "input_files": [
     "schemas/scenario-to-desktop/v1/domain/build.proto",
     "schemas/scenario-to-desktop/v1/domain/config.proto",
@@ -39,7 +39,7 @@
   },
   "outputs": {
     "gen/go/scenario-to-desktop/v1/domain/build.pb.go": "sha256:d0fb71cb2083789bd3cd26bebe21a30e0bd447c88cc34300dd16485d223baab1",
-    "gen/go/scenario-to-desktop/v1/domain/config.pb.go": "sha256:868ac55d60acf4b5aa32b2aeeb5849b139577647c7baac706415dd64c4529e57",
+    "gen/go/scenario-to-desktop/v1/domain/config.pb.go": "sha256:553876b78caf000492f8c276268f1261c24417d49279c2638e64d65c9ccdf827",
     "gen/go/scenario-to-desktop/v1/domain/deploy.pb.go": "sha256:f5b17ed6c734d0416c3dd3aa767cc52aadb80ece690d8c1a36936d686f3407d1",
     "gen/go/scenario-to-desktop/v1/domain/docs.pb.go": "sha256:6a80012037e3237fb3ca3a6939b3d4dd6e8a79617e75e30564ec7876cc918509",
     "gen/go/scenario-to-desktop/v1/domain/domainconnect/build.connect.go": "sha256:e2451c8e78443c11892d4a0a3c09380c1fd4809014745ac585a186247b831b1d",
@@ -77,8 +77,8 @@
     "gen/python/scenario_to_desktop/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/scenario_to_desktop/v1/domain/build_pb2.py": "sha256:5212360b573460f4fcd06a527b0ed143c5665b032cebb3954ccf24f86324a102",
     "gen/python/scenario_to_desktop/v1/domain/build_pb2.pyi": "sha256:88c89f15b294180307bfd7734c98c8e0124cbca43d2b7efe7d0c7eb68e963fc0",
-    "gen/python/scenario_to_desktop/v1/domain/config_pb2.py": "sha256:faaa56cf71c9215f225c479799aacbf19c00d306d80d239b1e471b6a56fcdcfd",
-    "gen/python/scenario_to_desktop/v1/domain/config_pb2.pyi": "sha256:0fa06a989e4876a859e2c949b5bb042340bb9bf1333ec8fbed86c908de04b03d",
+    "gen/python/scenario_to_desktop/v1/domain/config_pb2.py": "sha256:9ba9c7469f263b9e347a05f223693e3c49fdecb70ca9453b60534a9b98858870",
+    "gen/python/scenario_to_desktop/v1/domain/config_pb2.pyi": "sha256:87c20c789a08bf329b8af2c9b0ab18f47f1d8f3013158eb37750cffd4d4ee7be",
     "gen/python/scenario_to_desktop/v1/domain/deploy_pb2.py": "sha256:b461141a3209138d41d4744ee3a3c088473a7f626136dbd3b97e612765c185ce",
     "gen/python/scenario_to_desktop/v1/domain/deploy_pb2.pyi": "sha256:83e2fc85cacd4752ee33269399cf9792a8f2befb9a9f70043159ea71e1849f41",
     "gen/python/scenario_to_desktop/v1/domain/docs_pb2.py": "sha256:1153d7f2586f2a2c9ad8c6edb68ae04b289092951d9dba7a79a853a317b04002",
@@ -124,7 +124,7 @@
     "gen/python/scenario_to_desktop/v1/shared/update_config_pb2.pyi": "sha256:15abff8c7a1a7a59e905892466193ea41644d8500d3b914ed9d9002403bb1f76",
     "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331",
     "gen/typescript/scenario-to-desktop/v1/domain/build_pb.ts": "sha256:2f2c4f1864785e5ddd9f679ea297e1f7bea7efdf0dc0cb65f14de015816b4db4",
-    "gen/typescript/scenario-to-desktop/v1/domain/config_pb.ts": "sha256:5d52ef8423d99170eb3ae4ff029425c5d9e9498ac450c659acbcca6233756c07",
+    "gen/typescript/scenario-to-desktop/v1/domain/config_pb.ts": "sha256:088d839b960fc08b838e2eeb7fa0ad0415d38b40349069e41afa698f27898358",
     "gen/typescript/scenario-to-desktop/v1/domain/deploy_pb.ts": "sha256:b84030cde404786bd2dda34ebe9f5b8aa568602b7faa4edf317ff91434f69023",
     "gen/typescript/scenario-to-desktop/v1/domain/docs_pb.ts": "sha256:6a378680c647e4d2f0999ff32bcea57cc7d0d4741cc72ecbd1ef89c16a893c9f",
     "gen/typescript/scenario-to-desktop/v1/domain/evidence_pb.ts": "sha256:d5d55de78b5127148694c4b5bef5dd8fcfa902d8a6e3e8bd7769b41c3071768f",

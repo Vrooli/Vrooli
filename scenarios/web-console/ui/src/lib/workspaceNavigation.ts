@@ -69,6 +69,10 @@ export interface BuildWorkspaceNavigationItemsOptions {
    * simply the pane's position.
    */
   globalIndexBySession?: Record<string, number>;
+  /** Keep collapsed members in the sidebar model long enough for Presence to
+   * run its exit animation. Other navigation consumers keep the default and
+   * omit collapsed members from their result. */
+  includeCollapsedItemsForPresence?: boolean;
 }
 
 /**
@@ -248,6 +252,7 @@ export function buildWorkspaceNavigationItems({
   now = new Date(),
   sortMode = "manual",
   globalIndexBySession,
+  includeCollapsedItemsForPresence = false,
 }: BuildWorkspaceNavigationItemsOptions): WorkspaceNavigationItem[] {
   const groupMap = new Map(groups.map((group) => [group.id, group]));
   const items: WorkspaceNavigationItem[] = [];
@@ -305,7 +310,7 @@ export function buildWorkspaceNavigationItems({
     // group's label opens the following one. Emitting the label first would
     // file one group's placeholders under the next group's heading.
     if (lastGroupId && lastGroupId !== groupId) {
-      emitWaitingRoles(items, lastGroupId, groupMap, waitingByGroup, emittedWaitingFor);
+      emitWaitingRoles(items, lastGroupId, groupMap, waitingByGroup, emittedWaitingFor, includeCollapsedItemsForPresence);
     }
     if (groupId && groupId !== lastGroupId && group) {
       const tabCount = panes.filter((candidate) => candidate.groupId === groupId).length;
@@ -313,7 +318,7 @@ export function buildWorkspaceNavigationItems({
     }
     lastGroupId = groupId;
 
-    if (group?.isCollapsed) return;
+    if (group?.isCollapsed && !includeCollapsedItemsForPresence) return;
 
     const session = conversationSessions[pane.sessionId];
     const latest = latestEvent(session?.events ?? []);
@@ -362,7 +367,7 @@ export function buildWorkspaceNavigationItems({
   // forEach callback assigned it, so the loop variable narrows to undefined.
   const trailingGroupId = orderedPanes[orderedPanes.length - 1]?.groupId ?? null;
   if (trailingGroupId) {
-    emitWaitingRoles(items, trailingGroupId, groupMap, waitingByGroup, emittedWaitingFor);
+    emitWaitingRoles(items, trailingGroupId, groupMap, waitingByGroup, emittedWaitingFor, includeCollapsedItemsForPresence);
   }
 
   // A group whose roles have ALL yet to start owns no pane, so the loop above
@@ -374,7 +379,7 @@ export function buildWorkspaceNavigationItems({
     const waiting = waitingByGroup.get(group.id);
     if (!waiting || waiting.length === 0) continue;
     items.push({ kind: "group-label", group, tabCount: 0, waitingCount: waiting.length, attentionSessions: [] });
-    emitWaitingRoles(items, group.id, groupMap, waitingByGroup, emittedWaitingFor);
+    emitWaitingRoles(items, group.id, groupMap, waitingByGroup, emittedWaitingFor, includeCollapsedItemsForPresence);
   }
 
   return items;
@@ -390,14 +395,16 @@ function emitWaitingRoles(
   groupMap: Map<string, TabGroupMeta>,
   waitingByGroup: Map<string, RoleMeta[]>,
   emitted: Set<string>,
+  includeCollapsedItemsForPresence = false,
 ): void {
   if (emitted.has(groupId)) return;
   emitted.add(groupId);
   const group = groupMap.get(groupId);
   const waiting = waitingByGroup.get(groupId);
   if (!group || !waiting || waiting.length === 0) return;
-  // A collapsed group hides its members, and a waiting role is a member.
-  if (group.isCollapsed) return;
+  // The sidebar can retain collapsed members temporarily for Presence; all
+  // other consumers keep the collapsed group absent from their result.
+  if (group.isCollapsed && !includeCollapsedItemsForPresence) return;
   waiting.forEach((role, i) => {
     items.push({ kind: "waiting-role", role, group, isLastInGroup: i === waiting.length - 1 });
   });
@@ -447,15 +454,15 @@ export interface BuildOriginBucketedNavigationOptions extends BuildWorkspaceNavi
  * started by an agent) must not be torn in half across two tabs — where each
  * half looks like the group has silently lost members.
  *
- * With only UI-origin sessions this returns a single "ui" bucket, and the caller
- * renders that list exactly as it did before origin tabs existed.
+ * Ephemeral scratch sessions remain visible here so they can be promoted into
+ * durable sidebar navigation from their row.
  */
 export function buildOriginBucketedNavigation({
   originBySession,
   ...options
 }: BuildOriginBucketedNavigationOptions): OriginBucketNavigation[] {
   const { panes } = options;
-  const visiblePanes = panes.filter((pane) => !pane.ephemeral);
+  const visiblePanes = panes;
   const globalIndexBySession: Record<string, number> = {};
   panes.forEach((pane, index) => {
     globalIndexBySession[pane.sessionId] = index;

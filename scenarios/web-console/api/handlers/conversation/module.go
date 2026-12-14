@@ -100,6 +100,7 @@ type SearchResult struct {
 type ArchivedSearchFilter struct {
 	SearchQuery
 	AgentType    string
+	Harnesses    []string
 	CreatedAfter string
 }
 

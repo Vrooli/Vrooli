@@ -92,9 +92,13 @@ describe("DependenciesCard", () => {
 
     const user = userEvent.setup();
     renderWithProviders(<DependenciesCard />);
+    const ecosystem = screen.getByRole("combobox", { name: "dependencies.ecosystem" });
+    await user.selectOptions(ecosystem, String(Ecosystem.NPM));
+    expect(ecosystem).toHaveValue(String(Ecosystem.NPM));
     await user.click(screen.getByTestId(selectors.dependencies.searchButton));
 
     await waitFor(() => expect(screen.getByTestId(selectors.dependencies.results)).toBeInTheDocument());
+    expect(mockSearch).toHaveBeenCalledWith(expect.objectContaining({ ecosystem: Ecosystem.NPM }));
     const table = screen.getByTestId(selectors.dependencies.results);
     expect(within(table).getByText("esbuild")).toBeInTheDocument();
     expect(within(table).getByText("GHSA-xxxx")).toBeInTheDocument();

@@ -25,25 +25,37 @@ CREATE TABLE IF NOT EXISTS vector_generation_mutex (
 );
 INSERT OR IGNORE INTO vector_generation_mutex(singleton,version) VALUES(1,0);
 
--- In-place vector enrichment can complete without changing its source text.
--- Advance the recall snapshot version in the same transaction as that write.
-CREATE TABLE IF NOT EXISTS vector_read_version (
-  singleton INTEGER PRIMARY KEY CHECK(singleton = 1),
-  version INTEGER NOT NULL DEFAULT 0
+-- Recall snapshots are scoped, so source and vector changes in another scope
+-- must not flush an unrelated in-memory vector read cache.
+CREATE TABLE IF NOT EXISTS vector_scope_read_version (
+	scope TEXT PRIMARY KEY,
+	source_version INTEGER NOT NULL DEFAULT 0,
+	vector_version INTEGER NOT NULL DEFAULT 0
 );
-INSERT OR IGNORE INTO vector_read_version(singleton,version) VALUES(1,0);
 
-CREATE TRIGGER IF NOT EXISTS vector_read_embedding_insert AFTER INSERT ON embeddings BEGIN
-  UPDATE vector_read_version SET version=version+1 WHERE singleton=1;
+DROP TRIGGER IF EXISTS vector_read_embedding_insert;
+CREATE TRIGGER vector_read_embedding_insert AFTER INSERT ON embeddings BEGIN
+	INSERT INTO vector_scope_read_version(scope,source_version,vector_version)
+	SELECT e.scope,0,1 FROM facet_texts ft JOIN entries e ON e.id=ft.entry_id WHERE ft.id=NEW.facet_text_id AND e.scope<>''
+	ON CONFLICT(scope) DO UPDATE SET vector_version=vector_version+1;
 END;
-CREATE TRIGGER IF NOT EXISTS vector_read_embedding_update AFTER UPDATE ON embeddings BEGIN
-  UPDATE vector_read_version SET version=version+1 WHERE singleton=1;
+DROP TRIGGER IF EXISTS vector_read_embedding_update;
+CREATE TRIGGER vector_read_embedding_update AFTER UPDATE OF facet_text_id,vector_blob,vector_json ON embeddings BEGIN
+	INSERT INTO vector_scope_read_version(scope,source_version,vector_version)
+	SELECT DISTINCT e.scope,0,1 FROM facet_texts ft JOIN entries e ON e.id=ft.entry_id WHERE ft.id IN (OLD.facet_text_id,NEW.facet_text_id) AND e.scope<>''
+	ON CONFLICT(scope) DO UPDATE SET vector_version=vector_version+1;
 END;
-CREATE TRIGGER IF NOT EXISTS vector_read_embedding_delete AFTER DELETE ON embeddings BEGIN
-  UPDATE vector_read_version SET version=version+1 WHERE singleton=1;
+DROP TRIGGER IF EXISTS vector_read_embedding_delete;
+CREATE TRIGGER vector_read_embedding_delete AFTER DELETE ON embeddings BEGIN
+	INSERT INTO vector_scope_read_version(scope,source_version,vector_version)
+	SELECT e.scope,0,1 FROM facet_texts ft JOIN entries e ON e.id=ft.entry_id WHERE ft.id=OLD.facet_text_id AND e.scope<>''
+	ON CONFLICT(scope) DO UPDATE SET vector_version=vector_version+1;
 END;
-CREATE TRIGGER IF NOT EXISTS vector_read_summary_update AFTER UPDATE OF vector_blob,vector_json ON summaries BEGIN
-  UPDATE vector_read_version SET version=version+1 WHERE singleton=1;
+DROP TRIGGER IF EXISTS vector_read_summary_update;
+CREATE TRIGGER vector_read_summary_update AFTER UPDATE OF vector_blob,vector_json ON summaries BEGIN
+	INSERT INTO vector_scope_read_version(scope,source_version,vector_version)
+	SELECT DISTINCT scope,0,1 FROM (SELECT OLD.scope AS scope UNION SELECT NEW.scope AS scope) WHERE scope<>''
+	ON CONFLICT(scope) DO UPDATE SET vector_version=vector_version+1;
 END;
 
 CREATE TABLE IF NOT EXISTS vector_generation_changes (
@@ -59,12 +71,18 @@ CREATE INDEX IF NOT EXISTS idx_vector_generation_changes_source
 DROP TRIGGER IF EXISTS vector_generation_facet_insert;
 CREATE TRIGGER vector_generation_facet_insert AFTER INSERT ON facet_texts BEGIN
   UPDATE vector_generation_mutex SET version=version+1 WHERE singleton=1;
+  INSERT INTO vector_scope_read_version(scope,source_version,vector_version)
+  SELECT e.scope,1,0 FROM entries e WHERE e.id=NEW.entry_id AND e.scope<>''
+  ON CONFLICT(scope) DO UPDATE SET source_version=source_version+1;
   INSERT INTO vector_generation_changes(dataset_id,source_id,operation)
   VALUES('journal.facets',NEW.id,'upsert');
 END;
 DROP TRIGGER IF EXISTS vector_generation_facet_update;
 CREATE TRIGGER vector_generation_facet_update AFTER UPDATE OF text,entry_id ON facet_texts BEGIN
   UPDATE vector_generation_mutex SET version=version+1 WHERE singleton=1;
+  INSERT INTO vector_scope_read_version(scope,source_version,vector_version)
+  SELECT DISTINCT e.scope,1,0 FROM entries e WHERE e.id IN (OLD.entry_id,NEW.entry_id) AND e.scope<>''
+  ON CONFLICT(scope) DO UPDATE SET source_version=source_version+1;
   INSERT INTO vector_generation_changes(dataset_id,source_id,operation)
   VALUES('journal.facets',OLD.id,'delete');
   INSERT INTO vector_generation_changes(dataset_id,source_id,operation)
@@ -73,18 +91,27 @@ END;
 DROP TRIGGER IF EXISTS vector_generation_facet_delete;
 CREATE TRIGGER vector_generation_facet_delete AFTER DELETE ON facet_texts BEGIN
   UPDATE vector_generation_mutex SET version=version+1 WHERE singleton=1;
+  INSERT INTO vector_scope_read_version(scope,source_version,vector_version)
+  SELECT e.scope,1,0 FROM entries e WHERE e.id=OLD.entry_id AND e.scope<>''
+  ON CONFLICT(scope) DO UPDATE SET source_version=source_version+1;
   INSERT INTO vector_generation_changes(dataset_id,source_id,operation)
   VALUES('journal.facets',OLD.id,'delete');
 END;
 DROP TRIGGER IF EXISTS vector_generation_summary_insert;
 CREATE TRIGGER vector_generation_summary_insert AFTER INSERT ON summaries BEGIN
   UPDATE vector_generation_mutex SET version=version+1 WHERE singleton=1;
+  INSERT INTO vector_scope_read_version(scope,source_version,vector_version)
+  SELECT NEW.scope,1,0 WHERE NEW.scope<>''
+  ON CONFLICT(scope) DO UPDATE SET source_version=source_version+1;
   INSERT INTO vector_generation_changes(dataset_id,source_id,operation)
   VALUES('forest.summaries',NEW.id,'upsert');
 END;
 DROP TRIGGER IF EXISTS vector_generation_summary_update;
 CREATE TRIGGER vector_generation_summary_update AFTER UPDATE OF body,scope ON summaries BEGIN
   UPDATE vector_generation_mutex SET version=version+1 WHERE singleton=1;
+  INSERT INTO vector_scope_read_version(scope,source_version,vector_version)
+  SELECT DISTINCT scope,1,0 FROM (SELECT OLD.scope AS scope UNION SELECT NEW.scope AS scope) WHERE scope<>''
+  ON CONFLICT(scope) DO UPDATE SET source_version=source_version+1;
   INSERT INTO vector_generation_changes(dataset_id,source_id,operation)
   VALUES('forest.summaries',OLD.id,'delete');
   INSERT INTO vector_generation_changes(dataset_id,source_id,operation)
@@ -93,6 +120,9 @@ END;
 DROP TRIGGER IF EXISTS vector_generation_summary_delete;
 CREATE TRIGGER vector_generation_summary_delete AFTER DELETE ON summaries BEGIN
   UPDATE vector_generation_mutex SET version=version+1 WHERE singleton=1;
+  INSERT INTO vector_scope_read_version(scope,source_version,vector_version)
+  SELECT OLD.scope,1,0 WHERE OLD.scope<>''
+  ON CONFLICT(scope) DO UPDATE SET source_version=source_version+1;
   INSERT INTO vector_generation_changes(dataset_id,source_id,operation)
   VALUES('forest.summaries',OLD.id,'delete');
 END;

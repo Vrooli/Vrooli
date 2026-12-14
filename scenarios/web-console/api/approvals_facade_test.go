@@ -26,10 +26,12 @@ import (
 // identity headers the facade forwarded and returns canned asks.
 type fakeHub struct {
 	convconnect.UnimplementedConversationsServiceHandler
-	gotAuth   string
-	gotAccess string
-	gotAnswer *conv.AnswerRequest
-	openOnly  bool
+	gotAuth     string
+	gotAccess   string
+	gotAnswer   *conv.AnswerRequest
+	gotRevision string
+	answerErr   error
+	openOnly    bool
 }
 
 func (h *fakeHub) ListAsks(_ context.Context, req *connect.Request[conv.ListAsksRequest]) (*connect.Response[conv.ListAsksResponse], error) {
@@ -37,7 +39,8 @@ func (h *fakeHub) ListAsks(_ context.Context, req *connect.Request[conv.ListAsks
 	h.gotAccess = req.Header().Get("Cf-Access-Jwt-Assertion")
 	h.openOnly = req.Msg.GetOpenOnly()
 	return connect.NewResponse(&conv.ListAsksResponse{Asks: []*conv.Ask{{
-		Id: "ask-1", Question: "Promote release?", Source: "deployment-manager",
+		Correlation: map[string]string{"project_name": "Archive", "web_console_session_id": "s1", "session_id": "unrelated-private-id"},
+		Id:          "ask-1", Title: "Production release", Question: "Promote release?", Source: "deployment-manager",
 		SourceEventType: "deployment-manager.release.decision_requested.v1",
 		BigPicture:      "Purpose and outcome", TechnicalDetails: "Evidence and limits",
 		Reversible: false, State: "pending", Recommended: "promote",
@@ -57,6 +60,10 @@ func (h *fakeHub) Answer(_ context.Context, req *connect.Request[conv.AnswerRequ
 	h.gotAuth = req.Header().Get("Authorization")
 	h.gotAccess = req.Header().Get("Cf-Access-Jwt-Assertion")
 	h.gotAnswer = req.Msg
+	h.gotRevision = req.Header().Get("Hub-Answer-Revision")
+	if h.answerErr != nil {
+		return nil, h.answerErr
+	}
 	return connect.NewResponse(&conv.AnswerResponse{AskId: req.Msg.GetAskId(), Answer: req.Msg.GetAnswer(), AnsweredAt: "2026-10-16T00:00:00Z"}), nil
 }
 
@@ -90,8 +97,11 @@ func TestApprovalsFacadeListTranslatesConnect(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if len(body.Approvals) != 1 || body.Approvals[0].ID != "ask-1" || body.Approvals[0].Source != "deployment-manager" {
+	if len(body.Approvals) != 1 || body.Approvals[0].Title != "Production release" || body.Approvals[0].ID != "ask-1" || body.Approvals[0].Source != "deployment-manager" {
 		t.Fatalf("unexpected approvals: %+v", body.Approvals)
+	}
+	if body.Approvals[0].ProjectName != "Archive" || body.Approvals[0].WebConsoleSessionID != "s1" || strings.Contains(rec.Body.String(), "unrelated-private-id") {
+		t.Fatal("expected only project and console identity")
 	}
 	if body.Approvals[0].BigPicture != "Purpose and outcome" || body.Approvals[0].TechnicalDetails != "Evidence and limits" {
 		t.Fatalf("decision context was not projected: %+v", body.Approvals[0])
@@ -105,13 +115,16 @@ func TestApprovalsFacadeAnswerForwardsIdentityAndAnswer(t *testing.T) {
 	facade := newApprovalsFacade(func(context.Context) (string, error) { return server.URL, nil })
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/approvals/answer", strings.NewReader(`{"ask_id":"ask-1","answer":"promote","note":"ship it"}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/approvals/answer", strings.NewReader(`{"ask_id":"ask-1","answer":"promote","note":"ship it","revision":7}`))
 	req.Header.Set("Authorization", "Bearer owner-token")
 	req.Header.Set("Cf-Access-Jwt-Assertion", "eyJhbGciOiJSUzI1NiJ9.payload.sig")
 	facade.handleAnswer(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
+	}
+	if hub.gotRevision != "7" {
+		t.Fatalf("revision %q", hub.gotRevision)
 	}
 	if hub.gotAnswer.GetAskId() != "ask-1" || hub.gotAnswer.GetAnswer() != "promote" || hub.gotAnswer.GetNote() != "ship it" {
 		t.Fatalf("answer not forwarded: %+v", hub.gotAnswer)
@@ -125,6 +138,20 @@ func TestApprovalsFacadeAnswerForwardsIdentityAndAnswer(t *testing.T) {
 	}
 	if hub.gotAccess != "eyJhbGciOiJSUzI1NiJ9.payload.sig" {
 		t.Fatalf("Cf-Access-Jwt-Assertion not forwarded to hub: %q", hub.gotAccess)
+	}
+}
+
+func TestApprovalsFacadeChangedDecisionRemainsOpen(t *testing.T) {
+	changed := connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("changed"))
+	changed.Meta().Set("Hub-Error-Reason", "ask_changed")
+	hub := &fakeHub{answerErr: changed}
+	server := newFakeHubServer(t, hub)
+	defer server.Close()
+	facade := newApprovalsFacade(func(context.Context) (string, error) { return server.URL, nil })
+	rec := httptest.NewRecorder()
+	facade.handleAnswer(rec, httptest.NewRequest(http.MethodPost, "/api/v1/approvals/answer", strings.NewReader(`{"ask_id":"ask-1","answer":"yes","revision":0}`)))
+	if hub.gotRevision != "0" || rec.Code != 409 || !strings.Contains(rec.Body.String(), "approval_changed") {
+		t.Fatalf("revision %q: %d %s", hub.gotRevision, rec.Code, rec.Body.String())
 	}
 }
 
@@ -179,7 +206,7 @@ func TestApprovalsFacadeHubUnresolvedReturns503(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode error envelope: %v", err)
 	}
-	if rec.Code != http.StatusServiceUnavailable || body.Code != "notifications_unavailable" || body.Category != "dependency" || body.Retry {
+	if rec.Code != http.StatusServiceUnavailable || body.Code != "notifications_unavailable" || body.Category != "dependency" || !body.Retry {
 		t.Fatalf("status=%d envelope=%+v", rec.Code, body)
 	}
 }
@@ -244,4 +271,33 @@ func agentManagerImportFiles(root string) ([]string, error) {
 		}
 	}
 	return violations, nil
+}
+
+func TestApprovalPacketSummary(t *testing.T) {
+	ask := &conv.Ask{RevisionCount: 3, Questions: []*conv.AskQuestion{{}}, Attachments: []*conv.AskAttachment{{Role: conv.AskAttachment_ROLE_EVIDENCE, SourcePath: "/private/file"}}}
+	if askToView(ask).HasExplainer {
+		t.Fatal("ordinary evidence isn't a document")
+	}
+	ask.Attachments[0].Role = conv.AskAttachment_ROLE_EXPLAINER
+	view := askToView(ask)
+	if !view.HasExplainer || view.Revision != 3 || view.QuestionCount != 1 {
+		t.Fatalf("lost packet metadata: %+v", view)
+	}
+	body, err := json.Marshal(view)
+	if err != nil || strings.Contains(string(body), "/private") {
+		t.Fatalf("unsafe packet summary: %s %v", body, err)
+	}
+	if !askToView(&conv.Ask{TemplateName: "review"}).HasExplainer {
+		t.Fatal("missing kit template")
+	}
+}
+
+func TestApprovalsUnavailableNeverReplaysAnswer(t *testing.T) {
+	facade := newApprovalsFacade(func(context.Context) (string, error) { return "", errInvalidInt })
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/approvals/answer", strings.NewReader(`{"ask_id":"ask-1","answer":"reject"}`))
+	facade.handleAnswer(rec, req)
+	if rec.Code != http.StatusServiceUnavailable || rec.Header().Get("X-Web-Console-Retry") != "false" {
+		t.Fatalf("unsafe mutation retry: %d %v", rec.Code, rec.Header())
+	}
 }

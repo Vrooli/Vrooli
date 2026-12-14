@@ -14,6 +14,35 @@ const response = {
 describe("useAgentUpdates", () => {
   beforeEach(() => { vi.resetAllMocks(); });
 
+  it("keeps the installed version when the initial probe returns late", async () => {
+    let reply!: (value: typeof response) => void;
+    api.agentUpdate.mockReturnValue(new Promise<typeof response>(resolve => { reply = resolve; }));
+    api.runAgentUpdateAction.mockResolvedValue({ success: true, update: { ...response, installed: "2.0" } });
+    const { result } = renderHook(() => useAgentUpdates(true, "local", "codex"));
+    await act(async () => { await result.current.run("codex", "install"); });
+    await act(async () => { reply(response); });
+    expect(result.current.updates.codex?.installed).toBe("2.0");
+  });
+
+  it("rechecks the original machine after Back even if the install is unconfirmed", async () => {
+    const changed = vi.fn();
+    let finish!: () => void;
+    api.agentUpdate.mockResolvedValue(response);
+    api.runAgentUpdateAction.mockReturnValue(new Promise(resolve => {
+      finish = () => resolve({ success: false, message: "Not confirmed" });
+    }));
+    const { result, rerender } = renderHook(({ open }) =>
+      useAgentUpdates(open, open ? "local" : "other", "codex", changed), { initialProps: { open: true } });
+    let run!: Promise<void>;
+    act(() => { run = result.current.run("codex", "install"); });
+    rerender({ open: false });
+    expect(changed).not.toHaveBeenCalled();
+    await act(async () => { finish(); await run; });
+    expect(changed.mock.calls).toEqual([["local"]]);
+    await act(async () => { await result.current.run("codex", "refresh_catalog"); });
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
   it("does not request update checks until enabled", async () => {
     api.agentUpdate.mockResolvedValue(response);
     const { result, rerender } = renderHook(({ open }) => useAgentUpdates(open, "local", "codex"), { initialProps: { open: false } });

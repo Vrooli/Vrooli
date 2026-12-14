@@ -246,9 +246,18 @@
         "enabled": true,
         "required": false,
         "runtime_only": true,
-        "runtime_only_rationale": "Test Genie reports candidate-bound terminal suite evidence through Deployment Manager's typed readiness service; it does not import Deployment Manager implementation code.",
+        "runtime_only_rationale": "Test Genie reports candidate-bound terminal suite evidence and LPBS evidence-production qualification receipts through Deployment Manager's typed readiness service; it does not import Deployment Manager implementation code.",
         "purpose": "Owner of release readiness review state",
         "degraded_behavior": "Test execution remains available; release readiness records remain unavailable until Deployment Manager and its server-side readiness credential are configured.",
+        "startup_policy": "try_start"
+      },
+      "scenario-to-desktop": {
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "LPBS qualification consumes finalized candidate desktop bytes from Scenario-to-Desktop through a dedicated read-only service identity; it does not import Scenario-to-Desktop implementation code.",
+        "purpose": "Owner of finalized desktop artifact custody for candidate-bound qualification.",
+        "degraded_behavior": "LPBS desktop qualification remains unavailable until Scenario-to-Desktop artifact custody and its read-only service grant are configured.",
         "startup_policy": "try_start"
       }
     }

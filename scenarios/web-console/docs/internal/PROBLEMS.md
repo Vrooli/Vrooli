@@ -1,5 +1,22 @@
 # Web Console — Known Problems and Risks
 
+## Session storage and duplicate daemon installs (2026-12-11)
+
+The 16:43 EST owner receipt reported 147,229,548,283 bytes. A subsequent
+inode census measured 90.42 GiB of allocated regular files. Many paths
+shared the same versioned Codex release. The shell launcher also created new
+private releases because its allowlist omitted two links used by the API.
+
+The source fix in `packages/cli-core/cliutil/agenthome.go:87` shares
+`packages` and `.tmp` for new shell launches. It preserves explicit runner
+homes and existing directories. `api/session_home_retention.go:147` counts
+hard links once in each snapshot, and the cleanup at line 377 keeps runtime
+files if daemon shutdown fails. Rollout files and thread history alone
+occupied about 64 GiB, above the 60 GiB warning threshold. Preserve those
+records for recovery and Agent Manager reimport. The threshold grants no
+permission to remove them. The changes take effect with the next launcher
+bundle and Web Console API refresh respectively.
+
 ## Resolved — HTML fragments in chat and terminal file links (2026-11-17)
 
 The live file resolver opened the November 17 portfolio report by absolute path.

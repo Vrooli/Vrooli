@@ -51,6 +51,8 @@ The SEO audit now reports HTTP request-to-body transfer time with its measuremen
 
 `POST /api/seo-audit` and `seo-optimizer audit <url> --json` inspect the final status and URL, title and description, canonical links, robots directives, headings, links, and image alt attributes. The release tool retains an audit receipt and schedules a follow-up against the same URL with a baseline diff. [Page audit and scheduled recheck runbook](docs/reference/page-audit-rechecks.md)
 
+SEO-owned, revisioned due work is served as a durable read-only projection for Portfolio and Planner. [Due-work source contract](docs/reference/due-work-projection.md)
+
 ## Future Enhancements
 - Backlink analysis integration
 - Page speed optimization recommendations

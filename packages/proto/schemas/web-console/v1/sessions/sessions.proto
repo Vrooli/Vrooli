@@ -284,6 +284,8 @@ message RecoverableSession {
   string native_thread_id = 24;
   string last_verified_turn_id = 25;
   string forked_from_native_session = 26;
+  // Set only when exactly one live pane owns this native conversation.
+  string live_session_id = 27;
 }
 
 // -----------------------------------------------------------------------------
@@ -400,9 +402,16 @@ message ArchivedSession {
   // goal state, a prompt it was waiting on, memory held. Empty when the
   // operator archived it by hand.
   string archive_note = 14;
+  // Set only when exactly one live pane owns this native conversation.
+  string live_session_id = 15;
+  // The native agent executable is unavailable on this host.
+  bool agent_missing = 16;
 }
 
-message ListArchivedRequest {}
+message ListArchivedRequest {
+  // Skip transcript and provider checks when only the badge is visible.
+  bool count_only = 1;
+}
 
 message ListArchivedResponse {
   repeated ArchivedSession sessions = 1;
@@ -459,10 +468,14 @@ message DeleteResponse {}
 // Recovery
 // -----------------------------------------------------------------------------
 
-message ListRecoverableRequest {}
+message ListRecoverableRequest {
+  // Skip transcript and provider checks when only the badge is visible.
+  bool count_only = 1;
+}
 
 message ListRecoverableResponse {
   repeated RecoverableSession sessions = 1;
+  int32 total = 2;
 }
 
 message DismissRecoverableRequest {

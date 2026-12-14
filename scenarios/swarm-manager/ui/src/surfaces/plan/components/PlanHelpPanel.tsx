@@ -56,13 +56,13 @@ export function PlanHelpPanel({ isOpen, onClose, triggerRef }: PlanHelpPanelProp
       <div className="space-y-4">
         {/* Columns */}
         <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Columns</h3>
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-app-muted-foreground">Columns</h3>
           <p className="mb-2 text-[11px] text-slate-500">
             Derived from dependency waves and gates — not drag-and-drop.
           </p>
           <div className="space-y-1.5">
             {COLUMNS.map((col) => (
-              <div key={col.name} className="text-[11px] text-slate-400">
+              <div key={col.name} className="text-[11px] text-app-muted-foreground">
                 <strong className="text-slate-200">{col.name}</strong> — {col.blurb}
               </div>
             ))}
@@ -71,7 +71,7 @@ export function PlanHelpPanel({ isOpen, onClose, triggerRef }: PlanHelpPanelProp
 
         {/* Status dots */}
         <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Card status dot</h3>
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-app-muted-foreground">Card status dot</h3>
           <div className="space-y-1">
             {DOTS.map((dot) => (
               <div key={dot.tone} className="flex items-center gap-2">
@@ -84,8 +84,8 @@ export function PlanHelpPanel({ isOpen, onClose, triggerRef }: PlanHelpPanelProp
 
         {/* Badges */}
         <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Badges</h3>
-          <div className="space-y-1.5 text-[11px] text-slate-400">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-app-muted-foreground">Badges</h3>
+          <div className="space-y-1.5 text-[11px] text-app-muted-foreground">
             <div className="flex items-center gap-2">
               <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-amber-300">
                 gate
@@ -99,7 +99,7 @@ export function PlanHelpPanel({ isOpen, onClose, triggerRef }: PlanHelpPanelProp
               <span>Effort estimate (S / M / L).</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="rounded bg-slate-700/60 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-slate-400">
+              <span className="rounded bg-slate-700/60 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-app-muted-foreground">
                 w3
               </span>
               <span>Wave — how many dependency hops from actionable. Not clock time.</span>
@@ -113,7 +113,7 @@ export function PlanHelpPanel({ isOpen, onClose, triggerRef }: PlanHelpPanelProp
           </div>
           <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
             {OUTCOMES.map((o) => (
-              <span key={o.label} className="text-[11px] text-slate-400">
+              <span key={o.label} className="text-[11px] text-app-muted-foreground">
                 <span className={cn("font-mono", o.className)}>{o.glyph}</span> {o.label}
               </span>
             ))}
@@ -122,15 +122,15 @@ export function PlanHelpPanel({ isOpen, onClose, triggerRef }: PlanHelpPanelProp
 
         {/* ETA */}
         <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">ETA strip</h3>
-          <div className="flex items-start gap-2 text-[11px] text-slate-400">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-app-muted-foreground">ETA strip</h3>
+          <div className="flex items-start gap-2 text-[11px] text-app-muted-foreground">
             <Clock className="mt-0.5 h-3 w-3 shrink-0 text-slate-500" />
             <span>
               A p50–p80 completion band for the remaining work. The basis label is colour-coded by
               confidence —
               <span className="text-emerald-300"> emerald</span> (many samples),
               <span className="text-amber-300"> amber</span> (some), and
-              <span className="text-slate-400"> slate</span> (priors only). Hidden when nothing is left
+              <span className="text-app-muted-foreground"> slate</span> (priors only). Hidden when nothing is left
               to estimate.
             </span>
           </div>
@@ -138,8 +138,8 @@ export function PlanHelpPanel({ isOpen, onClose, triggerRef }: PlanHelpPanelProp
 
         {/* How you act */}
         <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">How you act</h3>
-          <div className="space-y-1.5 text-[11px] text-slate-400">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-app-muted-foreground">How you act</h3>
+          <div className="space-y-1.5 text-[11px] text-app-muted-foreground">
             <div className="flex items-start gap-2">
               <MousePointerClick className="mt-0.5 h-3 w-3 shrink-0 text-slate-500" />
               <span>

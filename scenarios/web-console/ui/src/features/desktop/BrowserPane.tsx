@@ -1,6 +1,6 @@
 import { cloneElement, useEffect, useRef, useState, type CanvasHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode, type WheelEvent as ReactWheelEvent } from "react";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { Keyboard, LogOut } from "lucide-react";
 import { createFailureSequenceReporter, logActionFailure } from "../../lib/errors";
 import { BrowserKeyboard } from "./BrowserKeyboard";

@@ -702,8 +702,10 @@ it.each([
     expect(screen.getByRole("button", { name: strings.nativeDeviceWorkspace.action.preparingDevice })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Control device" })).not.toBeInTheDocument();
     await waitFor(() => expect(fetch.mock.calls.filter(([url]) => url.endsWith("/ready"))).toHaveLength(1));
-    await act(async () => { complete(new Response(null, { status: 409 })); });
-    expect(await screen.findByText("Another session is using this device.")).toBeVisible();
+    // The device proxy reports state conflicts without asserting lease ownership.
+    const conflict = "The target is not in a state that allows this action";
+    await act(async () => { complete(Response.json({ code: "target_state_conflict", error: conflict }, { status: 409 })); });
+    expect(await screen.findByText(conflict)).toBeVisible();
     expect(screen.getByRole("button", { name: strings.targetScreenshotHistory.liveWithStatus })).toBeVisible();
     fireEvent.click(await screen.findByRole("button", { name: wakeLabel }));
     await waitFor(() => expect(fetch.mock.calls.filter(([url]) => url.endsWith("/ready"))).toHaveLength(2));
@@ -1228,7 +1230,7 @@ it.each(["browser", "emulator"])("magnifies the observed %s frame without reques
     await waitFor(() => expect(screen.queryByRole("dialog", { name: strings.liveScreenInspection.title })).not.toBeInTheDocument());
     expect(screen.getByRole("region", { name: "Browser & devices" })).toHaveFocus();
     expect(leaveWorkspace).not.toHaveBeenCalled();
-    expect(fetch.mock.calls.filter(([, options]) => options.method === "POST").map(([url]) => url))
+    expect(fetch.mock.calls.filter(([url, options]) => options.method === "POST" && url !== "/api/v1/client-failures").map(([url]) => url))
       .toEqual(native ? [] : [expect.stringMatching(/\/default\/open$/)]);
   } finally {
     result.unmount();

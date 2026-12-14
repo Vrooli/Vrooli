@@ -17,6 +17,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/identity"
+	opencodeversion "github.com/vrooli/vrooli/packages/opencode-version"
 	sessionsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/sessions"
 
 	"github.com/vrooli/api-core/nodereach"
@@ -43,6 +44,7 @@ type SessionManager interface {
 	List() []*session.Session
 	Delete(ctx context.Context, id string) error
 	Archive(ctx context.Context, id string) error
+	RecoveryBackend(backend.ID) backend.ID
 	RecoveryProgress() session.RecoveryProgress
 }
 
@@ -66,6 +68,7 @@ type ConversationsStore interface {
 	CopySession(ctx context.Context, oldID, newID string) error
 	HasConversationAfter(ctx context.Context, sessionID string, after time.Time) bool
 	CountSessionEvents(ctx context.Context, sessionID string) int64
+	SessionEventCounts(context.Context, []string) (map[string]int64, error)
 	SessionStorageBytes(ctx context.Context, sessionID string) int64
 }
 
@@ -81,33 +84,38 @@ type CodexCheckpoints interface {
 type Adapter struct {
 	// ComposeAgentLaunch applies a launch's settings to its command. The harness
 	// descriptor owns how, so a client never rewrites command text.
-	ResolveCodingBackup func(context.Context, CreateInput) (context.Context, CreateInput, error)
-	ComposeAgentLaunch  func(ctx context.Context, intent AgentLaunch, command, targetID string) (string, error)
-	NativeUsage         func(context.Context, *sessionsv1.ReadNativeUsageRequest) (*sessionsv1.ReadNativeUsageResponse, error)
-	NativeThreadState   func(context.Context, *sessionsv1.ReadNativeThreadStateRequest) (*sessionsv1.ReadNativeThreadStateResponse, error)
-	createMu            sync.Mutex
-	creating            map[string]bool
-	Manager             SessionManager
-	ManagedCodex        ManagedCodexService
-	Store               sessionstore.Store
-	Idempotency         *intsessions.IdempotencyCache
-	Events              *events.Logger
-	Metrics             *intmetrics.Metrics
-	Conversations       ConversationsStore
-	CodexCheckpoints    CodexCheckpoints
-	AgentCheckpoints    CodexCheckpoints
-	Workspace           intworkspace.Store
-	CopyCodexHome       func(oldID, newID string) error
-	// CodexRootThread resolves a recorded Codex thread to the root thread of
-	// its conversation in the session's home, so reopen resumes the lead's
-	// thread (and its goal) even when a sub-agent's rollout was recorded.
-	CodexRootThread     func(sessionID, threadID string) string
-	Logger              *log.Logger
-	AgentHistoryPresent func(sessionstore.Metadata) bool
-	RetentionPolicy     func() ArchiveRetentionPolicy
-	AgentHistorySize    func(sessionstore.Metadata) (int64, error)
-	PruneAgentHistory   func(sessionstore.Metadata) (int64, error)
-	RemoveAgentHomes    func(sessionID string) error
+	ResolveCodingBackup      func(context.Context, CreateInput) (context.Context, CreateInput, error)
+	ComposeAgentLaunch       func(ctx context.Context, intent AgentLaunch, command, targetID string) (string, error)
+	NativeUsage              func(context.Context, *sessionsv1.ReadNativeUsageRequest) (*sessionsv1.ReadNativeUsageResponse, error)
+	NativeThreadState        func(context.Context, *sessionsv1.ReadNativeThreadStateRequest) (*sessionsv1.ReadNativeThreadStateResponse, error)
+	recovering               recoveryClaims
+	createMu                 sync.Mutex
+	creating                 map[string]bool
+	Manager                  SessionManager
+	ManagedCodex             ManagedCodexService
+	Store                    sessionstore.Store
+	Idempotency              *intsessions.IdempotencyCache
+	Events                   *events.Logger
+	Metrics                  *intmetrics.Metrics
+	Conversations            ConversationsStore
+	CodexCheckpoints         CodexCheckpoints
+	AgentCheckpoints         CodexCheckpoints
+	Workspace                intworkspace.Store
+	ReleaseTranscriptReaders func(string)
+	DirectAgentHome          func(agent, command string) session.LocalLaunchEnvironment
+	PrepareOpenCode          func(context.Context, string, int) (OpenCodeLaunch, error)
+	RecoveryCommandAvailable func(string) bool
+	PlanAgentRecovery        func(sessionstore.Metadata) AgentRecovery
+	Logger                   *log.Logger
+	AgentHistoryPresent      func(sessionstore.Metadata) bool
+	ClaudeTrackingDelayed    func(sessionstore.Metadata, time.Time) bool
+	InterruptedCodexHistory  func(context.Context) func(sessionstore.Metadata) (string, bool)
+	InstalledOpenCodeMajors  func() map[int]bool
+	OpenCodeHistory          func(context.Context, []sessionstore.Metadata) map[string]int
+	RetentionPolicy          func() ArchiveRetentionPolicy
+	AgentHistorySize         func(sessionstore.Metadata) (int64, error)
+	PruneAgentHistory        func(sessionstore.Metadata) (int64, error)
+	RemoveAgentHomes         func(sessionID string) error
 	// AgentDaemons stops the agent daemon a session's home leaves running when
 	// the session is archived, dismissed, pruned or deleted.
 	AgentDaemons AgentDaemonControl
@@ -126,7 +134,7 @@ type Adapter struct {
 	ContinuityCatalog        interface {
 		EnqueueTombstone(context.Context, string) error
 		List(context.Context, string, int) ([]continuity.CatalogRecord, bool, error)
-		ListAll(context.Context, string) ([]continuity.CatalogRecord, error)
+		ListArchiveOnly(context.Context) ([]continuity.CatalogRecord, error)
 	}
 }
 
@@ -200,6 +208,10 @@ func (a *Adapter) beginLifecycleReceipt(ctx context.Context, command, sessionID 
 		}
 		return continuity.Receipt{}, false, err
 	}
+	// Put can return another caller's existing row after a concurrent insert.
+	if err := checkLifecycleIntent(receipt, command, sessionID); err != nil {
+		return continuity.Receipt{}, false, err
+	}
 	if a.Metrics != nil {
 		a.Metrics.ContinuityReceipts.Add(1)
 	}
@@ -231,45 +243,39 @@ func lifecycleOperationID(ctx context.Context, command, sessionID string) string
 	return op
 }
 
-func (a *Adapter) replayLifecycleReceipt(ctx context.Context, command, sessionID string) (bool, error) {
+func checkLifecycleIntent(receipt continuity.Receipt, command, sessionID string) error {
+	if receipt.SessionID != sessionID || receipt.Command != command {
+		return ErrIdempotencyConflict
+	}
+	return nil
+}
+
+// A failed attempt may retry the same intent. A pending receipt still fences
+// duplicate work, and only a matching success may supply a replacement ID.
+func (a *Adapter) lifecycleReplay(ctx context.Context, command, sessionID string) (continuity.Receipt, bool, error) {
 	if a.LifecycleLedger == nil {
-		return false, nil
+		return continuity.Receipt{}, false, nil
 	}
 	receipt, err := a.LifecycleLedger.Get(ctx, lifecycleOperationID(ctx, command, sessionID))
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
+		return continuity.Receipt{}, false, nil
 	}
 	if err != nil {
-		return true, fmt.Errorf("read %s receipt: %v: %w", command, err, ErrInternal)
+		return continuity.Receipt{}, true, fmt.Errorf("read %s receipt: %v: %w", command, err, ErrInternal)
 	}
-	// Only a decided success short-circuits. A failed receipt falls through so
-	// the caller re-runs the command; beginLifecycleReceipt reopens the receipt
-	// so the retry records its own outcome rather than inheriting the old one.
+	if err := checkLifecycleIntent(receipt, command, sessionID); err != nil {
+		return continuity.Receipt{}, true, err
+	}
 	if receipt.Status == "failed" {
-		return false, nil
+		return continuity.Receipt{}, false, nil
 	}
-	return true, replayLifecycleResult(receipt, command)
+	return receipt, true, replayLifecycleResult(receipt, command)
 }
 
 func (a *Adapter) replayRecoverReceipt(ctx context.Context, oldID string) (RecoverResult, bool, error) {
-	if a.LifecycleLedger == nil {
-		return RecoverResult{}, false, nil
-	}
-	receipt, err := a.LifecycleLedger.Get(ctx, lifecycleOperationID(ctx, "recover", oldID))
-	if errors.Is(err, sql.ErrNoRows) {
-		return RecoverResult{}, false, nil
-	}
-	if err != nil {
-		return RecoverResult{}, true, fmt.Errorf("read recover receipt: %v: %w", err, ErrInternal)
-	}
-	// A failed recovery is an outcome for one attempt, not a permanent
-	// refusal. Let Recover reach beginLifecycleReceipt, which reopens failed
-	// receipts for retry. Pending receipts still fence duplicate in-flight work.
-	if receipt.Status == "failed" {
-		return RecoverResult{}, false, nil
-	}
-	if receipt.Status != "succeeded" {
-		return RecoverResult{}, true, replayLifecycleResult(receipt, "recover")
+	receipt, replay, err := a.lifecycleReplay(ctx, "recover", oldID)
+	if !replay || err != nil {
+		return RecoverResult{}, replay, err
 	}
 	if receipt.ActorID == "" {
 		return RecoverResult{}, true, fmt.Errorf("recover operation %q has no replacement session: %w", receipt.OperationID, ErrFailedPrecondition)
@@ -572,11 +578,44 @@ func (a *Adapter) Create(ctx context.Context, in CreateInput) (Session, error) {
 		ctx = withDelegationPreSpawn(ctx, a.DelegationMinter, in.HumanOwnerCredentials)
 	}
 
+	// Persist the original model selection, never the process environment.
+	terminalCommand := in.LaunchCommand
+	if in.RestartSummary != "" {
+		if !in.ExecuteLaunchCommand || in.TargetID != "local" || in.AgentLaunch == nil {
+			return Session{}, fmt.Errorf("%w: backup context requires a local agent launch", ErrInvalidArgument)
+		}
+		summary := strings.ToValidUTF8(strings.ReplaceAll(in.RestartSummary, "\x00", "�"), "�")
+		ctx = session.WithLocalLaunchEnvironment(ctx, func(string) map[string]string {
+			return map[string]string{"WC_RESTART_SUMMARY": summary}
+		})
+	}
+	var openCode OpenCodeLaunch
+	if a.PrepareOpenCode != nil && in.ExecuteLaunchCommand && in.AgentType == "opencode" && (in.TargetID == "" || in.TargetID == "local") && in.BusinessAccountID == "" {
+		prepared, prepareErr := a.PrepareOpenCode(ctx, in.LaunchCommand, 0)
+		if prepareErr != nil {
+			return Session{}, prepareErr
+		}
+		openCode = prepared
+		terminalCommand = prepared.Command
+		ctx = prepared.withExecutable(ctx)
+		if prepared.Environment != nil {
+			ctx = session.WithLocalLaunchEnvironment(ctx, prepared.Environment)
+		}
+	}
+	if in.ExecuteLaunchCommand && a.DirectAgentHome != nil {
+		if build := a.DirectAgentHome(in.AgentType, in.LaunchCommand); build != nil {
+			ctx = session.WithLocalLaunchEnvironment(ctx, build)
+		}
+	}
+
 	if in.AgentRunIdentityToken != "" {
 		if !putSessionRunIdentity(in.RequestedSessionID, in.AgentRunIdentityToken) {
 			return Session{}, fmt.Errorf("%w: child identity already staged for reserved session", ErrFailedPrecondition)
 		}
 		defer deleteSessionRunIdentity(in.RequestedSessionID)
+	}
+	if in.ExecuteLaunchCommand && (in.TargetID == "" || in.TargetID == "local") && in.AgentType == "claude" {
+		ctx, terminalCommand = prepareTerminalCommand(ctx, in.Shell, terminalCommand)
 	}
 	var sess *session.Session
 	if in.RequestedSessionID != "" {
@@ -627,6 +666,8 @@ func (a *Adapter) Create(ctx context.Context, in CreateInput) (Session, error) {
 		controlMode := sessionstore.ControlModeTranscriptOnly
 		if err := a.Store.UpdateAgentInfo(ctx, sess.ID, sessionstore.AgentInfo{
 			AgentType:            agentType,
+			AgentSessionID:       openCode.SessionID,
+			ProviderVersion:      openCode.Version,
 			LaunchCommand:        in.LaunchCommand,
 			LaunchMode:           launchMode,
 			ControlMode:          controlMode,
@@ -653,10 +694,18 @@ func (a *Adapter) Create(ctx context.Context, in CreateInput) (Session, error) {
 
 	// Commands use keystroke semantics: a newline inside bracketed paste is
 	// literal text in Bash and does not submit the command. Clipboard input
-	// keeps paste semantics. Launch delivery remains best-effort.
+	// keeps paste semantics. A requested launch must reach the PTY before
+	// we publish a pane or remember a successful idempotency receipt.
 	if in.ExecuteLaunchCommand && in.LaunchCommand != "" {
-		if err := sess.SendInput(session.InputText(in.LaunchCommand + "\n").WithSource("launch")); err != nil {
-			a.logger().Printf("create-session[%s]: execute launch command: %v", sess.ID, err)
+		if in.RestartSummary != "" {
+			terminalCommand = restartCommand(sess.Shell, terminalCommand, in.AgentType, openCode)
+		} else {
+			terminalCommand = openCode.forShell(sess.Shell, terminalCommand)
+		}
+		if err := sess.SendInput(session.InputText(terminalSubmission(sess.Shell, terminalCommand+"\n")).WithSource("launch")); err != nil {
+			// A backend error may contain the submitted command or its arguments.
+			a.logger().Printf("create-session[%s]: terminal rejected launch input (%T)", sanitizeID(sess.ID), err)
+			return a.rollbackCreate(ctx, sess.ID, errLaunchDelivery)
 		}
 	}
 
@@ -720,7 +769,57 @@ func resolveCreatePolicy(in CreateInput, origin sessionstore.Origin) (*policy.Po
 // adapter could persist the richer identity fields; returning success here
 // would expose an untracked pane to recovery and reconciliation.
 func (a *Adapter) failCreateAfterPersistenceError(ctx context.Context, sessionID string, persistErr error) (Session, error) {
-	cleanupErrs := []error{fmt.Errorf("persist session metadata for %q: %v", sanitizeID(sessionID), persistErr)}
+	return a.rollbackCreate(ctx, sessionID, fmt.Errorf("persist session metadata for %q: %v", sanitizeID(sessionID), persistErr))
+}
+
+// Only the newly allocated replacement belongs to this rollback. In
+// particular, retain the original transcript, reader checkpoints and home.
+// Restore workspace pointers before removing the replacement metadata.
+func (a *Adapter) rollbackRecovery(parent context.Context, oldID, id string, paneMoved, roleMoved bool) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), 5*time.Second)
+	defer cancel()
+	if err := a.Manager.Delete(ctx, id); err != nil {
+		return fmt.Errorf("stop incomplete recovery: %w", err)
+	}
+	if roleMoved {
+		if err := a.Workspace.ReassignRoleSession(ctx, id, oldID); err != nil {
+			return fmt.Errorf("restore workspace role: %w", err)
+		}
+	}
+	if paneMoved {
+		if err := a.Workspace.ReassignPane(ctx, id, oldID); err != nil {
+			return fmt.Errorf("restore workspace pane: %w", err)
+		}
+	}
+	if a.ReleaseTranscriptReaders != nil {
+		a.ReleaseTranscriptReaders(id)
+	}
+	var cleanup []error
+	if a.Conversations != nil {
+		cleanup = append(cleanup, a.Conversations.DeleteSession(ctx, id))
+	}
+	if a.CodexCheckpoints != nil {
+		cleanup = append(cleanup, a.CodexCheckpoints.DeleteSession(ctx, id))
+	}
+	if a.AgentCheckpoints != nil {
+		cleanup = append(cleanup, a.AgentCheckpoints.DeleteSession(ctx, id))
+	}
+	if a.RemoveAgentHomes != nil {
+		cleanup = append(cleanup, a.RemoveAgentHomes(id))
+	}
+	cleanup = append(cleanup, a.Store.Delete(ctx, id))
+	if err := errors.Join(cleanup...); err != nil {
+		return fmt.Errorf("remove incomplete recovery: %w", err)
+	}
+	return nil
+}
+
+// rollbackCreate owns only the newly allocated runtime and its incomplete
+// metadata. A disconnected caller must not leave a phantom recoverable pane.
+func (a *Adapter) rollbackCreate(ctx context.Context, sessionID string, cause error) (Session, error) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	cleanupErrs := []error{cause}
 	if a.Manager != nil {
 		if err := a.Manager.Delete(ctx, sessionID); err != nil {
 			cleanupErrs = append(cleanupErrs, fmt.Errorf("terminate partially created session %q: %w", sanitizeID(sessionID), err))
@@ -765,7 +864,7 @@ func (a *Adapter) List(ctx context.Context) ([]Session, error) {
 			s.NativeOwner, s.NativeTransport, s.ProviderVersion = p.NativeOwner, p.NativeTransport, p.ProviderVersion
 			s.NativeThreadID, s.LastVerifiedTurnID, s.ForkedFromNativeSession = p.NativeThreadID, p.LastVerifiedTurnID, p.ForkedFromNativeSession
 		}
-		if recoveredAgents[s.ID] == sessionstore.AgentClaude && isClaudeTrackingDegraded(sess, a.Conversations) {
+		if recoveredAgents[s.ID] == sessionstore.AgentClaude && a.claudeTrackingDegraded(ctx, sess, provenance[s.ID]) {
 			s.TrackingDegraded = true
 		}
 		if activity, ok := sess.Activity(); ok {
@@ -790,23 +889,98 @@ func (a *Adapter) List(ctx context.Context) ([]Session, error) {
 	return out, nil
 }
 
+type archiveInventory struct {
+	stored map[string]*sessionstore.Metadata
+	rows   map[string]*sessionstore.Metadata
+	live   sessionstore.LiveConversations
+}
+
+// Counts and full lists must agree on recovery chains, deleted rows and
+// catalog-only evidence. Defer layout, message and provider reads to the list.
+func (a *Adapter) archiveInventory(ctx context.Context, countOnly bool) (*archiveInventory, error) {
+	byID, err := a.Store.ListArchiveInventory(ctx, countOnly)
+	if err != nil {
+		return nil, fmt.Errorf("%w: resolve archive lineages: %s", ErrInternal, err)
+	}
+	live := make(sessionstore.LiveConversations)
+	collapsed := make(map[string]*sessionstore.Metadata)
+	lineages := intsessions.NewLineageResolver(byID)
+	for _, row := range byID {
+		if !countOnly {
+			live.Add(*row)
+		}
+		if row.ArchivedAt.IsZero() && row.Status != sessionstore.StatusDismissed && row.Status != sessionstore.StatusAwaitingRecovery {
+			continue
+		}
+		newest := lineages.Resolve(row)
+		if newest.ArchivedAt.IsZero() && newest.Status != sessionstore.StatusDismissed && newest.Status != sessionstore.StatusAwaitingRecovery {
+			continue
+		}
+		collapsed[newest.ID] = newest
+	}
+
+	// Catalog records are the recovery projection of durable conversation
+	// evidence. Include records that have no session-store row so a missing live
+	// projection cannot make an intact transcript disappear from the archive
+	// drawer. They are intentionally read-only here: without session metadata
+	// there is no safe process/recovery operation to expose.
+	if a.ContinuityCatalog != nil {
+		catalogRows, catalogErr := a.ContinuityCatalog.ListArchiveOnly(ctx)
+		if catalogErr != nil {
+			return nil, fmt.Errorf("%w: list continuity catalog: %s", ErrInternal, catalogErr)
+		}
+		for _, record := range catalogRows {
+			if _, exists := byID[record.SessionID]; exists || record.LifecycleState == continuity.StateDeleted {
+				continue
+			}
+			collapsed[record.SessionID] = &sessionstore.Metadata{
+				ID:             record.SessionID,
+				DisplayLabel:   record.CurrentTitle,
+				AgentType:      sessionstore.Agent(record.AgentType),
+				AgentSessionID: record.AgentSessionID,
+				CWD:            record.CWD,
+				Created:        record.CreatedAt,
+				LastActivityAt: record.LastActivityAt,
+				ArchivedAt:     record.LastActivityAt,
+				Status:         sessionstore.StatusDismissed,
+			}
+		}
+	}
+
+	return &archiveInventory{stored: byID, rows: collapsed, live: live}, nil
+}
+
+func (a *Adapter) CountArchived(ctx context.Context) (int, error) {
+	if a.Store == nil {
+		return 0, nil
+	}
+	inventory, err := a.archiveInventory(ctx, true)
+	if err != nil {
+		return 0, err
+	}
+	return len(inventory.rows), nil
+}
+
+func (a *Adapter) CountRecoverable(ctx context.Context) (int, error) {
+	if a.Store == nil {
+		return 0, nil
+	}
+	count, err := a.Store.CountRecoverable(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("%w: count interrupted sessions: %v", ErrInternal, err)
+	}
+	return count, nil
+}
+
 func (a *Adapter) ListArchived(ctx context.Context) ([]ArchivedSession, error) {
 	if a.Store == nil {
 		return nil, nil
 	}
-	archived, err := a.Store.ListArchived(ctx)
+	inventory, err := a.archiveInventory(ctx, false)
 	if err != nil {
-		return nil, fmt.Errorf("%w: list archived sessions: %s", ErrInternal, err)
+		return nil, err
 	}
-	all, err := a.Store.List(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("%w: resolve archive lineages: %s", ErrInternal, err)
-	}
-	byID := make(map[string]sessionstore.Metadata, len(all))
-	for _, row := range all {
-		byID[row.ID] = row
-	}
-
+	byID, collapsed, live := inventory.stored, inventory.rows, inventory.live
 	panes := map[string]intworkspace.Pane{}
 	groups := map[string]string{}
 	if a.Workspace != nil {
@@ -822,48 +996,30 @@ func (a *Adapter) ListArchived(ctx context.Context) ([]ArchivedSession, error) {
 		}
 	}
 
-	collapsed := make(map[string]sessionstore.Metadata, len(archived))
-	for _, row := range archived {
-		newest := intsessions.ResolveLineage(row, byID)
-		if newest.ArchivedAt.IsZero() && newest.Status != sessionstore.StatusDismissed && newest.Status != sessionstore.StatusAwaitingRecovery {
-			continue
+	var counts map[string]int64
+	if a.Conversations != nil && len(collapsed) > 0 {
+		ids := make([]string, 0, len(collapsed))
+		for id := range collapsed {
+			ids = append(ids, id)
 		}
-		collapsed[newest.ID] = newest
-	}
-
-	// Catalog records are the recovery projection of durable conversation
-	// evidence. Include records that have no session-store row so a missing live
-	// projection cannot make an intact transcript disappear from the archive
-	// drawer. They are intentionally read-only here: without session metadata
-	// there is no safe process/recovery operation to expose.
-	if a.ContinuityCatalog != nil {
-		catalogRows, catalogErr := a.ContinuityCatalog.ListAll(ctx, "")
-		if catalogErr != nil {
-			return nil, fmt.Errorf("%w: list continuity catalog: %s", ErrInternal, catalogErr)
-		}
-		for _, record := range catalogRows {
-			if _, exists := collapsed[record.SessionID]; exists || record.LifecycleState == continuity.StateDeleted {
-				continue
-			}
-			collapsed[record.SessionID] = sessionstore.Metadata{
-				ID:             record.SessionID,
-				AgentType:      sessionstore.Agent(record.AgentType),
-				AgentSessionID: record.AgentSessionID,
-				CWD:            record.CWD,
-				Created:        record.CreatedAt,
-				LastActivityAt: record.LastActivityAt,
-				ArchivedAt:     record.LastActivityAt,
-				Status:         sessionstore.StatusDismissed,
-			}
+		counts, err = a.Conversations.SessionEventCounts(ctx, ids)
+		if err != nil {
+			return nil, fmt.Errorf("%w: count archive events: %v", ErrInternal, err)
 		}
 	}
-
+	var candidates []sessionstore.Metadata
+	for _, row := range collapsed {
+		if row.AgentType == sessionstore.AgentOpenCode && byID[row.ID] != nil {
+			candidates = append(candidates, *row)
+		}
+	}
+	history := a.inventoryEvidence(ctx, candidates, live)
 	result := make([]ArchivedSession, 0, len(collapsed))
 	for _, row := range collapsed {
-		messageCount := int64(0)
-		if a.Conversations != nil {
-			messageCount = a.Conversations.CountSessionEvents(ctx, row.ID)
+		if err := ctx.Err(); err != nil {
+			return nil, err
 		}
+		messageCount := counts[row.ID]
 		archivedAt := row.ArchivedAt
 		if archivedAt.IsZero() {
 			archivedAt = row.OrphanedAt
@@ -883,21 +1039,32 @@ func (a *Adapter) ListArchived(ctx context.Context) ([]ArchivedSession, error) {
 			CWD:              row.CWD,
 			MessageCount:     messageCount,
 			AwaitingRecovery: row.Status == sessionstore.StatusAwaitingRecovery,
+			PaneName:         row.DisplayLabel,
 			ArchiveNote:      row.ArchiveNote,
 		}
-		entry.RestoreState, entry.RestoreStateReason = a.restoreState(row, messageCount)
-		if _, hasSessionRow := byID[row.ID]; !hasSessionRow {
+		if _, hasSessionRow := byID[row.ID]; hasSessionRow {
+			entry.RestoreState, entry.RestoreStateReason = a.restoreStateWithHistory(*row, messageCount, history)
+			entry.AgentMissing = history.missingAgent[row.ID]
+			entry.LiveSessionID = history.owner(*row)
+		} else {
 			entry.RestoreState = RestoreStateReadOnly
 			entry.RestoreStateReason = "session metadata is absent; transcript remains available for inspection, but process recovery requires a native session record"
 		}
 		if pane, ok := panes[row.ID]; ok {
-			entry.PaneName = pane.Name
+			if pane.Name != "" {
+				entry.PaneName = pane.Name
+			}
 			entry.HeaderColor = pane.HeaderColor
 			entry.GroupName = groups[pane.GroupID]
 		}
 		result = append(result, entry)
 	}
-	sort.Slice(result, func(i, j int) bool { return result[i].ArchivedAt > result[j].ArchivedAt })
+	sort.Slice(result, func(i, j int) bool {
+		if result[i].ArchivedAt == result[j].ArchivedAt {
+			return result[i].ID < result[j].ID
+		}
+		return result[i].ArchivedAt > result[j].ArchivedAt
+	})
 	return result, nil
 }
 
@@ -1176,12 +1343,103 @@ func (a *Adapter) retiredDaemonActions(ctx context.Context, apply bool) ([]Archi
 	return actions, nil
 }
 
-func (a *Adapter) restoreState(row sessionstore.Metadata, messageCount int64) (RestoreState, string) {
+const missingCodexHistory = "The original Codex conversation could not be found in this session’s saved files. Restore the missing rollout before retrying."
+const missingOpenCodeHistory = "The original OpenCode conversation could not be verified in the local database. Check the project directory and OpenCode installation before retrying."
+
+func (a *Adapter) openCodeAvailability(ctx context.Context, rows []sessionstore.Metadata) map[string]int {
+	if a.OpenCodeHistory == nil {
+		return nil
+	}
+	return a.OpenCodeHistory(ctx, rows)
+}
+
+// Share the same identity and native-history gate across inventory and launch.
+func (a *Adapter) recoveryEligibility(row sessionstore.Metadata, history *recoveryEvidence) (bool, string) {
+	if ok, reason := intsessions.Recoverability(row); !ok {
+		return false, reason
+	}
+	if history != nil && alreadyOpen(row, history.live) {
+		return false, conversationAlreadyOpen
+	}
+	// The shell accepting input does not establish that the CLI exists.
+	// Share lookups across a list, but always check again on Recover.
+	if history != nil && a.RecoveryCommandAvailable != nil {
+		available, checked := history.executables[row.AgentType]
+		if !checked {
+			if history.executables == nil {
+				history.executables = make(map[sessionstore.Agent]bool)
+			}
+			available = a.RecoveryCommandAvailable(string(row.AgentType))
+			history.executables[row.AgentType] = available
+		}
+		if !available {
+			if history.missingAgent == nil {
+				history.missingAgent = make(map[string]bool)
+			}
+			history.missingAgent[row.ID] = true
+			return false, fmt.Sprintf("Web Console cannot find %s. Install it or add it to Web Console’s PATH, then retry.", row.AgentType)
+		}
+	}
+	if row.AgentType == sessionstore.AgentClaude && a.AgentHistoryPresent != nil && !a.AgentHistoryPresent(row) {
+		return false, "The original Claude conversation could not be verified in the active profile. Check the project directory and Claude configuration before retrying."
+	}
+	if row.AgentType == sessionstore.AgentOpenCode && a.OpenCodeHistory != nil {
+		if history == nil || history.openCodeMajor[row.ID] == 0 {
+			return false, missingOpenCodeHistory
+		}
+		major := history.openCodeMajor[row.ID]
+		if history.installedMajors != nil && !history.installedMajors[major] {
+			return false, fmt.Sprintf("Install OpenCode %d to resume this conversation.", major)
+		}
+	}
+	return true, ""
+}
+
+// Interrupted agents may resume through a shared native home. Only archived
+// sessions require the extra on-disk archive check. Launch rechecks ownership.
+func (a *Adapter) interruptedEligibility(m sessionstore.Metadata, history *recoveryEvidence) (bool, string) {
+	ok, reason := a.recoveryEligibility(m, history)
+	if ok && m.AgentType == sessionstore.AgentCodex {
+		if history != nil && history.interruptedCodex != nil {
+			path, present := history.interruptedCodex(m)
+			if !present {
+				return false, missingCodexHistory
+			}
+			if path != "" && path != m.LastRolloutPath {
+				m.LastRolloutPath = path
+				if owner, open := history.live.Owner(m); open {
+					if history.movedOwners == nil {
+						history.movedOwners = make(map[string]string)
+					}
+					history.movedOwners[m.ID] = owner
+					return false, conversationAlreadyOpen
+				}
+			}
+		} else if a.AgentHistoryPresent != nil && !a.AgentHistoryPresent(m) {
+			return false, missingCodexHistory
+		}
+	}
+	if ok && m.AgentType == sessionstore.AgentGrok && (a.PlanAgentRecovery == nil || a.PlanAgentRecovery(m).ThreadID == "") {
+		return false, missingGrokHistory
+	}
+	return ok, reason
+}
+
+func (a *Adapter) restoreStateWithHistory(row sessionstore.Metadata, messageCount int64, history *recoveryEvidence) (RestoreState, string) {
 	if row.AgentType == sessionstore.AgentNone && messageCount == 0 {
 		return RestoreStateNothingToRestore, "no agent identity or conversation recorded"
 	}
-	if ok, reason := intsessions.Recoverability(row); !ok {
+	if row.Status == sessionstore.StatusAwaitingRecovery && row.ArchivedAt.IsZero() {
+		if ok, reason := a.interruptedEligibility(row, history); !ok {
+			return RestoreStateReadOnly, reason
+		}
+		return RestoreStateReopenable, ""
+	}
+	if ok, reason := a.recoveryEligibility(row, history); !ok {
 		return RestoreStateReadOnly, reason
+	}
+	if (row.AgentType == sessionstore.AgentOpenCode && a.OpenCodeHistory != nil) || (row.AgentType == sessionstore.AgentClaude && a.AgentHistoryPresent != nil) {
+		return RestoreStateReopenable, ""
 	}
 	present := a.AgentHistoryPresent
 	if present == nil {
@@ -1194,6 +1452,9 @@ func (a *Adapter) restoreState(row sessionstore.Metadata, messageCount int64) (R
 		}
 	}
 	if !present(row) {
+		if row.AgentType == sessionstore.AgentCodex {
+			return RestoreStateReadOnly, missingCodexHistory
+		}
 		return RestoreStateReadOnly, "agent history is no longer available on disk"
 	}
 	return RestoreStateReopenable, ""
@@ -1201,14 +1462,17 @@ func (a *Adapter) restoreState(row sessionstore.Metadata, messageCount int64) (R
 
 const trackingGracePeriod = 2 * time.Minute
 
-func isClaudeTrackingDegraded(sess *session.Session, conversations ConversationsStore) bool {
-	if conversations == nil || sess.CreatedAt.IsZero() || time.Since(sess.CreatedAt) < trackingGracePeriod {
+func (a *Adapter) claudeTrackingDegraded(ctx context.Context, sess *session.Session, meta sessionstore.Metadata) bool {
+	if a.Conversations == nil || sess.CreatedAt.IsZero() || time.Since(sess.CreatedAt) < trackingGracePeriod {
 		return false
 	}
 	if outputAt := sess.LastFrameAt(); outputAt.IsZero() || !outputAt.After(sess.CreatedAt) {
 		return false
 	}
-	return !conversations.HasConversationAfter(context.Background(), sess.ID, sess.CreatedAt)
+	if a.Conversations.HasConversationAfter(ctx, sess.ID, sess.CreatedAt) || ctx.Err() != nil {
+		return false
+	}
+	return a.ClaudeTrackingDelayed == nil || a.ClaudeTrackingDelayed(meta, time.Now().Add(-trackingGracePeriod))
 }
 
 // provenanceByID snapshots stored provenance keyed by session id. Returns an
@@ -1511,7 +1775,7 @@ func (a *Adapter) persistLiveSessionRow(ctx context.Context, id string) bool {
 // Unarchive clears the archive marker for the short undo path. It does not
 // create a process or run an agent resume command.
 func (a *Adapter) Unarchive(ctx context.Context, id string) error {
-	if replay, err := a.replayLifecycleReceipt(ctx, "unarchive", id); replay {
+	if _, replay, err := a.lifecycleReplay(ctx, "unarchive", id); replay {
 		return err
 	}
 	if a.Store == nil {
@@ -1557,6 +1821,11 @@ func (a *Adapter) ListRecoverable(ctx context.Context) ([]RecoverableSession, er
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s", ErrInternal, err.Error())
 	}
+	live, err := a.liveConversations(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
+	history := a.inventoryEvidence(ctx, rows, live)
 	out := make([]RecoverableSession, 0, len(rows))
 	panes := map[string]intworkspace.Pane{}
 	groups := map[string]string{}
@@ -1573,7 +1842,11 @@ func (a *Adapter) ListRecoverable(ctx context.Context) ([]RecoverableSession, er
 		}
 	}
 	for _, m := range rows {
-		r := toHandlerRecoverable(m)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		r := a.toHandlerRecoverable(m, history)
+		r.LiveSessionID = history.owner(m)
 		if pane, ok := panes[m.ID]; ok {
 			r.PaneName, r.HeaderColor, r.GroupName = pane.Name, pane.HeaderColor, groups[pane.GroupID]
 		}
@@ -1583,7 +1856,7 @@ func (a *Adapter) ListRecoverable(ctx context.Context) ([]RecoverableSession, er
 }
 
 func (a *Adapter) DismissRecoverable(ctx context.Context, id string) error {
-	if replay, err := a.replayLifecycleReceipt(ctx, "dismiss", id); replay {
+	if _, replay, err := a.lifecycleReplay(ctx, "dismiss", id); replay {
 		return err
 	}
 	if a.Store == nil {
@@ -1618,6 +1891,26 @@ func (a *Adapter) DismissRecoverable(ctx context.Context, id string) error {
 	return a.finishLifecycleResult(ctx, receipt, nil, "dismiss")
 }
 
+const missingGrokHistory = "The saved Grok conversation is missing or does not match this session."
+
+// OpenCodeLaunch separates the persisted launch intent from version-specific
+// terminal input and the private environment supplied before spawn.
+type OpenCodeLaunch struct {
+	Command, SessionID, Version string
+	Executable                  string // verified local binary, never persisted in the launch command
+	Environment                 session.LocalLaunchEnvironment
+}
+
+// AgentRecovery binds the resolved thread, launch environment and history
+// preparation to one decision made before the replacement is created.
+type AgentRecovery struct {
+	Claim       func(context.Context) (release func(), busy bool, err error)
+	ThreadID    string
+	Environment session.LocalLaunchEnvironment
+	Prepare     func(context.Context, string) (string, error)
+	Private     bool
+}
+
 func (a *Adapter) Recover(ctx context.Context, in RecoverInput) (res RecoverResult, err error) {
 	oldID := in.ID
 	if replay, ok, replayErr := a.replayRecoverReceipt(ctx, oldID); ok {
@@ -1640,6 +1933,10 @@ func (a *Adapter) Recover(ctx context.Context, in RecoverInput) (res RecoverResu
 		}
 	}
 
+	if _, busy := a.recovering.sources.LoadOrStore(oldID, struct{}{}); busy {
+		return RecoverResult{}, recoveryRefusal("This session is already reopening.")
+	}
+	defer a.recovering.sources.Delete(oldID)
 	old, err := a.Store.Get(ctx, oldID)
 	if err != nil {
 		failure := fmt.Errorf("no session row with id %q: %w", sanitizeID(oldID), ErrNotFound)
@@ -1651,21 +1948,91 @@ func (a *Adapter) Recover(ctx context.Context, in RecoverInput) (res RecoverResu
 		failure := fmt.Errorf("session %q is neither awaiting_recovery nor archived: %w", sanitizeID(oldID), ErrFailedPrecondition)
 		return RecoverResult{}, a.recordLifecycleFailure(ctx, "recover", oldID, continuity.StateLive, continuity.StateLive, failure)
 	}
-	// Single source of truth for recoverability (and its precise refusal
-	// reasons) so every agent type — codex, claude, opencode, grok — is gated
-	// identically here and in the recoverable-sessions listing.
+	if key, shared := old.SharedConversation(); shared {
+		if _, busy := a.recovering.conversations.LoadOrStore(key, struct{}{}); busy {
+			return RecoverResult{}, recoveryRefusal("This conversation is already reopening in another pane.")
+		}
+		defer a.recovering.conversations.Delete(key)
+	}
+	sourceRows := []sessionstore.Metadata{old}
+	live, err := a.liveConversations(ctx, sourceRows)
+	if err != nil {
+		return RecoverResult{}, err
+	}
+	history := a.recoveryEvidence(ctx, sourceRows, live)
 	if isArchived {
 		messageCount := int64(0)
 		if a.Conversations != nil {
 			messageCount = a.Conversations.CountSessionEvents(ctx, old.ID)
 		}
-		if state, reason := a.restoreState(old, messageCount); state != RestoreStateReopenable {
-			failure := fmt.Errorf("%s: %w", reason, ErrFailedPrecondition)
+		if state, reason := a.restoreStateWithHistory(old, messageCount, history); state != RestoreStateReopenable {
+			failure := recoveryRefusal(reason)
 			return RecoverResult{}, a.recordLifecycleFailure(ctx, "recover", oldID, continuity.StateArchived, continuity.StateLive, failure)
 		}
-	} else if ok, reason := intsessions.Recoverability(old); !ok {
-		failure := fmt.Errorf("%s: %w", reason, ErrFailedPrecondition)
+	} else if ok, reason := a.recoveryEligibility(old, history); !ok {
+		failure := recoveryRefusal(reason)
 		return RecoverResult{}, a.recordLifecycleFailure(ctx, "recover", oldID, continuity.StateRecoverable, continuity.StateLive, failure)
+	}
+	var plan AgentRecovery
+	if old.AgentType == sessionstore.AgentClaude && a.PlanAgentRecovery != nil {
+		plan = a.PlanAgentRecovery(old)
+	}
+	if old.AgentType == sessionstore.AgentGrok && a.PlanAgentRecovery == nil {
+		return RecoverResult{}, recoveryRefusal(missingGrokHistory)
+	}
+	if old.AgentType == sessionstore.AgentCodex || old.AgentType == sessionstore.AgentGrok {
+		if old.AgentType == sessionstore.AgentCodex {
+			old.AgentSessionID = intsessions.CodexResumeID(old)
+		}
+		if a.PlanAgentRecovery != nil {
+			plan = a.PlanAgentRecovery(old)
+			if plan.Claim != nil {
+				release, busy, claimErr := plan.Claim(ctx)
+				if claimErr != nil {
+					return RecoverResult{}, fmt.Errorf("check active Codex sessions: %v: %w", claimErr, ErrInternal)
+				}
+				if busy {
+					return RecoverResult{}, recoveryRefusal("This Codex conversation is already open or reopening in another pane.")
+				}
+				defer release()
+			}
+			old.AgentSessionID = plan.ThreadID
+			if old.AgentSessionID == "" {
+				if old.AgentType == sessionstore.AgentGrok {
+					return RecoverResult{}, recoveryRefusal(missingGrokHistory)
+				}
+				return RecoverResult{}, recoveryRefusal(missingCodexHistory)
+			}
+		}
+		if old.AgentType == sessionstore.AgentCodex && old.NativeThreadID != "" {
+			old.NativeThreadID = old.AgentSessionID
+		}
+		if ok, reason := intsessions.Recoverability(old); !ok {
+			return RecoverResult{}, recoveryRefusal(reason)
+		}
+	}
+	cmd := intsessions.BuildResumeCommand(old)
+	var openCode OpenCodeLaunch
+	if old.AgentType == sessionstore.AgentOpenCode && a.PrepareOpenCode != nil {
+		expectedMajor, _ := opencodeversion.ParseMajor(old.ProviderVersion)
+		if expectedMajor == 0 {
+			expectedMajor = history.openCodeMajor[old.ID]
+		}
+		prepared, prepareErr := a.PrepareOpenCode(ctx, strings.TrimSuffix(cmd, "\n"), expectedMajor)
+		if prepareErr != nil {
+			return RecoverResult{}, prepareErr
+		}
+		cmd = prepared.Command + "\n"
+		openCode = prepared
+		ctx = prepared.withExecutable(ctx)
+		plan.Environment = prepared.Environment
+		if prepared.Version != "" && prepared.Version != old.ProviderVersion {
+			// Recheck the selected executable's schema before creating a pane.
+			old.ProviderVersion = prepared.Version
+			if a.OpenCodeHistory != nil && a.openCodeAvailability(ctx, []sessionstore.Metadata{old})[old.ID] == 0 {
+				return RecoverResult{}, recoveryRefusal(missingOpenCodeHistory)
+			}
+		}
 	}
 	fromState := continuity.StateRecoverable
 	if isArchived {
@@ -1673,13 +2040,16 @@ func (a *Adapter) Recover(ctx context.Context, in RecoverInput) (res RecoverResu
 	}
 	receipt, replay, err := a.beginLifecycleReceipt(ctx, "recover", oldID, fromState, continuity.StateLive)
 	if err != nil {
-		return RecoverResult{}, fmt.Errorf("begin recover receipt: %v: %w", err, ErrInternal)
+		return RecoverResult{}, fmt.Errorf("begin recover receipt: %w: %w", err, ErrInternal)
 	}
 	if replay {
 		return RecoverResult{}, fmt.Errorf("recovery operation %q is already recorded; retry with its original idempotency key: %w", receipt.OperationID, ErrFailedPrecondition)
 	}
 	defer func() {
-		if finishErr := a.finishLifecycleReceipt(ctx, receipt, "recover", err); finishErr != nil {
+		// Even a canceled request must release its pending receipt after rollback.
+		finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if finishErr := a.finishLifecycleReceipt(finishCtx, receipt, "recover", err); finishErr != nil {
 			completionErr := fmt.Errorf("complete recover receipt: %v: %w", finishErr, ErrInternal)
 			res = RecoverResult{}
 			if err != nil {
@@ -1708,75 +2078,30 @@ func (a *Adapter) Recover(ctx context.Context, in RecoverInput) (res RecoverResu
 	if sameVerifiedHumanOwner(ctx, old.Owner) {
 		ctx = withDelegationPreSpawn(ctx, a.DelegationMinter, in.HumanOwnerCredentials)
 	}
-	newSess, err := a.Manager.CreateWithWorkingDir(ctx, old.Shell, cols, rows, backend.Persistent, &pol, old.CWD)
+	if plan.Environment != nil {
+		ctx = session.WithLocalLaunchEnvironment(ctx, plan.Environment)
+	}
+	ctx, cmd = prepareTerminalCommand(ctx, old.Shell, cmd)
+	newSess, err := a.Manager.CreateWithWorkingDir(ctx, old.Shell, cols, rows, a.Manager.RecoveryBackend(old.Backend), &pol, old.CWD)
 	if err != nil {
 		a.logger().Printf("recover[%s]: create new session: %v", oldID, err)
 		return RecoverResult{}, mapCreateError(err)
 	}
-	a.Events.Emit(events.SessionCreated, newSess.ID, map[string]string{
-		"shell":     newSess.Shell,
-		"cols":      fmt.Sprintf("%d", newSess.Cols),
-		"rows":      fmt.Sprintf("%d", newSess.Rows),
-		"backend":   string(newSess.Backend),
-		"recovered": "true",
-		"from":      oldID,
-		"origin":    string(old.Origin),
-		"owner":     old.Owner,
-		"label":     old.DisplayLabel,
-		"agent":     string(old.AgentType),
-	})
-
-	if old.AgentType == sessionstore.AgentCodex && a.CodexRootThread != nil {
-		old.AgentSessionID = a.CodexRootThread(oldID, old.AgentSessionID)
-	}
-	codexHomeCopied := false
-	if old.AgentType == sessionstore.AgentCodex && a.CopyCodexHome != nil {
-		if err := a.CopyCodexHome(oldID, newSess.ID); err != nil {
-			a.logger().Printf("recover[%s -> %s]: copy codex home: %v", oldID, newSess.ID, err)
-			return RecoverResult{}, fmt.Errorf("copy codex home: %v: %w", err, ErrInternal)
+	// Until input reaches the terminal this is a provisional shell. Never
+	// leave it owning the native conversation after a failed preparation.
+	submitted, paneMoved, roleMoved := false, false, false
+	defer func() {
+		if err != nil && !submitted {
+			err = errors.Join(err, a.rollbackRecovery(ctx, oldID, newSess.ID, paneMoved, roleMoved))
 		}
-		codexHomeCopied = true
-	}
+	}()
 
-	if err := a.Store.UpdateAgentInfo(ctx, newSess.ID, sessionstore.AgentInfo{
-		AgentType:               old.AgentType,
-		AgentSessionID:          old.AgentSessionID,
-		LaunchCommand:           old.LaunchCommand,
-		CWD:                     old.CWD,
-		LaunchMode:              old.LaunchMode,
-		ControlMode:             old.ControlMode,
-		NativeOwner:             old.NativeOwner,
-		NativeTransport:         old.NativeTransport,
-		ProviderVersion:         old.ProviderVersion,
-		NativeThreadID:          old.NativeThreadID,
-		LastVerifiedTurnID:      old.LastVerifiedTurnID,
-		ForkedFromNativeSession: old.ForkedFromNativeSession,
-		LaunchDescriptorJSON:    old.LaunchDescriptorJSON,
-	}); err != nil {
-		return RecoverResult{}, fmt.Errorf("persist recovered agent identity: %v: %w", err, ErrInternal)
+	// Shared homes resume the very same file. Drain its old readers before
+	// snapshotting history so they cannot acknowledge a new reply on the
+	// dismissed pane in the gap before the next discovery scan.
+	if a.ReleaseTranscriptReaders != nil {
+		a.ReleaseTranscriptReaders(oldID)
 	}
-	// Carry provenance onto the recovered session so it keeps its original
-	// origin/owner/label in the sidebar.
-	if err := a.Store.SetProvenance(ctx, newSess.ID, old.Origin, old.Owner, old.DisplayLabel); err != nil {
-		return RecoverResult{}, fmt.Errorf("persist recovered provenance: %v: %w", err, ErrInternal)
-	}
-	if a.Workspace != nil {
-		if err := a.Workspace.ReassignPane(ctx, oldID, newSess.ID); err != nil {
-			a.logger().Printf("recover[%s -> %s]: migrate workspace pane: %v", oldID, newSess.ID, err)
-			return RecoverResult{}, fmt.Errorf("migrate workspace pane: %v: %w", err, ErrInternal)
-		}
-		// A role points at a session id. Recovery mints a new one, so the
-		// role has to follow the pane or it would keep naming a session that
-		// no longer exists — and a handoff aimed at that role would be
-		// delivered to nothing. Fatal for the same reason the pane move is:
-		// a half-migrated workspace identity is worse than a failed recovery
-		// the operator can retry. No-op when the session backs no role.
-		if err := a.Workspace.ReassignRoleSession(ctx, oldID, newSess.ID); err != nil {
-			a.logger().Printf("recover[%s -> %s]: migrate workspace role: %v", oldID, newSess.ID, err)
-			return RecoverResult{}, fmt.Errorf("migrate workspace role: %v: %w", err, ErrInternal)
-		}
-	}
-
 	// Carry the prior conversation history onto the new session id so the
 	// messages view is populated after reattach. A recovery that claims success
 	// without preserving the transcript would make the durable evidence appear
@@ -1790,16 +2115,93 @@ func (a *Adapter) Recover(ctx context.Context, in RecoverInput) (res RecoverResu
 		}
 	}
 
-	cmd := intsessions.BuildResumeCommand(old)
-	if err := newSess.SendInput(session.InputText(cmd).WithSource("recover")); err != nil {
+	// The copied files become discoverable by the tailer. Install history
+	// first so a checkpoint never skips messages absent from the new pane.
+	var rolloutPath string
+	codexHomeCopied := false
+	if plan.Prepare != nil {
+		rolloutPath, err = plan.Prepare(ctx, newSess.ID)
+		if err != nil {
+			a.logger().Printf("recover[%s -> %s]: prepare agent history: %v", oldID, newSess.ID, err)
+			return RecoverResult{}, fmt.Errorf("prepare agent history: %v: %w", err, ErrInternal)
+		}
+		codexHomeCopied = old.AgentType == sessionstore.AgentCodex && plan.Private
+	}
+
+	if err := a.Store.UpdateAgentInfo(ctx, newSess.ID, sessionstore.AgentInfo{
+		AgentType:       old.AgentType,
+		AgentSessionID:  old.AgentSessionID,
+		LastRolloutPath: rolloutPath,
+		LaunchCommand:   old.LaunchCommand,
+		CWD:             old.CWD,
+		// This path creates a terminal. Only a new provider handshake can
+		// establish native ownership or authorize app-server auto-resume.
+		LaunchMode:              sessionstore.LaunchModeTerminalPTY,
+		ControlMode:             sessionstore.ControlModeTranscriptOnly,
+		ClearNativeOwner:        true,
+		ProviderVersion:         old.ProviderVersion,
+		NativeThreadID:          old.NativeThreadID,
+		LastVerifiedTurnID:      old.LastVerifiedTurnID,
+		ForkedFromNativeSession: old.ForkedFromNativeSession,
+	}); err != nil {
+		return RecoverResult{}, fmt.Errorf("persist recovered agent identity: %v: %w", err, ErrInternal)
+	}
+	// Carry provenance onto the recovered session so it keeps its original
+	// origin/owner/label in the sidebar.
+	if err := a.Store.SetProvenance(ctx, newSess.ID, old.Origin, old.Owner, old.DisplayLabel); err != nil {
+		return RecoverResult{}, fmt.Errorf("persist recovered provenance: %v: %w", err, ErrInternal)
+	}
+	if a.Workspace != nil {
+		if err := a.Workspace.ReassignPane(ctx, oldID, newSess.ID); err != nil {
+			a.logger().Printf("recover[%s -> %s]: migrate workspace pane: %v", oldID, newSess.ID, err)
+			return RecoverResult{}, fmt.Errorf("migrate workspace pane: %v: %w", err, ErrInternal)
+		}
+		paneMoved = true
+		// A role points at a session id. Recovery mints a new one, so the
+		// role has to follow the pane or it would keep naming a session that
+		// no longer exists — and a handoff aimed at that role would be
+		// delivered to nothing. Fatal for the same reason the pane move is:
+		// a half-migrated workspace identity is worse than a failed recovery
+		// the operator can retry. No-op when the session backs no role.
+		if err := a.Workspace.ReassignRoleSession(ctx, oldID, newSess.ID); err != nil {
+			a.logger().Printf("recover[%s -> %s]: migrate workspace role: %v", oldID, newSess.ID, err)
+			return RecoverResult{}, fmt.Errorf("migrate workspace role: %v: %w", err, ErrInternal)
+		}
+		roleMoved = true
+	}
+
+	// Legacy rows may have no shell. The session manager resolves the default.
+	cmd = openCode.forShell(newSess.Shell, cmd)
+	if err := ctx.Err(); err != nil {
+		return RecoverResult{}, err
+	}
+	if err := newSess.SendInput(session.InputText(terminalSubmission(newSess.Shell, cmd)).WithSource("recover")); err != nil {
 		a.logger().Printf("recover[%s -> %s]: SendInput: %v", oldID, newSess.ID, err)
 		return RecoverResult{}, fmt.Errorf("execute resume command: %v: %w", err, ErrInternal)
 	}
 
-	if err := a.Store.MarkDismissed(ctx, oldID, newSess.ID); err != nil {
+	submitted = true
+	// Once the terminal accepts the resume command, the replacement can run
+	// independently. Finish linking it even if the requesting client leaves.
+	commitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	a.Events.Emit(events.SessionCreated, newSess.ID, map[string]string{
+		"shell":     newSess.Shell,
+		"cols":      fmt.Sprintf("%d", newSess.Cols),
+		"rows":      fmt.Sprintf("%d", newSess.Rows),
+		"backend":   string(newSess.Backend),
+		"recovered": "true",
+		"from":      oldID,
+		"origin":    string(old.Origin),
+		"owner":     old.Owner,
+		"label":     old.DisplayLabel,
+		"agent":     string(old.AgentType),
+	})
+
+	if err := a.Store.MarkDismissed(commitCtx, oldID, newSess.ID); err != nil {
 		return RecoverResult{}, fmt.Errorf("mark recovered source dismissed: %v: %w", err, ErrInternal)
 	}
-	if err := a.updateCatalogLifecycle(ctx, oldID, continuity.StateArchived); err != nil {
+	if err := a.updateCatalogLifecycle(commitCtx, oldID, continuity.StateArchived); err != nil {
 		return RecoverResult{}, fmt.Errorf("mark recovered source in continuity catalog: %v: %w", err, ErrInternal)
 	}
 
@@ -1814,7 +2216,7 @@ func (a *Adapter) Recover(ctx context.Context, in RecoverInput) (res RecoverResu
 		MessagesCopied:  messagesCopied,
 	}
 	if ledger, ok := a.LifecycleLedger.(continuity.ResultLedger); ok {
-		if _, err := ledger.SetActorID(ctx, receipt.OperationID, res.NewSessionID); err != nil {
+		if _, err := ledger.SetActorID(commitCtx, receipt.OperationID, res.NewSessionID); err != nil {
 			return RecoverResult{}, fmt.Errorf("persist recovered session in receipt: %v: %w", err, ErrInternal)
 		}
 	}
@@ -1823,8 +2225,8 @@ func (a *Adapter) Recover(ctx context.Context, in RecoverInput) (res RecoverResu
 		if a.Idempotency != nil {
 			a.Idempotency.Set("recover:"+oldID+":"+in.IdempotencyKey, intsessions.Response{
 				ID:              res.NewSessionID,
-				Backend:         backend.Persistent,
-				SurvivesRestart: true,
+				Backend:         newSess.Backend,
+				SurvivesRestart: newSess.Backend == backend.Persistent,
 				Recovered:       true,
 			})
 		}
@@ -2049,7 +2451,7 @@ func createFingerprint(in CreateInput) string {
 	return hex.EncodeToString(digest[:])
 }
 
-func toHandlerRecoverable(m sessionstore.Metadata) RecoverableSession {
+func (a *Adapter) toHandlerRecoverable(m sessionstore.Metadata, history *recoveryEvidence) RecoverableSession {
 	out := RecoverableSession{
 		ID:                      m.ID,
 		Backend:                 string(m.Backend),
@@ -2073,7 +2475,7 @@ func toHandlerRecoverable(m sessionstore.Metadata) RecoverableSession {
 		LastVerifiedTurnID:      m.LastVerifiedTurnID,
 		ForkedFromNativeSession: m.ForkedFromNativeSession,
 	}
-	out.Recoverable, out.NotRecoverable = intsessions.Recoverability(m)
+	out.Recoverable, out.NotRecoverable = a.interruptedEligibility(m, history)
 	return out
 }
 

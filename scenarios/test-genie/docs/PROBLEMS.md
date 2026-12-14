@@ -1,5 +1,37 @@
 # Open Issues
 
+## 2026-12-12 — Freshness command/API shape drift
+
+**Symptom:** CLI Health reported `RunsService.CheckFreshness` as an orphaned
+proto method after the hygiene caller was switched to a repository-local
+change-set freshness operation.
+
+**Root cause:** the manifest had changed the existing `runs freshness` command
+from its typed RPC to local execution and added a `--changed` hybrid branch.
+The RPC remained the supported per-scenario freshness contract and was still
+used by the regular command path; change-set fanout has a different input and
+execution shape.
+
+**Resolution:** restored `runs freshness` as the `RunsService.CheckFreshness`
+Connect RPC and introduced `runs freshness-changed` for local change-set
+fanout. The hygiene caller now uses the latter. The complete Test Genie CLI Go
+suite passes, and the 2026-12-12 quick Test Genie run no longer reports
+`RunsService.CheckFreshness` as orphaned. The contracts phase still fails on
+SeedService orphan methods and existing binding/coverage debt. The first CLI
+Health runtime probe reported `freshness-changed` absent from the installed
+CLI. The supported `vrooli cli-refresh scenario test-genie <canonical-binary>`
+operation rebuilt the managed binary from its declared Go module; the next
+runtime probe found the command and no longer reports that mismatch. Remaining
+contracts findings are unrelated to this freshness repair.
+
+**Evidence:** quick run `20261212-184038-f2b30ac8`, contract artifact
+`artifact_755452d14d3a2d46cb3a84762ec9feca`; `go test ./...` in
+`scenarios/test-genie/cli` passed; the managed
+`vrooli cli-refresh scenario test-genie <canonical-binary>` operation refreshed
+the canonical binary;
+`cli-health validate scenario test-genie --include-execution --json` afterward
+retained unrelated errors but no runtime visibility mismatch.
+
 ## Work ladder
 
 - Rung: W3 (R0 runnable; UI unit coverage gate remains open)

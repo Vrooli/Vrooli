@@ -176,6 +176,11 @@ or nothing for a plain operator command. The server resolves it
 field existed; no consumer pattern-matches command text to guess which agent an
 entry launches.
 
+If a profile has multiple commands for one agent, its card defaults to the first
+command in profile order. Choose another under Shortcuts in the agent settings.
+Changing the command rechecks the model policy before launch. Identical commands
+share one option. A selection applies to the chosen machine for this drawer visit.
+
 ### Harness cards
 
 A card's height is decided before any reading arrives: every card reserves the
@@ -328,13 +333,17 @@ A shim is a real executable, so attribution reaches every shell, non-interactive
 contexts, and agents started with `execve` — none of which a bash function could
 cover.
 
-**A bare agent command depends on that shim resolving first on `PATH`.** For
-Codex and Grok that resolution is what creates the session-scoped home the
-message-capture tailers read, so a command like `codex --yolo` records a
-conversation only if the shim directory really is ahead of the real binary in
-the shell the console spawned. The launch-command editor states this per entry
-and offers the governed rewrite; the classification lives in
-[CODE: ui/src/lib/captureSafety.ts].
+On desktop, Web Console prepares the private transcript directory before
+starting a local Codex or Grok shortcut. The terminal and the file reader
+use the same session ID. This works with a native CLI installed outside
+Vrooli. The shortcut must identify the matching agent and request immediate
+execution. See [CODE: api/desktop_agent_home.go] for the supported launch flags.
+
+A plain shell, a custom wrapper, and an explicit native resume keep their
+own environment. On hosts that rely on shims, check that the shim directory
+precedes the native binary on the shell's `PATH`. The shortcut editor offers
+a launcher rewrite only for recognized fresh starts. Switching a resume
+command to a new private home could hide the original conversation.
 
 The `TerminalLauncher` component accepts a `shortcuts` prop, enabling parent
 scenarios to inject custom shortcut lists without modifying the component. A

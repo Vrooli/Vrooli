@@ -111,47 +111,94 @@ func ValidateFixedDenominatorSnapshot(snapshot *evalv1.FixedDenominatorSnapshot)
 	return sealed, nil
 }
 
-func resolveFixedDenominator(ctx context.Context, suite *evalv1.EvalSuite, reader FixedDenominatorReader, now time.Time) (*evalv1.FixedDenominatorSnapshot, aisearch.FixedDenominator, bool, error) {
-	if reader != nil {
-		snapshot, err := reader.GetFixedDenominator(ctx, suite.GetSuiteId())
-		if err != nil {
-			return nil, aisearch.FixedDenominator{}, false, fmt.Errorf("load fixed denominator: %w", err)
-		}
-		if snapshot == nil {
-			return nil, aisearch.FixedDenominator{}, false, fmt.Errorf("fixed denominator independent review is required for suite %q", suite.GetSuiteId())
-		}
-		if snapshot.GetProviderId() != suite.GetProviderId() {
-			return nil, aisearch.FixedDenominator{}, false, fmt.Errorf("fixed denominator provider %q does not match suite provider %q", snapshot.GetProviderId(), suite.GetProviderId())
-		}
-		sealed, err := ValidateFixedDenominatorSnapshot(snapshot)
-		if err != nil {
-			return nil, aisearch.FixedDenominator{}, false, fmt.Errorf("validate fixed denominator: %w", err)
-		}
-		return snapshot, sealed, true, nil
-	}
-	// Offline runners preserve their historical diagnostic behavior, but never
-	// mint acceptance evidence from ordinary suite labels. Production wiring
-	// supplies the durable reader and requires its independently reviewed row.
-	return nil, aisearch.FixedDenominator{}, false, nil
+// evaluationDenominator pairs the persisted review with its validated grader
+// input. The zero value denotes a diagnostic run without a frozen review.
+type evaluationDenominator struct {
+	snapshot *evalv1.FixedDenominatorSnapshot
+	sealed   aisearch.FixedDenominator
 }
 
-// SuiteWithFixedDenominator overlays the immutable reviewed cases onto the
-// current suite. New positives remain visible as pending candidates; removed
-// or edited reviewed cases are restored from the snapshot and therefore remain
-// queryable and scoreable.
-func SuiteWithFixedDenominator(live *evalv1.EvalSuite, snapshot *evalv1.FixedDenominatorSnapshot) (*evalv1.EvalSuite, error) {
-	if live == nil {
-		return nil, fmt.Errorf("live suite is required")
+func prepareEvaluationSuite(ctx context.Context, suite *evalv1.EvalSuite, reader FixedDenominatorReader) (*evalv1.EvalSuite, evaluationDenominator, error) {
+	if reader == nil {
+		return suite, evaluationDenominator{}, nil
 	}
-	if _, err := ValidateFixedDenominatorSnapshot(snapshot); err != nil {
-		return nil, err
+	snapshot, err := reader.GetFixedDenominator(ctx, suite.GetSuiteId())
+	if err != nil {
+		return nil, evaluationDenominator{}, fmt.Errorf("load fixed denominator: %w", err)
 	}
+	if snapshot == nil {
+		return nil, evaluationDenominator{}, fmt.Errorf("fixed denominator independent review is required for suite %q", suite.GetSuiteId())
+	}
+	if snapshot.GetProviderId() != suite.GetProviderId() {
+		return nil, evaluationDenominator{}, fmt.Errorf("fixed denominator provider %q does not match suite provider %q", snapshot.GetProviderId(), suite.GetProviderId())
+	}
+	sealed, err := ValidateFixedDenominatorSnapshot(snapshot)
+	if err != nil {
+		return nil, evaluationDenominator{}, fmt.Errorf("validate fixed denominator: %w", err)
+	}
+	prepared, err := overlayFixedDenominator(suite, snapshot)
+	if err != nil {
+		return nil, evaluationDenominator{}, fmt.Errorf("prepare fixed denominator suite: %w", err)
+	}
+	return prepared, evaluationDenominator{snapshot: snapshot, sealed: sealed}, nil
+}
+
+func (d evaluationDenominator) grade(ctx context.Context, searcher *preloadedSuiteSearcher, limit int32, results []*evalv1.CaseResult, federated bool) (*aisearch.SuiteReport, error) {
+	if d.snapshot == nil {
+		return nil, nil
+	}
+	suite := aisearch.TestSuite{SuiteID: d.sealed.SuiteID, Cases: d.sealed.Cases}
+	policy := aisearch.DefaultScoringPolicy
+	policy.GateK, policy.DeepK = int(limit), int(limit)
+	report, err := aisearch.GradeSuiteOnFixedDenominator(ctx, searcher, suite, d.sealed, policy)
+	if err != nil {
+		return nil, fmt.Errorf("grade fixed denominator: %w", err)
+	}
+	byID := make(map[string]*evalv1.CaseResult, len(results))
+	for _, result := range results {
+		if result != nil {
+			byID[result.GetCaseId()] = result
+		}
+	}
+	for _, graded := range report.PerCase {
+		result := byID[graded.CaseID]
+		if result == nil {
+			continue
+		}
+		switch result.GetOutcome() {
+		case "error", "unavailable":
+			continue
+		case "misrouted", "answered_by_sibling":
+			if federated {
+				continue
+			}
+		}
+		result.ExpectedRank = int32(graded.ExpectedRank)
+		result.ObservedTopScore = graded.ObservedTopScore
+		switch {
+		case graded.Outcome != aisearch.CaseOutcomeHit:
+			if !federated || result.GetOutcome() == "met" || result.GetOutcome() == "no_result" {
+				result.Outcome = "below_expectation"
+			}
+			result.OutcomeReason = "fixed-denominator expected document missing"
+		case !federated || result.GetOutcome() == "no_result" || result.GetOutcome() == "below_expectation":
+			// A retrieval hit cannot clear a federated routing or margin failure.
+			result.Outcome = "met"
+			result.OutcomeReason = "fixed-denominator expected document retrieved"
+		}
+	}
+	return &report, nil
+}
+
+// overlayFixedDenominator restores the frozen labels and marks newly added
+// positives pending review. Its caller has already validated the snapshot.
+func overlayFixedDenominator(live *evalv1.EvalSuite, snapshot *evalv1.FixedDenominatorSnapshot) (*evalv1.EvalSuite, error) {
 	if live.GetSuiteId() != snapshot.GetSuiteId() {
 		return nil, fmt.Errorf("fixed denominator suite %q does not match live suite %q", snapshot.GetSuiteId(), live.GetSuiteId())
 	}
-	frozen := make(map[string]*evalv1.EvalCase, len(snapshot.GetCases()))
+	frozen := make(map[string]struct{}, len(snapshot.GetCases()))
 	for _, c := range snapshot.GetCases() {
-		frozen[c.GetCaseId()] = proto.Clone(c).(*evalv1.EvalCase)
+		frozen[c.GetCaseId()] = struct{}{}
 	}
 	current := proto.Clone(live).(*evalv1.EvalSuite)
 	merged := make([]*evalv1.EvalCase, 0, len(live.GetCases())+len(frozen))
@@ -168,14 +215,14 @@ func SuiteWithFixedDenominator(live *evalv1.EvalSuite, snapshot *evalv1.FixedDen
 		if _, ok := frozen[c.GetCaseId()]; ok {
 			continue
 		}
-		if positiveProtoCase(c) && !isExcludedEvaluationCase(c) {
-			pending := proto.Clone(c).(*evalv1.EvalCase)
+		if positiveProtoCase(c) && !IsExcludedEvaluationCase(c) {
+			pending := c
 			pending.Status = "candidate"
 			pending.Tags = append(pending.GetTags(), "fixed-denominator-pending-review")
 			merged = append(merged, pending)
 			continue
 		}
-		merged = append(merged, proto.Clone(c).(*evalv1.EvalCase))
+		merged = append(merged, c)
 	}
 	current.Cases = merged
 	return current, nil

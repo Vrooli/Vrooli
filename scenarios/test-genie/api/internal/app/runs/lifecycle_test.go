@@ -254,7 +254,7 @@ func TestLifecycleRPC_StartWaitStatus(t *testing.T) { // [REQ:TESTGENIE-RUN-SNAP
 	root := newFleetRoot(t)
 	fake := newRPCFake(root + "/demo")
 	fake.result.Phases = []phases.ExecutionResult{{
-		Name: "architecture", Status: "passed", DurationSeconds: 7,
+		Name: "architecture", Status: "passed", DurationSeconds: 7, DurationMilliseconds: 7123,
 		Observations: []phases.Observation{phases.NewSuccessObservation("one"), phases.NewSuccessObservation("two"), phases.NewSuccessObservation("three")},
 		PhasePresentation: &commonv1.PhasePresentation{
 			Provider:             "architecture-health",
@@ -327,7 +327,7 @@ func TestLifecycleRPC_StartWaitStatus(t *testing.T) { // [REQ:TESTGENIE-RUN-SNAP
 	if snapshot := terminalRun.GetDescriptorSnapshot(); snapshot == nil || snapshot.GetDigest() == "" || len(snapshot.GetPhases()) != 1 || snapshot.GetPhases()[0].GetDisplayName() != "Architecture" {
 		t.Fatalf("terminal descriptor snapshot = %+v", snapshot)
 	}
-	if phase := terminalRun.GetPhases()[0]; phase.GetName() != "architecture" || phase.GetStatus() != "passed" || phase.GetDurationSeconds() != 7 {
+	if phase := terminalRun.GetPhases()[0]; phase.GetName() != "architecture" || phase.GetStatus() != "passed" || phase.GetDurationSeconds() != 7.123 {
 		t.Fatalf("terminal phase = %+v", phase)
 	}
 	if phase := terminalRun.GetPhases()[0]; phase.ObservationCount == nil || phase.GetObservationCount() != 3 {

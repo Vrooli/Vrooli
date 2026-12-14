@@ -2,10 +2,10 @@ package session
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"log"
-	"os"
-	"path/filepath"
 	"sync"
 	"time"
 
@@ -29,6 +29,18 @@ type RecoveryReport struct {
 // Returns the PTY interface so tests can substitute fakes.
 // Defaults to tmuxAttachAsPTY; overridden in tests.
 type TmuxAttachFunc func(sessionName string) (pty.PTY, error)
+
+// Never publish an empty terminal as a successful attachment.
+func (attach TmuxAttachFunc) open(name string) (pty.PTY, error) {
+	if attach == nil {
+		return nil, errors.New("tmux attachment is not configured")
+	}
+	client, err := attach(name)
+	if err == nil && client == nil {
+		return nil, errors.New("tmux attachment returned no terminal")
+	}
+	return client, err
+}
 
 // TmuxDiscoverFunc discovers surviving tmux sessions by name prefix.
 // Defaults to DiscoverTmuxSessions; overridden in tests.
@@ -238,6 +250,7 @@ func (sm *Manager) Recover(ctx context.Context, store sessionstore.Store, regist
 	// Per the persistent-session-recovery-hardening plan we never delete
 	// detached metadata here: the row is the only DB pointer to the per-session
 	// CODEX_HOME and conversation history, so destroying it strands the user.
+	pending := make([]recoveryTarget, 0, len(tmuxSet))
 	for id, meta := range metaMap {
 		if !tmuxSet[id] {
 			// tmux session is gone (host reboot, scope kill, OOM, manual
@@ -245,6 +258,7 @@ func (sm *Manager) Recover(ctx context.Context, store sessionstore.Store, regist
 			// the recovery endpoints can reattach the agent on demand.
 			if err := store.MarkOrphaned(ctx, id, time.Now()); err != nil {
 				log.Printf("recovery: failed to mark orphan %s: %v", id, err)
+				continue
 			}
 			sm.observeProcessExit(id)
 			report.AwaitingRecovery++
@@ -255,21 +269,7 @@ func (sm *Manager) Recover(ctx context.Context, store sessionstore.Store, regist
 			continue
 		}
 
-		if !sm.reattachSession(ctx, store, id, meta) {
-			// All retries exhausted. Preserve BOTH metadata and the tmux
-			// session so the next server restart can try again. Previous
-			// behavior deleted metadata here and then killed the tmux
-			// session as an "orphan" — permanently destroying a
-			// recoverable session on a transient failure.
-			log.Printf("recovery: preserving session %s for future recovery (attach failed)", id)
-			delete(tmuxSet, id) // prevent orphan handling in step 4
-			report.OrphanedMetadata++
-			continue
-		}
-
-		report.Recovered++
-		sm.bumpRecovery(1, 0, 0)
-		log.Printf("recovery: recovered session %s (backend=%s)", id, meta.Backend)
+		pending = append(pending, recoveryTarget{meta: meta})
 		delete(tmuxSet, id)
 	}
 
@@ -286,16 +286,20 @@ func (sm *Manager) Recover(ctx context.Context, store sessionstore.Store, regist
 		// A row that exists but was not listed (marked awaiting recovery, for
 		// instance) still knows the session: reattach with it rather than
 		// overwriting its agent identity, label and launch command.
-		if existing, err := store.Get(ctx, id); err == nil && existing.ArchivedAt.IsZero() && existing.Status != sessionstore.StatusDismissed && existing.LaunchMode != sessionstore.LaunchModeCodexAppServer {
-			existing.Detached = true
-			if sm.reattachSession(ctx, store, id, existing) {
-				report.Recovered++
-				sm.bumpRecovery(1, 0, 0)
-				log.Printf("recovery: recovered session %s from its %s row (backend=%s)", id, existing.Status, existing.Backend)
-			} else {
-				report.OrphanedTmux++
-				log.Printf("recovery: session %s has a row but reattach failed; preserved for retry", id)
+		existing, lookupErr := store.Get(ctx, id)
+		if lookupErr == nil {
+			// Inventory is also independent of explicit archive/dismissal and
+			// native ownership. Never replace such a row with synthetic metadata.
+			if !existing.ArchivedAt.IsZero() || existing.Status == sessionstore.StatusDismissed || existing.LaunchMode == sessionstore.LaunchModeCodexAppServer {
+				continue
 			}
+			existing.Detached = true
+			pending = append(pending, recoveryTarget{meta: existing, unlisted: true})
+			continue
+		}
+		if !errors.Is(lookupErr, sql.ErrNoRows) {
+			log.Printf("recovery: cannot verify metadata for %s, leaving pane untouched: %v", id, lookupErr)
+			report.OrphanedTmux++
 			continue
 		}
 		shell, cols, rows := sm.applySessionDefaults("", 0, 0)
@@ -317,17 +321,9 @@ func (sm *Manager) Recover(ctx context.Context, store sessionstore.Store, regist
 			report.OrphanedTmux++
 			continue
 		}
-		if sm.reattachSession(ctx, store, id, meta) {
-			report.Adopted++
-			sm.bumpRecovery(0, 0, 1)
-			log.Printf("recovery: adopted orphaned tmux session %s (metadata was missing; reattached and persisted)", id)
-		} else {
-			// Persisted but couldn't attach right now; the watchdog and the next
-			// restart will retry. Never kill.
-			report.OrphanedTmux++
-			log.Printf("recovery: orphaned tmux session %s persisted but reattach failed; preserved for retry", id)
-		}
+		pending = append(pending, recoveryTarget{meta: meta, unlisted: true, adopted: true})
 	}
+	sm.recoverTargets(ctx, store, pending, &report)
 
 	// 5. Record recovery metrics and emit events for observability.
 	if sm.metrics != nil {
@@ -350,36 +346,91 @@ func (sm *Manager) Recover(ctx context.Context, store sessionstore.Store, regist
 	return report
 }
 
-// reattachSession reattaches to a surviving wc-<id> tmux session and registers
-// it as a live in-memory session, marking the metadata row live. It returns
-// false when the attach fails after retries; callers must then preserve both
-// the tmux session and its metadata row for a later attempt (never kill). Used
-// by Recover for both known-metadata rows (step 3) and adopted orphans (step 4).
-func (sm *Manager) reattachSession(ctx context.Context, store sessionstore.Store, id string, meta sessionstore.Metadata) bool {
-	sessionName := sm.tmuxSessionPrefix + id
-	// Re-apply tmux options (mouse mode, history limit) in case they were set by
-	// an older version that didn't configure them.
-	sm.applyTmuxOptionsFunc(sessionName)
+type recoveryTarget struct {
+	meta     sessionstore.Metadata
+	unlisted bool // absent from ListDetached, counted separately on failure
+	adopted  bool // synthesized a missing metadata row
+}
 
-	// Re-attach with retries. A transient failure (tmux server briefly busy at
-	// startup) must not permanently destroy the session.
-	var p pty.PTY
-	var attachErr error
-	for attempt := 0; attempt <= tmuxReattachMaxRetries; attempt++ {
+// Bound simultaneous tmux clients and share a single backoff per round.
+// Only the coordinator publishes sessions and updates recovery accounting.
+func (sm *Manager) recoverTargets(ctx context.Context, store sessionstore.Store, pending []recoveryTarget, report *RecoveryReport) {
+	const maxConcurrentAttaches = 4
+	type result struct {
+		target recoveryTarget
+		client pty.PTY
+		err    error
+	}
+	results := make(chan result, maxConcurrentAttaches)
+	for attempt := 0; len(pending) > 0 && attempt <= tmuxReattachMaxRetries; attempt++ {
 		if attempt > 0 {
-			time.Sleep(tmuxReattachBaseDelay << (attempt - 1))
+			select {
+			case <-ctx.Done():
+				return
+			case <-sm.lifecycleCtx.Done():
+				return
+			case <-time.After(tmuxReattachBaseDelay << (attempt - 1)):
+			}
 		}
-		p, attachErr = sm.tmuxAttachFunc(sessionName)
-		if attachErr == nil {
-			break
+		var retry []recoveryTarget
+		active := 0
+		for len(pending) > 0 || active > 0 {
+			for active < maxConcurrentAttaches && len(pending) > 0 {
+				if ctx.Err() != nil || sm.lifecycleCtx.Err() != nil {
+					pending = nil
+					break
+				}
+				target := pending[0]
+				pending = pending[1:]
+				active++
+				go func() {
+					name := sm.tmuxSessionPrefix + target.meta.ID
+					if attempt == 0 {
+						sm.applyTmuxOptionsFunc(name)
+					}
+					client, err := sm.tmuxAttachFunc.open(name)
+					results <- result{target, client, err}
+				}()
+			}
+			if active == 0 {
+				return
+			}
+			r := <-results
+			active--
+			if ctx.Err() != nil || sm.lifecycleCtx.Err() != nil {
+				if r.client != nil {
+					_ = r.client.Close()
+				}
+				continue
+			}
+			if r.err != nil {
+				log.Printf("recovery: reattach session %s attempt %d/%d failed: %v", r.target.meta.ID, attempt+1, tmuxReattachMaxRetries+1, r.err)
+				retry = append(retry, r.target)
+				continue
+			}
+			if !sm.registerAttachment(ctx, store, r.target.meta, r.client) {
+				continue
+			}
+			if r.target.adopted {
+				report.Adopted++
+				sm.bumpRecovery(0, 0, 1)
+			} else {
+				report.Recovered++
+				sm.bumpRecovery(1, 0, 0)
+			}
 		}
-		log.Printf("recovery: reattach session %s attempt %d/%d failed: %v",
-			id, attempt+1, tmuxReattachMaxRetries+1, attachErr)
+		pending = retry
 	}
-	if attachErr != nil {
-		return false
+	for _, target := range pending {
+		if target.unlisted {
+			report.OrphanedTmux++
+		}
 	}
+}
 
+// Startup and the watchdog share ownership, cleanup and shutdown tracking.
+func (sm *Manager) registerAttachment(ctx context.Context, store sessionstore.Store, meta sessionstore.Metadata, p pty.PTY) bool {
+	id := meta.ID
 	sess := &Session{
 		ID:                      id,
 		Shell:                   meta.Shell,
@@ -405,33 +456,16 @@ func (sm *Manager) reattachSession(ctx context.Context, store sessionstore.Store
 		metrics:                 sm.metrics,
 	}
 	sess.RefreshEchoState(true)
-	sess.startInputWriter()
-
 	sm.mu.Lock()
+	if sm.shuttingDown || sm.sessions[id] != nil {
+		sm.mu.Unlock()
+		_ = p.Close()
+		return false
+	}
 	sm.sessions[id] = sess
 	sm.mu.Unlock()
 	sm.attachActivity(sess)
-
-	sess.startAnsiResponder()
-	go sess.readLoop()
-	go func(sessID string, bid backend.ID) {
-		defer close(sess.cleanupDone)
-		<-sess.Done()
-		log.Printf("session %s: recovered process exited (backend=%s)", sessID, bid)
-		sm.mu.Lock()
-		delete(sm.sessions, sessID)
-		sm.mu.Unlock()
-		// Process exit is a runtime fact, never a retention decision.  Keep the
-		// catalog row for both backends so conversation events, checkpoints and
-		// provider history remain attributable after a crash or disconnect.
-		// Explicit permanent deletion is owned by the API lifecycle service.
-		sm.recordProcessExit(sessID, bid)
-		uploadDir := filepath.Join(sess.uploadRoot, sessID)
-		if err := os.RemoveAll(uploadDir); err != nil && !os.IsNotExist(err) {
-			log.Printf("session %s: failed to clean up upload dir: %v", sessID, err)
-		}
-	}(id, meta.Backend)
-
+	sess.startInputWriter()
 	// Reattach succeeded: ensure the row is marked live (covers the case where
 	// it was previously awaiting_recovery and tmux came back, e.g. the user
 	// restarted the wc-tmux-server scope by hand).
@@ -440,6 +474,11 @@ func (sm *Manager) reattachSession(ctx context.Context, store sessionstore.Store
 	} else {
 		sm.observeProcessRecovery(id)
 	}
+	// Publish liveness before reading EOF so a fast exit cannot be
+	// overwritten by the initial "live" transition.
+	sess.startAnsiResponder()
+	go sess.readLoop()
+	go sm.awaitProcessExit(sess)
 	return true
 }
 
@@ -455,10 +494,15 @@ func (sm *Manager) StartReattachWatchdog() {
 		sm.mu.Unlock()
 		return
 	}
-	sm.reattachStopCh = make(chan struct{})
+	if sm.shuttingDown {
+		sm.mu.Unlock()
+		return
+	}
+	stopCh := make(chan struct{})
+	sm.reattachStopCh = stopCh
 	sm.mu.Unlock()
 
-	go sm.reattachWatchdogLoop()
+	go sm.reattachWatchdogLoop(stopCh)
 }
 
 // StopReattachWatchdog terminates the background re-attach watchdog.
@@ -471,16 +515,15 @@ func (sm *Manager) StopReattachWatchdog() {
 	sm.mu.Unlock()
 }
 
-func (sm *Manager) reattachWatchdogLoop() {
-	sm.mu.RLock()
-	stopCh := sm.reattachStopCh
-	sm.mu.RUnlock()
+func (sm *Manager) reattachWatchdogLoop(stopCh <-chan struct{}) {
 	ticker := time.NewTicker(reattachWatchdogInterval)
 	defer ticker.Stop()
 	for {
 		select {
 		case <-ticker.C:
 			sm.reattachOrphanedSessions()
+		case <-sm.lifecycleCtx.Done():
+			return
 		case <-stopCh:
 			return
 		}
@@ -500,6 +543,8 @@ func (sm *Manager) reattachOrphanedSessions() {
 		return
 	}
 
+	var inventory map[string]bool
+	var inventoryErr error
 	for _, meta := range metaList {
 		// Managed native owners have no tmux session to reattach. Their
 		// app-server registry owns liveness and recovery; treating them as
@@ -517,77 +562,36 @@ func (sm *Manager) reattachOrphanedSessions() {
 		}
 
 		sessionName := sm.tmuxSessionPrefix + meta.ID
-		p, attachErr := sm.tmuxAttachFunc(sessionName)
+		p, attachErr := sm.tmuxAttachFunc.open(sessionName)
 		if attachErr != nil {
-			// The provider process is gone, but the catalog and transcript may
-			// still be valuable. Mark it archived instead of deleting the only
-			// Web Console pointer to durable evidence.
+			// A failed attach is inconclusive. Share one fresh inventory
+			// among failures in this pass and leave uncertain rows retryable.
+			if inventory == nil && inventoryErr == nil {
+				ids, err := sm.tmuxDiscoverFunc()
+				if err != nil {
+					log.Printf("reattach-watchdog: inventory unavailable, preserving detached sessions: %v", err)
+					inventoryErr = err
+					continue
+				}
+				inventory = make(map[string]bool, len(ids))
+				for _, id := range ids {
+					inventory[id] = true
+				}
+			}
+			if inventoryErr != nil || inventory[meta.ID] {
+				continue
+			}
 			if err := sm.store.MarkOrphaned(sm.lifecycleCtx, meta.ID, time.Now().UTC()); err != nil {
 				log.Printf("reattach-watchdog: session %s: preserve metadata: %v", meta.ID, err)
-			} else {
-				log.Printf("reattach-watchdog: session %s provider gone; preserved metadata", meta.ID)
+				continue
 			}
 			sm.observeProcessExit(meta.ID)
 			continue
 		}
-
-		sess := &Session{
-			ID:                      meta.ID,
-			Shell:                   meta.Shell,
-			CreatedAt:               meta.Created,
-			Cols:                    meta.Cols,
-			Rows:                    meta.Rows,
-			Backend:                 meta.Backend,
-			pty:                     p,
-			policy:                  meta.Policy,
-			clients:                 make(map[chan []byte]*ClientInfo),
-			inputQueue:              make(chan queuedInput, sm.cfg.InputQueueSize),
-			inputStopCh:             make(chan struct{}),
-			exitCh:                  make(chan struct{}),
-			emu:                     terminal.New(terminal.Options{Cols: int(meta.Cols), Rows: int(meta.Rows), ScrollbackLines: sm.cfg.TerminalScrollbackLines}),
-			ptyReadBuffer:           sm.cfg.PTYReadBuffer,
-			clientChannelBuffer:     sm.cfg.ClientChannelBuffer,
-			coalesceNotifyThreshold: sm.cfg.CoalesceNotifyThreshold,
-			recovered:               true,
-			reattachFunc:            sm.tmuxAttachFunc,
-			sessionPrefix:           sm.tmuxSessionPrefix,
-			metrics:                 sm.metrics,
-		}
-		sess.RefreshEchoState(true)
-		sess.startInputWriter()
-
-		sm.mu.Lock()
-		// Double-check another goroutine didn't re-add it
-		if _, exists := sm.sessions[meta.ID]; exists {
-			sm.mu.Unlock()
-			_ = p.Close()
+		if !sm.registerAttachment(sm.lifecycleCtx, sm.store, meta, p) {
 			continue
 		}
-		sm.sessions[meta.ID] = sess
-		sm.mu.Unlock()
-		sm.attachActivity(sess)
-
-		sess.startAnsiResponder()
-		go sess.readLoop()
-		go func(sessID string, bid backend.ID) {
-			<-sess.Done()
-			log.Printf("session %s: re-attached process exited (backend=%s)", sessID, bid)
-			sm.mu.Lock()
-			delete(sm.sessions, sessID)
-			sm.mu.Unlock()
-			sm.recordProcessExit(sessID, bid)
-			uploadDir := filepath.Join(sess.uploadRoot, sessID)
-			if err := os.RemoveAll(uploadDir); err != nil && !os.IsNotExist(err) {
-				log.Printf("session %s: failed to clean up upload dir: %v", sessID, err)
-			}
-		}(meta.ID, meta.Backend)
-
 		log.Printf("reattach-watchdog: re-attached session %s", meta.ID)
-		if err := sm.store.MarkLive(sm.lifecycleCtx, meta.ID); err != nil {
-			log.Printf("reattach-watchdog: failed to mark session %s live: %v", meta.ID, err)
-		} else {
-			sm.observeProcessRecovery(meta.ID)
-		}
 		if sm.events != nil {
 			sm.events.Emit("session.reattach_watchdog", meta.ID, map[string]string{
 				"backend": string(meta.Backend),

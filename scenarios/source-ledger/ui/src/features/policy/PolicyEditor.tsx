@@ -4,7 +4,8 @@ import { buildApiUrl } from "@vrooli/api-base";
 
 import { API_BASE } from "../../api/client";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 
 type Snapshot = {
   frontierTarget: number; wakeBudgetLines: number; wakeBudgetChars: number; maxEntryLines: number; maxEntryChars: number;
@@ -51,7 +52,7 @@ export function PolicyEditor({ scope }: { scope: string }) {
   if (!effective || !defaults) return <Card aria-labelledby="policy-heading"><CardHeader><CardTitle id="policy-heading">Context policy</CardTitle></CardHeader><CardContent><p className="text-sm text-app-muted-foreground">Loading policy…</p></CardContent></Card>;
   return <Card aria-labelledby="policy-heading"><CardHeader><CardTitle id="policy-heading">Context policy</CardTitle><p className="text-sm text-app-muted-foreground">Change only the fields you intend to override; all other values inherit the file default.</p></CardHeader><CardContent className="space-y-3">
     {error && <p role="alert" className="text-app-danger">{error}</p>}{message && <p role="status" className="text-app-success">{message}</p>}
-    {fields.map(({ key, label }) => <label key={key} className="grid gap-1"><span className="text-sm font-medium">{label}</span><span className="flex flex-wrap items-center gap-2"><input aria-label={label} type="number" min="1" value={values[key] ?? ""} onChange={(event) => { setValues((current) => ({ ...current, [key]: Number(event.target.value) })); setDirty((current) => new Set(current).add(key)); }} className="w-40 rounded-control border border-app-border bg-app-background px-3 py-2" /><span className="text-xs text-app-muted-foreground">origin: {effective ? String(effective[`${key}Origin` as keyof Snapshot]) : "loading"} · default: {defaults ? defaults[key] : "loading"}</span></span></label>)}
+    {fields.map(({ key, label }) => <label key={key} className="grid gap-1"><span className="text-sm font-medium">{label}</span><span className="flex flex-wrap items-center gap-2"><RclInput aria-label={label} type="number" min="1" value={values[key] ?? ""} onChange={(event) => { setValues((current) => ({ ...current, [key]: Number(event.target.value) })); setDirty((current) => new Set(current).add(key)); }} className="w-40 rounded-control border border-app-border bg-app-background px-3 py-2" /><span className="text-xs text-app-muted-foreground">origin: {effective ? String(effective[`${key}Origin` as keyof Snapshot]) : "loading"} · default: {defaults ? defaults[key] : "loading"}</span></span></label>)}
     {data.liveness && <div className="rounded-control border border-app-border p-3 text-sm"><div className="font-medium">Compaction liveness</div><div className="text-xs text-app-muted-foreground">Unsummarized leaves: {data.liveness.unsummarizedLeafCount} · oldest: {data.liveness.oldestUnsummarizedLeafAt || "none"} · last summary: {data.liveness.lastSummaryAt || "none"}</div></div>}
     <div className="flex flex-wrap gap-2"><Button onClick={() => void save()} disabled={dirty.size === 0}>Save overrides</Button><Button variant="secondary" onClick={() => void reset()}>Reset to defaults</Button></div>
   </CardContent></Card>;

@@ -59,6 +59,41 @@ boundary therefore does not claim model isolation or arbitrary account-action
 restriction; it constrains the agent-facing executor surface and closes local
 handles on expiry, vault lock, grant revoke, and run completion.
 
+### Protected browser login
+
+Open `/access?browserRun=<run-uuid>` on the trusted Secrets Manager site.
+A link identifies a run and confers no authority. Verify the run ID independently,
+sign in, unlock the personal vault, then choose a saved HTTPS login or add one.
+Review the displayed site and select **Allow for 15 minutes**. The owner can
+revoke this grant from Access. Never put credentials in links, CLI arguments
+or messages.
+
+The optional record count path permits one additional kind of read. Enter a
+known read-only path on the selected site only if the run should be able to
+count records there. It must begin with a slash and contain only lowercase
+letters, digits, hyphens, underscores and single path separators, up to 160
+characters. The driver performs a GET with the protected session and refuses
+redirects. Only a top-level JSON array of at most 10,000 records is supported.
+The returned count covers that response alone, including any pagination limit.
+The agent cannot supply an alternate path or retrieve records.
+
+The verified run uses `secrets-manager browser open --json` with `--origin`,
+a same-origin `--target-url`, and `--selectors` such as
+`'{"username":"#username","password":"#password"}'`. Supply
+`--submit-selector` only when login submission is authorized, and
+`--success-selector` for a unique ID on the destination page. Automatic lookup
+requires one matching direct, unexpired grant for that run and origin. If there
+is ambiguity or the workspace listing reached its 200-row cap, specify
+`--grant-id`, `--item-id`, and `--account` together.
+
+Use the returned session ID with `secrets-manager browser act --session-id
+<ID> --action fill`, then `submit` once and `confirm` to check for the marker.
+An uncertain submission must never trigger an automatic retry. A marker match
+only confirms what the page displayed. After a match, `--action count-records`
+uses the separate owner permission. Close with `secrets-manager browser
+close --session-id <ID>`. The session provides no general browsing or cookie
+export. This route requires a running protected BAS driver on the same host.
+
 Recovery activation requires an owner/admin, fresh action-bound assurance for
 `recovery:activate`, and the current recovery epoch. It advances that epoch,
 invalidates old use capabilities, and quarantines restored grants for explicit

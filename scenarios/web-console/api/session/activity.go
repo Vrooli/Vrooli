@@ -308,7 +308,7 @@ func (d *ActivityDetector) evaluate(quiet bool) {
 			{Key: "continue", Label: "Continue"},
 			{Key: "/goal resume", Label: "Resume goal"},
 		}
-		if analysis.Interruption.Kind == "agent_process_killed" {
+		if analysis.Interruption.Kind == "agent_process_killed" || analysis.Interruption.Kind == "agent_resume_failed" {
 			// No agent process remains to receive a recovery command. Keep the
 			// signal non-answerable so the UI directs the operator to inspect
 			// the terminal instead of typing into the shell blindly.
@@ -407,7 +407,7 @@ func reportedActivity(a Activity) Activity {
 // answeringLocked asks the host answering policy about the prompt a waiting
 // activity reports.
 func (d *ActivityDetector) answeringLocked(a Activity) Activity {
-	if a.State != ActivityWaiting || a.Prompt == nil || d.cfg.Answering == nil {
+	if a.State != ActivityWaiting || a.Prompt == nil || a.Prompt.Kind == "agent_terminated" || d.cfg.Answering == nil {
 		return a
 	}
 	a.HarnessVersion, a.Answerable = d.cfg.Answering(a.Harness, *a.Prompt)

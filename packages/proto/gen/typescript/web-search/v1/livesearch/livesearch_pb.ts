@@ -12,7 +12,48 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file web-search/v1/livesearch/livesearch.proto.
  */
 export const file_web_search_v1_livesearch_livesearch: GenFile = /*@__PURE__*/
-  fileDesc("Cil3ZWItc2VhcmNoL3YxL2xpdmVzZWFyY2gvbGl2ZXNlYXJjaC5wcm90bxIfdnJvb2xpLndlYl9zZWFyY2gudjEubGl2ZXNlYXJjaCJBCg1TZWFyY2hSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEg0KBWxpbWl0GAIgASgFEhIKCnN5bnRoZXNpemUYAyABKAgiPAoIQ2l0YXRpb24SFAoMcmVzdWx0X2luZGV4GAEgASgFEgsKA3VybBgCIAEoCRINCgV0aXRsZRgDIAEoCSJqCglTeW50aGVzaXMSDAoEdGV4dBgBIAEoCRI8CgljaXRhdGlvbnMYAiADKAsyKS52cm9vbGkud2ViX3NlYXJjaC52MS5saXZlc2VhcmNoLkNpdGF0aW9uEhEKCWFic3RhaW5lZBgDIAEoCCKKAgoOU2VhcmNoUmVzcG9uc2USOgoHcmVzdWx0cxgBIAMoCzIpLnZyb29saS53ZWJfc2VhcmNoLnYxLnNoYXJlZC5TZWFyY2hSZXN1bHQSPQoJc3ludGhlc2lzGAIgASgLMioudnJvb2xpLndlYl9zZWFyY2gudjEubGl2ZXNlYXJjaC5TeW50aGVzaXMSDgoGY2FjaGVkGAMgASgIEhAKCGRlZ3JhZGVkGAQgASgIEhcKD2RlZ3JhZGVkX3JlYXNvbhgFIAEoCRJCChBkZWdyYWRlZF9lbmdpbmVzGAYgAygLMigudnJvb2xpLndlYl9zZWFyY2gudjEuc2hhcmVkLkVuZ2luZUlzc3VlMn4KEUxpdmVTZWFyY2hTZXJ2aWNlEmkKBlNlYXJjaBIuLnZyb29saS53ZWJfc2VhcmNoLnYxLmxpdmVzZWFyY2guU2VhcmNoUmVxdWVzdBovLnZyb29saS53ZWJfc2VhcmNoLnYxLmxpdmVzZWFyY2guU2VhcmNoUmVzcG9uc2VCV1pVZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby93ZWItc2VhcmNoL3YxL2xpdmVzZWFyY2g7bGl2ZXNlYXJjaF92MWIGcHJvdG8z", [file_web_search_v1_shared_search]);
+  fileDesc("Cil3ZWItc2VhcmNoL3YxL2xpdmVzZWFyY2gvbGl2ZXNlYXJjaC5wcm90bxIfdnJvb2xpLndlYl9zZWFyY2gudjEubGl2ZXNlYXJjaCJsChJTZWFyY2hCb3VuZFJlcXVlc3QSDQoFcXVlcnkYASABKAkSDQoFbGltaXQYAiABKAUSEgoKc3ludGhlc2l6ZRgDIAEoCBISCgpjb25uZWN0aW9uGAQgASgJEhAKCHByb3ZpZGVyGAUgASgJIkEKDVNlYXJjaFJlcXVlc3QSDQoFcXVlcnkYASABKAkSDQoFbGltaXQYAiABKAUSEgoKc3ludGhlc2l6ZRgDIAEoCCI8CghDaXRhdGlvbhIUCgxyZXN1bHRfaW5kZXgYASABKAUSCwoDdXJsGAIgASgJEg0KBXRpdGxlGAMgASgJImoKCVN5bnRoZXNpcxIMCgR0ZXh0GAEgASgJEjwKCWNpdGF0aW9ucxgCIAMoCzIpLnZyb29saS53ZWJfc2VhcmNoLnYxLmxpdmVzZWFyY2guQ2l0YXRpb24SEQoJYWJzdGFpbmVkGAMgASgIIooCCg5TZWFyY2hSZXNwb25zZRI6CgdyZXN1bHRzGAEgAygLMikudnJvb2xpLndlYl9zZWFyY2gudjEuc2hhcmVkLlNlYXJjaFJlc3VsdBI9CglzeW50aGVzaXMYAiABKAsyKi52cm9vbGkud2ViX3NlYXJjaC52MS5saXZlc2VhcmNoLlN5bnRoZXNpcxIOCgZjYWNoZWQYAyABKAgSEAoIZGVncmFkZWQYBCABKAgSFwoPZGVncmFkZWRfcmVhc29uGAUgASgJEkIKEGRlZ3JhZGVkX2VuZ2luZXMYBiADKAsyKC52cm9vbGkud2ViX3NlYXJjaC52MS5zaGFyZWQuRW5naW5lSXNzdWUy8wEKEUxpdmVTZWFyY2hTZXJ2aWNlEmkKBlNlYXJjaBIuLnZyb29saS53ZWJfc2VhcmNoLnYxLmxpdmVzZWFyY2guU2VhcmNoUmVxdWVzdBovLnZyb29saS53ZWJfc2VhcmNoLnYxLmxpdmVzZWFyY2guU2VhcmNoUmVzcG9uc2UScwoLU2VhcmNoQm91bmQSMy52cm9vbGkud2ViX3NlYXJjaC52MS5saXZlc2VhcmNoLlNlYXJjaEJvdW5kUmVxdWVzdBovLnZyb29saS53ZWJfc2VhcmNoLnYxLmxpdmVzZWFyY2guU2VhcmNoUmVzcG9uc2VCV1pVZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby93ZWItc2VhcmNoL3YxL2xpdmVzZWFyY2g7bGl2ZXNlYXJjaF92MWIGcHJvdG8z", [file_web_search_v1_shared_search]);
+
+/**
+ * @generated from message vrooli.web_search.v1.livesearch.SearchBoundRequest
+ */
+export type SearchBoundRequest = Message<"vrooli.web_search.v1.livesearch.SearchBoundRequest"> & {
+  /**
+   * @generated from field: string query = 1;
+   */
+  query: string;
+
+  /**
+   * Omit for ten results. Explicit limits must be between one and twenty.
+   *
+   * @generated from field: int32 limit = 2;
+   */
+  limit: number;
+
+  /**
+   * @generated from field: bool synthesize = 3;
+   */
+  synthesize: boolean;
+
+  /**
+   * The signed owner selects an exact connection and expected provider.
+   *
+   * @generated from field: string connection = 4;
+   */
+  connection: string;
+
+  /**
+   * @generated from field: string provider = 5;
+   */
+  provider: string;
+};
+
+/**
+ * Describes the message vrooli.web_search.v1.livesearch.SearchBoundRequest.
+ * Use `create(SearchBoundRequestSchema)` to create a new message.
+ */
+export const SearchBoundRequestSchema: GenMessage<SearchBoundRequest> = /*@__PURE__*/
+  messageDesc(file_web_search_v1_livesearch_livesearch, 0);
 
 /**
  * @generated from message vrooli.web_search.v1.livesearch.SearchRequest
@@ -47,7 +88,7 @@ export type SearchRequest = Message<"vrooli.web_search.v1.livesearch.SearchReque
  * Use `create(SearchRequestSchema)` to create a new message.
  */
 export const SearchRequestSchema: GenMessage<SearchRequest> = /*@__PURE__*/
-  messageDesc(file_web_search_v1_livesearch_livesearch, 0);
+  messageDesc(file_web_search_v1_livesearch_livesearch, 1);
 
 /**
  * Citation links a synthesis claim back to the SearchResult that supports it.
@@ -78,7 +119,7 @@ export type Citation = Message<"vrooli.web_search.v1.livesearch.Citation"> & {
  * Use `create(CitationSchema)` to create a new message.
  */
 export const CitationSchema: GenMessage<Citation> = /*@__PURE__*/
-  messageDesc(file_web_search_v1_livesearch_livesearch, 1);
+  messageDesc(file_web_search_v1_livesearch_livesearch, 2);
 
 /**
  * Synthesis is the optional L1 summary over the returned snippets.
@@ -115,7 +156,7 @@ export type Synthesis = Message<"vrooli.web_search.v1.livesearch.Synthesis"> & {
  * Use `create(SynthesisSchema)` to create a new message.
  */
 export const SynthesisSchema: GenMessage<Synthesis> = /*@__PURE__*/
-  messageDesc(file_web_search_v1_livesearch_livesearch, 2);
+  messageDesc(file_web_search_v1_livesearch_livesearch, 3);
 
 /**
  * @generated from message vrooli.web_search.v1.livesearch.SearchResponse
@@ -168,7 +209,7 @@ export type SearchResponse = Message<"vrooli.web_search.v1.livesearch.SearchResp
  * Use `create(SearchResponseSchema)` to create a new message.
  */
 export const SearchResponseSchema: GenMessage<SearchResponse> = /*@__PURE__*/
-  messageDesc(file_web_search_v1_livesearch_livesearch, 3);
+  messageDesc(file_web_search_v1_livesearch_livesearch, 4);
 
 /**
  * LiveSearchService is the L0/L1 live web-search surface: it fans a query out to
@@ -193,6 +234,17 @@ export const LiveSearchService: GenService<{
   search: {
     methodKind: "unary";
     input: typeof SearchRequestSchema;
+    output: typeof SearchResponseSchema;
+  },
+  /**
+   * SearchBound uses one explicitly selected owner connection. It shares the
+   * live search budget and never reads or writes the shared query cache.
+   *
+   * @generated from rpc vrooli.web_search.v1.livesearch.LiveSearchService.SearchBound
+   */
+  searchBound: {
+    methodKind: "unary";
+    input: typeof SearchBoundRequestSchema;
     output: typeof SearchResponseSchema;
   },
 }> = /*@__PURE__*/

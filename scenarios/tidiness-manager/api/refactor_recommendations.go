@@ -2,7 +2,10 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -97,27 +100,77 @@ func currentAuditorFindings(ctx context.Context, source AuditorFindingsSource, s
 }
 
 func currentCodeFacts(ctx context.Context, client ReductionFacts, target *facts.CodeTarget) (*facts.CodeFactsReport, error) {
-	return currentCodeFactsWithFamilies(ctx, client, target, []facts.FactFamily{facts.FactFamily_FACT_FAMILY_SYMBOLS})
+	// Code Facts treats an empty include list as default families; the explicit
+	// unspecified sentinel means graph evidence without normalized fact rows.
+	return currentCodeFactsWithFamilies(ctx, client, target, []facts.FactFamily{facts.FactFamily_FACT_FAMILY_UNSPECIFIED})
 }
 
 func currentCodeFactsWithFamilies(ctx context.Context, client ReductionFacts, target *facts.CodeTarget, include []facts.FactFamily) (*facts.CodeFactsReport, error) {
+	requestID := newCodeFactsRequestID()
+	started := time.Now()
+	request := connect.NewRequest(&facts.DescribeCodeFactsRequest{
+		Target: target, Include: include, IncludeGraphs: true, UseCache: true,
+	})
+	request.Header().Set("X-Request-ID", requestID)
 	if client == nil {
 		url, err := discovery.NewResolver(discovery.ResolverConfig{}).ResolveScenarioURLDefault(ctx, "code-facts")
 		if err != nil {
+			logCodeFactsClientRequest(requestID, target, include, started, err)
 			return nil, fmt.Errorf("resolve reduction facts: %w", err)
 		}
 		client = factsconnect.NewCodeFactsServiceClient(http.DefaultClient, url)
 	}
-	response, err := client.DescribeCodeFacts(ctx, connect.NewRequest(&facts.DescribeCodeFactsRequest{
-		Target: target, Include: include, IncludeGraphs: true, UseCache: true,
-	}))
+	response, err := client.DescribeCodeFacts(ctx, request)
 	if err != nil {
+		logCodeFactsClientRequest(requestID, target, include, started, err)
 		return nil, fmt.Errorf("current source evidence: %w", err)
 	}
 	if response == nil || response.Msg == nil {
-		return nil, fmt.Errorf("Code Facts returned no source evidence")
+		err := fmt.Errorf("Code Facts returned no source evidence")
+		logCodeFactsClientRequest(requestID, target, include, started, err)
+		return nil, err
 	}
+	logCodeFactsClientRequest(requestID, target, include, started, nil)
 	return response.Msg, nil
+}
+
+func newCodeFactsRequestID() string {
+	var raw [16]byte
+	if _, err := rand.Read(raw[:]); err == nil {
+		return hex.EncodeToString(raw[:])
+	}
+	return fmt.Sprintf("tidiness-%d", time.Now().UnixNano())
+}
+
+func logCodeFactsClientRequest(requestID string, target *facts.CodeTarget, include []facts.FactFamily, started time.Time, err error) {
+	result := "ok"
+	if err != nil {
+		result = "error"
+		if errors.Is(err, context.Canceled) {
+			result = "canceled"
+		} else if errors.Is(err, context.DeadlineExceeded) {
+			result = "deadline_exceeded"
+		}
+	}
+	fields := map[string]interface{}{
+		"type": "code_facts_request", "request_id": requestID,
+		"target_kind": target.GetKind().String(), "target_path": target.GetPath(),
+		"target_scenario": target.GetScenario(), "target_repo_root": target.GetRepoRoot(),
+		"include": factFamilyNames(include), "include_graphs": true, "use_cache": true,
+		"elapsed_ms": time.Since(started).Milliseconds(), "result": result,
+	}
+	if err != nil {
+		fields["error"] = err.Error()
+	}
+	logJSON(fields)
+}
+
+func factFamilyNames(include []facts.FactFamily) []string {
+	names := make([]string, len(include))
+	for i, family := range include {
+		names[i] = family.String()
+	}
+	return names
 }
 
 // resolvedCodeFactsClient keeps the service lifecycle independent from Code

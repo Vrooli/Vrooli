@@ -7,7 +7,7 @@
 
 import { useId, type ReactNode } from "react";
 import { cn } from "../../lib/utils";
-import { useIsMobile } from "../../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { Dialog } from "./dialog-adapter";
 
 interface BottomSheetProps {
@@ -47,7 +47,7 @@ export function BottomSheet({
 }: BottomSheetProps) {
   const titleElementId = useId();
   const descriptionElementId = useId();
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 768px)");
 
   return (
     <Dialog
@@ -83,7 +83,7 @@ export function BottomSheet({
             </h2>
           )}
           {description && (
-            <p id={descriptionElementId} className="mt-0.5 text-xs text-slate-400">
+            <p id={descriptionElementId} className="mt-0.5 text-xs text-app-muted-foreground">
               {description}
             </p>
           )}

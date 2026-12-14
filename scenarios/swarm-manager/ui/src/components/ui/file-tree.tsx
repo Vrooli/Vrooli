@@ -151,7 +151,9 @@ function FileTreeItem({
           !isCheckboxMode && !isSelected && "text-slate-300",
           isCheckboxMode && "text-slate-300"
         )}
-        style={{ paddingLeft: `${depth * 16 + 8}px` }}
+        style={{
+          paddingLeft: `${depth * 16 + 8}px`,
+        }}
         data-testid={`file-tree-button-${file.path}`}
       >
         {/* Checkbox (for checkbox mode) */}
@@ -182,7 +184,7 @@ function FileTreeItem({
 
         {/* Expand/collapse chevron for directories */}
         {isDirectory ? (
-          <span className="flex h-4 w-4 items-center justify-center text-slate-400">
+          <span className="flex h-4 w-4 items-center justify-center text-app-muted-foreground">
             {hasChildren ? (
               isExpanded ? (
                 <ChevronDown className="h-3 w-3" />
@@ -203,7 +205,7 @@ function FileTreeItem({
             <Folder className="h-4 w-4 text-cyan-400" />
           )
         ) : (
-          <File className="h-4 w-4 text-slate-400" />
+          <File className="h-4 w-4 text-app-muted-foreground" />
         )}
 
         {/* Name */}
@@ -211,7 +213,7 @@ function FileTreeItem({
 
         {/* Size (for files only) */}
         {!isDirectory && file.size !== undefined && (
-          <span className="text-xs text-slate-400">{formatFileSize(file.size)}</span>
+          <span className="text-xs text-app-muted-foreground">{formatFileSize(file.size)}</span>
         )}
       </button>
 
@@ -272,13 +274,13 @@ export function FileTree({
     return (
       <div
         className={cn(
-          "rounded-lg border border-white/10 bg-slate-800/30 p-6 text-center",
+          "rounded-lg border border-white/10 bg-app-surface-muted/30 p-6 text-center",
           className
         )}
         data-testid={testId ?? "file-tree"}
       >
         <Folder className="mx-auto h-8 w-8 text-slate-600" />
-        <p className="mt-2 text-sm text-slate-400">No files yet</p>
+        <p className="mt-2 text-sm text-app-muted-foreground">No files yet</p>
       </div>
     );
   }
@@ -286,7 +288,7 @@ export function FileTree({
   return (
     <div
       className={cn(
-        "rounded-lg border border-white/10 bg-slate-800/30 py-2",
+        "rounded-lg border border-white/10 bg-app-surface-muted/30 py-2",
         className
       )}
       data-testid={testId ?? "file-tree"}

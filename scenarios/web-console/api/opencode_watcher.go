@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -22,6 +21,7 @@ import (
 	"web-console/internal/config"
 	"web-console/internal/sessionstore"
 
+	"github.com/vrooli/vrooli/packages/capabilityprobe"
 	opencodeversion "github.com/vrooli/vrooli/packages/opencode-version"
 )
 
@@ -53,12 +53,14 @@ const (
 // DOC: docs/guides/CONVERSATION_TRACKING.md
 // DOC: docs/internal/TEMPORAL-FLOWS.md
 type OpenCodeWatcher struct {
-	server      *Server
-	checkpoints AgentTranscriptCheckpointStore
+	server        *Server
+	checkpoints   AgentTranscriptCheckpointStore
+	target        openCodeCaptureTarget // protected by the owning group's mutex
+	targetChanged chan struct{}
 
 	// Seams for tests: startServer yields a server descriptor + stop func;
 	// newClient builds the matching API client.
-	startServer func() (opencode.Server, func(), error)
+	startServer func(context.Context) (opencode.Server, func(), error)
 	newClient   func(server opencode.Server) opencode.Client
 
 	// bindingRoot resolves the Web Console session state root that holds the
@@ -75,6 +77,7 @@ type OpenCodeWatcher struct {
 	wg     sync.WaitGroup
 
 	mu           sync.Mutex
+	observations map[string]openCodeObservation
 	client       opencode.Client
 	claimed      map[string]string // opencode session id -> web-console session id
 	contextUsage map[string]openCodeContextUsage
@@ -113,39 +116,79 @@ func (w *OpenCodeWatcher) Stop() {
 func (w *OpenCodeWatcher) run() {
 	defer w.wg.Done()
 
-	server, stop, err := w.startServer()
-	if err != nil {
-		log.Printf("opencode-watcher: server unavailable, capture disabled: %v", err)
-		return
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		select {
+		case <-w.stopCh:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	base := w.reconnectBackoff
+	if base <= 0 {
+		base = opencodeReconnectBackoff
 	}
-	if stop != nil {
-		defer stop()
+	delay := base
+	for ctx.Err() == nil {
+		started := time.Now()
+		server, stop, err := w.startServer(ctx)
+		if err == nil {
+			w.watchServer(ctx, server)
+		}
+		if stop != nil {
+			stop()
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		if time.Since(started) >= time.Minute {
+			delay = base
+		}
+		if err != nil {
+			log.Printf("opencode-watcher: capture unavailable (%v), retrying in %s", err, delay)
+		} else {
+			log.Printf("opencode-watcher: capture process exited, restarting in %s", delay)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-w.targetChanged:
+			delay = base
+			continue
+		case <-time.After(delay):
+		}
+		delay = min(2*delay, time.Minute)
 	}
-	log.Printf("opencode-watcher: managed server at %s (API v%d)", server.URL, server.Major)
+}
 
+// A dropped event stream can reuse the current server. Process exit requires
+// a fresh port and credentials. Drain the old reader before replaying history.
+func (w *OpenCodeWatcher) watchServer(parent context.Context, server opencode.Server) {
+	ctx, cancel := context.WithCancel(parent)
+	go func() {
+		select {
+		case <-server.Done:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	log.Printf("opencode-watcher: managed server at %s (API v%d)", server.URL, server.Major)
 	client := w.newClient(server)
 	w.mu.Lock()
 	w.client = client
 	w.mu.Unlock()
-
-	// Re-establish claims for already-attributed panes so a restart reconciles
-	// (idempotently, via the persisted cursor) instead of orphaning them. Only
-	// adopt sessions this server can actually serve: a V1 capture must not poll
-	// a V2 session (or the reverse) and turn every reconcile into a 404.
-	w.loadExistingClaimsForClient(client)
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go func() {
-		<-w.stopCh
+	var worker sync.WaitGroup
+	defer func() {
 		cancel()
+		w.disconnectReader()
+		worker.Wait()
 	}()
 
 	// Debounced reconcile worker fed by SSE events and a periodic safety-net
 	// ticker. Coalescing avoids a full reconcile per message.part.updated burst.
 	trigger := make(chan struct{}, 1)
-	w.wg.Add(1)
-	go w.reconcileWorker(ctx, client, trigger)
+	worker.Go(func() { w.reconcileWorker(ctx, client, trigger) })
 
 	for {
 		select {
@@ -192,7 +235,6 @@ func signal(ch chan struct{}) {
 }
 
 func (w *OpenCodeWatcher) reconcileWorker(ctx context.Context, client opencode.Client, trigger <-chan struct{}) {
-	defer w.wg.Done()
 	interval := w.reconcileInterval
 	if interval <= 0 {
 		interval = opencodeReconcileInterval
@@ -211,82 +253,88 @@ func (w *OpenCodeWatcher) reconcileWorker(ctx context.Context, client opencode.C
 	}
 }
 
-// loadExistingClaims seeds the claim map from session metadata so previously
-// attributed opencode panes keep reconciling across a restart.
-func (w *OpenCodeWatcher) loadExistingClaims() {
+func (w *OpenCodeWatcher) captureEligible(m sessionstore.Metadata) bool {
+	if m.AgentType != sessionstore.AgentOpenCode || m.Retired() || m.Status == sessionstore.StatusAwaitingRecovery {
+		return false
+	}
+	major := providerMajor(m.ProviderVersion)
+	return (w.major == 0 || major == 0 || major == w.major) && w.paneIsLive(m)
+}
+
+// Use one catalog snapshot for discovery and delivery. A recovery copies the
+// native ID to a new pane and dismisses the old one, even while this watcher
+// keeps running. Never pick between two live owners by SQL or map order.
+func (w *OpenCodeWatcher) reconcileAll(ctx context.Context, client opencode.Client) {
 	if w.server == nil || w.server.sessionStore == nil {
 		return
 	}
-	metas, err := w.server.sessionStore.List(context.Background())
+	metas, err := w.server.sessionStore.List(ctx)
 	if err != nil {
 		return
 	}
-	w.mu.Lock()
-	defer w.mu.Unlock()
+	active := make(map[string]bool)
+	var live []sessionstore.Metadata
+	// Empty owner lists reserve identities without polling a retired pane.
+	owners := make(map[string][]string)
 	for _, m := range metas {
-		if m.AgentType == sessionstore.AgentOpenCode && m.AgentSessionID != "" {
-			w.claimed[m.AgentSessionID] = m.ID
-		}
-	}
-}
-
-// loadExistingClaimsForClient seeds claims only for sessions the selected
-// server can serve. A host with both majors has one claim set per capture; the
-// metadata itself is shared, so the probe is what keeps the majors separate.
-func (w *OpenCodeWatcher) loadExistingClaimsForClient(client opencode.Client) {
-	if w.server == nil || w.server.sessionStore == nil || client == nil {
-		return
-	}
-	metas, err := w.server.sessionStore.List(context.Background())
-	if err != nil {
-		return
-	}
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	for _, m := range metas {
-		if m.AgentType != sessionstore.AgentOpenCode || m.AgentSessionID == "" {
+		if m.AgentType != sessionstore.AgentOpenCode {
 			continue
 		}
-		if w.major > 0 && providerMajor(m.ProviderVersion) != 0 && providerMajor(m.ProviderVersion) != w.major {
+		id := m.AgentSessionID
+		if id != "" && len(owners[id]) == 0 {
+			owners[id] = nil
+		}
+		if !w.captureEligible(m) {
 			continue
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		_, err := client.SessionMessages(ctx, m.AgentSessionID)
-		cancel()
+		active[m.ID] = true
+		live = append(live, m)
+		if id != "" {
+			owners[id] = append(owners[id], m.ID)
+		}
+	}
+	panes := w.attributionPanes(live)
+	if len(panes) > 0 {
+		sessions, err := w.listCandidateSessions(ctx, client, panes)
 		if err != nil {
-			continue
+			log.Printf("opencode-watcher: list sessions: %v", err)
+		} else {
+			// Retained identities stay reserved without fetching archived transcripts.
+			available := sessions[:0]
+			for _, session := range sessions {
+				if _, reserved := owners[session.ID]; !reserved {
+					available = append(available, session)
+				}
+			}
+			w.attribute(panes, available)
 		}
-		w.claimed[m.AgentSessionID] = m.ID
 	}
-}
-
-func (w *OpenCodeWatcher) reconcileAll(ctx context.Context, client opencode.Client) {
-	panes := w.attributionPanes(ctx)
-	sessions, err := w.listCandidateSessions(ctx, client, panes)
-	if err != nil {
-		log.Printf("opencode-watcher: list sessions: %v", err)
-		return
-	}
-	w.attribute(panes, sessions)
-
 	w.mu.Lock()
+	for id, obs := range w.observations {
+		if !active[obs.pane] {
+			delete(w.observations, id)
+		}
+	}
 	pairs := make(map[string]string, len(w.claimed))
-	for ocID, wcID := range w.claimed {
-		pairs[ocID] = wcID
+	for id, pane := range w.claimed {
+		// A pane can host more than one successive native run.
+		if active[pane] {
+			pairs[id] = pane
+		}
 	}
 	w.mu.Unlock()
-
-	for ocID, wcID := range pairs {
-		// Claims reserve native identity across archive/restore. They are not
-		// an instruction to poll every retained history forever. The explicit
-		// archive marker remains authoritative even when legacy status is live.
-		if w.server != nil && w.server.sessionStore != nil {
-			meta, err := w.server.sessionStore.Get(ctx, wcID)
-			if err != nil || !meta.ArchivedAt.IsZero() {
-				continue
-			}
+	for id, candidates := range owners {
+		if len(candidates) == 1 {
+			pairs[id] = candidates[0]
+		} else {
+			delete(pairs, id)
 		}
-		w.reconcileSession(ctx, client, ocID, wcID)
+	}
+	for id, pane := range pairs {
+		if ctx.Err() != nil {
+			return
+		}
+		w.reconcileSession(ctx, client, id, pane)
 	}
 }
 
@@ -353,14 +401,7 @@ type openCodeAttributionPane struct {
 // attributionPanes returns the panes that are waiting for a native session.
 // The pane's resolved cwd is filled in so listing and the directory fallback
 // see the launch directory rather than "anywhere".
-func (w *OpenCodeWatcher) attributionPanes(ctx context.Context) []openCodeAttributionPane {
-	if w.server == nil || w.server.sessionStore == nil {
-		return nil
-	}
-	metas, err := w.server.sessionStore.List(ctx)
-	if err != nil {
-		return nil
-	}
+func (w *OpenCodeWatcher) attributionPanes(metas []sessionstore.Metadata) []openCodeAttributionPane {
 	root := ""
 	if w.bindingRoot != nil {
 		root = w.bindingRoot()
@@ -376,12 +417,6 @@ func (w *OpenCodeWatcher) attributionPanes(ctx context.Context) []openCodeAttrib
 
 	var panes []openCodeAttributionPane
 	for _, m := range metas {
-		if m.AgentType != sessionstore.AgentOpenCode || !m.ArchivedAt.IsZero() || !w.paneIsLive(m) {
-			continue
-		}
-		if w.major > 0 && providerMajor(m.ProviderVersion) != 0 && providerMajor(m.ProviderVersion) != w.major {
-			continue // a pane explicitly recorded on another major
-		}
 		binding, bound := w.paneLaunchBinding(root, m.ID)
 		if bound && w.major > 0 && binding.ProviderMajor > 0 && binding.ProviderMajor != w.major {
 			continue // launched on the other major; that capture binds it
@@ -566,38 +601,107 @@ func (w *OpenCodeWatcher) claim(paneID string, s opencode.Session, how string) {
 	log.Printf("opencode-watcher: attributed session %s -> pane %s (%s)", s.ID, paneID, how)
 }
 
+type openCodeObservation struct {
+	pane    string
+	started time.Time
+	latest  int64
+	ok      bool
+}
+
+// A reader can fail or recover without adding a single conversation row.
+
+func (w *OpenCodeWatcher) disconnectReader() {
+	w.mu.Lock()
+	previous := w.observations
+	w.client = nil
+	w.observations = nil
+	w.pendingPermission = nil
+	w.mu.Unlock()
+	notified := make(map[string]bool)
+	for _, obs := range previous {
+		if obs.ok && !notified[obs.pane] {
+			notified[obs.pane] = true
+			w.server.captureChanged(obs.pane)
+		}
+	}
+}
+
+func (w *OpenCodeWatcher) observe(client opencode.Client, id string, obs openCodeObservation) {
+	w.mu.Lock()
+	prev := w.observations[id]
+	if w.client != client || prev.started.After(obs.started) {
+		w.mu.Unlock()
+		return
+	}
+	if w.observations == nil {
+		w.observations = make(map[string]openCodeObservation)
+	}
+	w.observations[id] = obs
+	w.mu.Unlock()
+	if prev.pane != obs.pane || prev.ok != obs.ok || (obs.ok && (obs.started.Sub(prev.started) > 2*opencodeReconcileInterval || (prev.latest > 0 && obs.latest == 0))) {
+		w.server.captureChanged(obs.pane)
+	}
+}
+
 func (w *OpenCodeWatcher) reconcileSession(ctx context.Context, client opencode.Client, ocID, wcID string) {
+	obs := openCodeObservation{pane: wcID, started: time.Now()}
 	messages, err := client.SessionMessages(ctx, ocID)
 	if err != nil {
+		if ctx.Err() == nil {
+			w.observe(client, ocID, obs)
+		}
 		log.Printf("opencode-watcher: messages for %s: %v", ocID, err)
 		return
 	}
+	// Ownership can change during provider I/O. Discard a late response for
+	// the retired source instead of moving the claim and checkpoint back.
+	if w.server.sessionStore != nil {
+		meta, err := w.server.sessionStore.Get(ctx, wcID)
+		if err != nil || !w.captureEligible(meta) {
+			return
+		}
+	}
+	// The provider response confirms this server actually serves the session.
+	// Keep provider I/O outside the lock shared with activity and permission events.
+	w.mu.Lock()
+	w.claimed[ocID] = wcID
+	w.mu.Unlock()
 	w.cacheContextUsage(ocID, messages)
-	cur := w.loadCursor(ocID)
+	// The old pane may have advanced after CopySession. Replay once on
+	// transfer and let durable native event identities suppress copied rows.
+	cur := w.loadCursor(ocID, wcID)
 	emissions, next := opencode.Normalize(messages, cur)
+	var published []ConversationEvent
 	allAppended := true
 	for _, e := range emissions {
-		var result ConversationAppendResult
 		provenance := &NativeProvenance{Provider: "opencode", SessionID: ocID, MessageID: e.MessageID, TurnID: e.TurnID, BoundaryID: e.PartID}
-		var event ConversationEvent
-		switch e.Role {
-		case "user":
-			event, result = w.server.conversations.AppendNativeEvent(ctx, wcID, opencodeSource, e.Role, e.Text, provenance)
-			logOpencodeAppend("user", wcID, result)
-		case "assistant":
-			event, result = w.server.conversations.AppendNativeEvent(ctx, wcID, opencodeSource, e.Role, e.Text, provenance)
-			logOpencodeAppend("assistant", wcID, result)
-		default:
-			continue
-		}
+		event, result := w.server.conversations.AppendNativeEvent(ctx, wcID, opencodeSource, e.Role, e.Text, provenance)
 		if result.Appended && !result.Duplicate {
-			w.server.publishConversationEvent(event)
+			published = append(published, event)
 		}
 		if !result.Appended {
+			log.Printf("opencode-watcher: could not save %s message for pane %s: %s", e.Role, wcID, result.Code)
 			allAppended = false
 		}
 	}
-	if allAppended && next != cur {
+	obs.ok = allAppended
+	// A saved checkpoint can outlive the history served by this reader.
+	for _, m := range messages {
+		if !next.Seen[m.Info.ID] {
+			continue
+		}
+		switch m.Info.Role {
+		case "user":
+			obs.latest = max(obs.latest, m.Info.Time.Created)
+		case "assistant":
+			obs.latest = max(obs.latest, m.Info.Time.Completed)
+		}
+	}
+	w.observe(client, ocID, obs)
+	for _, event := range published {
+		w.server.publishConversationEvent(event)
+	}
+	if allAppended && len(emissions) > 0 {
 		w.saveCursor(ocID, wcID, next)
 	} else if !allAppended {
 		// Keep the native cursor behind any dropped projection so the next
@@ -685,25 +789,12 @@ func (w *OpenCodeWatcher) reconcileNativeSession(ctx context.Context, nativeSess
 	w.reconcileSession(ctx, client, nativeSessionID, webSessionID)
 }
 
-// logOpencodeAppend surfaces the outcome of routing an opencode message into
-// the conversation log. TEMPORARY INSTRUMENTATION (RCA: opencode/grok
-// ingestion): a dropped append — e.g. the claimed pane is no longer live in
-// s.sessions, so AppendUser/AppendAssistant returns conversation_target_missing
-// — is otherwise invisible because the watcher advances its cursor regardless.
-func logOpencodeAppend(role, wcID string, res ConversationAppendResult) {
-	if res.Appended {
-		log.Printf("opencode-watcher: appended %s message for pane %s (seq=%d)", role, wcID, res.Sequence)
-		return
-	}
-	log.Printf("opencode-watcher: DROPPED %s message for pane %s: code=%s reason=%q", role, wcID, res.Code, res.Reason)
-}
-
-func (w *OpenCodeWatcher) loadCursor(ocID string) opencode.Cursor {
+func (w *OpenCodeWatcher) loadCursor(ocID, wcID string) opencode.Cursor {
 	if w.checkpoints == nil {
 		return opencode.Cursor{}
 	}
 	cp, ok, err := w.checkpoints.Get(context.Background(), opencodeSource, ocID)
-	if err != nil || !ok || cp.Cursor == "" {
+	if err != nil || !ok || cp.SessionID != wcID || cp.Cursor == "" {
 		return opencode.Cursor{}
 	}
 	var cur opencode.Cursor
@@ -735,35 +826,50 @@ func (w *OpenCodeWatcher) saveCursor(ocID, wcID string, cur opencode.Cursor) {
 var (
 	opencodeListeningRE = regexp.MustCompile(`listening on (http://\S+)`)
 	opencodePasswordRE  = regexp.MustCompile(`server password (\S+)`)
-	opencodeVersionRE   = regexp.MustCompile(`v?(\d+)\.\d+`)
+	openCodeRelease     = regexp.MustCompile(`(?i)(?:^|\s)v?([0-9]+\.[0-9]+(?:\.[0-9]+)?)\b`)
 )
 
 // spawnOpenCodeServe starts a loopback-only `opencode serve` and returns its
 // base URL plus a stop func. Binds 127.0.0.1 with an OS-chosen port; never
-// exposed beyond loopback. Returns an error (capture stays disabled) when the
+// exposed beyond loopback. Returns an error for the supervisor to retry when the
 // binary is absent or never prints a listening URL.
-func spawnOpenCodeServe() (opencode.Server, func(), error) {
-	path, err := exec.LookPath("opencode")
+func spawnOpenCodeServe(ctx context.Context) (opencode.Server, func(), error) {
+	path, err := capabilityprobe.ManagedLookPath("opencode")
 	if err != nil {
 		return opencode.Server{}, nil, err
 	}
-	return spawnOpenCodeServeForPath(path)
+	return spawnOpenCodeServeForPath(ctx, path, 0)
 }
 
 // spawnOpenCodeServeForPath starts the capture server for one concrete
 // OpenCode binary. A host can have both a V1 and a V2 managed copy; each
 // captures only the sessions its own database/API exposes.
-func spawnOpenCodeServeForPath(path string) (opencode.Server, func(), error) {
+func spawnOpenCodeServeForPath(ctx context.Context, path string, expectedMajor int) (opencode.Server, func(), error) {
+	parent := capabilityprobe.ManagedEnviron()
 	launchContext, err := cliutil.ResolveLaunchContext(cliutil.LaunchContextRequest{
 		WorkingDir:  config.ResolveWorkingDir(),
-		Environment: os.Environ(),
+		Environment: parent,
 	})
 	if err != nil {
 		return opencode.Server{}, nil, fmt.Errorf("resolve opencode context: %w", err)
 	}
-	env := cliutil.PrepareLaunchEnvironment(os.Environ(), launchContext)
-	major := opencodeMajorVersion(path, launchContext.WorkingDir, env)
-	cmd := openCodeCaptureServerCommand(path, launchContext.WorkingDir, env)
+	env := cliutil.PrepareLaunchEnvironment(parent, launchContext)
+	return startOpenCodeCapture(ctx, path, launchContext.WorkingDir, env, expectedMajor)
+}
+
+func startOpenCodeCapture(ctx context.Context, path, dir string, env []string, expectedMajor int) (opencode.Server, func(), error) {
+	version, err := probeOpenCodeVersion(ctx, path, dir, env)
+	if err != nil {
+		return opencode.Server{}, nil, err
+	}
+	major := providerMajor(version)
+	if expectedMajor != 0 && major != expectedMajor {
+		return opencode.Server{}, nil, fmt.Errorf("expected OpenCode %d, found %d", expectedMajor, major)
+	}
+	if ctx.Err() != nil {
+		return opencode.Server{}, nil, ctx.Err()
+	}
+	cmd := openCodeCaptureServerCommand(path, dir, env)
 	pr, pw, err := os.Pipe()
 	if err != nil {
 		return opencode.Server{}, nil, err
@@ -800,22 +906,36 @@ func spawnOpenCodeServeForPath(path string) (opencode.Server, func(), error) {
 		_, _ = io.Copy(io.Discard, pr)
 	}()
 
-	stop := func() {
+	done := make(chan struct{})
+	go func() { _ = cmd.Wait(); close(done) }()
+	stop := sync.OnceFunc(func() {
 		_ = cmd.Process.Kill()
-		_, _ = cmd.Process.Wait()
-		pr.Close()
-	}
+		<-done
+		_ = pr.Close()
+	})
 
 	var url string
 	select {
+	case <-ctx.Done():
+		stop()
+		return opencode.Server{}, nil, ctx.Err()
+	case <-done:
+		stop()
+		return opencode.Server{}, nil, errors.New("opencode serve exited during startup")
 	case url = <-urlCh:
 	case <-time.After(15 * time.Second):
 		stop()
 		return opencode.Server{}, nil, errOpenCodeServeTimeout
 	}
-	server := opencode.Server{URL: url, Major: major}
+	server := opencode.Server{URL: url, Major: major, Done: done}
 	if major >= 2 {
 		select {
+		case <-ctx.Done():
+			stop()
+			return opencode.Server{}, nil, ctx.Err()
+		case <-done:
+			stop()
+			return opencode.Server{}, nil, errors.New("opencode serve exited during startup")
 		case server.Password = <-passwordCh:
 		case <-time.After(2 * time.Second):
 			stop()
@@ -836,19 +956,21 @@ func openCodeCaptureServerCommand(path, workingDir string, environment []string)
 	return cmd
 }
 
-func opencodeMajorVersion(path, dir string, env []string) int {
-	cmd := exec.Command(path, "--version")
-	cmd.Dir = dir
-	cmd.Env = env
+// Use the same bounded probe for desktop launch, discovery and capture.
+// A failed probe is not evidence that the binary speaks the v1 API.
+func probeOpenCodeVersion(parent context.Context, path, dir string, env []string) (string, error) {
+	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, path, "--version")
+	cmd.WaitDelay = time.Second
+	cmd.Dir, cmd.Env = dir, env
 	out, err := cmd.Output()
-	if err != nil {
-		return 1
+	if ctx.Err() != nil {
+		return "", ctx.Err()
 	}
-	if match := opencodeVersionRE.FindStringSubmatch(string(out)); match != nil {
-		major, err := strconv.Atoi(match[1])
-		if err == nil && major > 0 {
-			return major
-		}
+	match := openCodeRelease.FindSubmatch(out)
+	if err != nil || match == nil || providerMajor(string(match[1])) == 0 {
+		return "", errors.New("could not determine the installed OpenCode version")
 	}
-	return 1
+	return string(match[1]), nil
 }

@@ -3,12 +3,15 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"time"
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/operatordecision"
 
 	conv "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/conversations"
 	convconnect "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/conversations/conversations_v1connect"
@@ -98,7 +101,13 @@ func (t *identityForwardingTransport) RoundTrip(req *http.Request) (*http.Respon
 // flattened to the fields the inbox renders. The UI derives source/kind from
 // these; this facade does not parse the event type.
 type approvalView struct {
+	Revision             int32                `json:"revision"`
+	HasExplainer         bool                 `json:"has_explainer,omitempty"`
+	ProjectName          string               `json:"project_name,omitempty"`
+	WebConsoleSessionID  string               `json:"web_console_session_id,omitempty"`
+	QuestionCount        int                  `json:"question_count,omitempty"`
 	ID                   string               `json:"id"`
+	Title                string               `json:"title,omitempty"`
 	Question             string               `json:"question"`
 	Options              []approvalOptionView `json:"options"`
 	Recommended          string               `json:"recommended"`
@@ -136,8 +145,20 @@ func askToView(ask *conv.Ask) approvalView {
 	for _, o := range ask.GetOptions() {
 		options = append(options, approvalOptionView{Key: o.GetKey(), Label: o.GetLabel()})
 	}
+	// The list advertises the packet without carrying document contents,
+	// sender paths or template data. The Hub owns the sealed document.
+	hasExplainer := ask.GetTemplateName() != ""
+	for _, a := range ask.GetAttachments() {
+		if a.GetRole() == conv.AskAttachment_ROLE_EXPLAINER {
+			hasExplainer = true
+			break
+		}
+	}
 	return approvalView{
-		ID: ask.GetId(), Question: ask.GetQuestion(), Options: options,
+		Revision: ask.GetRevisionCount(), HasExplainer: hasExplainer, QuestionCount: len(ask.GetQuestions()),
+		ProjectName:         ask.GetCorrelation()[operatordecision.CorrelationProjectName],
+		WebConsoleSessionID: ask.GetCorrelation()[operatordecision.CorrelationWebConsoleSessionID],
+		ID:                  ask.GetId(), Title: ask.GetTitle(), Question: ask.GetQuestion(), Options: options,
 		Recommended: ask.GetRecommended(), RecommendationReason: ask.GetRecommendationReason(),
 		DefaultAnswer: ask.GetDefaultAnswer(), Reversible: ask.GetReversible(), Urgency: ask.GetUrgency(),
 		ContextURL: ask.GetContextUrl(), Deadline: ask.GetDeadline(), State: ask.GetState(),
@@ -208,9 +229,10 @@ func (f *approvalsFacade) handleGet(w http.ResponseWriter, r *http.Request) {
 // key is the `answer`, and the optional operator note rides along.
 func (f *approvalsFacade) handleAnswer(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		AskID  string `json:"ask_id"`
-		Answer string `json:"answer"`
-		Note   string `json:"note"`
+		AskID    string `json:"ask_id"`
+		Answer   string `json:"answer"`
+		Note     string `json:"note"`
+		Revision int32  `json:"revision"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
 		writeRequestCatalogError(w, r, "approvals.answer", "invalid_body", "Answer body is not valid JSON")
@@ -225,7 +247,10 @@ func (f *approvalsFacade) handleAnswer(w http.ResponseWriter, r *http.Request) {
 		notificationsUnavailable(w, r, "approvals.answer", nil)
 		return
 	}
-	resp, err := client.Answer(r.Context(), connect.NewRequest(&conv.AnswerRequest{AskId: body.AskID, Answer: body.Answer, Note: body.Note}))
+	req := connect.NewRequest(&conv.AnswerRequest{AskId: body.AskID, Answer: body.Answer, Note: body.Note})
+	// Zero is the initial revision. Never silently opt out of the Hub's write guard.
+	req.Header().Set("Hub-Answer-Revision", strconv.Itoa(int(body.Revision)))
+	resp, err := client.Answer(r.Context(), req)
 	if err != nil {
 		writeApprovalsError(w, r, "approvals.answer", err)
 		return
@@ -257,6 +282,12 @@ func writeApprovalsError(w http.ResponseWriter, r *http.Request, operation strin
 		code = "approval_not_found"
 		message = "Decision not found"
 	case connect.CodeFailedPrecondition:
+		var failure *connect.Error
+		if errors.As(err, &failure) && failure.Meta().Get("Hub-Error-Reason") == "ask_changed" {
+			code = "approval_changed"
+			message = "The requester updated this decision"
+			break
+		}
 		code = "approval_already_resolved"
 		message = "This decision was already resolved"
 	case connect.CodeInvalidArgument:

@@ -1,12 +1,14 @@
 import { useState, useMemo } from "react";
 import { Search } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { StatusPill } from "../cards/StatusPill";
 import { PhaseResultCard } from "../cards/PhaseResultCard";
+import { RetainedRunEvidence } from "../history/RetainedRunEvidence";
 import { selectors } from "../../consts/selectors";
 import { formatRelative, formatDuration } from "../../lib/formatters";
 import type { SuiteExecutionResult } from "../../lib/api";
 
+import { Input } from "@vrooli/react-component-library/Input/1";
 interface HistoryTableProps {
   executions: SuiteExecutionResult[];
   onRerunClick: (execution: SuiteExecutionResult) => void;
@@ -47,18 +49,20 @@ export function HistoryTable({
       <div className="mb-4 flex flex-wrap items-center gap-4">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-          <input
+          <Input
             className="w-full rounded-full border border-white/10 bg-black/40 pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
             placeholder="Search by scenario..."
+            aria-label="Search by scenario"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
         <div className="flex gap-1 rounded-full border border-white/10 bg-black/30 p-1">
           {(["all", "passed", "failed"] as const).map((status) => (
-            <button
+            <Button
               key={status}
               type="button"
+              aria-pressed={statusFilter === status}
               onClick={() => setStatusFilter(status)}
               className={`rounded-full px-4 py-1.5 text-sm capitalize transition ${
                 statusFilter === status
@@ -67,7 +71,7 @@ export function HistoryTable({
               }`}
             >
               {status}
-            </button>
+            </Button>
           ))}
         </div>
         {search && (
@@ -100,21 +104,18 @@ export function HistoryTable({
                 <p className="text-xs uppercase tracking-wide text-slate-400">
                   {execution.preset ? `${execution.preset} preset` : "Custom phases"}
                 </p>
-                <h3
-                  className="text-xl font-semibold cursor-pointer hover:text-cyan-400"
-                  onClick={() => onScenarioClick(execution.scenarioName)}
-                >
+                <h3 className="text-xl font-semibold">
                   {execution.scenarioName}
                 </h3>
               </div>
               <StatusPill status={execution.success ? "passed" : "failed"} />
             </div>
 
-            <div className="mt-3 flex flex-wrap gap-6 text-sm text-slate-300">
-              <span>
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-300">
+              {execution.phaseSummary.total > 0 && <span>
                 {execution.phaseSummary.passed}/{execution.phaseSummary.total} phases passed
-              </span>
-              <span>Duration: {formatDuration(execution.phaseSummary.durationSeconds)}</span>
+              </span>}
+              {execution.phaseSummary.durationSeconds > 0 && <span>{formatDuration(execution.phaseSummary.durationSeconds)}</span>}
               <span>Completed {formatRelative(execution.completedAt)}</span>
               {execution.phaseSummary.observationCount > 0 && (
                 <span>{execution.phaseSummary.observationCount} observation(s)</span>
@@ -132,6 +133,8 @@ export function HistoryTable({
               </div>
             )}
 
+            {execution.runId && <RetainedRunEvidence scenario={execution.scenarioName} runId={execution.runId} />}
+
             <div className="mt-4 flex flex-wrap gap-2">
               <Button
                 size="sm"
@@ -143,7 +146,6 @@ export function HistoryTable({
               <Button
                 size="sm"
                 variant="secondary"
-                className="border-transparent text-slate-200 hover:border-white/40"
                 onClick={() => onScenarioClick(execution.scenarioName)}
               >
                 View scenario

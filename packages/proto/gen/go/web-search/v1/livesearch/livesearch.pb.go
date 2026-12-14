@@ -22,6 +22,84 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type SearchBoundRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Query string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	// Omit for ten results. Explicit limits must be between one and twenty.
+	Limit      int32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	Synthesize bool  `protobuf:"varint,3,opt,name=synthesize,proto3" json:"synthesize,omitempty"`
+	// The signed owner selects an exact connection and expected provider.
+	Connection    string `protobuf:"bytes,4,opt,name=connection,proto3" json:"connection,omitempty"`
+	Provider      string `protobuf:"bytes,5,opt,name=provider,proto3" json:"provider,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchBoundRequest) Reset() {
+	*x = SearchBoundRequest{}
+	mi := &file_web_search_v1_livesearch_livesearch_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchBoundRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchBoundRequest) ProtoMessage() {}
+
+func (x *SearchBoundRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_web_search_v1_livesearch_livesearch_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchBoundRequest.ProtoReflect.Descriptor instead.
+func (*SearchBoundRequest) Descriptor() ([]byte, []int) {
+	return file_web_search_v1_livesearch_livesearch_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *SearchBoundRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *SearchBoundRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *SearchBoundRequest) GetSynthesize() bool {
+	if x != nil {
+		return x.Synthesize
+	}
+	return false
+}
+
+func (x *SearchBoundRequest) GetConnection() string {
+	if x != nil {
+		return x.Connection
+	}
+	return ""
+}
+
+func (x *SearchBoundRequest) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
 type SearchRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// query is the user's web-search query.
@@ -38,7 +116,7 @@ type SearchRequest struct {
 
 func (x *SearchRequest) Reset() {
 	*x = SearchRequest{}
-	mi := &file_web_search_v1_livesearch_livesearch_proto_msgTypes[0]
+	mi := &file_web_search_v1_livesearch_livesearch_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -50,7 +128,7 @@ func (x *SearchRequest) String() string {
 func (*SearchRequest) ProtoMessage() {}
 
 func (x *SearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_livesearch_livesearch_proto_msgTypes[0]
+	mi := &file_web_search_v1_livesearch_livesearch_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -63,7 +141,7 @@ func (x *SearchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchRequest.ProtoReflect.Descriptor instead.
 func (*SearchRequest) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_livesearch_livesearch_proto_rawDescGZIP(), []int{0}
+	return file_web_search_v1_livesearch_livesearch_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *SearchRequest) GetQuery() string {
@@ -100,7 +178,7 @@ type Citation struct {
 
 func (x *Citation) Reset() {
 	*x = Citation{}
-	mi := &file_web_search_v1_livesearch_livesearch_proto_msgTypes[1]
+	mi := &file_web_search_v1_livesearch_livesearch_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -112,7 +190,7 @@ func (x *Citation) String() string {
 func (*Citation) ProtoMessage() {}
 
 func (x *Citation) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_livesearch_livesearch_proto_msgTypes[1]
+	mi := &file_web_search_v1_livesearch_livesearch_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -125,7 +203,7 @@ func (x *Citation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Citation.ProtoReflect.Descriptor instead.
 func (*Citation) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_livesearch_livesearch_proto_rawDescGZIP(), []int{1}
+	return file_web_search_v1_livesearch_livesearch_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Citation) GetResultIndex() int32 {
@@ -166,7 +244,7 @@ type Synthesis struct {
 
 func (x *Synthesis) Reset() {
 	*x = Synthesis{}
-	mi := &file_web_search_v1_livesearch_livesearch_proto_msgTypes[2]
+	mi := &file_web_search_v1_livesearch_livesearch_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -178,7 +256,7 @@ func (x *Synthesis) String() string {
 func (*Synthesis) ProtoMessage() {}
 
 func (x *Synthesis) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_livesearch_livesearch_proto_msgTypes[2]
+	mi := &file_web_search_v1_livesearch_livesearch_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -191,7 +269,7 @@ func (x *Synthesis) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Synthesis.ProtoReflect.Descriptor instead.
 func (*Synthesis) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_livesearch_livesearch_proto_rawDescGZIP(), []int{2}
+	return file_web_search_v1_livesearch_livesearch_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Synthesis) GetText() string {
@@ -236,7 +314,7 @@ type SearchResponse struct {
 
 func (x *SearchResponse) Reset() {
 	*x = SearchResponse{}
-	mi := &file_web_search_v1_livesearch_livesearch_proto_msgTypes[3]
+	mi := &file_web_search_v1_livesearch_livesearch_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -248,7 +326,7 @@ func (x *SearchResponse) String() string {
 func (*SearchResponse) ProtoMessage() {}
 
 func (x *SearchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_search_v1_livesearch_livesearch_proto_msgTypes[3]
+	mi := &file_web_search_v1_livesearch_livesearch_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -261,7 +339,7 @@ func (x *SearchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchResponse.ProtoReflect.Descriptor instead.
 func (*SearchResponse) Descriptor() ([]byte, []int) {
-	return file_web_search_v1_livesearch_livesearch_proto_rawDescGZIP(), []int{3}
+	return file_web_search_v1_livesearch_livesearch_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *SearchResponse) GetResults() []*shared.SearchResult {
@@ -310,7 +388,17 @@ var File_web_search_v1_livesearch_livesearch_proto protoreflect.FileDescriptor
 
 const file_web_search_v1_livesearch_livesearch_proto_rawDesc = "" +
 	"\n" +
-	")web-search/v1/livesearch/livesearch.proto\x12\x1fvrooli.web_search.v1.livesearch\x1a!web-search/v1/shared/search.proto\"[\n" +
+	")web-search/v1/livesearch/livesearch.proto\x12\x1fvrooli.web_search.v1.livesearch\x1a!web-search/v1/shared/search.proto\"\x9c\x01\n" +
+	"\x12SearchBoundRequest\x12\x14\n" +
+	"\x05query\x18\x01 \x01(\tR\x05query\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x1e\n" +
+	"\n" +
+	"synthesize\x18\x03 \x01(\bR\n" +
+	"synthesize\x12\x1e\n" +
+	"\n" +
+	"connection\x18\x04 \x01(\tR\n" +
+	"connection\x12\x1a\n" +
+	"\bprovider\x18\x05 \x01(\tR\bprovider\"[\n" +
 	"\rSearchRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x1e\n" +
@@ -331,9 +419,10 @@ const file_web_search_v1_livesearch_livesearch_proto_rawDesc = "" +
 	"\x06cached\x18\x03 \x01(\bR\x06cached\x12\x1a\n" +
 	"\bdegraded\x18\x04 \x01(\bR\bdegraded\x12'\n" +
 	"\x0fdegraded_reason\x18\x05 \x01(\tR\x0edegradedReason\x12S\n" +
-	"\x10degraded_engines\x18\x06 \x03(\v2(.vrooli.web_search.v1.shared.EngineIssueR\x0fdegradedEngines2~\n" +
+	"\x10degraded_engines\x18\x06 \x03(\v2(.vrooli.web_search.v1.shared.EngineIssueR\x0fdegradedEngines2\xf3\x01\n" +
 	"\x11LiveSearchService\x12i\n" +
-	"\x06Search\x12..vrooli.web_search.v1.livesearch.SearchRequest\x1a/.vrooli.web_search.v1.livesearch.SearchResponseBWZUgithub.com/vrooli/vrooli/packages/proto/gen/go/web-search/v1/livesearch;livesearch_v1b\x06proto3"
+	"\x06Search\x12..vrooli.web_search.v1.livesearch.SearchRequest\x1a/.vrooli.web_search.v1.livesearch.SearchResponse\x12s\n" +
+	"\vSearchBound\x123.vrooli.web_search.v1.livesearch.SearchBoundRequest\x1a/.vrooli.web_search.v1.livesearch.SearchResponseBWZUgithub.com/vrooli/vrooli/packages/proto/gen/go/web-search/v1/livesearch;livesearch_v1b\x06proto3"
 
 var (
 	file_web_search_v1_livesearch_livesearch_proto_rawDescOnce sync.Once
@@ -347,24 +436,27 @@ func file_web_search_v1_livesearch_livesearch_proto_rawDescGZIP() []byte {
 	return file_web_search_v1_livesearch_livesearch_proto_rawDescData
 }
 
-var file_web_search_v1_livesearch_livesearch_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_web_search_v1_livesearch_livesearch_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_web_search_v1_livesearch_livesearch_proto_goTypes = []any{
-	(*SearchRequest)(nil),       // 0: vrooli.web_search.v1.livesearch.SearchRequest
-	(*Citation)(nil),            // 1: vrooli.web_search.v1.livesearch.Citation
-	(*Synthesis)(nil),           // 2: vrooli.web_search.v1.livesearch.Synthesis
-	(*SearchResponse)(nil),      // 3: vrooli.web_search.v1.livesearch.SearchResponse
-	(*shared.SearchResult)(nil), // 4: vrooli.web_search.v1.shared.SearchResult
-	(*shared.EngineIssue)(nil),  // 5: vrooli.web_search.v1.shared.EngineIssue
+	(*SearchBoundRequest)(nil),  // 0: vrooli.web_search.v1.livesearch.SearchBoundRequest
+	(*SearchRequest)(nil),       // 1: vrooli.web_search.v1.livesearch.SearchRequest
+	(*Citation)(nil),            // 2: vrooli.web_search.v1.livesearch.Citation
+	(*Synthesis)(nil),           // 3: vrooli.web_search.v1.livesearch.Synthesis
+	(*SearchResponse)(nil),      // 4: vrooli.web_search.v1.livesearch.SearchResponse
+	(*shared.SearchResult)(nil), // 5: vrooli.web_search.v1.shared.SearchResult
+	(*shared.EngineIssue)(nil),  // 6: vrooli.web_search.v1.shared.EngineIssue
 }
 var file_web_search_v1_livesearch_livesearch_proto_depIdxs = []int32{
-	1, // 0: vrooli.web_search.v1.livesearch.Synthesis.citations:type_name -> vrooli.web_search.v1.livesearch.Citation
-	4, // 1: vrooli.web_search.v1.livesearch.SearchResponse.results:type_name -> vrooli.web_search.v1.shared.SearchResult
-	2, // 2: vrooli.web_search.v1.livesearch.SearchResponse.synthesis:type_name -> vrooli.web_search.v1.livesearch.Synthesis
-	5, // 3: vrooli.web_search.v1.livesearch.SearchResponse.degraded_engines:type_name -> vrooli.web_search.v1.shared.EngineIssue
-	0, // 4: vrooli.web_search.v1.livesearch.LiveSearchService.Search:input_type -> vrooli.web_search.v1.livesearch.SearchRequest
-	3, // 5: vrooli.web_search.v1.livesearch.LiveSearchService.Search:output_type -> vrooli.web_search.v1.livesearch.SearchResponse
-	5, // [5:6] is the sub-list for method output_type
-	4, // [4:5] is the sub-list for method input_type
+	2, // 0: vrooli.web_search.v1.livesearch.Synthesis.citations:type_name -> vrooli.web_search.v1.livesearch.Citation
+	5, // 1: vrooli.web_search.v1.livesearch.SearchResponse.results:type_name -> vrooli.web_search.v1.shared.SearchResult
+	3, // 2: vrooli.web_search.v1.livesearch.SearchResponse.synthesis:type_name -> vrooli.web_search.v1.livesearch.Synthesis
+	6, // 3: vrooli.web_search.v1.livesearch.SearchResponse.degraded_engines:type_name -> vrooli.web_search.v1.shared.EngineIssue
+	1, // 4: vrooli.web_search.v1.livesearch.LiveSearchService.Search:input_type -> vrooli.web_search.v1.livesearch.SearchRequest
+	0, // 5: vrooli.web_search.v1.livesearch.LiveSearchService.SearchBound:input_type -> vrooli.web_search.v1.livesearch.SearchBoundRequest
+	4, // 6: vrooli.web_search.v1.livesearch.LiveSearchService.Search:output_type -> vrooli.web_search.v1.livesearch.SearchResponse
+	4, // 7: vrooli.web_search.v1.livesearch.LiveSearchService.SearchBound:output_type -> vrooli.web_search.v1.livesearch.SearchResponse
+	6, // [6:8] is the sub-list for method output_type
+	4, // [4:6] is the sub-list for method input_type
 	4, // [4:4] is the sub-list for extension type_name
 	4, // [4:4] is the sub-list for extension extendee
 	0, // [0:4] is the sub-list for field type_name
@@ -381,7 +473,7 @@ func file_web_search_v1_livesearch_livesearch_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_web_search_v1_livesearch_livesearch_proto_rawDesc), len(file_web_search_v1_livesearch_livesearch_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -2,28 +2,20 @@ import { describe, it, expect, vi } from 'vitest';
 import { screen } from "@testing-library/react";
 import { renderWithProviders } from "../../../test-utils";
 import userEvent from '@testing-library/user-event';
-import { Input } from '../input';
+import { Input } from '@vrooli/react-component-library/Input/1';
 
 describe('Input', () => {
   it('renders correctly with default props', () => {
     renderWithProviders(<Input placeholder="Enter text" />);
     const input = screen.getByPlaceholderText('Enter text');
     expect(input).toBeInTheDocument();
-    expect(input).toHaveClass('flex', 'h-10', 'w-full', 'rounded-lg');
+    expect(input).toHaveAttribute('data-rcl-input', 'true');
   });
 
   it('applies default styling classes', () => {
     renderWithProviders(<Input />);
     const input = screen.getByRole('textbox');
-    expect(input).toHaveClass(
-      'border',
-      'border-white/20',
-      'bg-white/5',
-      'px-3',
-      'py-2',
-      'text-sm',
-      'text-slate-100'
-    );
+    expect(input).toHaveAttribute('data-rcl-input', 'true');
   });
 
   it('renders with text type by default', () => {
@@ -77,7 +69,6 @@ describe('Input', () => {
     const input = screen.getByRole('textbox');
 
     expect(input).toBeDisabled();
-    expect(input).toHaveClass('disabled:cursor-not-allowed', 'disabled:opacity-50');
 
     await user.type(input, 'Test');
     expect(handleChange).not.toHaveBeenCalled();
@@ -87,33 +78,27 @@ describe('Input', () => {
   it('includes focus styles', () => {
     renderWithProviders(<Input />);
     const input = screen.getByRole('textbox');
-    expect(input).toHaveClass(
-      'focus:border-white/40',
-      'focus:outline-none',
-      'focus:ring-2',
-      'focus:ring-white/20'
-    );
+    expect(input).toHaveAttribute('data-rcl-input', 'true');
   });
 
   it('supports placeholder text', () => {
     renderWithProviders(<Input placeholder="Search..." />);
     const input = screen.getByPlaceholderText('Search...');
     expect(input).toBeInTheDocument();
-    expect(input).toHaveClass('placeholder:text-slate-400');
   });
 
   it('supports required attribute', () => {
     renderWithProviders(<Input required />);
     const input = screen.getByRole('textbox');
     expect(input).toHaveAttribute('required');
-    expect(input).toHaveAttribute('aria-required', 'true');
+    expect(input).toBeRequired();
   });
 
   it('sets aria-required to false when not required', () => {
     renderWithProviders(<Input />);
     const input = screen.getByRole('textbox');
     expect(input).not.toHaveAttribute('required');
-    expect(input).toHaveAttribute('aria-required', 'false');
+    expect(input).not.toBeRequired();
   });
 
   it('supports custom aria-invalid attribute', () => {
@@ -125,7 +110,7 @@ describe('Input', () => {
   it('defaults aria-invalid to false', () => {
     renderWithProviders(<Input />);
     const input = screen.getByRole('textbox');
-    expect(input).toHaveAttribute('aria-invalid', 'false');
+    expect(input).not.toHaveAttribute('aria-invalid', 'true');
   });
 
   it('supports maxLength attribute', () => {
@@ -149,10 +134,10 @@ describe('Input', () => {
     expect(input).toHaveValue('Updated');
   });
 
-  it('includes file upload styles', () => {
+  it('supports the file input type', () => {
     renderWithProviders(<Input type="file" />);
     const input = document.querySelector('input[type="file"]');
-    expect(input).toHaveClass('file:border-0', 'file:bg-transparent', 'file:text-sm');
+    expect(input).toBeInTheDocument();
   });
 
   it('supports onFocus and onBlur events', async () => {

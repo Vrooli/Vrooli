@@ -86,7 +86,10 @@ func TestServerPolicyHookStatusAndDiagnostics(t *testing.T) {
 	if ok, code, _, _ := srv.getClaudeHookStatus(); ok || code != "hook_stale" {
 		t.Fatalf("stop-only hook status = %v/%s, want hook_stale", ok, code)
 	}
-	settings := `{"hooks":{"Stop":[{"hooks":[{"_id":"web-console-tts","type":"http","url":"http://localhost:9911/api/v1/hooks/stop","headers":{"X-Hook-Token":"secret-token"}}]}],"Notification":[{"hooks":[{"_id":"web-console-activity","type":"command","command":"web-console hooks dispatch --event 'Notification'"}]}]}}`
+	settings := strings.Replace(stopOnly, `"Stop":`, `
+	"UserPromptSubmit":[{"hooks":[{"_id":"web-console-prompt","type":"http","url":"http://localhost:9911/api/v1/hooks/prompt-submit","headers":{"X-Hook-Token":"secret-token"}}]}],
+	"Notification":[{"hooks":[{"_id":"web-console-activity","type":"http","url":"http://localhost:9911/api/v1/hooks/notification","headers":{"X-Hook-Token":"secret-token"}}]}],
+	"Stop":`, 1)
 	if err := os.WriteFile(os.Getenv("CLAUDE_PROJECT_SETTINGS"), []byte(settings), 0o600); err != nil {
 		t.Fatal(err)
 	}

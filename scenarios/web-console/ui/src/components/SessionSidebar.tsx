@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Archive, ArrowLeft, ChevronRight, Circle, Globe, GripVertical, MessageSquareText, Pencil, Plus, Settings, TerminalSquare, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Archive, ArrowLeft, ArrowRight, Circle, Globe, GripVertical, MessageSquareText, Pencil, Pin, Plus, Settings, TerminalSquare, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { strings } from "../consts/strings";
 import { cn } from "../lib/classnames";
-import { paneAccentStyle } from "../lib/paneColor";
+import { contrastingTextColor, paneAccentStyle } from "../lib/paneColor";
 import { buildOriginBucketedNavigation, countWorkspaceUnreadMessages, type BuildOriginBucketedNavigationOptions } from "../lib/workspaceNavigation";
 import { useActivityTime, useConversationNavigation } from "../hooks/useConversationNavigation";
 import type { OriginBucketNavigation } from "../lib/workspaceNavigation";
 import type { PaneMetadata, RoleMeta, SidebarOriginTab } from "../stores/useWorkspaceStore";
-import { SwipeActions, type SwipeAction } from "@vrooli/react-component-library/SwipeActions";
+import { SwipeActions, type SwipeAction } from "@vrooli/react-component-library/SwipeActions/1";
 import { Select } from "@vrooli/react-component-library/Select/2";
 import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import { useLongPress } from "../hooks/useLongPress";
@@ -21,15 +21,22 @@ import { createFailureSequenceReporter } from "../lib/errors";
 // the shell rather than pinning a major. web-console is the shell's primary
 // consumer and is still greenfield, so taking each release as it lands is
 // cheaper than discovering the drift at the next deliberate upgrade.
-import { SidebarShell } from "@vrooli/react-component-library/SidebarShell";
-import { SearchField } from "./SearchField";
-import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { SidebarShell } from "@vrooli/react-component-library/SidebarShell/2";
+import { Presence } from "@vrooli/react-component-library/Presence/1";
+import { SearchInput } from "@vrooli/react-component-library/SearchInput/1";
+import { CollectionList } from "@vrooli/react-component-library/CollectionList/1";
+import { Stack } from "@vrooli/react-component-library/Stack/1";
+import { ScrollArea } from "@vrooli/react-component-library/ScrollArea/1";
+import { Text } from "@vrooli/react-component-library/Text/1";
+import { useResizeObserver } from "@vrooli/react-component-library/useResizeObserver/1";
+import { identifyArchive, archiveFilter as matchesArchive } from "../lib/archiveInventory";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import TabContextMenu from "./TabContextMenu";
 import GroupContextMenu from "./GroupContextMenu";
 import RoleRow from "./RoleRow";
 import { GroupPickerOverlay } from "./launcher/GroupPicker";
-import { listArchivedSessions, type ArchivedSession } from "../api/sessions";
-import { formatRelativeTime } from "./MessageJumpList.helpers";
+import { countArchivedSessions, listArchivedSessions, type ArchivedSession } from "../api/sessions";
+import { ArchiveSessionRow } from "./ArchiveSessionRow";
 import { SessionAttentionIndicator } from "./SessionAttentionIndicator";
 import { SessionAttentionRollup } from "./SessionAttentionRollup";
 import { AttentionInboxButton } from "./AttentionInboxButton";
@@ -53,6 +60,7 @@ interface SessionSidebarProps {
   /** Opens the drawer from an edge drag. Without it the gesture stays off. */
   onOpenMobile?: () => void;
   onActivatePane: (sessionId: string) => void;
+  onPromoteScratchRun?: (sessionId: string) => void;
   onClosePane: (sessionId: string) => void;
   onDeletePanePermanently: (sessionId: string) => void;
   onNewTerminal: () => void;
@@ -82,11 +90,65 @@ const ORIGIN_TAB_LABEL = {
   remote: strings.sessionSidebar.originTabRemote,
 } as const satisfies Record<SidebarOriginTab, string>;
 
-const ARCHIVE_STATE_LABEL = {
-  reopenable: strings.sessionSidebar.archiveStateReopenable,
-  read_only: strings.sessionSidebar.archiveStateReadOnly,
-  nothing_to_restore: strings.sessionSidebar.archiveStateNothing,
-} as const;
+function SidebarArchive({ sessions, total, loading, failed, retry, filter, onFilter, onBack, onOpen }: {
+  sessions: ArchivedSession[];
+  total: number;
+  loading: boolean;
+  failed: boolean;
+  retry: () => void;
+  filter: string;
+  onFilter: (value: string) => void;
+  onBack: () => void;
+  onOpen?: (id?: string) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const viewport = useResizeObserver<HTMLDivElement>();
+  // Keep a burst of crashes from burying saved history. Preserve recency within each group.
+  const inventory = useMemo(() => {
+    const history: ArchivedSession[] = [];
+    const interrupted: ArchivedSession[] = [];
+    for (const row of sessions) (row.awaiting_recovery ? interrupted : history).push(row);
+    return identifyArchive(history.concat(interrupted), i18n.resolvedLanguage);
+  }, [sessions, i18n.resolvedLanguage]);
+  const rows = useMemo(() => inventory.filter(matchesArchive(filter)), [inventory, filter]);
+
+  return (
+    <Stack data-testid="sidebar-archive-view" className="min-h-0 flex-1" gap="none">
+      <Stack inset="sm" gap="xs">
+        <Button variant="ghost" size="sm" icon={document.documentElement.dir === "rtl" ? <ArrowRight aria-hidden /> : <ArrowLeft aria-hidden />}
+          data-testid="sidebar-archive-back" onClick={onBack}>
+          {t(strings.sessionSidebar.archiveBack)}
+        </Button>
+        <SearchInput shape="pill" appearance="toolbar" testId="sidebar-archive-filter" groupTestId="sidebar-archive-filter-group"
+          value={filter} onValueChange={onFilter} placeholder={t(strings.sessionSidebar.archiveFilterPlaceholder)}
+          aria-label={t(strings.archiveDrawer.sessionSearch)} />
+      </Stack>
+      <ScrollArea ref={viewport.ref} className="min-h-0 flex-1">
+        <CollectionList
+          appearance="rows"
+          label={t(strings.sessionSidebar.archive)}
+          items={rows}
+          renderItem={row => (
+            <ArchiveSessionRow compact row={row} testId={`sidebar-archive-session-${row.id}`}
+              status={row.live_session_id ? t(strings.archiveDrawer.alreadyOpen)
+                : row.restore_state === "read_only" ? t(strings.sessionSidebar.archiveStateReadOnly)
+                : row.restore_state === "nothing_to_restore" ? t(strings.sessionSidebar.archiveStateNothing) : undefined} />
+          )}
+          height={viewport.rect?.height || "45dvh"}
+          virtualize={rows.length > 20 ? { estimateItemHeight: 84, overscan: 3 } : false}
+          onOpen={row => onOpen?.(row.id)}
+          error={failed ? { message: t(strings.sessionSidebar.archiveLoadError), onRetry: retry } : undefined}
+          empty={<Stack inset="sm"><Text tone="muted" textStyle="body">{t(loading ? strings.sessionSidebar.archiveLoading : strings.sessionSidebar.archiveEmpty)}</Text></Stack>}
+        />
+      </ScrollArea>
+      <Stack inset="sm">
+        <Button variant="secondary" data-testid="sidebar-archive-search-all" onClick={() => onOpen?.()}>
+          {t(strings.sessionSidebar.archiveSearchAll, { count: total })}
+        </Button>
+      </Stack>
+    </Stack>
+  );
+}
 
 export default function SessionSidebar({
   buckets,
@@ -97,6 +159,7 @@ export default function SessionSidebar({
   onCloseMobile,
   onOpenMobile,
   onActivatePane,
+  onPromoteScratchRun,
   onClosePane,
   onDeletePanePermanently,
   onNewTerminal,
@@ -210,44 +273,51 @@ export default function SessionSidebar({
   const [archivedSessions, setArchivedSessions] = useState<ArchivedSession[]>([]);
   const [archivedTotal, setArchivedTotal] = useState(0);
   const [archiveFilter, setArchiveFilter] = useState("");
+  const [archiveFailed, setArchiveFailed] = useState(false);
   const [archiveLoading, setArchiveLoading] = useState(true);
   const archiveFailureReporter = useRef(createFailureSequenceReporter("sessions.archive.list"));
-  const archiveRequestGeneration = useRef(0);
+  const archiveRequest = useRef<AbortController | null>(null);
   const isManualSort = sidebarSortMode === "manual";
 
   const refreshArchive = useCallback(async () => {
-    const request = ++archiveRequestGeneration.current;
-    try {
-      const result = await listArchivedSessions();
-      if (request !== archiveRequestGeneration.current) return;
-      archiveFailureReporter.current.reset();
-      setArchivedSessions(result.sessions);
-      setArchivedTotal(result.total);
-    } catch (cause) {
-      if (request !== archiveRequestGeneration.current) return;
-      archiveFailureReporter.current.report(cause);
-      // The live session list remains usable when the archive endpoint is
-      // temporarily unavailable (startup/reconnect). A later archive event or
-      // remount retries without turning sidebar navigation into an error state.
-    } finally {
-      setArchiveLoading(false);
+    archiveRequest.current?.abort();
+    const request = new AbortController();
+    archiveRequest.current = request;
+    const { signal } = request;
+    if (sidebarView === "archive") {
+      setArchiveLoading(true);
+      setArchiveFailed(false);
     }
-  }, []);
+    try {
+      if (sidebarView === "archive") {
+        const result = await listArchivedSessions(signal);
+        if (signal.aborted) return;
+        setArchivedSessions(result.sessions);
+        setArchivedTotal(result.total);
+      } else {
+        const total = await countArchivedSessions(signal);
+        if (signal.aborted) return;
+        setArchivedTotal(total);
+      }
+      archiveFailureReporter.current.reset();
+    } catch (cause) {
+      if (signal.aborted) return;
+      archiveFailureReporter.current.report(cause);
+      setArchiveFailed(true);
+    } finally {
+      if (!signal.aborted) setArchiveLoading(false);
+    }
+  }, [sidebarView]);
 
   useEffect(() => {
     void refreshArchive();
     const onArchiveChanged = () => { void refreshArchive(); };
     window.addEventListener("web-console:archive-changed", onArchiveChanged);
     return () => {
-      archiveRequestGeneration.current++;
+      archiveRequest.current?.abort();
       window.removeEventListener("web-console:archive-changed", onArchiveChanged);
     };
   }, [refreshArchive]);
-
-  const visibleArchived = archivedSessions
-    .slice(0, 20)
-    .filter((session) => !session.awaiting_recovery)
-    .filter((session) => session.pane_name.toLocaleLowerCase().includes(archiveFilter.trim().toLocaleLowerCase()));
 
   const handleSidebarNewTerminal = useCallback(() => {
     onNewTerminal();
@@ -407,7 +477,7 @@ export default function SessionSidebar({
         {!isMobile && (
           <Button data-testid="nav-settings" variant="ghost" size="icon" shape="square"
             className="h-8 w-8 shrink-0" title={t(strings.workspace.settingsTitle)}
-            onClick={() => useWorkspaceStore.getState().setSettingsModalOpen(true)}>
+            onClick={() => { useWorkspaceStore.getState().setSettingsModalOpen(true); }}>
             <Settings className="h-4 w-4" />
           </Button>
         )}
@@ -470,27 +540,32 @@ export default function SessionSidebar({
               { value: "activity", label: t(strings.sessionSidebar.sortActivity) },
               { value: "unread", label: t(strings.sessionSidebar.sortUnread) },
             ]}
-            onValueChange={(value) => setSidebarSortMode(value as typeof sidebarSortMode)}
+            onValueChange={(value) => { setSidebarSortMode(value as typeof sidebarSortMode); }}
           />
         </div>
         {items.map((item) => {
           if (item.kind === "group-label") {
             const { group, tabCount, waitingCount, attentionSessions } = item;
+            const groupForeground = contrastingTextColor(group.color);
             return (
               <div
                 key={`group-${group.id}`}
                 data-testid={`sidebar-group-header-${group.id}`}
                 className={cn(
-                  "mt-1 flex min-h-11 w-full items-center gap-2 border border-wc-default border-b-0 bg-wc-surface-base/70 px-2 py-0 text-xs text-wc-text-secondary hover:bg-wc-surface-raised",
+                  "mt-1 flex min-h-11 w-full items-center gap-2 border border-wc-default border-b-0 px-2 py-0 text-xs",
                   group.isCollapsed ? "mb-1 rounded" : "rounded-t",
                 )}
-                style={{ borderLeftColor: group.color }}
+                style={{
+                  backgroundColor: group.color,
+                  borderColor: group.color,
+                  color: groupForeground,
+                  boxShadow: "inset 0 1px rgb(255 255 255 / 0.18), inset 0 -2px rgb(0 0 0 / 0.22)",
+                }}
                 onContextMenu={(event) => {
                   event.preventDefault();
                   openGroupMenu(group.id, event.clientX, event.clientY);
                 }}
               >
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: group.color }} />
                 <button
                   type="button"
                   data-testid={`sidebar-group-${group.id}`}
@@ -509,13 +584,13 @@ export default function SessionSidebar({
                 {waitingCount > 0 && (
                   <span
                     data-testid={`sidebar-group-waiting-${group.id}`}
-                    className="shrink-0 rounded border border-dashed border-wc-default px-1 text-[10px] text-wc-text-faint"
+                    className="shrink-0 rounded border border-dashed border-current/50 px-1 text-[10px] opacity-90"
                     title={t(strings.roles.waitingCount, { count: waitingCount })}
                   >
                     {t(strings.roles.waitingCount, { count: waitingCount })}
                   </span>
                 )}
-                <span className="shrink-0 rounded bg-wc-surface-input px-1 text-[10px]">{tabCount}</span>
+                <span className="shrink-0 rounded bg-black/15 px-1 text-[10px]">{tabCount}</span>
               </div>
             );
           }
@@ -525,8 +600,8 @@ export default function SessionSidebar({
           // group, so the block reads as "running here, then not yet".
           if (item.kind === "waiting-role") {
             return (
+              <Presence key={`role-${item.role.id}`} present={!item.group.isCollapsed} initial={false} duration="quick">
               <RoleRow
-                key={`role-${item.role.id}`}
                 role={item.role}
                 group={item.group}
                 isLastInGroup={item.isLastInGroup}
@@ -534,6 +609,7 @@ export default function SessionSidebar({
                 onHandoff={groupHasOtherMembers(item.role) ? onHandoffToRole : undefined}
                 onOpenMenu={onOpenRoleMenu}
               />
+              </Presence>
             );
           }
 
@@ -545,9 +621,6 @@ export default function SessionSidebar({
 		  const viewerCount = viewerCounts[pane.sessionId] ?? 1;
           const rowBody = (
             <>
-              {accentStyle && (
-                <span className="mt-1 h-8 w-1.5 shrink-0 rounded-full" style={accentStyle} />
-              )}
               <span className="min-w-0 flex-1">
                 <span className="flex min-w-0 items-center gap-2">
                   {isEditing ? (
@@ -609,8 +682,9 @@ export default function SessionSidebar({
               data-pane-index={globalIndex}
               data-group-id={group?.id}
               className={cn(
-                "group relative mb-1 flex w-full items-start rounded border text-start transition-colors",
-                group && "border-s bg-wc-surface-base/45",
+                "group relative flex w-full items-start rounded border text-start transition-colors",
+                group && "border-s-0 bg-wc-surface-base/55",
+                !group && "mb-1",
                 groupPosition === "first" && "rounded-t-none",
                 groupPosition === "middle" && "rounded-none border-y-transparent",
                 groupPosition === "last" && "mb-2 rounded-t-none",
@@ -621,16 +695,26 @@ export default function SessionSidebar({
                 isBeingDragged && "opacity-40",
                 isDropTarget && "ring-2 ring-wc-accent ring-inset",
               )}
-              style={group?.color ? { borderLeftColor: group.color } : undefined}
               onContextMenu={(event) => {
                 event.preventDefault();
                 setTabContextMenu({ sessionId: pane.sessionId, position: { x: event.clientX, y: event.clientY } });
               }}
             >
+              {group?.color && (
+                <span className="pointer-events-none absolute -inset-y-px start-0 z-10 w-1" style={{ backgroundColor: group.color }} aria-hidden />
+              )}
+              {accentStyle && (
+                <span
+                  data-testid={`sidebar-session-accent-${pane.sessionId}`}
+                  className={cn("pointer-events-none absolute -inset-y-px z-10 w-1", group ? "start-1" : "start-0")}
+                  style={accentStyle}
+                  aria-hidden
+                />
+              )}
               {isEditing ? (
                 <div
                   data-testid={`sidebar-session-${pane.sessionId}`}
-                  className="flex min-w-0 flex-1 items-start gap-2 rounded px-2 py-2 text-start"
+                  className={cn("flex min-w-0 flex-1 items-start gap-2 rounded py-2 text-start", group ? "ps-4" : "px-2")}
                 >
                   {rowBody}
                 </div>
@@ -638,7 +722,10 @@ export default function SessionSidebar({
                 <button
                   type="button"
                   data-testid={`sidebar-session-${pane.sessionId}`}
-                  className="flex min-w-0 flex-1 items-start gap-2 rounded px-2 py-2 text-start focus:outline-none focus-visible:ring-1 focus-visible:ring-wc-accent"
+                  className={cn(
+                    "flex min-w-0 flex-1 items-start gap-2 rounded py-2 text-start focus:outline-none focus-visible:ring-1 focus-visible:ring-wc-accent",
+                    group ? "ps-4" : "px-2",
+                  )}
                   {...panePressGesture.getGestureHandlers(pane.sessionId)}
                   onClick={() => {
                     if (panePressGesture.shouldSuppressClick(pane.sessionId)) {
@@ -658,10 +745,24 @@ export default function SessionSidebar({
               <div
                 className={cn(
                   "pointer-events-none absolute inset-y-0 end-0 hidden items-center gap-0.5 rounded-e pe-1.5 ps-8 opacity-0 transition-opacity",
+                  pane.ephemeral && "flex opacity-100",
                   "bg-gradient-to-l from-wc-surface-raised via-wc-surface-raised to-transparent",
                   "[@media(hover:hover)]:flex group-hover:opacity-100 focus-within:opacity-100",
                 )}
               >
+                {pane.ephemeral && onPromoteScratchRun && (
+                  <button
+                    type="button"
+                    data-testid={`sidebar-session-promote-${pane.sessionId}`}
+                    className="pointer-events-auto flex h-7 shrink-0 items-center gap-1 rounded px-1.5 text-xs text-wc-text-secondary hover:bg-wc-surface-input hover:text-wc-text-primary"
+                    onClick={() => { onPromoteScratchRun(pane.sessionId); }}
+                    title="Keep in sidebar"
+                    aria-label="Keep in sidebar"
+                  >
+                    <Pin className="h-3.5 w-3.5" aria-hidden />
+                    <span>Keep in sidebar</span>
+                  </button>
+                )}
                 {isManualSort && (
                   <button
                     type="button"
@@ -690,11 +791,17 @@ export default function SessionSidebar({
 
           // Touch only. On a fine pointer the hover cluster already offers
           // these, and a drag there would compete with text selection.
-          if (!isMobile) return <div key={pane.sessionId}>{rowNode}</div>;
+          const presence = (key: string, children: ReactNode) => (
+            <Presence key={key} present={!group?.isCollapsed} initial={false} duration="quick">
+              {children}
+            </Presence>
+          );
 
-          return (
+          if (!isMobile) return presence(pane.sessionId, <div>{rowNode}</div>);
+
+          return presence(
+            pane.sessionId,
             <SwipeActions
-              key={pane.sessionId}
               testId={`sidebar-swipe-${pane.sessionId}`}
               // The wrapper clips the action track, so its corners must match
               // the row's. A grouped row squares off the edges it shares with
@@ -723,73 +830,9 @@ export default function SessionSidebar({
           );
         })}
       </div> : (
-        <div data-testid="sidebar-archive-view" className="flex min-h-0 flex-1 flex-col">
-          <div className="border-b border-wc-default p-2">
-            <button
-              type="button"
-              data-testid="sidebar-archive-back"
-              className="mb-2 flex items-center gap-1 text-xs text-wc-text-secondary hover:text-wc-text-primary"
-              onClick={() => { setSidebarView("list"); }}
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              {t(strings.sessionSidebar.archiveBack)}
-            </button>
-            <SearchField
-              testId="sidebar-archive-filter"
-              groupTestId="sidebar-archive-filter-group"
-              value={archiveFilter}
-              onValueChange={setArchiveFilter}
-              placeholder={t(strings.sessionSidebar.archiveFilterPlaceholder)}
-              label={t(strings.sessionSidebar.archiveFilterPlaceholder)}
-              size="sm"
-              className="w-full"
-            />
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-2">
-            {archiveLoading && <p className="p-2 text-xs text-wc-text-muted">{t(strings.sessionSidebar.archiveLoading)}</p>}
-            {!archiveLoading && visibleArchived.length === 0 && (
-              <p className="p-2 text-xs text-wc-text-muted">{t(strings.sessionSidebar.archiveEmpty)}</p>
-            )}
-            {visibleArchived.map((session) => (
-              <button
-                key={session.id}
-                type="button"
-                data-testid={`sidebar-archive-session-${session.id}`}
-                onClick={() => onOpenArchiveDrawer?.(session.id)}
-                className="group mb-1.5 block w-full overflow-hidden rounded-lg border border-wc-default bg-wc-surface px-2.5 py-2 text-start shadow-sm transition hover:border-wc-accent/40 hover:bg-wc-surface-raised hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wc-accent/60"
-              >
-                <div className="flex items-start gap-2.5">
-                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-wc-default bg-wc-surface-input text-[10px] font-semibold uppercase text-wc-text-secondary group-hover:border-wc-accent/30 group-hover:text-wc-text-primary">
-                    {session.agent_type === "none" ? <TerminalSquare className="h-3.5 w-3.5" /> : session.agent_type.slice(0, 2)}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-medium text-wc-text-primary">{session.pane_name}</span>
-                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-wc-text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-wc-text-secondary" />
-                    </span>
-                    <span className="mt-1 flex min-w-0 items-center gap-1.5 text-[10px] text-wc-text-muted">
-                      <span className="truncate capitalize">{session.agent_type === "none" ? "shell" : session.agent_type}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="shrink-0">{t(strings.sessionSidebar.archiveMessages, { count: session.message_count })}</span>
-                    </span>
-                  </span>
-                </div>
-                <div className="mt-2 flex items-center justify-between gap-2 border-t border-wc-default/50 pt-1.5">
-                  <span className="truncate rounded-full bg-wc-surface-input px-2 py-0.5 text-[9px] font-medium text-wc-text-muted">{t(ARCHIVE_STATE_LABEL[session.restore_state])}</span>
-                  <span className="shrink-0 text-[10px] text-wc-text-faint">{formatRelativeTime(session.archived_at)}</span>
-                </div>
-              </button>
-            ))}
-            <button
-              type="button"
-              data-testid="sidebar-archive-search-all"
-              className="mt-2 w-full rounded border border-dashed border-wc-default px-3 py-2 text-xs text-wc-text-secondary hover:bg-wc-surface-raised"
-              onClick={() => onOpenArchiveDrawer?.()}
-            >
-              {t(strings.sessionSidebar.archiveSearchAll, { count: archivedTotal })}
-            </button>
-          </div>
-    </div>
+        <SidebarArchive sessions={archivedSessions} total={archivedTotal} loading={archiveLoading}
+          failed={archiveFailed} retry={() => void refreshArchive()} filter={archiveFilter} onFilter={setArchiveFilter}
+          onBack={() => setSidebarView("list")} onOpen={onOpenArchiveDrawer} />
       )}
 
       {onOpenBrowserWorkspace && (
@@ -961,22 +1004,20 @@ export function WorkspaceSessionSidebar({ navigation, ...props }: Omit<SessionSi
   const sessions = useConversationNavigation(navigation.panes.map(pane => pane.sessionId));
   const minute = useActivityTime();
   const buckets = useMemo(() => buildOriginBucketedNavigation({
-    ...navigation, conversationSessions: sessions, now: minute,
+    ...navigation,
+    conversationSessions: sessions,
+    now: minute,
+    includeCollapsedItemsForPresence: true,
   }), [navigation, sessions, minute]);
   return <SessionSidebar {...props} buckets={buckets} />;
 }
 
-export function WorkspaceUnreadBadge({ panes, activeSessionId, flagged = false }: {
+export function WorkspaceUnreadBadge({ panes, flagged = false }: {
   panes: PaneMetadata[];
-  activeSessionId?: string;
   flagged?: boolean;
 }) {
   const sessions = useConversationNavigation(panes.map(pane => pane.sessionId));
-  const count = activeSessionId
-    ? sessions[activeSessionId]?.unreadCount ?? 0
-    : countWorkspaceUnreadMessages(panes, sessions);
+  const count = countWorkspaceUnreadMessages(panes, sessions);
   if (!count) return flagged ? <span data-testid="workspace-sidebar-toggle-flagged" className="absolute -end-0.5 -top-0.5 h-2 w-2 rounded-full bg-wc-accent" /> : null;
-  return activeSessionId
-    ? <span className="rounded-full bg-wc-accent px-1.5 py-0.5 text-[10px] font-semibold text-wc-accent-fg">{count}</span>
-    : <span data-testid="workspace-sidebar-toggle-unread" className="absolute end-0 top-1 min-w-4 rounded-full bg-wc-accent px-1 text-center text-[10px] font-semibold leading-4 text-wc-accent-fg">{count > 99 ? "99+" : count}</span>;
+  return <span data-testid="workspace-sidebar-toggle-unread" className="absolute end-0 top-1 min-w-4 rounded-full bg-wc-accent px-1 text-center text-[10px] font-semibold leading-4 text-wc-accent-fg">{count > 99 ? "99+" : count}</span>;
 }

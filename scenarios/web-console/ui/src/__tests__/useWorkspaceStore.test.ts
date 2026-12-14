@@ -6,8 +6,6 @@ describe("useWorkspaceStore", () => {
     // Reset store state between tests
     useWorkspaceStore.setState({
       panes: [],
-      columnFractions: [],
-      rowFractions: [],
       activePane: null,
       settingsModalOpen: false,
       defaultHeaderColor: "transparent",
@@ -20,8 +18,6 @@ describe("useWorkspaceStore", () => {
   it("starts with empty state", () => {
     const state = useWorkspaceStore.getState();
     expect(state.panes).toEqual([]);
-    expect(state.columnFractions).toEqual([]);
-    expect(state.rowFractions).toEqual([]);
     expect(state.activePane).toBeNull();
     expect(state.settingsModalOpen).toBe(false);
   });
@@ -143,18 +139,6 @@ describe("useWorkspaceStore", () => {
       const before = useWorkspaceStore.getState().panes;
       useWorkspaceStore.getState().movePaneToIndex("a", 0);
       expect(useWorkspaceStore.getState().panes).toBe(before);
-    });
-  });
-
-  describe("setColumnFractions / setRowFractions", () => {
-    it("sets column fractions", () => {
-      useWorkspaceStore.getState().setColumnFractions([0.6, 0.4]);
-      expect(useWorkspaceStore.getState().columnFractions).toEqual([0.6, 0.4]);
-    });
-
-    it("sets row fractions", () => {
-      useWorkspaceStore.getState().setRowFractions([0.3, 0.7]);
-      expect(useWorkspaceStore.getState().rowFractions).toEqual([0.3, 0.7]);
     });
   });
 
@@ -293,16 +277,6 @@ describe("useWorkspaceStore", () => {
       expect(pane?.headerColor).toBe("#7aa0ff");
       expect(pane?.themeId).toBe("dracula");
       expect(pane?.fontSize).toBe(18);
-    });
-  });
-
-  describe("resetLayout", () => {
-    it("clears column and row fractions", () => {
-      useWorkspaceStore.getState().setColumnFractions([0.6, 0.4]);
-      useWorkspaceStore.getState().setRowFractions([0.3, 0.7]);
-      useWorkspaceStore.getState().resetLayout();
-      expect(useWorkspaceStore.getState().columnFractions).toEqual([]);
-      expect(useWorkspaceStore.getState().rowFractions).toEqual([]);
     });
   });
 
@@ -458,16 +432,20 @@ describe("useWorkspaceStore", () => {
     });
   });
 
-  describe("display mode default", () => {
-    it("opens a fresh profile in the sidebar layout", () => {
-      expect(useWorkspaceStore.getInitialState().displayMode).toBe("sidebar");
-    });
-
-    it("keeps a persisted grid choice instead of forcing the new default", () => {
+  describe("sidebar-only layout migration", () => {
+    it.each(["grid", "tabs", "sidebar"]) ("drops the legacy %s layout preference", (displayMode) => {
       const migrate = useWorkspaceStore.persist.getOptions().migrate;
       if (!migrate) throw new Error("migrate function missing");
-      const migrated = migrate({ displayMode: "grid" }, 23) as Record<string, unknown>;
-      expect(migrated.displayMode).toBe("grid");
+      const migrated = migrate({
+        displayMode,
+        columnFractions: [0.4, 0.6],
+        rowFractions: [0.5, 0.5],
+        isMinimapVisible: false,
+      }, 24) as Record<string, unknown>;
+      expect(migrated.displayMode).toBeUndefined();
+      expect(migrated.columnFractions).toBeUndefined();
+      expect(migrated.rowFractions).toBeUndefined();
+      expect(migrated.isMinimapVisible).toBeUndefined();
     });
   });
 
@@ -480,7 +458,6 @@ describe("useWorkspaceStore", () => {
         voiceShortcut: "Ctrl+Shift+Space",
         defaultHeaderColor: "#ff6b6b",
         recentCombos: ["ctrl-c"],
-        displayMode: "sidebar",
       };
       const migrated = migrate(prior, 14) as Record<string, unknown>;
       expect(migrated.recentHeaderColors).toEqual([]);
@@ -488,7 +465,6 @@ describe("useWorkspaceStore", () => {
       // Existing persisted fields survive untouched.
       expect(migrated.defaultHeaderColor).toBe("#ff6b6b");
       expect(migrated.recentCombos).toEqual(["ctrl-c"]);
-      expect(migrated.displayMode).toBe("sidebar");
     });
   });
 
@@ -529,7 +505,6 @@ describe("useWorkspaceStore", () => {
       const migrate = useWorkspaceStore.persist.getOptions().migrate;
       if (!migrate) throw new Error("migrate function missing");
       const prior = {
-        displayMode: "sidebar",
         sidebarSortMode: "activity",
         adaptiveChrome: false,
         recentHeaderColors: ["#111111"],
@@ -537,7 +512,6 @@ describe("useWorkspaceStore", () => {
       const migrated = migrate(prior, 16) as Record<string, unknown>;
       expect(migrated.sidebarOriginTab).toBe("ui");
       // Fields from the pre-change snapshot survive the migration untouched.
-      expect(migrated.displayMode).toBe("sidebar");
       expect(migrated.sidebarSortMode).toBe("activity");
       expect(migrated.adaptiveChrome).toBe(false);
       expect(migrated.recentHeaderColors).toEqual(["#111111"]);

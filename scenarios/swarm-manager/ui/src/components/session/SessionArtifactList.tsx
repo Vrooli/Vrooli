@@ -84,7 +84,7 @@ function SessionArtifactListImpl({
                         <p className="text-xs font-medium text-slate-100">Start registered transition</p>
                         <p className="mt-1 break-all text-[11px] text-slate-300">{transition?.transitionKey ?? "Invalid transition payload"}</p>
                         <p className="mt-0.5 break-all text-[11px] text-slate-500">Subject: {transition?.subjectRef ?? "unknown"}</p>
-                        <p className="mt-1 text-[11px] text-slate-400" data-testid="agent-session-transition-verdicts">
+                        <p className="mt-1 text-[11px] text-app-muted-foreground" data-testid="agent-session-transition-verdicts">
                           Projection: {transition?.projectionAction ?? "unknown"} · Session: {transition?.projectionAgrees ? "agrees" : "disagrees"}
                         </p>
                         {disagrees && (
@@ -152,12 +152,12 @@ function SessionArtifactListImpl({
                 key={artifact.id}
                 type="button"
                 onClick={() => onOpenArtifact(artifact)}
-                className="w-full rounded-md border border-white/10 bg-slate-900/70 p-2 text-left transition-colors hover:border-slate-700 hover:bg-slate-800/70 disabled:pointer-events-none disabled:opacity-60"
+                className="w-full rounded-md border border-white/10 bg-slate-900/70 p-2 text-left transition-colors hover:border-slate-700 hover:bg-app-surface-muted/70 disabled:pointer-events-none disabled:opacity-60"
                 disabled={!canOpen}
                 data-testid="agent-session-artifact"
               >
                 <div className="flex items-start gap-2">
-                  <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                  <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-app-muted-foreground" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-medium text-slate-100">{artifact.title || artifact.entityRef}</p>
                     <p className="mt-0.5 text-[11px] text-slate-500">

@@ -42,7 +42,7 @@ export function ReviewStatusBadge({ result, onOpenSandbox, onTriggerReview }: Re
           result.classification === "ready" && "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
           result.classification === "ready_with_notes" && "border-amber-500/30 bg-amber-500/10 text-amber-300",
           result.classification === "needs_work" && "border-red-500/30 bg-red-500/10 text-red-300",
-          result.classification === "not_assessable" && "border-slate-600 bg-slate-800/50 text-slate-400",
+          result.classification === "not_assessable" && "border-slate-600 bg-app-surface-muted/50 text-app-muted-foreground",
           ((result.dimensions ?? []).length > 0 || result.summary) && "cursor-pointer hover:border-white/20",
         )}
       >
@@ -61,7 +61,7 @@ export function ReviewStatusBadge({ result, onOpenSandbox, onTriggerReview }: Re
       </button>
 
       {showDimensions && (
-        <div className="space-y-1 rounded-md bg-slate-800/50 px-2.5 py-2">
+        <div className="space-y-1 rounded-md bg-app-surface-muted/50 px-2.5 py-2">
           {(result.dimensions ?? []).map((dim) => (
             <div key={dim.name} className="flex items-center gap-2 text-xs" data-testid={`review-dim-${dim.name}`}>
               <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", REVIEW_DIMENSION_COLORS[dim.status] ?? "bg-slate-500")} />
@@ -70,7 +70,7 @@ export function ReviewStatusBadge({ result, onOpenSandbox, onTriggerReview }: Re
             </div>
           ))}
           {result.summary && (
-            <MarkdownRenderer content={result.summary} className="prose-sm-slate mt-1 text-[11px] leading-relaxed text-slate-400" />
+            <MarkdownRenderer content={result.summary} className="prose-sm-slate mt-1 text-[11px] leading-relaxed text-app-muted-foreground" />
           )}
         </div>
       )}
@@ -133,7 +133,7 @@ export function ReviewSkipIndicator({
   onTriggerReview?: () => void;
 }) {
   return (
-    <div className="flex items-center gap-1.5 rounded-md border border-slate-600 bg-slate-800/50 px-2 py-1.5 text-xs text-slate-400" data-testid="review-skip-indicator">
+    <div className="flex items-center gap-1.5 rounded-md border border-slate-600 bg-app-surface-muted/50 px-2 py-1.5 text-xs text-app-muted-foreground" data-testid="review-skip-indicator">
       <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
       <span className="flex-1">Review skipped: {reason}</span>
       {onTriggerReview && (

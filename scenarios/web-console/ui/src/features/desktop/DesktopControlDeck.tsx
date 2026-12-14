@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { ClipboardPaste, Eye, EyeOff, Keyboard, Loader2, Search, SendHorizontal } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { IconButton } from "@vrooli/react-component-library/IconButton/3";
-import { InputGroup } from "@vrooli/react-component-library/InputGroup";
+import { InputGroup } from "@vrooli/react-component-library/InputGroup/1";
 import { ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT, ARROW_UP, ENTER_KEY, ESC_KEY, TAB_KEY } from "../../consts/toolbar-keys";
 import ToolbarSurface from "../../components/toolbar/ToolbarSurface";
 import { ToolbarComposerGroup } from "../../components/toolbar/ToolbarComposerGroup";

@@ -32,12 +32,11 @@ This regenerates `bas/registry.json`, which is tracked so other agents can see w
 - A case that needs a terminal session MUST compose `actions/open-workspace.json`
   followed by `actions/ensure-session.json`. The shared action owns the empty
   workspace transition; individual cases must not duplicate session probing.
-- A case that depends on a layout MUST select the product's display-mode control
-  through the settings surface, assert the workspace `data-display-mode` value,
-  and restore the prior mode during teardown.
+- The workspace always uses its sidebar navigation. Select sessions through
+  `[data-testid^="sidebar-session-"]`.
 - Prefer `[data-testid="terminal-pane"]` for pane assertions. The
-  `terminal-pane-container` selector is grid-specific and is not a stable
-  assertion across tabs and sidebar modes.
+  `terminal-pane-container` selector is a stable focus target inside the active
+  sidebar pane.
 - Do not inline session-probing JavaScript expressions in a case. Put reusable
   behavior in an action or selector so it has one owner and one repair point.
 - Provider-owned desktop evidence proves only the selected case against the

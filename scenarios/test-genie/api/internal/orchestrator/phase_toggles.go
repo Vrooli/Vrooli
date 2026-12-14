@@ -61,9 +61,8 @@ func (s *phaseToggleStore) path() (string, error) {
 }
 
 func (s *phaseToggleStore) Load() (PhaseToggleConfig, error) {
-	cfg := PhaseToggleConfig{Phases: map[string]PhaseToggle{}}
 	if s == nil {
-		return cfg, nil
+		return PhaseToggleConfig{Phases: map[string]PhaseToggle{}}, nil
 	}
 
 	s.mu.Lock()
@@ -71,8 +70,13 @@ func (s *phaseToggleStore) Load() (PhaseToggleConfig, error) {
 
 	path, err := s.path()
 	if err != nil {
-		return cfg, fmt.Errorf("resolve phase toggle path: %w", err)
+		return PhaseToggleConfig{}, fmt.Errorf("resolve phase toggle path: %w", err)
 	}
+	return readPhaseToggles(path)
+}
+
+func readPhaseToggles(path string) (PhaseToggleConfig, error) {
+	cfg := PhaseToggleConfig{Phases: map[string]PhaseToggle{}}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -90,21 +94,30 @@ func (s *phaseToggleStore) Load() (PhaseToggleConfig, error) {
 
 func (s *phaseToggleStore) Save(cfg PhaseToggleConfig) (PhaseToggleConfig, error) {
 	if s == nil {
-		return cfg, nil
+		return normalizePhaseToggleConfig(cfg, time.Now().UTC()), nil
 	}
-	cfg = normalizePhaseToggleConfig(cfg, time.Now().UTC())
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	data, err := json.MarshalIndent(cfg, "", "  ")
-	if err != nil {
-		return cfg, fmt.Errorf("encode phase toggle file: %w", err)
-	}
-
 	path, err := s.path()
 	if err != nil {
 		return cfg, fmt.Errorf("resolve phase toggle path: %w", err)
+	}
+	previous, err := readPhaseToggles(path)
+	if err != nil {
+		return PhaseToggleConfig{}, err
+	}
+	cfg = normalizePhaseToggleConfig(cfg, time.Now().UTC())
+	for name, toggle := range cfg.Phases {
+		if prior := previous.Phases[name]; toggle.Disabled && prior.Disabled && !prior.AddedAt.IsZero() {
+			toggle.AddedAt = prior.AddedAt
+			cfg.Phases[name] = toggle
+		}
+	}
+	data, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		return cfg, fmt.Errorf("encode phase toggle file: %w", err)
 	}
 	if err := storage.WriteFileAtomic(path, data, storage.DefaultFilePerm); err != nil {
 		return cfg, fmt.Errorf("write phase toggle file: %w", err)

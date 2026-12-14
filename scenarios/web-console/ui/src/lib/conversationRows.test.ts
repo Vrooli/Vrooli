@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ConversationEvent } from "../api/conversation";
 import { getSessionRefetchSinceSequence, getSessionUnreadCount, useConversationStore, createConversationSessionState } from "../stores/useConversationStore";
-import { foldLiveRow, isAgentReply, mergeProjectedRows } from "./conversationRows";
+import { foldLiveRow, foldThreadRow, mergeThreadSummaries, isAgentReply, mergeProjectedRows } from "./conversationRows";
 import { workSummary, workRowLine } from "../components/messages/workSummary";
 import { noticeSummary } from "../components/messages/noticeSummary";
 import { replyIndices } from "../components/messages/replyTrack";
@@ -18,6 +18,17 @@ function row(sequence: number, overrides: Partial<ConversationEvent> = {}): Conv
 }
 
 describe("live rows fold into the projection", () => {
+  it("joins disjoint thread history and live activity only once across retries", () => {
+    const threadId = "review";
+    const saved = foldThreadRow([], row(2, { threadId, kind: "tool_call" }));
+    const live = foldThreadRow([], row(6, { threadId }));
+    const joined = mergeThreadSummaries(live, saved);
+    expect(joined).toMatchObject([{ threadId, firstSequence: 2, lastSequence: 6, messageCount: 1, workCount: 1 }]);
+    expect(mergeThreadSummaries(joined, saved)).toEqual(joined);
+    const repaired = [{ ...joined![0]!, workCount: 3 }];
+    expect(mergeThreadSummaries(joined, repaired)).toEqual(repaired);
+  });
+
   it("extends the tail's work row with each tool row and starts a new one after a message", () => {
     let list = [row(1, { role: "user", kind: "message", author: "human" })];
     list = foldLiveRow(list, row(2, { kind: "tool_call", text: "" }));

@@ -330,10 +330,9 @@ func TestScenarioValidationIncludesMaintainedSidecarSource(t *testing.T) {
 	var graphReport *facts.CodeFactsReport
 	localMetrics := localCatalogFactsSource()
 	server := &Server{reductionFacts: reductionSourceFunc(func(ctx context.Context, request *connect.Request[facts.DescribeCodeFactsRequest]) (*connect.Response[facts.CodeFactsReport], error) {
-		includeMetrics, includeSymbols := false, false
+		includeMetrics := false
 		for _, family := range request.Msg.GetInclude() {
 			includeMetrics = includeMetrics || family == facts.FactFamily_FACT_FAMILY_FILE_METRICS
-			includeSymbols = includeSymbols || family == facts.FactFamily_FACT_FAMILY_SYMBOLS
 		}
 		var metricFacts []*facts.GenericFact
 		if includeMetrics {
@@ -343,7 +342,7 @@ func TestScenarioValidationIncludesMaintainedSidecarSource(t *testing.T) {
 			}
 			metricFacts = metricResponse.Msg.GetFacts()
 		}
-		if !includeSymbols {
+		if !request.Msg.GetIncludeGraphs() {
 			return connect.NewResponse(&facts.CodeFactsReport{Facts: metricFacts}), nil
 		}
 		calls++

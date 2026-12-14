@@ -1,12 +1,44 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/vrooli/cli-core/agentcatalog"
+	"github.com/vrooli/cli-core/cliapp"
 	"github.com/vrooli/vrooli/resources/testkit"
 )
+
+func TestManagedUpdateDelegatesToControlPlane(t *testing.T) {
+	dir := t.TempDir()
+	argsPath := filepath.Join(dir, "args")
+	stub := filepath.Join(dir, "vrooli")
+	if err := os.WriteFile(stub, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$CODEX_UPDATE_ARGS\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	t.Setenv("CODEX_UPDATE_ARGS", argsPath)
+	command := managedUpdateCommand(cliapp.Command{Name: "update"})
+	if command.Description != "Update Codex through Vrooli's managed harness lifecycle" {
+		t.Fatalf("description = %q", command.Description)
+	}
+	if err := command.Run(nil); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(argsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(got)) != "resource\nupdate\ncodex" {
+		t.Fatalf("delegated arguments = %q", got)
+	}
+	if err := command.Run([]string{"--force"}); err == nil || !strings.Contains(err.Error(), "vrooli resource update codex") {
+		t.Fatalf("unexpected argument error = %v", err)
+	}
+}
 
 func TestDeliveryModelPolicyHasOnlyOperatorAuthorizedTargets(t *testing.T) {
 	catalog, err := agentcatalog.ReadCodingRoleCatalog("codex", "../model-policy.json")

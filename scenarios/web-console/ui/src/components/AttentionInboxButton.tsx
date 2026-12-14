@@ -6,8 +6,7 @@ import { countSessionAttentionInboxItems, sessionAttentionState } from "../lib/s
 import { getSessionUnreadCount, useConversationStore } from "../stores/useConversationStore";
 import { useSessionActivityStore } from "../stores/useSessionActivityStore";
 import { useWorkspaceStore } from "../stores/useWorkspaceStore";
-import { cn } from "../lib/classnames";
-import { Button, type ButtonProps } from "@vrooli/react-component-library/Button/2.2.17";
+import { Button, type ButtonProps } from "@vrooli/react-component-library/Button/2";
 
 interface AttentionInboxButtonProps {
   testId: string;
@@ -44,7 +43,7 @@ export function AttentionInboxButton({ testId, approvalsPendingCount, onOpen, cl
         variant="ghost"
         size="icon"
         shape={shape}
-        className={cn(className, totalCount > 0 ? "text-wc-accent" : "text-wc-text-muted")}
+        className={className}
         onClick={onOpen}
         aria-label={t(strings.sessionAttention.queueBadgeAria, {
           count: totalCount,

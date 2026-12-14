@@ -1,18 +1,20 @@
 package opencode
 
 import (
+	"maps"
 	"strings"
 
 	"github.com/vrooli/cli-core/agenttranscript"
 )
 
-// Cursor is the per-session high-water mark persisted between reconciliations.
-// User and assistant are tracked separately because they advance on different
-// signals (user message creation vs. assistant completion). Both are
-// monotonic, so re-running Normalize over full history never re-emits.
+// Cursor checkpoints projected native identities. Provider timestamps can
+// collide and streaming replies can become readable out of order. Old
+// timestamp-only checkpoints replay identified messages once, relying on
+// durable native event deduplication to fill gaps without duplicating rows.
 type Cursor struct {
-	LastUserCreated        int64 `json:"lastUserCreated"`
-	LastAssistantCompleted int64 `json:"lastAssistantCompleted"`
+	Seen                   map[string]bool `json:"seen,omitempty"`
+	LastUserCreated        int64           `json:"lastUserCreated"`
+	LastAssistantCompleted int64           `json:"lastAssistantCompleted"`
 }
 
 // Emission is one normalized conversation event to append.
@@ -50,30 +52,47 @@ func messageText(parts []Part) string {
 // (Time.Completed != 0) so partial streaming text is never appended.
 func Normalize(messages []MessageWithParts, cur Cursor) ([]Emission, Cursor) {
 	var out []Emission
+	cloned := false
 	for _, m := range messages {
+		id := m.Info.ID
+		if id != "" && cur.Seen[id] {
+			continue
+		}
+		stamp, previous := m.Info.Time.Created, cur.LastUserCreated
+		switch m.Info.Role {
+		case "assistant":
+			stamp, previous = m.Info.Time.Completed, cur.LastAssistantCompleted
+		case "user":
+		default:
+			continue
+		}
+		if stamp <= 0 || (id == "" && stamp <= previous) {
+			continue
+		}
 		text := messageText(m.Parts)
 		if text == "" {
 			continue
 		}
-		switch m.Info.Role {
-		case "user":
-			if m.Info.Time.Created > cur.LastUserCreated {
-				out = append(out, Emission{Role: "user", Text: text, MessageID: m.Info.ID, TurnID: m.Info.ID, PartID: firstTextPartID(m.Parts)})
-				cur.LastUserCreated = m.Info.Time.Created
-			}
-		case "assistant":
-			if m.Info.Time.Completed == 0 {
-				continue // still streaming; wait for completion
-			}
-			if m.Info.Time.Completed > cur.LastAssistantCompleted {
-				turnID := m.Info.ParentID
-				if turnID == "" {
-					turnID = m.Info.ID
+		if id != "" {
+			if !cloned {
+				cur.Seen = maps.Clone(cur.Seen)
+				if cur.Seen == nil {
+					cur.Seen = make(map[string]bool)
 				}
-				out = append(out, Emission{Role: "assistant", Text: text, MessageID: m.Info.ID, TurnID: turnID, PartID: firstTextPartID(m.Parts)})
-				cur.LastAssistantCompleted = m.Info.Time.Completed
+				cloned = true
 			}
+			cur.Seen[id] = true
 		}
+		turn := id
+		if m.Info.Role == "assistant" {
+			if m.Info.ParentID != "" {
+				turn = m.Info.ParentID
+			}
+			cur.LastAssistantCompleted = max(previous, stamp)
+		} else {
+			cur.LastUserCreated = max(previous, stamp)
+		}
+		out = append(out, Emission{Role: m.Info.Role, Text: text, MessageID: id, TurnID: turn, PartID: firstTextPartID(m.Parts)})
 	}
 	return out, cur
 }

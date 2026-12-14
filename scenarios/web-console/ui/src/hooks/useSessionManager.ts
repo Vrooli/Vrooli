@@ -89,6 +89,12 @@ function isScratchSession(sessionId: string): boolean {
   try { return sessionStorage.getItem(scratchKey(sessionId)) === "1"; } catch { return false; }
 }
 
+// Missing layout rows are common just after recovery. Only a recognized
+// live harness provides evidence of message support on a new pane.
+function supportsHarnessMessages(session: SessionInfo): boolean {
+  return ["codex", "grok", "claude", "claude-code", "opencode"].includes(session.activity?.harness ?? "");
+}
+
 function supportsMessagesViewForCommand(command?: string): boolean {
   return agentTypeFromCommand(command) !== "none";
 }
@@ -132,6 +138,7 @@ export function useSessionManager() {
   // launch failure and a live close failure can never overwrite each other.
   const [closeError, setCloseError] = useState<ErrorInfo | null>(null);
   const [archiveUndoFailure, setArchiveUndoFailure] = useState<{ sessionId: string; error: ErrorInfo } | null>(null);
+  const [hasSessionBaseline, setHasSessionBaseline] = useState(false);
   const [hydrationError, setHydrationError] = useState<ErrorInfo | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
   const terminalRefs = useRef<Map<string, TerminalPaneHandle>>(new Map());
@@ -145,11 +152,10 @@ export function useSessionManager() {
   panesRef.current = panes;
   const isHydratedRef = useRef(isHydrated);
   isHydratedRef.current = isHydrated;
-  // External creates that land before hydration finishes are buffered, then
-  // flushed once hydration establishes the authoritative baseline. Merging
-  // before that would trip hydratePanes' hydrate-once guard (its setPanes keeps
-  // `prev` whenever prev.length > 0), suppressing the full initial list.
-  const pendingExternalRef = useRef<{ session: SessionInfo; supportsMessagesView: boolean }[]>([]);
+  // Apply lifecycle deltas after the startup snapshot. An end event also
+  // invalidates any earlier snapshot entry for the same session.
+  const pendingExternalRef = useRef(new Map<string, PaneState>());
+  const endedDuringStartup = useRef(new Set<string>());
 
   // Hydrate workspace panes from existing sessions so reload reconnects to
   // durable sessions instead of showing the empty-state landing screen.
@@ -163,10 +169,27 @@ export function useSessionManager() {
           getWorkspaceLayout(),
         ]);
 
-        const sessions = sessionsResult.status === "fulfilled" ? sessionsResult.value : [];
         const layout = layoutResult.status === "fulfilled" ? layoutResult.value : null;
 
         if (canceled) return;
+
+        if (layoutResult.status === "rejected") {
+          logActionFailure("workspace.layout.load", layoutResult.reason, {}, { retrySafeWhenUnclassified: true });
+        }
+        // A layout cannot establish which sessions still exist. Never use a
+        // failed listing to clear roles, activities, panes or pending links.
+        if (sessionsResult.status === "rejected") {
+          setHydrationError(logActionFailure("sessions.list", sessionsResult.reason, {}, { retrySafeWhenUnclassified: true }));
+          return;
+        }
+
+        const sessions = sessionsResult.value.filter(s => !endedDuringStartup.current.has(s.id));
+        const liveSupport = new Map(panesRef.current.map(pane => [pane.session.id, pane.supportsMessagesView]));
+        for (const [id, pane] of pendingExternalRef.current) {
+          if (pane.supportsMessagesView) liveSupport.set(id, true);
+        }
+        const supportsMessages = (session: SessionInfo) =>
+          liveSupport.get(session.id) === true || supportsHarnessMessages(session);
 
         // Deep link: an operator opening a `?session=<id>` link (e.g. a
         // notification tap) should land focused on THAT session rather than the
@@ -180,22 +203,6 @@ export function useSessionManager() {
         // Activity arrives by push afterwards; the list seeds what is true now.
         useSessionActivityStore.getState().hydrate(sessions);
 
-        // Surface per-call failures. Logging always (so a single-call
-        // regression is visible without devtools-on-mobile); the UI banner
-        // fires only when both calls fail, because a single failure usually
-        // means a degraded surface rather than a totally broken hydration
-        // (e.g. layout fetch fails but sessions still render via the
-        // fallback path below).
-        const sessionListError = sessionsResult.status === "rejected"
-          ? logActionFailure("sessions.list", sessionsResult.reason, {}, { retrySafeWhenUnclassified: true })
-          : null;
-        if (layoutResult.status === "rejected") {
-          logActionFailure("workspace.layout.load", layoutResult.reason, {}, { retrySafeWhenUnclassified: true });
-        }
-        if (sessionListError && layoutResult.status === "rejected") {
-          setHydrationError(sessionListError);
-        }
-
         if (sessions.length > 0) {
           // Build a lookup of supports_messages_view from the backend layout
           const layoutSmv = new Map<string, boolean>();
@@ -204,18 +211,23 @@ export function useSessionManager() {
               layoutSmv.set(p.session_id, p.supports_messages_view);
             }
           }
-          setPanes((prev) => (prev.length > 0 ? prev : sessions.map((session) => ({
+          const restored = sessions.map(session => ({
             session,
-            supportsMessagesView: layoutSmv.get(session.id) ?? false,
+            supportsMessagesView: layoutSmv.get(session.id) === true || supportsMessages(session),
             ephemeral: isScratchSession(session.id),
-          }))));
+          }));
+          setPanes(prev => {
+            if (!prev.length) return restored;
+            const known = new Set(prev.map(p => p.session.id));
+            return [...prev, ...restored.filter(p => !known.has(p.session.id))];
+          });
         }
 
         // Sync workspace store from backend layout
         const store = useWorkspaceStore.getState();
         if (layout) {
           // Map backend panes to PaneMetadata
-          const sessionSet = new Set(sessions.map((s) => s.id));
+          const sessionSet = new Map(sessions.map(s => [s.id, supportsMessages(s)]));
           const paneMetadata = layout.panes
             .filter((p) => sessionSet.has(p.session_id))
             .map((p) => ({
@@ -225,7 +237,7 @@ export function useSessionManager() {
               themeId: p.theme_id,
               fontSize: p.font_size,
               groupId: p.group_id,
-              supportsMessagesView: p.supports_messages_view,
+              supportsMessagesView: p.supports_messages_view || sessionSet.get(p.session_id) === true,
               manuallyUnread: p.manually_unread,
             }));
 
@@ -240,7 +252,7 @@ export function useSessionManager() {
                 themeId: store.defaultThemeId,
                 fontSize: store.defaultFontSize,
                 groupId: null,
-                supportsMessagesView: false,
+                supportsMessagesView: supportsMessages(session),
                 manuallyUnread: false,
               };
               paneMetadata.push(newPane);
@@ -251,6 +263,7 @@ export function useSessionManager() {
                 theme_id: newPane.themeId,
                 font_size: newPane.fontSize,
                 sort_order: paneMetadata.length - 1,
+                supports_messages_view: newPane.supportsMessagesView,
               }).catch((error: unknown) => {
                 logActionFailure("workspace.layout.pane.initialize", error, { session_id: session.id });
               });
@@ -264,7 +277,7 @@ export function useSessionManager() {
           // after a reload already satisfies the block invariant.
           if (store.panes.length === 0) useWorkspaceStore.setState({
             panes: orderPanesByGroupBlocks(paneMetadata),
-            activePane: deepLinkSession || layout.active_pane || paneMetadata[0]?.sessionId || null,
+            activePane: deepLinkSession || (sessionSet.has(layout.active_pane) ? layout.active_pane : null) || paneMetadata[0]?.sessionId || null,
             groups: layout.groups.map((g) => ({
               id: g.id,
               name: g.name,
@@ -300,7 +313,6 @@ export function useSessionManager() {
           useWorkspaceStore.getState().setRoles([...hydratedRoles, ...localOnly]);
         } else if (sessions.length > 0 && store.panes.length === 0) {
           // Fallback: no layout from backend, build from sessions.
-          // Without layout data, supportsMessagesView defaults to false.
           useWorkspaceStore.setState({
             panes: sessions.map((s) => ({
               sessionId: s.id,
@@ -309,12 +321,14 @@ export function useSessionManager() {
               themeId: store.defaultThemeId,
               fontSize: store.defaultFontSize,
               groupId: null,
-              supportsMessagesView: false,
+              supportsMessagesView: supportsMessages(s),
               manuallyUnread: false,
             })),
             activePane: deepLinkSession || sessions[0]?.id || null,
           });
         }
+
+        setHasSessionBaseline(true);
 
         // Consume the deep link so a reload / manual pane switch isn't pulled
         // back to it. Done once, only when we actually applied it.
@@ -399,7 +413,15 @@ export function useSessionManager() {
       if (opts?.ephemeral) {
         try { sessionStorage.setItem(scratchKey(session.id), "1"); } catch { /* storage is optional */ }
       }
-      setPanes((prev) => [...prev, { session, supportsMessagesView: supportsMessagesViewForCommand(command), ephemeral: opts?.ephemeral }]);
+      setPanes(prev => {
+        // The server can publish session.created before the create RPC returns.
+        const pane = { session, supportsMessagesView: supportsMessagesViewForCommand(command), ephemeral: opts?.ephemeral };
+        const index = prev.findIndex(item => item.session.id === session.id);
+        if (index < 0) return [...prev, pane];
+        const next = prev.slice();
+        next[index] = { ...pane, supportsMessagesView: pane.supportsMessagesView || Boolean(prev[index]?.supportsMessagesView) };
+        return next;
+      });
       return session;
     } catch (err) {
       setCreateError(logActionFailure("sessions.create", err));
@@ -502,7 +524,8 @@ export function useSessionManager() {
   const mergeExternalSession = useCallback(
     (session: SessionInfo, supportsMessagesView = false) => {
       if (!isHydratedRef.current) {
-        pendingExternalRef.current.push({ session, supportsMessagesView });
+        endedDuringStartup.current.delete(session.id);
+        pendingExternalRef.current.set(session.id, { session, supportsMessagesView });
         return;
       }
       applyExternalMerge(session, supportsMessagesView);
@@ -516,9 +539,9 @@ export function useSessionManager() {
   useEffect(() => {
     if (!isHydrated) return;
     const pending = pendingExternalRef.current;
-    if (pending.length === 0) return;
-    pendingExternalRef.current = [];
-    for (const item of pending) applyExternalMerge(item.session, item.supportsMessagesView);
+    endedDuringStartup.current.clear();
+    for (const item of pending.values()) applyExternalMerge(item.session, item.supportsMessagesView);
+    pending.clear();
   }, [isHydrated, applyExternalMerge]);
 
   // endExternalSession drops a session that was deleted/terminated elsewhere.
@@ -530,9 +553,12 @@ export function useSessionManager() {
   // other pane is removed and its local resources released. No deleteSession
   // call: the session is already gone server-side.
   const endExternalSession = useCallback((sessionId: string) => {
-    if (!panesRef.current.some((p) => p.session.id === sessionId)) return;
+    if (!isHydratedRef.current) {
+      pendingExternalRef.current.delete(sessionId);
+      endedDuringStartup.current.add(sessionId);
+    }
     if (useWorkspaceStore.getState().activePane === sessionId) return;
-    setPanes((prev) => prev.filter((p) => p.session.id !== sessionId));
+    setPanes(prev => prev.some(p => p.session.id === sessionId) ? prev.filter(p => p.session.id !== sessionId) : prev);
     terminalRefs.current.delete(sessionId);
     ttsPlaybackRegistry.stop(sessionId);
   }, []);
@@ -706,6 +732,7 @@ export function useSessionManager() {
   return {
     panes,
     isHydrated,
+    hasSessionBaseline,
     isCreating,
     createError,
     hydrationError,

@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -204,23 +206,39 @@ func TestConversationHub_BackpressureDropsAndSignalsResync(t *testing.T) {
 		t.Fatal("expected at least one drop after overflow")
 	}
 	select {
-	case sid := <-sub.resync:
-		if sid != "sX" {
-			t.Fatalf("expected resync session id sX, got %q", sid)
+	case <-sub.resync:
+		if ids := h.takeMissed(sub); !slices.Equal(ids, []string{"sX"}) {
+			t.Fatalf("missed sessions %v", ids)
 		}
 	default:
 		t.Fatal("expected resync signal after overflow")
 	}
 }
 
-func TestConversationHub_RetainedSessionIDsDistinct(t *testing.T) {
+func TestConversationHub_OverflowPreservesQuietPane(t *testing.T) {
 	h := NewConversationHub()
-	h.Publish(testEnvelope("a"))
-	h.Publish(testEnvelope("b"))
-	h.Publish(testEnvelope("a"))
-	ids := h.RetainedSessionIDs()
-	if len(ids) != 2 {
-		t.Fatalf("expected 2 distinct session ids, got %d: %v", len(ids), ids)
+	sub, _, _ := h.Subscribe(0)
+	defer h.Unsubscribe(sub)
+	for range 3 * hubSubscriberBuffer {
+		h.Publish(testEnvelope("busy"))
+	}
+	h.Publish(testEnvelope("quiet"))
+	if len(sub.resync) != 1 {
+		t.Fatal("expected one coalesced wakeup")
+	}
+	<-sub.resync
+	if got := h.takeMissed(sub); !slices.Equal(got, []string{"busy", "quiet"}) {
+		t.Fatalf("lost quiet pane: %v", got)
+	}
+	for i := range hubSubscriberBuffer + 1 {
+		h.Publish(testEnvelope(strconv.Itoa(i)))
+	}
+	if len(sub.resync) != 1 {
+		t.Fatal("missing global wakeup")
+	}
+	<-sub.resync
+	if got := h.takeMissed(sub); !slices.Equal(got, []string{""}) {
+		t.Fatalf("expected global repair, got %v", got)
 	}
 }
 

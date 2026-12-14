@@ -6,8 +6,8 @@
  */
 
 import { useEffect, useState } from "react";
-import { Input } from "../ui/input";
-import { Select } from "../ui/select";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { selectors } from "../../consts/selectors";
 import type { BacklogStatus } from "../../types";
 import type { ExecutionLimits } from "../../types";
@@ -96,7 +96,7 @@ export function BacklogFormDetailsSection({
             onClearError();
           }}
           placeholder="Describe the task, goals, and constraints..."
-          className="mt-2 w-full rounded-lg border border-white/10 bg-slate-800/50 px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+          className="mt-2 w-full rounded-lg border border-white/10 bg-app-surface-muted/50 px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
           rows={4}
           data-testid={selectors.backlogForm.descriptionInput}
           disabled={isSubmitting}
@@ -131,6 +131,7 @@ export function BacklogFormDetailsSection({
             <div className="mt-2">
               <Select
                 id="backlog-form-status"
+                options={STATUS_OPTIONS.map((value) => ({ value, label: value.replace(/_/g, " ") }))}
                 value={status}
                 onChange={(e) => {
                   onFieldChange("status", e.target.value as BacklogStatus);
@@ -138,19 +139,13 @@ export function BacklogFormDetailsSection({
                 }}
                 data-testid={selectors.backlogForm.statusSelect}
                 disabled={isSubmitting}
-              >
-                {STATUS_OPTIONS.map((option) => (
-                  <option key={option} value={option}>
-                    {option.replace(/_/g, " ")}
-                  </option>
-                ))}
-              </Select>
+              />
             </div>
           </div>
         ) : (
-          <div className="flex flex-col justify-end text-sm text-slate-400">
+          <div className="flex flex-col justify-end text-sm text-app-muted-foreground">
             <span className="font-medium text-slate-300">Status</span>
-            <span className="mt-2 rounded-lg border border-white/10 bg-slate-800/50 px-4 py-2">Backlog</span>
+            <span className="mt-2 rounded-lg border border-white/10 bg-app-surface-muted/50 px-4 py-2">Backlog</span>
           </div>
         )}
       </div>
@@ -221,20 +216,17 @@ export function BacklogFormDetailsSection({
         <div className="mt-2">
           <Select
             id="backlog-form-effort"
+            options={[
+              { value: "", label: "-- None --" },
+              ...["XS", "S", "M", "L", "XL"].map((value) => ({ value, label: value })),
+            ]}
             value={effort ?? ""}
             onChange={(e) => {
               onFieldChange("effort", e.target.value);
               onClearError();
             }}
             disabled={isSubmitting}
-          >
-            <option value="">-- None --</option>
-            <option value="XS">XS</option>
-            <option value="S">S</option>
-            <option value="M">M</option>
-            <option value="L">L</option>
-            <option value="XL">XL</option>
-          </Select>
+          />
         </div>
       </div>
 
@@ -285,19 +277,24 @@ export function BacklogFormDetailsSection({
       <section className="space-y-4 rounded-lg border border-cyan-300/15 bg-cyan-300/[0.03] p-4" aria-label="Execution">
         <div>
           <h3 className="text-sm font-semibold text-slate-100">Execution</h3>
-          <p className="mt-1 text-xs leading-5 text-slate-400">These reviewed fields control the unattended route. Editing them invalidates plan acceptance and requires review again.</p>
+          <p className="mt-1 text-xs leading-5 text-app-muted-foreground">These reviewed fields control the unattended route. Editing them invalidates plan acceptance and requires review again.</p>
         </div>
         <div>
           <label htmlFor="backlog-form-execution-strategy" className="text-sm font-medium text-slate-300">Execution strategy</label>
-          <Select id="backlog-form-execution-strategy" value={executionMode ?? "sliced"} onChange={(e) => { onFieldChange("executionMode", e.target.value); onClearError(); }} disabled={isSubmitting}>
-            {strategies.length === 0 && <option value={executionMode ?? "sliced"}>{executionMode ?? "sliced"}</option>}
-            {strategies.map((option) => <option key={option.id} value={option.id}>{option.display_name || option.id}</option>)}
-          </Select>
+          <Select
+            id="backlog-form-execution-strategy"
+            options={strategies.length === 0
+              ? [{ value: executionMode ?? "sliced", label: executionMode ?? "sliced" }]
+              : strategies.map(({ id, display_name }) => ({ value: id, label: display_name || id }))}
+            value={executionMode ?? "sliced"}
+            onChange={(e) => { onFieldChange("executionMode", e.target.value); onClearError(); }}
+            disabled={isSubmitting}
+          />
         </div>
         <div>
           <p className="text-sm font-medium text-slate-300">Reviewed execution limits</p>
           <div className="mt-2 grid gap-3 sm:grid-cols-2">
-            {LIMIT_FIELDS.map(({ key, label }) => <label key={key} className="text-xs text-slate-400">{label}
+            {LIMIT_FIELDS.map(({ key, label }) => <label key={key} className="text-xs text-app-muted-foreground">{label}
               <Input type="number" min={0} value={executionLimits?.[key] ?? ""} placeholder={String(DEFAULT_LIMITS[key])} onChange={(e) => { onFieldChange("executionLimits", { ...DEFAULT_LIMITS, ...(executionLimits ?? {}), [key]: Number(e.target.value) || 0 }); onClearError(); }} disabled={isSubmitting} />
             </label>)}
           </div>

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ConversationEvent } from "../api/conversation";
-import { getFirstUnreadReply, getSessionRefetchSinceSequence, getSessionUnreadCount, useConversationStore } from "./useConversationStore";
+import { getFirstUnreadReply, getFirstUnreadReplyEvent, getSessionRefetchSinceSequence, getSessionUnreadCount, useConversationStore } from "./useConversationStore";
 
 const cursor = { lastSeenSequence: 0, lastListenedSequence: 0 };
 
@@ -19,6 +19,37 @@ const since = () => getSessionRefetchSinceSequence(useConversationStore.getState
 
 describe("refetch point for a paged (windowed) session", () => {
   beforeEach(() => { useConversationStore.setState({ sessions: {} }); });
+
+  it("reconciles a live work fragment covered by the first history page", () => {
+    const store = useConversationStore.getState();
+    store.appendEvent({ ...range(3, 3)[0]!, kind: "tool_call" });
+    store.hydrateSession("s", [
+      range(1, 1)[0]!,
+      { ...range(3, 3)[0]!, id: "work-2", kind: "work",
+        work: { fromSequence: 2, toSequence: 3, toolCalls: 2, toolResults: 0, reasoning: 0, context: 0 } },
+    ], cursor, { oldestSequence: 1, hasOlder: false, totalCount: 3 });
+    expect(useConversationStore.getState().sessions.s?.events.map(row => row.id)).toEqual(["e1", "work-2"]);
+    expect(since()).toBe(3);
+  });
+
+  it("only previews a retained main-thread reply matching both receipt coordinates", () => {
+    const store = useConversationStore.getState();
+    const reply = range(1, 1)[0]!;
+    store.hydrateSession("s", [reply], cursor, {
+      oldestSequence: 1, totalCount: 1, hasOlder: false,
+      unreadReplies: { count: 1, firstEventId: reply.id, firstSequence: reply.sequence, throughSequence: 1 },
+    });
+    const session = useConversationStore.getState().sessions.s!;
+    expect(getFirstUnreadReplyEvent(session)).toEqual(reply);
+    for (const other of [
+      { ...reply, id: "unrelated" },
+      { ...reply, sequence: 2 },
+      { ...reply, threadId: "side-thread" },
+      { ...reply, role: "user" as const },
+    ]) {
+      expect(getFirstUnreadReplyEvent({ ...session, events: [other] })).toBeUndefined();
+    }
+  });
 
   it("keeps a whole-session unread position through a historical window and a live replay", () => {
     const store = useConversationStore.getState();

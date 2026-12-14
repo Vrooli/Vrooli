@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -20,10 +19,10 @@ import (
 	"test-genie/internal/shared/stringmaps"
 
 	"github.com/vrooli/freshness-go/treedigest"
+	vroolicli "github.com/vrooli/vrooli-cli-go"
 	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	validationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/validation"
-	"google.golang.org/protobuf/encoding/protojson"
 )
 
 type IdentityResolver interface {
@@ -172,15 +171,12 @@ func (r *ContentIdentityResolver) WithControlPlaneInputs() *ContentIdentityResol
 		// unresolved-input receipt.
 		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, "vrooli", "scenario", "freshness", scenario, "--inputs", "--json")
-		cmd.Dir = r.repoRoot
-		output, err := cmd.Output()
+		response, err := vroolicli.New().ScenarioFreshness(ctx, scenario,
+			vroolicli.WithFreshnessInputs(),
+			vroolicli.WithFreshnessPath(filepath.Join(r.repoRoot, "scenarios", scenario)),
+		)
 		if err != nil {
 			return nil, fmt.Errorf("control-plane input resolution for %s: %w", scenario, err)
-		}
-		response := &cliv1.ScenarioFreshnessResponse{}
-		if err := protojson.Unmarshal(output, response); err != nil {
-			return nil, err
 		}
 		if !response.GetSuccess() || response.GetScenario() != scenario || response.GetInputs() == nil {
 			return nil, fmt.Errorf("control plane returned no authoritative inputs for %s", scenario)

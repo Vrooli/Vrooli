@@ -38,7 +38,7 @@ export function DecisionsInboxButton({
       type="button"
       onClick={onOpen}
       className={cn(
-        "flex items-center gap-1 rounded p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200",
+        "flex items-center gap-1 rounded p-1.5 text-app-muted-foreground transition-colors hover:bg-app-surface-muted hover:text-slate-200",
         className,
       )}
       aria-label={label}

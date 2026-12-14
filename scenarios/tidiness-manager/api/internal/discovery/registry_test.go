@@ -233,11 +233,11 @@ func TestGraphEvidenceExcludesTestsGeneratedEscapesAndDuplicateNodes(t *testing.
 		return testutil.GraphNode(path, "old", path, map[string]string{"signature": "func()", "start_line": "2", "end_line": "10"})
 	}
 	report := testutil.GraphReport("/repo/scenarios/demo",
-		testutil.GraphUnit{ID: "api", Language: "go", RootPath: "/repo/scenarios/demo/api", Nodes: []*common.CodeGraphNode{node("a.go"), node("a.go"), node("a_test.go"), node("x.pb.go"), node("vendor/a.go"), node("generated/a.go"), node("../../escape.go"), node("/elsewhere/a.go")}},
+		testutil.GraphUnit{ID: "api", Language: "go", RootPath: "/repo/scenarios/demo/api", Nodes: []*common.CodeGraphNode{node("a.go"), node("a.go"), node("a_test.go"), node("x.pb.go"), node("gen/go/example/v1/example.connect.go"), node("gen/go/example/v1/handwritten.go"), node("vendor/a.go"), node("generated/a.go"), node("../../escape.go"), node("/elsewhere/a.go")}},
 		testutil.GraphUnit{ID: "escaped", Language: "go", RootPath: "/repo/scenarios/other", Nodes: []*common.CodeGraphNode{node("a.go")}},
 	)
 	symbols, warnings, _ := graphSymbolsWithLanguageFilesFromIndex(factgraph.NewIndex(report), false)
-	if len(symbols) != 1 || symbols[0].path != "api/a.go" {
+	if len(symbols) != 2 || symbols[0].path != "api/a.go" || symbols[1].path != "api/gen/go/example/v1/handwritten.go" {
 		t.Fatalf("unsafe or duplicate evidence admitted: %+v", symbols)
 	}
 	if len(warnings) != 3 || !strings.Contains(strings.Join(warnings, " "), "outside target") {

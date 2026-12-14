@@ -28,9 +28,10 @@ interface MessagesPaneStatusLineProps {
 export default function MessagesPaneStatusLine({ status }: MessagesPaneStatusLineProps) {
   if (!status) return null;
 
+  const waiting = status.kind === "disconnected" || status.kind === "pending";
   const icon =
     status.kind === "error" ? <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
-      : status.kind === "disconnected" ? <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden="true" />
+      : waiting ? <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden="true" />
         : <Check className="h-3 w-3 shrink-0" aria-hidden="true" />;
 
   return (
@@ -42,7 +43,7 @@ export default function MessagesPaneStatusLine({ status }: MessagesPaneStatusLin
       className={cn(
         "flex items-center gap-1.5 px-2 py-1 text-[11px] leading-none",
         status.kind === "error" && "text-wc-error-text",
-        status.kind === "disconnected" && "text-wc-text-secondary",
+        waiting && "text-wc-text-secondary",
         status.kind === "success" && "text-wc-text-muted",
       )}
     >

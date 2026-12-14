@@ -1,8 +1,8 @@
 import { forwardRef, type InputHTMLAttributes, type ReactNode } from "react";
 import { Search, X } from "lucide-react";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { Input } from "@vrooli/react-component-library/Input/1";
-import { InputGroup } from "@vrooli/react-component-library/InputGroup";
+import { InputGroup } from "@vrooli/react-component-library/InputGroup/1";
 import { cn } from "../lib/classnames";
 
 export interface SearchFieldProps
@@ -63,12 +63,11 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
     <InputGroup
       shape={shape}
       size={size}
-      className={cn("min-w-0", className)}
+      className={cn(
+        "min-w-0 bg-[color-mix(in_srgb,var(--color-surface-raised)_80%,transparent)] backdrop-blur-[4px]",
+        className,
+      )}
       testId={groupTestId ?? `${testId}-group`}
-      style={{
-        background: "color-mix(in srgb, var(--color-surface-raised) 80%, transparent)",
-        backdropFilter: "blur(4px)",
-      }}
     >
       <InputGroup.Adornment side="leading">
         <Search aria-hidden />

@@ -108,12 +108,17 @@ func (s *FileStore) LoadAll(kinds []BacklogKind) ([]BacklogItem, error) {
 
 			if d.IsDir() && path != kindDir {
 				specPath := filepath.Join(path, "spec.json")
-				if _, err := os.Stat(specPath); err == nil {
-					item, err := s.LoadItemFromPath(kind, specPath)
-					if err == nil {
-						items = append(items, item)
+				if _, err := os.Lstat(specPath); err != nil {
+					if os.IsNotExist(err) {
+						return fs.SkipDir
 					}
+					return fmt.Errorf("inspect backlog item %s/%s: %w", kind, filepath.Base(path), err)
 				}
+				item, err := s.LoadItemFromPath(kind, specPath)
+				if err != nil {
+					return fmt.Errorf("load backlog item %s/%s: %w", kind, filepath.Base(path), err)
+				}
+				items = append(items, item)
 				return fs.SkipDir
 			}
 			return nil

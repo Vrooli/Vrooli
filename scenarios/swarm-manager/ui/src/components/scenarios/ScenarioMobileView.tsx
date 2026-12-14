@@ -89,7 +89,7 @@ export function ScenarioMobileView({
         <Button
           variant="ghost" data-swarm-outline="true"
           size="sm"
-          className="h-9 w-9 rounded-md border-transparent bg-transparent p-0 hover:bg-slate-800/70"
+          className="h-9 w-9 rounded-md border-transparent bg-transparent p-0 hover:bg-app-surface-muted/70"
           onClick={onClose}
           aria-label="Close scenario details"
         >
@@ -97,14 +97,14 @@ export function ScenarioMobileView({
         </Button>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-slate-100">{scenario.displayName}</p>
-          <p className="truncate text-xs text-slate-400">
+          <p className="truncate text-xs text-app-muted-foreground">
             {capitalize(scenario.status)} · P{scenario.priority}
           </p>
         </div>
         <Button
           variant="ghost" data-swarm-outline="true"
           size="sm"
-          className="h-9 rounded-lg border-slate-700/80 bg-slate-900/45 px-3 text-xs font-medium text-slate-100 hover:bg-slate-800/70"
+          className="h-9 rounded-lg border-slate-700/80 bg-slate-900/45 px-3 text-xs font-medium text-slate-100 hover:bg-app-surface-muted/70"
           onClick={onShowActionsSheet}
           aria-label="Open scenario actions"
         >
@@ -113,7 +113,7 @@ export function ScenarioMobileView({
         <Button
           variant="ghost" data-swarm-outline="true"
           size="sm"
-          className="h-9 w-9 rounded-md border-transparent bg-transparent p-0 hover:bg-slate-800/70"
+          className="h-9 w-9 rounded-md border-transparent bg-transparent p-0 hover:bg-app-surface-muted/70"
           onClick={() => setMobileDangerExpanded((prev) => !prev)}
           aria-label={mobileDangerExpanded ? "Hide danger section" : "Show danger section"}
         >
@@ -172,7 +172,7 @@ export function ScenarioMobileView({
                     <XCircle className="h-4 w-4 text-slate-500" />
                   )}
                 </div>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-app-muted-foreground">
                   Treat this scenario as a new project without existing code base
                 </p>
               </div>
@@ -215,7 +215,7 @@ export function ScenarioMobileView({
           </button>
           {mobileDangerExpanded && (
             <div className="space-y-3 pb-3">
-              <p className="text-sm text-slate-400">
+              <p className="text-sm text-app-muted-foreground">
                 Permanently remove this scenario from the catalog. This action cannot be undone.
               </p>
               <Button

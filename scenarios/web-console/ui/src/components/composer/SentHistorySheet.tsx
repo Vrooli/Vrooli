@@ -58,7 +58,7 @@ export function SentHistorySheet({ open, entries, onClose, onInsert, onSend, onC
       avoidKeyboard
       contentPadding="none"
       subheader={entries.length > 0 ? (
-        <div style={{ paddingInline: "var(--space-md)", paddingBlock: "var(--space-sm)" }}>
+        <div className="px-[var(--space-md)] py-[var(--space-sm)]">
           <SearchField
             testId="sent-history-filter"
             groupTestId="sent-history-filter-group"

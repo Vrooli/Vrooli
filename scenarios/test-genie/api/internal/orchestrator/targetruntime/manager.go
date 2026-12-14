@@ -19,6 +19,7 @@ import (
 
 	"github.com/vrooli/api-core/demand"
 	"github.com/vrooli/api-core/discovery"
+	repocontract "github.com/vrooli/repo-contract-go"
 	"test-genie/internal/shared"
 )
 
@@ -485,7 +486,11 @@ type processRecord struct {
 }
 
 func (m *Manager) readRecords() ([]processRecord, error) {
-	processDir := filepath.Join(m.Home, ".vrooli", "processes", "scenarios", m.Name)
+	processes, err := repocontract.RuntimeHomeEntryPath(m.Home, repocontract.HomeKeyProcesses)
+	if err != nil {
+		return nil, fmt.Errorf("resolve process records: %w", err)
+	}
+	processDir := filepath.Join(processes, "scenarios", m.Name)
 	files, err := filepath.Glob(filepath.Join(processDir, "*.json"))
 	if err != nil {
 		return nil, err

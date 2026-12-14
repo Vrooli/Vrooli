@@ -9,11 +9,56 @@ is lost or recreate it manually.
 
 There are three continuity modes:
 
-- **Normal restart recovery (automatic).** API restarts but the host and tmux server stay alive. `Recover()` re-attaches to surviving `wc-<id>` tmux sessions, status stays `live`, the user sees no interruption.
+- **Normal restart recovery (automatic).** API restarts but the host and tmux server stay alive. `Recover()` re-attaches to surviving `wc-<id>` tmux sessions, and keeps their status `live`. A disconnected client, failed attach, or unreadable tmux inventory leaves the session available for the watchdog to retry. A missing server or a successful inventory showing no running panes qualifies for crash recovery. A retained pane can still display scrollback after its process exits. Maintenance inventory includes these panes even when automatic recovery skips them.
 - **Crash recovery (one CLI call).** After a host reboot or tmux server loss, the tmux session is gone but its DB row is preserved with `status='awaiting_recovery'`, agent identity (`agent_type`, `agent_session_id`, `cwd`, `last_rollout_path`), and `orphaned_at`. Run `web-console session recover <id>` to spawn a fresh persistent pane, copy the per-session `CODEX_HOME`, carry over the prior conversation history, and submit the resume command. This does not restore an interrupted turn or prove the provider accepted the command; inspect the new pane.
 - **Deliberate archive and reopen.** Closing a pane sets `archived_at`, stops its process, and preserves its row, pane identity, and conversation. The archive drawer searches retained messages and shows whether the entry is `Reopenable`, `Read-only`, or has `Nothing to restore`. Reopen uses the same recovery workflow and idempotency contract as crash recovery.
 
-This guide covers the supported (CLI-driven) flow. The legacy manual procedure lives in the appendix for the case where the API itself is broken.
+The live Codex transcript reader treats a matching `event_msg` followed
+immediately by a single-message `response_item` as one delivery. Other repeated
+text can represent separate messages. For newly indexed rows the reader uses
+the rollout filename, item ID (or byte position) and block number to recognize
+a replay even after the file moves to a replacement home. If a checkpoint falls
+between the two records, the reader looks back up to 256 KiB for the preceding
+event. A transcript position cannot authorize a managed thread fork. Previously
+stored rows without those identifiers are not retroactively matched.
+
+Grok recovery requires the original private `updates.jsonl` path and a matching
+session ID in the adjacent `summary.json`. The replacement gets its own
+`GROK_HOME` with that conversation and its transcript checkpoint. Other
+conversations stay in the original home. If the saved identity cannot be
+verified, retained messages remain readable and resume is unavailable.
+Messages keeps saved history readable and shows a waiting status until a
+complete new update names the original Grok session. Grok may stay silent
+until the next turn. A different session ID leaves resume unconfirmed.
+The reader rechecks on new messages without polling an idle Grok session.
+
+To verify a local Grok version, run the following from `scenarios/web-console/api`
+with the absolute path to its native executable. The test uses temporary homes
+and a simulated model on loopback. It checks that the follow-up request contains
+both sides of the original exchange and that the already running transcript
+reader receives the second turn.
+
+```sh
+WC_TEST_GROK_BINARY=/absolute/path/to/grok go test . -run '^TestNativeGrokRecoveryRoundTrip$' -count=1 -timeout=75s
+```
+
+At startup, Web Console attaches up to four existing tmux terminals at once.
+Each becomes available as soon as it registers. Failed attachments retry in
+rounds after shared delays of 0.5, 1 and 2 seconds. The 3.5 seconds total
+covers retry delays only. Time spent waiting for tmux commands and loading
+metadata adds to that time. The watchdog retries detached live rows after
+startup. Explicit archive recovery launches replacement processes separately.
+
+
+### Recover from Session archive
+
+Open **Session archive** and choose **Interrupted**. Use **Sessions** to filter locally by name, agent, group, directory, archive note or session ID. Words can match different fields. For example, `codex invoices` finds a Codex pane in an invoices directory. To search saved message bodies across the archive, switch to **Text**.
+
+Select a session to review the transcript, see why recovery may be unavailable, and choose **Resume** or **Dismiss**. Dismissing keeps the saved history. A request to resume can still require sign-in or attention in the replacement terminal.
+
+**Resume all** counts only eligible sessions matching the current filters. **Dismiss all** includes every matching interrupted session. Both ask for confirmation and include matches beyond the current screen. Requests run one at a time. **Stop after this session** lets the in-flight request finish and skips the remaining requests. A failed row keeps its error so you can retry it individually.
+
+The following sections cover the CLI and provider behavior. The appendix covers manual recovery when the API is unavailable.
 
 ### Managed Codex app-server panes
 
@@ -21,7 +66,25 @@ On shutdown, Web Console closes managed app-server transports and preserves
 their session metadata. At startup it reloads eligible live sessions using the
 exact stored native thread ID. The last observed turn activity is persisted
 separately from lifecycle status. A legacy row with no activity evidence is
-unknown.
+unknown. The session list carries the last verified turn and the parent
+thread of a fork across restarts.
+
+Web Console allows 45 seconds for each managed Codex startup handshake,
+or less if the caller has an earlier deadline. A timeout retires the
+unregistered child process so other sessions can recover. A successful
+handshake transfers the process to the pane before the request ends.
+
+To check the installed provider from the scenario's `api/` directory, set
+`WC_TEST_CODEX_EXECUTABLE` to the absolute path of the binary and run
+`go test . -run '^TestNativeCodexRecoveryRoundTrip$' -count=1`. The test uses
+temporary default and explicitly configured homes. Both reopen a synthetic
+21-day-old thread twice, close and reopen the SQLite database between boots,
+and verify the last completed turn with `thread/read`. The explicit home
+also starts a turn after each recovery against a loopback Responses fixture.
+The second request must contain the first reply. The test checks that the
+conversation store retains both exchanges and each new message reaches the
+HTTP event stream with the same ID and sequence. The managed Codex check
+leaves remote inference, browser rendering and terminal recovery untested.
 
 Reloading a thread restores access to its conversation. Codex can start a
 fresh turn for a persisted active goal. Preserve the exact native thread,
@@ -51,6 +114,36 @@ release the fence after a warm abort or a reboot.
 Host drain waits for ordinary running turns and blocks unsupported PTYs,
 input waits, and ambiguous recovery state. Eligible native goals retain
 their durable state and continue through Codex after restart.
+
+## Verify message delivery after recovery
+
+Run the following from the Web Console API directory on Linux with the
+four installed executable paths exported as `WC_TEST_CLAUDE_BINARY`,
+`WC_TEST_CODEX_EXECUTABLE`, `WC_TEST_GROK_BINARY` and `WC_TEST_OPENCODE_BINARY`.
+Use absolute paths. A skipped provider has no verified result.
+
+```bash
+go test . -run '^Test(RecoveryStreamMatchesStoredTurn|NativeOpenCodeInteractiveRecovery|Native(Claude|Codex|Grok|OpenCode)RecoveryRoundTrip)$' -v -count=1 -timeout=4m
+```
+
+The native tests use temporary homes and loopback model fixtures.
+For each resumed turn the test opens Web Console's HTTP event stream
+before sending the prompt. It compares both messages with the stored
+turn and the Messages history projection, disconnects, then reconnects
+with the prompt's event ID. The reply must replay with its original ID.
+A capture-status notification can arrive before the first message.
+
+`TestRecoveryStreamMatchesStoredTurn` also runs without native binaries.
+It exercises the stream and history comparison with a synthetic turn.
+These checks use the HTTP handler directly and exclude the deployed
+proxy, authentication middleware and browser rendering.
+
+To include browser delivery and reload, switch to the UI directory.
+Run `python3 tests/e2e/stream-recovery.py --check-native` to inspect
+installed agents. The four variables are optional overrides here. Run
+`python3 tests/e2e/stream-recovery.py --native`. See the
+[browser probe guide](../../ui/tests/e2e/README.md#native-conversation-recovery-in-chromium)
+for prerequisites and coverage.
 
 ## Quick Triage
 
@@ -105,20 +198,26 @@ web-console session list-recoverable
 web-console session recover 8a10aa94-29d1-472d-a910-7a5548a7ca35
 # Recovered 8a10aa94 -> 30563c58
 # Agent: codex
-# Pasted: codex --yolo resume 019dfdf4-a8d6-7e10-aee2-6b6bd6d495a6
+# Pasted: codex resume 019dfdf4-a8d6-7e10-aee2-6b6bd6d495a6
 # CODEX_HOME copied: true
 ```
 
 What `recover` does, in order:
 
-1. Validates the row is `awaiting_recovery` and has enough agent identity to reattach (codex requires nothing more; claude requires a non-empty `agent_session_id`).
-2. Creates a fresh `backend=persistent` pane inheriting `shell`, `cols`, `rows`, and `policy` from the orphan.
-3. For codex panes, only the session-owned rollout tree is copied into the new pane's path. Shared configuration and regenerable runtime state are recreated or linked by the agent launcher; recovery does not duplicate the whole home.
-4. Copies the orphan's conversation history (`conversation_sessions` cursor + all `conversation_events`) onto the new session id, preserving sequence numbers and per-event playback/consumption state so the **messages view is populated on reattach** instead of starting empty. A copy failure aborts recovery and is recorded as a failed lifecycle receipt; the original source remains available for a retry.
+1. Checks the source state and resolves the provider session ID. Codex requires a native thread ID or a legacy agent session ID.
+2. Creates a persistent pane with the original shell, dimensions and policy. When the source has a private Codex home, the replacement shell receives the new private path in `CODEX_HOME`.
+3. Drains existing transcript readers for the old pane. This also covers Claude, where the replacement uses the same transcript path. Copies conversation events, thread metadata and playback cursors before exposing copied rollout files to the message reader. A copy failure leaves the source available for retry.
+4. For private homes, copies durable Codex state, including goal data and rollouts. Each copied rollout inherits its source checkpoint when available. The reader follows the recorded root rollout even when its creation date is older than the two-day discovery window. Without a checkpoint, the reader backfills from the start of the file.
 5. Pastes the appropriate resume command into the new pane:
-   - `codex --yolo resume <agent_session_id>` (or `--last` if id is empty)
-   - `claude --resume <agent_session_id> --dangerously-skip-permissions`
+   - `codex resume <thread_id>` uses the native thread ID or legacy agent session ID. Missing identity leaves the source intact for reconciliation.
+   - `claude --resume <agent_session_id>`
 6. Marks the orphan row `dismissed` with `recovered_into=<new_session_id>`.
+
+Terminal recovery carries recognized leading model, profile, effort, sandbox and approval options from supported Codex launch commands. It only adds `--yolo` or Claude’s `--dangerously-skip-permissions` when explicitly recorded in a recognized launch. Check custom wrappers and unrecognized options before continuing work.
+
+The receipt confirms terminal input delivery. For a private Codex home, recovery first verifies the recorded rollout and its root before creating a pane. When the private home is absent, recovery can also resolve the original thread in `~/.codex/sessions`. It binds the replacement directly to the shared home, retaining the goal store. It refuses a second Web Console recovery targeting the same active rollout. Only a per-pane verification file goes into Web Console’s `codex-bindings` directory. Archive pruning never owns the shared Codex file.
+
+Messages separately checks the first 256 KiB appended after recovery preparation. A matching `thread_settings_applied` event or a fresh turn start on the verified rollout clears the waiting indicator. After 45 seconds without evidence, Messages asks you to inspect the terminal. Refresh after resolving any sign-in or startup prompt. External launchers without a locally resolved rollout and other CLIs lack this confirmation check. A replacement terminal has transcript-only control. The original launch descriptor stays on the source row. Only a managed provider handshake can establish a new native owner.
 
 Recovery is idempotent on `X-Idempotency-Key`. The on-disk `CODEX_HOME` of the orphan is preserved even after dismiss; only the DB row transitions to `dismissed`.
 
@@ -307,7 +406,7 @@ The simplest path is a Python WebSocket client; see the script template at the e
 
 ```bash
 codex_session=<from A.1>
-echo "codex --yolo resume $codex_session"
+echo "codex resume $codex_session"
 ```
 
 For Claude, prefer `claude --resume <id>` over `--continue` — guessing the latest project is unsafe.
@@ -320,7 +419,7 @@ while True:
     msg = json.loads(ws.recv())
     if msg.get("type") == "session_ready":
         break
-ws.send(json.dumps({"type": "stdin", "data": "codex --yolo resume <id>\n"}))
+ws.send(json.dumps({"type": "stdin", "data": "codex resume <id>\n"}))
 ws.close()
 ```
 

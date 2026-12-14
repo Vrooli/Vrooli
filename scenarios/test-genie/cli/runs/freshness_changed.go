@@ -18,7 +18,7 @@ import (
 	runspb "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/runs"
 )
 
-// `runs freshness --changed` is the advisory fan-out mode: it maps the repo's
+// `runs freshness-changed` is the advisory fan-out mode: it maps the repo's
 // current git change-set to the scenarios it touches and asks CheckFreshness
 // for each one. It is the surface `vrooli hygiene` (and through it the
 // pre-commit hook) consumes, so its degradation contract matters more than its
@@ -219,11 +219,10 @@ func renderChangedAdvisory(w io.Writer, advisory FreshnessAdvisory) {
 		return
 	}
 	if len(advisory.Warnings) == 0 {
-		fmt.Fprintf(w, "All %d changed scenario(s) fresh against their current trees.\n", len(advisory.Scenarios))
-		return
+		fmt.Fprintf(w, "All %d checked scenario(s) fresh against their current trees.\n", len(advisory.Scenarios))
 	}
 	for _, warning := range advisory.Warnings {
-		fmt.Fprintf(w, "⚠ test-genie hasn't run [%s] since the latest changes in %s.\n  Run: %s\n",
+		fmt.Fprintf(w, "⚠ Test Genie lacks passing evidence for [%s] on the current tree of %s.\n  Run: %s\n",
 			strings.Join(warning.StalePhases, ", "), warning.Scenario, warning.Command)
 	}
 	if advisory.Truncated {

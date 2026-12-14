@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next";
 import { Braces, Clock, List, Pencil, Pin, PinOff, Plus, Search, Trash2 } from "lucide-react";
 import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
-import { SwipeActions, type SwipeAction } from "@vrooli/react-component-library/SwipeActions";
+import { SwipeActions, type SwipeAction } from "@vrooli/react-component-library/SwipeActions/1";
 import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import { SearchField } from "../SearchField";
 
@@ -201,8 +201,7 @@ export function SnippetPicker({ open, onClose, onInsert, autoValues = {}, onNew 
         contentPadding="none"
         subheader={(
           <div
-            className="flex flex-col gap-2"
-            style={{ paddingInline: "var(--space-md)", paddingBlock: "var(--space-sm)" }}
+            className="flex flex-col gap-2 px-[var(--space-md)] py-[var(--space-sm)]"
           >
             <div className="flex items-center gap-2">
               <SearchField
@@ -245,8 +244,7 @@ export function SnippetPicker({ open, onClose, onInsert, autoValues = {}, onNew 
             the band above it does not, so the list must not nest a scroller of
             its own inside it. */}
         <div
-          className="space-y-1.5"
-          style={{ paddingInline: "var(--space-md)", paddingBlock: "var(--space-sm)" }}
+          className="space-y-1.5 px-[var(--space-md)] py-[var(--space-sm)]"
         >
           {actionError && <div data-testid="snippet-action-error" className="px-1"><ErrorBanner error={actionError.error} onDismiss={() => { setActionError(null); }} onRetry={actionError.error.retry ? actionError.retry : undefined} /></div>}
           <div className="space-y-1.5" data-testid="snippet-list">

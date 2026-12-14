@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -14,34 +16,6 @@ import (
 	"web-console/internal/sessionstore"
 	"web-console/internal/tailer"
 )
-
-type transcriptCheckpointAdapter struct {
-	store AgentTranscriptCheckpointStore
-}
-
-func (a transcriptCheckpointAdapter) Get(ctx context.Context, source, key string) (tailer.Checkpoint, bool, error) {
-	if a.store == nil {
-		return tailer.Checkpoint{}, false, nil
-	}
-	cp, ok, err := a.store.Get(ctx, source, key)
-	if err != nil || !ok {
-		return tailer.Checkpoint{}, ok, err
-	}
-	return tailer.Checkpoint{
-		Source: cp.Source, SourceKey: cp.SourceKey, SessionID: cp.SessionID,
-		Cursor: cp.Cursor, UpdatedAt: cp.UpdatedAt,
-	}, true, nil
-}
-
-func (a transcriptCheckpointAdapter) Save(ctx context.Context, cp tailer.Checkpoint) error {
-	if a.store == nil {
-		return nil
-	}
-	return a.store.Save(ctx, AgentTranscriptCheckpoint{
-		Source: cp.Source, SourceKey: cp.SourceKey, SessionID: cp.SessionID,
-		Cursor: cp.Cursor, UpdatedAt: cp.UpdatedAt,
-	})
-}
 
 type claudeTranscriptSource struct {
 	tailer  *ClaudeTailer
@@ -113,6 +87,29 @@ func (s claudeTranscriptSource) DecodeLine(path string, line []byte) ([]tailer.E
 	return events, nil
 }
 
+// Claude records can contain multiple blocks. Prefer the native UUID so
+// copied or compacted logs retain the same identity. Older logs have offsets.
+func (s claudeTranscriptSource) DecodeLineAt(path string, line []byte, offset int64) ([]tailer.Event, error) {
+	rows, err := s.DecodeLine(path, line)
+	if err != nil || len(rows) == 0 {
+		return rows, err
+	}
+	var record struct {
+		UUID string `json:"uuid"`
+	}
+	if err := json.Unmarshal(line, &record); err != nil {
+		return nil, err
+	}
+	key := record.UUID
+	if key == "" {
+		key = "offset:" + strconv.FormatInt(offset, 10)
+	}
+	for i := range rows {
+		rows[i].Record = &tailer.RecordIdentity{SessionID: strings.TrimSuffix(filepath.Base(path), ".jsonl"), TurnID: key, MessageID: "block:" + strconv.Itoa(i)}
+	}
+	return rows, nil
+}
+
 // messageClassification carries a parsed message's native classification to
 // the store.
 func messageClassification(message agenttranscript.Message) *agenttranscript.Classification {
@@ -152,14 +149,52 @@ func (claudeTranscriptSource) CaptureAgentInfo(string, string) {}
 
 type codexTranscriptSource struct{ tailer *CodexTailer }
 
-func (s codexTranscriptSource) DiscoverFiles(context.Context) ([]tailer.FileRef, error) {
+func isCodexRollout(name string) bool {
+	return strings.HasPrefix(name, "rollout-") && strings.HasSuffix(name, ".jsonl")
+}
+
+// A resumed thread keeps its original date directory. Only admit a stored
+// pointer inside this pane's own rollout tree, including after symlink resolution.
+func ownedCodexRollout(base, path string) bool {
+	if !isCodexRollout(filepath.Base(path)) {
+		return false
+	}
+	realBase, err := filepath.EvalSymlinks(base)
+	if err != nil {
+		return false
+	}
+	realPath, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(realBase, realPath)
+	if err != nil || !filepath.IsLocal(rel) {
+		return false
+	}
+	stat, err := os.Stat(realPath)
+	return err == nil && stat.Mode().IsRegular()
+}
+
+func (s codexTranscriptSource) DiscoverFiles(ctx context.Context) ([]tailer.FileRef, error) {
 	if s.tailer == nil || s.tailer.server == nil || s.tailer.server.sessions == nil {
 		return nil, nil
+	}
+	var pinned map[string]string
+	if store := s.tailer.server.sessionStore; store != nil {
+		var err error
+		pinned, err = store.LiveCodexRollouts(ctx)
+		if err != nil {
+			return nil, err
+		}
 	}
 	now := time.Now()
 	files := make([]tailer.FileRef, 0)
 	for _, sess := range s.tailer.server.sessions.List() {
 		baseDir := sessionCodexSessionsDir(sess.ID)
+		path := pinned[sess.ID]
+		if path != "" && (ownedCodexRollout(baseDir, path) || sharedCodexBinding(sess.ID, path)) {
+			files = append(files, tailer.FileRef{Path: path, SessionID: sess.ID})
+		}
 		for day := 0; day >= -1; day-- {
 			date := now.AddDate(0, 0, day)
 			dir := filepath.Join(baseDir, date.Format("2006"), date.Format("01"), date.Format("02"))
@@ -168,7 +203,7 @@ func (s codexTranscriptSource) DiscoverFiles(context.Context) ([]tailer.FileRef,
 				continue
 			}
 			for _, entry := range entries {
-				if entry.IsDir() || !strings.HasPrefix(entry.Name(), "rollout-") || !strings.HasSuffix(entry.Name(), ".jsonl") {
+				if !entry.Type().IsRegular() || !isCodexRollout(entry.Name()) || filepath.Join(dir, entry.Name()) == path {
 					continue
 				}
 				files = append(files, tailer.FileRef{Path: filepath.Join(dir, entry.Name()), SessionID: sess.ID})
@@ -179,9 +214,12 @@ func (s codexTranscriptSource) DiscoverFiles(context.Context) ([]tailer.FileRef,
 }
 
 func (s codexTranscriptSource) DecodeLine(path string, line []byte) ([]tailer.Event, error) {
-	messages := agenttranscript.ParseMessages(agenttranscript.HarnessCodex, line)
+	return s.messageEvents(path, agenttranscript.ParseCodexRecord(line).Messages), nil
+}
+
+func (s codexTranscriptSource) messageEvents(path string, messages []agenttranscript.Message) []tailer.Event {
 	if len(messages) == 0 {
-		return nil, nil
+		return nil
 	}
 	// Every rollout in a session's Codex home is tailed into the session;
 	// subagent and approval-review rollouts are filed under their thread.
@@ -206,7 +244,7 @@ func (s codexTranscriptSource) DecodeLine(path string, line []byte) ([]tailer.Ev
 			events = append(events, tailer.Event{Role: message.Role, Text: message.Text, OccurredAt: message.OccurredAt, Class: messageClassification(message), Commit: true})
 		}
 	}
-	return events, nil
+	return events
 }
 
 func (s codexTranscriptSource) CaptureAgentInfo(path, sessionID string) {
@@ -218,7 +256,7 @@ func (s codexTranscriptSource) CaptureAgentInfo(path, sessionID string) {
 type grokTranscriptSource struct {
 	tailer *GrokTailer
 	mu     sync.Mutex
-	turns  map[string]grok.TurnAccumulator
+	turns  map[string]*grok.TurnAccumulator
 }
 
 func (s *grokTranscriptSource) DiscoverFiles(context.Context) ([]tailer.FileRef, error) {
@@ -238,21 +276,59 @@ func (s *grokTranscriptSource) DiscoverFiles(context.Context) ([]tailer.FileRef,
 	return files, nil
 }
 
+// A watcher may stop mid-turn. Its successor replays from the last
+// committed boundary and must not inherit the abandoned partial text.
+func (s *grokTranscriptSource) ReleaseLineState(path string) {
+	s.mu.Lock()
+	delete(s.turns, path)
+	s.mu.Unlock()
+}
+
+// A turn may contain identical tool results, or even repeat the preceding
+// question and answer. Use the completion record offset and row ordinal,
+// which are stable across replay and private-home recovery.
+func (s *grokTranscriptSource) DecodeLineAt(path string, line []byte, offset int64) ([]tailer.Event, error) {
+	events, err := s.DecodeLine(path, line)
+	if err != nil {
+		return nil, err
+	}
+	for i := range events {
+		if events[i].Text == "" {
+			continue
+		}
+		events[i].Record = &tailer.RecordIdentity{
+			SessionID: filepath.Base(filepath.Dir(path)),
+			TurnID:    "updates:" + strconv.FormatInt(offset, 10),
+			MessageID: events[i].Role + ":" + strconv.Itoa(i),
+		}
+	}
+	return events, nil
+}
+
 func (s *grokTranscriptSource) DecodeLine(path string, line []byte) ([]tailer.Event, error) {
 	record, ok := grok.ParseUpdateLine(line)
-	if !ok {
-		return nil, nil
+	// An empty slice tells the engine to checkpoint a skipped line. Even an
+	// unrecognized record between chunks must leave the cursor at the boundary.
+	if !ok || record.SessionID != filepath.Base(filepath.Dir(path)) {
+		return []tailer.Event{{Ignored: true}}, nil
 	}
 	s.mu.Lock()
 	if s.turns == nil {
-		s.turns = make(map[string]grok.TurnAccumulator)
+		s.turns = make(map[string]*grok.TurnAccumulator)
 	}
+	// TurnAccumulator contains strings.Builder values and must never be copied.
 	acc := s.turns[path]
+	if acc == nil {
+		acc = &grok.TurnAccumulator{}
+		s.turns[path] = acc
+	}
 	turn, done := acc.Add(record)
-	s.turns[path] = acc
+	if done {
+		delete(s.turns, path)
+	}
 	s.mu.Unlock()
 	if !done {
-		return nil, nil
+		return []tailer.Event{{Ignored: true}}, nil
 	}
 	events := make([]tailer.Event, 0, 2+len(turn.ToolCalls))
 	if turn.User != "" {
@@ -281,11 +357,11 @@ func newClaudeTranscriptEngine(ct *ClaudeTailer) *tailer.Engine {
 		Name:             claudeTailerSource,
 		Source:           claudeTranscriptSource{tailer: ct},
 		StopUndiscovered: true,
-		Checkpoints:      transcriptCheckpointAdapter{store: ct.checkpoints},
+		Checkpoints:      ct.checkpoints,
 		PollInterval:     claudeTailerPollInterval,
 		TailInterval:     500 * time.Millisecond,
 		Dispatch: func(event tailer.Event, sessionID string) bool {
-			return ct.server.AppendTranscriptAt(context.Background(), transcriptRole(event.Role), event.Text, sessionID, claudeTailerSource, event.OccurredAt, event.Class).Appended
+			return ct.server.appendTranscript(context.Background(), transcriptRole(event.Role), event.Text, sessionID, claudeTailerSource, event.OccurredAt, event.Class, transcriptProvenance("claude", event.Record)).Appended
 		},
 	})
 }
@@ -294,7 +370,7 @@ func newCodexTranscriptEngine(ct *CodexTailer, staleTimeout time.Duration) *tail
 	return tailer.New(tailer.Config{
 		Name:         codexTailerSource,
 		Source:       codexTranscriptSource{tailer: ct},
-		Checkpoints:  transcriptCheckpointAdapter{store: ct.checkpoints},
+		Checkpoints:  ct.checkpoints,
 		PollInterval: codexPollInterval,
 		TailInterval: codexTailInterval,
 		StaleTimeout: staleTimeout,
@@ -303,9 +379,16 @@ func newCodexTranscriptEngine(ct *CodexTailer, staleTimeout time.Duration) *tail
 			if event.Role == "user" && event.Source == codexVoiceHandoffSource {
 				source = codexVoiceHandoffSource
 			}
-			return ct.server.AppendTranscriptAt(context.Background(), transcriptRole(event.Role), event.Text, sessionID, source, event.OccurredAt, event.Class).Appended
+			return ct.server.appendTranscript(context.Background(), transcriptRole(event.Role), event.Text, sessionID, source, event.OccurredAt, event.Class, transcriptProvenance("codex", event.Record)).Appended
 		},
 	})
+}
+
+func transcriptProvenance(provider string, record *tailer.RecordIdentity) *NativeProvenance {
+	if record == nil {
+		return nil
+	}
+	return &NativeProvenance{Provider: provider, SessionID: record.SessionID, TurnID: record.TurnID, MessageID: record.MessageID}
 }
 
 func transcriptRole(role string) ConversationRole {
@@ -316,24 +399,26 @@ func transcriptRole(role string) ConversationRole {
 }
 
 func newGrokTranscriptEngine(gt *GrokTailer) *tailer.Engine {
-	source := &grokTranscriptSource{tailer: gt, turns: make(map[string]grok.TurnAccumulator)}
+	source := &grokTranscriptSource{tailer: gt}
 	return tailer.New(tailer.Config{
-		Name:         grokSource,
-		Source:       source,
-		Checkpoints:  transcriptCheckpointAdapter{store: gt.checkpoints},
-		PollInterval: grokPollInterval,
-		TailInterval: grokTailInterval,
-		StaleTimeout: grokStaleTimeout,
+		Name:             grokSource,
+		StopUndiscovered: true,
+		Source:           source,
+		Checkpoints:      gt.checkpoints,
+		PollInterval:     grokPollInterval,
+		TailInterval:     grokTailInterval,
+		StaleTimeout:     grokStaleTimeout,
 		Dispatch: func(event tailer.Event, sessionID string) bool {
-			if event.Role == "user" {
-				result := gt.server.AppendUser(context.Background(), event.Text, sessionID, grokSource)
-				logGrokAppend("user", sessionID, result)
-				return result.Appended
-			} else {
-				result := gt.server.AppendAssistant(context.Background(), event.Text, sessionID, grokSource)
-				logGrokAppend("assistant", sessionID, result)
-				return result.Appended
+			record := event.Record
+			if record == nil {
+				return false
 			}
+			provenance := transcriptProvenance("grok", record)
+			result := gt.server.appendTranscript(context.Background(), transcriptRole(event.Role), event.Text, sessionID, grokSource, event.OccurredAt, nil, provenance)
+			if !result.Duplicate {
+				logGrokAppend(event.Role, sessionID, result)
+			}
+			return result.Appended
 		},
 	})
 }

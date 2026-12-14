@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Drawer } from "../ui/drawer";
-import { Input } from "../ui/input";
-import { Select } from "../ui/select";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import type { ArchiveTargetFormValues } from "../../types";
 
 export type TargetFormMode = "create" | "edit";
@@ -112,14 +112,11 @@ export function TargetFormDialog({
             <div className="mt-2">
               <Select
                 id="target-form-criticality"
+                options={CRITICALITY_OPTIONS.map((value) => ({ value, label: value }))}
                 value={criticality}
                 onChange={(e) => setCriticality(e.target.value)}
                 disabled={isSubmitting}
-              >
-                {CRITICALITY_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>{opt}</option>
-                ))}
-              </Select>
+              />
             </div>
           </div>
 
@@ -128,14 +125,11 @@ export function TargetFormDialog({
             <div className="mt-2">
               <Select
                 id="target-form-status"
+                options={STATUS_OPTIONS.map((value) => ({ value, label: value }))}
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
                 disabled={isSubmitting}
-              >
-                {STATUS_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>{opt}</option>
-                ))}
-              </Select>
+              />
             </div>
           </div>
         </div>
@@ -147,7 +141,7 @@ export function TargetFormDialog({
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Additional notes..."
-            className="mt-2 w-full rounded-lg border border-white/10 bg-slate-800/50 px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+            className="mt-2 w-full rounded-lg border border-white/10 bg-app-surface-muted/50 px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
             rows={2}
             disabled={isSubmitting}
           />

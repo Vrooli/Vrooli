@@ -39,15 +39,12 @@ func TestAllowedPhasesMatchCatalog(t *testing.T) {
 	}
 }
 
-// TestE2EAliasStillValidates ensures the e2e→workflow alias still resolves even
-// though "e2e" is not a catalog phase name.
-func TestE2EAliasStillValidates(t *testing.T) {
-	got, err := NormalizeSelection([]string{"e2e"})
-	if err != nil {
-		t.Fatalf("e2e should validate via alias: %v", err)
-	}
-	if len(got) != 1 || got[0] != "workflow" {
-		t.Fatalf("e2e should normalize to [workflow], got %v", got)
+func TestRetiredWorkflowAliasesAreRejected(t *testing.T) {
+	for _, name := range []string{"playbooks", "playbook", "e2e"} {
+		_, err := NormalizeSelection([]string{name})
+		if err == nil || err.Error() != "unknown phase '"+name+"'; use 'workflow' instead" {
+			t.Errorf("retired phase %q error = %v", name, err)
+		}
 	}
 }
 

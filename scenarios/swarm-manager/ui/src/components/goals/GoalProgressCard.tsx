@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "../../lib/utils";
+import { ProgressFill } from "../ui/progress-fill";
 
 /**
  * The compact goal summary used wherever a goal is surfaced as work context.
@@ -55,12 +56,12 @@ export function GoalProgressSummary({
           <div className="truncate text-sm font-medium text-slate-100">{title}</div>
           <div className="mt-0.5 truncate text-xs text-slate-500">{subtitle || summary}</div>
         </div>
-        <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-[11px] text-slate-400">
+        <span className="shrink-0 rounded bg-app-surface-muted px-1.5 py-0.5 text-[11px] text-app-muted-foreground">
           P{priority}
         </span>
       </div>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-800">
-        <div className="h-full rounded-full bg-cyan-500 transition-[width]" style={{ width: `${pct}%` }} aria-hidden />
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-app-surface-muted">
+        <ProgressFill value={pct} className="h-full rounded-full" fillClassName="text-cyan-500" />
       </div>
       <div className="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
         {targets !== undefined && <span>{targets} targets</span>}

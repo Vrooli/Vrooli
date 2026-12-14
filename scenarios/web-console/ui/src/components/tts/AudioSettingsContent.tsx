@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Slider } from "@vrooli/react-component-library/Slider";
+import { Slider } from "@vrooli/react-component-library/Slider/1";
 import type { TTSPlaybackCapabilities } from "../../audio-integration";
 import { cn } from "../../lib/classnames";
 import { strings } from "../../consts/strings";
